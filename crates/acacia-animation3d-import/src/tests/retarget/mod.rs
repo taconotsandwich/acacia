@@ -1,5 +1,4 @@
 use super::*;
-use crate::acaciadata_importer::retarget::{RETARGET_MAP_ACTION, RETARGET_MAP_TYPE_NAME};
 use acacia_animation3d::pose::PoseBuffer;
 use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal,
@@ -8,10 +7,22 @@ use acacia_animation3d::retarget::{
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
+use acacia_core::AssetId;
+use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
+
+fn analyze_import(request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+    crate::test_support::analyze(&RetargetMapImporter, request)
+}
+
+fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    crate::test_support::execute(&RetargetMapImporter, request)
+}
 
 fn skeleton(length: f32) -> Skeleton {
     Skeleton::new(
@@ -125,9 +136,7 @@ fn fixture_with(
         ]),
     )
     .unwrap();
-    let analysis = AcaciaDataImporter::test_default()
-        .analyze(&analyze)
-        .unwrap();
+    let analysis = analyze_import(&analyze).unwrap();
     assert_eq!(analysis.asset_dependencies().len(), 2);
     assert!(analysis.asset_dependencies().contains(&source_id));
     assert!(analysis.asset_dependencies().contains(&target_id));
@@ -148,7 +157,7 @@ fn fixture_with(
             "acaciadata",
             ACACIADATA_IMPORTER_ALGORITHM,
             analysis.action_variant(),
-            "acacia-import",
+            "acacia-animation3d",
             "test",
             ImporterImplementation::BuiltIn,
         )
@@ -177,9 +186,7 @@ fn fixture_with(
 #[test]
 fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
     let fixture = fixture(false);
-    let result = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap();
+    let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     assert_eq!(result.outputs.len(), 1);
     let output = &result.outputs[0];
@@ -195,28 +202,15 @@ fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
 #[test]
 fn retarget_import_reports_invalid_paths_and_changed_objects() {
     let fixture = fixture(true);
-    let error = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap_err();
+    let error = execute_import(&fixture.request).unwrap_err();
     assert!(error.to_string().contains("absent"), "{error}");
     let fixture = self::fixture(false);
     fs::write(&fixture.target_path, b"changed").unwrap();
-    let error = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap_err();
+    let error = execute_import(&fixture.request).unwrap_err();
     assert!(
         error.to_string().contains("object digest changed"),
         "{error}"
     );
-}
-
-#[test]
-fn retarget_import_requires_the_animation_package() {
-    let fixture = fixture(false);
-    let error = AcaciaDataImporter::test_with_packages(false, false, false, false, false)
-        .execute(&fixture.request, &mut ())
-        .unwrap_err();
-    assert!(error.to_string().contains("acacia-animation3d"), "{error}");
 }
 
 #[test]
@@ -259,9 +253,7 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
     );
 
     let fixture = fixture_with(descriptor, &source, &target);
-    let result = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap();
+    let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     let map: RetargetMap =
         acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())
@@ -350,9 +342,7 @@ fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
     );
 
     let fixture = fixture_with(descriptor, &source, &target);
-    let result = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap();
+    let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     let map: RetargetMap =
         acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())

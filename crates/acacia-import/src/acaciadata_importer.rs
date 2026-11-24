@@ -59,19 +59,6 @@ pub(crate) fn register_unconditional_typed_data(registry: &mut impl ImporterRegi
     }
 }
 
-#[cfg(feature = "acacia-animation2d")]
-pub(crate) fn register_animation2d_typed_data(registry: &mut impl ImporterRegistry) {
-    registry.register_typed_data(animation_clips::sprite_animation_clip());
-}
-
-#[cfg(feature = "acacia-animation3d")]
-pub(crate) fn register_animation3d_typed_data(registry: &mut impl ImporterRegistry) {
-    registry.register_typed_data(animation_clips::animation_clip_3d());
-    registry.register_typed_data(retarget::retarget_map());
-    registry.register_typed_data(montage::montage());
-    registry.register_typed_data(motion_database::motion_database());
-}
-
 #[cfg(feature = "acacia-audio")]
 pub(crate) fn register_audio_typed_data(registry: &mut impl ImporterRegistry) {
     for importer in audio::importers() {
@@ -94,8 +81,6 @@ pub(crate) fn register_tilemap3d_typed_data(registry: &mut impl ImporterRegistry
 #[cfg(test)]
 impl AcaciaDataImporter {
     pub(crate) fn test_with_packages(
-        animation2d_enabled: bool,
-        animation3d_enabled: bool,
         tilemap3d_enabled: bool,
         rendering3d_enabled: bool,
         audio_enabled: bool,
@@ -104,21 +89,6 @@ impl AcaciaDataImporter {
         for importer in unconditional_typed_data_importers() {
             typed.insert(importer);
         }
-        #[cfg(feature = "acacia-animation2d")]
-        if animation2d_enabled {
-            typed.insert(animation_clips::sprite_animation_clip());
-        }
-        #[cfg(not(feature = "acacia-animation2d"))]
-        let _ = animation2d_enabled;
-        #[cfg(feature = "acacia-animation3d")]
-        if animation3d_enabled {
-            typed.insert(animation_clips::animation_clip_3d());
-            typed.insert(retarget::retarget_map());
-            typed.insert(montage::montage());
-            typed.insert(motion_database::motion_database());
-        }
-        #[cfg(not(feature = "acacia-animation3d"))]
-        let _ = animation3d_enabled;
         #[cfg(feature = "acacia-tilemap3d")]
         if tilemap3d_enabled {
             typed.insert(tiledata3d::tile_data_3d());
@@ -145,7 +115,7 @@ impl AcaciaDataImporter {
     }
 
     pub(crate) fn test_default() -> Self {
-        let importer = Self::test_with_packages(true, true, true, true, true);
+        let importer = Self::test_with_packages(true, true, true);
         #[cfg(feature = "acacia-graph")]
         {
             importer.with_graph_compilers(GraphCompilerRegistry::new())
@@ -202,21 +172,11 @@ impl Importer for AcaciaDataImporter {
 #[path = "tests/acaciadata_importer/mod.rs"]
 mod tests;
 
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-mod animation_clips;
 #[cfg(feature = "acacia-audio")]
 mod audio;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-mod authored_enum;
 #[cfg(feature = "acacia-rendering3d")]
 mod lighting;
 mod materials;
-#[cfg(feature = "acacia-animation3d")]
-mod montage;
-#[cfg(feature = "acacia-animation3d")]
-mod motion_database;
-#[cfg(feature = "acacia-animation3d")]
-mod retarget;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]
 mod tiledata3d;

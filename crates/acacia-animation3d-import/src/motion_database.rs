@@ -1,45 +1,31 @@
 //! Motion databases, baked from the clips, retarget maps and skeletons they
 //! name through the runtime's own database builder.
 
-#[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 
-#[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{
     LoadedClipSource, clip::AnimationClipLoader3D, motion_matching::builder::build_database,
     motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader,
     skeleton::SkeletonLoader,
 };
-#[cfg(feature = "acacia-animation3d")]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-#[cfg(feature = "acacia-animation3d")]
 use acacia_core::AssetId;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_loader::{AssetLoader, LoadContext};
 
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::source::AcaciaDataSource;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed::write_single_output;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::TypedDataImporter;
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const MOTION_DATABASE_TYPE_NAME: &str = "acacia.animation3d.motiondatabase";
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const MOTION_DATABASE_ACTION: &str = "sampled-clip-features";
+const MOTION_DATABASE_TYPE_NAME: &str = "acacia.animation3d.motiondatabase";
+const MOTION_DATABASE_ACTION: &str = "sampled-clip-features";
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) fn motion_database() -> Arc<dyn TypedDataImporter> {
+pub(crate) fn motion_database() -> Arc<dyn TypedDataImporter> {
     Arc::new(MotionDatabaseImporter)
 }
 
-#[cfg(feature = "acacia-animation3d")]
 struct MotionDatabaseImporter;
 
-#[cfg(feature = "acacia-animation3d")]
 impl TypedDataImporter for MotionDatabaseImporter {
     fn type_name(&self) -> &'static str {
         MOTION_DATABASE_TYPE_NAME
@@ -132,7 +118,6 @@ impl TypedDataImporter for MotionDatabaseImporter {
     }
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn read_source(source: AcaciaDataSource<'_>) -> Result<MotionDatabaseSource, AssetRegistryError> {
     let path = source.path();
     let source: MotionDatabaseSource = source.deserialize()?;
@@ -143,7 +128,6 @@ fn read_source(source: AcaciaDataSource<'_>) -> Result<MotionDatabaseSource, Ass
 }
 
 /// Read a declared dependency and decode it with its runtime loader.
-#[cfg(feature = "acacia-animation3d")]
 fn load<L: AssetLoader>(
     ctx: &ImportExecuteRequest,
     loader: &L,
@@ -157,3 +141,7 @@ fn load<L: AssetLoader>(
             AssetRegistryError::Import(format!("{} {what} {asset}: {error}", ctx.source_path()))
         })
 }
+
+#[cfg(test)]
+#[path = "tests/motion_database/mod.rs"]
+mod tests;

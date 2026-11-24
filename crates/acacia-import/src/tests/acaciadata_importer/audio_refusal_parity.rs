@@ -42,7 +42,7 @@ fn import_and_the_runtime_refuse_what_the_audio_editor_refuses() {
             dir.path().join("cache").to_str().unwrap(),
             ImporterSettings::empty(),
         );
-        if AcaciaDataImporter::test_with_packages(false, false, false, false, true)
+        if AcaciaDataImporter::test_with_packages(false, false, true)
             .execute(&request, &mut ())
             .is_ok()
         {

@@ -1,96 +1,30 @@
-//! The sprite and 3D animation clip types of `.acaciadata`, which bake to the
-//! narrower stored clip formats of their engine packages.
+//! The 3D animation clip type of `.acaciadata`, baked to the stored clip
+//! format of its engine package.
 
 use std::sync::Arc;
 
-#[cfg(feature = "acacia-animation2d")]
-use acacia_animation2d::{
-    PlaybackDirection, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration,
-};
-#[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
-#[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_core::AssetId;
-#[cfg(feature = "acacia-animation2d")]
-use acacia_import_support::sprite_emit::encode_stored;
-#[cfg(feature = "acacia-animation3d")]
 use glam::{Quat, Vec3};
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
 
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-use super::authored_enum;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_import_core::authored_enum::{Variant, deserialize};
 use acacia_import_core::source::AcaciaDataSource;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_import_core::typed::write_single_output;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_import_core::typed_data::TypedDataImporter;
-#[cfg(feature = "acacia-animation2d")]
-use acacia_import_core::typed_data::resolved_reference;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_import_core::typed_data::{FieldReference, field_error};
 
-#[cfg(feature = "acacia-animation2d")]
-const SPRITE_ANIMATION_CLIP_TYPE_NAME: &str = "acacia.animation2d.spriteanimationclip";
-#[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
-#[cfg(feature = "acacia-animation2d")]
-const SPRITE_ANIMATION_CLIP_SCHEMA: &str = "acacia.sprite_animation_clip";
-#[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
-#[cfg(feature = "acacia-animation2d")]
-pub(super) fn sprite_animation_clip() -> Arc<dyn TypedDataImporter> {
-    Arc::new(SpriteAnimationClipImporter)
-}
-
-#[cfg(feature = "acacia-animation3d")]
-pub(super) fn animation_clip_3d() -> Arc<dyn TypedDataImporter> {
+pub(crate) fn animation_clip_3d() -> Arc<dyn TypedDataImporter> {
     Arc::new(AnimationClip3DImporter)
 }
 
-#[cfg(feature = "acacia-animation2d")]
-struct SpriteAnimationClipImporter;
-
-#[cfg(feature = "acacia-animation2d")]
-impl TypedDataImporter for SpriteAnimationClipImporter {
-    fn type_name(&self) -> &'static str {
-        SPRITE_ANIMATION_CLIP_TYPE_NAME
-    }
-
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
-        let document: SpriteAnimationClipDocument = source.deserialize()?;
-        Ok(document
-            .frames
-            .into_iter()
-            .enumerate()
-            .map(|(index, frame)| {
-                FieldReference::new(format!("frames[{index}].sprite"), frame.sprite)
-            })
-            .collect())
-    }
-
-    fn execute(
-        &self,
-        request: &ImportExecuteRequest,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<ImportResult, AssetRegistryError> {
-        import_sprite_animation_clip(request, source)
-    }
-}
-
-#[cfg(feature = "acacia-animation3d")]
 struct AnimationClip3DImporter;
 
-#[cfg(feature = "acacia-animation3d")]
 impl TypedDataImporter for AnimationClip3DImporter {
     fn type_name(&self) -> &'static str {
         ANIMATION_CLIP_3D_TYPE_NAME
@@ -118,30 +52,6 @@ impl TypedDataImporter for AnimationClip3DImporter {
     }
 }
 
-#[cfg(feature = "acacia-animation2d")]
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct SpriteAnimationClipDocument {
-    #[serde(rename = "type")]
-    type_name: String,
-    schema: String,
-    #[serde(default, rename = "name")]
-    _name: Option<String>,
-    repeat_count: u32,
-    #[serde(deserialize_with = "authored_enum::playback_direction")]
-    direction: PlaybackDirection,
-    frames: Vec<SpriteAnimationClipFrame>,
-}
-
-#[cfg(feature = "acacia-animation2d")]
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SpriteAnimationClipFrame {
-    sprite: String,
-    duration: f32,
-}
-
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DDocument {
@@ -152,10 +62,7 @@ struct AnimationClip3DDocument {
     _name: Option<String>,
     duration: f32,
     sample_rate: f32,
-    #[serde(
-        default = "default_loop_mode_once",
-        deserialize_with = "authored_enum::loop_mode"
-    )]
+    #[serde(default = "default_loop_mode_once", deserialize_with = "loop_mode")]
     loop_mode: LoopMode3D,
     #[serde(default)]
     skeleton: Option<AssetId>,
@@ -180,7 +87,6 @@ struct AnimationClip3DDocument {
     _source: Option<AnimationClip3DSourceDocument>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DSourceDocument {
@@ -190,7 +96,6 @@ struct AnimationClip3DSourceDocument {
     _output_sha256: String,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DBoneTrackDocument {
@@ -200,7 +105,6 @@ struct AnimationClip3DBoneTrackDocument {
     scales: AnimationCurveDocument<[f32; 3]>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DMorphTrackDocument {
@@ -208,7 +112,6 @@ struct AnimationClip3DMorphTrackDocument {
     weights: AnimationCurveDocument<f32>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DRootMotionDocument {
@@ -216,7 +119,6 @@ struct AnimationClip3DRootMotionDocument {
     rotations: AnimationCurveDocument<[f32; 4]>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DTagDocument {
@@ -227,7 +129,6 @@ struct AnimationClip3DTagDocument {
     payload: Option<acacia_animation3d::TagPayload>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DSyncMarkerDocument {
@@ -235,19 +136,17 @@ struct AnimationClip3DSyncMarkerDocument {
     time: f32,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
     #[serde(
         default = "default_interpolation_linear",
-        deserialize_with = "authored_enum::interpolation_mode"
+        deserialize_with = "interpolation_mode"
     )]
     interpolation: InterpolationMode,
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationKeyframeDocument<T> {
@@ -255,17 +154,36 @@ struct AnimationKeyframeDocument<T> {
     value: T,
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn default_loop_mode_once() -> LoopMode3D {
     LoopMode3D::Once
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn default_interpolation_linear() -> InterpolationMode {
     InterpolationMode::Linear
 }
 
-#[cfg(feature = "acacia-animation3d")]
+fn loop_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<LoopMode3D, D::Error> {
+    use LoopMode3D::{Loop, Once, PingPong};
+    let variants: &[Variant<LoopMode3D>] = &[
+        ("Once", Once as i64, Once),
+        ("Loop", Loop as i64, Loop),
+        ("PingPong", PingPong as i64, PingPong),
+    ];
+    deserialize(deserializer, "LoopMode", variants)
+}
+
+fn interpolation_mode<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<InterpolationMode, D::Error> {
+    use InterpolationMode::{CubicSpline, Linear, Step};
+    let variants: &[Variant<InterpolationMode>] = &[
+        ("Step", Step as i64, Step),
+        ("Linear", Linear as i64, Linear),
+        ("CubicSpline", CubicSpline as i64, CubicSpline),
+    ];
+    deserialize(deserializer, "InterpolationMode", variants)
+}
+
 fn ensure_finite(value: f32, field: &str) -> Result<f32, AssetRegistryError> {
     if value.is_finite() {
         Ok(value)
@@ -274,7 +192,6 @@ fn ensure_finite(value: f32, field: &str) -> Result<f32, AssetRegistryError> {
     }
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn vec3_from_array(value: [f32; 3], field: &str) -> Result<Vec3, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
         ensure_finite(*item, &format!("{field}[{index}]"))?;
@@ -282,8 +199,7 @@ fn vec3_from_array(value: [f32; 3], field: &str) -> Result<Vec3, AssetRegistryEr
     Ok(Vec3::new(value[0], value[1], value[2]))
 }
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, AssetRegistryError> {
+fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
         ensure_finite(*item, &format!("{field}[{index}]"))?;
     }
@@ -298,7 +214,6 @@ pub(super) fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, Asse
     Ok(quat.normalize())
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn animation_curve_from_document<T, U>(
     curve: AnimationCurveDocument<T>,
     field: &str,
@@ -325,7 +240,6 @@ where
     Ok(AnimationCurve::new(keyframes, curve.interpolation))
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn animation_curve_vec3_from_document(
     curve: AnimationCurveDocument<[f32; 3]>,
     field: &str,
@@ -333,7 +247,6 @@ fn animation_curve_vec3_from_document(
     animation_curve_from_document(curve, field, vec3_from_array)
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn animation_curve_quat_from_document(
     curve: AnimationCurveDocument<[f32; 4]>,
     field: &str,
@@ -341,7 +254,6 @@ fn animation_curve_quat_from_document(
     animation_curve_from_document(curve, field, quat_from_array)
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn animation_curve_f32_from_document(
     curve: AnimationCurveDocument<f32>,
     field: &str,
@@ -349,83 +261,6 @@ fn animation_curve_f32_from_document(
     animation_curve_from_document(curve, field, ensure_finite)
 }
 
-#[cfg(feature = "acacia-animation2d")]
-fn import_sprite_animation_clip(
-    ctx: &ImportExecuteRequest,
-    source: AcaciaDataSource<'_>,
-) -> Result<ImportResult, AssetRegistryError> {
-    let file: SpriteAnimationClipDocument = source.deserialize()?;
-    if file.type_name != <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME
-    {
-        return Err(field_error("type", "must be SpriteAnimationClip"));
-    }
-    if file.schema != SPRITE_ANIMATION_CLIP_SCHEMA {
-        return Err(field_error(
-            "schema",
-            format!("must be {SPRITE_ANIMATION_CLIP_SCHEMA}"),
-        ));
-    }
-    if file.frames.is_empty() {
-        return Err(field_error("frames", "must contain at least one frame"));
-    }
-    let mut frame_ids = Vec::with_capacity(file.frames.len());
-    let mut frame_durations = Vec::with_capacity(file.frames.len());
-    for (index, frame) in file.frames.iter().enumerate() {
-        frame_ids.push(resolved_reference(
-            ctx,
-            &format!("frames[{index}].sprite"),
-            &frame.sprite,
-        )?);
-        if !(frame.duration.is_finite() && frame.duration > 0.0) {
-            return Err(field_error(
-                format!("frames[{index}].duration"),
-                "must be finite and > 0",
-            ));
-        }
-        frame_durations.push(frame.duration);
-    }
-    let mut frame_offsets = Vec::with_capacity(frame_durations.len() + 1);
-    frame_offsets.push(0.0);
-    let mut elapsed = 0.0;
-    for duration in &frame_durations {
-        elapsed += *duration;
-        frame_offsets.push(elapsed);
-    }
-    playback_cycle_duration(&frame_offsets, file.direction)
-        .ok_or_else(|| field_error("direction", "has no valid playback period"))?;
-    if file.repeat_count != 0
-        && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none()
-    {
-        return Err(field_error(
-            "repeat_count",
-            "makes the playback duration infinite",
-        ));
-    }
-
-    let stored = StoredSpriteAnimationClip {
-        frames: frame_ids,
-        frame_durations,
-        repeat_count: file.repeat_count,
-        direction: file.direction,
-    };
-
-    let bytes = encode_stored(&stored).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to serialize SpriteAnimationClip: {err}"))
-    })?;
-    let dependencies = ctx
-        .asset_dependencies()
-        .iter()
-        .map(acacia_asset::ImportAssetDependency::asset_id)
-        .collect();
-    write_single_output(
-        ctx,
-        <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME,
-        &bytes,
-        dependencies,
-    )
-}
-
-#[cfg(feature = "acacia-animation3d")]
 fn import_animation_clip_3d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
@@ -585,7 +420,6 @@ fn import_animation_clip_3d(
 
 /// Bind compression overrides to the clip skeleton's bone names. The skeleton
 /// is read only when an override names a bone.
-#[cfg(feature = "acacia-animation3d")]
 fn resolve_compression(
     ctx: &ImportExecuteRequest,
     skeleton: Option<AssetId>,
@@ -613,3 +447,7 @@ fn resolve_compression(
         .resolve(&bone_names)
         .map_err(|error| field_error("compression", error.to_string()))
 }
+
+#[cfg(test)]
+#[path = "tests/animation_clip/mod.rs"]
+mod tests;

@@ -1,7 +1,3 @@
-#[cfg(feature = "acacia-animation2d")]
-use super::animation_clips::SpriteAnimationClipDocument;
-#[cfg(feature = "acacia-animation3d")]
-use super::animation_clips::quat_from_array;
 use super::materials::{
     MATERIAL_INSTANCE_ACTION, MATERIAL_INSTANCE_TYPE_NAME, MATERIAL_SHADER_ACTION,
     MATERIAL_SHADER_TYPE_NAME,
@@ -14,16 +10,6 @@ use acacia_core::AssetId;
 use std::fs;
 use std::path::Path;
 
-#[cfg(feature = "acacia-animation3d")]
-mod authored_values;
-#[cfg(feature = "acacia-animation3d")]
-mod clip_compression;
-#[cfg(feature = "acacia-animation3d")]
-mod montage;
-#[cfg(feature = "acacia-animation3d")]
-mod motion_database;
-#[cfg(feature = "acacia-animation3d")]
-mod retarget;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]
 mod tile_data3d;
@@ -56,13 +42,16 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::test_with_packages(false, false, false, false, false);
+    let importer = AcaciaDataImporter::test_with_packages(false, false, false);
     for (type_name, package) in [
         (
             "acacia.animation2d.spriteanimationclip",
             "acacia-animation2d",
         ),
         ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
+        ("acacia.animation3d.montage", "acacia-animation3d"),
+        ("acacia.animation3d.motiondatabase", "acacia-animation3d"),
+        ("acacia.animation3d.retargetmap", "acacia-animation3d"),
         ("acacia.light3d.reflectionprobedata", "acacia-rendering3d"),
         ("acacia.light3d.probevolumedata", "acacia-rendering3d"),
         ("acacia.light3d.lightmapdata", "acacia-rendering3d"),
@@ -96,7 +85,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::test_with_packages(false, false, false, false, false)
+    let result = AcaciaDataImporter::test_with_packages(false, false, false)
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -354,94 +343,6 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     assert_eq!(properties["rim_width"].as_integer(), Some(2));
 }
 
-#[cfg(feature = "acacia-animation2d")]
-#[test]
-fn sprite_animation_clip_document_requires_canonical_playback_fields() {
-    let frame = "[[frames]]\nsprite = \"hero.png#sprite/idle\"\nduration = 0.1\n";
-    let missing_repeat = format!(
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"acacia.sprite_animation_clip\"\n\
-         direction = \"forward\"\n\
-         {frame}"
-    );
-    let missing_direction = format!(
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"acacia.sprite_animation_clip\"\n\
-         repeat_count = 0\n\
-         {frame}"
-    );
-    let unknown_loop_mode = format!(
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"acacia.sprite_animation_clip\"\n\
-         repeat_count = 0\n\
-         direction = \"forward\"\n\
-         loop_mode = \"Loop\"\n\
-         {frame}"
-    );
-
-    assert!(toml::from_str::<SpriteAnimationClipDocument>(&missing_repeat).is_err());
-    assert!(toml::from_str::<SpriteAnimationClipDocument>(&missing_direction).is_err());
-    assert!(toml::from_str::<SpriteAnimationClipDocument>(&unknown_loop_mode).is_err());
-}
-
-#[cfg(feature = "acacia-animation2d")]
-#[test]
-fn sprite_animation_clip_document_requires_exactly_one_duration_per_frame() {
-    let missing_duration = "type = \"acacia.animation2d.spriteanimationclip\"\n\
-                            schema = \"acacia.sprite_animation_clip\"\n\
-                            repeat_count = 0\n\
-                            direction = \"forward\"\n\
-                            [[frames]]\n\
-                            sprite = \"hero.png#sprite/idle\"\n";
-    let uniform_duration_field = "type = \"acacia.animation2d.spriteanimationclip\"\n\
-                                  schema = \"acacia.sprite_animation_clip\"\n\
-                                  frame_duration = 0.1\n\
-                                  repeat_count = 0\n\
-                                  direction = \"forward\"\n\
-                                  [[frames]]\n\
-                                  sprite = \"hero.png#sprite/idle\"\n\
-                                  duration = 0.1\n";
-
-    assert!(toml::from_str::<SpriteAnimationClipDocument>(missing_duration).is_err());
-    assert!(toml::from_str::<SpriteAnimationClipDocument>(uniform_duration_field).is_err());
-}
-
-#[cfg(feature = "acacia-animation2d")]
-#[test]
-fn sprite_animation_clip_importer_rejects_noncanonical_schema_identity() {
-    let dir = tempfile::tempdir().unwrap();
-    let source = dir.path().join("wrong-schema.acaciadata");
-    fs::write(
-        &source,
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"other.sprite_animation_clip\"\n\
-         repeat_count = 0\n\
-         direction = \"forward\"\n\
-         [[frames]]\n\
-         sprite = \"hero.png#sprite/idle\"\n\
-         duration = 0.1\n",
-    )
-    .unwrap();
-    let context = acacia_import_test_support::requests::execute_request(
-        AssetId::new(),
-        source.to_string_lossy().to_string(),
-        dir.path().join("cache").to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-
-    let error = AcaciaDataImporter::test_with_packages(true, false, false, false, false)
-        .execute(&context, &mut ())
-        .expect_err("noncanonical schema identity must be rejected");
-
-    assert_eq!(error.import_field(), Some("schema"), "{error}");
-    assert!(
-        error
-            .to_string()
-            .contains("must be acacia.sprite_animation_clip"),
-        "{error}"
-    );
-}
-
 #[test]
 #[cfg(not(feature = "acacia-graph"))]
 fn graph_remains_reserved_when_package_support_is_not_compiled() {
@@ -540,29 +441,6 @@ fn typed_importers_name_the_field_they_refuse() {
 
         assert_eq!(error.import_field(), Some(field), "{error}");
     }
-}
-
-#[cfg(feature = "acacia-animation2d")]
-#[test]
-fn sprite_animation_clip_names_the_frame_whose_sprite_is_no_asset() {
-    let dir = tempfile::tempdir().unwrap();
-    let request = analyze_source(
-        dir.path(),
-        "clip.acaciadata",
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"acacia.sprite_animation_clip\"\n\
-         repeat_count = 0\n\
-         direction = \"forward\"\n\
-         [[frames]]\n\
-         sprite = \"project://assets/hero.png\"\n\
-         duration = 0.1\n",
-    );
-
-    let error = AcaciaDataImporter::test_with_packages(true, false, false, false, false)
-        .analyze(&request)
-        .unwrap_err();
-
-    assert_eq!(error.import_field(), Some("frames[0].sprite"), "{error}");
 }
 
 #[cfg(feature = "acacia-audio")]

@@ -1,7 +1,6 @@
 use super::*;
 use glam::Quat;
 
-#[cfg(feature = "acacia-animation3d")]
 #[test]
 fn rotations_are_normalised_and_a_degenerate_one_is_an_error() {
     let rotation = quat_from_array([0.0, 0.0, 0.0, 2.0], "rotation").unwrap();

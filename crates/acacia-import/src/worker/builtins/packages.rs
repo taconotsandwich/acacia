@@ -61,11 +61,11 @@ pub(super) fn register_enabled_importers(
     crate::acaciadata_importer::register_unconditional_typed_data(registry);
     #[cfg(feature = "acacia-animation2d")]
     if package_enabled(PACKAGE_ANIMATION2D) {
-        crate::acaciadata_importer::register_animation2d_typed_data(registry);
+        acacia_animation2d_import::register(registry);
     }
     #[cfg(feature = "acacia-animation3d")]
     if package_enabled(PACKAGE_ANIMATION) {
-        crate::acaciadata_importer::register_animation3d_typed_data(registry);
+        acacia_animation3d_import::register(registry);
     }
     #[cfg(feature = "acacia-audio")]
     if package_enabled(PACKAGE_AUDIO) {
@@ -118,6 +118,7 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-terrain3d",
         feature = "acacia-tilemap3d",
         feature = "acacia-ui",
+        feature = "acacia-animation2d",
         feature = "acacia-animation3d"
     )))]
     {

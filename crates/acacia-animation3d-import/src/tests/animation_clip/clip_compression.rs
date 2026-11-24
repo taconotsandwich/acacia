@@ -2,10 +2,14 @@ use super::*;
 use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_file,
 };
+use acacia_core::AssetId;
+use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
 
 fn source(compression: &str) -> String {
     let keys: String = (0..128)
@@ -66,27 +70,23 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
     )
     .unwrap();
     let key = AssetKey::project("assets/clip.acaciadata").unwrap();
-    let importer = AcaciaDataImporter::test_with_packages(false, true, false, false, false);
-    let analysis = importer
-        .analyze(
-            &ImportAnalyzeRequest::new(
-                clip_id,
-                key.clone(),
-                path.to_string_lossy().into_owned(),
-                root.to_string_lossy().into_owned(),
-                ImporterSettings::empty(),
-                ImportTarget::default(),
-                BTreeMap::from([
-                    (key.clone(), clip_id),
-                    (
-                        AssetKey::project("assets/rig.fbx#skeleton.acaciadata").unwrap(),
-                        skeleton_id,
-                    ),
-                ]),
-            )
-            .unwrap(),
-        )
-        .map_err(|error| error.to_string())?;
+    let request = ImportAnalyzeRequest::new(
+        clip_id,
+        key.clone(),
+        path.to_string_lossy().into_owned(),
+        root.to_string_lossy().into_owned(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        BTreeMap::from([
+            (key.clone(), clip_id),
+            (
+                AssetKey::project("assets/rig.fbx#skeleton.acaciadata").unwrap(),
+                skeleton_id,
+            ),
+        ]),
+    )
+    .unwrap();
+    let analysis = analyze(&request).map_err(|error| error.to_string())?;
     assert_eq!(analysis.asset_dependencies(), [skeleton_id]);
     let identity = ImportActionIdentity::new(
         ImportPrimaryInput::new(clip_id, key, hash_file(&path).unwrap()).unwrap(),
@@ -105,7 +105,7 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
             "acaciadata",
             ACACIADATA_IMPORTER_ALGORITHM,
             analysis.action_variant(),
-            "acacia-import",
+            "acacia-animation3d",
             "test",
             ImporterImplementation::BuiltIn,
         )
@@ -121,9 +121,7 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
     .unwrap()
     .with_dependency_objects(HashMap::from([(skeleton_id, object)]))
     .unwrap();
-    let result = importer
-        .execute(&request, &mut ())
-        .map_err(|error| error.to_string())?;
+    let result = execute(&request).map_err(|error| error.to_string())?;
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     Ok(acacia_animation3d::asset_codec::decode(&bytes).unwrap())
 }
@@ -225,9 +223,7 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
             dir.path().join(name).to_string_lossy().into_owned(),
             ImporterSettings::empty(),
         );
-        let result = AcaciaDataImporter::test_with_packages(false, true, false, false, false)
-            .execute(&request, &mut ())
-            .map_err(|error| error.to_string())?;
+        let result = execute(&request).map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         Ok(clip.tracks.resident().unwrap().morphs[0]
@@ -262,10 +258,7 @@ fn invalid_authored_compression_reports_the_field_and_setting() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::test_with_packages(false, true, false, false, false)
-        .execute(&request, &mut ())
-        .unwrap_err()
-        .to_string();
+    let error = execute(&request).unwrap_err().to_string();
     assert!(error.contains("compression: "), "{error}");
     assert!(error.contains("default_morph"), "{error}");
 }
@@ -285,9 +278,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = AcaciaDataImporter::test_with_packages(false, true, false, false, false)
-        .execute(&request, &mut ())
-        .unwrap();
+    let result = execute(&request).unwrap();
     assert_eq!(result.outputs.len(), 5);
     let primary = &result.outputs[0];
     let bytes = fs::read(&primary.output_path).unwrap();
@@ -334,10 +325,7 @@ fn invalid_authored_streaming_names_the_field_and_setting() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::test_with_packages(false, true, false, false, false)
-        .execute(&request, &mut ())
-        .unwrap_err()
-        .to_string();
+    let error = execute(&request).unwrap_err().to_string();
     assert!(
         error.contains("streaming: ") && error.contains("segment_seconds"),
         "{error}"

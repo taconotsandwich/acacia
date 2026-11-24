@@ -1,5 +1,4 @@
 use super::*;
-use crate::acaciadata_importer::montage::MONTAGE_TYPE_NAME;
 use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::montage::{
@@ -7,11 +6,23 @@ use acacia_animation3d::montage::{
     MontageInterruption, MontageSectionDescriptor, MontageSource, SlotReplacement,
 };
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
+use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
+use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
+
+fn analyze_import(request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+    crate::test_support::analyze(&MontageImporter, request)
+}
+
+fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    crate::test_support::execute(&MontageImporter, request)
+}
 
 /// Two sections over one clip, the first leading to the second.
 fn descriptor(clip: AssetId, second_end: f32) -> MontageDescriptor {
@@ -96,9 +107,7 @@ fn fixture(second_end: f32) -> Fixture {
         ]),
     )
     .unwrap();
-    let analysis = AcaciaDataImporter::test_default()
-        .analyze(&analyze)
-        .unwrap();
+    let analysis = analyze_import(&analyze).unwrap();
     // Both sections cut the one clip, and it counts once.
     assert_eq!(
         analysis.asset_dependencies().iter().collect::<Vec<_>>(),
@@ -121,7 +130,7 @@ fn fixture(second_end: f32) -> Fixture {
             "acaciadata",
             ACACIADATA_IMPORTER_ALGORITHM,
             analysis.action_variant(),
-            "acacia-import",
+            "acacia-animation3d",
             "test",
             ImporterImplementation::BuiltIn,
         )
@@ -143,9 +152,7 @@ fn fixture(second_end: f32) -> Fixture {
 #[test]
 fn an_authored_montage_imports_with_everything_it_authored() {
     let fixture = fixture(1.0);
-    let result = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap();
+    let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     assert_eq!(result.outputs.len(), 1);
     let output = &result.outputs[0];
@@ -173,8 +180,6 @@ fn an_authored_montage_imports_with_everything_it_authored() {
 #[test]
 fn a_section_cut_past_the_end_of_its_clip_fails_the_import() {
     let fixture = fixture(1.5);
-    let error = AcaciaDataImporter::test_default()
-        .execute(&fixture.request, &mut ())
-        .unwrap_err();
+    let error = execute_import(&fixture.request).unwrap_err();
     assert!(error.to_string().contains("attack.acaciadata"), "{error}");
 }

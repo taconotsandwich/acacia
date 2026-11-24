@@ -7,6 +7,8 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-api-manifest"
         | "acacia-aseprite"
         | "acacia-animation-inspection"
+        | "acacia-animation2d-import"
+        | "acacia-animation3d-import"
         | "acacia-audio-editor"
         | "acacia-behavior-inspection"
         | "acacia-benchmark-support"

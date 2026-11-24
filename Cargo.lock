@@ -205,6 +205,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation2d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "serde",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
@@ -259,6 +274,22 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-animation3d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "glam 0.34.2",
+ "serde",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -2378,8 +2409,9 @@ dependencies = [
 name = "acacia-import"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
+ "acacia-animation2d-import",
  "acacia-animation3d",
+ "acacia-animation3d-import",
  "acacia-api-desc",
  "acacia-app",
  "acacia-aseprite",

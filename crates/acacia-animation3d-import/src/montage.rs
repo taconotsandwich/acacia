@@ -1,37 +1,24 @@
 //! Animation montages, compiled against the imported clips their sections cut.
 
-#[cfg(feature = "acacia-animation3d")]
+use std::collections::HashSet;
 use std::sync::Arc;
 
-#[cfg(feature = "acacia-animation3d")]
-use std::collections::HashSet;
-
-#[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::montage::MontageSource;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::source::AcaciaDataSource;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed::write_single_output;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::TypedDataImporter;
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const MONTAGE_TYPE_NAME: &str = "acacia.animation3d.montage";
+const MONTAGE_TYPE_NAME: &str = "acacia.animation3d.montage";
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) fn montage() -> Arc<dyn TypedDataImporter> {
+pub(crate) fn montage() -> Arc<dyn TypedDataImporter> {
     Arc::new(MontageImporter)
 }
 
-#[cfg(feature = "acacia-animation3d")]
 struct MontageImporter;
 
-#[cfg(feature = "acacia-animation3d")]
 impl TypedDataImporter for MontageImporter {
     fn type_name(&self) -> &'static str {
         MONTAGE_TYPE_NAME
@@ -89,7 +76,6 @@ impl TypedDataImporter for MontageImporter {
     }
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn read_source(source: AcaciaDataSource<'_>) -> Result<MontageSource, AssetRegistryError> {
     let source: MontageSource = source.deserialize()?;
     source
@@ -97,3 +83,7 @@ fn read_source(source: AcaciaDataSource<'_>) -> Result<MontageSource, AssetRegis
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
     Ok(source)
 }
+
+#[cfg(test)]
+#[path = "tests/montage/mod.rs"]
+mod tests;

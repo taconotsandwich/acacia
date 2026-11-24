@@ -235,17 +235,14 @@ duration = 0.25
         .expect("resolve animation output")
         .expect("animation output path");
     let anim_bytes = fs::read(anim_path).expect("read anim cache");
-    let stored: StoredSpriteAnimationClip = acacia_binary::from_value(
+    let stored: StoredSpriteAnimationClipOutput = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&anim_bytes).expect("decode anim AVAL"),
     )
     .expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
     assert_eq!(stored.frame_durations, vec![0.125, 0.25]);
     assert_eq!(stored.repeat_count, 0);
-    assert_eq!(
-        stored.direction,
-        acacia_animation2d::PlaybackDirection::Forward
-    );
+    assert_eq!(stored.direction, "forward");
 
     fs::remove_dir_all(&project).ok();
 }

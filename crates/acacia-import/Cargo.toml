@@ -71,6 +71,7 @@ acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
     "acacia-core",
+    "dep:acacia-animation3d-import",
     "dep:acacia-animation3d",
     "acacia-animation3d/authoring",
     "acacia-gltf?/animation",
@@ -209,7 +210,7 @@ acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
-    "dep:acacia-animation2d",
+    "dep:acacia-animation2d-import",
 ]
 acacia-environment3d = ["acacia-rendering3d"]
 acacia-water = ["acacia-rendering3d"]
@@ -242,6 +243,7 @@ acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
+acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
@@ -277,7 +279,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
-acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain3d` feature above

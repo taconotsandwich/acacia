@@ -1,35 +1,24 @@
 //! Animation retarget maps, compiled against the imported skeletons they map
 //! between.
 
-#[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 
-#[cfg(feature = "acacia-animation3d")]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::source::AcaciaDataSource;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed::write_single_output;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-#[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::TypedDataImporter;
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const RETARGET_MAP_TYPE_NAME: &str = "acacia.animation3d.retargetmap";
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const RETARGET_MAP_ACTION: &str = "compiled-hierarchy-rest-corrections";
+const RETARGET_MAP_TYPE_NAME: &str = "acacia.animation3d.retargetmap";
+const RETARGET_MAP_ACTION: &str = "compiled-hierarchy-rest-corrections";
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) fn retarget_map() -> Arc<dyn TypedDataImporter> {
+pub(crate) fn retarget_map() -> Arc<dyn TypedDataImporter> {
     Arc::new(RetargetMapImporter)
 }
 
-#[cfg(feature = "acacia-animation3d")]
 struct RetargetMapImporter;
 
-#[cfg(feature = "acacia-animation3d")]
 impl TypedDataImporter for RetargetMapImporter {
     fn type_name(&self) -> &'static str {
         RETARGET_MAP_TYPE_NAME
@@ -91,7 +80,6 @@ impl TypedDataImporter for RetargetMapImporter {
     }
 }
 
-#[cfg(feature = "acacia-animation3d")]
 fn read_source(
     source: AcaciaDataSource<'_>,
 ) -> Result<acacia_animation3d::retarget::RetargetMapSource, AssetRegistryError> {
@@ -101,3 +89,7 @@ fn read_source(
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
     Ok(source)
 }
+
+#[cfg(test)]
+#[path = "tests/retarget/mod.rs"]
+mod tests;

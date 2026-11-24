@@ -1,5 +1,4 @@
 use super::*;
-use crate::acaciadata_importer::motion_database::MOTION_DATABASE_ACTION;
 use acacia_animation3d::asset_codec;
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode, RootMotionTrack};
 use acacia_animation3d::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
@@ -21,15 +20,26 @@ use acacia_animation3d::{
     AnimationCurve, BoneTrack, ClipSource, InterpolationMode, Keyframe, LoadedClipSource,
 };
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetId};
+use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use acacia_loader::{AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+fn analyze_import(request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+    crate::test_support::analyze(&MotionDatabaseImporter, request)
+}
+
+fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    crate::test_support::execute(&MotionDatabaseImporter, request)
+}
 
 fn skeleton(leg: f32) -> Skeleton {
     Skeleton::new(
@@ -218,7 +228,7 @@ impl Fixture {
             self.project.clone(),
         )
         .unwrap();
-        AcaciaDataImporter::test_default().analyze(&request)
+        analyze_import(&request)
     }
 
     /// An execute request pinning the objects of `declared` only.
@@ -244,7 +254,7 @@ impl Fixture {
                 "acaciadata",
                 ACACIADATA_IMPORTER_ALGORITHM,
                 action_variant,
-                "acacia-import",
+                "acacia-animation3d",
                 "test",
                 ImporterImplementation::BuiltIn,
             )
@@ -270,7 +280,7 @@ impl Fixture {
     fn import(&self) -> Result<(ImportExecuteRequest, ImportResult), AssetRegistryError> {
         let analysis = self.analyze()?;
         let request = self.request(analysis.asset_dependencies(), analysis.action_variant());
-        let result = AcaciaDataImporter::test_default().execute(&request, &mut ())?;
+        let result = execute_import(&request)?;
         Ok((request, result))
     }
 
@@ -441,7 +451,7 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
             .filter(|id| id != omitted)
             .collect();
         let request = fixture.request(&rest, analysis.action_variant());
-        let error = match AcaciaDataImporter::test_default().execute(&request, &mut ()) {
+        let error = match execute_import(&request) {
             Ok(_) => panic!("an undeclared {omitted} must fail the import"),
             Err(error) => error.to_string(),
         };
@@ -474,17 +484,4 @@ fn streamed_clips_are_rejected() {
         )),
         "{error}"
     );
-}
-
-#[test]
-fn motion_database_import_requires_the_animation_package() {
-    let fixture = Fixture::new();
-    let (request, _) = fixture.import().unwrap();
-    let error = match AcaciaDataImporter::test_with_packages(false, false, false, false, false)
-        .execute(&request, &mut ())
-    {
-        Ok(_) => panic!("the import must require acacia-animation3d"),
-        Err(error) => error.to_string(),
-    };
-    assert!(error.contains("acacia-animation3d"), "{error}");
 }

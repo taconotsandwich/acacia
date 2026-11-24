@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation2d::StoredSpriteAnimationClip;
 use acacia_animation3d::AnimationClip3D;
 use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
@@ -40,6 +39,14 @@ struct RequestPaths<'a> {
     output_dir: &'a Path,
     asset_dir: &'a Path,
     registry_path: &'a str,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredSpriteAnimationClipOutput {
+    frames: Vec<AssetId>,
+    frame_durations: Vec<f32>,
+    repeat_count: u32,
+    direction: String,
 }
 
 fn execute_request(

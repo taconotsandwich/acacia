@@ -8,6 +8,7 @@ use crate::typed_data::{TypedDataImporter, TypedDataImporters};
 
 #[cfg(feature = "model-textures")]
 pub mod atex_texture_encoder;
+pub mod authored_enum;
 pub mod source;
 pub mod typed;
 pub mod typed_data;
