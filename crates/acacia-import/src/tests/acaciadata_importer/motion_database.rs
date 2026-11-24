@@ -218,7 +218,7 @@ impl Fixture {
             self.project.clone(),
         )
         .unwrap();
-        AcaciaDataImporter::default().analyze(&request)
+        AcaciaDataImporter::test_default().analyze(&request)
     }
 
     /// An execute request pinning the objects of `declared` only.
@@ -270,7 +270,7 @@ impl Fixture {
     fn import(&self) -> Result<(ImportExecuteRequest, ImportResult), AssetRegistryError> {
         let analysis = self.analyze()?;
         let request = self.request(analysis.asset_dependencies(), analysis.action_variant());
-        let result = AcaciaDataImporter::default().execute(&request, &mut ())?;
+        let result = AcaciaDataImporter::test_default().execute(&request, &mut ())?;
         Ok((request, result))
     }
 
@@ -441,7 +441,7 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
             .filter(|id| id != omitted)
             .collect();
         let request = fixture.request(&rest, analysis.action_variant());
-        let error = match AcaciaDataImporter::default().execute(&request, &mut ()) {
+        let error = match AcaciaDataImporter::test_default().execute(&request, &mut ()) {
             Ok(_) => panic!("an undeclared {omitted} must fail the import"),
             Err(error) => error.to_string(),
         };
@@ -480,7 +480,7 @@ fn streamed_clips_are_rejected() {
 fn motion_database_import_requires_the_animation_package() {
     let fixture = Fixture::new();
     let (request, _) = fixture.import().unwrap();
-    let error = match AcaciaDataImporter::for_packages(false, false, false, false, false)
+    let error = match AcaciaDataImporter::test_with_packages(false, false, false, false, false)
         .execute(&request, &mut ())
     {
         Ok(_) => panic!("the import must require acacia-animation3d"),

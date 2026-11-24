@@ -372,7 +372,7 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     fs::write(&source_path, mat_content).expect("write material");
 
     let mut pipeline =
-        pipeline_with_importer(&asset_dir, &cache_dir, crate::AcaciaDataImporter::default());
+        pipeline_with_importer(&asset_dir, &cache_dir, crate::AcaciaDataImporter::test_default());
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);

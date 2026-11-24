@@ -207,12 +207,12 @@ impl Fixture {
             known,
         )
         .unwrap();
-        AcaciaDataImporter::default().analyze(&request)
+        AcaciaDataImporter::test_default().analyze(&request)
     }
 
     /// Import with the action the pipeline builds from `analysis`.
     fn execute(&self, analysis: &ImportAnalysis) -> ImportResult {
-        AcaciaDataImporter::default()
+        AcaciaDataImporter::test_default()
             .execute(&self.execute_request(analysis), &mut ())
             .unwrap()
     }
@@ -388,7 +388,7 @@ fn dangling_references_fail_naming_their_field() {
             .into_owned(),
         ImporterSettings::empty(),
     );
-    let error = match AcaciaDataImporter::default().execute(&context, &mut ()) {
+    let error = match AcaciaDataImporter::test_default().execute(&context, &mut ()) {
         Err(error) => error.to_string(),
         Ok(_) => panic!("an undeclared timeline reference must fail the import"),
     };
@@ -423,7 +423,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
     let source = AcaciaDataSource::parse(&path, PLAIN).unwrap();
     let generic = bake_typed_acaciadata(&execute, TIMELINE_TYPE_NAME.to_string(), source).unwrap();
     let generic = output_bytes(&generic);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&execute, &mut ())
         .unwrap();
 

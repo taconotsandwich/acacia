@@ -41,7 +41,7 @@ fn importer_rejects_untyped_acaciadata() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = match AcaciaDataImporter::default().execute(&context, &mut ()) {
+    let error = match AcaciaDataImporter::test_default().execute(&context, &mut ()) {
         Err(error) => error,
         Ok(_) => panic!("untyped .acaciadata must be rejected"),
     };
@@ -56,7 +56,7 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::for_packages(false, false, false, false, false);
+    let importer = AcaciaDataImporter::test_with_packages(false, false, false, false, false);
     for (type_name, package) in [
         (
             "acacia.animation2d.spriteanimationclip",
@@ -96,7 +96,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::for_packages(false, false, false, false, false)
+    let result = AcaciaDataImporter::test_with_packages(false, false, false, false, false)
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -150,7 +150,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
         ]),
     )
     .unwrap();
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     let analysis = importer.analyze(&analyze).unwrap();
 
     assert_eq!(
@@ -277,7 +277,7 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
         ]),
     )
     .unwrap();
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     let analysis = importer.analyze(&analyze).unwrap();
 
     assert_eq!(
@@ -429,7 +429,7 @@ fn sprite_animation_clip_importer_rejects_noncanonical_schema_identity() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = AcaciaDataImporter::for_packages(true, false, false, false, false)
+    let error = AcaciaDataImporter::test_with_packages(true, false, false, false, false)
         .execute(&context, &mut ())
         .expect_err("noncanonical schema identity must be rejected");
 
@@ -455,7 +455,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = AcaciaDataImporter::default()
+    let error = AcaciaDataImporter::test_default()
         .execute(&context, &mut ())
         .expect_err("Graph source must never copy through")
         .to_string();
@@ -500,7 +500,9 @@ fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
         ),
     );
 
-    let error = AcaciaDataImporter::default().analyze(&request).unwrap_err();
+    let error = AcaciaDataImporter::test_default()
+        .analyze(&request)
+        .unwrap_err();
 
     assert_eq!(error.import_field(), Some("shader"), "{error}");
     assert!(error.to_string().contains("names no asset"), "{error}");
@@ -509,7 +511,7 @@ fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
 #[test]
 fn typed_importers_name_the_field_they_refuse() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     for (contents, field) in [
         (
             format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\n"),
@@ -556,7 +558,7 @@ fn sprite_animation_clip_names_the_frame_whose_sprite_is_no_asset() {
          duration = 0.1\n",
     );
 
-    let error = AcaciaDataImporter::for_packages(true, false, false, false, false)
+    let error = AcaciaDataImporter::test_with_packages(true, false, false, false, false)
         .analyze(&request)
         .unwrap_err();
 

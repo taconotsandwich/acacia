@@ -126,7 +126,7 @@ fn compiler_registry(compiler: FakeCompiler) -> GraphCompilerRegistry {
 }
 
 fn importer_with(compiler: FakeCompiler) -> AcaciaDataImporter {
-    AcaciaDataImporter::default().with_graph_compilers(compiler_registry(compiler))
+    AcaciaDataImporter::test_default().with_graph_compilers(compiler_registry(compiler))
 }
 
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
@@ -137,7 +137,7 @@ fn importer_with_animation_graph_compiler() -> AcaciaDataImporter {
             acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
         ))
         .unwrap();
-    AcaciaDataImporter::default().with_graph_compilers(registry)
+    AcaciaDataImporter::test_default().with_graph_compilers(registry)
 }
 
 fn graph_context_with_source(temp: &TempDir, bytes: &[u8]) -> ImportExecuteRequest {
@@ -189,7 +189,7 @@ fn graph_is_reserved_even_without_a_domain_compiler() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
     let context = graph_context(&temp);
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
 
     let error = importer
         .execute(&context, &mut ())
@@ -378,7 +378,7 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
         .unwrap()
         .replace("acacia.graph.v1", &format!("acacia.graph.v{}", u32::MAX));
     fs::write(context.source_path(), invalid).unwrap();
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
 
     let error = importer
         .execute(&context, &mut ())

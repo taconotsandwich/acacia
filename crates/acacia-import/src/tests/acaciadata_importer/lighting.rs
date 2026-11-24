@@ -40,7 +40,7 @@ fn lighting_sources_publish_validated_typed_payloads() {
                 .into_owned(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = AcaciaDataImporter::default()
+        let result = AcaciaDataImporter::test_default()
             .execute(&request, &mut ())
             .unwrap();
         assert_eq!(result.outputs[0].type_name, type_name);
@@ -52,7 +52,7 @@ fn lighting_sources_publish_validated_typed_payloads() {
         )
         .unwrap();
         assert!(
-            AcaciaDataImporter::default()
+            AcaciaDataImporter::test_default()
                 .execute(&request, &mut ())
                 .is_err()
         );

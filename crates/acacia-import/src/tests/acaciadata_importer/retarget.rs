@@ -125,7 +125,9 @@ fn fixture_with(
         ]),
     )
     .unwrap();
-    let analysis = AcaciaDataImporter::default().analyze(&analyze).unwrap();
+    let analysis = AcaciaDataImporter::test_default()
+        .analyze(&analyze)
+        .unwrap();
     assert_eq!(analysis.asset_dependencies().len(), 2);
     assert!(analysis.asset_dependencies().contains(&source_id));
     assert!(analysis.asset_dependencies().contains(&target_id));
@@ -175,7 +177,7 @@ fn fixture_with(
 #[test]
 fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
     let fixture = fixture(false);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap();
     fixture.request.validate_result(&result).unwrap();
@@ -193,13 +195,13 @@ fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
 #[test]
 fn retarget_import_reports_invalid_paths_and_changed_objects() {
     let fixture = fixture(true);
-    let error = AcaciaDataImporter::default()
+    let error = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(error.to_string().contains("absent"), "{error}");
     let fixture = self::fixture(false);
     fs::write(&fixture.target_path, b"changed").unwrap();
-    let error = AcaciaDataImporter::default()
+    let error = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(
@@ -211,7 +213,7 @@ fn retarget_import_reports_invalid_paths_and_changed_objects() {
 #[test]
 fn retarget_import_requires_the_animation_package() {
     let fixture = fixture(false);
-    let error = AcaciaDataImporter::for_packages(false, false, false, false, false)
+    let error = AcaciaDataImporter::test_with_packages(false, false, false, false, false)
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(error.to_string().contains("acacia-animation3d"), "{error}");
@@ -257,7 +259,7 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
     );
 
     let fixture = fixture_with(descriptor, &source, &target);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap();
     fixture.request.validate_result(&result).unwrap();
@@ -348,7 +350,7 @@ fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
     );
 
     let fixture = fixture_with(descriptor, &source, &target);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap();
     fixture.request.validate_result(&result).unwrap();

@@ -96,7 +96,9 @@ fn fixture(second_end: f32) -> Fixture {
         ]),
     )
     .unwrap();
-    let analysis = AcaciaDataImporter::default().analyze(&analyze).unwrap();
+    let analysis = AcaciaDataImporter::test_default()
+        .analyze(&analyze)
+        .unwrap();
     // Both sections cut the one clip, and it counts once.
     assert_eq!(
         analysis.asset_dependencies().iter().collect::<Vec<_>>(),
@@ -141,7 +143,7 @@ fn fixture(second_end: f32) -> Fixture {
 #[test]
 fn an_authored_montage_imports_with_everything_it_authored() {
     let fixture = fixture(1.0);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap();
     fixture.request.validate_result(&result).unwrap();
@@ -171,7 +173,7 @@ fn an_authored_montage_imports_with_everything_it_authored() {
 #[test]
 fn a_section_cut_past_the_end_of_its_clip_fails_the_import() {
     let fixture = fixture(1.5);
-    let error = AcaciaDataImporter::default()
+    let error = AcaciaDataImporter::test_default()
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(error.to_string().contains("attack.acaciadata"), "{error}");

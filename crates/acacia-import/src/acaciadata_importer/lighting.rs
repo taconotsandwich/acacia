@@ -1,6 +1,7 @@
 //! The baked lighting data types of `.acaciadata`, which bake to the validated
 //! payloads of the 3D rendering package.
 
+#[cfg(feature = "acacia-rendering3d")]
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -12,28 +13,20 @@ use acacia_light3d::{LightmapData, ProbeVolumeData, ReflectionProbeData};
 
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_import_core::source::AcaciaDataSource;
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_import_core::typed_data::TypedDataImporter;
 
+#[cfg(feature = "acacia-rendering3d")]
 const LIGHTING_DATA_TYPE_NAMES: [&str; 3] = [
     "acacia.light3d.reflectionprobedata",
     "acacia.light3d.probevolumedata",
     "acacia.light3d.lightmapdata",
 ];
 
-/// The importers of baked lighting data, when the project enables their
-/// package.
-pub(super) fn lighting_data(enabled: bool) -> [Arc<dyn TypedDataImporter>; 3] {
+#[cfg(feature = "acacia-rendering3d")]
+pub(super) fn lighting_data() -> [Arc<dyn TypedDataImporter>; 3] {
     LIGHTING_DATA_TYPE_NAMES.map(|type_name| -> Arc<dyn TypedDataImporter> {
-        #[cfg(feature = "acacia-rendering3d")]
-        if enabled {
-            return Arc::new(LightingDataImporter { type_name });
-        }
-        #[cfg(not(feature = "acacia-rendering3d"))]
-        let _ = enabled;
-        Arc::new(UnavailableTypedData {
-            type_name,
-            package: "acacia-rendering3d",
-        })
+        Arc::new(LightingDataImporter { type_name })
     })
 }
 

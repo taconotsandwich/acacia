@@ -12,6 +12,30 @@ use crate::source::AcaciaDataSource;
 
 pub const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-streamable-clips";
 
+pub const RESERVED_PACKAGE_TYPE_NAMES: &[(&str, &str)] = &[
+    ("Graph", "acacia-graph"),
+    (
+        "acacia.animation2d.spriteanimationclip",
+        "acacia-animation2d",
+    ),
+    ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
+    ("acacia.animation3d.montage", "acacia-animation3d"),
+    ("acacia.animation3d.motiondatabase", "acacia-animation3d"),
+    ("acacia.animation3d.retargetmap", "acacia-animation3d"),
+    ("acacia.audio.audioevent", "acacia-audio"),
+    ("acacia.audio.audiosnapshot", "acacia-audio"),
+    ("acacia.audio.audiostategroup", "acacia-audio"),
+    ("acacia.audio.audiosurfacematerial", "acacia-audio"),
+    ("acacia.audio.audioconversionprofile", "acacia-audio"),
+    ("acacia.audio.audiolanguagevariants", "acacia-audio"),
+    ("acacia.audio.audioreflectsettings", "acacia-audio"),
+    ("acacia.audio.midisampler", "acacia-audio"),
+    ("acacia.light3d.reflectionprobedata", "acacia-rendering3d"),
+    ("acacia.light3d.probevolumedata", "acacia-rendering3d"),
+    ("acacia.light3d.lightmapdata", "acacia-rendering3d"),
+    ("acacia.tilemap.tiledata3d", "acacia-tilemap3d"),
+];
+
 /// Imports the `.acaciadata` sources whose `type` header names it. The
 /// `.acaciadata` importer reads and parses each source once, reads its header
 /// and hands the parsed source to the importer of its type; a type with none
@@ -69,6 +93,14 @@ pub fn import_analysis(action: &str) -> Result<ImportAnalysis, AssetRegistryErro
 pub struct TypedDataImporters(HashMap<&'static str, Arc<dyn TypedDataImporter>>);
 
 impl TypedDataImporters {
+    pub fn reserved() -> Self {
+        let mut importers = Self::default();
+        for &(type_name, package) in RESERVED_PACKAGE_TYPE_NAMES {
+            importers.insert(Arc::new(UnavailableTypedData { type_name, package }));
+        }
+        importers
+    }
+
     /// Import the sources of `importer`'s type with it, in place of the
     /// importer of that type before.
     pub fn insert(&mut self, importer: Arc<dyn TypedDataImporter>) {

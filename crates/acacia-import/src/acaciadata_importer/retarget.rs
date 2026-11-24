@@ -1,6 +1,7 @@
 //! Animation retarget maps, compiled against the imported skeletons they map
 //! between.
 
+#[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation3d")]
@@ -12,24 +13,17 @@ use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_single_output;
 #[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
+#[cfg(feature = "acacia-animation3d")]
+use acacia_import_core::typed_data::TypedDataImporter;
 
+#[cfg(feature = "acacia-animation3d")]
 pub(super) const RETARGET_MAP_TYPE_NAME: &str = "acacia.animation3d.retargetmap";
 #[cfg(feature = "acacia-animation3d")]
 pub(super) const RETARGET_MAP_ACTION: &str = "compiled-hierarchy-rest-corrections";
 
-/// The importer of retarget maps, when the project enables 3D animation.
-pub(super) fn retarget_map(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-animation3d")]
-    if enabled {
-        return Arc::new(RetargetMapImporter);
-    }
-    #[cfg(not(feature = "acacia-animation3d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: RETARGET_MAP_TYPE_NAME,
-        package: "acacia-animation3d",
-    })
+#[cfg(feature = "acacia-animation3d")]
+pub(super) fn retarget_map() -> Arc<dyn TypedDataImporter> {
+    Arc::new(RetargetMapImporter)
 }
 
 #[cfg(feature = "acacia-animation3d")]

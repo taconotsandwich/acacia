@@ -1,6 +1,7 @@
 //! `acacia.tilemap.tiledata3d` sources, which bake to the stored cell format of
 //! the 3D tilemap package.
 
+#[cfg(feature = "acacia-tilemap3d")]
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-tilemap3d")]
@@ -10,22 +11,15 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_import_core::source::AcaciaDataSource;
 #[cfg(feature = "acacia-tilemap3d")]
 use acacia_import_core::typed::write_single_output;
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
+#[cfg(feature = "acacia-tilemap3d")]
+use acacia_import_core::typed_data::TypedDataImporter;
 
+#[cfg(feature = "acacia-tilemap3d")]
 pub(super) const TILE_DATA_3D_TYPE_NAME: &str = "acacia.tilemap.tiledata3d";
 
-/// The importer of 3D tile data, when the project enables its package.
-pub(super) fn tile_data_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-tilemap3d")]
-    if enabled {
-        return Arc::new(TileData3DImporter);
-    }
-    #[cfg(not(feature = "acacia-tilemap3d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: TILE_DATA_3D_TYPE_NAME,
-        package: "acacia-tilemap3d",
-    })
+#[cfg(feature = "acacia-tilemap3d")]
+pub(super) fn tile_data_3d() -> Arc<dyn TypedDataImporter> {
+    Arc::new(TileData3DImporter)
 }
 
 #[cfg(feature = "acacia-tilemap3d")]

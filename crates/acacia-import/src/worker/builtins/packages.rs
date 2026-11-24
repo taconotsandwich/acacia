@@ -13,9 +13,17 @@ use acacia_graph::GraphCompilerRegistry;
 use std::sync::Arc;
 
 use acacia_import_core::ImporterRegistry;
+use acacia_import_core::typed_data::TypedDataImporters;
 
+#[cfg(any(
+    feature = "acacia-animation3d",
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx"
+))]
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
+#[cfg(feature = "acacia-animation2d")]
 const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
+#[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(all(feature = "acacia-graph", feature = "acacia-behavior"))]
 const PACKAGE_BEHAVIOR: &str = "acacia-behavior";
@@ -39,6 +47,7 @@ const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
 const PACKAGE_IMPORT_ASEPRITE: &str = "acacia-import-aseprite";
 #[cfg(feature = "acacia-terrain3d")]
 const PACKAGE_TERRAIN: &str = "acacia-terrain3d";
+#[cfg(feature = "acacia-tilemap3d")]
 const PACKAGE_TILEMAP3D: &str = "acacia-tilemap3d";
 #[cfg(feature = "acacia-ui")]
 const PACKAGE_UI: &str = "acacia-ui";
@@ -49,6 +58,27 @@ pub(super) fn register_enabled_importers(
     registry: &mut impl ImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
+    crate::acaciadata_importer::register_unconditional_typed_data(registry);
+    #[cfg(feature = "acacia-animation2d")]
+    if package_enabled(PACKAGE_ANIMATION2D) {
+        crate::acaciadata_importer::register_animation2d_typed_data(registry);
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    if package_enabled(PACKAGE_ANIMATION) {
+        crate::acaciadata_importer::register_animation3d_typed_data(registry);
+    }
+    #[cfg(feature = "acacia-audio")]
+    if package_enabled(PACKAGE_AUDIO) {
+        crate::acaciadata_importer::register_audio_typed_data(registry);
+    }
+    #[cfg(feature = "acacia-rendering3d")]
+    if package_enabled(PACKAGE_RENDER3D) {
+        crate::acaciadata_importer::register_rendering3d_typed_data(registry);
+    }
+    #[cfg(feature = "acacia-tilemap3d")]
+    if package_enabled(PACKAGE_TILEMAP3D) {
+        crate::acaciadata_importer::register_tilemap3d_typed_data(registry);
+    }
     #[cfg(feature = "acacia-rendering")]
     register_render_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-rendering3d")]
@@ -65,7 +95,6 @@ pub(super) fn register_enabled_importers(
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
-    register_acaciadata_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-rendering2d")]
     register_render2d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-tilemap")]
@@ -188,25 +217,18 @@ fn register_video_importers(
     }
 }
 
-fn register_acaciadata_importer(
-    registry: &mut impl ImporterRegistry,
+pub(super) fn acaciadata_importer(
+    typed: TypedDataImporters,
     package_enabled: impl Fn(&str) -> bool,
-) {
-    // `.acaciadata` is the common authored-data envelope. Graph source uses it
-    // even in projects that enable neither animation nor render2d, so its
-    // importer is an unconditional authoring/build boundary.
-    let importer = crate::acaciadata_importer::AcaciaDataImporter::for_packages(
-        package_enabled(PACKAGE_ANIMATION2D),
-        package_enabled(PACKAGE_ANIMATION),
-        package_enabled(PACKAGE_TILEMAP3D),
-        package_enabled("acacia-rendering3d"),
-        package_enabled(PACKAGE_AUDIO),
-    );
-
+) -> crate::acaciadata_importer::AcaciaDataImporter {
+    let importer = crate::acaciadata_importer::AcaciaDataImporter::new(typed);
     #[cfg(feature = "acacia-graph")]
-    let importer = importer.with_graph_compilers(built_in_graph_compilers(package_enabled));
-
-    registry.register_builtin(importer);
+    if package_enabled(PACKAGE_GRAPH) {
+        return importer.with_graph_compilers(built_in_graph_compilers(package_enabled));
+    }
+    #[cfg(not(feature = "acacia-graph"))]
+    let _ = package_enabled;
+    importer
 }
 
 #[cfg(feature = "acacia-graph")]

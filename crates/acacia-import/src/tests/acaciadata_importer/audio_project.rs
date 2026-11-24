@@ -145,5 +145,5 @@ impl Project {
 }
 
 fn importer() -> AcaciaDataImporter {
-    AcaciaDataImporter::for_packages(false, false, false, false, true)
+    AcaciaDataImporter::test_with_packages(false, false, false, false, true)
 }

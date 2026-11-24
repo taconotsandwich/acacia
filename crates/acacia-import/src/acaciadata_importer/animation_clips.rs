@@ -28,47 +28,30 @@ use super::authored_enum;
 use acacia_import_core::source::AcaciaDataSource;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_import_core::typed::write_single_output;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_import_core::typed_data::TypedDataImporter;
 #[cfg(feature = "acacia-animation2d")]
 use acacia_import_core::typed_data::resolved_reference;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_import_core::typed_data::{FieldReference, field_error};
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
+#[cfg(feature = "acacia-animation2d")]
 const SPRITE_ANIMATION_CLIP_TYPE_NAME: &str = "acacia.animation2d.spriteanimationclip";
+#[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
 #[cfg(feature = "acacia-animation2d")]
 const SPRITE_ANIMATION_CLIP_SCHEMA: &str = "acacia.sprite_animation_clip";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
-/// The importer of sprite animation clips, when the project enables their
-/// package.
-pub(super) fn sprite_animation_clip(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-animation2d")]
-    if enabled {
-        return Arc::new(SpriteAnimationClipImporter);
-    }
-    #[cfg(not(feature = "acacia-animation2d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: SPRITE_ANIMATION_CLIP_TYPE_NAME,
-        package: "acacia-animation2d",
-    })
+#[cfg(feature = "acacia-animation2d")]
+pub(super) fn sprite_animation_clip() -> Arc<dyn TypedDataImporter> {
+    Arc::new(SpriteAnimationClipImporter)
 }
 
-/// The importer of 3D animation clips, when the project enables their
-/// package.
-pub(super) fn animation_clip_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-animation3d")]
-    if enabled {
-        return Arc::new(AnimationClip3DImporter);
-    }
-    #[cfg(not(feature = "acacia-animation3d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: ANIMATION_CLIP_3D_TYPE_NAME,
-        package: "acacia-animation3d",
-    })
+#[cfg(feature = "acacia-animation3d")]
+pub(super) fn animation_clip_3d() -> Arc<dyn TypedDataImporter> {
+    Arc::new(AnimationClip3DImporter)
 }
 
 #[cfg(feature = "acacia-animation2d")]

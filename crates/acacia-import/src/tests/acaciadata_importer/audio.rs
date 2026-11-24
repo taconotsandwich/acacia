@@ -96,7 +96,7 @@ struct Baked {
 }
 
 fn importer() -> AcaciaDataImporter {
-    AcaciaDataImporter::for_packages(false, false, false, false, true)
+    AcaciaDataImporter::test_with_packages(false, false, false, false, true)
 }
 
 fn import(
@@ -197,7 +197,7 @@ fn rejection(name: &str, text: &str) -> (String, String) {
 
 #[test]
 fn document_types_match_their_runtime_assets() {
-    let mut type_names: Vec<_> = audio::importers(true)
+    let mut type_names: Vec<_> = audio::importers()
         .iter()
         .map(|importer| importer.type_name())
         .collect();
@@ -215,12 +215,13 @@ fn document_types_match_their_runtime_assets() {
     expected.sort_unstable();
     assert_eq!(type_names, expected);
 
-    let mut unavailable: Vec<_> = audio::importers(false)
-        .iter()
-        .map(|importer| importer.type_name())
-        .collect();
-    unavailable.sort_unstable();
-    assert_eq!(unavailable, expected);
+    let reserved = acacia_import_core::typed_data::TypedDataImporters::reserved();
+    for &type_name in &expected {
+        let importer = reserved
+            .get(type_name)
+            .expect("audio types must remain reserved when audio is unavailable");
+        assert_eq!(importer.type_name(), type_name);
+    }
 }
 
 #[test]
@@ -561,7 +562,7 @@ fn audio_documents_need_the_audio_package() {
             dir.path().join("cache").to_str().unwrap(),
             ImporterSettings::empty(),
         );
-        let error = AcaciaDataImporter::for_packages(false, false, false, false, false)
+        let error = AcaciaDataImporter::test_with_packages(false, false, false, false, false)
             .execute(&request, &mut ())
             .expect_err("a disabled package must reject the import");
         assert!(error.to_string().contains("acacia-audio"), "{error}");

@@ -81,7 +81,7 @@ fn importer() -> AcaciaDataImporter {
     registry
         .register(Arc::new(AudioGraphCompiler::new()))
         .unwrap();
-    AcaciaDataImporter::default().with_graph_compilers(registry)
+    AcaciaDataImporter::test_default().with_graph_compilers(registry)
 }
 
 fn request(temp: &TempDir, source: &str) -> ImportExecuteRequest {

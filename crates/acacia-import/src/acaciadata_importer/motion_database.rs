@@ -1,6 +1,7 @@
 //! Motion databases, baked from the clips, retarget maps and skeletons they
 //! name through the runtime's own database builder.
 
+#[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation3d")]
@@ -22,24 +23,17 @@ use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_single_output;
 #[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
+#[cfg(feature = "acacia-animation3d")]
+use acacia_import_core::typed_data::TypedDataImporter;
 
+#[cfg(feature = "acacia-animation3d")]
 pub(super) const MOTION_DATABASE_TYPE_NAME: &str = "acacia.animation3d.motiondatabase";
 #[cfg(feature = "acacia-animation3d")]
 pub(super) const MOTION_DATABASE_ACTION: &str = "sampled-clip-features";
 
-/// The importer of motion databases, when the project enables 3D animation.
-pub(super) fn motion_database(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-animation3d")]
-    if enabled {
-        return Arc::new(MotionDatabaseImporter);
-    }
-    #[cfg(not(feature = "acacia-animation3d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: MOTION_DATABASE_TYPE_NAME,
-        package: "acacia-animation3d",
-    })
+#[cfg(feature = "acacia-animation3d")]
+pub(super) fn motion_database() -> Arc<dyn TypedDataImporter> {
+    Arc::new(MotionDatabaseImporter)
 }
 
 #[cfg(feature = "acacia-animation3d")]

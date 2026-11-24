@@ -1,5 +1,6 @@
 //! Animation montages, compiled against the imported clips their sections cut.
 
+#[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation3d")]
@@ -16,22 +17,15 @@ use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_single_output;
 #[cfg(feature = "acacia-animation3d")]
 use acacia_import_core::typed_data::FieldReference;
-use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
+#[cfg(feature = "acacia-animation3d")]
+use acacia_import_core::typed_data::TypedDataImporter;
 
+#[cfg(feature = "acacia-animation3d")]
 pub(super) const MONTAGE_TYPE_NAME: &str = "acacia.animation3d.montage";
 
-/// The importer of montages, when the project enables 3D animation.
-pub(super) fn montage(enabled: bool) -> Arc<dyn TypedDataImporter> {
-    #[cfg(feature = "acacia-animation3d")]
-    if enabled {
-        return Arc::new(MontageImporter);
-    }
-    #[cfg(not(feature = "acacia-animation3d"))]
-    let _ = enabled;
-    Arc::new(UnavailableTypedData {
-        type_name: MONTAGE_TYPE_NAME,
-        package: "acacia-animation3d",
-    })
+#[cfg(feature = "acacia-animation3d")]
+pub(super) fn montage() -> Arc<dyn TypedDataImporter> {
+    Arc::new(MontageImporter)
 }
 
 #[cfg(feature = "acacia-animation3d")]

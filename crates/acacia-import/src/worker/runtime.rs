@@ -23,6 +23,7 @@ use super::capabilities::validate_engine_package_capabilities;
 use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
 use crate::pipeline::failure::with_import_field;
 use acacia_import_core::ImporterRegistry;
+use acacia_import_core::typed_data::{TypedDataImporter, TypedDataImporters};
 
 mod builtin_catalog;
 mod coordinator_input;
@@ -237,6 +238,7 @@ pub(super) struct WorkerRuntime {
     engine_identity: String,
     importers: Vec<Box<dyn Importer>>,
     importer_indices: HashMap<String, usize>,
+    typed_data: TypedDataImporters,
     catalog: ImporterCatalog,
     _libraries: FunctionRegistry,
 }
@@ -252,6 +254,7 @@ impl WorkerRuntime {
             engine_identity: initialization.engine_identity().to_string(),
             importers: Vec::new(),
             importer_indices: HashMap::new(),
+            typed_data: TypedDataImporters::reserved(),
             catalog: ImporterCatalog::empty(),
             _libraries: FunctionRegistry::new(),
         };
@@ -603,6 +606,14 @@ impl ImporterRegistry for WorkerRuntime {
     fn register_builtin(&mut self, importer: impl Importer) {
         self.register(importer, ImporterImplementation::BuiltIn)
             .expect("built-in importers must form a valid collision-free catalog");
+    }
+
+    fn register_typed_data(&mut self, importer: Arc<dyn TypedDataImporter>) {
+        self.typed_data.insert(importer);
+    }
+
+    fn take_typed_data_importers(&mut self) -> TypedDataImporters {
+        std::mem::take(&mut self.typed_data)
     }
 }
 
