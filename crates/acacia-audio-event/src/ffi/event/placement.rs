@@ -1,5 +1,6 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::mutate;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_core::AudioEventId;
 #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
 use acacia_audio_core::ffi::value;
