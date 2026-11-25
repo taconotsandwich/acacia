@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity, InspectionRecord};
 use uuid::Uuid;
 
-use super::{INSPECTION_PROVIDERS, InspectionProvider};
+use acacia_editor_runtime::inspection::{INSPECTION_PROVIDERS, InspectionProvider};
 
 #[linkme::distributed_slice(INSPECTION_PROVIDERS)]
 static LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = linked_provider;

@@ -276,7 +276,10 @@ _lint-runtime *args:
 _lint-editor *args:
     @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
         -p acacia-acceptance \
+        -p acacia-animation2d-editor \
+        -p acacia-animation3d-editor \
         -p acacia-audio-editor \
+        -p acacia-behavior-editor \
         -p acacia-editor \
         -p acacia-editor-build \
         -p acacia-editor-cdylib \
@@ -303,6 +306,9 @@ _lint-editor *args:
         --features acacia-acceptance/acacia-rendering3d \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \
+        --features acacia-animation2d-editor/runtime \
+        --features acacia-animation3d-editor/runtime \
+        --features acacia-behavior-editor/runtime \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

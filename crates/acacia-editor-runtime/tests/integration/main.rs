@@ -12,8 +12,3 @@ mod video_presentation;
     feature = "editor-package-acacia-video"
 ))]
 mod audio_live;
-
-// The inspection providers the image's packages link, read through the
-// registry a play child serves them from.
-#[cfg(feature = "editor-package-acacia-editor")]
-mod inspection;

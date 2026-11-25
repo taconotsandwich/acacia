@@ -1,0 +1,31 @@
+[package]
+name = "acacia-animation3d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+runtime = ["dep:acacia-editor-runtime"]
+
+[dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
+linkme.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["runtime"]
+
+[lints]
+workspace = true

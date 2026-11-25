@@ -63,7 +63,7 @@ editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
 editor_ui_feature_entries = []
 editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-file-lock", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
-acceptance_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-play", "dep:acacia-editor-runtime", "dep:acacia-import"]
+acceptance_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-play", "dep:acacia-editor-runtime", "dep:acacia-import", "acacia-animation2d-editor?/runtime", "acacia-animation3d-editor?/runtime", "acacia-behavior-editor?/runtime"]
 
 [[packages]]
 id = "acacia-input"
@@ -193,7 +193,9 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering2d"]
-crates = ["acacia-animation2d"]
+crates = ["acacia-animation2d", "acacia-animation2d-editor"]
+editor_crates = ["acacia-animation2d-editor"]
+editor_runtime_crates = ["acacia-animation2d-editor"]
 runtime_features = ["acacia-animation2d"]
 editor_features = ["editor-package-acacia-animation2d"]
 runtime_feature_entries = ["dep:acacia-animation2d", "acacia-script-cs?/acacia-animation2d"]
@@ -207,6 +209,8 @@ facade_features = ["acacia-animation2d"]
 facade_feature_entries = ["dep:acacia-animation2d"]
 editor_host_feature_entries = ["dep:acacia-animation2d", "acacia-editor-manifest?/editor-package-acacia-animation2d", "acacia-editor?/editor-package-acacia-animation2d"]
 build_feature_entries = ["dep:acacia-animation2d"]
+
+acceptance_feature_entries = ["dep:acacia-animation2d-editor", "dep:acacia-animation2d"]
 
 [[packages]]
 id = "acacia-tilemap"
@@ -529,6 +533,7 @@ scripting_ffi_feature_entries = []
 editor_feature_entries = ["dep:acacia-graph", "acacia-import/acacia-graph", "dep:acacia-shader", "acacia-shader/graph-authoring", "acacia-animation3d?/graph-authoring", "acacia-editor-manifest?/editor-package-acacia-graph"]
 editor_manifest_feature_entries = []
 editor_runtime_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view", "acacia-behavior?/graph-authoring", "acacia-runtime/acacia-graph", "acacia-editor?/editor-package-acacia-graph", "acacia-editor-manifest?/editor-package-acacia-graph", "acacia-editor-host?/editor-package-acacia-graph"]
+acceptance_feature_entries = ["dep:acacia-graph", "acacia-behavior?/graph-authoring"]
 editor_app_feature_entries = ["acacia-audio-editor?/graph"]
 editor_ui_feature_entries = ["dep:acacia-graph", "acacia-animation3d?/graph-authoring", "acacia-audio-editor?/graph"]
 facade_features = ["acacia-graph"]
@@ -656,7 +661,9 @@ description = "3D animation clips, curves, skeletal playback, montages, root mot
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core"]
-crates = ["acacia-animation3d"]
+crates = ["acacia-animation3d", "acacia-animation3d-editor"]
+editor_crates = ["acacia-animation3d-editor"]
+editor_runtime_crates = ["acacia-animation3d-editor"]
 runtime_features = ["acacia-animation3d"]
 server_runtime_features = ["acacia-animation3d"]
 editor_features = ["editor-package-acacia-animation3d"]
@@ -673,7 +680,7 @@ facade_features = ["acacia-animation3d"]
 facade_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
 editor_host_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime", "acacia-world-hydrate?/animation3d", "acacia-graph-editor?/animation3d", "acacia-editor-manifest?/editor-package-acacia-animation3d", "acacia-editor?/editor-package-acacia-animation3d"]
 build_feature_entries = ["dep:acacia-animation3d"]
-acceptance_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
+acceptance_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime", "dep:acacia-animation3d-editor"]
 
 [[packages]]
 id = "acacia-timeline"
@@ -851,7 +858,9 @@ description = "Behavior graph assets, behavior runners, leaf binding, and behavi
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core"]
-crates = ["acacia-behavior"]
+crates = ["acacia-behavior", "acacia-behavior-editor"]
+editor_crates = ["acacia-behavior-editor"]
+editor_runtime_crates = ["acacia-behavior-editor"]
 runtime_features = ["acacia-behavior"]
 server_runtime_features = ["acacia-behavior"]
 editor_features = ["editor-package-acacia-behavior"]
@@ -865,6 +874,8 @@ editor_app_feature_entries = ["acacia-graph-editor?/behavior"]
 facade_features = ["acacia-behavior"]
 facade_feature_entries = ["dep:acacia-behavior"]
 editor_host_feature_entries = ["dep:acacia-behavior", "acacia-graph-editor?/behavior", "acacia-editor-manifest?/editor-package-acacia-behavior"]
+
+acceptance_feature_entries = ["dep:acacia-behavior-editor", "dep:acacia-behavior"]
 
 [[packages]]
 id = "acacia-collections"

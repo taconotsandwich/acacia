@@ -291,15 +291,6 @@ fn ready_leaf(records: &[InspectionRecord]) -> (u32, Option<bool>) {
 }
 
 #[test]
-fn a_world_without_brains_has_nothing_to_report() {
-    let mut world = World::new();
-    let entity = world.spawn();
-    world.assign_id(entity);
-
-    assert_eq!(inspector().capture(&world, &[]), Ok(Vec::new()));
-}
-
-#[test]
 fn every_state_and_task_under_run_carries_all_four_identities() {
     let settled = settled();
     let running = Running::started(&settled.document);

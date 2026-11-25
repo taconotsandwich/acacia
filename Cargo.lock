@@ -78,10 +78,16 @@ version = "0.1.0"
 dependencies = [
  "acacia",
  "acacia-acceptance-native-script-probe",
+ "acacia-animation2d",
+ "acacia-animation2d-editor",
  "acacia-animation3d",
+ "acacia-animation3d-editor",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-build",
@@ -93,6 +99,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-graph",
  "acacia-import",
  "acacia-import-cli",
  "acacia-input",
@@ -146,6 +153,7 @@ dependencies = [
  "tracing-subscriber",
  "tree-sitter",
  "tree-sitter-javascript",
+ "uuid",
  "wasmparser",
 ]
 
@@ -184,6 +192,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "linkme",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
@@ -212,6 +236,22 @@ dependencies = [
  "tracing",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-animation3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "linkme",
+ "uuid",
 ]
 
 [[package]]
@@ -601,6 +641,22 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-behavior-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "linkme",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -1202,9 +1258,12 @@ dependencies = [
 name = "acacia-editor-app"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-editor",
+ "acacia-animation3d-editor",
  "acacia-app",
  "acacia-asset",
  "acacia-audio-editor",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-console",
@@ -2680,7 +2739,10 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-editor",
+ "acacia-animation3d-editor",
  "acacia-asset",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-ecs",
  "acacia-editor",

@@ -1,7 +1,4 @@
-//! The providers reading a world the way a session's recorders leave it: each animator under its
-//! entity, and the history under the nil entity. Real sessions are covered in `animation_sessions`.
-
-use acacia_animation2d::{AnimationPlugin2D, Animator2D, SpriteAnimationClip};
+use super::provider;
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::descriptor::{
@@ -14,28 +11,20 @@ use acacia_animation3d::inspection::{
 use acacia_app::{App, MinimalPlugins};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
-use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHandle, PlaybackHistoryEntry,
-    PlaybackHistoryEvent, PlaybackOwner, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-};
+use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistoryEntry};
 use acacia_ecs::{Entity, FrameExecution, World};
-use acacia_editor_play::{GraphRevision, InspectionRecord};
+use acacia_editor_play::GraphRevision;
+use acacia_editor_play::InspectionRecord;
 use acacia_editor_runtime::InspectionProvider;
 use acacia_loader::Handle;
 use uuid::Uuid;
-
-use super::provider;
-
-/// An app that runs the animators, prepared for inspection by `provider`.
 fn session(provider: &dyn InspectionProvider) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationRuntimePlugin);
-    app.add_plugin(AnimationPlugin2D);
     provider.prepare(&mut app);
     app
 }
-
 /// The record answered for `entity`, under the id the recorder gave it.
 fn record_of<'a>(
     app: &App,
@@ -82,17 +71,11 @@ fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
 #[test]
 fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
     let world = World::new();
-
     assert_eq!(
         provider(ANIMATION3D_INSPECTION_DOMAIN).capture(&world, &[]),
         Ok(Vec::new())
     );
-    assert_eq!(
-        provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN).capture(&world, &[]),
-        Ok(Vec::new())
-    );
 }
-
 #[test]
 fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
     let animators = provider(ANIMATION3D_INSPECTION_DOMAIN);
@@ -138,42 +121,4 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
     assert_eq!(reading.graph_revision, None);
 
     assert_eq!(history(&records), Vec::new());
-}
-
-#[test]
-fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
-    let sprites = provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN);
-    let mut app = session(&*sprites);
-    let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    let clip_id = clip.id();
-    let entity = app.world.spawn();
-    app.world.add_component(entity, Animator2D::new(clip));
-    app.run_frame(FrameExecution::UpdateOnly);
-
-    let records = sprites.capture(&app.world, &[]).unwrap();
-    assert_eq!(records.len(), 2, "one for the animator and the history");
-
-    let record = record_of(&app, &records, entity);
-    assert_eq!(record.identity.graph_revision, None);
-    let rows: Vec<PlaybackRow> =
-        typed_payload::decode(PLAYBACK_ROWS_PAYLOAD, &record.payload).unwrap();
-    let [row] = rows.as_slice() else {
-        panic!("one row, not {rows:?}");
-    };
-    assert_eq!(row.handle, PlaybackHandle::INVALID);
-    assert_eq!(row.asset, Some(clip_id));
-
-    let history = history(&records);
-    let [entry] = history.as_slice() else {
-        panic!("one entry, not {history:?}");
-    };
-    assert_eq!(entry.entity, record.identity.entity);
-    assert_eq!(
-        entry.event,
-        PlaybackHistoryEvent::Started {
-            handle: PlaybackHandle::INVALID,
-            owner: PlaybackOwner::NONE,
-            asset: Some(clip_id),
-        }
-    );
 }

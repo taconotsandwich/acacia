@@ -29,7 +29,7 @@ mod cursor;
 mod enter;
 mod imported_assets;
 mod input;
-mod inspection;
+pub mod inspection;
 mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.

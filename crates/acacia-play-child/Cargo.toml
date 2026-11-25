@@ -104,6 +104,8 @@ editor-package-acacia-rendering2d = [
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-animation2d",
+    "dep:acacia-animation2d-editor",
+    "acacia-animation2d-editor/runtime",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -165,7 +167,11 @@ editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-environment3d",
 ]
-editor-package-acacia-animation3d = ["acacia-editor-runtime?/editor-package-acacia-animation3d"]
+editor-package-acacia-animation3d = [
+    "acacia-editor-runtime?/editor-package-acacia-animation3d",
+    "dep:acacia-animation3d-editor",
+    "acacia-animation3d-editor/runtime",
+]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
@@ -182,7 +188,11 @@ editor-package-acacia-navigation3d = ["acacia-editor-runtime?/editor-package-aca
 editor-package-acacia-networking = ["acacia-editor-runtime?/editor-package-acacia-networking"]
 editor-package-acacia-http = ["acacia-editor-runtime?/editor-package-acacia-http"]
 editor-package-acacia-persistence = ["acacia-editor-runtime?/editor-package-acacia-persistence"]
-editor-package-acacia-behavior = ["acacia-editor-runtime?/editor-package-acacia-behavior"]
+editor-package-acacia-behavior = [
+    "acacia-editor-runtime?/editor-package-acacia-behavior",
+    "dep:acacia-behavior-editor",
+    "acacia-behavior-editor/runtime",
+]
 editor-package-acacia-collections = ["acacia-editor-runtime?/editor-package-acacia-collections"]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-rendering2d",
@@ -202,6 +212,9 @@ editor-package-acacia-import-fbx = [
 ]
 
 [dependencies]
+acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = true }
+acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
+acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }

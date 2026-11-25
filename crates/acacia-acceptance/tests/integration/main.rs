@@ -1,6 +1,9 @@
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
 
+#[cfg(feature = "acacia-editor")]
+mod inspection;
+
 // The checked-in Gherkin corpus against the scenario harness.
 #[cfg(feature = "harness")]
 mod feature_contract;
