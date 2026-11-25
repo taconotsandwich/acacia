@@ -15,14 +15,14 @@ use acacia_editor::montage_authoring::MontageEdit;
 use acacia_editor::session::{
     AssetCreation, EditorCommandResult, EditorCommandStatus, EditorSession, WorldAssetTarget,
 };
-use acacia_editor_rs::{Value, json};
 use acacia_graph::{GraphNode, GraphValue, NodeId};
+use serde_json::{Value, json};
 
-use super::super::animation_inspection_tests::rig;
-use super::super::behavior_graph_tests::{
+use super::super::animation_inspection::rig;
+use super::super::behavior_graphs::{
     connect, enter, errors, imported, named, property_key, set_text,
 };
-use super::super::graph_schema_tests::create;
+use super::super::graph_schemas::create;
 use super::SLOT;
 
 const CHARACTER: &str = "assets/models/hero.gltf";

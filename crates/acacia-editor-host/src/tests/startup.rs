@@ -1,4 +1,5 @@
 use super::*;
+use crate::editor_services::fixture::services_for_session;
 use crate::startup::workload::write_render_project;
 
 #[test]
@@ -119,39 +120,6 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     let services =
         services_for_session(prepare_editor(project.path(), true, None).unwrap().session);
     assert!(services.initialize_extensions(true).is_err());
-}
-
-/// Live services for `session` on renderers that open no GPU device, for tests
-/// that never draw. On a software rasterizer each renderer that opens one
-/// compiles its whole pipeline set, about 1 GB and 10 s apiece.
-pub(crate) fn services_for_session(
-    session: EditorSession,
-) -> std::rc::Rc<crate::editor_services::EditorServices> {
-    use crate::{
-        editor_services::{EditorServiceInputs, EditorServices},
-        render_coordinator::VisibleRenderers,
-        viewport_contract::ViewportRenderer,
-    };
-    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
-    let (_, logs) = acacia_console::LogCollector::channel();
-    std::rc::Rc::new(
-        EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
-            managed_editor: Default::default(),
-            dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: renderer(),
-                asset_preview: renderer(),
-                game_view: renderer(),
-            },
-            thumbnail_renderer: renderer(),
-            logs,
-        })
-        .unwrap()
-        .with_linked_editors(std::rc::Rc::new(
-            acacia_editor_rs::LinkedEditorSession::default(),
-        )),
-    )
 }
 
 /// Open `project` the way the editor does up to its live services: prepare

@@ -129,7 +129,7 @@ impl Fixture {
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("native-plugins", project.display().to_string(), "ready");
         state.new_world("assets/worlds/main.acacia");
-        let services = crate::startup::tests::services_for_session(
+        let services = crate::editor_services::fixture::services_for_session(
             acacia_editor::session::EditorSession::from_state(state),
         );
         (project, services)

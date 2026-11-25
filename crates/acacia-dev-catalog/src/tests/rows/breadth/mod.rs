@@ -359,6 +359,7 @@ fn rows_carry_fixture_and_capability_wiring() {
         acceptance[0].waits,
         [
             IMPORT_WORKER_FIXTURE,
+            "editor.play-child-fixture",
             "acceptance.fixture-acacia-cli",
             "acceptance.fixture-editor-ui-driver",
             "acceptance.fixture-test-worker"

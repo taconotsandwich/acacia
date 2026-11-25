@@ -26,6 +26,8 @@ mod asset_preview;
 mod build_pipeline;
 mod component_guis;
 mod extensions;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod native_plugins;
 mod navigation_bake;
 #[cfg(feature = "editor-package-acacia-rendering3d")]

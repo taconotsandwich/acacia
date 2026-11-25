@@ -25,8 +25,9 @@ fn loaded(id: &str, provider: ExtensionProvider) -> LoadedEditorDeclarations {
 
 #[test]
 fn rust_metadata_never_reaches_the_managed_command_executor() {
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::new(),
+    );
     services
         .install_extensions(loaded("rust.command", ExtensionProvider::Rust))
         .unwrap();
@@ -53,8 +54,9 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
 
 #[test]
 fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::new(),
+    );
     services
         .install_extensions(loaded("shared", ExtensionProvider::CoreClr))
         .unwrap();
@@ -102,8 +104,9 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
             order,
         }],
     };
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::new(),
+    );
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             ManagedEditorDeclarations {
@@ -137,8 +140,9 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
 #[test]
 fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     use crate::managed_editor::EditorWindowDeclaration;
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::new(),
+    );
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             ManagedEditorDeclarations {
@@ -192,8 +196,9 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
 #[test]
 fn reloading_the_extension_code_closes_a_scope_left_open() {
     use acacia_editor_protocol::{EditorHostRequest, routes::api};
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::new(),
+    );
     let dispatch = |request: EditorHostRequest| {
         services.dispatch(
             &acacia_editor::host::EditorHost::new(),
@@ -255,7 +260,7 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Reload", project.path().display().to_string(), "Loaded");
-    let services = crate::startup::tests::services_for_session(
+    let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::from_state(state),
     );
     services.initialize_extensions(true).unwrap();

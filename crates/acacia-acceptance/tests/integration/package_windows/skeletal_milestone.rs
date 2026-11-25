@@ -21,23 +21,23 @@ use std::time::{Duration, Instant};
 use acacia_core::AssetId;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor_manifest::build_project_component_manifest;
-use acacia_editor_rs::Value;
 use acacia_graph::GraphElementId;
 use acacia_graph_editor::{
     AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, RowSelection,
 };
+use serde_json::Value;
 
-use super::EditorServices;
-use super::animation_inspection_tests::{play_child, routed, row as animation_row, short};
-use super::behavior_inspection_tests::{console, row as behavior_row};
-use super::graph_schema_tests::{GRAPH_EDITOR, install, project_session};
+use super::animation_inspection::{play_child, routed, row as animation_row, short};
+use super::behavior_inspection::{console, row as behavior_row};
+use super::graph_schemas::{GRAPH_EDITOR, project_session};
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 use authoring::{
     BRAIN, author_behavior, author_locomotion, author_montage, author_world, import_character,
     joint_height,
 };
 
-#[path = "skeletal_milestone_authoring.rs"]
 mod authoring;
 
 const PACKAGES: [&str; 5] = [
@@ -255,7 +255,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     let project = temp.path().join("hero-project");
     let session = project_session(&project, &PACKAGES);
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
-    let services = crate::startup::tests::services_for_session(session);
+    let services = acacia_editor_host::editor_services::fixture::services_for_session(session);
 
     // The brain, through the real generator. The palette holds the leaves of the build it reads.
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
@@ -265,7 +265,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         let built = session.build_scripts();
         assert!(built.is_success(), "{}", built.message);
     }
-    install(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     let (character, locomotion, behavior, strike, flinch) = {
         let mut session = services.session().borrow_mut();

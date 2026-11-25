@@ -80,6 +80,7 @@ impl Fixture {
             // the checkout, so the row sets no paths of its own.
             Self::AcceptanceExecutables => &[
                 IMPORT_WORKER_FIXTURE,
+                "editor.play-child-fixture",
                 "acceptance.fixture-acacia-cli",
                 "acceptance.fixture-editor-ui-driver",
                 "acceptance.fixture-test-worker",

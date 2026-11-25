@@ -43,33 +43,36 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 
 # An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
 [private, group("coreclr")]
-[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
+[metadata("packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child,import-worker")]
 coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::skeletal_milestone_tests::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage --locked -- --ignored --exact --test-threads=1
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::skeletal_milestone::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage -- --ignored --exact --test-threads=1
 
 # Behavior inspection in a running CoreCLR Play session
 [private, group("behavior"), group("coreclr")]
-[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
+[metadata("packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child,import-worker")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph --locked -- --ignored --exact --test-threads=1
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::behavior_inspection::a_running_session_answers_for_the_authored_parallel_graph -- --ignored --exact --test-threads=1
 
 # Sprite behavior workflow in a running CoreCLR Play session
 [private, group("coreclr")]
-[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
+[metadata("packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child,editor-dotnet,import-worker")]
 coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture editor-managed-declarations
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen --locked -- --ignored --exact --test-threads=1
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::sprite_milestone::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
 [private, group("coreclr")]

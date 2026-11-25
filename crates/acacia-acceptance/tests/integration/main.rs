@@ -4,6 +4,11 @@
 #[cfg(feature = "acacia-editor")]
 mod inspection;
 
+// The package editors driven through a live editor host, with the import
+// worker fixture its project loads use.
+#[cfg(all(unix, feature = "acacia-graph", feature = "import-worker-fixtures"))]
+mod package_windows;
+
 // The checked-in Gherkin corpus against the scenario harness.
 #[cfg(feature = "harness")]
 mod feature_contract;

@@ -21,12 +21,11 @@ use acacia_graph::{
     GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, VariableScope, descriptor,
 };
 
-use super::super::EditorServices;
-use super::super::behavior_graph_tests::{
-    enter, field, named, property_key, set_text, write_manifest,
-};
-use super::super::graph_schema_tests::{GRAPH_EDITOR, create, install, services};
-use crate::graph_projection::{GraphProjector, GraphPropertyProjection};
+use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_manifest};
+use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_editor_host::editor_services::fixture::install_linked_editors;
+use acacia_editor_host::graph_projection::{GraphProjector, GraphPropertyProjection};
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation3d"];
 pub(super) const SET_FLOAT: &str = "acacia.behavior.task.game.set-float";
@@ -278,7 +277,7 @@ impl Project {
         let root = temp.path().join("bindings-project");
         let services = services(&root, &PACKAGES);
         write_manifest(&root, MANIFEST);
-        install(&services, &root, &[GRAPH_EDITOR]);
+        install_linked_editors(&services, &root, &[GRAPH_EDITOR]);
         let (stand_in, graph, montage) = {
             let mut session = services.session().borrow_mut();
             let created = session.create_and_select_asset(AssetCreation::Material);

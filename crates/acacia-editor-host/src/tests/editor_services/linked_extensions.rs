@@ -77,9 +77,9 @@ fn services(project: &std::path::Path) -> Rc<EditorServices> {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("linked-editor", project.display().to_string(), "ready");
     state.new_world("assets/worlds/main.acacia");
-    crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::from_state(
-        state,
-    ))
+    crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::from_state(state),
+    )
 }
 
 fn install(services: &Rc<EditorServices>, project: &std::path::Path, linked: &[&str]) {

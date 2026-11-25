@@ -16,14 +16,15 @@ use acacia_editor::presentation::{
 };
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
-use acacia_editor_rs::{Value, json};
 use acacia_graph::{GraphElementId, GraphNode, GraphValue, NodeId};
 use acacia_graph_editor::{BehaviorInspection, InspectorRow, RowSelection};
+use serde_json::{Value, json};
 
-use super::behavior_graph_tests::{
-    connect, enter, errors, imported, named, property_key, set_text,
+use super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};
+use super::graph_schemas::{GRAPH_EDITOR, create, project_session, services};
+use acacia_editor_host::editor_services::fixture::{
+    install_linked_editors, update_extension_windows,
 };
-use super::graph_schema_tests::{GRAPH_EDITOR, create, install, project_session, services};
 
 const WINDOW: &str = "acacia.behavior.inspector";
 const DOCUMENT: &str = "package://acacia-graph/behavior-inspector.html";
@@ -53,7 +54,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspector-project");
     let services = services(&project, &["acacia-graph", "acacia-behavior"]);
-    install(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     assert!(
         services
@@ -76,8 +77,8 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     assert_eq!(services.extension_window_error(WINDOW), None);
 
     // Its refresh reads the routes from inside the window, with nothing in play.
-    services.update_extension_windows(Instant::now());
-    services.update_extension_windows(Instant::now() + Duration::from_secs(1));
+    update_extension_windows(&services, Instant::now());
+    update_extension_windows(&services, Instant::now() + Duration::from_secs(1));
     assert_eq!(services.extension_window_error(WINDOW), None);
     services.shutdown_with_host();
 }
@@ -242,7 +243,7 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
         &["acacia-graph", "acacia-behavior", "acacia-script-cs"],
     );
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
-    let services = crate::startup::tests::services_for_session(session);
+    let services = acacia_editor_host::editor_services::fixture::services_for_session(session);
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
         project.join("assets/scripts/csharp/InspectedBrain.cs"),
@@ -255,7 +256,7 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
         assert!(built.is_success(), "{}", built.message);
     }
     // The palette holds the leaves of the build it reads.
-    install(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     let authored = {
         let mut session = services.session().borrow_mut();

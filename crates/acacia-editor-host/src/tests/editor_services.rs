@@ -371,7 +371,8 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     let project = tempfile::tempdir().unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Build", project.path().display().to_string(), "Loaded");
-    let services = crate::startup::tests::services_for_session(EditorSession::from_state(state));
+    let services =
+        crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     let built = std::sync::Arc::default();
     services
         .background

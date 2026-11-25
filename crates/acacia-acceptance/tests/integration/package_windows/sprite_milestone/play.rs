@@ -21,18 +21,19 @@ use acacia_editor::presentation::options::filter_assets_by_kind;
 use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
-use acacia_editor_rs::{Value, json};
 use acacia_graph::{GraphDocument, GraphElementId, GraphSourceDocument, NodeId};
 use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection};
+use serde_json::{Value, json};
 
-use super::super::EditorServices;
-use super::super::behavior_graph_tests::{errors, field, imported, set_text};
-use super::super::graph_schema_tests::{GRAPH_EDITOR, install, project_session};
+use super::super::behavior_graphs::{errors, field, imported, set_text};
+use super::super::graph_schemas::{GRAPH_EDITOR, project_session};
 use super::{
     Machine, add_clip_key_edit, author_clip, author_machine, import_sprites, pick_asset,
     preview_clip,
 };
-use crate::graph_projection::{GraphProjector, GraphPropertyProjection};
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_editor_host::editor_services::fixture::install_linked_editors;
+use acacia_editor_host::graph_projection::{GraphProjector, GraphPropertyProjection};
 
 const PACKAGES: [&str; 4] = [
     "acacia-graph",
@@ -114,9 +115,9 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
 
 /// The project opened as the editor opens it, with its component manifest.
 fn editor_on(project: &Path) -> Rc<EditorServices> {
-    crate::managed_editor::fixture::install_harness_overrides();
-    let (_, session) = crate::project_init::open_project(project).unwrap();
-    crate::startup::tests::services_for_session(session)
+    acacia_editor_host::managed_editor::fixture::install_harness_overrides();
+    let (_, session) = acacia_editor_host::project_init::open_project(project).unwrap();
+    acacia_editor_host::editor_services::fixture::services_for_session(session)
 }
 
 fn short(asset: &str) -> String {
@@ -385,7 +386,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         assert!(built.is_success(), "{}", built.message);
     }
     // The palette holds the task the build wove, with no manifest written out by hand.
-    install(&editor, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&editor, &project, &[GRAPH_EDITOR]);
 
     // The clip, its preview, and the machine playing it. The task's row offers the clip and no
     // other asset, flags an asset of another type where it stands, and the clip then knows the
@@ -547,7 +548,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // A new editor finds them as they were left, and what it saved still runs.
     let editor = editor_on(&project);
-    install(&editor, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&editor, &project, &[GRAPH_EDITOR]);
     {
         let mut session = editor.session().borrow_mut();
         let opened = session.open_graph_asset(&graph);

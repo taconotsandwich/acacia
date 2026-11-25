@@ -28,14 +28,14 @@ use acacia_graph::{EdgeId, GraphAssetValue, GraphValue, NodeId};
 use acacia_graph_editor::{AnimationInspection, EntrySelection};
 use serde_json::{Value, json};
 
-use super::animation_inspection_tests::{MENU, NOTHING, WINDOW, routed};
-use super::behavior_graph_tests::{
+use super::animation_inspection::{MENU, NOTHING, WINDOW, routed};
+use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
     write_manifest,
 };
-use super::graph_schema_tests::{GRAPH_EDITOR, create, install, services};
+use super::graph_schemas::{GRAPH_EDITOR, create, services};
+use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
-#[path = "sprite_milestone_play.rs"]
 mod play;
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation2d"];
@@ -366,7 +366,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     let project = temp.path().join("milestone");
     let services_a = services(&project, &PACKAGES);
     write_manifest(&project, MANIFEST);
-    install(&services_a, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services_a, &project, &[GRAPH_EDITOR]);
     let clip_source = project.join(CLIP_PATH);
 
     // The inspector opens in a project animating only in 2D.
@@ -425,8 +425,8 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
 
     // A new editor on the same project finds both as they were left.
     let (session, _) = EditorSession::open_project(&project).unwrap();
-    let services_b = crate::startup::tests::services_for_session(session);
-    install(&services_b, &project, &[GRAPH_EDITOR]);
+    let services_b = acacia_editor_host::editor_services::fixture::services_for_session(session);
+    install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services_b.session().borrow_mut();
         assert_runs_in_play(&mut session, json!({ "graph": graph_asset.to_string() }));

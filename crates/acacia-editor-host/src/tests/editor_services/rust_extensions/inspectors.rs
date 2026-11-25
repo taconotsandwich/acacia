@@ -60,7 +60,8 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
         state.set_nodes(vec![Node::new("a", "A")]);
         state.select_node("a");
     }
-    let services = crate::startup::tests::services_for_session(EditorSession::from_state(state));
+    let services =
+        crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     fixture.install(&services);
     {
         let mut session = services.session().borrow_mut();

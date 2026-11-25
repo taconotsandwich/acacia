@@ -8,10 +8,9 @@ use acacia_editor::graph_authoring::GraphImportState;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{DiagnosticSeverity, GraphElementId, GraphNode};
 
-use super::EditorServices;
-use crate::import_watcher::build_import_watcher;
-
-extern crate acacia_graph_editor;
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
+use acacia_editor_host::import_watcher::{build_import_watcher, fixture::rescan};
 
 pub(super) const GRAPH_EDITOR: &str = "acacia_graph_editor";
 const TEMPLATE: &str = "acacia.shader.template.unlit";
@@ -19,7 +18,7 @@ const TEMPLATE: &str = "acacia.shader.template.unlit";
 /// A project that enables `packages`, opened after the edit so its importers
 /// include the graph compilers.
 pub(super) fn services(project: &Path, packages: &[&str]) -> Rc<EditorServices> {
-    crate::startup::tests::services_for_session(project_session(project, packages))
+    services_for_session(project_session(project, packages))
 }
 
 pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSession {
@@ -38,26 +37,6 @@ pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSessio
     }
     std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
     EditorSession::open_project(project).unwrap().0
-}
-
-pub(super) fn install(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
-    let linked = crate::managed_editor::LinkedDeclarations::of(
-        services.linked_editor.as_deref().unwrap(),
-        linked.iter().map(|name| (*name).to_owned()).collect(),
-    )
-    .unwrap();
-    let _host = services.extension_scope();
-    let loaded = crate::managed_editor::load_project_startup_declarations(
-        project,
-        None,
-        None,
-        None,
-        &linked,
-        &|| services.retire_rust_editor_for_reload(),
-        &crate::managed_editor::NativeLibraries::new,
-    )
-    .unwrap();
-    services.install_extensions(loaded).unwrap();
 }
 
 pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
@@ -96,7 +75,7 @@ fn the_linked_graph_editor_authors_shader_graphs() {
     let project = temp.path().join("shader-project");
     let services = services(&project, &["acacia-graph"]);
 
-    install(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
         let templates = session.graph_templates();
@@ -160,7 +139,7 @@ fn the_linked_graph_editor_authors_shader_graphs() {
         }));
     }
 
-    install(&services, &project, &[]);
+    install_linked_editors(&services, &project, &[]);
     assert!(services.session().borrow().graph_templates().is_empty());
     services.shutdown_with_host();
 }
@@ -177,7 +156,7 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("rescan-project");
     let services = services(&project, &["acacia-graph"]);
-    install(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
         let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
@@ -187,19 +166,19 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
 
         create(&mut session, "acacia.shader.node.add");
         assert_eq!(node_count(&session), nodes + 1);
-        watcher.run_test_rescan(&mut session);
+        rescan(&mut watcher, &mut session);
         assert_eq!(node_count(&session), nodes + 1);
 
         let undone = session.undo();
         assert!(undone.is_success(), "{}", undone.message);
         assert_eq!(node_count(&session), nodes);
 
-        watcher.run_test_rescan(&mut session);
+        rescan(&mut watcher, &mut session);
         let redone = session.redo();
         assert!(redone.is_success(), "{}", redone.message);
         assert_eq!(node_count(&session), nodes + 1);
         watcher.shutdown();
     }
-    install(&services, &project, &[]);
+    install_linked_editors(&services, &project, &[]);
     services.shutdown_with_host();
 }

@@ -159,7 +159,7 @@ impl Fixture {
         ]);
         let previews = Rc::new(RecordingPreviews::default());
         let services =
-            crate::startup::tests::services_for_session(EditorSession::from_state(state));
+            crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
         let services = Rc::new(
             Rc::try_unwrap(services)
                 .ok()

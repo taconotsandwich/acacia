@@ -96,7 +96,7 @@ impl ProviderFixture {
             AssetEntry::new("plain", "plain", "acacia.audio", "assets/plain.other"),
         ]);
         let services =
-            crate::startup::tests::services_for_session(EditorSession::from_state(state));
+            crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
         services.dock().borrow_mut().select_panel(ASSET_PREVIEW);
         let fixture = Self {
             services,

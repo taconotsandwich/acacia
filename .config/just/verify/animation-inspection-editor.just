@@ -229,37 +229,41 @@ animation-inspection-play-nothing-animating:
 
 # Animation inspection: a compiled child answers the inspector and its rows lead to what was authored
 [private, group("animation")]
-[metadata("id=animation.inspection.play.child-navigation", "timeout=2400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=animation.inspection.play.child-navigation", "timeout=2400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child")]
 animation-inspection-play-child-navigation: import-fixture-worker editor-play-child-fixture
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::animation_inspection_tests::a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored -- --exact --test-threads=1
+    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures,inspection-test-support --test integration package_windows::animation_inspection::play::a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored -- --exact --test-threads=1
 
 # Animation inspection: the inspector opens on the document its package embeds
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.opens", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.opens", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 animation-inspection-panel-opens: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::animation_inspection_tests::the_inspector_opens_on_the_document_its_package_embeds -- --exact --test-threads=1
+    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::animation_inspection::the_inspector_opens_on_the_document_its_package_embeds -- --exact --test-threads=1
 
 # Animation inspection: a preview answers the inspector and its rows lead to what was authored
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.preview-routes", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.preview-routes", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 animation-inspection-panel-preview-routes: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::animation_inspection_tests::a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored -- --exact --test-threads=1
+    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::animation_inspection::a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored -- --exact --test-threads=1
 
 # Animation inspection: closing the preview from the inspector ends it
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.close", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.close", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 animation-inspection-panel-close: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::animation_inspection_tests::closing_the_preview_from_the_inspector_ends_it -- --exact --test-threads=1
+    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::animation_inspection::closing_the_preview_from_the_inspector_ends_it -- --exact --test-threads=1
 
 # Animation assets: frames reorder and are added and removed with undo and redo
 [private, group("animation")]
