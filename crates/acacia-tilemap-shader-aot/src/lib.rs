@@ -1,0 +1,19 @@
+//! The tilemap package's shader groups for player bakes.
+
+#![forbid(unsafe_code)]
+
+use acacia_shader_groups::ShaderGroup;
+
+pub const SHADER_GROUPS: &[ShaderGroup] = &[
+    ShaderGroup {
+        name: "acacia-tilemap",
+        requires: &["acacia-tilemap"],
+        sets: acacia_tilemap::TILEMAP_DISPLAY_SHADER_VARIANTS,
+    },
+    // A lit 2D pass draws tiles among the lit sprites.
+    ShaderGroup {
+        name: "acacia-tilemap/light2d",
+        requires: &["acacia-tilemap", "acacia-lighting2d"],
+        sets: acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
+    },
+];

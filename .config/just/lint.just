@@ -163,6 +163,7 @@ _lint-runtime *args:
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
+        -p acacia-tilemap-shader-aot \
         -p acacia-tree \
         -p acacia-tween \
         -p acacia-ufbx \

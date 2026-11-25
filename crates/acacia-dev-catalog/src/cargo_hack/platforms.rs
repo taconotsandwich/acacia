@@ -78,6 +78,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-terrain-import"
         | "acacia-test-runner"
         | "acacia-tilemap-editor"
+        | "acacia-tilemap-shader-aot"
         | "acacia-ufbx"
         | "acacia-ui-authoring"
         | "acacia-ui-compiler"

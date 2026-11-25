@@ -10,6 +10,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_rendering2d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-lighting2d")]
     acacia_lighting2d_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-tilemap")]
+    acacia_tilemap_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -50,19 +52,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-post/post3d",
         requires: &["acacia-rendering3d"],
         sets: acacia_post::shader_registry::POST3D_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-tilemap")]
-    ShaderGroup {
-        name: "acacia-tilemap",
-        requires: &["acacia-tilemap"],
-        sets: acacia_tilemap::TILEMAP_DISPLAY_SHADER_VARIANTS,
-    },
-    // A lit 2D pass draws tiles among the lit sprites.
-    #[cfg(all(feature = "acacia-tilemap", feature = "acacia-lighting2d"))]
-    ShaderGroup {
-        name: "acacia-tilemap/light2d",
-        requires: &["acacia-tilemap", "acacia-lighting2d"],
-        sets: acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
     },
     #[cfg(feature = "acacia-terrain3d")]
     ShaderGroup {

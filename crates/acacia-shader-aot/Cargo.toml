@@ -113,6 +113,7 @@ acacia-animation2d = ["acacia-rendering2d"]
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
+    "dep:acacia-tilemap-shader-aot",
 ]
 acacia-import-aseprite = [
     "acacia-rendering2d",
@@ -234,6 +235,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["sh
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
 acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
+acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }

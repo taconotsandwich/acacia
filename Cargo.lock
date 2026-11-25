@@ -3311,6 +3311,7 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tilemap-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -3557,6 +3558,14 @@ dependencies = [
  "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-script-rs",
+]
+
+[[package]]
+name = "acacia-tilemap-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader-groups",
+ "acacia-tilemap",
 ]
 
 [[package]]

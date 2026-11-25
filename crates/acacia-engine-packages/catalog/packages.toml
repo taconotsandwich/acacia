@@ -215,7 +215,7 @@ domain = "feature"
 server_runtime_features = ["internal-server-tilemap"]
 requires = ["acacia-rendering2d"]
 managed_feature_inherits_requires = false
-crates = ["acacia-animation2d", "acacia-tilemap"]
+crates = ["acacia-animation2d", "acacia-tilemap", "acacia-tilemap-shader-aot"]
 runtime_features = ["acacia-tilemap"]
 editor_features = ["editor-package-acacia-tilemap"]
 runtime_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render", "acacia-script-cs?/acacia-tilemap"]
@@ -229,7 +229,7 @@ facade_features = ["acacia-tilemap"]
 facade_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render"]
 editor_host_feature_entries = ["dep:acacia-tilemap", "acacia-editor-manifest?/editor-package-acacia-tilemap"]
 build_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/tilemap2d"]
-shader_aot_feature_entries = ["dep:acacia-tilemap"]
+shader_aot_feature_entries = ["dep:acacia-tilemap", "dep:acacia-tilemap-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render"]
 
 [[packages]]
