@@ -18,6 +18,7 @@ test = false
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-editor-client = { path = "../acacia-editor-client" }
 tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -223,6 +224,7 @@ editor-package-acacia-timeline = [
 editor-package-acacia-tweening = [
     "acacia-editor/editor-package-acacia-tweening",
     "acacia-editor-manifest/editor-package-acacia-tweening",
+    "dep:acacia-tweening-editor",
 ]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",

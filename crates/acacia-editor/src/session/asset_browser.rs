@@ -121,18 +121,16 @@ impl EditorSession {
                     Vec::new(),
                 );
             }
-            #[cfg(not(feature = "editor-package-acacia-tweening"))]
             AssetCreation::Tween => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include acacia-tweening.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            AssetCreation::Tween => {
-                let (result, path) = self.create_tween(&name);
+                let Some(kind) = crate::package::new_asset("tween") else {
+                    return EditorCommandResult::failed(
+                        "This editor build does not include acacia-tweening.",
+                        "assets",
+                        super::EditorCommandErrorKind::State,
+                        Vec::new(),
+                    );
+                };
+                let (result, path) = (kind.create)(self, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),

@@ -11,9 +11,11 @@ use super::{EditorProjectError, journal::AssetFileMove};
 #[path = "paths/registry.rs"]
 mod registry;
 
-pub(super) use registry::source_path_from_registry_path;
+pub use registry::source_path_from_registry_path;
 
-pub(super) fn resolve_asset_source_file(
+/// The file of `source_path` in `project_dir`, while it exists; a path
+/// that leaves the project is refused.
+pub fn resolve_asset_source_file(
     project_dir: &Path,
     source_path: &str,
 ) -> Result<Option<PathBuf>, EditorProjectError> {
@@ -71,7 +73,7 @@ fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
     }
 }
 
-pub(crate) fn write_project_file_atomically(
+pub fn write_project_file_atomically(
     path: &Path,
     contents: &[u8],
 ) -> Result<(), EditorProjectError> {

@@ -1302,6 +1302,7 @@ dependencies = [
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
  "acacia-timeline-editor",
+ "acacia-tweening-editor",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
@@ -1350,6 +1351,7 @@ dependencies = [
  "acacia-graph-editor",
  "acacia-project",
  "acacia-timeline-editor",
+ "acacia-tweening-editor",
  "clap",
  "serde_json",
  "tempfile",
@@ -1713,6 +1715,7 @@ dependencies = [
  "acacia-test-host",
  "acacia-tilemap-editor",
  "acacia-timeline-editor",
+ "acacia-tweening-editor",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -3639,6 +3642,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-import",
  "acacia-node",
+ "acacia-tweening-editor",
  "acacia-ui-controls",
  "glam 0.34.2",
  "linkme",
@@ -3697,6 +3701,21 @@ dependencies = [
  "smallvec",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-tweening-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-import",
+ "acacia-tween",
+ "glam 0.34.2",
+ "linkme",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -51,8 +51,8 @@ pub(in crate::host) fn dispatch(
         #[cfg(not(feature = "editor-package-acacia-animation3d"))]
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => unavailable("acacia-animation3d"),
         AssetsRoute::AssetsEditorAssetsCreateTimeline => {
-            match crate::package::new_asset("timeline") {
-                Some(kind) => (kind.create_route)(host, request),
+            match crate::package::new_asset("timeline").and_then(|kind| kind.create_route) {
+                Some(route) => route(host, request),
                 None => unavailable("acacia-timeline"),
             }
         }

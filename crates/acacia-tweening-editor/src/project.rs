@@ -1,32 +1,28 @@
-use acacia_asset::ProjectImportStore;
+//! Tween documents: the runtime's symbolic clip format, saved verbatim as
+//! an ordinary text asset and edited one journaled rewrite at a time.
+
+use acacia_editor::project::{
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset,
+    normalize_asset_stem, open_project_dir_from_state, write_project_file_atomically,
+};
+use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 use acacia_tween::TweenClip;
 use serde_json::Value;
-
-use crate::state::EditorState;
-
-use super::paths::{
-    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
-    source_path_from_registry_path, write_project_file_atomically,
-};
-use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
-    committed_generation, import_project_asset, import_project_file, normalize_asset_stem,
-};
 
 mod composer;
 mod document;
 mod inspector;
 mod preview;
+mod registration;
 mod view;
 pub use composer::tween_compose;
 use document::TweenDocument;
-pub(super) use inspector::{inspector_fields, set_inspector_field};
+use inspector::{inspector_fields, set_inspector_field};
 pub(crate) use preview::{TweenPreviewAsset, selected_tween_preview_asset};
 pub(crate) use view::selected_tween_view;
 
-pub(super) fn invalid(error: impl std::fmt::Display) -> EditorProjectError {
+fn invalid(error: impl std::fmt::Display) -> EditorProjectError {
     EditorProjectError::InvalidTweenEdit(error.to_string())
 }
 
@@ -117,61 +113,38 @@ fn edit(
     label: &str,
     mutate: impl FnOnce(&mut TweenDocument) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
-    let id = parse_asset_id(asset_id)?;
-    let entry = write
-        .registry()
-        .lookup(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let source_path = source_path_from_registry_path(entry.path());
-    if !source_path.ends_with(".tween.json") {
+    let document = AssetDocument::open(state, asset_id)?;
+    edit_document(service, state, document, asset_id, label, mutate)
+}
+
+/// Rewrite the tween `source` of `asset_id` with `mutate`. A source that
+/// no longer imports is put back and the edit fails.
+fn edit_document(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    source: AssetDocument,
+    asset_id: &str,
+    label: &str,
+    mutate: impl FnOnce(&mut TweenDocument) -> Result<(), EditorProjectError>,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let is_tween = source
+        .source_file()
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".tween.json"));
+    if !is_tween {
         return Err(EditorProjectError::NotEditableAsset(asset_id.to_string()));
     }
-    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-        .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
-    let before_bytes = std::fs::read(&source_file)?;
-    let mut document = TweenDocument::read(&before_bytes)?;
-    let before_value = document.encode()?;
-    mutate(&mut document)?;
-    let after_bytes = document.encode()?;
-    let mut operation = AssetFilesystemOperation {
-        transaction_id: crate::EditorTransactionId::new(),
-        label: label.to_string(),
-        project_dir: project_dir.clone(),
-        before_generation_sha256: before_generation_sha256.clone(),
-        after_generation_sha256: before_generation_sha256,
-        moves: Vec::new(),
-        rewrites: Vec::new(),
-    };
-    // Keep the user's original formatting when the edit changes no values.
-    if after_bytes == before_value {
-        return Ok(operation);
-    }
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    drop(write);
-    if let Err(error) = import_project_file(service, &source_file, ProjectImportOptions::new(true))
-    {
-        write_project_file_atomically(&source_file, &before_bytes)?;
-        return Err(error.into());
-    }
-    let store = ProjectImportStore::open(&project_dir)?;
-    operation.after_generation_sha256 = committed_generation(&store)?;
-    operation.transaction_id = state.record_asset_filesystem_edit(
-        label,
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
-    operation.rewrites.push(AssetFileRewrite {
-        file: source_file.clone(),
-        reimport_file: source_file,
-        asset_id: id,
-        before_bytes: Some(before_bytes),
-        after_bytes,
-    });
-    state.report_info(format!("{label}."), "tween");
-    Ok(operation)
+    source.rewrite(service, state, label, "tween", |before| {
+        let mut document = TweenDocument::read(before)?;
+        let before_value = document.encode()?;
+        mutate(&mut document)?;
+        let after = document.encode()?;
+        // Keep the user's original formatting when the edit changes no values.
+        Ok((after != before_value).then_some(after))
+    })
 }
 
 #[cfg(test)]
-#[path = "../tests/project/tween/mod.rs"]
+#[path = "tests/project/mod.rs"]
 mod tests;

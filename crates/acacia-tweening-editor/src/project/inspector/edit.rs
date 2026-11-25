@@ -1,26 +1,30 @@
+use acacia_editor::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError};
+use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 use serde_json::{Value, json};
 
-use crate::{
-    project::{AssetFilesystemOperation, EditorProjectError},
-    state::EditorState,
-};
-
 use super::{
-    super::{TweenDocument, edit, invalid},
+    super::{TweenDocument, edit_document, invalid},
     fields, label, settings,
 };
 
+/// Journal one inspector row edit of the tween `source`.
 pub(in crate::project) fn set_inspector_field(
     service: &ProjectImportService,
     state: &mut EditorState,
+    source: AssetDocument,
     asset_id: &str,
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    edit(service, state, asset_id, "Edit tween clip", |document| {
-        apply(document, field_key, value)
-    })
+    edit_document(
+        service,
+        state,
+        source,
+        asset_id,
+        "Edit tween clip",
+        |document| apply(document, field_key, value),
+    )
 }
 
 pub(super) fn apply(

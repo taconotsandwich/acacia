@@ -715,7 +715,8 @@ description = "Tween interpolation, easing, lifecycle control, and completion ca
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core"]
-crates = ["acacia-tween"]
+crates = ["acacia-tween", "acacia-tweening-editor"]
+editor_crates = ["acacia-tweening-editor"]
 runtime_features = ["acacia-tweening"]
 server_runtime_features = ["acacia-tweening"]
 editor_features = ["editor-package-acacia-tweening"]
@@ -727,6 +728,8 @@ editor_runtime_feature_entries = ["dep:acacia-tween", "acacia-runtime/acacia-twe
 facade_features = ["acacia-tweening"]
 facade_feature_entries = ["dep:acacia-tween"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-tweening", "dep:acacia-tween", "acacia-editor?/editor-package-acacia-tweening"]
+editor_ui_feature_entries = ["dep:acacia-tweening-editor"]
+editor_cli_feature_entries = ["dep:acacia-tweening-editor"]
 acceptance_feature_entries = ["dep:acacia-tween"]
 
 [[packages]]

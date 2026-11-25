@@ -56,12 +56,12 @@ impl AssetFilesystemOperation {
     }
 
     /// The import generation redo replays from, which undo restores.
-    pub(crate) fn before_generation(&self) -> &acacia_asset::Sha256Digest {
+    pub fn before_generation(&self) -> &acacia_asset::Sha256Digest {
         &self.before_generation_sha256
     }
 
     /// The import generation undo replays from, which redo restores.
-    pub(crate) fn after_generation(&self) -> &acacia_asset::Sha256Digest {
+    pub fn after_generation(&self) -> &acacia_asset::Sha256Digest {
         &self.after_generation_sha256
     }
 

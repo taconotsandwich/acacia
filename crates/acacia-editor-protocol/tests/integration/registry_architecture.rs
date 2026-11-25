@@ -11,6 +11,7 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-protocol/src",
     "crates/acacia-animation3d-editor/src",
     "crates/acacia-timeline-editor/src",
+    "crates/acacia-tweening-editor/src",
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[

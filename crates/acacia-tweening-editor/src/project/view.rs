@@ -1,15 +1,11 @@
-use crate::state::{
+use acacia_editor::project::{
+    open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
+};
+use acacia_editor::state::{
     AssetEntry, EditorState, TimelineClipView, TimelinePanelView, TimelineTrackView,
 };
 
-use super::{
-    super::paths::{
-        open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
-    },
-    EditorProjectError, TweenDocument,
-    inspector::label,
-    invalid,
-};
+use super::{EditorProjectError, TweenDocument, inspector::label, invalid};
 
 pub(crate) fn selected_tween_view(state: &EditorState) -> Option<TimelinePanelView> {
     let (asset, document) = selected_document(state).ok()?;
@@ -169,5 +165,5 @@ fn display_durations(document: &TweenDocument) -> Vec<f64> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/project/tween/view.rs"]
+#[path = "../tests/project/view.rs"]
 mod tests;

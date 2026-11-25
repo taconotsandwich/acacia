@@ -1,5 +1,7 @@
 use super::*;
-use crate::state::{NewNodeParent, NodeDimension};
+use crate::session::TweenEditing;
+use acacia_editor::session::AssetCreation;
+use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_tween::TweenTarget;
 use glam::Vec3;
 
@@ -135,7 +137,7 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
     let node = node.unwrap();
     assert!(
         session
-            .create_and_select_asset(crate::session::AssetCreation::Tween)
+            .create_and_select_asset(AssetCreation::Tween)
             .is_success()
     );
     let id = session.snapshot().selected_asset_id;

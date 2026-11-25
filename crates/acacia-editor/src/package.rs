@@ -31,15 +31,23 @@ pub struct FileFactsProvider {
 #[linkme::distributed_slice]
 pub static FILE_FACTS: [FileFactsProvider];
 
-/// An asset kind a package owns, picked by the `type` header of its
-/// `.acaciadata` source.
+/// An asset kind a package owns.
 pub struct AssetKindProvider {
     pub package: &'static str,
-    pub claims: fn(&str) -> bool,
+    pub claim: AssetKindClaim,
     /// The inspector rows of the asset at `registry_path`, empty when the
     /// asset is not of this kind.
     pub inspector_fields: fn(&Path, &str) -> Vec<InspectorField>,
     pub set_field: SetAssetField,
+}
+
+/// Which field edits an asset kind takes.
+pub enum AssetKindClaim {
+    /// Every field of a `.acaciadata` source whose `type` header passes.
+    TypeHeader(fn(&str) -> bool),
+    /// The fields whose key starts with this prefix, whatever the source,
+    /// for a kind whose source has no `type` header.
+    FieldKey(&'static str),
 }
 
 /// Journal one field edit of a claimed asset: `(service, state, document,
@@ -63,11 +71,25 @@ pub struct NewAssetProvider {
     pub kind: &'static str,
     /// Create an asset named `name`; returns the result and the new path.
     pub create: fn(&mut EditorSession, &str) -> (EditorCommandResult, Option<String>),
-    pub create_route: fn(&mut EditorSession, &EditorHostRequest) -> EditorHostResponse,
+    /// The kind's create route, for a kind that has one.
+    pub create_route: Option<fn(&mut EditorSession, &EditorHostRequest) -> EditorHostResponse>,
 }
 
 #[linkme::distributed_slice]
 pub static NEW_ASSETS: [NewAssetProvider];
+
+/// Inspector rows a package keeps in the session rather than in a file, so
+/// their edits are not journaled.
+pub struct SessionFieldProvider {
+    pub package: &'static str,
+    /// The prefix of the field keys the package owns.
+    pub prefix: &'static str,
+    /// Set `(asset_id, field_key, value)`.
+    pub set: fn(&mut EditorSession, &str, &str, &str) -> EditorCommandResult,
+}
+
+#[linkme::distributed_slice]
+pub static SESSION_FIELDS: [SessionFieldProvider];
 
 /// A preview that shows a package's subject on the world at a time, without
 /// writing its source.
@@ -97,6 +119,12 @@ pub(crate) fn file_facts() -> Vec<&'static FileFactsProvider> {
 
 pub(crate) fn asset_kinds() -> Vec<&'static AssetKindProvider> {
     by_package(&ASSET_KINDS, |provider| provider.package)
+}
+
+pub(crate) fn session_field(field_key: &str) -> Option<&'static SessionFieldProvider> {
+    by_package(&SESSION_FIELDS, |provider| provider.package)
+        .into_iter()
+        .find(|provider| field_key.starts_with(provider.prefix))
 }
 
 pub(crate) fn new_asset(kind: &str) -> Option<&'static NewAssetProvider> {

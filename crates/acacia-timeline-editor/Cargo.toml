@@ -17,6 +17,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-tweening-editor = { path = "../acacia-tweening-editor" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 glam.workspace = true
 linkme.workspace = true

@@ -8,7 +8,7 @@ use super::asset_field_edit::{
     set_project_material_field_journaled,
 };
 use super::{AssetFilesystemOperation, EditorProjectError};
-use crate::package::asset_kinds;
+use crate::package::{AssetKindClaim, asset_kinds};
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
 ///
@@ -24,10 +24,6 @@ pub fn set_project_asset_field_journaled(
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    if field_key.starts_with("tween:") {
-        return super::tween::set_inspector_field(service, state, asset_id, field_key, value);
-    }
     if field_key.starts_with('/') {
         return super::import_settings::set_project_importer_setting_journaled(
             service, state, asset_id, field_key, value,
@@ -35,6 +31,16 @@ pub fn set_project_asset_field_journaled(
     }
 
     let document = AssetDocument::open(state, asset_id)?;
+    let kinds = asset_kinds();
+
+    // A kind a package claims by field key takes those fields from any
+    // source.
+    if let Some(kind) = kinds.iter().find(|kind| match kind.claim {
+        AssetKindClaim::FieldKey(prefix) => field_key.starts_with(prefix),
+        AssetKindClaim::TypeHeader(_) => false,
+    }) {
+        return (kind.set_field)(service, state, document, asset_id, field_key, value);
+    }
 
     // A `.acaciadata` carries a `type` header that selects its editor: a kind a
     // package claims routes to that package's field path, a harvested data
@@ -42,10 +48,10 @@ pub fn set_project_asset_field_journaled(
     // known schema fall through to the material path, which produces the
     // appropriate not-editable error.
     if let Some(type_header) = document.type_header() {
-        if let Some(kind) = asset_kinds()
-            .into_iter()
-            .find(|kind| (kind.claims)(&type_header))
-        {
+        if let Some(kind) = kinds.iter().find(|kind| match kind.claim {
+            AssetKindClaim::TypeHeader(claims) => claims(&type_header),
+            AssetKindClaim::FieldKey(_) => false,
+        }) {
             return (kind.set_field)(service, state, document, asset_id, field_key, value);
         }
         if !is_material_type(&type_header) {

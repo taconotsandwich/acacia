@@ -1,10 +1,9 @@
 use std::path::Path;
 
+use acacia_editor::project::{resolve_asset_source_file, source_path_from_registry_path};
+use acacia_editor::state::InspectorField;
 use serde_json::Value;
 
-use crate::state::InspectorField;
-
-use super::super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 use super::{TweenDocument, invalid};
 
 mod edit;
@@ -207,5 +206,5 @@ impl Fields<'_> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/project/tween/inspector/mod.rs"]
+#[path = "../tests/project/inspector/mod.rs"]
 mod tests;

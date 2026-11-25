@@ -1,6 +1,7 @@
 use crate::presentation::{flag, text};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_tweening_editor::session::{TweenControls as _, TweenPreviewing};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
@@ -176,9 +177,11 @@ pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Resu
     let revision = revision.to_owned();
     session
         .with_services(move |services| {
+            let session = services.session().borrow();
+            let (clip, bindings) = session.tween_preview_request(&revision)?;
             services
                 .render()
-                .preview_tween(&services.session().borrow(), &revision, time)
+                .preview_tween(&session, &clip, &bindings, time)
         })
         .unwrap_or_else(|| Err("The editor services are unavailable.".into()))
 }

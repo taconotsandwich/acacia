@@ -1,7 +1,6 @@
+use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 use acacia_tween::{TweenClip, TweenTarget};
-
-use crate::state::EditorState;
 
 use super::{AssetFilesystemOperation, EditorProjectError, TweenDocument, edit, invalid};
 
@@ -103,5 +102,5 @@ fn compose(
 }
 
 #[cfg(test)]
-#[path = "../../tests/project/tween/composer.rs"]
+#[path = "../tests/project/composer.rs"]
 mod tests;

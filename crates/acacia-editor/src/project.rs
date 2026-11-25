@@ -159,8 +159,6 @@ mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
 mod tag_settings;
-#[cfg(feature = "editor-package-acacia-tweening")]
-mod tween;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
@@ -266,14 +264,12 @@ pub(crate) use package_manifest_refresh::{
 };
 #[cfg(test)]
 use paths::apply_asset_file_moves;
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline"
-))]
-use paths::resolve_asset_source_file;
+pub(crate) use paths::registered_asset_source_file;
 use paths::{existing_project_relative_file, writable_project_relative_file};
-pub use paths::{normalize_asset_stem, open_project_dir_from_state};
-pub(crate) use paths::{registered_asset_source_file, write_project_file_atomically};
+pub use paths::{
+    normalize_asset_stem, open_project_dir_from_state, resolve_asset_source_file,
+    source_path_from_registry_path, write_project_file_atomically,
+};
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
 pub(crate) use scripts::load_native_script_behaviors;
@@ -301,13 +297,6 @@ pub use settings::{
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
-#[cfg(feature = "editor-package-acacia-tweening")]
-pub(crate) use tween::{TweenPreviewAsset, selected_tween_preview_asset, selected_tween_view};
-#[cfg(feature = "editor-package-acacia-tweening")]
-pub use tween::{
-    create_tween_asset, tween_compose, tween_insert_clip, tween_move_clip, tween_remove_clip,
-    tween_set_field,
-};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{
     create_ui_document_asset, delete_ui_document_element_journaled,

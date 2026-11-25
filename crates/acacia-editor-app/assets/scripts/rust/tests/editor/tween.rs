@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::session::{AssetCreation, EditorSession};
+use acacia_tweening_editor::session::TweenControls;
 
 fn tween_fixture() -> (
     tempfile::TempDir,

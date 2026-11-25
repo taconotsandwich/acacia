@@ -172,8 +172,8 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();
-    state.set_project("Tween", project_dir.to_string_lossy(), "Ready");
-    let service = super::super::project_import_service_for_project(&project_dir).unwrap();
+    let (_, service) =
+        acacia_editor::project::open_project_into_state(&mut state, &project_dir).unwrap();
     let path = create_tween_asset(&service, &mut state, "Move").unwrap();
     let asset = state
         .snapshot()
@@ -187,10 +187,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     let clip = scalar("x", 10., 1.).append(scalar("x", 20., 1.)).unwrap();
     let insert = tween_insert_clip(&service, &mut state, &asset.id, 0, 0.5, &clip).unwrap();
     assert!(insert.has_effect());
-    assert_ne!(
-        insert.before_generation_sha256,
-        insert.after_generation_sha256
-    );
+    assert_ne!(insert.before_generation(), insert.after_generation());
     let inserted = std::fs::read(&file).unwrap();
     assert_eq!(TweenClip::deserialize(&inserted).unwrap().duration(), 2.5);
     insert.undo(&service).unwrap();
@@ -208,7 +205,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
             .iter()
             .any(|row| row.editable && row.field_key == "tween:2:/to")
     );
-    let edit = super::super::set_project_asset_field_journaled(
+    let edit = acacia_editor::project::set_project_asset_field_journaled(
         &service,
         &mut state,
         &asset.id,

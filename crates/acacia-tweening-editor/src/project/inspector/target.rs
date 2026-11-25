@@ -96,5 +96,5 @@ pub(super) fn apply(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/project/tween/inspector/target.rs"]
+#[path = "../../tests/project/inspector/target.rs"]
 mod tests;

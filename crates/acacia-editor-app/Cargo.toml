@@ -29,6 +29,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -366,6 +367,7 @@ editor-package-acacia-tweening = [
     "acacia-editor-host/editor-package-acacia-tweening",
     "acacia-editor-runtime/editor-package-acacia-tweening",
     "acacia-editor-ui?/editor-package-acacia-tweening",
+    "dep:acacia-tweening-editor",
 ]
 editor-package-acacia-networking = [
     "acacia-editor?/editor-package-acacia-networking",

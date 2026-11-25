@@ -1,6 +1,6 @@
-//! An asset's authored TOML source, opened for one journaled edit.
+//! An asset's authored source, opened for one journaled edit.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acacia_asset::{ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
@@ -49,6 +49,11 @@ impl AssetDocument {
             id,
             source_file,
         })
+    }
+
+    /// The source file.
+    pub fn source_file(&self) -> &Path {
+        &self.source_file
     }
 
     /// The `type` header of a `.acaciadata` source, or `None` for any other
@@ -104,15 +109,7 @@ impl AssetDocument {
 
         let after_bytes = document.to_string().into_bytes();
         if after_bytes == before_bytes {
-            return Ok(AssetFilesystemOperation {
-                transaction_id: crate::EditorTransactionId::new(),
-                label,
-                project_dir,
-                before_generation_sha256: before_generation_sha256.clone(),
-                after_generation_sha256: before_generation_sha256,
-                moves: Vec::new(),
-                rewrites: Vec::new(),
-            });
+            return Ok(no_effect(label, project_dir, before_generation_sha256));
         }
 
         write_project_file_atomically(&source_file, &after_bytes)?;
@@ -164,5 +161,83 @@ impl AssetDocument {
                 after_bytes,
             }],
         })
+    }
+
+    /// Replace the source's bytes with what `rewrite` makes of them and
+    /// journal it under `label`, reported to `source`: the bytes are written
+    /// atomically, the asset imports again, and undo restores them exactly.
+    /// A `rewrite` that returns `None` yields an operation with no effect.
+    /// Unlike [`Self::edit`], a source that no longer imports is put back
+    /// and the edit fails.
+    pub fn rewrite(
+        self,
+        service: &ProjectImportService,
+        state: &mut EditorState,
+        label: &str,
+        source: &str,
+        rewrite: impl FnOnce(&[u8]) -> Result<Option<Vec<u8>>, EditorProjectError>,
+    ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+        let Self {
+            project_dir,
+            write,
+            before_generation_sha256,
+            id,
+            source_file,
+        } = self;
+        let before_bytes = std::fs::read(&source_file)?;
+        let Some(after_bytes) = rewrite(&before_bytes)? else {
+            return Ok(no_effect(
+                label.to_string(),
+                project_dir,
+                before_generation_sha256,
+            ));
+        };
+        write_project_file_atomically(&source_file, &after_bytes)?;
+        drop(write);
+        if let Err(error) =
+            import_project_file(service, &source_file, ProjectImportOptions::new(true))
+        {
+            write_project_file_atomically(&source_file, &before_bytes)?;
+            return Err(error.into());
+        }
+        let store = ProjectImportStore::open(&project_dir)?;
+        let after_generation_sha256 = committed_generation(&store)?;
+        let transaction_id = state.record_asset_filesystem_edit(
+            label,
+            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+        );
+        state.report_info(format!("{label}."), source);
+        Ok(AssetFilesystemOperation {
+            transaction_id,
+            label: label.to_string(),
+            project_dir,
+            before_generation_sha256,
+            after_generation_sha256,
+            moves: Vec::new(),
+            rewrites: vec![AssetFileRewrite {
+                file: source_file.clone(),
+                reimport_file: source_file,
+                asset_id: id,
+                before_bytes: Some(before_bytes),
+                after_bytes,
+            }],
+        })
+    }
+}
+
+/// An edit that left the source as it was.
+fn no_effect(
+    label: String,
+    project_dir: PathBuf,
+    before_generation_sha256: acacia_asset::Sha256Digest,
+) -> AssetFilesystemOperation {
+    AssetFilesystemOperation {
+        transaction_id: crate::EditorTransactionId::new(),
+        label,
+        project_dir,
+        before_generation_sha256: before_generation_sha256.clone(),
+        after_generation_sha256: before_generation_sha256,
+        moves: Vec::new(),
+        rewrites: Vec::new(),
     }
 }

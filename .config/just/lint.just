@@ -300,6 +300,7 @@ _lint-editor *args:
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
         -p acacia-timeline-editor \
+        -p acacia-tweening-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
         --features acacia-acceptance/acacia-tweening \

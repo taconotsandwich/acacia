@@ -1,10 +1,41 @@
-use crate::session::{
+use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
-use crate::state::TimelinePanelView;
+use acacia_editor::state::TimelinePanelView;
 
-impl EditorSession {
-    pub fn compose_selected_tween(
+use super::TweenEditing;
+
+/// The Timeline panel's tween gestures, on the published tween view.
+pub trait TweenControls {
+    /// Add a clip of `kind` under the selected track of the tween at
+    /// `revision`.
+    fn compose_selected_tween(
+        &mut self,
+        revision: &str,
+        kind: &str,
+        placement: &str,
+        at: f64,
+    ) -> EditorCommandResult;
+
+    /// Move the clip `clip` of `view` under the track `track`, at `at`.
+    fn move_tween_view_clip(
+        &mut self,
+        view: &TimelinePanelView,
+        track: &str,
+        clip: &str,
+        at: f64,
+    ) -> EditorCommandResult;
+
+    /// Remove the clip `clip` of `view`.
+    fn remove_tween_view_clip(
+        &mut self,
+        view: &TimelinePanelView,
+        clip: &str,
+    ) -> EditorCommandResult;
+}
+
+impl TweenControls for EditorSession {
+    fn compose_selected_tween(
         &mut self,
         revision: &str,
         kind: &str,
@@ -28,7 +59,7 @@ impl EditorSession {
         self.tween_compose(&view.asset_id, parent, kind, placement, at)
     }
 
-    pub fn move_tween_view_clip(
+    fn move_tween_view_clip(
         &mut self,
         view: &TimelinePanelView,
         track: &str,
@@ -48,7 +79,7 @@ impl EditorSession {
         self.tween_move_clip(&view.asset_id, node, parent, at)
     }
 
-    pub fn remove_tween_view_clip(
+    fn remove_tween_view_clip(
         &mut self,
         view: &TimelinePanelView,
         clip: &str,

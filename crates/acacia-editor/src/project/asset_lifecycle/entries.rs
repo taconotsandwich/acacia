@@ -71,11 +71,6 @@ pub(super) fn from_registry_entry(
     for kind in asset_kinds() {
         inspector_fields.extend((kind.inspector_fields)(project_dir, entry.path()));
     }
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    inspector_fields.extend(super::super::tween::inspector_fields(
-        project_dir,
-        entry.path(),
-    ));
 
     let mut asset_entry = AssetEntry::new(
         entry.id().to_string(),

@@ -2,6 +2,7 @@ use acacia_editor::presentation::timeline::TimelineSelection;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
+use acacia_tweening_editor::session::TweenControls;
 use acacia_ui_controls::TimeSpanDrag;
 
 use super::TimelineEditing;

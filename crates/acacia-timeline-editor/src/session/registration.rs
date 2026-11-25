@@ -51,7 +51,7 @@ static NEW_TIMELINE: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "timeline",
     create: create_timeline,
-    create_route: create_timeline_route,
+    create_route: Some(create_timeline_route),
 };
 
 fn create_timeline(

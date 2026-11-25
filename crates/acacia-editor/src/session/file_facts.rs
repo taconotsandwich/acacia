@@ -1,8 +1,6 @@
 use super::EditorSession;
 use crate::package::{FileFact, file_facts};
 use crate::presentation::GameViewSize;
-#[cfg(feature = "editor-package-acacia-tweening")]
-use crate::state::TimelinePanelView;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::state::{AnimationPanelView, ClipSourceView, SkeletonInspectionView};
 use crate::{
@@ -11,18 +9,14 @@ use crate::{
 };
 
 /// What the snapshot shows from files the session does not own: another
-/// window can rewrite the recents, and any editor the selected tween or
-/// animation clip, a package's file facts, or the player settings. A clip is
+/// window can rewrite the recents, and any editor the selected animation
+/// clip, a package's file facts, or the player settings. A clip is
 /// an asset, so the import watcher reports its edits; the recents and the
 /// player settings are checked by [`EditorSession::reread_recent_projects`]
 /// and [`EditorSession::reread_player_settings`].
 pub(super) struct FileFacts {
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    tween_preview_fields: Vec<crate::state::InspectorField>,
     recent_projects: Vec<RecentProjectEntry>,
     player_window_size: (u32, u32),
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    timeline_panel: Option<TimelinePanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     animation_panel: Option<AnimationPanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -38,16 +32,6 @@ pub(super) struct FileFacts {
 impl FileFacts {
     /// Read the files as they are now.
     pub(super) fn read(session: &EditorSession) -> Self {
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        let (timeline_panel, tween_preview_fields) = {
-            let mut timeline_panel = crate::project::selected_tween_view(&session.workspace.state);
-            let fields = timeline_panel
-                .as_mut()
-                .filter(|view| view.is_tween)
-                .map(|view| session.read_tween_preview(view))
-                .unwrap_or_default();
-            (timeline_panel, fields)
-        };
         #[cfg(feature = "editor-package-acacia-animation3d")]
         let (clip_source, skeleton_inspection, inspector_skeleton_inspection) = {
             let state = &session.workspace.state;
@@ -71,16 +55,11 @@ impl FileFacts {
             (clip_source, skeleton, inspector)
         };
         Self {
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            tween_preview_fields,
             recent_projects: session.recent_projects.clone(),
             player_window_size: session.workspace.player_window_size(),
-            // The Timeline and Animation panels bind against different
-            // selected asset types. Parse them here (the session can reach
-            // project source files) so the panel sinks read strict context
-            // data straight off the snapshot.
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            timeline_panel,
+            // Parse the Animation panel here (the session can reach project
+            // source files) so its sink reads strict context data straight
+            // off the snapshot.
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: crate::project::selected_animation_view(&session.workspace.state),
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -100,17 +79,8 @@ impl FileFacts {
     #[cfg(any(test, feature = "test-support"))]
     fn of(snapshot: &EditorPanelSnapshot) -> Self {
         Self {
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            tween_preview_fields: snapshot
-                .inspector_fields
-                .iter()
-                .filter(|field| field.field_key.starts_with("tween-preview:"))
-                .cloned()
-                .collect(),
             recent_projects: snapshot.recent_projects.clone(),
             player_window_size: snapshot.player_window_size,
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            timeline_panel: snapshot.timeline_panel.clone().filter(|view| view.is_tween),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: snapshot.animation_panel.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -129,28 +99,6 @@ impl FileFacts {
     pub(super) fn fill(self, snapshot: &mut EditorPanelSnapshot) {
         snapshot.recent_projects = self.recent_projects;
         snapshot.player_window_size = self.player_window_size;
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        if snapshot.inspector_target_type == "asset"
-            && self
-                .timeline_panel
-                .as_ref()
-                .is_some_and(|view| view.is_tween && view.asset_id == snapshot.inspector_target_id)
-        {
-            snapshot
-                .inspector_fields
-                .extend(self.tween_preview_fields.iter().cloned());
-            if let Some(section) = snapshot
-                .inspector_sections
-                .iter_mut()
-                .find(|section| section.title == "Tween")
-            {
-                section.fields.extend(self.tween_preview_fields);
-            }
-        }
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        {
-            snapshot.timeline_panel = self.timeline_panel;
-        }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
             snapshot.animation_panel = self.animation_panel;
@@ -158,9 +106,9 @@ impl FileFacts {
             snapshot.skeleton_inspection = self.skeleton_inspection;
             snapshot.inspector_skeleton_inspection = self.inspector_skeleton_inspection;
         }
-        // A package's fact goes on top of the core ones. The tween and the
-        // package views of the Timeline panel exclude each other by asset
-        // type, so this order shows in no snapshot.
+        // A package's fact goes on top of the core ones, in package order.
+        // The packages that fill the Timeline panel exclude each other by
+        // asset type, so this order shows in no snapshot.
         for fact in self.packages {
             fact.fill(snapshot);
         }

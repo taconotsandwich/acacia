@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
+use acacia_editor::state::EditorState;
 use acacia_tween::{TweenClip, TweenValueKind};
 
 use super::{EditorProjectError, TweenDocument, invalid, view};
-use crate::state::EditorState;
 
 pub(crate) struct TweenPreviewAsset {
     pub asset_id: String,
@@ -55,5 +55,5 @@ fn targets(
 }
 
 #[cfg(test)]
-#[path = "../../tests/project/tween/preview.rs"]
+#[path = "../tests/project/preview.rs"]
 mod tests;
