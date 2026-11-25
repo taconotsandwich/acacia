@@ -3281,6 +3281,7 @@ dependencies = [
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "acacia-shader",
+ "acacia-shader-groups",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
@@ -3304,6 +3305,13 @@ dependencies = [
  "sha2",
  "spirv",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-shader-groups"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
 ]
 
 [[package]]

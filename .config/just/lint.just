@@ -150,6 +150,7 @@ _lint-runtime *args:
         -p acacia-scripting-tools \
         -p acacia-shader \
         -p acacia-shader-aot \
+        -p acacia-shader-groups \
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \

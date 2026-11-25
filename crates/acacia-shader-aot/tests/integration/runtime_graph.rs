@@ -1,12 +1,17 @@
-//! Guardrail: acacia-shader-aot is a build-tool library and must never enter
-//! the shipped runtime dependency graph. Parses `cargo metadata` and asserts
-//! this crate is unreachable from acacia-runtime and acacia-engine-packages
-//! via normal (non-dev, non-build) dependency edges.
+//! Guardrail: acacia-shader-aot, acacia-shader-groups and every package's
+//! `-shader-aot` crate are build-tool libraries and must never enter the
+//! shipped runtime dependency graph. Parses `cargo metadata` and asserts
+//! these crates are unreachable from acacia-runtime and
+//! acacia-engine-packages via normal (non-dev, non-build) dependency edges.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::Command;
 
 const RUNTIME_ROOTS: &[&str] = &["acacia-runtime", "acacia-engine-packages"];
+
+fn is_shader_build_tool(name: &str) -> bool {
+    name == "acacia-shader-groups" || name.ends_with("-shader-aot")
+}
 
 #[test]
 fn absent_from_shipped_runtime_graph() {
@@ -67,10 +72,10 @@ fn absent_from_shipped_runtime_graph() {
             if !seen.insert(id) {
                 continue;
             }
-            assert_ne!(
-                names.get(id).copied(),
-                Some("acacia-shader-aot"),
-                "acacia-shader-aot is reachable from '{root_name}' via normal dependencies; \
+            let name = names.get(id).copied();
+            assert!(
+                !name.is_some_and(is_shader_build_tool),
+                "{name:?} is reachable from '{root_name}' via normal dependencies; \
                  it is a build-tool library and must stay out of the shipped runtime graph"
             );
             if let Some(deps) = normal_deps.get(id) {

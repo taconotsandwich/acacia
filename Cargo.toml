@@ -25,6 +25,7 @@ members = [
     "crates/acacia-image",
     "crates/acacia-shader",
     "crates/acacia-shader-aot",
+    "crates/acacia-shader-groups",
     "crates/acacia-wgsl-minify",
     "crates/acacia-graph",
     "crates/acacia-graph-view",
