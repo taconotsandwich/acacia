@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::mixer::control::snapshots::AudioMixerInternal as _;
+use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 
 fn close(actual: f32, db: f32) {
     let expected = 10.0_f32.powf(db / 20.0);

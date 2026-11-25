@@ -4,14 +4,8 @@ use acacia_audio_clock::{EffectHandle, EffectTarget};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
-impl AudioMixer {}
-
-pub trait AudioMixerInternal: Sized {
-    fn inspect_buses(&self) -> Vec<AudioBusInspection>;
-}
-
-impl AudioMixerInternal for AudioMixer {
-    fn inspect_buses(&self) -> Vec<AudioBusInspection> {
+impl AudioMixer {
+    pub(crate) fn inspect_buses(&self) -> Vec<AudioBusInspection> {
         self.buses
             .iter()
             .enumerate()

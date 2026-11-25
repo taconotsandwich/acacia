@@ -20,6 +20,7 @@ use acacia_ecs::Resource;
 use std::sync::Arc;
 
 pub mod effect_control;
+pub mod internal;
 pub use effect_control::{EffectControl, EffectLoadState, EffectParameters};
 
 #[cfg(any(test, feature = "test-support"))]
@@ -474,16 +475,8 @@ pub use impulse_response::audio_impulse_response_update;
 #[path = "../tests/mixer/control_memory.rs"]
 pub(crate) mod memory_tests;
 
-pub trait AudioMixerInternal: Sized {
-    fn reset_graph(
-        config: &AudioConfig,
-        resources: &RenderResources,
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Box<acacia_audio_mixer::mixer::graph::BusGraph>, AudioError>;
-}
-
-impl AudioMixerInternal for AudioMixer {
-    fn reset_graph(
+impl AudioMixer {
+    pub(crate) fn reset_graph(
         config: &AudioConfig,
         resources: &RenderResources,
         memory: &acacia_audio_core::AudioMemory,

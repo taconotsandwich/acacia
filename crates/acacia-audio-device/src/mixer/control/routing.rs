@@ -115,12 +115,8 @@ impl AudioMixer {
     }
 }
 
-pub trait AudioMixerInternal: Sized {
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)>;
-}
-
-impl AudioMixerInternal for AudioMixer {
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
+impl AudioMixer {
+    pub(crate) fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()

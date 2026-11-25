@@ -7,7 +7,6 @@ use std::{sync::Arc, time::Duration};
 
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
-use crate::mixer::control::AudioMixerInternal as _;
 use crate::*;
 use acacia_audio_effects::cost::CpuCost;
 

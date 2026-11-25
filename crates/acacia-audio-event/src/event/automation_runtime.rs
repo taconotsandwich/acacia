@@ -3,7 +3,7 @@ use super::runtime::AudioEvents;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
+use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{event::automation::Automation, event::automation::AutomationTarget};
 

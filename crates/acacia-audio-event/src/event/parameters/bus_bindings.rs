@@ -1,5 +1,5 @@
 use acacia_audio_device::mixer::control::effect_control::EffectControlInternal as _;
-use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
+use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
 use serde::{Deserialize, Serialize};
 

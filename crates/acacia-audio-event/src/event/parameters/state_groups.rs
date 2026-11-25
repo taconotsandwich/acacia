@@ -1,4 +1,4 @@
-use acacia_audio_device::mixer::control::snapshots::AudioMixerInternal as _;
+use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_event_model::schema::state_group::AudioStateGroupInternal as _;
 use std::sync::Arc;
 
