@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation_core::TileCoord;
-use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use crate::TileCoord;
+use crate::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 

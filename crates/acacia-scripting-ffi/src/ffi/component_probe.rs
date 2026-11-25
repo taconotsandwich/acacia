@@ -56,12 +56,8 @@ mod enable;
 #[path = "component_probe/exports.rs"]
 mod exports;
 pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
-#[path = "component_probe/navigation.rs"]
-mod navigation;
 #[path = "component_probe/packages.rs"]
 mod packages;
-#[path = "component_probe/particles.rs"]
-mod particles;
 #[path = "component_probe/physics2d.rs"]
 mod physics2d;
 #[path = "component_probe/physics3d.rs"]
@@ -168,12 +164,8 @@ fn register_package_probes() {
         packages::register();
         struct Physics3d;
         register_component_probe::<Physics3d>(physics3d::exists);
-        struct Particles;
-        register_component_probe::<Particles>(particles::exists);
         struct Physics2d;
         register_component_probe::<Physics2d>(physics2d::exists);
-        struct Navigation;
-        register_component_probe::<Navigation>(navigation::exists);
         struct Tilemap;
         register_component_probe::<Tilemap>(tilemap::exists);
     });

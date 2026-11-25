@@ -73,19 +73,6 @@ acacia-timeline = [
     "acacia-audio",
     "acacia-tweening",
 ]
-internal-navigation = ["dep:acacia-navigation-core"]
-acacia-navigation2d = [
-    "acacia-core",
-    "internal-navigation",
-    "dep:acacia-navigation2d",
-    "dimension-2d",
-]
-acacia-navigation3d = [
-    "acacia-core",
-    "internal-navigation",
-    "dep:acacia-navigation3d",
-    "dimension-3d",
-]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering"]
 acacia-particles2d = [
     "acacia-rendering2d",
@@ -168,6 +155,8 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
 ]
+acacia-navigation2d = ["acacia-core"]
+acacia-navigation3d = ["acacia-core"]
 
 [dependencies]
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
@@ -184,9 +173,6 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
-acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
-acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

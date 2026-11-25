@@ -32,7 +32,3 @@ pub use inputs::{
 
 mod bake;
 pub use bake::acacia_nav_builder_bake_tiled;
-
-#[cfg(test)]
-#[path = "../tests/ffi/navigation_builder/mod.rs"]
-mod tests;

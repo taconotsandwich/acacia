@@ -29,7 +29,3 @@ pub use config::{
 
 mod stats;
 pub use stats::{acacia_nav_debug_get_stats, acacia_nav_debug_loaded_agent_types};
-
-#[cfg(test)]
-#[path = "../tests/ffi/navigation_debug/mod.rs"]
-mod tests;

@@ -1,9 +1,30 @@
-use acacia_ecs::LocalTransform2D;
-use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
-use acacia_scripting_core::abi::{ArgError, query_out_slice};
-use acacia_scripting_core::report;
+use std::mem::MaybeUninit;
 
-use super::*;
+use acacia_core::Entity;
+use acacia_ecs::LocalTransform2D;
+use acacia_navigation_core::ffi::{
+    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
+};
+use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{
+    read_world as with_world, write_component_or_report, write_world as with_world_mut,
+};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
+use glam::Vec2;
+
+fn entity_or_default(ffi: FfiEntity) -> Entity {
+    Entity::from(ffi)
+}
+
+fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
+    Vec2::new(v.x, v.y)
+}
+
+fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+    FfiVec2 { x: v.x, y: v.y }
+}
 
 /// Copy what fits of `path` into `out_waypoints` and record its totals, as
 /// the 3D path writer does.

@@ -1,42 +1,6 @@
 use super::*;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
-fn ffi_entity_of(entity: Entity) -> FfiEntity {
-    FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64)
-}
-
-#[test]
-fn agent_getters_with_null_out_report_the_argument() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
-    let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent3D::default());
-    world.add_component(entity, NavMeshAgent2D::default());
-    enter_world(&mut world, |_| {
-        let ffi_entity = ffi_entity_of(entity);
-
-        assert_eq!(
-            acacia_nav_agent_get_velocity(ffi_entity, Out::null()),
-            FFI_ERROR
-        );
-        assert_eq!(peek_last_error(), "out: null pointer");
-
-        assert_eq!(
-            acacia_nav_agent2d_get_velocity(ffi_entity, Out::null()),
-            FFI_ERROR
-        );
-        assert_eq!(peek_last_error(), "out: null pointer");
-
-        assert_eq!(
-            acacia_nav_agent_get_current_off_mesh_link(ffi_entity, Out::null()),
-            FFI_ERROR
-        );
-        assert_eq!(peek_last_error(), "out_data: null pointer");
-    })
-    .expect("no world is bound");
-}
-
 #[test]
 fn sample_position_with_null_hit_reports_the_argument() {
     let mut world = setup_world_with_navmesh();

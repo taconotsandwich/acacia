@@ -1,18 +1,20 @@
 use std::time::{Duration, Instant};
 
-use acacia_ecs::LocalTransform2D;
 use acacia_ecs::world::World;
 use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::ffi::{
+    ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, FfiNavMeshBakeSettings,
+    FfiNavMeshHit, TRUNCATED, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
+    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
+    acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
+    acacia_nav_path_handle_try_take, acacia_nav_sample_position, acacia_nav_set_area_cost,
+};
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{NavBvh, NavigationWorld, PathHandle};
-use acacia_navigation2d::NavMeshAgent2D;
-use acacia_navigation3d::NavMeshAgent3D;
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_navigation_core::{NavBvh, NavigationWorld};
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-
-use super::*;
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::out_value;
+use acacia_scripting_core::{FfiVec3, StatusCode};
+use glam::Vec3;
 
 mod buffers;
 
@@ -90,7 +92,6 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 fn setup_world_with_navmesh() -> World {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     let mut nav = NavigationWorld::new();
     nav.load_navmesh(0, flat_grid_navmesh(10, 10));
     world.insert_resource(nav);
@@ -99,30 +100,6 @@ fn setup_world_with_navmesh() -> World {
 
 fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
     FfiVec3 { x, y, z }
-}
-
-fn ffi_vec2(x: f32, y: f32) -> FfiVec2 {
-    FfiVec2 { x, y }
-}
-
-#[test]
-fn handle_registry_allocates_nonzero() {
-    let mut reg = HandleRegistry::new();
-    let id = reg.insert(PathHandle::ready_empty());
-    assert_ne!(id, 0);
-    assert!(matches!(
-        reg.entries.get(&id),
-        Some(HandleState::Pending(_))
-    ));
-}
-
-#[test]
-fn handle_registry_destroy_removes_entry() {
-    let mut reg = HandleRegistry::new();
-    let id = reg.insert(PathHandle::ready_empty());
-    assert!(reg.entries.contains_key(&id));
-    reg.entries.remove(&id);
-    assert!(!reg.entries.contains_key(&id));
 }
 
 #[test]
@@ -357,105 +334,6 @@ fn ffi_is_reachable_within_navmesh_returns_true() {
 }
 
 #[test]
-fn ffi_agent_set_destination_updates_state() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent3D::default());
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-        let changed = acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(3.0, 0.0, 4.0));
-        assert_eq!(changed, FFI_TRUE);
-        assert_eq!(acacia_nav_agent_path_pending(ffi_entity), FFI_TRUE);
-
-        let mut dest = ffi_vec3(f32::NAN, f32::NAN, f32::NAN);
-        let has_dest = acacia_nav_agent_get_destination(ffi_entity, Out::from(&mut dest));
-        assert_eq!(has_dest, FFI_TRUE);
-        assert!((dest.x - 3.0).abs() < 1e-5);
-        assert!((dest.z - 4.0).abs() < 1e-5);
-
-        let reset = acacia_nav_agent_reset_path(ffi_entity);
-        assert_eq!(reset, StatusCode::Ok);
-        assert_eq!(acacia_nav_agent_path_pending(ffi_entity), FFI_FALSE);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent2d_destination_and_move_update_2d_state() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent2D::default());
-    world.add_component(entity, LocalTransform2D::default());
-    enter_world(&mut world, |scope| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-        let changed = acacia_nav_agent2d_set_destination(ffi_entity, ffi_vec2(3.0, 4.0));
-        assert_eq!(changed, FFI_TRUE);
-        assert_eq!(acacia_nav_agent2d_path_pending(ffi_entity), FFI_TRUE);
-
-        let mut dest = ffi_vec2(f32::NAN, f32::NAN);
-        let has_dest = acacia_nav_agent2d_get_destination(ffi_entity, Out::from(&mut dest));
-        assert_eq!(has_dest, FFI_TRUE);
-        assert!((dest.x - 3.0).abs() < 1e-5);
-        assert!((dest.y - 4.0).abs() < 1e-5);
-
-        let moved = acacia_nav_agent2d_move(ffi_entity, ffi_vec2(1.0, -2.0));
-        assert_eq!(moved, StatusCode::Ok);
-        scope.with_mut(|world| {
-            let local = world.get_component::<LocalTransform2D>(entity).unwrap();
-            assert_eq!(local.position, Vec2::new(1.0, -2.0));
-        });
-
-        let reset = acacia_nav_agent2d_reset_path(ffi_entity);
-        assert_eq!(reset, StatusCode::Ok);
-        assert_eq!(acacia_nav_agent2d_path_pending(ffi_entity), FFI_FALSE);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_warp_clears_destination() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent3D::default());
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-        acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(3.0, 0.0, 4.0));
-        let status = acacia_nav_agent_warp(ffi_entity, ffi_vec3(10.0, 0.0, 10.0));
-        assert_eq!(status, StatusCode::Ok);
-        let mut dest = ffi_vec3(0.0, 0.0, 0.0);
-        let has_dest = acacia_nav_agent_get_destination(ffi_entity, Out::from(&mut dest));
-        assert_eq!(has_dest, FFI_FALSE, "warp should clear destination");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_no_component_returns_false_or_error() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    // Spawn an entity but do NOT attach a NavMeshAgent3D component to it.
-    let entity = world.spawn();
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-        let changed = acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(0.0, 0.0, 0.0));
-        assert_eq!(changed, FFI_ERROR);
-        let status = acacia_nav_agent_reset_path(ffi_entity);
-        assert_eq!(status, StatusCode::ComponentNotFound);
-        assert_eq!(acacia_nav_agent_has_path(ffi_entity), FFI_ERROR);
-        assert_eq!(acacia_nav_agent_has_reached(ffi_entity), FFI_ERROR);
-        assert_eq!(acacia_nav_agent_is_on_off_mesh_link(ffi_entity), FFI_ERROR);
-
-        // Silence the unused import warning when we don't use acacia_entity_create.
-        let _ = acacia_entity_create;
-    })
-    .expect("no world is bound");
-}
-
-#[test]
 fn ffi_layout_size_align() {
     // FfiNavMeshHit = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
     assert_eq!(std::mem::size_of::<FfiNavMeshHit>(), 36);
@@ -469,139 +347,6 @@ fn ffi_bake_settings_layout() {
     // across alignment boundaries.
     assert_eq!(std::mem::size_of::<FfiNavMeshBakeSettings>(), 40);
     assert_eq!(std::mem::align_of::<FfiNavMeshBakeSettings>(), 4);
-}
-
-#[test]
-fn ffi_off_mesh_link_data_layout() {
-    // 2*Vec3(12) + 4 padding bytes + f32(4) + u32(4) = 36, align 4
-    assert_eq!(std::mem::size_of::<FfiOffMeshLinkData>(), 36);
-    assert_eq!(std::mem::align_of::<FfiOffMeshLinkData>(), 4);
-}
-
-fn world_with_agent_at(position: Vec3) -> (World, Entity) {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
-    let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent3D::default());
-    world.add_component(
-        entity,
-        acacia_ecs::LocalTransform3D {
-            position,
-            rotation: glam::Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
-    );
-    (world, entity)
-}
-
-#[test]
-fn ffi_agent_move_offsets_local_transform_relative() {
-    let (mut world, entity) = world_with_agent_at(Vec3::new(5.0, 0.0, 7.0));
-    // Set a destination so we can verify Move() does NOT clear it.
-    {
-        let agent = world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
-        agent.set_destination(Vec3::new(10.0, 0.0, 10.0));
-    }
-    enter_world(&mut world, |scope| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
-        assert_eq!(status, StatusCode::Ok);
-
-        scope.with_mut(|world| {
-            let transform = world
-                .get_component::<acacia_ecs::LocalTransform3D>(entity)
-                .expect("entity has LocalTransform3D");
-            assert!((transform.position.x - 6.0).abs() < 1e-5);
-            assert!((transform.position.z - 7.0).abs() < 1e-5);
-        });
-        scope.with_mut(|world| {
-            let agent = world.get_component::<NavMeshAgent3D>(entity).unwrap();
-            assert_eq!(
-                agent.destination(),
-                Some(Vec3::new(10.0, 0.0, 10.0)),
-                "Move() must not clear the destination"
-            );
-        });
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_get_desired_velocity_initial_is_zero() {
-    let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-        let mut v = ffi_vec3(f32::NAN, f32::NAN, f32::NAN);
-        let ok = acacia_nav_agent_get_desired_velocity(ffi_entity, Out::from(&mut v));
-        assert_eq!(ok, FFI_TRUE);
-        assert!(v.x.abs() < 1e-5 && v.y.abs() < 1e-5 && v.z.abs() < 1e-5);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_current_off_mesh_link_when_absent_returns_false() {
-    let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-        let mut link = FfiOffMeshLinkData {
-            start: ffi_vec3(0.0, 0.0, 0.0),
-            end: ffi_vec3(0.0, 0.0, 0.0),
-            bidirectional: 0,
-            area: 0,
-            _pad0: 0,
-            _pad1: 0,
-            width: 0.0,
-            tag_len: 0,
-        };
-        let ok = acacia_nav_agent_get_current_off_mesh_link(ffi_entity, Out::from(&mut link));
-        assert_eq!(
-            ok, FFI_FALSE,
-            "agent without an active link should return false"
-        );
-
-        // SAFETY: a null buffer with capacity 0 is an empty buffer.
-        let tag_written = unsafe {
-            acacia_nav_agent_get_current_off_mesh_link_tag(ffi_entity, std::ptr::null_mut(), 0)
-        };
-        assert_eq!(tag_written, 0, "no active link => zero tag bytes");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_move_on_dead_entity_returns_entity_dead() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
-    let entity = world.spawn();
-    world.despawn(entity);
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
-        assert_eq!(status, StatusCode::EntityDead);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_agent_move_without_navmesh_agent_returns_component_not_found() {
-    let mut world = World::new();
-    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    let entity = world.spawn();
-    // No NavMeshAgent3D attached.
-    enter_world(&mut world, |_| {
-        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
-        assert_eq!(status, StatusCode::ComponentNotFound);
-    })
-    .expect("no world is bound");
 }
 
 #[test]

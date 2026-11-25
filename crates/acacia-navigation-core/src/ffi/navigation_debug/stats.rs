@@ -1,4 +1,4 @@
-use acacia_navigation_core::NavigationWorld;
+use crate::NavigationWorld;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;

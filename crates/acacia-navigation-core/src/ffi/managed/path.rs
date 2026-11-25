@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation_core::{NavigationWorld, PathHandle};
+use crate::{NavPath3D, NavigationWorld, PathHandle};
 use acacia_scripting_core::abi::{ArgError, query_out_slice};
 use acacia_scripting_core::report;
 
@@ -13,7 +13,7 @@ use super::*;
 /// without re-resolving the channel.
 pub(super) enum HandleState {
     Pending(PathHandle),
-    Ready(acacia_navigation_core::NavPath3D),
+    Ready(NavPath3D),
 }
 
 /// Registry of active async pathfind handles. The `destroy` call removes the

@@ -6,12 +6,6 @@ pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
 pub mod layer;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation_builder;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation_debug;
 pub mod node;
 pub mod node_asset;
 #[cfg(feature = "internal-particles")]

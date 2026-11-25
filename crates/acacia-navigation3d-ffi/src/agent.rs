@@ -1,9 +1,36 @@
+use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
+use acacia_navigation_core::ffi::{
+    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
+    vec3_from_ffi, write_path_into_buffer,
+};
 use acacia_navigation3d::NavMeshAgent3D;
-use acacia_scripting_core::abi::{ArgError, copy_truncating, query_out_slice};
-use acacia_scripting_core::report;
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{
+    read_world as with_world, write_component_or_report, write_world as with_world_mut,
+};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
-use super::*;
+/// FFI-safe view of an off-mesh link an agent is currently traversing.
+/// Primitive-only so the C# side can `Marshal.PtrToStructure` it. The link's
+/// tag (UTF-8 bytes, length given by `tag_len`) is fetched separately.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiOffMeshLinkData {
+    pub start: FfiVec3,
+    pub end: FfiVec3,
+    pub bidirectional: u8,
+    pub area: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub width: f32,
+    pub tag_len: u32,
+}
+
+fn entity_or_default(ffi: FfiEntity) -> Entity {
+    Entity::from(ffi)
+}
 
 /// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
