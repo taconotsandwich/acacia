@@ -130,3 +130,6 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     assert_eq!(notices.dropped(), 10);
     assert_eq!(memory.usage(None).reserved_bytes, used);
 }
+
+#[path = "watch.rs"]
+mod watch;

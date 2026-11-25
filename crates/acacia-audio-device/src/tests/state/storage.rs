@@ -178,7 +178,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                 state
                     .play_stream(
                         consumer,
-                        crate::state::stream::StreamPlay {
+                        acacia_audio_io::input::StreamPlay {
                             ambisonic: None,
                             retiring: None,
                             concurrency: Default::default(),

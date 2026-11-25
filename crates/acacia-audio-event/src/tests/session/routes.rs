@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_device::AudioClock;
+use acacia_audio_clock::AudioClock;
 
 #[cfg(feature = "ffi")]
 #[test]
@@ -9,8 +9,8 @@ fn route_changes_keep_their_cause_when_delivered_through_the_c_abi() {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut app = app();
     let clock = app.world.resource::<AudioClock>().0.clone();
-    acacia_audio_device::session::Session::for_clock(&clock).route_changed(false);
-    acacia_audio_device::session::Session::for_clock(&clock).route_changed(true);
+    acacia_audio_io::session::Session::for_clock(&clock).route_changed(false);
+    acacia_audio_io::session::Session::for_clock(&clock).route_changed(true);
     app.update();
     app.update();
     let mut notices = [FfiAudioNotice {

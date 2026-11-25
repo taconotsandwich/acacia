@@ -5,7 +5,7 @@ use acacia_scripting_core::{FfiAudioDeviceInfo, FfiAudioDeviceListChange, Status
 use crate::AudioEvents;
 use acacia_audio_core::ffi::value;
 use acacia_audio_device::ffi::devices;
-use acacia_audio_device::{AudioDeviceInfo, AudioDeviceListChange};
+use acacia_audio_io::{AudioDeviceInfo, AudioDeviceListChange};
 
 #[cfg(test)]
 #[path = "../tests/ffi_device_changes.rs"]

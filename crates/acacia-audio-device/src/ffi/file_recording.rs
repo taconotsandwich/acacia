@@ -11,12 +11,12 @@ use acacia_scripting_core::{FfiAudioFileRecordingStatus, FfiAudioPcmFormat, Stat
 #[cfg(feature = "wav")]
 use super::{pcm, recording::change_recordings};
 #[cfg(feature = "wav")]
-use crate::AudioInputSessionId;
-#[cfg(feature = "wav")]
 use crate::pcm::ManagedSubscriptions;
 #[cfg(feature = "wav")]
 use acacia_audio_core::AudioError;
 use acacia_audio_core::ffi::value;
+#[cfg(feature = "wav")]
+use acacia_audio_io::AudioInputSessionId;
 #[cfg(feature = "wav")]
 use acacia_audio_pcm::AudioCaptureFormat;
 #[cfg(feature = "wav")]
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
             buffer_ms,
             max_frames,
         };
-        pcm::register::<crate::AudioInput, _>(
+        pcm::register::<acacia_audio_io::AudioInput, _>(
             out,
             |input| {
                 input

@@ -1,6 +1,6 @@
 #[cfg(feature = "ffi")]
-use acacia_audio_device::AudioInput;
-use acacia_audio_device::AudioInputSession;
+use acacia_audio_io::AudioInput;
+use acacia_audio_io::AudioInputSession;
 use acacia_audio_pcm::AudioTimestampSource;
 
 use super::*;

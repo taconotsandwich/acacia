@@ -50,14 +50,17 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
     }
 
     for message in messages {
-        let event =
-            crate::workloads::wait::wait_until("virtual input did not arrive", None, || {
+        let event = acacia_audio_io::workloads::wait::wait_until(
+            "virtual input did not arrive",
+            None,
+            || {
                 if let Some(event) = input.poll() {
                     return Some(event);
                 }
 
                 None
-            });
+            },
+        );
         assert_eq!(event.message.as_bytes(), message);
         assert_eq!(event.info.dsp_sample, 500);
         output.schedule(501, event.message).unwrap();

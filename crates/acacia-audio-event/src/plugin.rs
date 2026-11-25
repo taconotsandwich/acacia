@@ -15,6 +15,7 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
+use acacia_audio_clock::AudioClock;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
@@ -31,10 +32,8 @@ use acacia_audio_codec::stream::vorbis::VorbisLoader;
 use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
+use acacia_audio_device::AudioState;
 use acacia_audio_device::event::definition::AudioEventLoader;
-use acacia_audio_device::output::OutputLifetime;
-use acacia_audio_device::state::AudioRuntimeControl;
-use acacia_audio_device::{AudioClock, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_device::{AudioListener2D, AudioSource2D};
 #[cfg(feature = "dimension-3d")]
@@ -47,6 +46,8 @@ use acacia_audio_device::{
 use acacia_audio_device::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
+use acacia_audio_io::output::OutputLifetime;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
@@ -137,7 +138,7 @@ struct AudioRuntimeHandles {
     runtime_control: AudioRuntimeControl,
     generation: u64,
     effective_config: AudioConfig,
-    output: Option<acacia_audio_device::AudioOutputFormat>,
+    output: Option<acacia_audio_io::AudioOutputFormat>,
     output_error: Option<String>,
 }
 
@@ -335,26 +336,26 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         if app
             .world
-            .get_resource::<acacia_audio_device::AudioDevices>()
+            .get_resource::<acacia_audio_io::AudioDevices>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::AudioDevices::new());
+            app.add_resource(acacia_audio_io::AudioDevices::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::devices::audio_device_watch,
+            acacia_audio_device::notices::audio_device_watch,
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
         if app
             .world
-            .get_resource::<acacia_audio_device::AudioInput>()
+            .get_resource::<acacia_audio_io::AudioInput>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::AudioInput::new());
+            app.add_resource(acacia_audio_io::AudioInput::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::input::audio_input_watch,
+            acacia_audio_device::notices::audio_input_watch,
         );
         app.add_system(
             acacia_ecs::Phase::Update,
@@ -508,7 +509,7 @@ fn audio_runtime(
                 .store(true, std::sync::atomic::Ordering::Release);
             let generation = runtime_control.begin_generation();
             let diagnostics = AudioDiagnostics::default();
-            let (output, resources) = acacia_audio_device::output::open_output(
+            let (output, resources) = acacia_audio_io::output::open_output(
                 &config,
                 diagnostics.clone(),
                 runtime_control.clone(),

@@ -87,9 +87,9 @@ pub extern "C" fn acacia_audio_input_subscribe_pcm(
     capacity_frames: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    subscribe_to::<crate::AudioInput>(out, |input| {
+    subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
         input
-            .managed_session(crate::AudioInputSessionId(session))?
+            .managed_session(acacia_audio_io::AudioInputSessionId(session))?
             .subscribe_pcm(AudioPcmOptions { capacity_frames })
     })
 }

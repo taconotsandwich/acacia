@@ -2,9 +2,9 @@ use crate::AudioState;
 use crate::ffi::{
     FFI_ERROR_BOOL, acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed,
 };
-use crate::state::AudioRuntimeControl;
 use crate::state::AudioStateInternal as _;
 use acacia_audio_clock::DspClock;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;

@@ -3,7 +3,8 @@ use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 
-use crate::{AudioClock, AudioState};
+use crate::AudioState;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_mixer::config::AudioConfig;
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};

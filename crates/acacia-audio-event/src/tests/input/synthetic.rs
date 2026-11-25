@@ -2,13 +2,14 @@
 //! uses: its gates, its watch and its notices.
 
 use super::*;
-use acacia_audio_device::input::testing::{SyntheticDevice, SyntheticMicrophone};
+use acacia_audio_io::input::testing::{SyntheticDevice, SyntheticMicrophone};
 
 use acacia_audio_core::AudioMemory;
 
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
-use acacia_audio_device::{AudioInput, AudioInputSession, AudioNotice};
+use acacia_audio_device::AudioNotice;
+use acacia_audio_io::{AudioInput, AudioInputSession};
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 fn input(microphone: &SyntheticMicrophone) -> AudioInput {
@@ -18,7 +19,7 @@ fn input(microphone: &SyntheticMicrophone) -> AudioInput {
 }
 
 fn open(input: &mut AudioInput) -> Result<AudioInputSession, AudioError> {
-    let clock = acacia_audio_device::AudioClock(clock(48_000));
+    let clock = acacia_audio_clock::AudioClock(clock(48_000));
     input.open(
         &AudioInputOptions::default(),
         &clock,
@@ -75,7 +76,7 @@ fn what_it_says_comes_out_of_the_session_at_the_requested_format() {
     let mut session = input
         .open(
             &AudioInputOptions::default(),
-            &acacia_audio_device::AudioClock(output),
+            &acacia_audio_clock::AudioClock(output),
             &AudioMemory::default(),
         )
         .unwrap();

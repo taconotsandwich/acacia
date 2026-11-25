@@ -51,6 +51,7 @@ _lint-runtime *args:
         -p acacia-audio \
         -p acacia-audio-codec \
         -p acacia-audio-core \
+        -p acacia-audio-io \
         -p acacia-audio-device \
         -p acacia-audio-dsp \
         -p acacia-audio-effects \

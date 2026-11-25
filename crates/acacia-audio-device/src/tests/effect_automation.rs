@@ -55,7 +55,8 @@ impl Harness {
         engine
             .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
-        let runtime = crate::state::AudioRuntimeControl::new(Default::default());
+        let runtime =
+            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
         let mut mixer = AudioMixer::new(&audio, &config).unwrap();

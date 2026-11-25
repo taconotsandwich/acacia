@@ -259,7 +259,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let control = acacia_audio_device::state::AudioRuntimeControl::new(h.audio.memory());
+    let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(h.audio.memory());
     let generation = control.begin_generation();
     h.audio.replace_runtime(
         sender,

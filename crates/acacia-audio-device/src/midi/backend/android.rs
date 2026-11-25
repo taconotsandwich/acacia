@@ -1,7 +1,7 @@
 use super::*;
-use crate::android::{call, load_class, with_activity};
 use crate::midi::MidiDirection;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_io::android::{call, load_class, with_activity};
 use jni::objects::{JObjectArray, JString, JValue};
 
 #[cfg(feature = "test-support")]

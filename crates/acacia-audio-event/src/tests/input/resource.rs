@@ -1,8 +1,10 @@
 use super::*;
 use acacia_audio_core::AudioError;
 
-use acacia_audio_device::input::audio_input_watch;
-use acacia_audio_device::{AudioClock, AudioInput, AudioInputSession, AudioNotice};
+use acacia_audio_clock::AudioClock;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::audio_input_watch;
+use acacia_audio_io::{AudioInput, AudioInputSession};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::{
     input::types::AudioInputDiagnostics, input::types::AudioInputOptions,

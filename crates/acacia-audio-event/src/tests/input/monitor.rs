@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioError;
 
-use acacia_audio_device::{AudioInputMonitorOptions, AudioInputSession};
+use acacia_audio_io::{AudioInputMonitorOptions, AudioInputSession};
 use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 use crossbeam_channel::Receiver;
 

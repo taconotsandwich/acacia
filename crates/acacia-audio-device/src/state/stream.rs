@@ -10,8 +10,11 @@ use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::validate_render_format;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_io::input::{MonitorHost, StreamPlay};
+use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{
     AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState,
@@ -22,40 +25,6 @@ use acacia_audio_voice::voice::scoring::VirtualVoice;
 use acacia_audio_voice::voice::source::VoiceState;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
-test_access! {
-
-/// How a live stream starts.
-pub(crate) struct StreamPlay {
-#[cfg(feature="test-support")]
-    pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
-#[cfg(not(feature="test-support"))]
-    pub(crate) ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
-#[cfg(feature="test-support")]
-    pub retiring: Option<VoiceId>,
-#[cfg(not(feature="test-support"))]
-    pub(crate) retiring: Option<VoiceId>,
-#[cfg(feature="test-support")]
-    pub concurrency: acacia_audio_core::ConcurrencyOptions,
-#[cfg(not(feature="test-support"))]
-    pub(crate) concurrency: acacia_audio_core::ConcurrencyOptions,
-#[cfg(feature="test-support")]
-    pub bus: BusId,
-#[cfg(not(feature="test-support"))]
-    pub(crate) bus: BusId,
-#[cfg(feature="test-support")]
-    pub volume: f32,
-#[cfg(not(feature="test-support"))]
-    pub(crate) volume: f32,
-#[cfg(feature="test-support")]
-    pub priority: u8,
-#[cfg(not(feature="test-support"))]
-    pub(crate) priority: u8,
-#[cfg(feature="test-support")]
-    pub fade_in: Fade,
-#[cfg(not(feature="test-support"))]
-    pub(crate) fade_in: Fade,
-}
-
 #[derive(Debug)]
 struct PcmStreamBackend {
     producer: StreamingVoiceProducer,
@@ -146,7 +115,6 @@ impl AudioPcmStreamBackend for PcmStreamBackend {
     fn finish(&mut self) {
         self.producer.finish();
     }
-}
 }
 
 impl AudioState {
@@ -380,5 +348,35 @@ impl AudioState {
             self.refresh_voice_concurrency();
             Ok((voice_id, monitor))
         }
+    }
+}
+
+impl MonitorHost for AudioState {
+    fn runtime_config(&self) -> &AudioConfig {
+        super::AudioStateInternal::runtime_config(self)
+    }
+
+    fn output_format(&self) -> Option<&AudioOutputFormat> {
+        AudioState::output_format(self)
+    }
+
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        AudioState::memory(self)
+    }
+
+    fn play_stream(
+        &mut self,
+        stream: StreamingVoiceConsumer,
+        play: StreamPlay,
+    ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+        AudioState::play_stream(self, stream, play)
+    }
+
+    fn voice_state(&self, voice: VoiceId) -> VoiceState {
+        AudioState::voice_state(self, voice)
+    }
+
+    fn stop(&mut self, voice: VoiceId, fade: Fade) -> Result<(), AudioError> {
+        AudioState::stop(self, voice, fade)
     }
 }

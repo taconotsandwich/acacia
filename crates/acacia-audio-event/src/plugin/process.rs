@@ -165,8 +165,8 @@ fn open_process_output(
     diagnostics: &AudioDiagnostics,
     runtime_control: &AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
-) -> Result<(OutputLifetime, acacia_audio_device::output::OutputResources), String> {
-    let (stream, resources) = acacia_audio_device::output::open_output(
+) -> Result<(OutputLifetime, acacia_audio_io::output::OutputResources), String> {
+    let (stream, resources) = acacia_audio_io::output::open_output(
         config,
         diagnostics.clone(),
         runtime_control.clone(),
@@ -279,7 +279,7 @@ pub(super) fn select_web_output(
 #[cfg(target_arch = "wasm32")]
 fn update_selection(
     runtime: &mut ProcessRuntime,
-) -> Option<acacia_audio_device::output::WebOutputChange> {
+) -> Option<acacia_audio_io::output::WebOutputChange> {
     let completion = runtime.output.take_selection()?;
     runtime.handles.output = completion.format.clone();
     runtime.handles.output_error = completion.error.clone();
@@ -291,7 +291,7 @@ fn update_selection(
 pub(super) fn poll_web_selection(
     control: &AudioRuntimeControl,
     generation: u64,
-) -> Option<acacia_audio_device::output::WebOutputChange> {
+) -> Option<acacia_audio_io::output::WebOutputChange> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     update_selection(
         process
@@ -310,7 +310,7 @@ pub(super) fn poll_output_recovery(
     let runtime = process
         .as_mut()
         .filter(|runtime| owns(runtime, control, generation))?;
-    if acacia_audio_device::session::Session::for_clock(&runtime.handles.clock).suspended() {
+    if acacia_audio_io::session::Session::for_clock(&runtime.handles.clock).suspended() {
         return None;
     }
     runtime.handles.effective_config.output_fallback_backend = config.output_fallback_backend;
@@ -345,12 +345,12 @@ pub(super) fn has_runtime(control: &AudioRuntimeControl, generation: u64) -> boo
 pub(super) fn current_output(
     control: &AudioRuntimeControl,
     generation: u64,
-) -> Option<acacia_audio_device::output::RecoveredOutput> {
+) -> Option<acacia_audio_io::output::RecoveredOutput> {
     let process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process
         .as_ref()
         .filter(|runtime| owns(runtime, control, generation) && !runtime.output.has_error())?;
-    Some(acacia_audio_device::output::RecoveredOutput {
+    Some(acacia_audio_io::output::RecoveredOutput {
         format: runtime.handles.output.clone()?,
         device: runtime.handles.effective_config.output_device.clone(),
     })
@@ -367,7 +367,7 @@ fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64
 pub(super) fn refresh_output_route(
     control: &AudioRuntimeControl,
     generation: u64,
-) -> Option<acacia_audio_device::AudioOutputFormat> {
+) -> Option<acacia_audio_io::AudioOutputFormat> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process
         .as_mut()
@@ -385,7 +385,7 @@ pub(super) fn set_output_mode(
     generation: u64,
     mode: acacia_audio_mixer::AudioOutputMode,
     config: &AudioConfig,
-) -> Result<Option<acacia_audio_device::output::OutputModeChange>, String> {
+) -> Result<Option<acacia_audio_io::output::OutputModeChange>, String> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process
         .as_mut()

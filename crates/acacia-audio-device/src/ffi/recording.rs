@@ -105,11 +105,11 @@ pub extern "C" fn acacia_audio_input_start_recording(
     max_frames: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    pcm::register::<crate::AudioInput, _>(
+    pcm::register::<acacia_audio_io::AudioInput, _>(
         out,
         |source| {
             source
-                .managed_session(crate::AudioInputSessionId(session))?
+                .managed_session(acacia_audio_io::AudioInputSessionId(session))?
                 .start_recording(AudioRecordingOptions { max_frames })
         },
         ManagedSubscriptions::insert_recording,

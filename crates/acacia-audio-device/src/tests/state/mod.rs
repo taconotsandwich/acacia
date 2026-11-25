@@ -99,6 +99,31 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
 }
 
 #[test]
+fn autoplay_status_is_shared_with_the_audio_resource() {
+    let config = AudioConfig::default();
+    let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
+    let control = AudioRuntimeControl::new(Default::default());
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
+    let generation = control.begin_generation();
+    let state = AudioState::from_runtime(
+        sender,
+        Arc::new(DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        control.clone(),
+        generation,
+        true,
+        &config,
+    )
+    .unwrap();
+    assert!(!state.web_autoplay_resumed());
+    control.autoplay_resumed.store(true, Ordering::Release);
+    assert!(state.web_autoplay_resumed());
+    control.autoplay_resumed.store(false, Ordering::Release);
+    assert!(!state.web_autoplay_resumed());
+}
+
+#[test]
 fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     let config = AudioConfig::default();
     let (old_tx, _old_rx) = crossbeam_channel::bounded(config.command_queue_capacity);

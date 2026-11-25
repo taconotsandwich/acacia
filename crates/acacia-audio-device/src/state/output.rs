@@ -1,8 +1,8 @@
 //! The output device behind the state: what is open, and requests to move
 //! it that the plugin applies between frames.
 
-use crate::output::AudioOutputFormat;
 use acacia_audio_core::AudioError;
+use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::backend::AudioBackend;
 use acacia_audio_mixer::backend::AudioBackendInternal;
 
@@ -136,7 +136,7 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         validate_device_request(device, backend)?;
         if cfg!(target_arch = "wasm32") && !self.output_device_selection_supported() {
-            return Err(web_error());
+            return Err(acacia_audio_mixer::backend::web_error());
         }
         if self.runtime_control.is_none() {
             return Err(AudioError::Device("audio has no output runtime".into()));
@@ -187,9 +187,6 @@ pub fn validate_device_request(
     Ok(())
 }
 
-pub fn web_error() -> AudioError {
-    AudioError::Device("output device selection is not supported by this browser output".into())
-}
 test_access! {
 
 #[derive(Default)]
@@ -206,7 +203,9 @@ pub(crate) struct OutputState {
 pub trait AudioStateInternal: Sized {
     fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool);
 
-    fn output_access(&self) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError>;
+    fn output_access(
+        &self,
+    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError>;
 
     fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode>;
 
@@ -229,7 +228,9 @@ impl AudioStateInternal for AudioState {
         }
     }
 
-    fn output_access(&self) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError> {
+    fn output_access(
+        &self,
+    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
         self.runtime_control
             .as_ref()
             .filter(|control| control.current_generation() == self.runtime_generation)

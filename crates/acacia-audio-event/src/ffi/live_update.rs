@@ -79,7 +79,7 @@ fn dispatch<T>(
             .ok_or_else(|| value::invalid("audio mixer not found"))?;
         let mut events = resources.borrow_mut::<AudioEvents>();
         let mut beat = resources.borrow_mut::<BeatClock>();
-        let input = resources.borrow::<acacia_audio_device::AudioInput>();
+        let input = resources.borrow::<acacia_audio_io::AudioInput>();
         let processors = resources.borrow::<acacia_audio_device::processor::AudioProcessors>();
         f(
             entry,

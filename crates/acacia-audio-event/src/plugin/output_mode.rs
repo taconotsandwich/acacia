@@ -31,9 +31,7 @@ pub fn switch_audio_output_mode(
         {
             access.cancel_manual_request();
         }
-        Ok(Some(acacia_audio_device::output::OutputModeChange {
-            format,
-        }))
+        Ok(Some(acacia_audio_io::output::OutputModeChange { format }))
     } else if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
         runtime
             .output

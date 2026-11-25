@@ -7,8 +7,8 @@ use acacia_audio_mixer::config::AudioConfigInternal;
 use std::sync::{Arc, Mutex};
 
 use crate::AudioMixer;
-use crate::output::AudioOutputFormat;
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 use acacia_audio_pcm::AudioPcmOptions;
@@ -59,7 +59,7 @@ enum Sink {
     Caller(Box<Mutex<SecondaryRenderer>>),
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     Device {
-        _owner: crate::output::ThreadOwner,
+        _owner: acacia_audio_io::output::ThreadOwner,
     },
     Stopped,
 }

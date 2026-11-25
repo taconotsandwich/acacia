@@ -15,7 +15,7 @@ ignored = ["acacia-audio-plugin-api"]
 default = []
 benchmarks = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -31,7 +31,7 @@ test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test
 # any graph containing acacia-runtime picks them up from the runtime's own
 # `default` through feature unification.
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-capture/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-capture/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-io/wav"]
 convolution = ["acacia-audio-mixer/convolution", "acacia-audio-effects/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution"]
 # Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
 # the crate the convolution reverb already uses.
@@ -42,10 +42,10 @@ opus = ["acacia-audio-codec/opus"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = ["acacia-audio-codec/qoa"]
 hrtf = ["acacia-audio-capture/hrtf", "acacia-audio-mixer/hrtf", "acacia-audio-spatial/hrtf", "acacia-audio-core/hrtf"]
-asio = ["acacia-audio-mixer/asio", "cpal/asio"]
-jack = ["acacia-audio-mixer/jack", "cpal/jack"]
-pipewire = ["acacia-audio-mixer/pipewire", "cpal/pipewire"]
-pulseaudio = ["acacia-audio-mixer/pulseaudio", "cpal/pulseaudio"]
+asio = ["acacia-audio-io/asio"]
+jack = ["acacia-audio-io/jack"]
+pipewire = ["acacia-audio-io/pipewire"]
+pulseaudio = ["acacia-audio-io/pulseaudio"]
 physics-2d = ["acacia-audio-mixer/physics-2d", "acacia-audio-spatial/physics-2d", "dimension-2d"]
 physics-3d = ["acacia-audio-mixer/physics-3d", "acacia-audio-spatial/physics-3d", "dimension-3d"]
 authoring = ["acacia-audio-mixer/authoring",
@@ -79,7 +79,7 @@ dimension-3d = ["acacia-audio-mixer/dimension-3d",
 # unconditional here. The listener and source halves are layered on
 # `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
 # so a 3D-only game carries the 3D ABI and none of the 2D one.
-ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi",
+ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi", "acacia-audio-io/ffi",
     "acacia-audio-spatial/ffi",
     "dep:acacia-scripting-core",
     "acacia-audio-core/ffi",
@@ -95,7 +95,7 @@ ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture/ffi", "acacia-audio-captu
 # (COOP `same-origin`, COEP `require-corp`) so `SharedArrayBuffer` exists for
 # the wasm memory the worklet shares. Without the feature, or without
 # atomics, main-thread output stays selected; native targets ignore it.
-web-worklet = ["acacia-audio-mixer/web-worklet", ]
+web-worklet = ["acacia-audio-io/web-worklet"]
 server = ["acacia-audio-mixer/server", ]
 
 [dependencies]
@@ -110,6 +110,7 @@ acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-capture = { path = "../acacia-audio-capture" }
+acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
@@ -125,7 +126,6 @@ glam.workspace              = true
 serde.workspace             = true
 serde_json.workspace        = true
 crossbeam-channel.workspace = true
-crossbeam-utils.workspace = true
 rtrb.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
@@ -134,73 +134,17 @@ cpal.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
 midir.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-mach2 = "=0.6.0"
-objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-libc.workspace = true
-block2 = "=0.6.2"
-objc2 = "=0.6.5"
-objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["std", "AudioHardware", "block2", "dispatch2"] }
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
-
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSDictionary", "NSString", "NSError"] }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-coreaudio-rs = { version = "=0.14.2", default-features = false, features = ["core_audio", "audio_toolbox"] }
-objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AUComponent", "AudioUnitProperties"] }
-block2 = "=0.6.2"
-objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSValue", "NSString", "NSError"] }
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
-
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"
 
-[target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "=0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com"] }
-windows-core = "=0.62.2"
-
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
-    "AudioBuffer",
-    "AudioBufferSourceNode",
-    "AudioScheduledSourceNode",
-    "AudioContext",
-    "AudioContextOptions",
-    "AudioContextState",
-    "AudioDestinationNode",
-    "AudioNode",
-    "AudioWorklet",
-    "AudioWorkletNode",
-    "AudioWorkletNodeOptions",
-    "BaseAudioContext",
-    "Blob",
-    "BlobPropertyBag",
-    "ChannelCountMode",
-    "ConstrainDomStringParameters",
-    "ConstrainBooleanParameters",
     "DomException",
     "Event",
     "EventTarget",
-    "MediaDeviceInfo",
-    "MediaDeviceKind",
-    "MediaDevices",
-    "MediaStream",
-    "MediaStreamAudioSourceNode",
-    "MediaStreamConstraints",
-    "MediaStreamTrack",
-    "MediaStreamTrackState",
-    "MediaTrackConstraints",
-    "MediaTrackSettings",
-    "MediaTrackSupportedConstraints",
-    "MessageEvent",
-    "MessagePort",
     "MidiAccess",
     "MidiInput",
     "MidiInputMap",
@@ -212,17 +156,14 @@ web-sys = { workspace = true, features = [
     "MidiPortConnectionState",
     "MidiPortDeviceState",
     "Navigator",
-    "Performance",
-    "Url",
     "Window",
-    "Worklet",
-    "console",
 ] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 libc.workspace = true
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }
@@ -243,11 +184,6 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
-
-[[example]]
-name = "output_deadlines"
-required-features = ["benchmarks"]
-
 
 [[example]]
 name = "custom_effect_meter"

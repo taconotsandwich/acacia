@@ -124,14 +124,14 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
 #[test]
 fn an_audio_output_step_requires_its_device_resource() {
     let mut device = catalog_step(
-        "breadth.acacia-audio-device.device",
+        "breadth.acacia-audio-io.device",
         Some("libtest"),
         &["cargo", "test"],
     );
     device.probes = vec!["audio-output-device".to_owned()];
     assert_eq!(
         missing_resources(std::slice::from_ref(&device), 1),
-        ["breadth.acacia-audio-device.device: audio-device"]
+        ["breadth.acacia-audio-io.device: audio-device"]
     );
 
     device.resources = vec!["audio-device".to_owned()];

@@ -1,8 +1,9 @@
 use super::*;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_core::AudioError;
+use acacia_audio_io::AudioInput;
 #[cfg(feature = "ffi")]
-use acacia_audio_device::AudioInputSession;
-use acacia_audio_device::{AudioClock, AudioInput};
+use acacia_audio_io::AudioInputSession;
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal as _;
 use acacia_audio_mixer::input::AudioInputProcessingVerificationInternal;
 use acacia_audio_mixer::{
@@ -15,7 +16,7 @@ use acacia_audio_mixer::{
 fn shared_echo_processing_preserves_hard_requirements_across_captures() {
     use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
     let decide = |modes: &[AudioInputProcessingMode]| {
-        acacia_audio_device::input::processing::shared_echo_preference(modes.iter().copied())
+        acacia_audio_io::input::processing::shared_echo_preference(modes.iter().copied())
     };
     assert!(!decide(&[]).unwrap());
     assert!(!decide(&[Disabled, Disabled]).unwrap());

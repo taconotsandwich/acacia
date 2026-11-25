@@ -3,8 +3,9 @@
 //! microphone: every start is refused before the device would open.
 
 use super::*;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_core::{AudioError, AudioInputPermission};
-use acacia_audio_device::{AudioClock, AudioInput, AudioInputSession, AudioInputSessionId};
+use acacia_audio_io::{AudioInput, AudioInputSession, AudioInputSessionId};
 use std::ptr::{null, null_mut};
 
 use acacia_ecs::world::World;

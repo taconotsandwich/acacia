@@ -1,6 +1,6 @@
 use super::*;
-use acacia_audio_device::state::AudioRuntimeControl;
 use acacia_audio_effects::dsp::DspEffect;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
 #[cfg(feature = "wav")]
 use acacia_audio_voice::stream::worker::StreamDriver;

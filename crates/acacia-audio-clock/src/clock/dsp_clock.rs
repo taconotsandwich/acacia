@@ -105,6 +105,11 @@ impl DspClock {
 
 impl Resource for DspClock {}
 
+/// The world's handle on the running DSP clock.
+pub struct AudioClock(pub Arc<DspClock>);
+
+impl Resource for AudioClock {}
+
 #[cfg(test)]
 #[path = "../tests/clock/dsp_clock/mod.rs"]
 mod tests;

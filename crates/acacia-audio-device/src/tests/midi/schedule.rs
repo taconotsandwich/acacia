@@ -186,7 +186,7 @@ fn foreign_clocks_and_foreign_event_ids_do_not_affect_pending_work() {
 #[test]
 fn retired_runtime_refuses_dispatch_and_admission_but_allows_cancellation() {
     let config = AudioConfig::default();
-    let control = crate::state::AudioRuntimeControl::new(Default::default());
+    let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (tx, _rx) = acacia_audio_clock::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(

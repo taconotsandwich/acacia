@@ -32,7 +32,7 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
             let mixer = world.get_resource::<AudioMixer>();
             let events = world.get_resource::<AudioEvents>();
             let beat = world.get_resource::<BeatClock>();
-            let input = world.get_resource::<acacia_audio_device::AudioInput>();
+            let input = world.get_resource::<acacia_audio_io::AudioInput>();
             let processors =
                 world.get_resource::<acacia_audio_device::processor::AudioProcessors>();
             match (audio, mixer) {

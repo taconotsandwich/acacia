@@ -25,7 +25,7 @@ fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
 #[test]
 #[ignore = "opens silent PHASE/CoreAudio output; injects process output loss in an acceptance app bundle"]
 fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effective_backend() {
-    assert!(acacia_audio_device::output::phase::available());
+    assert!(acacia_audio_io::output::phase::available());
     let sample_rate = cpal::default_host()
         .default_output_device()
         .unwrap()
@@ -73,7 +73,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         runtime.handles.effective_config.output_backend = Some(AudioBackend::Wasapi);
         runtime.handles.effective_config.output_device = None;
     }
-    acacia_audio_device::session::Session::for_clock(&clock).route_changed(false);
+    acacia_audio_io::session::Session::for_clock(&clock).route_changed(false);
     until(&mut app, |state| {
         state.output_format().is_none()
             && state

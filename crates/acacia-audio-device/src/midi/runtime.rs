@@ -12,7 +12,7 @@ test_access! {
 pub(super) struct Runtime {
     pub clock: Arc<DspClock>,
     generation: u64,
-    control: Option<(crate::state::AudioRuntimeControl, u64)>,
+    control: Option<(acacia_audio_io::runtime_control::AudioRuntimeControl, u64)>,
 }
 }
 

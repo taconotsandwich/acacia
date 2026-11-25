@@ -1,12 +1,12 @@
 use acacia_audio_clock::BeatClock;
 use acacia_audio_device::bank::inspection::AudioBanksInternal as _;
-use acacia_audio_device::input::inspection::AudioInputInternal as _;
 use acacia_audio_device::mixer::control::inspection::AudioMixerInternal as _;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::state::inspection::AudioStateInternal as _;
 use acacia_audio_device::{
     AudioBankAssetInspection, AudioBusInspection, AudioVcaInspection, AudioVoiceInspection,
 };
+use acacia_audio_io::input::inspection::AudioInputInternal as _;
 use acacia_audio_mixer::{
     processor::plugin::AudioPluginId, processor::registry::AudioProcessor,
     processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
@@ -60,7 +60,7 @@ pub struct AudioInspection {
     pub vcas: Vec<AudioVcaInspection>,
     pub events: Option<AudioEventsInspection>,
     pub beat: Option<AudioBeatInspection>,
-    pub input: Option<acacia_audio_device::AudioInputInspection>,
+    pub input: Option<acacia_audio_io::AudioInputInspection>,
     pub processors: Option<AudioProcessorsInspection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<SyncInspection>,
@@ -211,8 +211,8 @@ impl AudioInspection {
         }
     }
 
-    pub fn with_input(mut self, input: Option<&acacia_audio_device::AudioInput>) -> Self {
-        self.input = input.map(acacia_audio_device::AudioInput::inspect);
+    pub fn with_input(mut self, input: Option<&acacia_audio_io::AudioInput>) -> Self {
+        self.input = input.map(acacia_audio_io::AudioInput::inspect);
         self
     }
 

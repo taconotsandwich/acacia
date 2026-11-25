@@ -12,7 +12,8 @@ use crate::ffi::device_changes::acacia_audio_device_change_get;
 use crate::ffi::device_changes::acacia_audio_device_change_get_device;
 use crate::ffi::device_changes::acacia_audio_device_change_get_device_text;
 use crate::ffi::notices::acacia_audio_poll_notices;
-use acacia_audio_device::{AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioNotice};
+use acacia_audio_device::AudioNotice;
+use acacia_audio_io::{AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange};
 
 fn empty_notice() -> FfiAudioNotice {
     FfiAudioNotice {

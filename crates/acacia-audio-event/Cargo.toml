@@ -10,7 +10,7 @@ benchmarks = []
 # the design notes (ServerPlugins exclusion list).
 default = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -102,6 +102,7 @@ acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-device = { path = "../acacia-audio-device" }
+acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
@@ -199,6 +200,7 @@ acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
 acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-capture = { path = "../acacia-audio-capture", features = ["test-support"] }

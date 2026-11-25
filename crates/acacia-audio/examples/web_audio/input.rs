@@ -57,7 +57,7 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
             }
         }
         fs::copy(
-            root.join("crates/acacia-audio-device/src/input/web/processor.js"),
+            root.join("crates/acacia-audio-io/src/input/web/processor.js"),
             site.join("processor.js"),
         )
         .expect("stage the capture worklet");

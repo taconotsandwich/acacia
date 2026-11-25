@@ -14,7 +14,6 @@ use crate::ffi::notices::acacia_audio_poll_notices;
 use crate::plugin::output::audio_output_switch;
 use crate::plugin::output::tests::{app_with_dead_runtime, offline_app};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
-use acacia_audio_device::AudioOutputFormat;
 use acacia_audio_device::ffi::output::{
     acacia_audio_get_mix_format, acacia_audio_get_mix_layout, acacia_audio_get_output_device_id,
     acacia_audio_get_output_device_name, acacia_audio_get_output_error,
@@ -22,6 +21,7 @@ use acacia_audio_device::ffi::output::{
     acacia_audio_switch_output_device,
 };
 use acacia_audio_device::{AudioNotice, AudioState};
+use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 /// Runs `f` with `world` bound as the script world.

@@ -1,10 +1,10 @@
 #[cfg(feature = "ffi")]
 use super::*;
 #[cfg(feature = "ffi")]
-use acacia_audio_device::AudioInput;
-use acacia_audio_device::AudioInputMonitorOptions;
+use acacia_audio_io::AudioInput;
+use acacia_audio_io::AudioInputMonitorOptions;
 #[cfg(feature = "ffi")]
-use acacia_audio_device::AudioInputSession;
+use acacia_audio_io::AudioInputSession;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::drift::{DriftController, DriftMeter};
 

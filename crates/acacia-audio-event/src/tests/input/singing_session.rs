@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_device::AudioInputMonitorOptions;
-use acacia_audio_device::AudioInputSession;
+use acacia_audio_io::AudioInputMonitorOptions;
+use acacia_audio_io::AudioInputSession;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
 use acacia_audio_mixer::input::types::AudioInputDiagnostics;
@@ -138,13 +138,13 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
         if block % BLOCKS_PER_SECOND == 0 {
             recording.set_paused(paused_take).unwrap();
             if second == 30 {
-                acacia_audio_device::session::Session::for_clock(&clock)
-                    .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
+                acacia_audio_io::session::Session::for_clock(&clock)
+                    .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
             } else if second == 31 {
-                let revision = acacia_audio_device::session::Session::for_clock(&clock)
+                let revision = acacia_audio_io::session::Session::for_clock(&clock)
                     .interruption_ended(true)
                     .unwrap();
-                acacia_audio_device::session::Session::for_clock(&clock)
+                acacia_audio_io::session::Session::for_clock(&clock)
                     .complete_resume(revision, Ok(()));
             }
             if second.is_multiple_of(4) {
@@ -251,7 +251,7 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
         .validate()
         .is_err()
     );
-    let mut adapter = acacia_audio_device::input::native::convert::CaptureAdapter::new(
+    let mut adapter = acacia_audio_io::input::native::convert::CaptureAdapter::new(
         acacia_audio_pcm::AudioPcmFormat {
             sample_rate: RATE,
             channels: 2,

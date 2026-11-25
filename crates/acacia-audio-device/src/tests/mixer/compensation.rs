@@ -41,7 +41,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
         ..installed.clone()
     };
     let mut engine = MixerEngine::new_from_config(&installed);
-    let control = crate::state::AudioRuntimeControl::new(Default::default());
+    let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     control.set_render_resources(engine.render_resources().unwrap());
     let generation = control.begin_generation();
     let (sender, mut receiver) = acacia_audio_clock::transport::runtime_channel(32);

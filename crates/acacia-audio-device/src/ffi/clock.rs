@@ -1,4 +1,4 @@
-use crate::AudioClock;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::{DspClock, Quantization};
 

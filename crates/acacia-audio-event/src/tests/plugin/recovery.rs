@@ -3,7 +3,7 @@ use std::sync::mpsc::sync_channel;
 
 fn output() -> RecoveredOutput {
     RecoveredOutput {
-        format: acacia_audio_device::AudioOutputFormat {
+        format: acacia_audio_io::AudioOutputFormat {
             buffering: Default::default(),
             backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
             device_id: "test:restored".into(),

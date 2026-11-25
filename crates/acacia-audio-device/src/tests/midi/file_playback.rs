@@ -263,7 +263,7 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
 #[test]
 fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let config = AudioConfig::default();
-    let control = crate::state::AudioRuntimeControl::new(Default::default());
+    let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (tx, _rx) = acacia_audio_clock::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(

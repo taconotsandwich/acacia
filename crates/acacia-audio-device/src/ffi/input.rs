@@ -15,12 +15,13 @@ use acacia_scripting_core::{
 };
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
-use crate::{
-    AudioClock, AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
-    AudioState,
-};
+use crate::AudioState;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_io::{
+    AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
+};
 use acacia_audio_mixer::ffi::options::resolve_fade;
 use acacia_audio_mixer::input::types::AudioInputOptions;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
@@ -512,3 +513,7 @@ pub fn permission_code(state: AudioInputPermission) -> u8 {
         AudioInputPermission::Denied => 3,
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/ffi_input.rs"]
+mod tests;

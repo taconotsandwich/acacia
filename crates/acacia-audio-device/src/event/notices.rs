@@ -2,6 +2,8 @@ use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioInputPermission;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_io::{AudioDevices, AudioInput};
+use acacia_ecs::{EventWriter, ResMut};
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,11 +42,11 @@ pub enum AudioNotice {
     },
     /// A coherent change from the previously reported device list to the latest
     /// enumeration. The snapshots remain valid after later host changes.
-    DeviceListChanged(crate::AudioDeviceListChange),
+    DeviceListChanged(acacia_audio_io::AudioDeviceListChange),
     /// The device behind `AudioInput` stopped delivering and the capture
     /// closed; `AudioInputSession::error` has the host's message.
     InputDeviceLost {
-        session: crate::AudioInputSessionId,
+        session: acacia_audio_io::AudioInputSessionId,
     },
     /// `AudioInput::permission` changed, to this.
     InputPermission(AudioInputPermission),
@@ -57,7 +59,7 @@ pub enum AudioNotice {
     OutputDeviceFailed,
     /// Operating-system audio ownership changed; session activation failures
     /// leave `ResumeRequired` and a message in `AudioState::session_error`.
-    SessionStateChanged(crate::AudioSessionChange),
+    SessionStateChanged(acacia_audio_io::AudioSessionChange),
 }
 
 impl acacia_ecs::Event for AudioNotice {}
@@ -73,7 +75,7 @@ pub struct Notices {
     memory: acacia_audio_core::AudioMemory,
     dropped: u64,
     #[cfg(feature = "ffi")]
-    pub polled_device_changes: Vec<crate::AudioDeviceListChange>,
+    pub polled_device_changes: Vec<acacia_audio_io::AudioDeviceListChange>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -83,7 +85,8 @@ impl Notices {
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let bytes = 2 * MAX_PENDING_NOTICES * size_of::<StoredNotice>();
         #[cfg(feature = "ffi")]
-        let bytes = bytes + MAX_PENDING_NOTICES * size_of::<crate::AudioDeviceListChange>();
+        let bytes =
+            bytes + MAX_PENDING_NOTICES * size_of::<acacia_audio_io::AudioDeviceListChange>();
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         Ok(Self {
             rust: VecDeque::with_capacity(MAX_PENDING_NOTICES),
@@ -203,6 +206,29 @@ impl Notices {
     }
     pub fn dropped(&self) -> u64 {
         self.dropped
+    }
+}
+
+pub fn audio_device_watch(
+    devices: Option<ResMut<'_, AudioDevices>>,
+    mut notices: EventWriter<'_, AudioNotice>,
+) {
+    if let Some(mut devices) = devices
+        && let Some(change) = devices.take_change()
+    {
+        notices.send(AudioNotice::DeviceListChanged(change));
+    }
+}
+
+pub fn audio_input_watch(
+    input: Option<ResMut<'_, AudioInput>>,
+    mut notices: EventWriter<'_, AudioNotice>,
+) {
+    if let Some(mut input) = input
+        && let Some(state) =
+            input.watch(|session| notices.send(AudioNotice::InputDeviceLost { session }))
+    {
+        notices.send(AudioNotice::InputPermission(state));
     }
 }
 

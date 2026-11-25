@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::AudioError;
 
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_device::AudioInputSession;
+use acacia_audio_io::AudioInputSession;
 use acacia_audio_mixer::input::ring::CaptureShared;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;

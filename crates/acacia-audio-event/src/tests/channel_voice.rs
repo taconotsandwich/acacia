@@ -477,7 +477,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     assert!(matches!(
         audio.play_stream(
             consumer,
-            acacia_audio_device::state::stream::StreamPlay {
+            acacia_audio_io::input::StreamPlay {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),

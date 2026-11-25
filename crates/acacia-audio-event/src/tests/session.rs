@@ -1,14 +1,14 @@
 #[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_poll_notices;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_clock::AudioSessionState;
-use acacia_audio_device::AudioClock;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_get_session_error;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_get_session_state;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_resume_session;
-use acacia_audio_device::session::Session;
+use acacia_audio_io::session::Session;
 
 #[cfg(feature = "ffi")]
 #[path = "session/routes.rs"]
@@ -27,16 +27,16 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
     let mut app = app();
     let clock = app.world.resource::<AudioClock>().0.clone();
     for _ in 0..3000 {
-        acacia_audio_device::session::Session::for_clock(&clock)
-            .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
-        let revision = acacia_audio_device::session::Session::for_clock(&clock)
+        acacia_audio_io::session::Session::for_clock(&clock)
+            .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
+        let revision = acacia_audio_io::session::Session::for_clock(&clock)
             .interruption_ended(true)
             .unwrap();
-        acacia_audio_device::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
+        acacia_audio_io::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
     }
     let retained = acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
     assert_eq!(
-        acacia_audio_device::session::Session::for_clock(&clock)
+        acacia_audio_io::session::Session::for_clock(&clock)
             .inner
             .lock()
             .unwrap()
@@ -45,7 +45,7 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
         retained
     );
     assert_eq!(
-        acacia_audio_device::session::Session::for_clock(&clock)
+        acacia_audio_io::session::Session::for_clock(&clock)
             .inner
             .lock()
             .unwrap()
@@ -95,8 +95,8 @@ fn manual_render_continues_through_a_physical_output_interruption() {
             .unwrap(),
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
-    acacia_audio_device::session::Session::for_clock(&clock)
-        .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
+    acacia_audio_io::session::Session::for_clock(&clock)
+        .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
     let rendered = interrupted
         .world
         .resource::<AudioState>()
@@ -108,11 +108,11 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     );
     assert_eq!(clock.current_samples(), 300);
     assert!(
-        acacia_audio_device::session::Session::for_clock(&clock)
+        acacia_audio_io::session::Session::for_clock(&clock)
             .interruption_ended(false)
             .is_none()
     );
-    resume(&acacia_audio_device::session::Session::for_clock(&clock));
+    resume(&acacia_audio_io::session::Session::for_clock(&clock));
     assert_eq!(
         control.world.resource::<AudioState>().render(100).unwrap(),
         interrupted
@@ -135,29 +135,29 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
     enter_world(&mut app.world, |scope| {
         assert_eq!(acacia_audio_get_session_state(), 0);
         assert_eq!(acacia_audio_resume_session(), StatusCode::Ok);
-        acacia_audio_device::session::Session::for_clock(&clock)
-            .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
+        acacia_audio_io::session::Session::for_clock(&clock)
+            .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
         assert_eq!(acacia_audio_get_session_state(), 1);
         assert_ne!(acacia_audio_resume_session(), StatusCode::Ok);
         scope.with_mut(|world| assert!(!world.resource::<AudioState>().paused()));
         assert!(
-            acacia_audio_device::session::Session::for_clock(&clock)
+            acacia_audio_io::session::Session::for_clock(&clock)
                 .interruption_ended(false)
                 .is_none()
         );
-        let revision = acacia_audio_device::session::Session::for_clock(&clock)
+        let revision = acacia_audio_io::session::Session::for_clock(&clock)
             .begin_resume()
             .unwrap()
             .unwrap();
-        acacia_audio_device::session::Session::for_clock(&clock)
+        acacia_audio_io::session::Session::for_clock(&clock)
             .complete_resume(revision, Err("session denied".into()));
         // SAFETY: `message` is writable for the 64 bytes passed with it.
         let count = unsafe { acacia_audio_get_session_error(message.as_mut_ptr(), 64) };
         assert_eq!(&message[..count as usize], b"session denied");
         assert_eq!(acacia_audio_get_session_state(), 2);
-        acacia_audio_device::session::Session::for_clock(&clock).media_services_lost();
+        acacia_audio_io::session::Session::for_clock(&clock).media_services_lost();
         assert_eq!(acacia_audio_get_session_state(), 4);
-        acacia_audio_device::session::Session::for_clock(&clock).media_services_reset();
+        acacia_audio_io::session::Session::for_clock(&clock).media_services_reset();
         assert_eq!(acacia_audio_get_session_state(), 2);
     })
     .expect("no world is bound");

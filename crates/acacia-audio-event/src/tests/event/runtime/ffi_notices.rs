@@ -216,7 +216,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
         let events = world.resource_mut::<AudioEvents>();
         events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
         events.push_managed_notice(AudioNotice::InputDeviceLost {
-            session: acacia_audio_device::AudioInputSessionId(42),
+            session: acacia_audio_io::AudioInputSessionId(42),
         });
         for state in [Undetermined, Pending, Granted, Denied] {
             events.push_managed_notice(AudioNotice::InputPermission(state));

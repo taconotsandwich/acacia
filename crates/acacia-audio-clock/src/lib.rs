@@ -22,9 +22,9 @@ mod session;
 pub mod transport;
 
 pub use clock::{
-    AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice, BeatTracker,
-    ClockAutomationTarget, DspClock, MusicalTime, Quantization, ScheduledTime, TempoMap,
-    TempoSegment,
+    AudioClock, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice,
+    BeatTracker, ClockAutomationTarget, DspClock, MusicalTime, Quantization, ScheduledTime,
+    TempoMap, TempoSegment,
 };
 pub use effect_handle::{EffectHandle, EffectTarget};
 pub use fade::{Fade, FadeInternal};

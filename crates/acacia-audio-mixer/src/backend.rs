@@ -180,6 +180,11 @@ impl crate::AudioConfig {
     }
 }
 
+/// The error a browser output without device selection reports.
+pub fn web_error() -> AudioError {
+    AudioError::Device("output device selection is not supported by this browser output".into())
+}
+
 #[cfg(any(test, target_arch = "wasm32"))]
 pub fn validate_web_output(
     backend: Option<AudioBackend>,

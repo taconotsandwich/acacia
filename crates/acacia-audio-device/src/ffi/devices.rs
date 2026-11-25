@@ -12,9 +12,9 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource}
 use acacia_scripting_core::{FfiAudioDeviceInfo, StatusCode};
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
-use crate::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::ffi::value;
+use acacia_audio_io::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
 
 fn read<T>(operation: impl FnOnce(&AudioDevices) -> T) -> Result<T, StatusCode> {
     match read_resource_optional::<AudioDevices, _>(operation) {

@@ -200,7 +200,7 @@ pub struct AudioLiveContext<'a> {
     pub mixer: &'a mut AudioMixer,
     pub events: Option<&'a mut AudioEvents>,
     pub beat: Option<&'a mut BeatClock>,
-    pub input: Option<&'a acacia_audio_device::AudioInput>,
+    pub input: Option<&'a acacia_audio_io::AudioInput>,
     pub processors: Option<&'a acacia_audio_device::processor::AudioProcessors>,
     /// Who keeps this game's command captures, if anyone does.
     pub capture: Option<&'a mut (dyn AudioLiveCaptureHost + 'a)>,

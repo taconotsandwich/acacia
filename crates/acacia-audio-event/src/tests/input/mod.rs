@@ -1,5 +1,6 @@
-use acacia_audio_device::input::audio_input_watch;
-use acacia_audio_device::{AudioInput, AudioInputSession, AudioNotice};
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::audio_input_watch;
+use acacia_audio_io::{AudioInput, AudioInputSession};
 
 use acacia_audio_mixer::input::types::AudioInputFormat;
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 
 use acacia_audio_clock::DspClock;
-use acacia_audio_device::input::convert::Converter;
+use acacia_audio_io::input::convert::Converter;
 use acacia_audio_mixer::input::ring::construction::capture_ring;
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, ClockStamp};
 

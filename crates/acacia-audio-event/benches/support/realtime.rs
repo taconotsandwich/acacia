@@ -137,7 +137,7 @@ fn wav(timed: bool) -> StreamSource {
 pub fn run(timed: bool) {
     #[cfg(all(target_os = "macos", feature = "test-support"))]
     if timed {
-        acacia_audio_device::testing::configure_render_thread()
+        acacia_audio_io::testing::configure_render_thread()
             .expect("the benchmark must use the production render-thread QoS");
     }
     for matrix in [false, true] {

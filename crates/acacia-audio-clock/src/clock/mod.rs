@@ -8,5 +8,5 @@ pub mod scheduling;
 
 pub use beat_clock::BeatClock;
 pub use beat_clock::{TempoMap, TempoSegment};
-pub use dsp_clock::DspClock;
+pub use dsp_clock::{AudioClock, DspClock};
 pub use scheduling::{BeatNotice, BeatTracker, Quantization};

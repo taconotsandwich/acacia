@@ -1,7 +1,9 @@
 use super::*;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_core::{AudioError, AudioInputPermission};
-use acacia_audio_device::input::permission::android::{Observation, RequestAction, Rules};
-use acacia_audio_device::{AudioClock, AudioInput, AudioNotice};
+use acacia_audio_device::AudioNotice;
+use acacia_audio_io::AudioInput;
+use acacia_audio_io::input::permission::android::{Observation, RequestAction, Rules};
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 const GRANTED: Observation = Observation {

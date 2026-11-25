@@ -8,7 +8,7 @@ impl crate::AudioEvents {
 
     pub(crate) fn retain_polled_device_change(
         &mut self,
-        change: acacia_audio_device::AudioDeviceListChange,
+        change: acacia_audio_io::AudioDeviceListChange,
     ) -> u32 {
         assert!(
             self.notices.polled_device_changes.len()
@@ -22,7 +22,7 @@ impl crate::AudioEvents {
     pub(crate) fn polled_device_change(
         &self,
         index: u32,
-    ) -> Option<&acacia_audio_device::AudioDeviceListChange> {
+    ) -> Option<&acacia_audio_io::AudioDeviceListChange> {
         self.notices.polled_device_changes.get(index as usize)
     }
 }

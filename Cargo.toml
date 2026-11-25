@@ -72,6 +72,7 @@ members = [
     "crates/acacia-audio-midi",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-capture",
+    "crates/acacia-audio-io",
     "crates/acacia-audio-device",
     "crates/acacia-audio-event",
     "crates/acacia-audio-plugin-api",

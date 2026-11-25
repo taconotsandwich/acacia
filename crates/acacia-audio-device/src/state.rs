@@ -5,7 +5,7 @@ use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 
 use acacia_core::Entity;
 use crossbeam_channel::Sender;
@@ -14,10 +14,10 @@ use glam::Vec3;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_core::VoiceId;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
-use acacia_audio_mixer::mixer::runtime_update::RuntimeMailbox;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::PreparedSpatialParams;
 use acacia_audio_voice::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
@@ -25,10 +25,6 @@ use acacia_audio_voice::voice::pool::VoicePool;
 
 pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
-
-pub struct AudioClock(pub Arc<DspClock>);
-
-impl acacia_ecs::Resource for AudioClock {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AudioSourceDomain {
@@ -129,7 +125,7 @@ pub struct AudioState {
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
     streams: Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>,
-    output: Option<crate::output::AudioOutputFormat>,
+    output: Option<acacia_audio_io::output::AudioOutputFormat>,
     /// A device asked for and not yet applied: `Some(None)` is the host
     /// default.
     pending_output_device: Option<output::OutputRequest>,
@@ -449,7 +445,7 @@ pub mod time_stretch;
 #[cfg(not(feature = "test-support"))]
 mod time_stretch;
 
-pub(crate) use stream::StreamPlay;
+mod session;
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
@@ -595,8 +591,6 @@ impl AudioStateInternal for AudioState {
     }
 }
 
-pub mod runtime_control;
-pub use runtime_control::{AudioRuntimeControl, RuntimeControlInner};
 pub mod source_velocity;
 pub use source_velocity::{AudioSourceVelocityCache, velocity_from_delta};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

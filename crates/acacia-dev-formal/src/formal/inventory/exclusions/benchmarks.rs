@@ -51,11 +51,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-device example `custom_effect_meter` is excluded from libtest correctness evidence because the benchmark registry owns its custom-effect timing and meter counter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-audio-device",
+        package: "acacia-audio-io",
         target: "output_deadlines",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-device example `output_deadlines` is excluded from libtest correctness evidence because the benchmark registry owns its audio output deadline measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-io example `output_deadlines` is excluded from libtest correctness evidence because the benchmark registry owns its audio output deadline measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-effects",

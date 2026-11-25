@@ -1,6 +1,6 @@
-use acacia_audio_device::output::RecoveredOutput;
 use acacia_audio_device::state::AudioStateInternal as _;
 use acacia_audio_device::state::output::AudioStateInternal as _;
+use acacia_audio_io::output::RecoveredOutput;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -83,7 +83,7 @@ impl acacia_ecs::Command for PollOutputRecovery {
                 state.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual)
             })
             .filter(|state| {
-                !acacia_audio_device::session::Session::for_clock(&state.clock_handle()).suspended()
+                !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended()
             })
             .and_then(|state| {
                 let (control, generation) = state.runtime_lifecycle()?;

@@ -149,7 +149,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
         .audio
         .play_stream(
             consumer,
-            crate::state::stream::StreamPlay {
+            acacia_audio_io::input::StreamPlay {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),

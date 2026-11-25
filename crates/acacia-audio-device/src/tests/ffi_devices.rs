@@ -11,7 +11,7 @@ use crate::ffi::{
     acacia_audio_devices_get_name, acacia_audio_devices_is_watching, acacia_audio_devices_refresh,
     acacia_audio_devices_unwatch, acacia_audio_devices_watch,
 };
-use crate::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
+use acacia_audio_io::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
 
 fn entry(
     id: &str,

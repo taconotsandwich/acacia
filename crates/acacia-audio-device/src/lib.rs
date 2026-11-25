@@ -1,15 +1,6 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
-#![cfg_attr(
-    all(
-        target_arch = "wasm32",
-        feature = "web-worklet",
-        target_feature = "atomics"
-    ),
-    feature(stdarch_wasm_atomic_wait)
-)]
-
 #[cfg(feature = "test-support")]
 macro_rules! test_access {
  ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
@@ -25,7 +16,6 @@ pub use bank::{
 };
 
 pub mod components;
-pub mod devices;
 pub mod event;
 pub mod schema;
 
@@ -42,7 +32,6 @@ pub use schema::{
 };
 #[cfg(feature = "ffi")]
 pub mod ffi;
-pub mod input;
 pub mod inspection;
 pub use inspection::{
     AudioBankAssetInspection, AudioBusInspection, AudioEffectInspection,
@@ -72,15 +61,10 @@ pub use midi::{
 };
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
-pub mod output;
 pub mod plugin;
 pub mod processor;
 pub mod source_graph;
 pub mod state;
-
-/// The target rustflags an AudioWorklet build for the Web adds: atomics and
-/// one imported, shared memory that the page and the worklet both use.
-pub const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 #[cfg(test)]
 #[global_allocator]
@@ -98,16 +82,6 @@ pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
     AudioSourceSettings,
 };
-pub use devices::{
-    AudioDefaultDeviceChange, AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange,
-    AudioDeviceUpdate, AudioDevices,
-};
-#[cfg(all(not(test), target_os = "android"))]
-pub use input::set_android_activity;
-pub use input::{
-    AudioInput, AudioInputInspection, AudioInputMonitorOptions, AudioInputSession,
-    AudioInputSessionId, AudioInputSessionInspection,
-};
 
 pub use mixer::AudioMixer;
 
@@ -121,11 +95,6 @@ pub use node_descriptors::{
 pub use node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-pub use output::{
-    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,
-    probe_default_audio_output_device,
-};
-pub use session::{AudioSessionChange, AudioSessionReason, AudioSessionRecovery};
 pub use source_graph::AudioPlayable;
 
 pub use source_graph::SourceGraphDefinition;
@@ -133,20 +102,10 @@ pub use source_graph::SourceGraphNode;
 pub use source_graph::SourceGraphNodeKind;
 
 pub use state::output::HapticMotors;
-pub use state::{AudioClock, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState};
+pub use state::{AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState};
 
 #[cfg(any(test, feature = "test-support"))]
 pub use mixer::control::custom_effect_workload;
-
-#[cfg(feature = "test-support")]
-pub mod testing {
-
-    /// Apply the production audio render worker's policy to this test thread.
-    #[cfg(target_os = "macos")]
-    pub fn configure_render_thread() -> Result<(), i32> {
-        crate::output::configure_render_thread()
-    }
-}
 
 #[cfg(test)]
 #[path = "tests/reverb_zone_render.rs"]
@@ -164,24 +123,8 @@ pub use event::{
 
 pub mod bank;
 
-#[cfg(target_os = "ios")]
-pub mod apple_io;
-
-pub mod device_config;
-
-#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-pub mod device_pcm;
-
 pub mod pcm;
 
 pub mod preset;
 
-pub mod session;
-
-#[cfg(all(target_os = "android", not(test)))]
-mod android;
-
 pub mod control_host;
-
-#[cfg(any(test, all(not(target_arch = "wasm32"), feature = "benchmarks")))]
-pub(crate) mod workloads;

@@ -11,7 +11,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 acacia-audio = { path = "../../.." }
-acacia-audio-device = { path = "../../../../acacia-audio-device", features = ["test-support"] }
+acacia-audio-io = { path = "../../../../acacia-audio-io", features = ["test-support"] }
 acacia-app = { path = "../../../../acacia-app" }
 acacia-loader = { path = "../../../../acacia-loader" }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSNotification"] }

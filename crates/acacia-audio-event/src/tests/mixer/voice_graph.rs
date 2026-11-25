@@ -55,7 +55,8 @@ impl Mix {
             ..Default::default()
         };
         let engine = MixerEngine::new_from_config(&config);
-        let control = acacia_audio_device::state::AudioRuntimeControl::new(Default::default());
+        let control =
+            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         control.set_render_resources(engine.render_resources().unwrap());
         let generation = control.begin_generation();
         let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(64);

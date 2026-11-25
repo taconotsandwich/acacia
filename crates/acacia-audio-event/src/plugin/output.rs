@@ -45,13 +45,13 @@ fn switch_output(
         .runtime_lifecycle()
         .ok_or_else(|| AudioError::Device("audio has no output runtime".into()))?;
     if !state.output_device_selection_supported() {
-        return Err(acacia_audio_device::state::output::web_error());
+        return Err(acacia_audio_mixer::backend::web_error());
     }
     let name = device
         .and_then(|id| {
             world
-                .get_resource::<acacia_audio_device::AudioDevices>()?
-                .find(acacia_audio_device::AudioDeviceKind::Output, id)
+                .get_resource::<acacia_audio_io::AudioDevices>()?
+                .find(acacia_audio_io::AudioDeviceKind::Output, id)
         })
         .map(|entry| entry.name)
         .unwrap_or_else(|| device.unwrap_or("Default audio output").to_owned());
@@ -87,7 +87,7 @@ fn switch_output(
             && requested == current.device_id
             && state.runtime_config().output_device.as_deref() == Some(requested)
             && backend.is_none_or(|backend| backend == current.backend)
-            && !acacia_audio_device::audio_has_error()
+            && !acacia_audio_io::audio_has_error()
         {
             return Ok(());
         }
@@ -254,7 +254,7 @@ impl Command for PollOutputRoute {
         let changed = world
             .get_resource::<AudioState>()
             .filter(|state| {
-                !acacia_audio_device::session::Session::for_clock(&state.clock_handle()).suspended()
+                !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended()
             })
             .and_then(|state| state.output_access().ok())
             .is_some_and(|output| output.take_route_change());
