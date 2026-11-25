@@ -18,8 +18,16 @@ acacia-input = [
     "dep:acacia-input-ffi",
     "dep:acacia-input",
 ]
-dimension-2d = ["acacia-scripting-ffi/dimension-2d", "acacia-ui-ffi?/dimension-2d"]
-dimension-3d = ["acacia-scripting-ffi/dimension-3d", "acacia-ui-ffi?/dimension-3d"]
+dimension-2d = [
+    "acacia-scripting-ffi/dimension-2d",
+    "acacia-audio-ffi?/dimension-2d",
+    "acacia-ui-ffi?/dimension-2d",
+]
+dimension-3d = [
+    "acacia-scripting-ffi/dimension-3d",
+    "acacia-audio-ffi?/dimension-3d",
+    "acacia-ui-ffi?/dimension-3d",
+]
 acacia-ui = [
     "acacia-input",
     "acacia-window",
@@ -31,18 +39,22 @@ internal-physics = ["acacia-scripting-ffi/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics2d",
+    "dimension-2d",
+    "acacia-audio?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics3d",
+    "dimension-3d",
+    "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "acacia-animation3d-ffi?/physics3d",
     "acacia-vfx?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-audio",
+    "dep:acacia-audio-ffi",
     "dep:acacia-audio",
     "acacia-audio/ffi",
     "dep:acacia-audio-mixer",
@@ -254,6 +266,7 @@ acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-audio-ffi = { path = "../acacia-audio-ffi", default-features = false, optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }

@@ -1,5 +1,3 @@
-#[cfg(feature = "acacia-audio")]
-use acacia_audio::AudioClip;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Text;
@@ -24,13 +22,5 @@ pub(super) fn make_loaded_text_handle(text: &str) -> u64 {
     assert!(handle.set_loaded(Text {
         text: text.to_string()
     }));
-    alloc_asset_handle(UntypedHandle::from_typed(&handle))
-}
-
-#[cfg(feature = "acacia-audio")]
-pub(super) fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {
-    let handle = Handle::<AudioClip>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(clip));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }

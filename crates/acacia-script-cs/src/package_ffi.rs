@@ -1,6 +1,8 @@
 pub fn register() {
     #[cfg(feature = "acacia-behavior")]
     acacia_behavior_ffi::register();
+    #[cfg(feature = "acacia-audio")]
+    acacia_audio_ffi::register();
     #[cfg(feature = "acacia-rendering")]
     acacia_rendering_ffi::register();
     #[cfg(feature = "acacia-rendering2d")]

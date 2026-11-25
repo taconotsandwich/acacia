@@ -571,6 +571,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
@@ -3268,6 +3280,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-ffi",
  "acacia-audio-mixer",
  "acacia-behavior",
  "acacia-behavior-ffi",
@@ -3424,7 +3437,6 @@ name = "acacia-scripting-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
- "acacia-audio",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-cloth",

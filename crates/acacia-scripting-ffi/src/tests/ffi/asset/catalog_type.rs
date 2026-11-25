@@ -107,16 +107,6 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
     assert_requestable::<acacia_node::NodeAsset>();
-
-    #[cfg(feature = "acacia-audio")]
-    {
-        assert_requestable::<acacia_audio::AudioClip>();
-        assert_requestable::<acacia_audio::AudioEventDefinition>();
-        assert_requestable::<acacia_audio::SnapshotData>();
-        assert_requestable::<acacia_audio::AudioSurfaceMaterial>();
-        assert_requestable::<acacia_audio::SourceGraphDefinition>();
-        assert_requestable::<acacia_audio::AudioLanguageVariants>();
-    }
 }
 
 /// One asset type the managed side may ask for, checked through its const so

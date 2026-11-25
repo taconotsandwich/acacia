@@ -69,6 +69,7 @@ members = [
     "crates/acacia-audio-device",
     "crates/acacia-audio-event",
     "crates/acacia-audio-plugin-api",
+    "crates/acacia-audio-ffi",
     "crates/acacia-script-cs",
     "crates/acacia-script-manifest",
     "crates/acacia-script-rs",

@@ -1,11 +1,4 @@
-#[cfg(feature = "acacia-audio")]
-use std::sync::Arc;
-
-#[cfg(feature = "acacia-audio")]
-use super::support::make_loaded_audio_clip_handle;
 use super::support::make_loaded_text_handle;
-#[cfg(feature = "acacia-audio")]
-use crate::ffi::asset::acacia_audio_clip_load_type;
 use crate::ffi::asset::{acacia_binary_asset_bytes, acacia_handle_release, acacia_text_asset_text};
 
 #[test]
@@ -49,33 +42,4 @@ fn text_asset_text_on_a_non_text_handle_returns_negative() {
     // SAFETY: a null pointer with length 0 asks for the length only.
     let len = unsafe { acacia_text_asset_text(99999, std::ptr::null_mut(), 0) };
     assert_eq!(len, -1);
-}
-
-#[cfg(feature = "acacia-audio")]
-#[test]
-fn audio_clip_load_type_reports_buffer() {
-    let handle = make_loaded_audio_clip_handle(acacia_audio::AudioClip::buffered(
-        Arc::from([0.0f32, 0.0].as_slice()),
-        48_000,
-        1,
-        2,
-        2.0 / 48_000.0,
-    ));
-
-    assert_eq!(acacia_audio_clip_load_type(handle), 0);
-}
-
-#[cfg(feature = "acacia-audio")]
-#[test]
-fn audio_clip_load_type_reports_streaming() {
-    let handle = make_loaded_audio_clip_handle(acacia_audio::AudioClip::streaming(
-        std::path::PathBuf::from("music.ogg"),
-        acacia_audio::AudioCodec::Vorbis,
-        48_000,
-        2,
-        96_000,
-        2.0,
-    ));
-
-    assert_eq!(acacia_audio_clip_load_type(handle), 1);
 }

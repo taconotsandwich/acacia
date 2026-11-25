@@ -5,7 +5,6 @@ use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 pub mod info;
-mod packages;
 use info::{
     AnimationClipInfo, AudioClipInfo, DiffusionProfileInfo, MaterialInfo, MeshInfo, TextureInfo,
 };
@@ -17,7 +16,6 @@ pub fn register_loaded_asset_query<T: 'static>(query: fn(u64) -> Option<T>) {
 }
 
 pub fn loaded_asset_info<T: 'static>(handle: u64) -> Option<T> {
-    packages::register();
     QUERIES.get::<fn(u64) -> Option<T>>()?(handle)
 }
 
