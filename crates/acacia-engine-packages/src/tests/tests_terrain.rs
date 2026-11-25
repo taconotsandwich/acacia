@@ -26,7 +26,10 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
         scripting.contains("acacia-terrain3d"),
         "dedicated-server scripts must reach Terrain3D through acacia-script-cs; it links {scripting:?}"
     );
-    assert!(linked_features(&server, "acacia-scripting-ffi").contains("acacia-terrain3d"));
+    assert!(
+        server.contains_key("acacia-terrain3d-ffi"),
+        "dedicated-server scripts must reach Terrain3D through acacia-terrain3d-ffi"
+    );
     let terrain = linked_features(&server, "acacia-terrain");
     assert!(
         terrain.contains("terrain3d") && !terrain.contains("render-3d"),

@@ -96,11 +96,7 @@ acacia-rendering3d = [
     "dimension-3d",
 ]
 acacia-lighting2d = ["acacia-rendering2d"]
-acacia-terrain3d = [
-    "dimension-3d",
-    "dep:acacia-terrain",
-    "acacia-terrain/terrain3d",
-]
+acacia-terrain3d = []
 acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
@@ -130,7 +126,6 @@ acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
 
 [dependencies]
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }

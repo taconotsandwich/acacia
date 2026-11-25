@@ -3315,6 +3315,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-terrain",
  "acacia-terrain2d-ffi",
+ "acacia-terrain3d-ffi",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
@@ -3457,7 +3458,6 @@ dependencies = [
  "acacia-profiler",
  "acacia-render3d",
  "acacia-scripting-core",
- "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-water",
@@ -3665,6 +3665,19 @@ dependencies = [
  "acacia-ecs",
  "acacia-scripting-ffi",
  "acacia-terrain",
+]
+
+[[package]]
+name = "acacia-terrain3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-terrain",
+ "glam 0.34.2",
 ]
 
 [[package]]

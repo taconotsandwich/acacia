@@ -1,0 +1,22 @@
+[package]
+name = "acacia-terrain3d-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+glam.workspace = true
+
+[lints]
+workspace = true

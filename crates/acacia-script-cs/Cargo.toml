@@ -179,7 +179,7 @@ acacia-lighting2d = [
 ]
 acacia-terrain3d = [
     "dimension-3d",
-    "acacia-scripting-ffi/acacia-terrain3d",
+    "dep:acacia-terrain3d-ffi",
     "dep:acacia-terrain",
     "acacia-terrain/terrain3d",
     "acacia-terrain/ffi",
@@ -277,6 +277,7 @@ acacia-input = { path = "../acacia-input", default-features = false, optional = 
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain2d-ffi = { path = "../acacia-terrain2d-ffi", default-features = false, optional = true }
+acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

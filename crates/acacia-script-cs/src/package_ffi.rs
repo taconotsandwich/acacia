@@ -43,6 +43,8 @@ pub fn register() {
     acacia_persistence_ffi::register();
     #[cfg(feature = "acacia-terrain2d")]
     acacia_terrain2d_ffi::register();
+    #[cfg(feature = "acacia-terrain3d")]
+    acacia_terrain3d_ffi::register();
     #[cfg(all(
         feature = "acacia-animation2d",
         feature = "acacia-animation3d",

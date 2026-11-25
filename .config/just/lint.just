@@ -171,6 +171,7 @@ _lint-runtime *args:
         -p acacia-terrain \
         -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
+        -p acacia-terrain3d-ffi \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \

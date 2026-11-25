@@ -104,36 +104,6 @@ pub(super) fn register() {
             _ => None,
         });
     }
-    #[cfg(feature = "acacia-terrain3d")]
-    {
-        struct Kind76;
-        super::register_component_probe::<Kind76>(|world, entity, kind| match kind {
-            76 => gated_component_exists!(
-                76,
-                feature = "acacia-terrain3d",
-                acacia_terrain::Terrain3D,
-                world
-                    .get_component::<acacia_terrain::Terrain3D>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
-    #[cfg(feature = "acacia-terrain3d")]
-    {
-        struct Kind77;
-        super::register_component_probe::<Kind77>(|world, entity, kind| match kind {
-            77 => gated_component_exists!(
-                77,
-                feature = "acacia-terrain3d",
-                acacia_terrain::TerrainStreamingSource,
-                world
-                    .get_component::<acacia_terrain::TerrainStreamingSource>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
     #[cfg(feature = "acacia-tilemap3d")]
     {
         struct Kind82;
