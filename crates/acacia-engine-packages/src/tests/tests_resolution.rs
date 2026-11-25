@@ -161,7 +161,12 @@ fn window_package_owns_continuous_hosting_without_ui() {
     let window = package_spec("acacia-window").unwrap();
     assert_eq!(
         window.crates,
-        ["acacia-input-core", "acacia-window", "acacia-winit"]
+        [
+            "acacia-input-core",
+            "acacia-window",
+            "acacia-window-ffi",
+            "acacia-winit"
+        ]
     );
     assert_eq!(
         runtime_cargo_features_for_package("acacia-window"),
