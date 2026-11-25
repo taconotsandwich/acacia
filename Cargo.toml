@@ -42,6 +42,7 @@ members = [
     "crates/acacia-import",
     "crates/acacia-rendering-import",
     "crates/acacia-terrain3d-import",
+    "crates/acacia-tilemap3d-import",
     "crates/acacia-ui-import",
     "crates/acacia-animation2d-import",
     "crates/acacia-animation3d-import",

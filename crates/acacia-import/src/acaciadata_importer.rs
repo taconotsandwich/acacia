@@ -51,11 +51,6 @@ pub(crate) fn register_audio_typed_data(registry: &mut impl ImporterRegistry) {
     }
 }
 
-#[cfg(feature = "acacia-tilemap3d")]
-pub(crate) fn register_tilemap3d_typed_data(registry: &mut impl ImporterRegistry) {
-    registry.register_typed_data(tiledata3d::tile_data_3d());
-}
-
 #[cfg(test)]
 struct TestTypedDataRegistry {
     typed: TypedDataImporters,
@@ -77,7 +72,7 @@ impl ImporterRegistry for TestTypedDataRegistry {
 #[cfg(test)]
 impl AcaciaDataImporter {
     pub(crate) fn test_with_packages(
-        tilemap3d_enabled: bool,
+        _tilemap3d_enabled: bool,
         rendering3d_enabled: bool,
         audio_enabled: bool,
     ) -> Self {
@@ -87,12 +82,6 @@ impl AcaciaDataImporter {
         for importer in unconditional_typed_data_importers() {
             registry.typed.insert(importer);
         }
-        #[cfg(feature = "acacia-tilemap3d")]
-        if tilemap3d_enabled {
-            registry.typed.insert(tiledata3d::tile_data_3d());
-        }
-        #[cfg(not(feature = "acacia-tilemap3d"))]
-        let _ = tilemap3d_enabled;
         #[cfg(feature = "acacia-rendering3d")]
         if rendering3d_enabled {
             acacia_rendering3d_import::register(&mut registry);
@@ -166,7 +155,5 @@ mod tests;
 mod audio;
 mod materials;
 mod shape_profile;
-#[cfg(feature = "acacia-tilemap3d")]
-mod tiledata3d;
 mod tilesets3d;
 mod timeline;

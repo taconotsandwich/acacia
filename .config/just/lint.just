@@ -208,6 +208,7 @@ _lint-runtime *args:
         -p acacia-tilemap-ffi \
         -p acacia-tilemap-import \
         -p acacia-tilemap3d-ffi \
+        -p acacia-tilemap3d-import \
         -p acacia-tree \
         -p acacia-tween \
         -p acacia-ufbx \

@@ -83,6 +83,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-test-runner"
         | "acacia-tilemap-editor"
         | "acacia-tilemap-import"
+        | "acacia-tilemap3d-import"
         | "acacia-ufbx"
         | "acacia-ui-authoring"
         | "acacia-ui-compiler"

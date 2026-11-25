@@ -2480,8 +2480,8 @@ dependencies = [
  "acacia-shader",
  "acacia-terrain",
  "acacia-terrain3d-import",
- "acacia-tilemap",
  "acacia-tilemap-import",
+ "acacia-tilemap3d-import",
  "acacia-ui-authoring",
  "acacia-ui-core",
  "acacia-ui-import",
@@ -4388,6 +4388,19 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap",
+]
+
+[[package]]
+name = "acacia-tilemap3d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-tilemap",
+ "glam 0.34.2",
+ "tempfile",
 ]
 
 [[package]]

@@ -12,7 +12,7 @@ use acacia_import_protocol::{
     WorkerInitialization,
 };
 
-use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
+use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor, worker_request_hooks};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterResolutionError {
@@ -58,8 +58,9 @@ impl ImporterRegistry {
         config: WorkerPoolConfig,
         control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
+        let hooks = worker_request_hooks(initialization);
         let (worker, catalog) =
-            WorkerSupervisor::start(executable, initialization, config, control)?;
+            WorkerSupervisor::start(executable, initialization, config, hooks, control)?;
         Ok(Self {
             target: initialization.target().clone(),
             catalog,

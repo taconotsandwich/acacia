@@ -1,5 +1,29 @@
-use super::*;
+use std::fs;
+use std::path::Path;
+
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
+use acacia_core::AssetId;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+
+use crate::tiledata3d::{TILE_DATA_3D_TYPE_NAME, TileData3DImporter};
+
+fn execute(
+    importer: Option<TileData3DImporter>,
+    context: &ImportExecuteRequest,
+) -> Result<ImportResult, AssetRegistryError> {
+    let text = fs::read_to_string(context.source_path())?;
+    let source = AcaciaDataSource::parse(context.source_path(), &text)?;
+    match importer {
+        Some(importer) => importer.execute(context, source),
+        None => UnavailableTypedData {
+            type_name: TILE_DATA_3D_TYPE_NAME,
+            package: "acacia-tilemap3d",
+        }
+        .execute(context, source),
+    }
+}
 
 #[test]
 fn tile_data3d_source_bakes_runtime_payload_without_changing_cells() {
@@ -19,9 +43,7 @@ fn tile_data3d_source_bakes_runtime_payload_without_changing_cells() {
         dir.path().join("cache").to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = AcaciaDataImporter::test_default()
-        .execute(&context, &mut ())
-        .unwrap();
+    let result = execute(Some(TileData3DImporter), &context).unwrap();
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, TILE_DATA_3D_TYPE_NAME);
     let baked = fs::read(&result.outputs[0].output_path).unwrap();
@@ -41,9 +63,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
         dir.path().join("cache").to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::test_with_packages(false, false, false)
-        .execute(&context, &mut ())
-        .unwrap_err();
+    let error = execute(None, &context).unwrap_err();
     assert!(
         error
             .to_string()
@@ -51,16 +71,10 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
     );
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(&source, "type = \"acacia.tilemap.tiledata3d\"\nbounds_min = [0, 0, 0]\nbounds_size = [1, 1, 1]\n[[chunks]]\nkey = [0, 0, 0]\ncells = [[0, 7, 24]]\n").unwrap();
-    let error = AcaciaDataImporter::test_default()
-        .execute(&context, &mut ())
-        .unwrap_err();
+    let error = execute(Some(TileData3DImporter), &context).unwrap_err();
     assert!(error.to_string().contains("orientation 24"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(&source, TileData3D::new().to_bytes().unwrap()).unwrap();
-    assert!(
-        AcaciaDataImporter::test_default()
-            .execute(&context, &mut ())
-            .is_err()
-    );
+    assert!(execute(Some(TileData3DImporter), &context).is_err());
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

@@ -13,6 +13,7 @@ pub mod copy_importer;
 pub mod source;
 pub mod typed;
 pub mod typed_data;
+pub mod worker_request_hooks;
 
 pub trait ImporterRegistry {
     fn register_builtin(&mut self, importer: impl Importer);

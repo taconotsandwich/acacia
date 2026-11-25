@@ -1,4 +1,3 @@
-#[cfg(any(test, feature = "import-worker"))]
 #[cfg_attr(test, allow(dead_code))]
 mod builtins;
 #[cfg(any(test, feature = "import-worker"))]
@@ -18,6 +17,7 @@ mod runtime;
 #[cfg(feature = "import-worker-fixtures")]
 pub(crate) mod test_importers;
 
+pub(crate) use builtins::worker_request_hooks;
 pub(crate) use client::WorkerSupervisor;
 #[cfg(not(feature = "import-worker-fixtures"))]
 pub(crate) use config::WorkerPoolConfig;

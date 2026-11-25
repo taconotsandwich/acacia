@@ -164,6 +164,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-rendering3d-import",
     "acacia-terrain3d-import",
     "acacia-tilemap-import",
+    "acacia-tilemap3d-import",
     "acacia-ui-import",
     "acacia-video-import",
 ];

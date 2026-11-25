@@ -207,8 +207,7 @@ acacia-water = ["acacia-rendering3d"]
 acacia-terrain2d = ["acacia-rendering2d"]
 acacia-tilemap3d = [
     "acacia-rendering3d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap?/tilemap3d-authoring",
+    "dep:acacia-tilemap3d-import",
 ]
 
 [dependencies]
@@ -262,8 +261,8 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # packages, not by the offline import pipeline.
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
+acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain3d` feature above
 # (generated from packages.toml) explicitly enables `runtime` only —
 # terrain tile import and settings use only CPU-side

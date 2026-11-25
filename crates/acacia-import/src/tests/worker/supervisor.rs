@@ -80,6 +80,7 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
         &fixture_worker_path(),
         &initialization,
         pool_config(1, Duration::from_secs(5), Duration::from_secs(5)),
+        crate::worker::worker_request_hooks(&initialization),
         crate::ImportPreparationControl::default(),
     )
     .unwrap();
