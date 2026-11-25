@@ -192,10 +192,12 @@ acacia-collections = ["acacia-core"]
 acacia-particles2d = [
     "acacia-rendering2d",
     "dep:acacia-vfx",
+    "dep:acacia-vfx-shader-aot",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "dep:acacia-vfx",
+    "dep:acacia-vfx-shader-aot",
 ]
 acacia-water = ["acacia-rendering3d"]
 
@@ -241,6 +243,7 @@ acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optio
 acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
 acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
+acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }

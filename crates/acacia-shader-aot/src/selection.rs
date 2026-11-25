@@ -16,6 +16,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_post_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-ui")]
     acacia_ui_shader_aot::SHADER_GROUPS,
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+    acacia_vfx_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -24,82 +26,61 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
     #[cfg(feature = "acacia-rendering3d")]
     ShaderGroup {
         name: "acacia-render3d",
-        requires: &["acacia-rendering3d"],
+        requires: &[&["acacia-rendering3d"]],
         sets: acacia_render3d::shader_registry::VARIANT_SETS,
     },
     #[cfg(feature = "acacia-rendering3d")]
     ShaderGroup {
         name: "acacia-light3d",
-        requires: &["acacia-rendering3d"],
+        requires: &[&["acacia-rendering3d"]],
         sets: acacia_light3d::shader_registry::VARIANT_SETS,
     },
     #[cfg(feature = "acacia-rendering3d")]
     ShaderGroup {
         name: "acacia-line",
-        requires: &["acacia-rendering3d"],
+        requires: &[&["acacia-rendering3d"]],
         sets: acacia_line::shader_registry::VARIANT_SETS,
     },
     #[cfg(feature = "acacia-rendering3d")]
     ShaderGroup {
         name: "acacia-material/render3d",
-        requires: &["acacia-rendering3d"],
+        requires: &[&["acacia-rendering3d"]],
         sets: acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
     },
     #[cfg(feature = "acacia-terrain3d")]
     ShaderGroup {
         name: "acacia-terrain3d",
-        requires: &["acacia-terrain3d"],
+        requires: &[&["acacia-terrain3d"]],
         sets: acacia_terrain::TERRAIN_SHADER_VARIANTS,
     },
     #[cfg(feature = "acacia-terrain2d")]
     ShaderGroup {
         name: "acacia-terrain2d",
-        requires: &["acacia-terrain2d"],
+        requires: &[&["acacia-terrain2d"]],
         sets: acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
     },
     #[cfg(feature = "acacia-environment3d")]
     ShaderGroup {
         name: "acacia-environment",
-        requires: &["acacia-environment3d"],
+        requires: &[&["acacia-environment3d"]],
         sets: crate::environment_registry::VARIANT_SETS,
     },
     #[cfg(feature = "acacia-water")]
     ShaderGroup {
         name: "acacia-water",
-        requires: &["acacia-water"],
+        requires: &[&["acacia-water"]],
         sets: crate::water_registry::VARIANT_SETS,
     },
 ];
 
-/// The particle shaders, selected by either particle package. Temporary:
-/// acacia-vfx belongs to both packages and neither requires the other, so
-/// these shaders wait for one owning package before they get a group.
-const PARTICLE_SHADERS: &[(&[&str], CrateRegistry)] = &[
-    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    (
-        &["acacia-particles2d", "acacia-particles3d"],
-        ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
-    ),
-];
-
 /// Select the immutable shader registries reachable from a resolved engine-package set.
 pub fn player_shader_registries<S: AsRef<str>>(enabled_packages: &[S]) -> Vec<CrateRegistry> {
-    let groups = PACKAGE_SHADER_GROUPS
+    PACKAGE_SHADER_GROUPS
         .iter()
         .flat_map(|groups| groups.iter())
         .filter(|group| group.selected_by(enabled_packages))
-        .map(|group| (group.name, group.sets));
-    let particles = PARTICLE_SHADERS
-        .iter()
-        .filter(|(any_of, _)| {
-            any_of.iter().any(|package| {
-                enabled_packages
-                    .iter()
-                    .any(|enabled| enabled.as_ref() == *package)
-            })
-        })
-        .map(|(_, registry)| *registry);
-    groups.chain(particles).collect()
+        .map(|group| (group.name, group.sets))
+        .collect()
 }
 
 #[cfg(test)]

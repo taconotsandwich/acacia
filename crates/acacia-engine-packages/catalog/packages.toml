@@ -885,7 +885,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering2d"]
-crates = ["acacia-vfx"]
+crates = ["acacia-vfx", "acacia-vfx-shader-aot"]
 runtime_features = ["acacia-particles2d"]
 editor_features = ["editor-package-acacia-particles2d"]
 runtime_feature_entries = ["internal-particles", "acacia-script-cs?/acacia-particles2d", "acacia-vfx/particles2d"]
@@ -898,7 +898,7 @@ facade_features = ["acacia-particles2d"]
 facade_feature_entries = ["dep:acacia-vfx", "acacia-rendering", "acacia-vfx/particles2d"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-particles2d"]
 build_feature_entries = ["dep:acacia-vfx", "acacia-vfx/particles2d"]
-shader_aot_feature_entries = ["dep:acacia-vfx"]
+shader_aot_feature_entries = ["dep:acacia-vfx", "dep:acacia-vfx-shader-aot"]
 
 [[packages]]
 id = "acacia-particles3d"
@@ -908,7 +908,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering3d"]
-crates = ["acacia-vfx"]
+crates = ["acacia-vfx", "acacia-vfx-shader-aot"]
 runtime_features = ["acacia-particles3d"]
 editor_features = ["editor-package-acacia-particles3d"]
 runtime_feature_entries = ["internal-particles", "acacia-script-cs?/acacia-particles3d", "acacia-vfx/particles3d"]
@@ -921,7 +921,7 @@ facade_features = ["acacia-particles3d"]
 facade_feature_entries = ["dep:acacia-vfx", "acacia-rendering", "acacia-vfx/particles3d"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-particles3d"]
 build_feature_entries = ["dep:acacia-vfx", "acacia-vfx/particles3d"]
-shader_aot_feature_entries = ["dep:acacia-vfx"]
+shader_aot_feature_entries = ["dep:acacia-vfx", "dep:acacia-vfx-shader-aot"]
 
 [[packages]]
 id = "acacia-water"

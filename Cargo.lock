@@ -3328,6 +3328,7 @@ dependencies = [
  "acacia-ui-shader-aot",
  "acacia-ui-text",
  "acacia-vfx",
+ "acacia-vfx-shader-aot",
  "acacia-water",
  "acacia-window",
  "acacia-zone",
@@ -3856,6 +3857,14 @@ dependencies = [
  "tracing",
  "uuid",
  "wgpu",
+]
+
+[[package]]
+name = "acacia-vfx-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader-groups",
+ "acacia-vfx",
 ]
 
 [[package]]
