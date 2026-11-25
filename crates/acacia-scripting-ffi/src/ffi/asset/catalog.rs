@@ -1,8 +1,4 @@
-#[cfg(feature = "acacia-rendering3d")]
-use acacia_core::Asset;
 use acacia_loader::binary_catalog::BinaryCatalog;
-#[cfg(feature = "acacia-rendering3d")]
-use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_scripting_core::abi::{
     ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8,
 };
@@ -25,6 +21,16 @@ use super::{
 /// concept, which several concrete engine types implement, so it has no id of
 /// its own and is matched against each of them instead.
 const MATERIAL_REQUEST: &str = "Material";
+
+type MaterialRequestMatcher = fn(&str) -> bool;
+
+static MATERIAL_REQUEST_MATCHERS: crate::package_hooks::Registry<MaterialRequestMatcher> =
+    crate::package_hooks::Registry::new();
+
+/// Register the concrete catalog types a package exposes as materials.
+pub fn register_material_request_matcher<Owner: 'static>(matcher: MaterialRequestMatcher) {
+    MATERIAL_REQUEST_MATCHERS.register::<Owner>(matcher);
+}
 
 /// Every asset type the managed side may ask for, by catalog id.
 ///
@@ -72,8 +78,8 @@ pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
 /// given on that constant.
 ///
 /// A request this build cannot satisfy - an unrecognised name, or a material
-/// request with the 3D rendering package compiled out - answers `false` rather
-/// than raising an error.
+/// request without a registered package matcher - answers `false` rather than
+/// raising an error.
 pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
     if requested_type == MATERIAL_REQUEST {
         return material_request_matches(catalog_type);
@@ -81,18 +87,11 @@ pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &
     is_known_requested_type(requested_type) && catalog_type == requested_type
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 fn material_request_matches(catalog_type: &str) -> bool {
-    catalog_type == UnlitMaterial::TYPE_NAME
-        || catalog_type == PbrMaterial::TYPE_NAME
-        || catalog_type == StylizedMaterial::TYPE_NAME
-}
-
-/// Without the 3D rendering package no catalog entry in this build can be a
-/// material, so a material request is simply unsatisfied.
-#[cfg(not(feature = "acacia-rendering3d"))]
-fn material_request_matches(_catalog_type: &str) -> bool {
-    false
+    MATERIAL_REQUEST_MATCHERS
+        .callbacks()
+        .into_iter()
+        .any(|matcher| matcher(catalog_type))
 }
 
 /// Resolve a catalog key to an asset ID without loading its payload.

@@ -82,18 +82,17 @@ fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
     ));
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 #[test]
-fn material_request_matches_concrete_material_catalog_types() {
-    assert!(catalog_type_matches_request(
+fn material_request_without_registration_matches_nothing() {
+    assert!(!catalog_type_matches_request(
         "acacia.material.unlitmaterial",
         "Material"
     ));
-    assert!(catalog_type_matches_request(
+    assert!(!catalog_type_matches_request(
         "acacia.material.pbrmaterial",
         "Material"
     ));
-    assert!(catalog_type_matches_request(
+    assert!(!catalog_type_matches_request(
         "acacia.material.stylizedmaterial",
         "Material"
     ));
