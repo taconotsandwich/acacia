@@ -3,7 +3,7 @@ use crate::AudioState;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::{MidiQueueOptions, midi::message::MidiMessage};
+use acacia_audio_midi::{MidiQueueOptions, message::MidiMessage};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Condvar;
 use std::sync::{Arc, Mutex, MutexGuard};

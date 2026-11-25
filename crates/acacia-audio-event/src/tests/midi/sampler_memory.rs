@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::MidiQueueOptions;
-use acacia_audio_mixer::midi::bank::MidiArticulation;
-use acacia_audio_mixer::midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::MidiQueueOptions;
+use acacia_audio_midi::bank::MidiArticulation;
+use acacia_audio_midi::sampler::SamplerInternal;
+use acacia_audio_midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
@@ -124,7 +124,7 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     let captured = serde_json::to_value(BorrowedMidiSampler::capture(&sampler)).unwrap();
     drop(sampler);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    let recorded_bank: acacia_audio_mixer::midi::bank::recording::RecordedBank =
+    let recorded_bank: acacia_audio_midi::bank::recording::RecordedBank =
         serde_json::from_value(captured["bank"].clone()).unwrap();
     let restored_bank = recorded_bank.prepare(&memory).unwrap();
     let bank_bytes = memory.usage(None).reserved_bytes - baseline;

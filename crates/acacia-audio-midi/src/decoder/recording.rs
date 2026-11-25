@@ -25,7 +25,7 @@ impl MidiDecoder {
 impl RecordedDecoder {
     pub(crate) fn restore(self, decoder: &mut MidiDecoder) -> Result<(), AudioError> {
         let limit = decoder.limit;
-        let invalid = || crate::midi::invalid("invalid recorded MIDI decoder state");
+        let invalid = || crate::invalid("invalid recorded MIDI decoder state");
         if self.status.partial_bytes != self.bytes.len()
             || self.bytes.len() > limit
             || self
@@ -39,7 +39,7 @@ impl RecordedDecoder {
             let unfinished = if status == 0xf0 {
                 true
             } else {
-                crate::midi::message::length(status).is_some_and(|length| self.bytes.len() < length)
+                crate::message::length(status).is_some_and(|length| self.bytes.len() < length)
             };
             if !unfinished
                 || status < 0x80

@@ -12,8 +12,8 @@ test_access! {
 enum Data {
     Pcm(Arc<[f32]>),
     Midi {
-        current: crate::MidiSampleBank,
-        replacement: Option<crate::MidiSampleBank>,
+        current: acacia_audio_midi::MidiSampleBank,
+        replacement: Option<acacia_audio_midi::MidiSampleBank>,
     },
     Graph {
         current: Arc<crate::source_graph::runtime::GraphAssets>,
@@ -170,7 +170,7 @@ impl Samples {
     }
 }
 
-fn midi_replacement(voice: &ActiveVoice) -> Option<&crate::MidiSampleBank> {
+fn midi_replacement(voice: &ActiveVoice) -> Option<&acacia_audio_midi::MidiSampleBank> {
     use crate::mixer::state::playhead::SeekTarget;
     match &voice.pending_seek.as_ref()?.target {
         SeekTarget::Midi(sampler) => Some(sampler.capture_bank()),

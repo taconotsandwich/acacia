@@ -1,5 +1,5 @@
 use super::*;
-use crate::midi::file::timeline::recording::{BorrowedTimeline, RecordedTimeline};
+use crate::file::timeline::recording::{BorrowedTimeline, RecordedTimeline};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn source(tracks: usize, notes: usize) -> Vec<u8> {

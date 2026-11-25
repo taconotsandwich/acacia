@@ -1,12 +1,12 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::MidiQueueOptions;
+use acacia_audio_midi::MidiQueueOptions;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::AudioState;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::MemoryReservation;
-use acacia_audio_mixer::midi::message::MidiMessage;
+use acacia_audio_midi::message::MidiMessage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MidiScheduleId(pub(crate) u64);
@@ -96,7 +96,7 @@ impl MidiScheduler {
         at: ScheduledTime,
         bytes: &[u8],
     ) -> Result<MidiScheduleId, AudioError> {
-        acacia_audio_mixer::midi::message::validate(bytes)?;
+        acacia_audio_midi::message::validate(bytes)?;
         self.schedule_with(at, bytes.len(), || MidiMessage::new(bytes))
     }
 

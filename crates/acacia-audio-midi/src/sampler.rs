@@ -1,5 +1,5 @@
 use super::file::cursor::Cursor;
-use crate::midi::sampler::options::MidiSamplerOptionsInternal;
+use crate::sampler::options::MidiSamplerOptionsInternal;
 use crate::{MidiDecoder, MidiFileEventKind, MidiFileTimeline, MidiSampleBank};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -26,10 +26,7 @@ pub mod note;
 mod note;
 pub mod options;
 pub mod queue;
-#[cfg(feature = "test-support")]
 pub mod recording;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod recording;
 pub use monitor::{MidiSamplerMonitor, MidiSamplerStatus};
 pub use options::MidiSamplerOptions;
 
@@ -71,22 +68,19 @@ impl Sampler {
         }
     }
 
-    test_access! {
-
-        pub(crate) fn sample(&mut self, dsp_sample: u64, playback_rate: f32) -> [f32; 2] {
-            if !self.keyed_off {
-                self.dispatch_file();
-                // File events precede live input on the same sample, so a live
-                // controller can override the file's value deterministically.
-                if !self.file_ended {
-                    self.queue
-                        .dispatch(dsp_sample, |message| self.engine.message(message));
-                }
+    pub fn sample(&mut self, dsp_sample: u64, playback_rate: f32) -> [f32; 2] {
+        if !self.keyed_off {
+            self.dispatch_file();
+            // File events precede live input on the same sample, so a live
+            // controller can override the file's value deterministically.
+            if !self.file_ended {
+                self.queue
+                    .dispatch(dsp_sample, |message| self.engine.message(message));
             }
-            let sample = self.engine.sample(playback_rate);
-            self.elapsed = self.elapsed.saturating_add(1);
-            sample
         }
+        let sample = self.engine.sample(playback_rate);
+        self.elapsed = self.elapsed.saturating_add(1);
+        sample
     }
 
     fn dispatch_file(&mut self) {
@@ -124,40 +118,30 @@ impl Sampler {
             }
         }
     }
-    test_access! {
-        pub(crate) fn elapsed(&self) -> u64 {
-            self.elapsed
-        }
+    pub fn elapsed(&self) -> u64 {
+        self.elapsed
     }
 
-    test_access! {
-
-        pub(crate) fn key_off(&mut self) {
-            self.keyed_off = true;
-            self.queue.clear();
-            self.engine.all_off();
-        }
+    pub fn key_off(&mut self) {
+        self.keyed_off = true;
+        self.queue.clear();
+        self.engine.all_off();
     }
 
-    test_access! {
-        pub(crate) fn finished(&self) -> bool {
-            (self.keyed_off || self.file_ended) && self.engine.active() == 0
-        }
+    pub fn finished(&self) -> bool {
+        (self.keyed_off || self.file_ended) && self.engine.active() == 0
     }
 
-    test_access! {
-
-        pub(crate) fn set_looping(&mut self, value: bool) -> Result<(), AudioError> {
-            self.cursor
-                .as_mut()
-                .ok_or_else(|| invalid("live sampler has no file timeline"))?
-                .set_looping(value)?;
-            self.options.looping = value;
-            Ok(())
-        }
+    pub fn set_looping(&mut self, value: bool) -> Result<(), AudioError> {
+        self.cursor
+            .as_mut()
+            .ok_or_else(|| invalid("live sampler has no file timeline"))?
+            .set_looping(value)?;
+        self.options.looping = value;
+        Ok(())
     }
 
-    pub(crate) fn enqueue(
+    pub fn enqueue(
         &mut self,
         packet: queue::Packet,
     ) -> Result<Option<queue::Packet>, queue::Packet> {
@@ -171,36 +155,33 @@ impl Sampler {
         self.queue.push(packet)
     }
 
-    pub(crate) fn clear_messages(&mut self) {
+    pub fn clear_messages(&mut self) {
         self.queue.clear();
     }
-    pub(crate) fn sample_rate(&self) -> u32 {
+    pub fn sample_rate(&self) -> u32 {
         self.engine.rate
     }
-    test_access! {
-
-        pub(crate) fn publish(&self) {
-            let counters = self.engine.counters;
-            let decoder = self.decoder.status();
-            self.monitor.publish(MidiSamplerStatus {
-                position_frames: self
-                    .cursor
-                    .as_ref()
-                    .map_or(self.elapsed, |cursor| cursor.position(self.elapsed)),
-                loop_count: self.cursor.as_ref().map_or(0, |cursor| cursor.iteration),
-                active_notes: self.engine.active(),
-                pending_messages: self.queue.pending,
-                messages: counters.messages,
-                unsupported_messages: counters.unsupported,
-                malformed_messages: decoder.malformed,
-                oversized_messages: decoder.oversized,
-                stolen_notes: counters.stolen,
-                dropped_notes: counters.dropped,
-                unmapped_notes: counters.unmapped,
-                rejected_messages: self.queue.rejected,
-                late_messages: self.queue.late,
-            });
-        }
+    pub fn publish(&self) {
+        let counters = self.engine.counters;
+        let decoder = self.decoder.status();
+        self.monitor.publish(MidiSamplerStatus {
+            position_frames: self
+                .cursor
+                .as_ref()
+                .map_or(self.elapsed, |cursor| cursor.position(self.elapsed)),
+            loop_count: self.cursor.as_ref().map_or(0, |cursor| cursor.iteration),
+            active_notes: self.engine.active(),
+            pending_messages: self.queue.pending,
+            messages: counters.messages,
+            unsupported_messages: counters.unsupported,
+            malformed_messages: decoder.malformed,
+            oversized_messages: decoder.oversized,
+            stolen_notes: counters.stolen,
+            dropped_notes: counters.dropped,
+            unmapped_notes: counters.unmapped,
+            rejected_messages: self.queue.rejected,
+            late_messages: self.queue.late,
+        });
     }
 }
 test_access! {

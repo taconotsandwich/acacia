@@ -228,7 +228,7 @@ impl MidiSampleBank {
         self.0.decoded_bytes
     }
 
-    pub(crate) fn shares_storage(&self, other: &Self) -> bool {
+    pub fn shares_storage(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
@@ -328,7 +328,7 @@ fn invalid(reason: &'static str) -> AudioError {
 }
 
 #[cfg(test)]
-#[path = "../tests/midi/bank.rs"]
+#[path = "tests/bank.rs"]
 mod tests;
 
 pub trait MidiSampleBankInternal: Sized {

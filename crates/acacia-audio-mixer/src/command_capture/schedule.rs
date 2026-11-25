@@ -88,7 +88,7 @@ impl RecordedSnapshotMix {
 pub enum RecordedTimedCommand<
     M = RecordedSnapshotMix,
     U = Vec<RecordedDeadlineUpdate>,
-    P = crate::MidiMessage,
+    P = acacia_audio_midi::MidiMessage,
 > {
     SendMidi {
         voice_id: VoiceId,
@@ -110,7 +110,7 @@ pub enum RecordedTimedCommand<
 }
 
 pub(super) type BorrowedTimed<'a> =
-    RecordedTimedCommand<&'a SnapshotMix, &'a DeadlineUpdate, &'a crate::MidiMessage>;
+    RecordedTimedCommand<&'a SnapshotMix, &'a DeadlineUpdate, &'a acacia_audio_midi::MidiMessage>;
 
 impl<'a> BorrowedTimed<'a> {
     test_access! {
@@ -176,7 +176,7 @@ impl RecordedTimedCommand {
                     at,
                 } => AudioCommand::SendMidi {
                     voice_id,
-                    packet: crate::midi::sampler::queue::Packet::new(
+                    packet: acacia_audio_midi::sampler::queue::Packet::new(
                         message,
                         schedule.time(at)?,
                         memory,

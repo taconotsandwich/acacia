@@ -1,6 +1,6 @@
 use super::AudioState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
-use acacia_audio_mixer::sampler::options::MidiSamplerOptionsInternal;
+use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
 use acacia_audio_mixer::voice::oscillator::OscillatorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, state::options::PlayOptions, voice::oscillator::OscillatorOptions,
@@ -11,9 +11,9 @@ test_access! {
 pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
     Midi(
-        &'a acacia_audio_mixer::midi::bank::MidiSampleBank,
-        Option<&'a acacia_audio_mixer::midi::file::MidiFileTimeline>,
-        acacia_audio_mixer::midi::sampler::MidiSamplerOptions,
+        &'a acacia_audio_midi::bank::MidiSampleBank,
+        Option<&'a acacia_audio_midi::file::MidiFileTimeline>,
+        acacia_audio_midi::sampler::MidiSamplerOptions,
     ),
     Graph(&'a acacia_audio_mixer::source_graph::SourceGraph),
     Oscillator(OscillatorOptions),

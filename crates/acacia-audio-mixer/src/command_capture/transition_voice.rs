@@ -25,7 +25,7 @@ pub struct RecordedPreparedVoice<
     H = Vec<u32>,
     D = super::RecordedAnalyzer,
     S = Vec<u8>,
-    M = Box<crate::RecordedMidiSampler>,
+    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
 > {
     pub playback: P,
     pub source_snapshot: Option<S>,
@@ -62,7 +62,7 @@ pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     super::processor_snapshot::BorrowedSampleBits<'a>,
     super::analyzers::BorrowedAnalyzer<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
-    crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
 >;
 }
 
@@ -111,7 +111,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             let source = match &voice.sample_source {
                 VoiceSampleSource::Midi(sampler) if voice.release_source.is_none() => {
                     BorrowedSource::Midi {
-                        sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                        sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                     }
                 }
                 VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {

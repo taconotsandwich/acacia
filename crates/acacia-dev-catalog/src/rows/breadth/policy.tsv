@@ -117,6 +117,7 @@ variant	breadth.acacia-audio-effects.full	-	acacia-audio-effects	test|-p|acacia-
 variant	breadth.acacia-audio-spatial.full	-	acacia-audio-spatial	test|-p|acacia-audio-spatial|--all-features	-	600	none	none
 variant	breadth.acacia-audio-clock.full	-	acacia-audio-clock	test|-p|acacia-audio-clock|--all-features	-	600	none	none
 variant	breadth.acacia-audio-capture-api.full	-	acacia-audio-capture-api	test|-p|acacia-audio-capture-api|--all-features	-	600	none	none
+variant	breadth.acacia-audio-midi.full	-	acacia-audio-midi	test|-p|acacia-audio-midi|--all-features	-	600	none	none
 variant	breadth.acacia-audio-mixer.full	-	acacia-audio-mixer	test|-p|acacia-audio-mixer|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none

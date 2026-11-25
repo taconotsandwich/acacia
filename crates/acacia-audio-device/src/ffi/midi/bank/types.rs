@@ -18,23 +18,19 @@ pub(super) fn resolve_bank_options(
 
 fn resolve_sample_options(
     value: FfiMidiSampleOptions,
-) -> Result<acacia_audio_mixer::midi::bank::MidiSampleOptions, StatusCode> {
-    Ok(acacia_audio_mixer::midi::bank::MidiSampleOptions {
+) -> Result<acacia_audio_midi::bank::MidiSampleOptions, StatusCode> {
+    Ok(acacia_audio_midi::bank::MidiSampleOptions {
         root_key: value.root_key,
         fine_tune_cents: value.fine_tune_cents,
         gain_db: value.gain_db,
-        loop_region: flag(value.looping)?.then_some(
-            acacia_audio_mixer::midi::bank::MidiSampleLoop {
-                start_frame: value.loop_start,
-                length_frames: value.loop_length,
-            },
-        ),
+        loop_region: flag(value.looping)?.then_some(acacia_audio_midi::bank::MidiSampleLoop {
+            start_frame: value.loop_start,
+            length_frames: value.loop_length,
+        }),
     })
 }
 
-fn sample_options_info(
-    value: acacia_audio_mixer::midi::bank::MidiSampleOptions,
-) -> FfiMidiSampleOptions {
+fn sample_options_info(value: acacia_audio_midi::bank::MidiSampleOptions) -> FfiMidiSampleOptions {
     FfiMidiSampleOptions {
         root_key: value.root_key,
         fine_tune_cents: value.fine_tune_cents,
@@ -47,16 +43,16 @@ fn sample_options_info(
 
 pub(super) fn resolve_region(
     value: FfiMidiRegion,
-) -> Result<acacia_audio_mixer::midi::bank::MidiRegion, StatusCode> {
-    Ok(acacia_audio_mixer::midi::bank::MidiRegion {
+) -> Result<acacia_audio_midi::bank::MidiRegion, StatusCode> {
+    Ok(acacia_audio_midi::bank::MidiRegion {
         sample: value.sample,
         sample_options: resolve_sample_options(value.sample_options)?,
         key_group: value.key_group,
-        keys: acacia_audio_mixer::midi::bank::MidiKeyRange {
+        keys: acacia_audio_midi::bank::MidiKeyRange {
             low: value.key_low,
             high: value.key_high,
         },
-        velocities: acacia_audio_mixer::midi::bank::MidiKeyRange {
+        velocities: acacia_audio_midi::bank::MidiKeyRange {
             low: value.velocity_low,
             high: value.velocity_high,
         },
@@ -69,7 +65,7 @@ pub(super) fn resolve_region(
     })
 }
 
-pub(super) fn region_info(value: &acacia_audio_mixer::midi::bank::MidiRegion) -> FfiMidiRegion {
+pub(super) fn region_info(value: &acacia_audio_midi::bank::MidiRegion) -> FfiMidiRegion {
     FfiMidiRegion {
         sample: value.sample,
         sample_options: sample_options_info(value.sample_options),
@@ -87,7 +83,7 @@ pub(super) fn region_info(value: &acacia_audio_mixer::midi::bank::MidiRegion) ->
 /// The instrument's ABI info. `first_region` and `name_offset` are offsets
 /// into a creation call's flat arrays, so reads leave them zero.
 pub(super) fn instrument_info(
-    value: &acacia_audio_mixer::midi::bank::MidiInstrument,
+    value: &acacia_audio_midi::bank::MidiInstrument,
 ) -> FfiMidiInstrument {
     FfiMidiInstrument {
         articulation: articulation_info(value.articulation),

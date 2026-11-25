@@ -3,7 +3,7 @@ use crate::AudioState;
 use crate::state::AudioStateInternal as _;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::DspClock;
-use acacia_audio_mixer::midi::file::MidiFileEventKind;
+use acacia_audio_midi::file::MidiFileEventKind;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use std::sync::Arc;
 
@@ -301,5 +301,5 @@ fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     retired.stop();
 }
 
-use acacia_audio_mixer::midi::file::{MidiFile, MidiFileOptions};
+use acacia_audio_midi::file::{MidiFile, MidiFileOptions};
 use acacia_benchmark_support::midi_file_fixture::smf;

@@ -21,8 +21,8 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {
             voice_id: VoiceId(3),
-            packet: acacia_audio_mixer::midi::sampler::queue::Packet::new(
-                acacia_audio_mixer::midi::message::MidiMessage::new(bytes).unwrap(),
+            packet: acacia_audio_midi::sampler::queue::Packet::new(
+                acacia_audio_midi::message::MidiMessage::new(bytes).unwrap(),
                 at.clone(),
                 &run.audio.memory(),
             )
@@ -69,10 +69,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
-        assert!(
-            serde_json::from_str::<acacia_audio_mixer::midi::message::MidiMessage>(invalid)
-                .is_err()
-        );
+        assert!(serde_json::from_str::<acacia_audio_midi::message::MidiMessage>(invalid).is_err());
     }
 }
 

@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_mixer::midi::bank::MidiArticulation;
-use acacia_audio_mixer::midi::bank::MidiBankOptions;
-use acacia_audio_mixer::midi::bank::MidiKeyRange;
+use acacia_audio_midi::bank::MidiArticulation;
+use acacia_audio_midi::bank::MidiBankOptions;
+use acacia_audio_midi::bank::MidiKeyRange;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::bank::MidiSampleBank;
+use acacia_audio_midi::sampler::SamplerInternal;
 
 #[test]
 fn sustain_sostenuto_all_notes_off_and_all_sound_off_have_distinct_lifetimes() {

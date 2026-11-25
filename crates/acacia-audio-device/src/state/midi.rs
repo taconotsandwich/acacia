@@ -2,13 +2,12 @@ use super::{AudioState, oscillator::StartSource};
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::sampler::SamplerInternal;
-use acacia_audio_mixer::sampler::queue::PacketInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, midi::bank::MidiSampleBank, midi::file::MidiFileTimeline,
-    midi::message::MidiMessage, midi::sampler::MidiSamplerMonitor,
-    midi::sampler::MidiSamplerOptions, state::options::PlayOptions,
+use acacia_audio_midi::{
+    bank::MidiSampleBank, file::MidiFileTimeline, message::MidiMessage,
+    sampler::MidiSamplerMonitor, sampler::MidiSamplerOptions, sampler::SamplerInternal,
+    sampler::queue::PacketInternal,
 };
+use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
 
 pub(crate) struct TrackedMidi {
     pub options: MidiSamplerOptions,
@@ -63,7 +62,7 @@ impl AudioState {
             bytes: &[u8],
             at: ScheduledTime,
         ) -> Result<(), AudioError> {
-            acacia_audio_mixer::midi::message::validate(bytes)?;
+            acacia_audio_midi::message::validate(bytes)?;
             self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
         }
     }
@@ -86,7 +85,7 @@ impl AudioState {
         at.validate(self)?;
         self.send_control(AudioCommand::SendMidi {
             voice_id,
-            packet: acacia_audio_mixer::midi::sampler::queue::Packet::prepare(
+            packet: acacia_audio_midi::sampler::queue::Packet::prepare(
                 bytes,
                 at,
                 &self.memory(),
@@ -112,7 +111,7 @@ impl AudioState {
         if frame > timeline.duration_frames() {
             return Err(invalid("seek exceeds the file duration"));
         }
-        let mut sampler = acacia_audio_mixer::midi::sampler::Sampler::new(
+        let mut sampler = acacia_audio_midi::sampler::Sampler::new(
             &self.memory(),
             source.bank.clone(),
             Some(timeline.clone()),

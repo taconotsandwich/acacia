@@ -1,13 +1,13 @@
 use super::*;
-use acacia_audio_mixer::midi::bank::MidiArticulation;
-use acacia_audio_mixer::midi::bank::MidiEnvelope;
+use acacia_audio_midi::bank::MidiArticulation;
+use acacia_audio_midi::bank::MidiEnvelope;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
-use acacia_audio_mixer::midi::bank::MidiSampleLoop;
+use acacia_audio_midi::bank::MidiSampleBank;
+use acacia_audio_midi::bank::MidiSampleLoop;
 #[cfg(test)]
-use acacia_audio_mixer::midi::file::MidiFileTimeline;
-use acacia_audio_mixer::midi::sampler::recording::BorrowedMidiSampler;
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::file::MidiFileTimeline;
+use acacia_audio_midi::sampler::SamplerInternal;
+use acacia_audio_midi::sampler::recording::BorrowedMidiSampler;
 use std::collections::BTreeSet;
 
 fn source(articulation: MidiArticulation, looped: bool) -> MidiSampleBank {

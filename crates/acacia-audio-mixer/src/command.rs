@@ -257,16 +257,16 @@ pub enum AudioCommand {
     },
     PlayMidi {
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
         start: VoiceStart,
     },
     ReplaceMidi {
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
     },
     SendMidi {
         voice_id: VoiceId,
-        packet: crate::midi::sampler::queue::Packet,
+        packet: acacia_audio_midi::sampler::queue::Packet,
     },
     ClearMidiMessages {
         voice_id: VoiceId,

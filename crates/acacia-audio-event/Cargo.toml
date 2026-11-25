@@ -10,7 +10,7 @@ benchmarks = []
 # the design notes (ServerPlugins exclusion list).
 default = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support"]
+test-support = ["acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -26,7 +26,7 @@ test-support = ["acacia-audio-device/test-support", "acacia-audio-mixer/test-sup
 # any graph containing acacia-runtime picks them up from the runtime's own
 # `default` through feature unification.
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-codec/wav", "acacia-audio-device/wav", "acacia-audio-mixer/wav", "dep:hound"]
+wav = ["acacia-audio-codec/wav", "acacia-audio-device/wav", "acacia-audio-midi/wav", "acacia-audio-mixer/wav", "dep:hound"]
 convolution = ["acacia-audio-device/convolution", "acacia-audio-mixer/convolution", "acacia-audio-effects/convolution"]
 # Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
 # the crate the convolution reverb already uses.
@@ -96,6 +96,7 @@ acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
+acacia-audio-midi = { path = "../acacia-audio-midi" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
@@ -195,6 +196,7 @@ acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
+acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }

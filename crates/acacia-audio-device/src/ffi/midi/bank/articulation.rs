@@ -1,8 +1,8 @@
 use super::*;
 use acacia_scripting_core::{FfiMidiArticulation, FfiMidiEnvelope};
 
-fn resolve_envelope(value: FfiMidiEnvelope) -> acacia_audio_mixer::midi::bank::MidiEnvelope {
-    acacia_audio_mixer::midi::bank::MidiEnvelope {
+fn resolve_envelope(value: FfiMidiEnvelope) -> acacia_audio_midi::bank::MidiEnvelope {
+    acacia_audio_midi::bank::MidiEnvelope {
         attack_seconds: value.attack_seconds,
         decay_seconds: value.decay_seconds,
         sustain: value.sustain,
@@ -12,7 +12,7 @@ fn resolve_envelope(value: FfiMidiEnvelope) -> acacia_audio_mixer::midi::bank::M
     }
 }
 
-fn envelope_info(value: acacia_audio_mixer::midi::bank::MidiEnvelope) -> FfiMidiEnvelope {
+fn envelope_info(value: acacia_audio_midi::bank::MidiEnvelope) -> FfiMidiEnvelope {
     FfiMidiEnvelope {
         attack_seconds: value.attack_seconds,
         decay_seconds: value.decay_seconds,
@@ -25,8 +25,8 @@ fn envelope_info(value: acacia_audio_mixer::midi::bank::MidiEnvelope) -> FfiMidi
 
 pub(super) fn resolve_articulation(
     value: FfiMidiArticulation,
-) -> Result<acacia_audio_mixer::midi::bank::MidiArticulation, StatusCode> {
-    let value = acacia_audio_mixer::midi::bank::MidiArticulation {
+) -> Result<acacia_audio_midi::bank::MidiArticulation, StatusCode> {
+    let value = acacia_audio_midi::bank::MidiArticulation {
         amplitude: resolve_envelope(value.amplitude),
         pitch: resolve_envelope(value.pitch),
         pitch_envelope_cents: value.pitch_envelope_cents,
@@ -44,7 +44,7 @@ pub(super) fn resolve_articulation(
 }
 
 pub(super) fn articulation_info(
-    value: acacia_audio_mixer::midi::bank::MidiArticulation,
+    value: acacia_audio_midi::bank::MidiArticulation,
 ) -> FfiMidiArticulation {
     FfiMidiArticulation {
         amplitude: envelope_info(value.amplitude),

@@ -1,5 +1,5 @@
 use super::*;
-use crate::midi::sampler::SamplerInternal;
+use acacia_audio_midi::sampler::SamplerInternal;
 
 use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
@@ -15,7 +15,10 @@ pub struct RecordedPendingStop {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceTransport<S = Vec<u8>, M = Box<crate::RecordedMidiSampler>> {
+pub struct RecordedVoiceTransport<
+    S = Vec<u8>,
+    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
+> {
     pub seek: Option<RecordedPendingSeek<S, M>>,
     pub stop: Option<RecordedPendingStop>,
     pub tail_remaining: Option<usize>,
@@ -28,7 +31,7 @@ pub struct RecordedVoiceTransport<S = Vec<u8>, M = Box<crate::RecordedMidiSample
 impl<'a>
     RecordedVoiceTransport<
         crate::command_capture::processor_snapshot::BorrowedSnapshot<'a>,
-        crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+        acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     >
 {
     test_access! {

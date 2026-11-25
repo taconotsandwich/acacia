@@ -1,7 +1,7 @@
 use crate::*;
-use acacia_audio_mixer::{
-    midi::decoder::MidiDecoder, midi::decoder::MidiDecoderStatus,
-    midi::message::MAX_MIDI_MESSAGE_BYTES, midi::message::MidiMessage,
+use acacia_audio_midi::{
+    decoder::MidiDecoder, decoder::MidiDecoderStatus, message::MAX_MIDI_MESSAGE_BYTES,
+    message::MidiMessage,
 };
 use proptest::prelude::*;
 

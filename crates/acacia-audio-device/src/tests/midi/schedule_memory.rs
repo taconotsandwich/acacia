@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_mixer::MidiQueueOptions;
+use acacia_audio_midi::MidiQueueOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[cfg(feature = "ffi")]

@@ -68,7 +68,6 @@ pub use receipt::CapturedCommand;
 pub mod source;
 #[cfg(not(feature = "test-support"))]
 mod source;
-pub use crate::midi::sampler::recording::RecordedMidiSampler;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
 #[cfg(feature = "test-support")]
 pub mod effects;

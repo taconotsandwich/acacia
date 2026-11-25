@@ -1,17 +1,15 @@
 use super::*;
 use acacia_audio_core::AudioClip;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
+use acacia_audio_midi::bank::MidiSampleBank;
 #[cfg(test)]
-use acacia_audio_mixer::midi::file::MidiFileTimeline;
-use acacia_audio_mixer::sampler::SamplerInternal;
-use acacia_audio_mixer::{
-    midi::bank::MidiArticulation, midi::bank::MidiBankOptions, midi::bank::MidiEnvelope,
-    midi::bank::MidiInstrument, midi::bank::MidiKeyRange, midi::bank::MidiRegion,
-    midi::bank::MidiSampleLoop, midi::bank::MidiSampleOptions, midi::file::MidiFile,
-    midi::file::MidiFileOptions,
+use acacia_audio_midi::file::MidiFileTimeline;
+use acacia_audio_midi::sampler::SamplerInternal;
+use acacia_audio_midi::{
+    bank::MidiArticulation, bank::MidiBankOptions, bank::MidiEnvelope, bank::MidiInstrument,
+    bank::MidiKeyRange, bank::MidiRegion, bank::MidiSampleLoop, bank::MidiSampleOptions,
+    file::MidiFile, file::MidiFileOptions, sampler::MidiSamplerOptions, sampler::Sampler,
 };
-use acacia_audio_mixer::{midi::sampler::MidiSamplerOptions, midi::sampler::Sampler};
 
 #[path = "sampler_acceptance.rs"]
 mod acceptance;
@@ -172,7 +170,7 @@ fn immediate_attack_preserves_first_transient_and_keyoff_releases_during_attack(
 
 #[test]
 fn velocity_and_key_scale_envelope_times_in_time_cents() {
-    use acacia_audio_mixer::midi::sampler::envelope::{Envelope, EnvelopeKind};
+    use acacia_audio_midi::sampler::envelope::{Envelope, EnvelopeKind};
     let mut env = Envelope::new(
         MidiEnvelope {
             attack_seconds: 1.0,

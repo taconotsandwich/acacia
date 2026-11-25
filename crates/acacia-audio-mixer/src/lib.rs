@@ -18,7 +18,6 @@ pub mod config;
 pub mod dsp;
 pub mod event;
 pub mod host;
-pub mod midi;
 pub mod mixer;
 pub mod pcm;
 pub mod preset;
@@ -53,6 +52,7 @@ pub use command_capture::RecordedSidechainHistory;
 pub use command_capture::RecordedSpatialListener;
 pub use command_capture::RecordedSpatialVoice;
 pub use command_capture::RecordedVca;
+pub use command_capture::RecordedVoiceGroup;
 pub use command_capture::{
     AudioCommandCapture, AudioCommandReplay, RecordedAudioCommand, RecordedEffect,
     RecordedEffectChain, RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand,
@@ -65,7 +65,6 @@ pub use command_capture::{
     RecordedGraphReplacementState, RecordedGroupCheckpoint,
 };
 pub use command_capture::{RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition};
-pub use command_capture::{RecordedMidiSampler, RecordedVoiceGroup};
 pub use command_capture::{
     RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
     RecordedStreamRoute, RecordedTransition, RecordedTransitionBridge,
@@ -139,19 +138,6 @@ pub use event::{
     TransitionLatePolicy, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation,
     blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter,
     transition_status, validate_group, validate_name, virtual_behavior,
-};
-#[cfg(feature = "test-support")]
-pub use midi::articulation;
-#[cfg(feature = "wav")]
-#[cfg(feature = "test-support")]
-pub use midi::dls;
-pub use midi::{
-    MAX_MIDI_MESSAGE_BYTES, MidiArticulation, MidiBankOptions, MidiDecoder, MidiDecoderStatus,
-    MidiEnvelope, MidiFile, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat,
-    MidiFileOptions, MidiFileTimedEvent, MidiFileTimeline, MidiFileTrack, MidiFrameRate,
-    MidiInstrument, MidiKeyRange, MidiMessage, MidiQueueOptions, MidiRegion, MidiSampleBank,
-    MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, MidiSamplerMonitor,
-    MidiSamplerOptions, MidiSamplerStatus, bank, decoder, file, message, sampler, storage_bytes,
 };
 pub use mixer::BusCpuCost;
 pub use output_mode::AudioOutputMode;

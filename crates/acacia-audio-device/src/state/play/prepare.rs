@@ -1,9 +1,9 @@
 use super::*;
 pub(crate) use crate::state::output::objects::NamedSpatializer;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::sampler::SamplerInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;

@@ -70,7 +70,7 @@ test_access! {
     reason = "retiring a voice must not allocate a box on the callback"
 )]
 pub(crate) enum Reclaim {
-    Midi(Box<crate::midi::sampler::Sampler>),
+    Midi(Box<acacia_audio_midi::sampler::Sampler>),
     CommandTimeline(Arc<acacia_audio_capture_api::Timeline>),
     ReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),

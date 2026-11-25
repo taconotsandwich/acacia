@@ -8,7 +8,7 @@ use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
 use super::status_from_audio_error;
 use crate::MidiScheduler;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::midi::decoder::MidiDecoder;
+use acacia_audio_midi::decoder::MidiDecoder;
 
 pub mod bank;
 
@@ -90,11 +90,11 @@ enum Entry {
     Decoder { decoder: MidiDecoder, limit: usize },
     Scheduler(MidiScheduler),
     Snapshot(devices::Snapshot),
-    File(acacia_audio_mixer::midi::file::MidiFile),
-    Timeline(acacia_audio_mixer::midi::file::MidiFileTimeline),
+    File(acacia_audio_midi::file::MidiFile),
+    Timeline(acacia_audio_midi::file::MidiFileTimeline),
     Playback(crate::MidiFilePlayback),
-    Bank(acacia_audio_mixer::midi::bank::MidiSampleBank),
-    SamplerMonitor(acacia_audio_mixer::midi::sampler::MidiSamplerMonitor),
+    Bank(acacia_audio_midi::bank::MidiSampleBank),
+    SamplerMonitor(acacia_audio_midi::sampler::MidiSamplerMonitor),
 }
 }
 
@@ -136,7 +136,7 @@ fn change<T>(
 /// a copy so the caller can reserve before it allocates.
 fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
     let data = data.map_err(|err| report("data", err))?;
-    if data.len() > acacia_audio_mixer::midi::message::MAX_MIDI_MESSAGE_BYTES {
+    if data.len() > acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES {
         return Err(value::invalid("MIDI message exceeds one MiB"));
     }
     Ok(data)
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(
     let data = unsafe { abi::slice(data, length) };
     message_bytes(data)
         .and_then(|bytes| {
-            acacia_audio_mixer::midi::message::validate(bytes).map_err(status_from_audio_error)
+            acacia_audio_midi::message::validate(bytes).map_err(status_from_audio_error)
         })
         .map_or_else(|status| status, |_| StatusCode::Ok)
 }

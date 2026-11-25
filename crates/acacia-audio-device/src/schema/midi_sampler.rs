@@ -8,11 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory};
 use acacia_audio_core::{validation::invalid, validation::non_empty};
-use acacia_audio_mixer::event::automation::MASTER_BUS;
-use acacia_audio_mixer::{
-    midi::bank::MidiBankOptions, midi::bank::MidiInstrument, midi::bank::MidiSampleBank,
-    midi::sampler::MidiSamplerOptions,
+use acacia_audio_midi::{
+    bank::MidiBankOptions, bank::MidiInstrument, bank::MidiSampleBank, sampler::MidiSamplerOptions,
 };
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MidiSamplerDocument {

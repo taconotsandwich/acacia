@@ -1,8 +1,9 @@
 use super::*;
 use crate::state::AudioStateInternal as _;
 use acacia_audio_clock::{BeatClock, DspClock};
-use acacia_audio_mixer::midi::message::MidiMessage;
-use acacia_audio_mixer::{MidiQueueOptions, command::AudioCommand, config::AudioConfig};
+use acacia_audio_midi::MidiQueueOptions;
+use acacia_audio_midi::message::MidiMessage;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 fn audio() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(32);

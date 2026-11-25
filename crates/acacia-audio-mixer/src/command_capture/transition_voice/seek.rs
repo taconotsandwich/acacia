@@ -8,7 +8,10 @@ use crate::voice::stream::StreamingVoiceSource;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedPendingSeek<S = Vec<u8>, M = Box<crate::RecordedMidiSampler>> {
+pub enum RecordedPendingSeek<
+    S = Vec<u8>,
+    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
+> {
     Midi {
         sampler: M,
         at: u64,
@@ -33,14 +36,14 @@ pub enum RecordedPendingSeek<S = Vec<u8>, M = Box<crate::RecordedMidiSampler>> {
 impl<'a>
     RecordedPendingSeek<
         BorrowedSnapshot<'a>,
-        crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+        acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     >
 {
     test_access! {
         pub(super) fn capture(pending: &'a PendingSeek) -> Option<Self> {
             Some(match &pending.target {
                 SeekTarget::Midi(sampler) => Self::Midi {
-                    sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                     at: pending.at,
                 },
                 SeekTarget::Frame(frame) => Self::Frame {

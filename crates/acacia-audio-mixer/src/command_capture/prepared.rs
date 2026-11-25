@@ -16,7 +16,7 @@ pub enum RecordedPreparedCommand<
     C = Box<RecordedEffectChain>,
     P = Vec<acacia_audio_clock::AutomationPoint>,
     T = RecordedTimeStretch,
-    M = Box<super::RecordedMidiSampler>,
+    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
     R = Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
 > {
     ReplaceMidi {
@@ -67,7 +67,7 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     BorrowedEffectChain<'a>,
     &'a [acacia_audio_clock::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
-    crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     &'a [Option<crate::Modulator>; crate::MAX_MODULATORS],
 >;
 
@@ -85,7 +85,7 @@ impl<'a> BorrowedPrepared<'a> {
             Some(match command {
                 AudioCommand::ReplaceMidi { voice_id, sampler } => Self::ReplaceMidi {
                     voice_id: *voice_id,
-                    sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                 },
                 AudioCommand::SetVoiceEffect {
                     voice_id,

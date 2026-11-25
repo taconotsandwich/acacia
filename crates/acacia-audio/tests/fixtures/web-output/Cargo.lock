@@ -37,6 +37,7 @@ dependencies = [
  "acacia-audio-device",
  "acacia-audio-effects",
  "acacia-audio-event",
+ "acacia-audio-midi",
  "acacia-audio-mixer",
  "acacia-audio-spatial",
  "acacia-ffi-abi",
@@ -98,6 +99,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-effects",
+ "acacia-audio-midi",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
@@ -167,6 +169,7 @@ dependencies = [
  "acacia-audio-device",
  "acacia-audio-dsp",
  "acacia-audio-effects",
+ "acacia-audio-midi",
  "acacia-audio-mixer",
  "acacia-audio-spatial",
  "acacia-binary",
@@ -193,6 +196,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-midi"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "serde",
+]
+
+[[package]]
 name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
@@ -203,6 +216,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-effects",
+ "acacia-audio-midi",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-binary",

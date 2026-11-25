@@ -1,10 +1,10 @@
-use acacia_audio_mixer::{midi::file::MidiFileTimedEvent, midi::file::MidiFileTimeline};
+use acacia_audio_midi::{file::MidiFileTimedEvent, file::MidiFileTimeline};
 
 use crate::AudioState;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::midi::file::cursor::Cursor;
-use acacia_audio_mixer::midi::file::invalid;
+use acacia_audio_midi::file::cursor::Cursor;
+use acacia_audio_midi::file::invalid;
 
 #[derive(Debug, Clone, Copy)]
 pub struct MidiFileDispatch<'a> {

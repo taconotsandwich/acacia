@@ -32,7 +32,7 @@ test_access! {
 )]
 pub(crate) enum SeekTarget {
     Frame(u64),
-    Midi(Box<crate::midi::sampler::Sampler>),
+    Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Stream(StreamReplacement),
 }
 }
@@ -66,7 +66,7 @@ fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
 }
 
 impl ActiveVoice {
-    pub(super) fn midi_source_mut(&mut self) -> Option<&mut crate::midi::sampler::Sampler> {
+    pub(super) fn midi_source_mut(&mut self) -> Option<&mut acacia_audio_midi::sampler::Sampler> {
         if let Some(PendingSeek {
             target: SeekTarget::Midi(sampler),
             ..
@@ -82,7 +82,7 @@ impl ActiveVoice {
 
     fn replace_midi(
         &mut self,
-        mut sampler: Box<crate::midi::sampler::Sampler>,
+        mut sampler: Box<acacia_audio_midi::sampler::Sampler>,
         reclaimer: &mut Reclaimer,
     ) {
         if let VoiceSampleSource::Midi(current) = &mut self.sample_source {
@@ -329,7 +329,7 @@ impl MixerEngine {
     pub(super) fn queue_midi_replacement(
         &mut self,
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
     ) {
         if self
             .voice_mut(&voice_id)

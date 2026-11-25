@@ -1,14 +1,14 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::{MidiQueueOptions, midi::message::MidiMessage};
+use acacia_audio_midi::{MidiQueueOptions, message::MidiMessage};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn packet(
     memory: &AudioMemory,
     bytes: &[u8],
     at: u64,
-) -> acacia_audio_mixer::midi::sampler::queue::Packet {
-    acacia_audio_mixer::midi::sampler::queue::Packet::new(
+) -> acacia_audio_midi::sampler::queue::Packet {
+    acacia_audio_midi::sampler::queue::Packet::new(
         MidiMessage::new(bytes).unwrap(),
         at.into(),
         memory,
@@ -19,7 +19,7 @@ fn packet(
 #[test]
 fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
     let memory = AudioMemory::default();
-    let mut queue = acacia_audio_mixer::midi::sampler::queue::Queue::new(
+    let mut queue = acacia_audio_midi::sampler::queue::Queue::new(
         MidiQueueOptions {
             capacity: 1,
             max_bytes: 32,
@@ -42,7 +42,7 @@ fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
         .set_limit(Some(AudioMemoryCategory::Dsp), baseline + 8)
         .unwrap();
     assert!(matches!(
-        acacia_audio_mixer::midi::sampler::queue::Packet::new(
+        acacia_audio_midi::sampler::queue::Packet::new(
             MidiMessage::new(&[0x90, 60, 127]).unwrap(),
             1.into(),
             &memory
@@ -67,7 +67,7 @@ fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
 #[test]
 fn sampler_rejected_packet_keeps_its_reservation_until_control_thread_drop() {
     let memory = AudioMemory::default();
-    let mut queue = acacia_audio_mixer::midi::sampler::queue::Queue::new(
+    let mut queue = acacia_audio_midi::sampler::queue::Queue::new(
         MidiQueueOptions {
             capacity: 1,
             max_bytes: 3,
@@ -106,8 +106,7 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
     };
     let source_memory = AudioMemory::default();
     let mut source =
-        acacia_audio_mixer::midi::sampler::queue::Queue::new(options.queue, &source_memory)
-            .unwrap();
+        acacia_audio_midi::sampler::queue::Queue::new(options.queue, &source_memory).unwrap();
     assert!(
         source
             .push(packet(&source_memory, &[0x90, 60, 127], 10))
@@ -124,12 +123,12 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
     for extra in [5, 6] {
         let memory = AudioMemory::default();
         let mut destination =
-            acacia_audio_mixer::midi::sampler::queue::Queue::new(options.queue, &memory).unwrap();
+            acacia_audio_midi::sampler::queue::Queue::new(options.queue, &memory).unwrap();
         let baseline = memory.usage(None).reserved_bytes;
         memory
             .set_limit(None, baseline + 2 * size_of::<u64>() as u64 + extra)
             .unwrap();
-        let recorded: acacia_audio_mixer::midi::sampler::queue::recording::RecordedQueue =
+        let recorded: acacia_audio_midi::sampler::queue::recording::RecordedQueue =
             serde_json::from_value(captured.clone()).unwrap();
         let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
             std::sync::Arc::new(acacia_audio_clock::DspClock::new(100)),

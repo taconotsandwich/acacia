@@ -54,7 +54,7 @@ pub type RecordedPreparedVoice<
     H = Vec<u32>,
     D = RecordedAnalyzer,
     S = Vec<u8>,
-    M = Box<acacia_audio_mixer::command_capture::RecordedMidiSampler>,
+    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
 > = acacia_audio_mixer::command_capture::RecordedPreparedVoice<P, A, H, D, S, M>;
 
 pub type RecordedMixerVoice<P = RecordedPreparedVoice> =

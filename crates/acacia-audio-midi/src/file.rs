@@ -182,5 +182,5 @@ pub fn invalid(reason: &'static str) -> AudioError {
 }
 
 #[cfg(test)]
-#[path = "../tests/midi/file.rs"]
+#[path = "tests/file.rs"]
 mod tests;

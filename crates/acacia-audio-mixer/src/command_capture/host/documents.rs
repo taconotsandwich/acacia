@@ -181,7 +181,7 @@ impl<H: ControlHost> Rehost
                         Vec<u32>,
                         super::RecordedAnalyzer,
                         Vec<u8>,
-                        Box<crate::RecordedMidiSampler>,
+                        Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
                     >,
                 >,
             >,
@@ -211,7 +211,7 @@ impl<H: ControlHost> Rehost
                         Vec<u32>,
                         super::RecordedAnalyzer,
                         Vec<u8>,
-                        Box<crate::RecordedMidiSampler>,
+                        Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
                     >,
                 >,
             >,
@@ -263,7 +263,7 @@ impl<H: ControlHost> Rehost
                             Vec<u32>,
                             super::RecordedAnalyzer,
                             Vec<u8>,
-                            Box<crate::RecordedMidiSampler>,
+                            Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
                         >,
                     >,
                 >,
@@ -313,7 +313,7 @@ impl<H: ControlHost> Rehost
             Vec<u32>,
             super::RecordedAnalyzer,
             Vec<u8>,
-            Box<crate::RecordedMidiSampler>,
+            Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
         >,
     >
 {
@@ -324,7 +324,7 @@ impl<H: ControlHost> Rehost
             Vec<u32>,
             super::RecordedAnalyzer,
             Vec<u8>,
-            Box<crate::RecordedMidiSampler>,
+            Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
         >,
     >;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
@@ -340,7 +340,7 @@ impl<H: ControlHost> Rehost
                 Vec<u32>,
                 super::RecordedAnalyzer,
                 Vec<u8>,
-                Box<crate::RecordedMidiSampler>,
+                Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
             >,
         > {
             voice: voice.rehost::<T>(),

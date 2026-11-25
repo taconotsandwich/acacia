@@ -9,26 +9,18 @@ pub(super) mod recording;
 
 #[derive(Debug)]
 pub struct Packet {
-    #[cfg(feature = "test-support")]
     pub message: MidiMessage,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) message: MidiMessage,
-    #[cfg(feature = "test-support")]
     pub at: ScheduledTime,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) at: ScheduledTime,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 impl Packet {
-    test_access! {
-        pub(crate) fn new(
-            message: MidiMessage,
-            at: ScheduledTime,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, acacia_audio_core::AudioError> {
-            Self::prepare(message.as_bytes().len(), at, memory, || Ok(message))
-        }
+    pub fn new(
+        message: MidiMessage,
+        at: ScheduledTime,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, acacia_audio_core::AudioError> {
+        Self::prepare(message.as_bytes().len(), at, memory, || Ok(message))
     }
 }
 test_access! {

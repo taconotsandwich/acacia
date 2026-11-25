@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::source_graph::playback::SourceGraphInternal;
 use acacia_audio_mixer::source_graph::runtime::GraphRendererControlInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
@@ -18,7 +18,7 @@ impl AudioState {
         if let StartSource::Midi(bank, timeline, options) = source {
             return Ok(AudioCommand::PlayMidi {
                 voice_id,
-                sampler: acacia_audio_mixer::midi::sampler::Sampler::new(
+                sampler: acacia_audio_midi::sampler::Sampler::new(
                     &self.memory(),
                     bank.clone(),
                     timeline.cloned(),

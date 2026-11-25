@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_mixer::{
-    midi::file::MidiFile, midi::file::MidiFileEvent, midi::file::MidiFileEventKind,
-    midi::file::MidiFileOptions, midi::file::MidiFileTimeline,
+use acacia_audio_midi::{
+    file::MidiFile, file::MidiFileEvent, file::MidiFileEventKind, file::MidiFileOptions,
+    file::MidiFileTimeline,
 };
 use acacia_scripting_core::{
     FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,

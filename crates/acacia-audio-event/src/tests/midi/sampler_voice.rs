@@ -3,18 +3,19 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::midi::bank::MidiArticulation;
-use acacia_audio_mixer::midi::bank::MidiBankOptions;
+use acacia_audio_midi::MidiQueueOptions;
+use acacia_audio_midi::bank::MidiArticulation;
+use acacia_audio_midi::bank::MidiBankOptions;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
-use acacia_audio_mixer::midi::file::MidiFile;
-use acacia_audio_mixer::midi::file::MidiFileOptions;
+use acacia_audio_midi::bank::MidiSampleBank;
+use acacia_audio_midi::file::MidiFile;
+use acacia_audio_midi::file::MidiFileOptions;
 #[cfg(test)]
-use acacia_audio_mixer::midi::file::MidiFileTimeline;
+use acacia_audio_midi::file::MidiFileTimeline;
+use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    MidiQueueOptions, command::AudioCommand, config::AudioConfig, midi::message::MidiMessage,
-    state::options::PlayOptions, voice::fade::Fade,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
 };
 
 fn controls() -> (

@@ -2,7 +2,7 @@ use super::articulation::resolve_articulation;
 use super::types::resolve_region;
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::MidiSampleBankInternal;
+use acacia_audio_midi::MidiSampleBankInternal;
 
 /// Builds a bank from independently owned audio asset handles and flat
 /// instrument, region and name arrays, and writes its handle to `out`. Inputs
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
             .iter()
             .map(|instrument| instrument.name_length as usize)
             .sum();
-        let bytes = acacia_audio_mixer::midi::bank::storage_bytes(
+        let bytes = acacia_audio_midi::bank::storage_bytes(
             samples.len(),
             instruments.len(),
             total_regions as usize,
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
             {
                 parsed.push(resolve_region(*region)?);
             }
-            definitions.push(acacia_audio_mixer::midi::bank::MidiInstrument {
+            definitions.push(acacia_audio_midi::bank::MidiInstrument {
                 bank: instrument.bank,
                 program: instrument.program,
                 drums: flag(instrument.drums)?,

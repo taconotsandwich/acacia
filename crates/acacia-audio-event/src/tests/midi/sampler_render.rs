@@ -1,12 +1,12 @@
 use super::*;
 use acacia_audio_core::resample::{BufferedLoop, ResampleScratch, buffered_frame};
-use acacia_audio_mixer::midi::bank::MidiArticulation;
-use acacia_audio_mixer::midi::bank::MidiBankOptions;
-use acacia_audio_mixer::midi::bank::MidiEnvelope;
+use acacia_audio_midi::bank::MidiArticulation;
+use acacia_audio_midi::bank::MidiBankOptions;
+use acacia_audio_midi::bank::MidiEnvelope;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
-use acacia_audio_mixer::midi::bank::MidiSampleLoop;
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::bank::MidiSampleBank;
+use acacia_audio_midi::bank::MidiSampleLoop;
+use acacia_audio_midi::sampler::SamplerInternal;
 
 #[test]
 fn disabled_key_tracking_removes_key_pitch_but_still_subtracts_sample_unity_note() {

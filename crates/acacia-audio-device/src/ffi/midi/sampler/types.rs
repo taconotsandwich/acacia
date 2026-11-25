@@ -1,6 +1,6 @@
 use super::*;
-use acacia_audio_mixer::{
-    MidiQueueOptions, midi::sampler::MidiSamplerOptions, midi::sampler::MidiSamplerStatus,
+use acacia_audio_midi::{
+    MidiQueueOptions, sampler::MidiSamplerOptions, sampler::MidiSamplerStatus,
 };
 
 /// The sampler configuration a script passed, refused when a flag is out of

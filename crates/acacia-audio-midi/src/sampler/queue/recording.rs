@@ -53,7 +53,7 @@ impl Serialize for BorrowedPackets<'_> {
 
 impl Queue {
     test_access! {
-        pub(in crate::midi::sampler) fn recorded(&self) -> RecordedQueue<BorrowedPackets<'_>> {
+        pub(in crate::sampler) fn recorded(&self) -> RecordedQueue<BorrowedPackets<'_>> {
             RecordedQueue {
                 packets: BorrowedPackets(self),
                 next_serial: self.next_serial,
@@ -66,7 +66,7 @@ impl Queue {
 
 impl RecordedQueue {
     test_access! {
-        pub(in crate::midi::sampler) fn restore(
+        pub(in crate::sampler) fn restore(
             self,
             queue: &mut Queue,
             options: crate::MidiSamplerOptions,

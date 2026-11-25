@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_mixer::midi::bank::MidiArticulation;
+use acacia_audio_midi::bank::MidiArticulation;
 #[cfg(test)]
-use acacia_audio_mixer::midi::bank::MidiSampleBank;
-use acacia_audio_mixer::midi::bank::MidiSampleLoop;
-use acacia_audio_mixer::midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
-use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_midi::bank::MidiSampleBank;
+use acacia_audio_midi::bank::MidiSampleLoop;
+use acacia_audio_midi::sampler::SamplerInternal;
+use acacia_audio_midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
 use std::sync::Arc;
 
 #[test]

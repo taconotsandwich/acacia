@@ -216,7 +216,7 @@ impl ActiveVoice {
 
 #[derive(Debug)]
 pub enum VoiceSampleSource {
-    Midi(Box<crate::midi::sampler::Sampler>),
+    Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Oscillator(crate::voice::oscillator::Oscillator),
     Graph(Box<crate::source_graph::runtime::replacement::GraphVoice>),
     Granular(Box<crate::voice::granular::Granulator>),

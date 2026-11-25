@@ -1,6 +1,6 @@
 use super::*;
 use crate::MidiScheduleId;
-use acacia_audio_mixer::MidiQueueOptions;
+use acacia_audio_midi::MidiQueueOptions;
 use acacia_scripting_core::FfiMidiOutputStatus;
 
 /// Opens the output port whose ID is `port` and writes its handle to `out`.

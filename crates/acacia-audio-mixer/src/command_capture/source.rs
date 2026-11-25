@@ -258,7 +258,7 @@ pub struct RecordedPlayback<GraphDefinition = crate::SourceGraphDefinition> {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedSource<GraphDefinition = crate::SourceGraphDefinition> {
     Midi {
-        sampler: Box<super::RecordedMidiSampler>,
+        sampler: Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
     },
     Stream {
         stream: super::RecordedStream,
@@ -311,7 +311,7 @@ test_access! {
 )]
 pub(super) enum BorrowedSource<'a> {
     Midi {
-        sampler: crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+        sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     },
     Stream {
         stream: super::RecordedStream,
@@ -351,7 +351,7 @@ impl<'a> BorrowedPlayback<'a> {
                     *voice_id,
                     start,
                     BorrowedSource::Midi {
-                        sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                        sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                     },
                 ),
                 AudioCommand::PlayStream {
