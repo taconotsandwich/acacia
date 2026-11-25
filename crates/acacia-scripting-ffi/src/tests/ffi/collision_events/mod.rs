@@ -10,25 +10,6 @@ use super::*;
 mod registry;
 
 #[test]
-#[cfg(feature = "acacia-physics3d")]
-fn collision_event_kind_3d_encoding() {
-    use acacia_physics3d::events::CollisionEventKind3D;
-
-    assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Enter),
-        0
-    );
-    assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Stay),
-        1
-    );
-    assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Exit),
-        2
-    );
-}
-
-#[test]
 #[cfg(feature = "acacia-physics2d")]
 fn collision_event_kind_2d_encoding() {
     use acacia_physics2d::events::CollisionEventKind2D;
@@ -43,25 +24,6 @@ fn collision_event_kind_2d_encoding() {
     );
     assert_eq!(
         super::dispatch::collision_event_kind_2d_to_u8(CollisionEventKind2D::Exit),
-        2
-    );
-}
-
-#[test]
-#[cfg(feature = "acacia-physics3d")]
-fn trigger_event_kind_3d_encoding() {
-    use acacia_physics3d::events::TriggerEventKind3D;
-
-    assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Enter),
-        0
-    );
-    assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Stay),
-        1
-    );
-    assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Exit),
         2
     );
 }
@@ -170,16 +132,6 @@ fn collision_fallback_requires_registered_type_metadata() {
     insert_stored_script(&mut world, entity, ScriptTypeId(1), 11, true);
 
     assert!(super::dispatch::enabled_script_handles(&mut world, entity).is_empty());
-}
-
-#[test]
-fn dispatch_collision_events_3d_noop_without_physics_world() {
-    dispatch_collision_events_3d(&mut world_with_dispatcher());
-}
-
-#[test]
-fn dispatch_trigger_events_3d_noop_without_physics_world() {
-    dispatch_trigger_events_3d(&mut world_with_dispatcher());
 }
 
 #[test]

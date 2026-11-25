@@ -5,21 +5,20 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 use acacia_scripting_core::time::install_script_time;
 
-#[cfg(feature = "internal-physics")]
 use crate::ffi::collision_events::{
     dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d,
     dispatch_trigger_events_3d,
 };
-#[cfg(feature = "internal-physics")]
-use crate::systems::run_script_dispatch_scope;
-use crate::systems::{script_active_transitions, script_application_signal, script_swap_events};
+use crate::systems::{
+    run_script_dispatch_scope, script_active_transitions, script_application_signal,
+    script_swap_events,
+};
 
 pub(super) fn install_script_schedule(app: &mut App) {
     // The script clock. Shared with the native Rust-script host rather than owned
     // by the managed one, so a game that runs only Rust scripts still gets a live
     // `TimeResource` -- and a game that runs both still gets exactly one driver.
     install_script_time(app);
-    register_package_hooks();
     for hook in crate::package_hooks::schedule_hooks() {
         if let Some(install) = hook.before_dispatch {
             install(app);
@@ -46,6 +45,11 @@ pub(super) fn install_script_schedule(app: &mut App) {
         if let Some(install) = hook.after_signals {
             install(app);
         }
+    }
+
+    if crate::ffi::collision_events::dispatch::has_registered_dispatch() {
+        install_collision_event_dispatch(app);
+        configure_collision_event_dispatch_order(app);
     }
 }
 
@@ -113,7 +117,6 @@ pub(super) fn configure_network_schedule_order(app: &mut App) {
     );
 }
 
-#[cfg(feature = "internal-physics")]
 fn install_collision_event_dispatch(app: &mut App) {
     app.add_exclusive_system_to_set(
         Phase::FixedUpdate,
@@ -138,7 +141,6 @@ fn install_collision_event_dispatch(app: &mut App) {
     );
 }
 
-#[cfg(feature = "internal-physics")]
 fn configure_collision_event_dispatch_order(app: &mut App) {
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
@@ -165,22 +167,3 @@ fn configure_collision_event_dispatch_order(app: &mut App) {
 #[cfg(test)]
 #[path = "../tests/plugin/schedule/mod.rs"]
 mod tests;
-
-fn register_package_hooks() {
-    static REGISTER: std::sync::Once = std::sync::Once::new();
-    REGISTER.call_once(|| {
-        #[cfg(feature = "internal-physics")]
-        {
-            struct CollisionSchedule;
-            crate::package_hooks::register_schedule_hooks::<CollisionSchedule>(
-                crate::package_hooks::ScheduleHooks {
-                    after_signals: Some(|app| {
-                        install_collision_event_dispatch(app);
-                        configure_collision_event_dispatch_order(app);
-                    }),
-                    ..Default::default()
-                },
-            );
-        }
-    });
-}

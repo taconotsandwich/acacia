@@ -40,12 +40,7 @@ acacia-physics2d = [
     "internal-physics",
     "dimension-2d",
 ]
-acacia-physics3d = [
-    "acacia-core",
-    "dep:acacia-physics3d",
-    "internal-physics",
-    "dimension-3d",
-]
+acacia-physics3d = ["acacia-core"]
 acacia-audio = ["acacia-core"]
 acacia-animation3d = ["acacia-core"]
 acacia-cameras = [
@@ -112,7 +107,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
-acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
