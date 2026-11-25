@@ -66,6 +66,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-play-child"
         | "acacia-project"
         | "acacia-rendering-shader-aot"
+        | "acacia-rendering2d-shader-aot"
         | "acacia-run"
         | "acacia-scripting-build"
         | "acacia-scripting-tools"

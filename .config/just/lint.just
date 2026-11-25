@@ -134,6 +134,7 @@ _lint-runtime *args:
         -p acacia-render2d \
         -p acacia-render3d \
         -p acacia-rendering-shader-aot \
+        -p acacia-rendering2d-shader-aot \
         -p acacia-rhi \
         -p acacia-rhi-ash \
         -p acacia-rhi-metal \

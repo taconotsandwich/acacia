@@ -6,6 +6,8 @@ use crate::CrateRegistry;
 /// shader crate until player bakes select the groups another way.
 const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_rendering_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-rendering2d")]
+    acacia_rendering2d_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -46,18 +48,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-post/post3d",
         requires: &["acacia-rendering3d"],
         sets: acacia_post::shader_registry::POST3D_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-rendering2d")]
-    ShaderGroup {
-        name: "acacia-render2d",
-        requires: &["acacia-rendering2d"],
-        sets: acacia_render2d::SPRITE_SHADER_VARIANTS,
-    },
-    #[cfg(feature = "acacia-lighting2d")]
-    ShaderGroup {
-        name: "acacia-render2d/light2d",
-        requires: &["acacia-lighting2d"],
-        sets: acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
     },
     #[cfg(feature = "acacia-tilemap")]
     ShaderGroup {

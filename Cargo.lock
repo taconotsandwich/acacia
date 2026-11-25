@@ -2859,6 +2859,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-render2d",
+ "acacia-shader-groups",
+]
+
+[[package]]
 name = "acacia-rhi"
 version = "0.1.0"
 dependencies = [
@@ -3285,6 +3293,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
  "acacia-rhi",
  "acacia-rhi-ash",
  "acacia-rhi-metal",

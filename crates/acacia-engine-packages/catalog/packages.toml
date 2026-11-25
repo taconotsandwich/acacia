@@ -166,7 +166,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering"]
-crates = ["acacia-render2d"]
+crates = ["acacia-render2d", "acacia-rendering2d-shader-aot"]
 runtime_features = ["acacia-rendering2d"]
 editor_features = ["editor-package-acacia-rendering2d"]
 runtime_feature_entries = ["dep:acacia-render2d", "dimension-2d", "acacia-script-cs?/acacia-rendering2d", "acacia-tween?/camera-2d"]
@@ -180,7 +180,7 @@ facade_features = ["acacia-rendering2d"]
 facade_feature_entries = ["dep:acacia-render2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d", "acacia-tween?/camera-2d"]
 editor_host_feature_entries = ["dep:acacia-render2d", "acacia-editor-manifest?/editor-package-acacia-rendering2d", "acacia-tween?/camera-2d"]
 build_feature_entries = ["dep:acacia-render2d"]
-shader_aot_feature_entries = ["dep:acacia-render2d"]
+shader_aot_feature_entries = ["dep:acacia-render2d", "dep:acacia-rendering2d-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-render2d", "acacia-render2d/render", "acacia-tween?/camera-2d"]
 
 [[packages]]
