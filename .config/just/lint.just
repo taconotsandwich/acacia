@@ -105,6 +105,7 @@ _lint-runtime *args:
         -p acacia-light2d \
         -p acacia-light3d \
         -p acacia-lightbake \
+        -p acacia-lighting2d-shader-aot \
         -p acacia-line \
         -p acacia-loader \
         -p acacia-material \

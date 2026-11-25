@@ -2215,6 +2215,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-lighting2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-shader-groups",
+]
+
+[[package]]
 name = "acacia-line"
 version = "0.1.0"
 dependencies = [
@@ -3282,6 +3290,7 @@ dependencies = [
  "acacia-import-support",
  "acacia-light2d",
  "acacia-light3d",
+ "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",

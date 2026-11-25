@@ -121,6 +121,7 @@ acacia-import-aseprite = [
 acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
+    "dep:acacia-lighting2d-shader-aot",
 ]
 acacia-post = [
     "acacia-rendering",
@@ -232,6 +233,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["sh
 # Each package's shader groups, each turned on by its package.
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
+acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }
