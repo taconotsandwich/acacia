@@ -97,11 +97,6 @@ acacia-particles3d = [
     "internal-particles",
     "acacia-vfx/particles3d",
 ]
-acacia-video = [
-    "acacia-ui",
-    "acacia-audio",
-    "dep:acacia-video",
-]
 acacia-behavior = ["acacia-core"]
 acacia-collections = ["acacia-core"]
 acacia-cloth = [
@@ -172,6 +167,10 @@ acacia-tilemap3d = [
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = ["acacia-binary/authoring", "acacia-loader/authoring"]
+acacia-video = [
+    "acacia-ui",
+    "acacia-audio",
+]
 
 [dependencies]
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
@@ -205,8 +204,6 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# Video lifecycle events are shared with managed scripts without enabling UI or audio here.
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 dashmap.workspace = true

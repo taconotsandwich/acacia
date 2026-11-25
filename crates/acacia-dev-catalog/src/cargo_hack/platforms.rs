@@ -193,6 +193,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ui-text"
         | "acacia-vfx"
         | "acacia-video"
+        | "acacia-video-ffi"
         | "acacia-video-videotoolbox"
         | "acacia-video-vulkan"
         | "acacia-vulkan-video-capabilities"

@@ -122,10 +122,6 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
         assert_requestable::<acacia_audio::SourceGraphDefinition>();
         assert_requestable::<acacia_audio::AudioLanguageVariants>();
     }
-    #[cfg(feature = "acacia-video")]
-    {
-        assert_requestable::<acacia_video::VideoClip>();
-    }
 }
 
 /// One asset type the managed side may ask for, checked through its const so

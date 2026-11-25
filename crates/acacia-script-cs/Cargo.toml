@@ -82,7 +82,7 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "acacia-scripting-ffi/acacia-video",
+    "dep:acacia-video-ffi",
 ]
 acacia-behavior = [
     "acacia-core",
@@ -223,6 +223,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, featu
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
 acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
+acacia-video-ffi = { path = "../acacia-video-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }

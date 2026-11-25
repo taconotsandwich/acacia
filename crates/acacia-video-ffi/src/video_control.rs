@@ -467,5 +467,5 @@ pub extern "C" fn acacia_video_clear_source(surface: u64) -> StatusCode {
 }
 
 #[cfg(test)]
-#[path = "../tests/ffi/video_control/mod.rs"]
+#[path = "tests/video_control/mod.rs"]
 mod tests;

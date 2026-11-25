@@ -222,5 +222,5 @@ pub unsafe extern "C" fn acacia_video_surface_token(
 }
 
 #[cfg(test)]
-#[path = "../tests/ffi/video_events/mod.rs"]
+#[path = "tests/video_events/mod.rs"]
 mod tests;

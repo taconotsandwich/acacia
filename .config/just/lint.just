@@ -187,6 +187,7 @@ _lint-runtime *args:
         -p acacia-validation \
         -p acacia-vfx \
         -p acacia-video \
+        -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \

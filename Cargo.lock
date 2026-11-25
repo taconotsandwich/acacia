@@ -3246,6 +3246,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
+ "acacia-video-ffi",
  "acacia-window",
  "criterion",
  "crossbeam-channel",
@@ -3394,7 +3395,6 @@ dependencies = [
  "acacia-tilemap",
  "acacia-ui",
  "acacia-vfx",
- "acacia-video",
  "acacia-water",
  "acacia-window",
  "acacia-zone",
@@ -4038,6 +4038,18 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-video-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-video",
 ]
 
 [[package]]

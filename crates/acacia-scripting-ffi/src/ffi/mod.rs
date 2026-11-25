@@ -20,12 +20,6 @@ pub mod particle_events;
 pub mod particle_system;
 pub mod profiler;
 pub mod script;
-#[cfg(feature = "acacia-video")]
-mod video_abi;
-#[cfg(feature = "acacia-video")]
-pub mod video_control;
-#[cfg(feature = "acacia-video")]
-pub mod video_events;
 #[cfg(feature = "internal-window")]
 pub mod window;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
