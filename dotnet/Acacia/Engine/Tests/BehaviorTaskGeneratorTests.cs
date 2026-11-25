@@ -20,19 +20,10 @@ public class BehaviorTaskGeneratorTests
 
     private const string Tick = "protected override LayerStatus Tick(BehaviorTaskContext context) => LayerStatus.Running;";
 
-    private static IEnumerable<MetadataReference> References()
-    {
-        string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
-        foreach (string path in platform)
-        {
-            if (!Path.GetFileName(path).StartsWith("Acacia.", StringComparison.Ordinal))
-            {
-                yield return MetadataReference.CreateFromFile(path);
-            }
-        }
+    private static readonly MetadataReference[] ReferenceSet =
+        [.. TrustedPlatformReferences.WithoutAcacia(), MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location)];
 
-        yield return MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location);
-    }
+    private static IEnumerable<MetadataReference> References() => ReferenceSet;
 
     private static (GeneratorDriverRunResult Result, Compilation Output) Run(
         string source,

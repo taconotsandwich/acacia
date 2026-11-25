@@ -99,16 +99,8 @@ namespace Game
         return Assert.Single(result.GeneratedSources).SourceText.ToString();
     }
 
-    private static MetadataReference[] PlatformReferences()
-    {
-        string? trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
-        Assert.False(string.IsNullOrWhiteSpace(trustedPlatformAssemblies));
+    private static readonly MetadataReference[] PlatformReferenceSet =
+        [.. TrustedPlatformReferences.All, MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location)];
 
-        List<MetadataReference> references = trustedPlatformAssemblies
-            .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path))
-            .ToList<MetadataReference>();
-        references.Add(MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location));
-        return references.ToArray();
-    }
+    private static MetadataReference[] PlatformReferences() => PlatformReferenceSet;
 }

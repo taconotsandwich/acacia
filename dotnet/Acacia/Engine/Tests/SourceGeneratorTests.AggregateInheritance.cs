@@ -445,18 +445,11 @@ public partial class SourceGeneratorTests
         return Assert.Single(driver.GetRunResult().Results);
     }
 
-    private static MetadataReference[] PlatformReferences()
-    {
-        string? trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
-        Assert.False(string.IsNullOrWhiteSpace(trustedPlatformAssemblies));
+    private static readonly MetadataReference EngineReference =
+        MetadataReference.CreateFromFile(typeof(InputAction).Assembly.Location);
 
-        List<MetadataReference> references = trustedPlatformAssemblies
-            .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path))
-            .ToList<MetadataReference>();
-        references.Add(MetadataReference.CreateFromFile(typeof(InputAction).Assembly.Location));
-        return references.ToArray();
-    }
+    private static MetadataReference[] PlatformReferences() =>
+        [.. TrustedPlatformReferences.All, EngineReference];
 
     private static string ReferenceDescriptorJson(
         string declaredType,
@@ -497,17 +490,8 @@ public partial class SourceGeneratorTests
     // test can supply its OWN minimal "Acacia.Engine" (with a single unambiguous
     // AcaciaScript) as an emitted image reference. Ambiguous AcaciaScript
     // definitions would make Compilation.GetTypeByMetadataName return null.
-    private static List<MetadataReference> CoreReferencesWithoutEngine()
-    {
-        string? trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
-        Assert.False(string.IsNullOrWhiteSpace(trustedPlatformAssemblies));
-
-        return trustedPlatformAssemblies!
-            .Split(Path.PathSeparator)
-            .Where(path => !Path.GetFileName(path).StartsWith("Acacia.", StringComparison.Ordinal))
-            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-            .ToList();
-    }
+    private static List<MetadataReference> CoreReferencesWithoutEngine() =>
+        [.. TrustedPlatformReferences.WithoutAcacia()];
 
     // A minimal stand-in for Acacia.Engine that defines exactly one public
     // AcaciaScript base. Assembly name is "Acacia.Engine" so the generator's
