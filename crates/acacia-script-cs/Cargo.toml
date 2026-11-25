@@ -144,7 +144,6 @@ acacia-post = [
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-rendering-ffi",
-    "acacia-scripting-ffi/acacia-rendering",
 ]
 acacia-rendering2d = [
     "acacia-rendering",

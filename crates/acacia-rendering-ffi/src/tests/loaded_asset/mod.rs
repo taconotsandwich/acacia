@@ -1,0 +1,39 @@
+use acacia_core::AssetId;
+use acacia_image::{ImageFormat, ImageMip, Texture};
+use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::assets::alloc_asset_handle;
+use acacia_scripting_ffi::ffi::asset::acacia_handle_release;
+use acacia_scripting_ffi::ffi::asset::loaded::{
+    acacia_texture_asset_format, acacia_texture_asset_height, acacia_texture_asset_mip_count,
+    acacia_texture_asset_width,
+};
+
+fn make_loaded_image_handle(image: Texture) -> u64 {
+    let handle = Handle::<Texture>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(image));
+    alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+#[test]
+fn texture_asset_metadata_reports_format_and_mips() {
+    crate::register();
+    let handle = make_loaded_image_handle(Texture {
+        width: 4,
+        height: 4,
+        format: ImageFormat::Bc7,
+        data: vec![0; 16],
+        mips: vec![ImageMip {
+            width: 2,
+            height: 2,
+            data: vec![0; 16],
+        }],
+    });
+
+    assert_eq!(acacia_texture_asset_width(handle), 4);
+    assert_eq!(acacia_texture_asset_height(handle), 4);
+    assert_eq!(acacia_texture_asset_format(handle), 1);
+    assert_eq!(acacia_texture_asset_mip_count(handle), 2);
+    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+}

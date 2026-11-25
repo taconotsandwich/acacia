@@ -2,8 +2,6 @@
 use acacia_audio::AudioClip;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-#[cfg(feature = "acacia-rendering")]
-use acacia_image::Texture;
 use acacia_loader::Text;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -34,13 +32,5 @@ pub(super) fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(clip));
-    alloc_asset_handle(UntypedHandle::from_typed(&handle))
-}
-
-#[cfg(feature = "acacia-rendering")]
-pub(super) fn make_loaded_image_handle(image: Texture) -> u64 {
-    let handle = Handle::<Texture>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(image));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }

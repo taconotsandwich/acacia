@@ -97,13 +97,7 @@ acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",
 ]
-acacia-rendering = [
-    "acacia-core",
-    "dep:acacia-gpu",
-    "dep:acacia-image",
-    "dep:acacia-render",
-    "dep:acacia-shader",
-]
+acacia-rendering = ["acacia-core"]
 acacia-rendering2d = ["acacia-rendering"]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -160,10 +154,7 @@ acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
-acacia-render = { path = "../acacia-render", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
-acacia-image = { path = "../acacia-image", default-features = false, optional = true }
-acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "script-spawn"] }
@@ -172,7 +163,6 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
-acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }

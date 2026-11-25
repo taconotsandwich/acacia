@@ -1,4 +1,5 @@
 pub mod graphics;
+mod loaded_asset;
 mod registration;
 pub mod render_pipeline;
 pub mod screen_capture;
@@ -58,3 +59,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_apply_config,
     ],
 }
+
+#[cfg(test)]
+#[path = "tests/catalog.rs"]
+mod catalog_tests;
