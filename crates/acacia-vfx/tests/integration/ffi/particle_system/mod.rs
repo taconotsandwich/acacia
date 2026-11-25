@@ -1,9 +1,8 @@
-use super::*;
 use acacia_ecs::world::World;
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 use acacia_scripting_core::FfiParticleEmitParams;
 use acacia_scripting_core::abi::Out;
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -11,19 +10,20 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
 };
-#[cfg(feature = "acacia-particles2d")]
+use acacia_vfx::ffi::*;
+#[cfg(feature = "particles2d")]
 use acacia_vfx::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 use acacia_vfx::{CpuParticleSystem3D, GpuParticleSystem3D};
 
 mod data;
 
 const CPU_2D: u8 = 1;
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 const CPU_3D: u8 = 2;
-#[cfg(feature = "acacia-particles2d")]
+#[cfg(feature = "particles2d")]
 const GPU_2D: u8 = 3;
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 const GPU_3D: u8 = 4;
 
 const PLAYING: u8 = 0;
@@ -33,12 +33,12 @@ const FINISHING: u8 = 3;
 
 fn setup_world() -> World {
     let mut world = World::new();
-    #[cfg(feature = "acacia-particles3d")]
+    #[cfg(feature = "particles3d")]
     {
         world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
         world.register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
     }
-    #[cfg(feature = "acacia-particles2d")]
+    #[cfg(feature = "particles2d")]
     {
         world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
         world.register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
@@ -53,19 +53,19 @@ fn create_system(kind: u8) -> FfiEntity {
     acacia_scripting_core::ffi::access::write_world(|world| {
         let id = acacia_core::Entity::from(entity);
         match kind {
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             CPU_3D => {
                 world.add_component(id, CpuParticleSystem3D::default());
             }
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             GPU_3D => {
                 world.add_component(id, GpuParticleSystem3D::default());
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             CPU_2D => {
                 world.add_component(id, CpuParticleSystem2D::default());
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             GPU_2D => {
                 world.add_component(id, GpuParticleSystem2D::default());
             }
@@ -124,7 +124,7 @@ fn status(entity: FfiEntity, kind: u8) -> FfiParticleSystemStatus {
     out
 }
 
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn no_overrides() -> FfiParticleEmitParams {
     FfiParticleEmitParams {
         position: glam::Vec3::ZERO,
@@ -144,7 +144,7 @@ fn no_overrides() -> FfiParticleEmitParams {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn authored_fields_round_trip() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -167,7 +167,7 @@ fn authored_fields_round_trip() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles2d")]
+#[cfg(feature = "particles2d")]
 fn authored_fields_round_trip_in_2d() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -188,13 +188,13 @@ fn authored_fields_round_trip_in_2d() {
 }
 
 #[test]
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn playback_walks_the_lifecycle() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        #[cfg(feature = "acacia-particles3d")]
+        #[cfg(feature = "particles3d")]
         let kind = CPU_3D;
-        #[cfg(not(feature = "acacia-particles3d"))]
+        #[cfg(not(feature = "particles3d"))]
         let kind = CPU_2D;
         let entity = create_system(kind);
         let fresh = status(entity, kind);
@@ -240,7 +240,7 @@ fn playback_walks_the_lifecycle() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn emit_queues_particles_and_clear_drops_them() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -279,7 +279,7 @@ fn emit_queues_particles_and_clear_drops_them() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn set_keeps_the_runtime_state() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -305,13 +305,13 @@ fn set_keeps_the_runtime_state() {
 }
 
 #[test]
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn set_rejects_invalid_fields() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        #[cfg(feature = "acacia-particles3d")]
+        #[cfg(feature = "particles3d")]
         let kind = CPU_3D;
-        #[cfg(not(feature = "acacia-particles3d"))]
+        #[cfg(not(feature = "particles3d"))]
         let kind = CPU_2D;
         let entity = create_system(kind);
         let before = get(entity, kind).expect("system");
@@ -366,7 +366,7 @@ fn unknown_system_kinds_are_invalid_arguments() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn the_system_kind_picks_the_component() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -393,7 +393,7 @@ fn the_system_kind_picks_the_component() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn bad_targets_are_reported() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -428,12 +428,12 @@ fn bad_targets_are_reported() {
 }
 
 #[test]
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn set_never_inserts_a_missing_system() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        #[cfg(feature = "acacia-particles3d")]
+        #[cfg(feature = "particles3d")]
         {
             assert_eq!(
                 set(entity, CPU_3D, authored()),
@@ -444,7 +444,7 @@ fn set_never_inserts_a_missing_system() {
                 assert!(world.get_component::<CpuParticleSystem3D>(id).is_none());
             });
         }
-        #[cfg(feature = "acacia-particles2d")]
+        #[cfg(feature = "particles2d")]
         {
             assert_eq!(
                 set(entity, CPU_2D, authored()),
@@ -464,7 +464,7 @@ fn set_never_inserts_a_missing_system() {
 /// a missing system is still reported, and nothing is inserted when the
 /// scope is flushed.
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
     use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 
@@ -489,7 +489,6 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
         assert_eq!(get(system, CPU_3D).map(|data| data.seed), Ok(99));
         assert_eq!(status(system, CPU_3D).pending_emit, 3);
         exit_deferred();
-        scope.with_mut(crate::domain_commands::flush_domain_commands);
         scope.with_mut(|world| {
             assert_eq!(
                 acacia_scripting_core::script_commands::flush_core_commands(world),

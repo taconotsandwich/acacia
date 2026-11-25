@@ -5,12 +5,12 @@ use acacia_app::{App, FrameExecution, Time};
 use acacia_core::{AssetId, AssetRef};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_scripting_core::FfiParticle;
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 use acacia_scripting_core::FfiParticleParameterValue;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_vfx::ParticleEffect;
 
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn value(kind: u8, x: f32) -> FfiParticleParameterValue {
     FfiParticleParameterValue {
         x,
@@ -22,7 +22,7 @@ fn value(kind: u8, x: f32) -> FfiParticleParameterValue {
     }
 }
 
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn set_parameter(
     entity: FfiEntity,
     kind: u8,
@@ -41,7 +41,7 @@ fn set_parameter(
     }
 }
 
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn reset_parameter(entity: FfiEntity, name: &str) -> FfiBool {
     let mut removed = FfiBool(u8::MAX);
     // SAFETY: `name` is `name.len()` readable bytes.
@@ -81,10 +81,10 @@ fn effect_app(max_particles: u32) -> (App, AssetId) {
     let mut app = App::new();
     app.add_plugin(acacia_vfx::VfxPlugin);
     app.world.insert_resource(Time::new());
-    #[cfg(feature = "acacia-particles3d")]
+    #[cfg(feature = "particles3d")]
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-    #[cfg(feature = "acacia-particles2d")]
+    #[cfg(feature = "particles2d")]
     app.world
         .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
     let mut effect = ParticleEffect::default();
@@ -108,14 +108,14 @@ fn sync_effect(app: &mut App, entity: FfiEntity, kind: u8, effect: AssetId) {
     let id = acacia_core::Entity::from(entity);
     let effect = AssetRef::new(effect);
     match kind {
-        #[cfg(feature = "acacia-particles3d")]
+        #[cfg(feature = "particles3d")]
         CPU_3D => {
             app.world
                 .get_component_mut::<CpuParticleSystem3D>(id)
                 .expect("system")
                 .effect = effect;
         }
-        #[cfg(feature = "acacia-particles2d")]
+        #[cfg(feature = "particles2d")]
         CPU_2D => {
             app.world
                 .get_component_mut::<CpuParticleSystem2D>(id)
@@ -143,7 +143,7 @@ fn read(entity: FfiEntity, kind: u8, capacity: usize) -> (Vec<FfiParticle>, i32)
 }
 
 /// Write `particles` to the 3D CPU system and return how many it kept.
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn write_particles(entity: FfiEntity, particles: &[FfiParticle]) -> i32 {
     // SAFETY: `particles` is `particles.len()` readable records.
     let (code, kept) = out_value(|out| unsafe {
@@ -160,7 +160,7 @@ fn write_particles(entity: FfiEntity, particles: &[FfiParticle]) -> i32 {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn parameter_overrides_cross_by_name() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -223,7 +223,7 @@ fn parameter_overrides_cross_by_name() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn parameter_arguments_are_checked() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -275,7 +275,7 @@ fn parameter_arguments_are_checked() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn cpu_particles_can_be_written_and_read_back() {
     let (mut app, effect) = effect_app(16);
     let entity = enter_world(&mut app.world, |_| create_system(CPU_3D)).expect("no world is bound");
@@ -315,7 +315,7 @@ fn cpu_particles_can_be_written_and_read_back() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn a_write_keeps_the_first_capped_particles() {
     let (mut app, effect) = effect_app(2);
     let entity = enter_world(&mut app.world, |_| create_system(CPU_3D)).expect("no world is bound");
@@ -343,7 +343,7 @@ fn a_write_keeps_the_first_capped_particles() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles2d")]
+#[cfg(feature = "particles2d")]
 fn particles_of_a_2d_system_lie_in_the_plane() {
     let (mut app, effect) = effect_app(16);
     let entity = enter_world(&mut app.world, |_| create_system(CPU_2D)).expect("no world is bound");
@@ -364,7 +364,7 @@ fn particles_of_a_2d_system_lie_in_the_plane() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn gpu_particles_cannot_be_read_or_written() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
@@ -398,7 +398,7 @@ fn gpu_particles_cannot_be_read_or_written() {
 }
 
 #[test]
-#[cfg(feature = "acacia-particles3d")]
+#[cfg(feature = "particles3d")]
 fn particle_buffer_errors_name_the_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {

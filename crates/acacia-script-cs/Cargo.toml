@@ -31,12 +31,14 @@ internal-physics = ["acacia-scripting-ffi/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics2d",
+    "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics3d",
     "dep:acacia-physics3d",
     "acacia-animation3d-ffi?/physics3d",
+    "acacia-vfx?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -74,14 +76,22 @@ acacia-navigation3d = [
     "acacia-navigation-core/ffi",
     "dep:acacia-navigation3d-ffi",
 ]
-internal-particles = ["acacia-scripting-ffi/internal-particles"]
+internal-particles = ["dep:acacia-vfx", "acacia-vfx/ffi"]
 acacia-particles2d = [
     "acacia-rendering2d",
-    "acacia-scripting-ffi/acacia-particles2d",
+    "internal-particles",
+    "dep:acacia-vfx",
+    "acacia-vfx/ffi",
+    "acacia-vfx/particles2d",
+    "dep:acacia-particles2d-ffi",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
-    "acacia-scripting-ffi/acacia-particles3d",
+    "internal-particles",
+    "dep:acacia-vfx",
+    "acacia-vfx/ffi",
+    "acacia-vfx/particles3d",
+    "dep:acacia-particles3d-ffi",
 ]
 acacia-video = [
     "acacia-ui",
@@ -224,6 +234,8 @@ acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features 
 acacia-navigation-core = { path = "../acacia-navigation-core", default-features = false, optional = true }
 acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
 acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }
+acacia-particles2d-ffi = { path = "../acacia-particles2d-ffi", default-features = false, optional = true }
+acacia-particles3d-ffi = { path = "../acacia-particles3d-ffi", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
@@ -251,6 +263,7 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 serde = { workspace = true }

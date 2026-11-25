@@ -156,6 +156,8 @@ members = [
     "crates/acacia-gizmos",
     "crates/acacia-line",
     "crates/acacia-vfx",
+    "crates/acacia-particles2d-ffi",
+    "crates/acacia-particles3d-ffi",
     "crates/acacia-animation3d",
     "crates/acacia-animation3d-ffi",
     "crates/acacia-cloth",

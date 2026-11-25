@@ -54,7 +54,7 @@ isolation-node-file-users-unified-check:
 
 # vfx no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=any")]
+[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=per-host")]
 isolation-vfx-featureless-build:
     cargo build -p acacia-vfx --no-default-features --locked
 

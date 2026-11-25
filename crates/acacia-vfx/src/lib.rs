@@ -10,7 +10,7 @@
 //! The crate root is the whole supported API, frozen as [`spec`] describes.
 //! [`unstable`] holds engine tooling hooks that may change in any release.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 // Without `particles2d` or `particles3d` there is no emitter component, so
 // the simulation and render paths compile with nothing to drive them; that
 // build serves effect authoring (schema, validation, loading) only.
@@ -64,6 +64,10 @@ mod sub_emitter;
 mod test_support;
 mod validate;
 mod value;
+
+#[cfg(all(feature = "ffi", not(test)))]
+#[allow(unsafe_code)]
+pub mod ffi;
 
 pub use budget::{
     CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,

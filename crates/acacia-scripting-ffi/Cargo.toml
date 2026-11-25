@@ -49,7 +49,6 @@ acacia-physics2d = [
     "dimension-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain?/physics-2d",
-    "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -57,7 +56,6 @@ acacia-physics3d = [
     "dep:acacia-physics3d",
     "internal-physics",
     "dimension-3d",
-    "acacia-vfx?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -73,17 +71,9 @@ acacia-timeline = [
     "acacia-audio",
     "acacia-tweening",
 ]
-internal-particles = ["dep:acacia-vfx", "acacia-rendering"]
-acacia-particles2d = [
-    "acacia-rendering2d",
-    "internal-particles",
-    "acacia-vfx/particles2d",
-]
-acacia-particles3d = [
-    "acacia-rendering3d",
-    "internal-particles",
-    "acacia-vfx/particles3d",
-]
+internal-particles = []
+acacia-particles2d = ["acacia-rendering2d"]
+acacia-particles3d = ["acacia-rendering3d"]
 acacia-behavior = ["acacia-core"]
 acacia-collections = ["acacia-core"]
 acacia-cloth = [
@@ -185,7 +175,6 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 dashmap.workspace = true

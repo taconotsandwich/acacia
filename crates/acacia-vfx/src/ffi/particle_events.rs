@@ -7,6 +7,9 @@
 
 use std::mem::MaybeUninit;
 
+use crate::{
+    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
+};
 use acacia_core::Resource;
 use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -15,9 +18,6 @@ use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
     report,
 };
-use acacia_vfx::{
-    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
-};
 
 /// One event kind's read position in the current frame.
 #[derive(Default, Clone, Copy)]
@@ -25,7 +25,6 @@ struct Cursor {
     frame: Option<u64>,
     next: usize,
 }
-
 #[derive(Default)]
 struct ParticleEventDrainState {
     death: Cursor,
@@ -42,7 +41,6 @@ fn dimension_code(dimension: ParticleDimension) -> u8 {
         _ => 2,
     }
 }
-
 fn death(event: &ParticleDeathEvent) -> FfiParticleDeathEvent {
     FfiParticleDeathEvent {
         emitter: FfiEntity::from(event.emitter),
@@ -135,7 +133,6 @@ pub unsafe extern "C" fn acacia_particle_death_events_read(
         }
     }
 }
-
 /// Copy this frame's unread particle collision events.
 ///
 /// Returns the number copied. A zero capacity counts the unread events without
@@ -185,7 +182,3 @@ pub unsafe extern "C" fn acacia_particle_finished_events_read(
         }
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/ffi/particle_events/mod.rs"]
-mod tests;

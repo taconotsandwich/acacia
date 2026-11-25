@@ -1,7 +1,17 @@
-use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::time::TimeResource;
+use acacia_scripting_core::{
+    FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
+};
+use acacia_vfx::ffi::{
+    acacia_particle_collision_events_read, acacia_particle_death_events_read,
+    acacia_particle_finished_events_read,
+};
+use acacia_vfx::{
+    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
+};
 use glam::Vec3;
 
 const ORIGIN: Vec3 = Vec3::ZERO;

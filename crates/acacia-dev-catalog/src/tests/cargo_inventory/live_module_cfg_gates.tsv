@@ -168,3 +168,4 @@ acacia-tween	integration	write_failures	+dimension-3d
 acacia-tween	performance	bridge	+ffi
 acacia-ui-paint	integration	shader_registry	+shader-authoring
 acacia-vfx	integration	downlevel_storage_buffers	+shader-authoring
+acacia-vfx	integration	ffi	+ffi

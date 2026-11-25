@@ -1,7 +1,7 @@
+use crate::ParameterValue;
 use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleParameterValue, StatusCode, report};
-use acacia_vfx::ParameterValue;
 use glam::{Vec2, Vec3, Vec4};
 
 use super::access::with_particle_system;
@@ -69,7 +69,6 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
             out.kind = KIND_COLOR;
             [out.x, out.y, out.z, out.w] = v.to_array();
         }
-        _ => {}
     }
     out
 }

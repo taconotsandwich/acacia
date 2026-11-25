@@ -1,0 +1,14 @@
+[package]
+name = "acacia-particles3d-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["particles3d"] }
+
+[lints]
+workspace = true

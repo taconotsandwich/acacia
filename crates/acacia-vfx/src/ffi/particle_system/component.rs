@@ -1,10 +1,10 @@
+use crate::{EmitterState, FinishedAction, SeedMode};
 use acacia_core::AssetRef;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report,
 };
-use acacia_vfx::{EmitterState, FinishedAction, SeedMode};
 
 use super::access::with_particle_system;
 
@@ -35,7 +35,7 @@ fn state_code(state: EmitterState) -> u8 {
 /// The authored fields an [`FfiParticleSystem`] carries, decoded and
 /// checked.
 struct Authored {
-    effect: AssetRef<acacia_vfx::ParticleEffect>,
+    effect: AssetRef<crate::ParticleEffect>,
     seed: u64,
     max_particles: u32,
     sorting_order: i32,

@@ -20,29 +20,29 @@ macro_rules! with_cpu_particle_system {
         let entity = acacia_core::Entity::from($entity);
         let kind: u8 = $kind;
         match kind {
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             $crate::ffi::particle_system::access::CPU_3D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem3D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::CpuParticleSystem3D, _>(
                     entity,
                     "entity has no CpuParticleSystem3D",
                     |$system| $body,
                 )
                 .unwrap_or_else(|status| status)
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             $crate::ffi::particle_system::access::CPU_2D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem2D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::CpuParticleSystem2D, _>(
                     entity,
                     "entity has no CpuParticleSystem2D",
                     |$system| $body,
                 )
                 .unwrap_or_else(|status| status)
             }
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             $crate::ffi::particle_system::access::GPU_3D => {
                 $crate::ffi::particle_system::access::particles_on_device()
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             $crate::ffi::particle_system::access::GPU_2D => {
                 $crate::ffi::particle_system::access::particles_on_device()
             }
@@ -58,36 +58,36 @@ macro_rules! with_particle_system {
         let entity = acacia_core::Entity::from($entity);
         let kind: u8 = $kind;
         match kind {
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             $crate::ffi::particle_system::access::CPU_3D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem3D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::CpuParticleSystem3D, _>(
                     entity,
                     "entity has no CpuParticleSystem3D",
                     |$system| $body,
                 )
                 .unwrap_or_else(|status| status)
             }
-            #[cfg(feature = "acacia-particles3d")]
+            #[cfg(feature = "particles3d")]
             $crate::ffi::particle_system::access::GPU_3D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::GpuParticleSystem3D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::GpuParticleSystem3D, _>(
                     entity,
                     "entity has no GpuParticleSystem3D",
                     |$system| $body,
                 )
                 .unwrap_or_else(|status| status)
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             $crate::ffi::particle_system::access::CPU_2D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem2D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::CpuParticleSystem2D, _>(
                     entity,
                     "entity has no CpuParticleSystem2D",
                     |$system| $body,
                 )
                 .unwrap_or_else(|status| status)
             }
-            #[cfg(feature = "acacia-particles2d")]
+            #[cfg(feature = "particles2d")]
             $crate::ffi::particle_system::access::GPU_2D => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::GpuParticleSystem2D, _>(
+                acacia_scripting_core::ffi::access::$access::<crate::GpuParticleSystem2D, _>(
                     entity,
                     "entity has no GpuParticleSystem2D",
                     |$system| $body,

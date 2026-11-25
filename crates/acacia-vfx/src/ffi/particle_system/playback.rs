@@ -1,7 +1,7 @@
+use crate::{EmitParams, StopBehavior};
 use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleEmitParams, StatusCode, report};
-use acacia_vfx::{EmitParams, StopBehavior};
 
 use super::access::{FfiVector, with_particle_system};
 
@@ -123,19 +123,19 @@ pub extern "C" fn acacia_particle_system_emit(
 /// The overrides `params` selects, for a system whose vectors are `V`.
 fn emit_params<V: FfiVector>(params: &FfiParticleEmitParams) -> EmitParams<V> {
     let set = |bit: u32| params.flags & bit != 0;
-    let mut out = EmitParams::default();
-    out.position = set(EMIT_POSITION).then(|| V::from_ffi(params.position));
-    out.velocity = set(EMIT_VELOCITY).then(|| V::from_ffi(params.velocity));
-    out.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);
-    out.size = set(EMIT_SIZE).then_some(params.size);
-    out.rotation = set(EMIT_ROTATION).then_some(params.rotation);
-    out.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then_some(params.angular_velocity);
-    out.color = set(EMIT_COLOR).then(|| {
-        let color = params.color;
-        glam::Vec4::new(color.r, color.g, color.b, color.a)
-    });
-    out.apply_shape_to_position = set(EMIT_APPLY_SHAPE);
-    out
+    EmitParams {
+        position: set(EMIT_POSITION).then(|| V::from_ffi(params.position)),
+        velocity: set(EMIT_VELOCITY).then(|| V::from_ffi(params.velocity)),
+        lifetime: set(EMIT_LIFETIME).then_some(params.lifetime),
+        size: set(EMIT_SIZE).then_some(params.size),
+        rotation: set(EMIT_ROTATION).then_some(params.rotation),
+        angular_velocity: set(EMIT_ANGULAR_VELOCITY).then_some(params.angular_velocity),
+        color: set(EMIT_COLOR).then(|| {
+            let color = params.color;
+            glam::Vec4::new(color.r, color.g, color.b, color.a)
+        }),
+        apply_shape_to_position: set(EMIT_APPLY_SHAPE),
+    }
 }
 
 /// Emit `count` particles on the next step with the overrides `params`

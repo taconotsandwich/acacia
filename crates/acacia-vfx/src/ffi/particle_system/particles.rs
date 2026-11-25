@@ -1,6 +1,6 @@
+use crate::Particle;
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode, report};
-use acacia_vfx::Particle;
 
 use super::access::{FfiVector, with_cpu_particle_system};
 

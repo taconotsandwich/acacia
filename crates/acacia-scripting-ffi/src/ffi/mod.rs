@@ -8,10 +8,6 @@ pub mod entity_ext;
 pub mod layer;
 pub mod node;
 pub mod node_asset;
-#[cfg(feature = "internal-particles")]
-pub mod particle_events;
-#[cfg(feature = "internal-particles")]
-pub mod particle_system;
 pub mod profiler;
 pub mod script;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

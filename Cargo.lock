@@ -2678,6 +2678,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-particles2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-vfx",
+]
+
+[[package]]
+name = "acacia-particles3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-vfx",
+]
+
+[[package]]
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
@@ -3264,6 +3284,8 @@ dependencies = [
  "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d-ffi",
+ "acacia-particles3d-ffi",
  "acacia-persistence-ffi",
  "acacia-physics3d",
  "acacia-render2d",
@@ -3278,6 +3300,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
+ "acacia-vfx",
  "acacia-video-ffi",
  "acacia-window",
  "acacia-window-ffi",
@@ -3424,7 +3447,6 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
- "acacia-vfx",
  "acacia-water",
  "acacia-zone",
  "criterion",
@@ -3847,22 +3869,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-ui-ffi"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-loader",
- "acacia-render",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
- "acacia-ui",
- "acacia-window",
- "uuid",
-]
-
-[[package]]
 name = "acacia-ui-api"
 version = "0.1.0"
 dependencies = [
@@ -3915,6 +3921,22 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "acacia-ui-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-ui",
+ "acacia-window",
+ "uuid",
 ]
 
 [[package]]
@@ -4000,6 +4022,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -4013,6 +4036,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-wgsl-minify",
