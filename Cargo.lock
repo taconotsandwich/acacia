@@ -899,6 +899,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-cloth-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-cloth",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-collections"
 version = "0.1.0"
 dependencies = [
@@ -3286,6 +3296,8 @@ dependencies = [
  "acacia-behavior-ffi",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-cloth",
+ "acacia-cloth-ffi",
  "acacia-collections-ffi",
  "acacia-compute-ffi",
  "acacia-core",
@@ -3444,7 +3456,6 @@ dependencies = [
  "acacia-app",
  "acacia-benchmark-support",
  "acacia-binary",
- "acacia-cloth",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",

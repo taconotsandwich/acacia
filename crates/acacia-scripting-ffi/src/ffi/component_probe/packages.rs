@@ -1,19 +1,4 @@
 pub(super) fn register() {
-    #[cfg(feature = "acacia-cloth")]
-    {
-        struct Kind11;
-        super::register_component_probe::<Kind11>(|world, entity, kind| match kind {
-            11 => gated_component_exists!(
-                11,
-                feature = "acacia-cloth",
-                acacia_cloth::ClothData,
-                world
-                    .get_component::<acacia_cloth::ClothData>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
     #[cfg(feature = "acacia-environment3d")]
     {
         struct Kind73;

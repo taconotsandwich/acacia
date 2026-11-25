@@ -127,7 +127,9 @@ acacia-collections = [
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
-    "acacia-scripting-ffi/acacia-cloth",
+    "dep:acacia-cloth-ffi",
+    "dep:acacia-cloth",
+    "acacia-cloth/runtime-render",
 ]
 acacia-window = [
     "acacia-rendering",
@@ -286,6 +288,8 @@ acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = fa
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false, optional = true }
 acacia-tilemap3d-ffi = { path = "../acacia-tilemap3d-ffi", default-features = false, optional = true }
+acacia-cloth = { path = "../acacia-cloth", optional = true }
+acacia-cloth-ffi = { path = "../acacia-cloth-ffi", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
