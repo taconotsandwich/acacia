@@ -83,6 +83,7 @@ fn domain_table_registers_every_no_mangle_export() {
         "acacia-audio-mixer",
         "acacia-audio-device",
         "acacia-audio-event",
+        "acacia-audio-ffi",
     ] {
         let source_root = crates.join(package).join("src");
         let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)

@@ -12,6 +12,8 @@ test-support = [
     "acacia-audio-clock/test-support",
 ]
 wav = ["dep:hound"]
+# The id registry the managed bridge reads subscriptions through.
+ffi = ["dep:acacia-ecs"]
 
 [dependencies]
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
@@ -20,6 +22,7 @@ acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"], optional = true }
 crossbeam-channel.workspace = true
 hound = { workspace = true, optional = true }
 rtrb.workspace = true

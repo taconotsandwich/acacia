@@ -1,8 +1,4 @@
 use super::*;
-#[cfg(feature = "ffi")]
-use crate::ffi::event::acacia_audio_event_get_inherit_parameters;
-#[cfg(feature = "ffi")]
-use crate::ffi::event::acacia_audio_event_set_inherit_parameters;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -317,44 +313,4 @@ fn nested_parameter_inheritance_crosses_three_levels_without_double_smoothing() 
     h.events.set_inherit_parameters(middle, false).unwrap();
     h.tick();
     assert!((h.events.parameter(child, "gain").unwrap() - 0.001).abs() < 1e-6);
-}
-
-#[cfg(feature = "ffi")]
-#[test]
-fn nested_parameter_inheritance_ffi_validates_flags_and_applies_live_changes() {
-    use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::ffi::world_ptr::enter_world;
-    let mut h = Harness::new(32);
-    h.clip("tone", 48_000);
-    asset(&mut h, "leaf", leaf(vec![continuous("gain", 0.2)]));
-    let root = begin(&mut h, parent(vec![continuous("gain", 0.75)]));
-    h.tick();
-    let child = h.events.child(root).unwrap().unwrap();
-    let mut world = acacia_ecs::World::new();
-    world.insert_resource(std::mem::replace(
-        &mut h.events,
-        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
-    ));
-    enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 1);
-        assert_eq!(
-            acacia_audio_event_set_inherit_parameters(root.0, 2),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 1);
-        assert_eq!(acacia_audio_event_get_inherit_parameters(child.0), u8::MAX);
-        assert_eq!(
-            acacia_audio_event_set_inherit_parameters(child.0, 1),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_event_set_inherit_parameters(root.0, 0),
-            StatusCode::Ok
-        );
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 0);
-    })
-    .expect("no world is bound");
-    h.events = world.remove_resource::<AudioEvents>().unwrap();
-    h.tick();
-    assert_eq!(h.events.parameter(child, "gain"), Some(0.2));
 }

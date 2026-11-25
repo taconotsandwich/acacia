@@ -18,8 +18,6 @@ pub type AudioMixer = acacia_audio_mixer_control::control::AudioMixer<control_ho
 pub mod event;
 
 pub mod command_capture;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 
 pub use command_capture::RecordedMixerState;
 pub use command_capture::RecordedMixerVoice;

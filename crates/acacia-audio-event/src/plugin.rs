@@ -68,7 +68,7 @@ use spatial_systems::{
 
 mod mix;
 mod mixer_settings;
-pub(crate) mod output;
+pub mod output;
 mod output_mode;
 mod reflect;
 mod spatial;
@@ -387,10 +387,10 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         #[cfg(feature = "ffi")]
         if app
             .world
-            .get_resource::<acacia_audio_device::pcm::ManagedSubscriptions>()
+            .get_resource::<acacia_audio_pcm::managed::ManagedSubscriptions>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::pcm::ManagedSubscriptions::default());
+            app.add_resource(acacia_audio_pcm::managed::ManagedSubscriptions::default());
         }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);

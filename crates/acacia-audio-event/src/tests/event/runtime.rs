@@ -41,9 +41,6 @@ mod ducking;
 mod effects;
 #[path = "runtime/every_instrument.rs"]
 mod every_instrument;
-#[cfg(feature = "ffi")]
-#[path = "runtime/ffi_notices.rs"]
-mod ffi_notices;
 #[path = "runtime/language.rs"]
 mod language;
 #[path = "runtime/layer_seek.rs"]

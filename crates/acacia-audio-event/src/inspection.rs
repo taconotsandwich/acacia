@@ -268,7 +268,7 @@ impl AudioInspection {
 
 struct LimitedWriter(Vec<u8>);
 
-pub(crate) fn encode_json(value: &impl Serialize) -> Result<Vec<u8>, AudioError> {
+pub fn encode_json(value: &impl Serialize) -> Result<Vec<u8>, AudioError> {
     let mut writer = LimitedWriter(Vec::new());
     serde_json::to_writer(&mut writer, value).map_err(|_| invalid())?;
     Ok(writer.0)

@@ -226,10 +226,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
 
 /// Apply the request `AudioState::switch_output_device` queued, before the
 /// frame's update.
-pub(crate) fn audio_output_switch(
-    state: Option<ResMut<'_, AudioState>>,
-    mut commands: Commands<'_>,
-) {
+pub fn audio_output_switch(state: Option<ResMut<'_, AudioState>>, mut commands: Commands<'_>) {
     if let Some(mut state) = state {
         #[cfg(target_arch = "wasm32")]
         commands.add(PollWebSelection);

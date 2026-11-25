@@ -29,13 +29,20 @@ pub struct AudioClipAnalysisOptions {
     pub onset: Option<crate::OnsetOptions>,
 }
 
-impl Default for AudioClipAnalysisOptions {
-    fn default() -> Self {
+impl AudioClipAnalysisOptions {
+    /// A range with loudness and envelope settings and no spectral or onset
+    /// analysis, whichever features are on.
+    pub fn new(
+        start_frame: u64,
+        end_frame: Option<u64>,
+        loudness: bool,
+        envelope: Option<EnvelopeOptions>,
+    ) -> Self {
         Self {
-            start_frame: 0,
-            end_frame: None,
-            loudness: true,
-            envelope: None,
+            start_frame,
+            end_frame,
+            loudness,
+            envelope,
             #[cfg(feature = "analysis")]
             spectrum: None,
             #[cfg(feature = "analysis")]
@@ -43,6 +50,12 @@ impl Default for AudioClipAnalysisOptions {
             #[cfg(feature = "analysis")]
             onset: None,
         }
+    }
+}
+
+impl Default for AudioClipAnalysisOptions {
+    fn default() -> Self {
+        Self::new(0, None, true, None)
     }
 }
 

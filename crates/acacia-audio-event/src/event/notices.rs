@@ -2,11 +2,11 @@
 impl crate::AudioEvents {
     /// Device payloads in the last nonempty-capacity ABI poll remain readable
     /// until the next poll. Retaining the snapshots isolates reads from hotplug.
-    pub(crate) fn begin_device_change_poll(&mut self) {
+    pub fn begin_device_change_poll(&mut self) {
         self.notices.polled_device_changes.clear();
     }
 
-    pub(crate) fn retain_polled_device_change(
+    pub fn retain_polled_device_change(
         &mut self,
         change: acacia_audio_io::AudioDeviceListChange,
     ) -> u32 {
@@ -19,7 +19,7 @@ impl crate::AudioEvents {
         index
     }
 
-    pub(crate) fn polled_device_change(
+    pub fn polled_device_change(
         &self,
         index: u32,
     ) -> Option<&acacia_audio_io::AudioDeviceListChange> {

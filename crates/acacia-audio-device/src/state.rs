@@ -315,6 +315,12 @@ impl AudioState {
         Arc::clone(&self.clock)
     }
 
+    /// Concurrency groups and the decisions published outside the event queue.
+    #[cfg(feature = "ffi")]
+    pub fn concurrency(&self) -> &crate::event::concurrency::SharedConcurrency {
+        &self.concurrency
+    }
+
     /// The memory, render resources, processors, banks, clock and command
     /// sink a mixer control is built from.
     pub fn mixer_parts(

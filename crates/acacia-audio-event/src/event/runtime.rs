@@ -111,6 +111,11 @@ impl AudioEvents {
         Ok(id)
     }
 
+    /// Definitions of released events kept until their pending markers are read.
+    pub fn retired_definition_count(&self) -> usize {
+        self.retired_definitions.len()
+    }
+
     pub fn instance(&self, id: AudioEventId) -> Option<&EventInstance> {
         self.instances.get(&id)
     }
@@ -382,7 +387,7 @@ impl AudioEvents {
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
         self.poll_managed_entry().map(|stored| stored.notice)
     }
-    pub(crate) fn poll_managed_entry(
+    pub fn poll_managed_entry(
         &mut self,
     ) -> Option<acacia_audio_device::event::notices::StoredNotice> {
         self.notices

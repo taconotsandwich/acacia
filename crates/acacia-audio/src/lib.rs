@@ -541,24 +541,14 @@ pub use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 pub use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 pub use acacia_audio_clock as clock;
+pub use acacia_audio_codec::stream;
 pub use acacia_audio_core::clip;
 pub use acacia_audio_device::command_capture;
-pub use acacia_audio_effects::dsp;
-pub use acacia_audio_event::event;
-pub use acacia_audio_mixer::config;
-pub use acacia_audio_pcm::AudioPcmFormat;
-pub use acacia_audio_pcm::AudioPcmOptions;
-pub use acacia_audio_pcm::AudioPcmStatus;
-pub use acacia_audio_pcm::AudioPcmSubscription;
-pub use acacia_audio_spatial::spatial::doppler::doppler_pitch;
-pub use acacia_audio_spatial::spatial::panning::compute_pan_angle;
-pub use acacia_audio_spatial::spatial::panning::constant_power_pan;
-#[cfg(feature = "ffi")]
-pub mod ffi;
-pub use acacia_audio_codec::stream;
 pub use acacia_audio_device::mixer;
 pub use acacia_audio_device::processor;
 pub use acacia_audio_device::state;
+pub use acacia_audio_effects::dsp;
+pub use acacia_audio_event::event;
 pub use acacia_audio_event::inspection;
 pub use acacia_audio_event::live_update;
 pub use acacia_audio_event::plugin;
@@ -567,22 +557,32 @@ pub use acacia_audio_event::stop_active_audio_voices;
 pub use acacia_audio_event::switch_audio_output_device;
 pub use acacia_audio_event::switch_audio_output_mode;
 pub use acacia_audio_event_model::schema;
+#[cfg(feature = "ffi")]
+pub use acacia_audio_ffi as ffi;
 pub use acacia_audio_io::input;
 pub use acacia_audio_io::output;
 pub use acacia_audio_io::probe_default_audio_output_device;
 #[cfg(all(not(test), target_os = "android"))]
 pub use acacia_audio_io::set_android_activity;
 pub use acacia_audio_midi_io as midi;
+pub use acacia_audio_mixer::config;
 #[cfg(feature = "dimension-2d")]
 pub use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
 #[cfg(feature = "dimension-3d")]
 pub use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
+pub use acacia_audio_pcm::AudioPcmFormat;
+pub use acacia_audio_pcm::AudioPcmOptions;
+pub use acacia_audio_pcm::AudioPcmStatus;
+pub use acacia_audio_pcm::AudioPcmSubscription;
 pub use acacia_audio_source_graph as source_graph;
 pub use acacia_audio_spatial::spatial;
+pub use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 #[cfg(feature = "dimension-2d")]
 pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
 #[cfg(feature = "dimension-3d")]
 pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
+pub use acacia_audio_spatial::spatial::panning::compute_pan_angle;
+pub use acacia_audio_spatial::spatial::panning::constant_power_pan;
 pub use acacia_audio_voice::voice::stream::streaming_voice;
 pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 

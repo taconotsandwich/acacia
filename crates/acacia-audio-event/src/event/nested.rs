@@ -174,7 +174,7 @@ impl AudioEvents {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn marker(
+    pub fn marker(
         &self,
         id: AudioEventId,
         index: u32,

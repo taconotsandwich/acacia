@@ -50,6 +50,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-event",
  "acacia-audio-event-model",
+ "acacia-audio-ffi",
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-midi-io",
@@ -59,8 +60,6 @@ dependencies = [
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
- "acacia-ffi-abi",
- "acacia-scripting-core",
 ]
 
 [[package]]
@@ -183,24 +182,17 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-mixer-control",
  "acacia-audio-pcm",
- "acacia-audio-plugin-api",
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
- "acacia-scripting-core",
  "cpal",
  "crossbeam-channel",
  "glam",
- "serde",
  "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -251,9 +243,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
- "acacia-scripting-core",
  "cpal",
  "crossbeam-channel",
  "glam",
@@ -287,6 +277,45 @@ dependencies = [
  "acacia-core",
  "acacia-loader",
  "serde",
+]
+
+[[package]]
+name = "acacia-audio-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-device",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-event",
+ "acacia-audio-event-model",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-audio-midi-io",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-pcm",
+ "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "glam",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -420,6 +449,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-effects",
  "acacia-audio-spatial",
+ "acacia-ecs",
  "crossbeam-channel",
  "hound",
  "rtrb",

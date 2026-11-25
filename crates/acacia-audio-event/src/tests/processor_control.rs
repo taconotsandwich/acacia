@@ -1,9 +1,6 @@
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
-#[cfg(feature = "ffi")]
-#[path = "processor/ffi.rs"]
-mod ffi;
 #[path = "processor/registry.rs"]
 mod registry;
 #[path = "processor/registry_memory.rs"]

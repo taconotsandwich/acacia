@@ -10,9 +10,6 @@
     feature(stdarch_wasm_atomic_wait)
 )]
 
-#[cfg(all(test, feature = "ffi"))]
-extern crate self as acacia_audio_event;
-
 #[cfg(test)]
 mod analysis;
 
@@ -29,8 +26,6 @@ pub mod event;
 #[cfg(test)]
 mod schema;
 
-#[cfg(feature = "ffi")]
-pub mod ffi;
 #[cfg(test)]
 mod input;
 pub mod inspection;

@@ -8,9 +8,9 @@ publish = false
 default = []
 test-support = ["acacia-audio-analysis/test-support", "acacia-audio-event/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support"]
 vorbis = ["acacia-audio-codec/vorbis", "acacia-audio-event/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-event/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav"]
-convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-event-model/convolution"]
-analysis = ["acacia-audio-analysis/analysis", "acacia-audio-event/analysis"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-event/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-ffi?/wav"]
+convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-event-model/convolution", "acacia-audio-ffi?/convolution"]
+analysis = ["acacia-audio-analysis/analysis", "acacia-audio-event/analysis", "acacia-audio-ffi?/analysis"]
 flac = ["acacia-audio-codec/flac", "acacia-audio-event/flac"]
 mp3 = ["acacia-audio-codec/mp3", "acacia-audio-event/mp3"]
 opus = ["acacia-audio-codec/opus", "acacia-audio-event/opus"]
@@ -24,9 +24,18 @@ physics-2d = ["acacia-audio-event/physics-2d"]
 physics-3d = ["acacia-audio-event/physics-3d"]
 authoring = ["acacia-audio-event/authoring"]
 graph-authoring = ["acacia-audio-event/graph-authoring", "acacia-audio-source-graph/graph-authoring"]
-dimension-2d = ["acacia-audio-event/dimension-2d"]
-dimension-3d = ["acacia-audio-event/dimension-3d"]
-ffi = ["acacia-audio-event/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-audio-device/ffi"]
+dimension-2d = ["acacia-audio-event/dimension-2d", "acacia-audio-ffi?/dimension-2d"]
+dimension-3d = ["acacia-audio-event/dimension-3d", "acacia-audio-ffi?/dimension-3d"]
+# The audio domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on with the acacia-audio package so the
+# exports reach the program image the managed side resolves `acacia_ffi`
+# against. It needs nothing from this crate beyond the default build: the entry
+# points read and write `AudioState`, `AudioMixerState`, `AudioConfig`,
+# `DspClock` and the source and listener components, all of which are
+# unconditional here. The listener and source halves are layered on
+# `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
+# so a 3D-only game carries the 3D ABI and none of the 2D one.
+ffi = ["dep:acacia-audio-ffi", "acacia-audio-event/ffi", "acacia-audio-core/ffi", "acacia-audio-device/ffi"]
 web-worklet = ["acacia-audio-event/web-worklet"]
 server = ["acacia-audio-event/server"]
 
@@ -51,7 +60,7 @@ acacia-audio-midi-io = { path = "../acacia-audio-midi-io" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-event = { path = "../acacia-audio-event" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true, features = ["std", "managed"] }
+acacia-audio-ffi = { path = "../acacia-audio-ffi", optional = true }
 
 [dev-dependencies]
 acacia-file-lock = { path = "../acacia-file-lock" }
@@ -60,6 +69,7 @@ acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 glam.workspace              = true
 serde.workspace             = true
 serde_json.workspace        = true
@@ -136,9 +146,6 @@ cpal = { workspace = true }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dev-dependencies]
 midir = { workspace = true }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [[example]]
 name = "browser-audio"

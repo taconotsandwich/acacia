@@ -53,18 +53,15 @@ impl AudioState {
             Ok(message)
         })
     }
-    test_access! {
-
-        #[cfg(feature = "ffi")]
-        pub(crate) fn send_midi_bytes(
-            &self,
-            voice_id: VoiceId,
-            bytes: &[u8],
-            at: ScheduledTime,
-        ) -> Result<(), AudioError> {
-            acacia_audio_midi::message::validate(bytes)?;
-            self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
-        }
+    #[cfg(feature = "ffi")]
+    pub fn send_midi_bytes(
+        &self,
+        voice_id: VoiceId,
+        bytes: &[u8],
+        at: ScheduledTime,
+    ) -> Result<(), AudioError> {
+        acacia_audio_midi::message::validate(bytes)?;
+        self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
     }
 
     fn send_midi_with(

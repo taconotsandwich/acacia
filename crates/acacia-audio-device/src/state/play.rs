@@ -290,7 +290,7 @@ impl AudioState {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn has_voice(&self, voice_id: VoiceId) -> bool {
+    pub fn has_voice(&self, voice_id: VoiceId) -> bool {
         self.voice_state(voice_id) != VoiceState::Inactive
     }
 

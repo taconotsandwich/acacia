@@ -345,7 +345,7 @@ isolation-audio-3d-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=per-host")]
 isolation-audio-ffi-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-clock -p acacia-audio-capture-api -p acacia-audio-analysis -p acacia-audio-pcm -p acacia-audio-voice -p acacia-audio-source-graph -p acacia-audio-midi -p acacia-audio-mixer -p acacia-audio-capture -p acacia-audio-io -p acacia-audio-event-model -p acacia-audio-bank -p acacia-audio-midi-io -p acacia-audio-mixer-control -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-clock -p acacia-audio-capture-api -p acacia-audio-analysis -p acacia-audio-pcm -p acacia-audio-voice -p acacia-audio-source-graph -p acacia-audio-midi -p acacia-audio-mixer -p acacia-audio-capture -p acacia-audio-io -p acacia-audio-event-model -p acacia-audio-bank -p acacia-audio-midi-io -p acacia-audio-mixer-control -p acacia-audio-ffi -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi --locked -- -D warnings
 
 # audio wasm32 lint with the webaudio host's features
 [private, group("feature-isolation")]

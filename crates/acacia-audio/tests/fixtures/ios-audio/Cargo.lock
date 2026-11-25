@@ -51,7 +51,6 @@ dependencies = [
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
- "acacia-ffi-abi",
 ]
 
 [[package]]
@@ -171,23 +170,17 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-mixer-control",
  "acacia-audio-pcm",
- "acacia-audio-plugin-api",
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
  "cpal",
  "crossbeam-channel",
  "glam",
- "serde",
  "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -238,7 +231,6 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
  "cpal",
  "crossbeam-channel",

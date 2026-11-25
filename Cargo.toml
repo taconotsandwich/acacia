@@ -77,6 +77,7 @@ members = [
     "crates/acacia-audio-bank",
     "crates/acacia-audio-midi-io",
     "crates/acacia-audio-mixer-control",
+    "crates/acacia-audio-ffi",
     "crates/acacia-audio-device",
     "crates/acacia-audio-event",
     "crates/acacia-audio-plugin-api",
