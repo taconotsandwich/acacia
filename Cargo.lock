@@ -888,6 +888,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-collections-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-collections",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-console"
 version = "0.1.0"
 dependencies = [
@@ -3186,6 +3196,7 @@ dependencies = [
  "acacia-behavior",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-collections-ffi",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
@@ -3331,7 +3342,6 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-cloth",
- "acacia-collections",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",

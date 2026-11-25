@@ -104,7 +104,6 @@ acacia-script-cs	script_lifecycle	teleport	+dimension-3d
 acacia-script-cs	script_lifecycle	terrain	+acacia-terrain3d
 acacia-script-cs	script_lifecycle	ui_presentation	all(+acacia-ui,+test-support)
 acacia-script-rs	integration	persistence_interop	+persistence
-acacia-scripting-ffi	integration	collections_ffi_smoke	+acacia-collections
 acacia-shader	integration	graph_authoring	+graph-authoring
 acacia-shader	integration	shader_phase_gate	all(+authoring,+compute)
 acacia-shader-aot	integration	render_pass_scenes	+gpu-timings

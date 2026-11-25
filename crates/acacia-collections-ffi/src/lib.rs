@@ -21,10 +21,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
 /// The containers of one kind handed to C# by generational id.
-pub(super) struct Containers<T>(Mutex<HandleTable<T>>);
+pub(crate) struct Containers<T>(Mutex<HandleTable<T>>);
 
 impl<T> Containers<T> {
-    pub(super) const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self(Mutex::new(HandleTable::new()))
     }
 
@@ -34,7 +34,7 @@ impl<T> Containers<T> {
 
     /// Stores `container` and returns its id, or `0` with the reason as the
     /// last error.
-    pub(super) fn insert(&self, container: T) -> u64 {
+    pub(crate) fn insert(&self, container: T) -> u64 {
         self.lock().insert(container).unwrap_or_else(|| {
             set_last_error("every container handle is in use");
             0
@@ -42,14 +42,14 @@ impl<T> Containers<T> {
     }
 
     /// Drops the container behind `id`. An id that is not live is a no-op.
-    pub(super) fn remove(&self, id: u64) {
+    pub(crate) fn remove(&self, id: u64) {
         let removed = self.lock().remove(id);
         drop(removed);
     }
 
     /// Runs `f` on the container behind `id`, or returns `None` when `id` is
     /// not live.
-    pub(super) fn with<R>(&self, id: u64, f: impl FnOnce(&mut T) -> R) -> Option<R> {
+    pub(crate) fn with<R>(&self, id: u64, f: impl FnOnce(&mut T) -> R) -> Option<R> {
         self.lock().get_mut(id).map(f)
     }
 }
@@ -58,19 +58,19 @@ impl<T> Containers<T> {
 // Small conversion helpers
 // ---------------------------------------------------------------------------
 
-pub(super) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
+pub(crate) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
     Aabb3D::from_min_max(a.min, a.max)
 }
 
-pub(super) fn vec3_is_finite(v: Vec3) -> bool {
+pub(crate) fn vec3_is_finite(v: Vec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
-pub(super) fn vec3_is_nonzero(v: Vec3) -> bool {
+pub(crate) fn vec3_is_nonzero(v: Vec3) -> bool {
     v.x != 0.0 || v.y != 0.0 || v.z != 0.0
 }
 
-pub(super) fn validate_aabb(a: FfiAabb3D) -> bool {
+pub(crate) fn validate_aabb(a: FfiAabb3D) -> bool {
     if !vec3_is_finite(a.min) || !vec3_is_finite(a.max) {
         set_last_error("AABB bounds must contain only finite values");
         return false;
@@ -82,7 +82,7 @@ pub(super) fn validate_aabb(a: FfiAabb3D) -> bool {
     true
 }
 
-pub(super) fn validate_non_negative_radius(radius: f32) -> bool {
+pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
     if !radius.is_finite() || radius < 0.0 {
         set_last_error("radius must be finite and non-negative");
         return false;
@@ -92,7 +92,7 @@ pub(super) fn validate_non_negative_radius(radius: f32) -> bool {
 
 /// Writes `items` into the front of `out` until either runs out and returns
 /// how many it wrote.
-pub(super) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
+pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
     let mut written = 0;
     for (slot, item) in out.iter_mut().zip(items) {
         slot.write(item);
@@ -126,6 +126,42 @@ pub use bvh_tree::{
     acacia_collections_bvh_tree_remove, acacia_collections_bvh_tree_update,
 };
 
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "acacia-collections-ffi",
+    exports: [
+        acacia_collections_spatial_map_new,
+        acacia_collections_spatial_map_dispose,
+        acacia_collections_spatial_map_insert,
+        acacia_collections_spatial_map_remove,
+        acacia_collections_spatial_map_update,
+        acacia_collections_spatial_map_clear,
+        acacia_collections_spatial_map_rebuild,
+        acacia_collections_spatial_map_len,
+        acacia_collections_spatial_map_query_aabb,
+        acacia_collections_spatial_map_query_sphere,
+        acacia_collections_kd_tree_build,
+        acacia_collections_kd_tree_dispose,
+        acacia_collections_kd_tree_len,
+        acacia_collections_kd_tree_nearest,
+        acacia_collections_kd_tree_k_nearest,
+        acacia_collections_kd_tree_within_radius,
+        acacia_collections_bvh_tree_build,
+        acacia_collections_bvh_tree_dispose,
+        acacia_collections_bvh_tree_len,
+        acacia_collections_bvh_tree_insert,
+        acacia_collections_bvh_tree_remove,
+        acacia_collections_bvh_tree_update,
+        acacia_collections_bvh_tree_clear,
+        acacia_collections_bvh_tree_rebuild,
+        acacia_collections_bvh_tree_query_aabb,
+        acacia_collections_bvh_tree_raycast,
+    ],
+}
+
+pub fn register() {
+    retain_domain_ffi_exports();
+}
+
 #[cfg(test)]
-#[path = "../tests/ffi/collections/mod.rs"]
+#[path = "tests/mod.rs"]
 mod tests;

@@ -2,8 +2,6 @@ pub mod application;
 pub mod asset;
 #[cfg(feature = "acacia-behavior")]
 pub mod behavior;
-#[cfg(feature = "acacia-collections")]
-pub mod collections;
 pub mod collision_events;
 pub mod component_probe;
 #[cfg(feature = "acacia-compute")]

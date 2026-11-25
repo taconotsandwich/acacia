@@ -4,11 +4,7 @@
 //! method or two, and disposes — verifying that the extern wrappers move data
 //! correctly across the boundary and that ownership / disposal is sound.
 
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::{
-    FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
-};
-use acacia_scripting_ffi::ffi::collections::{
+use acacia_collections_ffi::{
     acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_dispose,
     acacia_collections_bvh_tree_insert, acacia_collections_bvh_tree_len,
     acacia_collections_bvh_tree_query_aabb, acacia_collections_bvh_tree_raycast,
@@ -18,6 +14,10 @@ use acacia_scripting_ffi::ffi::collections::{
     acacia_collections_spatial_map_insert, acacia_collections_spatial_map_len,
     acacia_collections_spatial_map_new, acacia_collections_spatial_map_query_aabb,
     acacia_collections_spatial_map_query_sphere, acacia_collections_spatial_map_remove,
+};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{
+    FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
 };
 use glam::Vec3;
 
@@ -57,6 +57,7 @@ fn blank_nearest() -> FfiNearestResult {
 
 #[test]
 fn spatial_map_insert_query_remove_round_trip() {
+    acacia_collections_ffi::register();
     // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
     // the end; every buffer is a live local of the stated length.
     unsafe {
@@ -125,6 +126,7 @@ fn spatial_map_insert_query_remove_round_trip() {
 
 #[test]
 fn spatial_map_query_truncates_to_buffer_capacity() {
+    acacia_collections_ffi::register();
     // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
     // the end; `buf` is a live local of the stated length.
     unsafe {
@@ -157,6 +159,7 @@ fn spatial_map_query_truncates_to_buffer_capacity() {
 
 #[test]
 fn kd_tree_build_nearest_k_nearest_round_trip() {
+    acacia_collections_ffi::register();
     let points = [
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -213,6 +216,7 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
 
 #[test]
 fn kd_tree_nearest_on_empty_returns_false() {
+    acacia_collections_ffi::register();
     // SAFETY: `tree` is a live handle from `kd_tree_build`, disposed once.
     unsafe {
         let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), 0);
@@ -228,6 +232,7 @@ fn kd_tree_nearest_on_empty_returns_false() {
 
 #[test]
 fn bvh_tree_build_insert_query_raycast_round_trip() {
+    acacia_collections_ffi::register();
     // Build with two boxes; insert a third via FFI.
     let aabbs = [
         ffi_aabb(Vec3::new(-1.0, -1.0, 0.0), Vec3::new(1.0, 1.0, 1.0)),
@@ -297,6 +302,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
 
 #[test]
 fn a_second_dispose_is_a_no_op() {
+    acacia_collections_ffi::register();
     let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
     acacia_collections_spatial_map_dispose(map);
     acacia_collections_spatial_map_dispose(map);

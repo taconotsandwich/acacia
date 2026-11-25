@@ -46,6 +46,7 @@ fn empty_bvh_tree() -> u64 {
 
 #[test]
 fn spatial_map_zero_handle_ops_are_no_ops() {
+    crate::register();
     acacia_collections_spatial_map_dispose(0);
     acacia_collections_spatial_map_clear(0);
     acacia_collections_spatial_map_rebuild(0);
@@ -61,6 +62,7 @@ fn spatial_map_zero_handle_ops_are_no_ops() {
 
 #[test]
 fn collections_refuse_stale_double_disposed_and_forged_handles() {
+    crate::register();
     let map = acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 4, 3);
     let kd = empty_kd_tree();
     let bvh = empty_bvh_tree();
@@ -122,6 +124,7 @@ fn collections_refuse_stale_double_disposed_and_forged_handles() {
 
 #[test]
 fn collections_outputs_name_a_null_argument() {
+    crate::register();
     let map = acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 4, 3);
     assert!(!acacia_collections_spatial_map_insert(
         map,
@@ -164,6 +167,7 @@ fn collections_outputs_name_a_null_argument() {
 
 #[test]
 fn kd_tree_build_empty_is_ok() {
+    crate::register();
     let tree = empty_kd_tree();
     assert_ne!(tree, 0, "empty kd-tree should still allocate");
     assert_eq!(acacia_collections_kd_tree_len(tree), 0);
@@ -172,6 +176,7 @@ fn kd_tree_build_empty_is_ok() {
 
 #[test]
 fn kd_tree_build_negative_count_returns_zero() {
+    crate::register();
     // SAFETY: a negative count is rejected before either pointer is read.
     let tree = unsafe { acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), -1) };
     assert_eq!(tree, 0);
@@ -180,6 +185,7 @@ fn kd_tree_build_negative_count_returns_zero() {
 
 #[test]
 fn collections_buffers_name_a_bad_argument() {
+    crate::register();
     let values = [1u64];
     let floats = [0.0f32; 4];
     let misaligned_points = floats.as_ptr().cast::<u8>().wrapping_add(1).cast::<Vec3>();
@@ -241,6 +247,7 @@ fn collections_buffers_name_a_bad_argument() {
 
 #[test]
 fn collections_ffi_rejects_invalid_geometry() {
+    crate::register();
     let invalid_aabb = ffi_aabb(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::ONE);
     let inverted_aabb = ffi_aabb(Vec3::splat(2.0), Vec3::ONE);
 
@@ -344,6 +351,7 @@ fn collections_ffi_rejects_invalid_geometry() {
 
 #[test]
 fn bvh_tree_build_empty_is_ok() {
+    crate::register();
     let tree = empty_bvh_tree();
     assert_ne!(tree, 0, "empty bvh should still allocate");
     assert_eq!(acacia_collections_bvh_tree_len(tree), 0);

@@ -68,6 +68,7 @@ _lint-runtime *args:
         -p acacia-chrome-for-testing \
         -p acacia-cloth \
         -p acacia-collections \
+        -p acacia-collections-ffi \
         -p acacia-console \
         -p acacia-core \
         -p acacia-derive \

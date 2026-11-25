@@ -109,10 +109,7 @@ acacia-behavior = [
     "acacia-core",
     "dep:acacia-behavior",
 ]
-acacia-collections = [
-    "acacia-core",
-    "dep:acacia-collections",
-]
+acacia-collections = ["acacia-core"]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
@@ -196,7 +193,6 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
-acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

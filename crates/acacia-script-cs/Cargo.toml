@@ -91,7 +91,7 @@ acacia-behavior = [
 ]
 acacia-collections = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-collections",
+    "dep:acacia-collections-ffi",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -220,6 +220,7 @@ acacia-animation3d = { path = "../acacia-animation3d", default-features = false,
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
+acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
