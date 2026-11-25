@@ -65,6 +65,8 @@ mod picking2d_geometry;
 mod picking3d;
 #[path = "viewport/presentation.rs"]
 mod presentation;
+#[path = "viewport/preview_markers.rs"]
+mod preview_markers;
 #[path = "viewport/profiler.rs"]
 mod profiler;
 #[path = "viewport/readback.rs"]
@@ -79,12 +81,6 @@ mod selection;
 mod selection_overlay;
 #[path = "viewport/sizing.rs"]
 mod sizing;
-#[cfg(all(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-editor"
-))]
-#[path = "viewport/skeleton_preview.rs"]
-mod skeleton_preview;
 #[path = "viewport/startup.rs"]
 mod startup;
 #[path = "viewport/surfaces.rs"]

@@ -4,29 +4,69 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The acacia-animation3d package's editor. `host` is the in-process editor:
+# clip, montage, motion database, retarget and IK authoring, their panel
+# and viewport previews, and the animation routes. `runtime` is the Play
+# inspection of animators the play child links. `graph` adds what needs
+# animation graphs (animator previews, IK, pose masks) and `animation2d`
+# the sprite clip preview.
+
 [features]
 runtime = ["dep:acacia-editor-runtime"]
 routes = ["dep:acacia-editor-protocol"]
-host = ["routes", "dep:acacia-editor"]
-graph = ["acacia-editor?/editor-package-acacia-graph"]
+host = [
+    "routes",
+    "dep:acacia-editor",
+    "dep:acacia-asset",
+    "dep:acacia-import",
+    "dep:acacia-loader",
+    "dep:glam",
+    "dep:serde",
+    "dep:thiserror",
+    "dep:toml",
+    "dep:toml_edit",
+    "acacia-animation3d/authoring",
+]
+graph = [
+    "acacia-editor?/editor-package-acacia-graph",
+    "dep:acacia-graph",
+    "acacia-animation3d/graph-authoring",
+]
+animation2d = [
+    "acacia-editor?/editor-package-acacia-animation2d",
+    "dep:acacia-animation2d",
+]
 
 [dependencies]
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
-serde_json.workspace = true
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
 acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-import = { path = "../acacia-import", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
+glam = { workspace = true, optional = true }
 linkme.workspace = true
+serde = { workspace = true, optional = true }
+serde_json.workspace = true
+thiserror = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+toml_edit = { workspace = true, optional = true }
 uuid.workspace = true
 
 [dev-dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", features = ["authoring"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d", "test-support", "import-worker-fixtures"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+tempfile.workspace = true
 
 [[test]]
 name = "integration"

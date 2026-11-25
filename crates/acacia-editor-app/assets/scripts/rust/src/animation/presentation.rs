@@ -353,9 +353,18 @@ fn problems_label(
 fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {
     #[cfg(feature = "editor-package-acacia-animation3d")]
     {
-        snapshot.retarget_panel.is_some()
-            || snapshot.montage_panel.is_some()
-            || snapshot.motion_database_panel.is_some()
+        use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
+        use acacia_animation3d_editor::motion_database_authoring::MotionDatabaseEditorSnapshot;
+        use acacia_animation3d_editor::retarget_authoring::RetargetEditorSnapshot;
+        snapshot
+            .extensions
+            .get::<RetargetEditorSnapshot>()
+            .is_some()
+            || snapshot.extensions.get::<MontageEditorSnapshot>().is_some()
+            || snapshot
+                .extensions
+                .get::<MotionDatabaseEditorSnapshot>()
+                .is_some()
             || super::ik::in_view(snapshot)
     }
     #[cfg(not(feature = "editor-package-acacia-animation3d"))]

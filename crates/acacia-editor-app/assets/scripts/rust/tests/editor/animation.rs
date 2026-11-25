@@ -1,4 +1,5 @@
 use super::*;
+use acacia_animation3d_editor::session::AnimationEditing;
 use acacia_editor::session::EditorSession;
 
 fn project_fixture() -> (

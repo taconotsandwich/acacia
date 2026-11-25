@@ -1,28 +1,10 @@
 #[test]
 fn animation_and_timeline_session_modules_are_package_split() {
     let session_src = include_str!("../../session.rs");
-    let animation_src = include_str!("../../session/animation.rs");
 
     assert!(
-        session_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-animation3d\")]\n#[path = \"session/animation.rs\"]\nmod animation;"
-        ) && !session_src.contains("mod timeline;"),
-        "EditorSession Animation module must compile behind its package feature, and Timeline lives in its package's crate"
-    );
-    for token in [
-        "create_animation_clip",
-        "sprite_animation_clip_set_sample_rate",
-        "animation_clip3d_set_sample_rate",
-        "sprite_animation_clip_set_key_duration",
-    ] {
-        assert!(
-            animation_src.contains(token),
-            "Animation session module must own `{token}`"
-        );
-    }
-    assert!(
-        !animation_src.contains("create_timeline"),
-        "Animation session module must not own Timeline methods"
+        !session_src.contains("mod animation;") && !session_src.contains("mod timeline;"),
+        "EditorSession has no Animation or Timeline module; each lives in its package's crate"
     );
 }
 

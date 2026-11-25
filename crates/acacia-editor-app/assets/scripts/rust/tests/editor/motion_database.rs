@@ -1,10 +1,11 @@
 use super::*;
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     motion_database_authoring::{MotionDatabaseDocument, MotionDatabaseEditorSnapshot},
     retarget_authoring::{AnimationClip3D, RetargetMap, Skeleton},
-    session::EditorSession,
+    session::RetargetEditing,
 };
+use acacia_core::{Asset, AssetId};
+use acacia_editor::session::EditorSession;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
 
@@ -72,8 +73,9 @@ impl Panel {
             .handle()
             .read()
             .snapshot
-            .motion_database_panel
-            .clone()
+            .extensions
+            .get::<MotionDatabaseEditorSnapshot>()
+            .cloned()
             .unwrap()
     }
 
@@ -238,7 +240,8 @@ impl Panel {
                 .handle()
                 .read()
                 .snapshot
-                .motion_database_panel
+                .extensions
+                .get::<MotionDatabaseEditorSnapshot>()
                 .is_some()
         );
     }
@@ -346,7 +349,8 @@ fn a_database_is_authored_in_the_panel_and_saved_only_by_apply() {
             .handle()
             .read()
             .snapshot
-            .motion_database_panel
+            .extensions
+            .get::<MotionDatabaseEditorSnapshot>()
             .is_none()
     );
 }

@@ -120,7 +120,7 @@ pub(crate) fn is_discrete(value: &Value) -> bool {
 }
 
 /// The shortest text of a number an editor shows, to six places.
-pub(crate) fn trim_float(value: f64) -> String {
+pub fn trim_float(value: f64) -> String {
     let mut text = format!("{value:.6}");
     while text.contains('.') && text.ends_with('0') {
         text.pop();
@@ -342,7 +342,7 @@ fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, String> {
 
 /// Write the keys one to a line, so that an edit to one key is one changed line
 /// in the project's history.
-pub(crate) fn write_keys(curve: &mut dyn TableLike, keys: &[(f64, Value)]) {
+pub fn write_keys(curve: &mut dyn TableLike, keys: &[(f64, Value)]) {
     let mut array = Array::new();
     for (time, value) in keys {
         let mut key = InlineTable::new();

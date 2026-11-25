@@ -27,7 +27,7 @@ use acacia_editor_host::editor_services::fixture::{
     install_linked_editors, update_extension_windows,
 };
 
-#[path = "../../../../acacia-editor/src/tests/session/animation_graph_fixture.rs"]
+#[path = "../../../../acacia-animation3d-editor/src/tests/session/animation_graph_fixture.rs"]
 mod graph_fixture;
 #[cfg(feature = "inspection-test-support")]
 mod play;

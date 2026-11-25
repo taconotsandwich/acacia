@@ -1,7 +1,9 @@
-//! A Play backend and a project to run it in, for tests here and in the
-//! package editors.
+//! A Play backend and a project to run it in, and the session events a
+//! test raises by hand, for tests here and in the package editors.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use acacia_core::AssetId;
 
 use acacia_node::NodeFile;
 
@@ -75,4 +77,18 @@ pub fn play_session(backend: FixtureBackend) -> (tempfile::TempDir, EditorSessio
     session.new_world(Some("assets/worlds/play.acacia".to_string()));
     session.install_play_backend(backend).unwrap();
     (temp, session)
+}
+
+impl EditorSession {
+    /// Re-read the open project's enabled packages, as the package routes
+    /// do once a refresh lands, after a test edits the manifest.
+    pub fn reload_packages(&mut self) -> Result<(), String> {
+        self.reload_package_refresh_state()
+    }
+
+    /// Tell the open previews that `asset_ids` and the sources at `paths`
+    /// were replaced, as an import, an undo or a redo of them does.
+    pub fn replace_previewed_assets(&mut self, asset_ids: &[AssetId], paths: &[PathBuf]) {
+        self.previews_assets_replaced(asset_ids, paths);
+    }
 }

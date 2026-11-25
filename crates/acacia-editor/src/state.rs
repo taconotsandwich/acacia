@@ -44,6 +44,8 @@ mod dimensions;
 mod document_state;
 #[path = "state/error.rs"]
 mod error;
+#[path = "state/extensions.rs"]
+mod extensions;
 #[path = "state/field_display.rs"]
 mod field_display;
 #[path = "state/field_hints.rs"]
@@ -151,6 +153,7 @@ pub use dimensions::{
     transform_section_title,
 };
 pub use error::EditorStateError;
+pub use extensions::{SnapshotExtension, SnapshotExtensions};
 pub(crate) use field_display::format_component_json;
 pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};

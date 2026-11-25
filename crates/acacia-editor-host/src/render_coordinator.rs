@@ -259,10 +259,7 @@ impl RenderCoordinator {
         self.state_mut().viewport.orbit_view(dx, dy);
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub fn orbit_asset_preview(&self, dx: f32, dy: f32) {
         self.state_mut().asset_preview.orbit_view(dx, dy);
         self.request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);

@@ -118,31 +118,11 @@ pub struct EditorPanelSnapshot {
     pub animation_panel: Option<AnimationPanelView>,
     pub animation_selection: crate::presentation::animation::AnimationSelection,
     pub animation_preview: Option<super::AnimationPreviewView>,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub retarget_panel: Option<crate::retarget_authoring::RetargetEditorSnapshot>,
-    /// The open inverse kinematics panel, while its graph is the one open.
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-graph"
-    ))]
-    pub ik_panel: Option<crate::ik_authoring::IkPanelView>,
-    /// The open preview of an imported 3D clip. `None` when no clip is
-    /// selected, and during Play.
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub clip_preview: Option<crate::clip_preview::ClipPreviewSnapshot>,
     /// What the selected 3D clip's keys answer to. Populated by the session
     /// snapshot.
     pub clip_source: Option<super::ClipSourceView>,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub montage_panel: Option<crate::montage_authoring::MontageEditorSnapshot>,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub motion_database_panel:
-        Option<crate::motion_database_authoring::MotionDatabaseEditorSnapshot>,
-    /// The running preview of an animation graph's imported artifact.
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub pose_preview: Option<crate::pose_preview::PoseGraphPreviewView>,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub pose_mask: Option<crate::pose_preview::PoseMaskView>,
+    /// What linked packages project into this snapshot, by view type.
+    pub extensions: super::SnapshotExtensions,
     /// Read-only imported skeleton data, including an explicit failure when its
     /// active-target object cannot be read or validated.
     pub skeleton_inspection: Option<super::SkeletonInspectionView>,

@@ -35,11 +35,13 @@ pub fn set_project_asset_field_journaled(
 
     // A kind a package claims by field key takes those fields from any
     // source.
-    if let Some(kind) = kinds.iter().find(|kind| match kind.claim {
-        AssetKindClaim::FieldKey(prefix) => field_key.starts_with(prefix),
-        AssetKindClaim::TypeHeader(_) => false,
+    if let Some(set_field) = kinds.iter().find_map(|kind| match kind.claim {
+        AssetKindClaim::FieldKey(prefix, set_field) if field_key.starts_with(prefix) => {
+            Some(set_field)
+        }
+        _ => None,
     }) {
-        return (kind.set_field)(service, state, document, asset_id, field_key, value);
+        return set_field(service, state, document, asset_id, field_key, value);
     }
 
     // A `.acaciadata` carries a `type` header that selects its editor: a kind a
@@ -48,11 +50,13 @@ pub fn set_project_asset_field_journaled(
     // known schema fall through to the material path, which produces the
     // appropriate not-editable error.
     if let Some(type_header) = document.type_header() {
-        if let Some(kind) = kinds.iter().find(|kind| match kind.claim {
-            AssetKindClaim::TypeHeader(claims) => claims(&type_header),
-            AssetKindClaim::FieldKey(_) => false,
+        if let Some(set_field) = kinds.iter().find_map(|kind| match kind.claim {
+            AssetKindClaim::TypeHeader(claims, set_field) if claims(&type_header) => {
+                Some(set_field)
+            }
+            _ => None,
         }) {
-            return (kind.set_field)(service, state, document, asset_id, field_key, value);
+            return set_field(service, state, document, asset_id, field_key, value);
         }
         if !is_material_type(&type_header) {
             let Some(schema) = data_type_schema(&document.project_dir, &type_header) else {

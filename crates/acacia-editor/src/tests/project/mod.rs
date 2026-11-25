@@ -12,7 +12,6 @@ include!("imports.rs");
 include!("import_diagnostics.rs");
 include!("imports_script_rename.rs");
 include!("authoring_a.rs");
-include!("authoring_b.rs");
 include!("material_edits.rs");
 include!("rendering.rs");
 include!("package_data.rs");

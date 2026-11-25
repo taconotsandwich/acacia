@@ -121,6 +121,7 @@ editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-manifest/editor-package-acacia-animation2d",
+    "acacia-animation3d-editor?/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",

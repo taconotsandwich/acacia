@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 
+use acacia_animation3d_editor::ik_authoring::{
+    IkEdit, IkPanelView, IkRow, IkRowKind, selected_ik_node,
+};
+use acacia_animation3d_editor::session::IkEditing;
 use acacia_editor::{
-    ik_authoring::{IkEdit, IkPanelView, IkRow, IkRowKind, selected_ik_node},
     session::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
         EditorSession,
@@ -29,11 +32,11 @@ pub(super) struct IkPanel {
 
 /// Whether the panel, or the offer to open it, is in the Animation panel.
 pub(super) fn in_view(snapshot: &EditorPanelSnapshot) -> bool {
-    snapshot.ik_panel.is_some() || can_open(snapshot)
+    snapshot.extensions.get::<IkPanelView>().is_some() || can_open(snapshot)
 }
 
 fn can_open(snapshot: &EditorPanelSnapshot) -> bool {
-    snapshot.ik_panel.is_none()
+    snapshot.extensions.get::<IkPanelView>().is_none()
         && snapshot
             .graph_editor
             .as_ref()
@@ -52,7 +55,7 @@ pub(super) fn publish(
     snapshot: &EditorPanelSnapshot,
     collections: &mut UiCollectionRows,
 ) {
-    let view = snapshot.ik_panel.as_ref();
+    let view = snapshot.extensions.get::<IkPanelView>();
     flag(commands, document, "ik-can-open", can_open(snapshot));
     flag(commands, document, "ik-open", view.is_some());
     flag(
@@ -174,7 +177,7 @@ impl IkPanel {
             _ => {}
         }
         let snapshot = session.read().snapshot;
-        let view = snapshot.ik_panel.as_ref();
+        let view = snapshot.extensions.get::<IkPanelView>();
         let node = view.and_then(|view| view.node);
         let (Some(view), Some(node), Some(path)) = (view, node, event.item_text_key()) else {
             return Some(Ok(()));

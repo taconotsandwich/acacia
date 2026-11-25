@@ -8,6 +8,7 @@ mod panel;
 use super::skeletal_clip::rig;
 use super::*;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Keys;
+use acacia_animation3d_editor::ik_authoring::IkPanelView;
 use acacia_graph::GraphValue;
 use panel::Panel;
 
@@ -31,7 +32,16 @@ fn the_offer_stands_for_a_selected_ik_node_and_closing_brings_it_back() {
     assert!(!panel.view().title.is_empty());
 
     panel.press("ik-close");
-    assert!(panel.thread.handle().read().snapshot.ik_panel.is_none());
+    assert!(
+        panel
+            .thread
+            .handle()
+            .read()
+            .snapshot
+            .extensions
+            .get::<IkPanelView>()
+            .is_none()
+    );
     assert!(!panel.shown(panel.element("ik-panel")));
     assert!(panel.shown(panel.element("ik-edit")));
     panel.finish();

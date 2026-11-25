@@ -8,10 +8,11 @@ use acacia_animation3d::clip::AnimationClip3D;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{BlendCurve, BlendParams, MontageInterruption};
 use acacia_animation3d::skeleton::Skeleton;
+use acacia_animation3d_editor::montage_authoring::MontageEdit;
+use acacia_animation3d_editor::session::{MontageEditing, PosePreviewing};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::playback::PlaybackStop;
 use acacia_core::{Asset, AssetId};
-use acacia_editor::montage_authoring::MontageEdit;
 use acacia_editor::session::{
     AssetCreation, EditorCommandResult, EditorCommandStatus, EditorSession, WorldAssetTarget,
 };

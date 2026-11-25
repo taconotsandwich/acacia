@@ -75,12 +75,10 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
             cfg!(feature = "editor-package-acacia-ui"),
             AssetCreation::UiDocument,
         ),
-        (
-            cfg!(feature = "editor-package-acacia-animation3d"),
-            AssetCreation::AnimationClip,
-        ),
-        // acacia-timeline-editor and acacia-tweening-editor register these
-        // kinds, and these tests do not link them.
+        // acacia-animation3d-editor, acacia-timeline-editor and
+        // acacia-tweening-editor register these kinds, and these tests do not
+        // link them.
+        (false, AssetCreation::AnimationClip),
         (false, AssetCreation::Timeline),
         (false, AssetCreation::Tween),
     ];

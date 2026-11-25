@@ -227,24 +227,30 @@ impl AssetPreview {
         self.skeleton = snapshot.skeleton_inspection.is_some();
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
+            use acacia_animation3d_editor::ik_authoring::IkPanelView;
+            use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
+            use acacia_animation3d_editor::motion_database_authoring::MotionDatabaseEditorSnapshot;
+            use acacia_animation3d_editor::retarget_authoring::RetargetEditorSnapshot;
             self.skeleton |= snapshot
-                .retarget_panel
-                .as_ref()
+                .extensions
+                .get::<RetargetEditorSnapshot>()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
             self.skeleton |=
-                acacia_editor::presentation::clip_preview::selected_clip_preview(snapshot)
-                    .is_some();
+                acacia_animation3d_editor::presentation::clip_preview::selected_clip_preview(
+                    snapshot,
+                )
+                .is_some();
             self.skeleton |= snapshot
-                .montage_panel
-                .as_ref()
+                .extensions
+                .get::<MontageEditorSnapshot>()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
             self.skeleton |= snapshot
-                .motion_database_panel
-                .as_ref()
+                .extensions
+                .get::<MotionDatabaseEditorSnapshot>()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
             self.skeleton |= snapshot
-                .ik_panel
-                .as_ref()
+                .extensions
+                .get::<IkPanelView>()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
         }
         self.has_image = has_preview && source.is_none();

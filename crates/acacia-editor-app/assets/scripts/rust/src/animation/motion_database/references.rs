@@ -3,13 +3,17 @@
 
 use std::sync::Arc;
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     motion_database_authoring::{
         MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot,
     },
-    presentation::{motion_database::stamp, options::ReferenceOptionRow},
+    presentation::motion_database::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap, Skeleton},
+    session::MotionDatabaseEditing,
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
+    presentation::options::ReferenceOptionRow,
     session::{EditorCommandResult, EditorSession},
     state::EditorPanelSnapshot,
 };
@@ -137,8 +141,8 @@ struct MotionDatabaseReference {
 impl ReferenceTarget for MotionDatabaseReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
-            .motion_database_panel
-            .as_ref()
+            .extensions
+            .get::<MotionDatabaseEditorSnapshot>()
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
@@ -152,7 +156,7 @@ impl ReferenceTarget for MotionDatabaseReference {
         if !self.slot.lists_bones() {
             return None;
         }
-        let view = snapshot.motion_database_panel.as_ref();
+        let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>();
         Some(view.map_or_else(Vec::new, bone_rows))
     }
 }
@@ -181,7 +185,7 @@ pub(in crate::animation) fn reference_field(
     let row = event.item_text_key().and_then(|key| key.parse().ok());
     let slot = Slot::of(event.authored_id(), row)?;
     let snapshot = session.read().snapshot;
-    let view = snapshot.motion_database_panel.as_ref()?;
+    let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>()?;
     let (kind, filter) = match slot {
         Slot::Skeleton => ("asset", Skeleton::TYPE_NAME),
         Slot::Clip(_) | Slot::NewClip => ("asset", AnimationClip3D::TYPE_NAME),

@@ -18,7 +18,11 @@ use acacia_editor_protocol::{
 use serde_json::{Value, json};
 
 use acacia_editor::host::route_args::{f32_arg, optional_string_arg, string_arg, u64_arg};
-use acacia_editor::session::{AnimationInspectionError, EditorSession};
+use acacia_editor::session::EditorSession;
+
+use crate::session::{
+    AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing,
+};
 
 fn dispatch(
     session: &mut EditorSession,
@@ -88,7 +92,7 @@ fn inspect(session: &mut EditorSession) -> Result<Value, AnimationInspectionErro
     Ok(json!({
         "status": "ok",
         "source": source.to_string(),
-        "previewing": matches!(source, acacia_editor::session::AnimationInspectionSource::Preview(_)),
+        "previewing": matches!(source, AnimationInspectionSource::Preview(_)),
         "frame": reading.frame,
         "animators": reading.animators,
         "sprites": reading.sprites,

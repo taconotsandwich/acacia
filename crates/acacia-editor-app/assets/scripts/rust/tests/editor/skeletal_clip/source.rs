@@ -1,5 +1,5 @@
 //! Who owns an imported clip's keys, through the Animation panel's buttons. The
-//! policy is written down in `acacia_editor::project::animation::imported`.
+//! policy is written down in `acacia_animation3d_editor::project::animation::imported`.
 
 use super::*;
 

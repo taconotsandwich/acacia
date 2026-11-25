@@ -181,7 +181,7 @@ pub(super) fn existing_project_relative_file(
     Ok((normalized, candidate))
 }
 
-pub(super) fn writable_project_relative_file(
+pub fn writable_project_relative_file(
     project_dir: &Path,
     relative_path: &str,
 ) -> Result<(String, PathBuf), EditorProjectError> {

@@ -1,3 +1,4 @@
+use acacia_animation3d_editor::session::{AnimationEditing, AnimationKeys};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
@@ -258,13 +259,21 @@ impl Animation {
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let command: Option<fn(&mut EditorSession) -> EditorCommandResult> =
                 match event.authored_id() {
-                    "animation-key-add" => Some(EditorSession::add_animation_key_at_playhead),
-                    "animation-key-remove" => Some(EditorSession::remove_animation_key),
-                    "animation-key-interpolation" => {
-                        Some(EditorSession::cycle_animation_key_interpolation)
+                    "animation-key-add" => {
+                        Some(<EditorSession as AnimationKeys>::add_animation_key_at_playhead)
                     }
-                    "animation-source-copy" => Some(EditorSession::make_editable_clip_copy),
-                    "animation-source-refresh" => Some(EditorSession::refresh_clip_from_source),
+                    "animation-key-remove" => {
+                        Some(<EditorSession as AnimationKeys>::remove_animation_key)
+                    }
+                    "animation-key-interpolation" => {
+                        Some(<EditorSession as AnimationKeys>::cycle_animation_key_interpolation)
+                    }
+                    "animation-source-copy" => {
+                        Some(<EditorSession as AnimationKeys>::make_editable_clip_copy)
+                    }
+                    "animation-source-refresh" => {
+                        Some(<EditorSession as AnimationKeys>::refresh_clip_from_source)
+                    }
                     _ => None,
                 };
             if let Some(command) = command {

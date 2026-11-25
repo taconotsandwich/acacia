@@ -1,7 +1,7 @@
 //! What a package's edit changes the project, its history and the console
 //! through.
 
-use acacia_import::ProjectImportService;
+use acacia_import::{ImportFailure, ProjectImportService};
 
 use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::project::{AssetFilesystemOperation, EditorProjectError};
@@ -19,10 +19,10 @@ impl EditorSession {
 
 impl EditContext<'_> {
     /// Run `edit` with the open project's import service and the editor state.
-    pub fn project<T>(
+    pub fn project<T, E: From<EditorProjectError>>(
         &mut self,
-        edit: impl FnOnce(&ProjectImportService, &mut EditorState) -> Result<T, EditorProjectError>,
-    ) -> Result<T, EditorProjectError> {
+        edit: impl FnOnce(&ProjectImportService, &mut EditorState) -> Result<T, E>,
+    ) -> Result<T, E> {
         let service = self.session.project_import_service()?;
         edit(&service, &mut self.session.workspace.state)
     }
@@ -59,6 +59,28 @@ impl EditContext<'_> {
             }
             Err(err) => self.report(error_prefix, domain, err),
         }
+    }
+
+    /// Journal an asset operation that has an effect, so previews of what it
+    /// changed hear of it.
+    pub fn record(&mut self, operation: AssetFilesystemOperation) {
+        self.session.record_asset_operation(operation);
+    }
+
+    /// Report `message` as an error of `domain` on the console.
+    pub fn report_error(&mut self, message: &str, domain: &str) {
+        self.session.workspace.state.report_error(message, domain);
+    }
+
+    /// Report `message` as a warning of `domain` on the console.
+    pub fn report_warn(&mut self, message: &str, domain: &str) {
+        self.session.workspace.state.report_warn(message, domain);
+    }
+
+    /// Pin an import failure on the asset it belongs to. False when no
+    /// registered asset owns it.
+    pub fn record_import_failure(&mut self, failure: &ImportFailure) -> bool {
+        self.session.record_import_failure_diagnostic(failure)
     }
 
     /// Report a failed project edit on the console.

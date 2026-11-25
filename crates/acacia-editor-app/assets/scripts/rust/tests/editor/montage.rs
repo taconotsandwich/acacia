@@ -1,11 +1,9 @@
 use super::*;
-use acacia_core::Asset;
-use acacia_editor::{
-    montage_authoring::{
-        BlendCurve, Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement,
-    },
-    session::EditorSession,
+use acacia_animation3d_editor::montage_authoring::{
+    BlendCurve, Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement,
 };
+use acacia_core::Asset;
+use acacia_editor::session::EditorSession;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
 
@@ -67,8 +65,9 @@ impl Panel {
             .handle()
             .read()
             .snapshot
-            .montage_panel
-            .clone()
+            .extensions
+            .get::<MontageEditorSnapshot>()
+            .cloned()
             .unwrap()
     }
 
@@ -198,7 +197,15 @@ impl Panel {
         self.press("animation-new");
         self.fill("montage-create-name", name);
         self.press("montage-create");
-        assert!(self.thread.handle().read().snapshot.montage_panel.is_some());
+        assert!(
+            self.thread
+                .handle()
+                .read()
+                .snapshot
+                .extensions
+                .get::<MontageEditorSnapshot>()
+                .is_some()
+        );
     }
 
     /// Section "A" plays the first half of the clip and leads to "B", the rest.
@@ -343,7 +350,8 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
             .handle()
             .read()
             .snapshot
-            .montage_panel
+            .extensions
+            .get::<MontageEditorSnapshot>()
             .is_none()
     );
     panel.press("montage-load");

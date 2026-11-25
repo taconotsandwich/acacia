@@ -7,7 +7,7 @@
 [metadata("id=animation.assets.save-reopen.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-save-reopen-montage: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::applying_imports_the_authored_settings_and_keeps_the_source_comments -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::applying_imports_the_authored_settings_and_keeps_the_source_comments -- --exact --test-threads=1
 
 # Animation assets: a timeline's tracks and clips read back from its source
 [private, group("animation")]
@@ -39,7 +39,7 @@ animation-assets-references-used-by: import-fixture-worker
 [metadata("id=animation.assets.reimport.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-reimport-montage: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::reimporting_keeps_the_time_and_the_requests -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::reimporting_keeps_the_time_and_the_requests -- --exact --test-threads=1
 
 # Animation assets: timeline edits survive watcher reimports
 [private, group("animation")]
@@ -53,21 +53,21 @@ animation-assets-reimport-timeline: import-fixture-worker
 [metadata("id=animation.assets.reimport.clip-copy", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-reimport-clip-copy: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::clip_source::a_reimport_leaves_the_copy_until_someone_refreshes_it -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::clip_source::a_reimport_leaves_the_copy_until_someone_refreshes_it -- --exact --test-threads=1
 
 # Animation assets: a clip that cannot play says why
 [private, group("animation")]
 [metadata("id=animation.assets.invalid.sprite-preview", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-invalid-sprite-preview: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib presentation::sprite_preview::tests::a_clip_that_cannot_play_says_why_and_recovers_when_fixed -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib presentation::sprite_preview::tests::a_clip_that_cannot_play_says_why_and_recovers_when_fixed -- --exact --test-threads=1
 
 # Animation assets: an unreadable skeleton shows as an issue
 [private, group("animation")]
 [metadata("id=animation.assets.invalid.skeleton", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-invalid-skeleton: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::animation::ik::tests::a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::ik::tests::a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away -- --exact --test-threads=1
 
 # Animation assets: an unnamable target fails the import on its row
 [private, group("animation")]
@@ -90,14 +90,14 @@ animation-transactions-graph: import-fixture-worker
 [metadata("id=animation.transactions.frame", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-frame: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::settings_animation::session_sprite_animation_clip_timing_edit_rewrites_asset_and_refreshes_surfaces -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::timing::session_sprite_animation_clip_timing_edit_rewrites_asset_and_refreshes_surfaces -- --exact --test-threads=1
 
 # Animation editor transactions: a section edit undoes and redoes, and an invalid one is reported
 [private, group("animation")]
 [metadata("id=animation.transactions.section", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-section: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::an_invalid_draft_is_reported_and_cannot_be_applied -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::an_invalid_draft_is_reported_and_cannot_be_applied -- --exact --test-threads=1
 
 # Animation editor transactions: a task's parameter binding undoes and redoes
 [private, group("animation")]
@@ -113,7 +113,7 @@ animation-transactions-binding-task: import-fixture-worker
 [metadata("id=animation.transactions.binding.ik", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-binding-ik: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::animation::ik::tests::a_new_variable_and_its_binding_undo_together_and_keep_every_name_unique -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::ik::tests::a_new_variable_and_its_binding_undo_together_and_keep_every_name_unique -- --exact --test-threads=1
 
 # Animation editor transactions: a timeline key edit undoes
 [private, group("animation")]
@@ -127,7 +127,7 @@ animation-transactions-key-timeline: import-fixture-worker
 [metadata("id=animation.transactions.key.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-key-clip: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::clip_source::the_keys_of_a_copy_move_and_a_curve_keeps_its_last -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::clip_source::the_keys_of_a_copy_move_and_a_curve_keeps_its_last -- --exact --test-threads=1
 
 # Animation editor transactions: a timeline drag commits one edit that undoes and redoes
 [private, group("animation")]
@@ -150,14 +150,14 @@ animation-preview-isolation-source: import-fixture-worker
 [metadata("id=animation.preview.isolation.settings", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-isolation-settings: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::motion_database::preview::search_settings_change_what_the_preview_finds_and_are_not_saved -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::motion_database::preview::search_settings_change_what_the_preview_finds_and_are_not_saved -- --exact --test-threads=1
 
 # Animation preview: scrubbing back undoes a previewed interruption
 [private, group("animation")]
 [metadata("id=animation.preview.scrub.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-scrub-montage: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::an_interruption_blends_the_old_playback_out_and_scrubbing_back_undoes_it -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::an_interruption_blends_the_old_playback_out_and_scrubbing_back_undoes_it -- --exact --test-threads=1
 
 # Animation preview: opening another graph closes the previous document
 [private, group("animation")]
@@ -171,7 +171,7 @@ animation-preview-graph-replacement-document: import-fixture-worker
 [metadata("id=animation.preview.graph-replacement.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-graph-replacement-clip: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib presentation::sprite_preview::tests::a_changed_clip_plays_under_the_running_playback_and_keeps_its_place -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib presentation::sprite_preview::tests::a_changed_clip_plays_under_the_running_playback_and_keeps_its_place -- --exact --test-threads=1
 
 # Animation preview: closing a graph tears down its previews
 [private, group("animation")]
@@ -185,14 +185,14 @@ animation-preview-close-graph: import-fixture-worker
 [metadata("id=animation.preview.close.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-close-montage: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::deleting_a_clean_montage_closes_its_preview -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::deleting_a_clean_montage_closes_its_preview -- --exact --test-threads=1
 
 # Animation preview: closing a graph ends its IK panel
 [private, group("animation")]
 [metadata("id=animation.preview.close.panel", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-close-panel: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::animation::ik::tests::closing_the_graph_ends_the_panel_and_play_does_not -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::ik::tests::closing_the_graph_ends_the_panel_and_play_does_not -- --exact --test-threads=1
 
 # Animation preview: entering and leaving Play reach every preview
 [private, group("animation")]
@@ -213,14 +213,14 @@ animation-preview-play-exit-dead-run: import-fixture-worker
 [metadata("id=animation.preview.play-exit.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-play-exit-clip: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::clip_preview::play_closes_the_preview_and_it_opens_again_once_play_stops -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::clip_preview::play_closes_the_preview_and_it_opens_again_once_play_stops -- --exact --test-threads=1
 
 # Animation preview: a dirty montage draft outlives Play
 [private, group("animation")]
 [metadata("id=animation.preview.play-exit.draft", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-play-exit-draft: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::montage_preview::a_dirty_draft_outlives_entering_and_leaving_play -- --exact --test-threads=1
+    cargo test --locked -p acacia-animation3d-editor --features host,graph,animation2d --lib session::tests::montage_preview::a_dirty_draft_outlives_entering_and_leaving_play -- --exact --test-threads=1
 
 # Animation workflow: a sprite clip played by an authored graph, interrupted and kept across a reopen
 [private, group("animation")]

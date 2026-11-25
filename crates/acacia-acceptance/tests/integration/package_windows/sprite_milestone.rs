@@ -15,6 +15,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 
+use acacia_animation3d_editor::session::{AnimationEditing, SpriteFrames, SpritePreviewing};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_behavior::{
     BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield,

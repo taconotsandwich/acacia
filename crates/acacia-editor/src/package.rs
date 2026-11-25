@@ -9,9 +9,14 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_import::ProjectImportService;
 use acacia_node::NodeFile;
 
+use crate::presentation::asset_structure::AssetStructurePanel;
+use crate::presentation::inspector::InspectorRow;
+use crate::presentation::preview::AssetPreviewSelection;
 use crate::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError};
 use crate::session::{EditorCommandResult, EditorSession};
-use crate::state::{EditorPanelSnapshot, EditorState, EditorStateError, InspectorField};
+use crate::state::{
+    AssetEntry, EditorPanelSnapshot, EditorState, EditorStateError, InspectorField,
+};
 
 /// What a package reads from files the session does not own, written into
 /// the snapshot after the core facts.
@@ -38,16 +43,18 @@ pub struct AssetKindProvider {
     /// The inspector rows of the asset at `registry_path`, empty when the
     /// asset is not of this kind.
     pub inspector_fields: fn(&Path, &str) -> Vec<InspectorField>,
-    pub set_field: SetAssetField,
 }
 
-/// Which field edits an asset kind takes.
+/// Which field edits an asset kind takes, and how it journals them.
 pub enum AssetKindClaim {
     /// Every field of a `.acaciadata` source whose `type` header passes.
-    TypeHeader(fn(&str) -> bool),
+    TypeHeader(fn(&str) -> bool, SetAssetField),
     /// The fields whose key starts with this prefix, whatever the source,
     /// for a kind whose source has no `type` header.
-    FieldKey(&'static str),
+    FieldKey(&'static str, SetAssetField),
+    /// None: the kind only adds inspector rows, and its fields' edits take
+    /// the data and material paths.
+    Nothing,
 }
 
 /// Journal one field edit of a claimed asset: `(service, state, document,
@@ -107,6 +114,78 @@ pub struct ScenePreviewProvider {
 #[linkme::distributed_slice]
 pub static SCENE_PREVIEWS: [ScenePreviewProvider];
 
+/// The Asset Preview panel's title, detail, hint and whether it renders.
+pub type AssetPreviewContext = (String, String, String, bool);
+
+/// A package's say over the Asset Preview panel.
+pub struct AssetPreviewProvider {
+    pub package: &'static str,
+    /// The panel's caption while the package's own preview is the one shown.
+    pub context: fn(&EditorPanelSnapshot) -> Option<AssetPreviewContext>,
+    /// Whether the panel renders `asset` by itself.
+    pub renders: fn(&AssetEntry) -> bool,
+}
+
+#[linkme::distributed_slice]
+pub static ASSET_PREVIEWS: [AssetPreviewProvider];
+
+/// A package's view of an asset's structure in the Asset Structure panel.
+pub struct AssetStructureProvider {
+    pub package: &'static str,
+    /// The structure of the selected asset, when the package shows it.
+    pub panel: fn(&EditorPanelSnapshot) -> Option<AssetStructurePanel>,
+    /// The inspector rows of the structure element `selected` names.
+    pub inspector_rows: fn(&EditorPanelSnapshot, &str) -> Vec<InspectorRow>,
+}
+
+#[linkme::distributed_slice]
+pub static ASSET_STRUCTURES: [AssetStructureProvider];
+
+/// One box of a viewport marker preview, in model space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewMarker {
+    pub position: [f32; 3],
+    /// A unit quaternion, `[x, y, z, w]`.
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+    /// An index into the viewport's marker palette.
+    pub color: usize,
+}
+
+/// The markers of one preview and the bounds the viewport frames.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PreviewMarkers {
+    pub markers: Vec<PreviewMarker>,
+    pub bounds_min: [f32; 3],
+    pub bounds_max: [f32; 3],
+}
+
+/// What a package shows in the viewport for the selected asset.
+pub enum PackageViewportPreview<'a> {
+    /// An empty world, named by its context.
+    Empty(&'static str),
+    /// Markers on an empty world. The viewport frames them again only when
+    /// `subject` changes, and rebuilds them only when `content` does.
+    Markers {
+        world: &'static str,
+        subject: String,
+        content: String,
+        markers: Box<dyn FnOnce() -> Option<PreviewMarkers> + 'a>,
+    },
+}
+
+/// A package's viewport preview of the selected asset.
+pub struct ViewportPreviewProvider {
+    pub package: &'static str,
+    pub preview: for<'a> fn(
+        &'a AssetPreviewSelection,
+        &'a EditorPanelSnapshot,
+    ) -> Option<PackageViewportPreview<'a>>,
+}
+
+#[linkme::distributed_slice]
+pub static VIEWPORT_PREVIEWS: [ViewportPreviewProvider];
+
 fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
     let mut sorted: Vec<&'static T> = entries.iter().collect();
     sorted.sort_by_key(|entry| package(entry));
@@ -138,4 +217,22 @@ pub fn scene_preview(package: &str) -> Option<&'static ScenePreviewProvider> {
     SCENE_PREVIEWS
         .iter()
         .find(|provider| provider.package == package)
+}
+
+pub(crate) fn asset_previews() -> Vec<&'static AssetPreviewProvider> {
+    by_package(&ASSET_PREVIEWS, |provider| provider.package)
+}
+
+pub(crate) fn asset_structures() -> Vec<&'static AssetStructureProvider> {
+    by_package(&ASSET_STRUCTURES, |provider| provider.package)
+}
+
+/// The first package preview of the selected asset, in package order.
+pub fn viewport_preview<'a>(
+    selection: &'a AssetPreviewSelection,
+    snapshot: &'a EditorPanelSnapshot,
+) -> Option<PackageViewportPreview<'a>> {
+    by_package(&VIEWPORT_PREVIEWS, |provider| provider.package)
+        .into_iter()
+        .find_map(|provider| (provider.preview)(selection, snapshot))
 }

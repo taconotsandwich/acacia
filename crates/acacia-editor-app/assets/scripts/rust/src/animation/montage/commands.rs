@@ -1,7 +1,6 @@
 //! What each control of the montage panel does to the session.
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     montage_authoring::{
         BlendCurve, BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot,
         MontageEventDescriptor, MontageInterruption, MontagePreviewAction,
@@ -9,6 +8,10 @@ use acacia_editor::{
     },
     presentation::montage::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap},
+    session::MontageEditing,
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
     session::{EditorCommandResult, EditorSession},
     state::EditorPanelSnapshot,
 };

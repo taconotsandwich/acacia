@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     motion_database_authoring::{
         MotionDatabase, MotionDatabaseEditorSnapshot, MotionDatabaseSubject,
     },
     presentation::motion_database::{
         candidate_label, issue, preview_status, query_status, stamp, status,
     },
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
     session::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
         EditorSession,
@@ -52,7 +54,7 @@ impl MotionDatabasePanel {
         snapshot: &EditorPanelSnapshot,
         collections: &mut UiCollectionRows,
     ) {
-        let view = snapshot.motion_database_panel.as_ref();
+        let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>();
         self.stamp = view.map(stamp).unwrap_or_default();
         let selected = snapshot.assets.iter().any(|asset| {
             asset.id == snapshot.selected_asset_id

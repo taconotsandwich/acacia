@@ -228,221 +228,33 @@ fn material_asset_exposes_editable_material_section() {
 }
 
 #[test]
-#[cfg(feature = "editor-package-acacia-animation3d")]
-fn sprite_animation_clip_asset_exposes_engine_clip_section_not_data_hint() {
+fn engine_clip_types_show_no_generic_data_rows() {
+    use super::data_inspector::data_inspector_fields;
+    use crate::data_fields::DataAssetManifest;
+
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let asset_path = project_dir.join("assets/sprites/idle.acaciadata");
-    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &asset_path,
-        "type = \"acacia.animation2d.spriteanimationclip\"\n\
-         schema = \"acacia.sprite_animation_clip\"\n\
-         name = \"idle\"\n\
-         repeat_count = 0\n\
-         direction = \"forward\"\n\n\
-         [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
-         duration = 0.125\n\n\
-         [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
-         duration = 0.25\n",
-    )
-    .unwrap();
-
-    let clip_rows = animation_clip_inspector_fields(&project_dir, "assets/sprites/idle.acaciadata");
-    assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Status")
-            .unwrap()
-            .value,
-        "Sprite clip"
-    );
-    assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Frames")
-            .unwrap()
-            .value,
-        "2"
-    );
-    assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Duration")
-            .unwrap()
-            .value,
-        "0.375 s"
-    );
-    assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Repeat Count")
-            .unwrap()
-            .value,
-        "0"
-    );
-    assert!(clip_rows.iter().any(|field| {
-        field.name == "Frame 1" && field.value == "assets/sprites/hero.png#sprite/idle1 (0.25 s)"
-    }));
-
-    let data_rows = data_inspector_fields(
-        &project_dir,
-        "assets/sprites/idle.acaciadata",
-        &DataAssetManifest::default(),
-    );
-    assert!(
-        data_rows.is_empty(),
-        "engine clip types must not show the generic Build Scripts data hint"
-    );
-}
-
-#[test]
-#[cfg(feature = "editor-package-acacia-animation3d")]
-fn animation_clip3d_asset_exposes_engine_clip_section() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let asset_path = project_dir.join("assets/animations/idle.acaciadata");
-    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &asset_path,
-        "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
-         duration = 2.5\n\
-         sample_rate = 24.0\n\
-         loop_mode = \"Once\"\n",
-    )
-    .unwrap();
-
-    let rows = animation_clip_inspector_fields(&project_dir, "assets/animations/idle.acaciadata");
-    assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Status")
-            .unwrap()
-            .value,
-        "Editable animation clip"
-    );
-    assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Duration")
-            .unwrap()
-            .value,
-        "2.5 s"
-    );
-    assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Sample Rate")
-            .unwrap()
-            .value,
-        "24 Hz"
-    );
-}
-
-#[test]
-#[cfg(feature = "editor-package-acacia-animation3d")]
-fn selected_animation_view_opens_empty_animation_clip3d() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-
-    let relative_path =
-        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
-    let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
-        .expect("asset lookup succeeds")
-        .expect("registered animation clip asset")
-        .id;
-    state.select_asset(&asset_id);
-
-    let view = selected_animation_view(&state).expect("animation clip view");
-    assert_eq!(view.asset_name, "Idle.acaciadata");
-    assert_eq!(view.context_label, "Animation Clip3D");
-    assert!(view.editable);
-    assert_eq!(view.duration, 2.5);
-    assert!(view.status_label.contains("0 bone tracks"));
-    assert_eq!(view.sample_rate, 24.0);
-    assert_eq!(view.clip_kind, "acacia.animation3d.animationclip3d");
-    assert_eq!(view.lanes.len(), 2);
-    assert_eq!(view.lanes[0].group, "Skeleton");
-    assert_eq!(view.lanes[0].name, "Bone Tracks");
-    assert!(view.lanes[0].keys.is_empty());
-    assert_eq!(view.lanes[1].group, "Curves");
-}
-
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[test]
-fn selected_animation_view_opens_animation_clip3d_curve_keys() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-animation3d");
-    service.reload_importers().unwrap();
-
-    let relative_path = "assets/animations/Move.acaciadata";
-    let source = project_dir.join(relative_path);
-    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-    std::fs::write(
-        &source,
-        "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
-         duration = 1.0\n\
-         sample_rate = 30.0\n\
-         loop_mode = \"Loop\"\n\n\
-         [[tracks]]\n\
-         bone_index = 0\n\n\
-         [tracks.translations]\n\
-         interpolation = \"Linear\"\n\n\
-         [[tracks.translations.keyframes]]\n\
-         time = 0.0\n\
-         value = [0.0, 0.0, 0.0]\n\n\
-         [[tracks.translations.keyframes]]\n\
-         time = 1.0\n\
-         value = [2.0, 0.0, 0.0]\n\n\
-         [tracks.rotations]\n\
-         interpolation = \"Linear\"\n\n\
-         [[tracks.rotations.keyframes]]\n\
-         time = 0.0\n\
-         value = [0.0, 0.0, 0.0, 1.0]\n\n\
-         [[tracks.rotations.keyframes]]\n\
-         time = 1.0\n\
-         value = [0.0, 0.0, 0.7071068, 0.7071068]\n\n\
-         [tracks.scales]\n\
-         interpolation = \"Step\"\n\n\
-         [[tracks.scales.keyframes]]\n\
-         time = 0.0\n\
-         value = [1.0, 1.0, 1.0]\n\n\
-         [[tracks.scales.keyframes]]\n\
-         time = 1.0\n\
-         value = [1.5, 1.5, 1.5]\n\n\
-         [[morph_tracks]]\n\
-         target_name = \"Smile\"\n\n\
-         [morph_tracks.weights]\n\
-         interpolation = \"Linear\"\n\n\
-         [[morph_tracks.weights.keyframes]]\n\
-         time = 0.0\n\
-         value = 0.0\n\n\
-         [[morph_tracks.weights.keyframes]]\n\
-         time = 1.0\n\
-         value = 1.0\n",
-    )
-    .unwrap();
-    let asset_id = import_project_asset(&service, &mut state, relative_path, false).unwrap();
-    state.select_asset(&asset_id.to_string());
-
-    let view = selected_animation_view(&state).expect("animation clip view");
-    assert_eq!(view.context_label, "Animation Clip3D");
-    assert!(view.editable);
-    assert_eq!(view.lanes.len(), 4);
-    assert_eq!(view.lanes[0].group, "Bone 0");
-    assert_eq!(view.lanes[0].name, "Translation");
-    assert_eq!(view.lanes[0].value_kind, "Vec3Curve");
-    assert_eq!(view.lanes[0].summary, "2 keys");
-    assert_eq!(view.lanes[0].keys[1].time, 1.0);
-    assert_eq!(view.lanes[0].keys[1].value, "[2, 0, 0]");
-    assert_eq!(view.lanes[3].group, "Morph Targets");
-    assert_eq!(view.lanes[3].name, "Smile");
-    assert_eq!(view.lanes[3].keys[1].value, "1");
-    assert!(view.status_label.contains("8 keys"));
+    for (path, document) in [
+        (
+            "assets/sprites/idle.acaciadata",
+            "type = \"acacia.animation2d.spriteanimationclip\"\n\
+             schema = \"acacia.sprite_animation_clip\"\n\
+             name = \"idle\"\n",
+        ),
+        (
+            "assets/animations/idle.acaciadata",
+            "type = \"acacia.animation3d.animationclip3d\"\n\
+             schema = \"acacia.animation_clip_3d.v1\"\n\
+             duration = 2.5\n",
+        ),
+    ] {
+        let source = project_dir.join(path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(&source, document).unwrap();
+        let rows = data_inspector_fields(&project_dir, path, &DataAssetManifest::default());
+        assert!(
+            rows.is_empty(),
+            "engine clip types must not show the generic Build Scripts data hint"
+        );
+    }
 }

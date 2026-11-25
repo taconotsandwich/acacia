@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 acacia-app = { path = "../../../../acacia-app" }
 acacia-animation3d = { path = "../../../../acacia-animation3d", default-features = false, optional = true }
+acacia-animation3d-editor = { path = "../../../../acacia-animation3d-editor", optional = true }
 acacia-audio-device = { path = "../../../../acacia-audio-device", optional = true }
 acacia-audio-editor = { path = "../../../../acacia-audio-editor", optional = true }
 acacia-audio-mixer = { path = "../../../../acacia-audio-mixer", optional = true }
@@ -78,6 +79,8 @@ editor-package-acacia-animation3d = [
     "acacia-editor/editor-package-acacia-animation3d",
     "acacia-editor-host/editor-package-acacia-animation3d",
     "dep:acacia-animation3d",
+    "dep:acacia-animation3d-editor",
+    "acacia-animation3d-editor/host",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
@@ -118,6 +121,7 @@ editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-host/editor-package-acacia-animation2d",
+    "acacia-animation3d-editor?/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -182,6 +186,7 @@ editor-package-acacia-graph = [
     "acacia-editor-host/editor-package-acacia-graph",
     "dep:acacia-graph",
     "acacia-animation3d?/graph-authoring",
+    "acacia-animation3d-editor?/graph",
     "acacia-audio-editor?/graph",
 ]
 editor-package-acacia-video = [

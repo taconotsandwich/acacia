@@ -3,15 +3,16 @@
 
 use std::sync::Arc;
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
-    presentation::{
-        options::ReferenceOptionRow,
-        retarget::{path_label, stamp},
-    },
+use acacia_animation3d_editor::{
+    presentation::retarget::{path_label, stamp},
     retarget_authoring::{
         AnimationClip3D, BonePath, RetargetEditorSnapshot, RetargetMapEdit, Skeleton,
     },
+    session::RetargetEditing,
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
+    presentation::options::ReferenceOptionRow,
     session::{EditorCommandResult, EditorSession},
     state::{EditorPanelSnapshot, SkeletonPoseView},
 };
@@ -191,8 +192,8 @@ struct RetargetReference {
 impl ReferenceTarget for RetargetReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
-            .retarget_panel
-            .as_ref()
+            .extensions
+            .get::<RetargetEditorSnapshot>()
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
@@ -205,8 +206,8 @@ impl ReferenceTarget for RetargetReference {
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {
         self.slot.bone_side()?;
         let pose = snapshot
-            .retarget_panel
-            .as_ref()
+            .extensions
+            .get::<RetargetEditorSnapshot>()
             .and_then(|view| self.slot.pose(view));
         Some(pose.map_or_else(Vec::new, bone_rows))
     }
@@ -236,7 +237,7 @@ pub(in crate::animation) fn reference_field(
     let row = event.item_text_key().and_then(|key| key.parse().ok());
     let slot = Slot::of(event.authored_id(), row)?;
     let snapshot = session.read().snapshot;
-    let view = snapshot.retarget_panel.as_ref()?;
+    let view = snapshot.extensions.get::<RetargetEditorSnapshot>()?;
     let (kind, filter) = match slot {
         Slot::SourceSkeleton | Slot::TargetSkeleton => ("asset", Skeleton::TYPE_NAME),
         Slot::PreviewClip => ("asset", AnimationClip3D::TYPE_NAME),

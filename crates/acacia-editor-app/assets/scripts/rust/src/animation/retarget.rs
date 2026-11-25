@@ -1,12 +1,15 @@
 use std::collections::BTreeMap;
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     presentation::retarget::{bone_label, diagnostics, stamp},
     retarget_authoring::{
         BonePath, RetargetBoneMapping, RetargetEditorSnapshot, RetargetMap, RetargetMapEdit,
         RetargetRootMotion, RetargetTranslation, Skeleton, UnmappedBonePolicy,
     },
+    session::RetargetEditing,
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
     session::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
         EditorSession,
@@ -42,7 +45,7 @@ impl Retarget {
         snapshot: &EditorPanelSnapshot,
         collections: &mut UiCollectionRows,
     ) {
-        let view = snapshot.retarget_panel.as_ref();
+        let view = snapshot.extensions.get::<RetargetEditorSnapshot>();
         self.stamp = view.map(stamp).unwrap_or_default();
         let selected = snapshot.assets.iter().any(|asset| {
             asset.id == snapshot.selected_asset_id

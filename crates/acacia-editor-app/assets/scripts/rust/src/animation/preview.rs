@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use acacia_animation3d_editor::session::{SpriteFrames, SpritePreviewing};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};

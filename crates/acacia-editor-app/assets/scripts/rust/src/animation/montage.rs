@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
+use acacia_animation3d_editor::{
     montage_authoring::{
-        BlendCurve, Montage, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor,
-        PlaybackStop, SlotReplacement,
+        BlendCurve, Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback,
+        MontageSectionDescriptor, PlaybackStop, SlotReplacement,
     },
     presentation::montage::{preview_status, stamp},
+};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint},
     state::EditorPanelSnapshot,
 };
@@ -39,7 +41,7 @@ impl MontagePanel {
         snapshot: &EditorPanelSnapshot,
         collections: &mut UiCollectionRows,
     ) {
-        let view = snapshot.montage_panel.as_ref();
+        let view = snapshot.extensions.get::<MontageEditorSnapshot>();
         self.stamp = view.map(stamp).unwrap_or_default();
         let selected = snapshot.assets.iter().any(|asset| {
             asset.id == snapshot.selected_asset_id

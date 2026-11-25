@@ -80,36 +80,17 @@ fn write_ui_test_project_manifest(project_dir: &Path) {
 #[test]
 fn animation_and_timeline_project_modules_are_package_split() {
     let project_src = include_str!("../../project.rs");
-    let animation_src = include_str!("../../project/animation.rs");
     let lifecycle_src = include_str!("../../project/asset_lifecycle/entries.rs");
 
     assert!(
-        project_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-animation3d\")]\n#[path = \"project/animation.rs\"]\nmod animation;"
-        ) && !project_src.contains("mod timeline;"),
-        "project Animation must compile behind its package feature, and acacia-editor has no Timeline module"
-    );
-    for token in [
-        "create_animation_clip_asset",
-        "sprite_animation_clip_set_sample_rate",
-        "animation_clip3d_set_sample_rate",
-        "animation_clip_inspector_fields",
-        "selected_animation_view",
-    ] {
-        assert!(
-            animation_src.contains(token),
-            "project Animation module must own `{token}`"
-        );
-    }
-    assert!(
-        !animation_src.contains("selected_timeline_view"),
-        "project Animation module must not own Timeline selection"
+        !project_src.contains("mod animation;") && !project_src.contains("mod timeline;"),
+        "acacia-editor has no Animation or Timeline project module; each lives in its package's crate"
     );
     assert!(
-        lifecycle_src.contains("use super::super::animation::animation_clip_inspector_fields;")
-            && lifecycle_src.contains("use crate::package::asset_kinds;")
+        lifecycle_src.contains("use crate::package::asset_kinds;")
+            && !lifecycle_src.contains("animation")
             && !lifecycle_src.contains("timeline"),
-        "asset lifecycle must source Animation inspector rows from their owning module"
+        "asset lifecycle must source Animation and Timeline inspector rows from the package asset kinds"
     );
 }
 
@@ -198,42 +179,6 @@ git = "https://example.invalid/remote-scripts.git"
 
     assert!(error.contains("remote-scripts"));
     assert!(error.contains("package build/install"));
-}
-
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[test]
-fn animation_view_is_split_from_animation_authoring() {
-    let animation_src = include_str!("../../project/animation.rs");
-    let view_src = concat!(
-        include_str!("../../project/animation/view.rs"),
-        include_str!("../../project/animation/sprite_view.rs"),
-    );
-
-    assert!(
-        animation_src.contains("#[path = \"animation/view.rs\"]\nmod view;"),
-        "animation module must keep inspector and panel shaping in a focused submodule"
-    );
-    assert!(
-        animation_src.contains("pub(super) use view::animation_clip_inspector_fields;")
-            && animation_src.contains("pub(crate) use view::selected_animation_view;"),
-        "animation module must re-export view entry points through the existing API"
-    );
-    for token in [
-        "pub(in crate::project) fn animation_clip_inspector_fields(",
-        "pub(crate) fn selected_animation_view(",
-        "fn animation_clip3d_lanes(",
-        "fn selected_sprite_animation_clip_view(",
-        "fn selected_animation_node_view(",
-    ] {
-        assert!(
-            view_src.contains(token),
-            "animation view module must own `{token}`"
-        );
-        assert!(
-            !animation_src.contains(token),
-            "animation authoring module must not own view token `{token}`"
-        );
-    }
 }
 
 #[test]

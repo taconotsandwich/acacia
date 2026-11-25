@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use acacia_animation3d_editor::session::PosePreviewing;
 use acacia_core::AssetId;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor_manifest::build_project_component_manifest;

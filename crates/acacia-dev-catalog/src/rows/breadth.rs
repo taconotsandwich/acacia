@@ -28,6 +28,7 @@ const MANAGED_EDITOR_OUTPUT: &str = "target/acacia-dev/editor-declarations/bin/A
 const MANAGED_SOURCE_GENERATOR: &str = "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
+    "acacia-animation3d-editor",
     "acacia-editor-cli",
     "acacia-editor-host",
     "acacia-editor-app",

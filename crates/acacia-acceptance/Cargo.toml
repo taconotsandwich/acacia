@@ -207,6 +207,7 @@ acacia-animation2d = [
     "acacia?/acacia-animation2d",
     "dep:acacia-animation2d-editor",
     "dep:acacia-animation2d",
+    "acacia-animation3d-editor?/animation2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",

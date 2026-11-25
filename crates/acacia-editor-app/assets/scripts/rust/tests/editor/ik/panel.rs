@@ -7,8 +7,8 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
     animation_graph_domain,
 };
+use acacia_animation3d_editor::ik_authoring::IkPanelView;
 use acacia_editor::{
-    ik_authoring::IkPanelView,
     presentation::preview::AssetPreviewSelection,
     session::{EditorSession, GraphConnectionProposal, GraphSchemaHooks},
 };
@@ -218,8 +218,9 @@ impl Panel {
             .handle()
             .read()
             .snapshot
-            .ik_panel
-            .clone()
+            .extensions
+            .get::<IkPanelView>()
+            .cloned()
             .expect("the panel is open")
     }
 

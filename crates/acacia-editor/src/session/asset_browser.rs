@@ -100,27 +100,6 @@ impl EditorSession {
                     Vec::new(),
                 );
             }
-            #[cfg(not(feature = "editor-package-acacia-animation3d"))]
-            AssetCreation::AnimationClip => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include acacia-animation3d.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
-            #[cfg(not(all(
-                feature = "editor-package-acacia-animation2d",
-                feature = "editor-package-acacia-animation3d"
-            )))]
-            AssetCreation::SpriteClip => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include sprite clip authoring.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
             AssetCreation::Tween => {
                 let Some(kind) = crate::package::new_asset("tween") else {
                     return EditorCommandResult::failed(
@@ -152,17 +131,28 @@ impl EditorSession {
                 let (result, path) = self.create_ui_document(&name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            #[cfg(feature = "editor-package-acacia-animation3d")]
             AssetCreation::AnimationClip => {
-                let (result, path) = self.create_animation_clip(&name, 1.0, 30.0);
+                let Some(kind) = crate::package::new_asset("animation-clip") else {
+                    return EditorCommandResult::failed(
+                        "This editor build does not include acacia-animation3d.",
+                        "assets",
+                        super::EditorCommandErrorKind::State,
+                        Vec::new(),
+                    );
+                };
+                let (result, path) = (kind.create)(self, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            #[cfg(all(
-                feature = "editor-package-acacia-animation2d",
-                feature = "editor-package-acacia-animation3d"
-            ))]
             AssetCreation::SpriteClip => {
-                let (result, path) = self.create_sprite_clip(&name);
+                let Some(kind) = crate::package::new_asset("sprite-clip") else {
+                    return EditorCommandResult::failed(
+                        "This editor build does not include sprite clip authoring.",
+                        "assets",
+                        super::EditorCommandErrorKind::State,
+                        Vec::new(),
+                    );
+                };
+                let (result, path) = (kind.create)(self, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Timeline => {

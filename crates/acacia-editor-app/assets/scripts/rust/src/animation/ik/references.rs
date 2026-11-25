@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use acacia_editor::{
+use acacia_animation3d_editor::{
     ik_authoring::{IkEdit, IkPanelView, IkRow, IkRowKind},
-    presentation::{options::ReferenceOptionRow, retarget::path_label},
-    state::EditorPanelSnapshot,
+    presentation::retarget::path_label,
+    session::IkEditing,
 };
+use acacia_editor::{presentation::options::ReferenceOptionRow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
@@ -22,16 +23,16 @@ struct IkReference {
 impl ReferenceTarget for IkReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
-            .ik_panel
-            .as_ref()
+            .extensions
+            .get::<IkPanelView>()
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
     fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
         let snapshot = session.read().snapshot;
         let view = snapshot
-            .ik_panel
-            .as_ref()
+            .extensions
+            .get::<IkPanelView>()
             .filter(|view| stamp(view) == self.stamp)
             .ok_or("The graph changed while this list was open.")?;
         let node = view.node.ok_or("Select an inverse kinematics node.")?;
@@ -48,7 +49,7 @@ impl ReferenceTarget for IkReference {
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {
-        let view = snapshot.ik_panel.as_ref();
+        let view = snapshot.extensions.get::<IkPanelView>();
         let row = view.and_then(|view| view.rows.iter().find(|row| row.path == self.path));
         Some(
             view.zip(row)
@@ -106,7 +107,7 @@ pub(in crate::animation) fn reference_field(
     }
     let path = event.item_text_key()?.to_owned();
     let snapshot = session.read().snapshot;
-    let view = snapshot.ik_panel.as_ref()?;
+    let view = snapshot.extensions.get::<IkPanelView>()?;
     let row = view.rows.iter().find(|row| row.path == path)?;
     let field = ReferenceField {
         kind: "list".into(),

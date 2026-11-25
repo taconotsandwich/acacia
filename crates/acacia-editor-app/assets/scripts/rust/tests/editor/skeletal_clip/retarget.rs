@@ -2,7 +2,7 @@
 //! the skeleton, bone and clip pickers, the row settings and Apply.
 
 use super::*;
-use acacia_editor::retarget_authoring::{
+use acacia_animation3d_editor::retarget_authoring::{
     RetargetEditorSnapshot, RetargetGoalSpace, RetargetMapDocument, RetargetTranslation,
     UnmappedBonePolicy,
 };
@@ -28,7 +28,11 @@ impl SkeletalClipFixture {
 
     fn map(&self) -> RetargetEditorSnapshot {
         let snapshot = self.thread.handle().read().snapshot;
-        snapshot.retarget_panel.clone().unwrap()
+        snapshot
+            .extensions
+            .get::<RetargetEditorSnapshot>()
+            .cloned()
+            .unwrap()
     }
 
     /// What Apply wrote.

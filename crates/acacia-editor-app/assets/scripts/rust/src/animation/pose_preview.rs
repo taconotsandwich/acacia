@@ -1,4 +1,5 @@
-use acacia_editor::pose_preview::ANIMATION_GRAPH_DOMAIN_KEY;
+use acacia_animation3d_editor::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseGraphPreviewView};
+use acacia_animation3d_editor::session::PosePreviewing;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -29,7 +30,7 @@ impl PosePreview {
         collections: &mut UiCollectionRows,
     ) {
         self.parameters.publish(commands);
-        let view = snapshot.pose_preview.as_ref();
+        let view = snapshot.extensions.get::<PoseGraphPreviewView>();
         let authored = snapshot
             .graph_editor
             .as_ref()
@@ -101,7 +102,7 @@ impl PosePreview {
                 event,
                 session,
                 move |snapshot| {
-                    let view = snapshot.pose_preview.as_ref()?;
+                    let view = snapshot.extensions.get::<PoseGraphPreviewView>()?;
                     let parameter = view.parameters.iter().find(|held| held.name == row)?;
                     Some(parameter.value.clone())
                 },

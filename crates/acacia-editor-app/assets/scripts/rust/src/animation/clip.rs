@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use acacia_core::Asset;
-use acacia_editor::{
+use acacia_animation3d_editor::{
     presentation::clip_preview::{
         clip_output_rows, clip_preview_stale, clip_skeleton_label, selected_clip_preview,
     },
     retarget_authoring::AnimationClip3D,
-    state::EditorPanelSnapshot,
+    session::ClipPreviewing,
 };
+use acacia_core::Asset;
+use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};

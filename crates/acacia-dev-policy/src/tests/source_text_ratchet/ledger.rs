@@ -3,6 +3,10 @@
 // renaming, replacement, or addition fails. Keep sorted by path and test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
+        "crates/acacia-animation3d-editor/src/tests/project/animation.rs",
+        "project::animation::tests::animation_view_is_split_from_animation_authoring",
+    ),
+    (
         "crates/acacia-boot/src/tests/ffi.rs",
         "tests::ffi::header_names_every_exported_symbol",
     ),
@@ -141,10 +145,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-editor/src/tests/project/setup.rs",
         "project::tests::animation_and_timeline_project_modules_are_package_split",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::animation_view_is_split_from_animation_authoring",
     ),
     (
         "crates/acacia-editor/src/tests/project/setup.rs",

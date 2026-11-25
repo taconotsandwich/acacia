@@ -104,7 +104,9 @@ impl EditorSession {
         }
     }
 
-    pub(in crate::session) fn authored_list(
+    /// The list `property` of the open graph's `node` holds, its default
+    /// when the node does not author one.
+    pub fn authored_list(
         &self,
         node: &str,
         property: &str,

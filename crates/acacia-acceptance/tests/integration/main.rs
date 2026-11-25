@@ -19,7 +19,7 @@ mod package_windows;
     feature = "import-worker-fixtures",
     any(feature = "acacia-graph", feature = "acacia-timeline")
 ))]
-#[path = "../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
+#[path = "../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
 mod rig;
 
 // The route registry with the package routes the editor app links.

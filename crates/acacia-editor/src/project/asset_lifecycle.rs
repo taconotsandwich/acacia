@@ -25,8 +25,8 @@ mod lifecycle_state;
 #[path = "asset_lifecycle/registry_io.rs"]
 mod registry_io;
 use lifecycle_state::AssetLifecycleScanContext;
-#[cfg(test)]
-pub(crate) use registry_io::fixture_worker_executable;
+#[cfg(any(test, feature = "import-worker-fixtures"))]
+pub use registry_io::fixture_worker_executable;
 #[cfg(test)]
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
@@ -34,7 +34,7 @@ pub(crate) use registry_io::{
     committed_generation, prepare_editor_target, project_import_service_for_project,
     register_project_source_asset, validate_asset_registry_for_project,
 };
-pub(crate) fn load_asset_registry(
+pub fn load_asset_registry(
     service: &ProjectImportService,
     project_dir: &Path,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {

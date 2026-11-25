@@ -33,7 +33,7 @@ pub(crate) fn asset_source_file(state: &EditorState, registry_path: &str) -> Opt
     resolve_asset_source_file(&project_dir, &source_path).ok()?
 }
 
-pub(crate) fn open_graph_asset_source(
+pub fn open_graph_asset_source(
     state: &EditorState,
     asset_id: &str,
 ) -> Result<(AssetId, PathBuf, GraphSourceDocument), GraphAuthoringError> {

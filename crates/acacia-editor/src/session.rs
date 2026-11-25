@@ -15,9 +15,6 @@ use crate::{
 #[cfg(test)]
 use crate::state::{EditorState, NodeDimension};
 
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "session/animation.rs"]
-mod animation;
 mod asset_browser;
 #[path = "session/asset_bytes.rs"]
 mod asset_bytes;
@@ -93,14 +90,6 @@ mod world_actions;
 mod worlds;
 pub use world_actions::WorldAssetTarget;
 
-#[cfg(all(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-graph"
-))]
-pub use animation::{
-    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
-    InspectedSprite,
-};
 pub use domains::SessionDomain;
 use domains::SessionDomains;
 pub use edit_context::EditContext;
@@ -525,7 +514,8 @@ impl EditorSession {
     }
 }
 
-fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
+/// The command error kind a failed project operation reports.
+pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
     match err {
         EditorProjectError::State(_) => EditorCommandErrorKind::State,
         EditorProjectError::AssetRegistry(_)

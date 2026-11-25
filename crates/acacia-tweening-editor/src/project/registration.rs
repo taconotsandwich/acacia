@@ -7,7 +7,6 @@ use super::{inspector_fields, set_inspector_field};
 #[linkme::distributed_slice(ASSET_KINDS)]
 static TWEEN_ASSETS: AssetKindProvider = AssetKindProvider {
     package: "acacia-tweening",
-    claim: AssetKindClaim::FieldKey("tween:"),
+    claim: AssetKindClaim::FieldKey("tween:", set_inspector_field),
     inspector_fields,
-    set_field: set_inspector_field,
 };

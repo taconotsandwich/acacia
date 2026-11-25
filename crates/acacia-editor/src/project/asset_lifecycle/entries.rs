@@ -1,6 +1,4 @@
 use super::super::EditorProjectError;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-use super::super::animation::animation_clip_inspector_fields;
 use super::super::data_inspector::{
     data_inspector_fields, data_kind_label, data_type_name_for_entry,
 };
@@ -60,8 +58,6 @@ pub(super) fn from_registry_entry(
         import_record,
     ));
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
     inspector_fields.extend(data_inspector_fields(
         project_dir,
         entry.path(),

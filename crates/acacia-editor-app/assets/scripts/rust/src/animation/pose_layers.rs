@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
-use acacia_editor::pose_layers::{PoseLayerKind, PoseLayerRow, pose_layer_stack};
-use acacia_editor::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseMaskView};
+use acacia_animation3d_editor::pose_layers::{PoseLayerKind, PoseLayerRow, pose_layer_stack};
+use acacia_animation3d_editor::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseMaskView};
+use acacia_animation3d_editor::session::PoseMaskEditing;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
@@ -102,7 +103,7 @@ impl PoseLayers {
             .filter(|graph| graph.document.domain.key.as_str() == ANIMATION_GRAPH_DOMAIN_KEY)
             .map(pose_layer_stack)
             .unwrap_or_default();
-        let mask = snapshot.pose_mask.as_ref();
+        let mask = snapshot.extensions.get::<PoseMaskView>();
         let layered = stack.iter().any(|row| row.kind != PoseLayerKind::Base);
         flag(
             commands,
@@ -164,7 +165,12 @@ impl PoseLayers {
                 event,
                 session,
                 move |snapshot| {
-                    let weight = snapshot.pose_mask.as_ref()?.bones.get(bone)?.weight;
+                    let weight = snapshot
+                        .extensions
+                        .get::<PoseMaskView>()?
+                        .bones
+                        .get(bone)?
+                        .weight;
                     Some(weight.to_string())
                 },
                 move |session, value| session.set_pose_mask_weight(bone, &value),

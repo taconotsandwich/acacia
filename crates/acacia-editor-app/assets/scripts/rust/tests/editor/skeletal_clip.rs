@@ -3,16 +3,14 @@
 //! inspector's reimport button.
 
 use super::*;
-use acacia_editor::{
-    clip_preview::ClipPreviewSnapshot, presentation::asset_structure::AssetStructurePanel,
-    session::EditorSession,
-};
+use acacia_animation3d_editor::clip_preview::ClipPreviewSnapshot;
+use acacia_editor::{presentation::asset_structure::AssetStructurePanel, session::EditorSession};
 
 #[path = "skeletal_clip/authored.rs"]
 mod authored;
 #[path = "skeletal_clip/retarget.rs"]
 mod retarget;
-#[path = "../../../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
+#[path = "../../../../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
 pub(super) mod rig;
 #[path = "skeletal_clip/source.rs"]
 mod source;
@@ -98,8 +96,9 @@ impl SkeletalClipFixture {
             .handle()
             .read()
             .snapshot
-            .clip_preview
-            .clone()
+            .extensions
+            .get::<ClipPreviewSnapshot>()
+            .cloned()
             .unwrap()
     }
 
@@ -345,7 +344,8 @@ fn an_imported_clip_shows_its_bones_and_scrubs_through_the_runtime_sampler() {
             .handle()
             .read()
             .snapshot
-            .clip_preview
+            .extensions
+            .get::<ClipPreviewSnapshot>()
             .is_none()
     );
     assert_eq!(fixture.output("clip"), None);

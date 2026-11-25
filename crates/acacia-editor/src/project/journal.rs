@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use acacia_asset::Sha256Digest;
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
@@ -41,6 +42,19 @@ pub(super) struct AssetFileRewrite {
 }
 
 impl AssetFilesystemOperation {
+    /// An edit under `label` that left the project at `generation`.
+    pub fn unchanged(label: String, project_dir: PathBuf, generation: Sha256Digest) -> Self {
+        Self {
+            transaction_id: EditorTransactionId::new(),
+            label,
+            project_dir,
+            before_generation_sha256: generation.clone(),
+            after_generation_sha256: generation,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        }
+    }
+
     /// The assets and files this operation changed when it was applied.
     pub(crate) fn touched(&self) -> (Vec<AssetId>, Vec<PathBuf>) {
         let asset_ids = self.rewrites.iter().map(|rewrite| rewrite.asset_id);

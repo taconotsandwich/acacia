@@ -1,9 +1,3 @@
-#[cfg(all(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod skeletal;
-
 use acacia_editor::authoring_source::node_asset_source_path;
 use acacia_editor::authoring_source::project_source_file;
 use acacia_editor::authoring_source::ui_document_source_path;
@@ -109,11 +103,8 @@ pub fn sync_asset_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
     let snapshot = session.snapshot();
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
-    if let Some(changed) = skeletal::sync(selection, &snapshot, renderer, active_key)? {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    if let Some(changed) = sync_package_preview(selection, &snapshot, renderer, active_key)? {
         return Ok(changed);
     }
     let preview = asset_preview_world(selection, &snapshot)?;
@@ -450,6 +441,57 @@ pub fn thumbnail_preview_world(
 
 pub(crate) fn empty_authoring_world() -> NodeFile {
     empty_viewport_preview_world("world").world
+}
+
+/// The preview a package draws for the selection, when one claims it: an
+/// empty world, or markers the viewport frames when the subject changes.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+fn sync_package_preview(
+    selection: &AssetPreviewSelection,
+    snapshot: &EditorPanelSnapshot,
+    renderer: &mut ViewportRenderer,
+    active_key: &mut Option<ViewportPreviewKey>,
+) -> Result<Option<bool>, String> {
+    use acacia_editor::package::PackageViewportPreview;
+
+    let Some(preview) = acacia_editor::package::viewport_preview(selection, snapshot) else {
+        return Ok(None);
+    };
+    renderer.set_ui_selection_highlight(None);
+    match preview {
+        PackageViewportPreview::Empty(context) => {
+            let empty = empty_viewport_preview_world(context);
+            if preview_content_matches(active_key.as_ref(), &empty.key) {
+                return Ok(Some(false));
+            }
+            renderer.reload_world(&empty.world)?;
+            renderer.set_selection(None);
+            *active_key = Some(empty.key);
+        }
+        PackageViewportPreview::Markers {
+            world,
+            subject,
+            content,
+            markers,
+        } => {
+            let key = ViewportPreviewKey::Package {
+                world,
+                subject,
+                content,
+            };
+            if preview_content_matches(active_key.as_ref(), &key) {
+                return Ok(Some(false));
+            }
+            let frame = !key.preserves_framing(active_key.as_ref());
+            renderer.reload_world(&empty_viewport_preview_world(world).world)?;
+            renderer.set_selection(None);
+            if let Some(markers) = markers() {
+                renderer.show_preview_markers(&markers, frame);
+            }
+            *active_key = Some(key);
+        }
+    }
+    Ok(Some(true))
 }
 
 fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {

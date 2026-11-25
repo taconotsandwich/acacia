@@ -1,12 +1,13 @@
 //! What each control of the motion database panel does to the session.
 
-use acacia_core::Asset;
-use acacia_editor::{
+use acacia_animation3d_editor::{
     motion_database_authoring::{FeatureWeights, MotionDatabaseEdit, MotionSearchSettings},
     presentation::motion_database::stamp,
     retarget_authoring::AnimationClip3D,
-    session::{EditorCommandResult, EditorSession},
+    session::MotionDatabaseEditing,
 };
+use acacia_core::Asset;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 
 /// How far past the last trajectory time a new one looks.
 const TRAJECTORY_STEP: f32 = 0.2;

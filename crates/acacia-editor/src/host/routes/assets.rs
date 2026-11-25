@@ -44,12 +44,12 @@ pub(in crate::host) fn dispatch(
         }
         #[cfg(not(feature = "editor-package-acacia-ui"))]
         AssetsRoute::AssetsEditorAssetsCreateUIDocument => unavailable("acacia-ui"),
-        #[cfg(feature = "editor-package-acacia-animation3d")]
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => {
-            host.assets_create_animation_clip_route(request)
+            match crate::package::new_asset("animation-clip").and_then(|kind| kind.create_route) {
+                Some(route) => route(host, request),
+                None => unavailable("acacia-animation3d"),
+            }
         }
-        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
-        AssetsRoute::AssetsEditorAssetsCreateAnimationClip => unavailable("acacia-animation3d"),
         AssetsRoute::AssetsEditorAssetsCreateTimeline => {
             match crate::package::new_asset("timeline").and_then(|kind| kind.create_route) {
                 Some(route) => route(host, request),

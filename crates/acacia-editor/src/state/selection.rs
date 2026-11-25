@@ -21,8 +21,9 @@ impl EditorState {
             .unwrap_or_else(|| self.current_selection())
     }
 
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub(crate) fn inspector_asset_id(&self) -> Option<String> {
+    /// The asset the Inspector shows, when it shows an asset and not a node
+    /// or the project settings.
+    pub fn inspector_asset_id(&self) -> Option<String> {
         if self.project_settings_target {
             return None;
         }

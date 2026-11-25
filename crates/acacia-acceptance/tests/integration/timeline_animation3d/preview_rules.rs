@@ -5,8 +5,10 @@
 use std::path::Path;
 
 use acacia_animation3d::{AnimationClip3D, Skeleton};
+use acacia_animation3d_editor::clip_preview::ClipPreviewSnapshot;
+use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
+use acacia_animation3d_editor::session::{AnimationEditing, ClipPreviewing, MontageEditing};
 use acacia_core::{Asset, AssetId};
-use acacia_editor::clip_preview::ClipPreviewSnapshot;
 use acacia_editor::session::EditorSession;
 use acacia_timeline_editor::session::{TimelineEditing, TimelineScrub};
 
@@ -56,7 +58,12 @@ fn open_clip(session: &mut EditorSession, clip: AssetId) {
 }
 
 fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
-    session.snapshot().clip_preview.unwrap()
+    session
+        .snapshot()
+        .extensions
+        .get::<ClipPreviewSnapshot>()
+        .cloned()
+        .unwrap()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -129,10 +136,14 @@ impl Bench {
         let snapshot = self.session.snapshot();
         match self.kind {
             Kind::Timeline => snapshot.timeline_preview.map(|preview| preview.time),
-            Kind::Clip => snapshot.clip_preview.map(|preview| preview.frame.time),
+            Kind::Clip => snapshot
+                .extensions
+                .get::<ClipPreviewSnapshot>()
+                .map(|preview| preview.frame.time),
             Kind::Montage => snapshot
-                .montage_panel
-                .and_then(|panel| panel.preview.ok())
+                .extensions
+                .get::<MontageEditorSnapshot>()
+                .and_then(|panel| panel.preview.as_ref().ok())
                 .map(|preview| preview.time),
         }
     }
@@ -142,8 +153,9 @@ impl Bench {
             Kind::Timeline => 8.0,
             Kind::Clip => 1.0,
             Kind::Montage => {
-                let panel = self.session.snapshot().montage_panel.unwrap();
-                panel.preview.unwrap().duration
+                let snapshot = self.session.snapshot();
+                let panel = snapshot.extensions.get::<MontageEditorSnapshot>().unwrap();
+                panel.preview.as_ref().unwrap().duration
             }
         }
     }
@@ -153,7 +165,8 @@ impl Bench {
             Kind::Timeline => self.timeline.clone(),
             Kind::Clip => self.clip.to_string(),
             Kind::Montage => {
-                let panel = self.session.snapshot().montage_panel.unwrap();
+                let snapshot = self.session.snapshot();
+                let panel = snapshot.extensions.get::<MontageEditorSnapshot>().unwrap();
                 panel.asset_id.to_string()
             }
         }

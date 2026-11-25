@@ -1,3 +1,5 @@
+use acacia_animation3d_editor::ik_authoring::{IkHandle, IkPanelView};
+use acacia_animation3d_editor::session::IkEditing;
 use acacia_editor_host::{
     game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
 };
@@ -111,12 +113,12 @@ fn buffer_point(point: [f32; 2], bounds: [f32; 4], session: &SessionHandle) -> O
 
 fn press(point: [f32; 2], bounds: [f32; 4], window: u64, session: &SessionHandle) -> Option<Grab> {
     let snapshot = session.read().snapshot;
-    let view = snapshot.ik_panel.as_ref()?;
+    let view = snapshot.extensions.get::<IkPanelView>()?;
     let handles = view.pose.as_ref()?.handles.clone();
     let [x, y] = buffer_point(point, bounds, session)?;
     let (handle, ray) = session.with_services(move |services| {
         let render = services.render();
-        let near = |handle: &&acacia_editor::ik_authoring::IkHandle| {
+        let near = |handle: &&IkHandle| {
             let [px, py] = render.asset_preview_screen_point(handle.position)?;
             let distance = (px as f32 - x).hypot(py as f32 - y);
             (distance <= GRAB_RADIUS).then_some(distance)

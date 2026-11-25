@@ -1,8 +1,9 @@
 //! The stack of layers a pose graph ends in and the bone mask of a layer, authored
 //! from the Animation panel and checked against the artifact the build imported.
 
+use acacia_animation3d_editor::pose_preview::PoseMaskView;
+use acacia_animation3d_editor::session::PoseMaskEditing;
 use acacia_editor::graph_authoring::GraphImportState;
-use acacia_editor::pose_preview::PoseMaskView;
 
 use super::super::super::activity::rows;
 use super::super::super::asset_preview::show;
@@ -136,7 +137,13 @@ fn stack_order(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 }
 
 fn mask_view(thread: &SessionThread) -> Option<PoseMaskView> {
-    thread.handle().read().snapshot.pose_mask.clone()
+    thread
+        .handle()
+        .read()
+        .snapshot
+        .extensions
+        .get::<PoseMaskView>()
+        .cloned()
 }
 
 fn mask_list(thread: &SessionThread, node: NodeId) -> Vec<f64> {

@@ -511,6 +511,11 @@ impl EditorSession {
         &self.workspace.state
     }
 
+    /// The Animation panel's selection and playhead.
+    pub fn animation_view(&self) -> &crate::presentation::animation::AnimationView {
+        &self.animation_view
+    }
+
     /// The Timeline panel's view state, which the timeline package drives.
     pub fn timeline_view(&self) -> &crate::presentation::timeline::TimelineView {
         &self.timeline_view

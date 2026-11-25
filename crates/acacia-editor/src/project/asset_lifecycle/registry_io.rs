@@ -144,7 +144,7 @@ pub(crate) fn project_import_service_for_project_target(
 /// directory is written by one command that always passes the feature, so what
 /// it holds can be stale but is never the wrong worker.
 #[cfg(any(test, feature = "import-worker-fixtures"))]
-pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
+pub fn fixture_worker_executable() -> std::path::PathBuf {
     if let Some(configured) = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH") {
         let executable = std::path::PathBuf::from(configured);
         assert!(

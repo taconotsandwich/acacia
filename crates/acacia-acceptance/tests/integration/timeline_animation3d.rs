@@ -2,9 +2,8 @@
 //! timeline, and a timeline's scrub preview keeps the rules a clip's and a
 //! montage's keep.
 
-use acacia_editor::project::{
-    create_animation_clip_asset, create_project_into_state, get_project_asset_by_path,
-};
+use acacia_animation3d_editor::project::create_animation_clip_asset;
+use acacia_editor::project::{create_project_into_state, get_project_asset_by_path};
 use acacia_editor::state::EditorState;
 use acacia_timeline_editor::project::selected_timeline_view;
 

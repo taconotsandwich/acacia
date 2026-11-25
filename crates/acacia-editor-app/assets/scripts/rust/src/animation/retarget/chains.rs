@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_editor::{
+use acacia_animation3d_editor::{
     presentation::retarget::bone_label,
     retarget_authoring::{
         BonePath, RetargetChain, RetargetChainMapping, RetargetEditorSnapshot, RetargetGoal,
