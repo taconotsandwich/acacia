@@ -932,7 +932,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering3d"]
-crates = ["acacia-water"]
+crates = ["acacia-water", "acacia-water-shader-aot"]
 runtime_features = ["acacia-water"]
 editor_features = ["editor-package-acacia-water"]
 runtime_feature_entries = ["dep:acacia-water", "acacia-water/runtime-render", "acacia-script-cs?/acacia-water"]
@@ -946,6 +946,7 @@ facade_features = ["acacia-water"]
 facade_feature_entries = ["dep:acacia-water", "acacia-water/runtime-render"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-water"]
 build_feature_entries = ["dep:acacia-water"]
+shader_aot_feature_entries = ["dep:acacia-water-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-water"]
 
 [[packages]]

@@ -191,6 +191,7 @@ _lint-runtime *args:
         -p acacia-vulkan-host \
         -p acacia-vulkan-video-capabilities \
         -p acacia-water \
+        -p acacia-water-shader-aot \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-winit \

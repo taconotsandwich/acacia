@@ -89,6 +89,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-vfx-shader-aot"
         | "acacia-video-ffmpeg"
         | "acacia-video-fixtures"
+        | "acacia-water-shader-aot"
         | "acacia-wgsl-minify"
         | "acacia-xatlas" => Ok(false),
         "acacia"

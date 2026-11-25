@@ -3339,6 +3339,7 @@ dependencies = [
  "acacia-vfx",
  "acacia-vfx-shader-aot",
  "acacia-water",
+ "acacia-water-shader-aot",
  "acacia-window",
  "acacia-zone",
  "bytemuck",
@@ -3995,6 +3996,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "acacia-water-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
+ "acacia-shader-groups",
 ]
 
 [[package]]

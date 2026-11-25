@@ -20,6 +20,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_vfx_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-environment3d")]
     acacia_environment3d_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-water")]
+    acacia_water_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -60,12 +62,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-terrain2d",
         requires: &[&["acacia-terrain2d"]],
         sets: acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
-    },
-    #[cfg(feature = "acacia-water")]
-    ShaderGroup {
-        name: "acacia-water",
-        requires: &[&["acacia-water"]],
-        sets: crate::water_registry::VARIANT_SETS,
     },
 ];
 

@@ -35,11 +35,6 @@ mod material_shader;
 mod package;
 mod project;
 mod selection;
-// Share the authored registry without linking gameplay back into its own
-// shader test toolchain.
-#[cfg(feature = "acacia-water")]
-#[path = "../../acacia-water/src/shader_registry.rs"]
-mod water_registry;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -124,7 +119,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     #[cfg(feature = "acacia-water")]
-    ("acacia-water", water_registry::VARIANT_SETS),
+    ("acacia-water", acacia_water_shader_aot::VARIANT_SETS),
 ];
 
 /// One successfully composed and validated variant, without the composed

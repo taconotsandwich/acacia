@@ -202,7 +202,10 @@ acacia-particles3d = [
     "dep:acacia-vfx",
     "dep:acacia-vfx-shader-aot",
 ]
-acacia-water = ["acacia-rendering3d"]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water-shader-aot",
+]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -248,6 +251,7 @@ acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
 acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot", optional = true }
+acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render"], optional = true }
@@ -257,7 +261,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"], optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", optional = true }
-acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"], optional = true }
+acacia-water = { path = "../acacia-water", features = ["runtime-render"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 
 # Bind-layout reflection records serialized next to the emitted artifacts.
