@@ -106,11 +106,7 @@ acacia-water = [
     "dep:acacia-water",
     "acacia-water/runtime",
 ]
-acacia-tilemap3d = [
-    "dimension-3d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap?/tilemap3d",
-]
+acacia-tilemap3d = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = ["acacia-binary/authoring", "acacia-loader/authoring"]
 acacia-video = [
@@ -140,7 +136,6 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 dashmap.workspace = true

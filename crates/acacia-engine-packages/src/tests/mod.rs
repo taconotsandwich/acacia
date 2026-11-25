@@ -19,6 +19,8 @@ const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
     include_str!("../../../acacia-scripting-ffi/Cargo.toml");
 const ACACIA_TILEMAP_CARGO_TOML: &str = include_str!("../../../acacia-tilemap/Cargo.toml");
 const ACACIA_TILEMAP_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap-ffi/Cargo.toml");
+const ACACIA_TILEMAP3D_FFI_CARGO_TOML: &str =
+    include_str!("../../../acacia-tilemap3d-ffi/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
     let manifest = toml::from_str::<toml::Value>(manifest).unwrap();

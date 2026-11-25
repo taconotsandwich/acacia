@@ -3318,6 +3318,7 @@ dependencies = [
  "acacia-terrain3d-ffi",
  "acacia-tilemap",
  "acacia-tilemap-ffi",
+ "acacia-tilemap3d-ffi",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
@@ -3460,7 +3461,6 @@ dependencies = [
  "acacia-profiler",
  "acacia-render3d",
  "acacia-scripting-core",
- "acacia-tilemap",
  "acacia-ui",
  "acacia-water",
  "acacia-zone",
@@ -3812,6 +3812,17 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-scripting-ffi",
+ "acacia-tilemap",
+]
+
+[[package]]
+name = "acacia-tilemap3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap",
 ]

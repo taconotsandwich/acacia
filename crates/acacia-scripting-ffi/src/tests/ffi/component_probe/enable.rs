@@ -10,12 +10,6 @@ fn get_enabled(entity: FfiEntity, kind: u32, output: &mut FfiBool) -> StatusCode
     acacia_component_get_enabled(entity, kind, Out::from(output))
 }
 
-/// Read the first kind in `category`; `output` keeps its value on failure.
-#[cfg(feature = "acacia-tilemap3d")]
-fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> StatusCode {
-    acacia_component_first(entity, category, Out::from(output))
-}
-
 #[test]
 fn transform_enablement_is_rejected_immediately_and_when_deferred() {
     let mut world = World::new();
@@ -116,52 +110,6 @@ fn zone3d_enablement_uses_the_common_component_api() {
 #[test]
 fn zone2d_enablement_uses_the_common_component_api() {
     zone_enablement_uses_the_common_component_api::<acacia_zone::Zone2D>("Zone2D", ZONE_2D_KIND);
-}
-
-#[cfg(feature = "acacia-tilemap3d")]
-#[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
-fn tilemap3d_is_a_listed_enableable_managed_kind() {
-    use acacia_tilemap::tilemap3d::Tilemap3D;
-    const TILEMAP_3D_KIND: u32 = 82;
-    let mut world = World::new();
-    world.register_component::<Tilemap3D>("Tilemap3D");
-    let entity = world.spawn();
-    world.add_component(entity, Tilemap3D::new());
-    enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_component_exists(entity.into(), TILEMAP_3D_KIND),
-            StatusCode::Ok
-        );
-        let mut first = u32::MAX;
-        assert_eq!(
-            component_first(entity.into(), COMPONENT_CATEGORY, &mut first),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            first, TILEMAP_3D_KIND,
-            "GetComponents<Component>() must list the tilemap"
-        );
-        for enabled in [false, true] {
-            assert_eq!(
-                acacia_component_set_enabled(entity.into(), TILEMAP_3D_KIND, enabled.into()),
-                StatusCode::Ok
-            );
-            let mut output = FfiBool::from(!enabled);
-            assert_eq!(
-                get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output),
-                StatusCode::Ok
-            );
-            assert_eq!(bool::from(output), enabled);
-            scope.with_mut(|world| {
-                assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);
-            });
-        }
-    })
-    .expect("no world is bound");
 }
 
 #[test]

@@ -104,19 +104,4 @@ pub(super) fn register() {
             _ => None,
         });
     }
-    #[cfg(feature = "acacia-tilemap3d")]
-    {
-        struct Kind82;
-        super::register_component_probe::<Kind82>(|world, entity, kind| match kind {
-            82 => gated_component_exists!(
-                82,
-                feature = "acacia-tilemap3d",
-                acacia_tilemap::tilemap3d::Tilemap3D,
-                world
-                    .get_component::<acacia_tilemap::tilemap3d::Tilemap3D>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
 }

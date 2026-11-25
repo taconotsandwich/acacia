@@ -188,6 +188,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-test-host"
         | "acacia-tilemap"
         | "acacia-tilemap-ffi"
+        | "acacia-tilemap3d-ffi"
         | "acacia-tree"
         | "acacia-tween"
         | "acacia-ui"

@@ -47,6 +47,8 @@ pub fn register() {
     acacia_terrain3d_ffi::register();
     #[cfg(feature = "acacia-tilemap")]
     acacia_tilemap_ffi::register();
+    #[cfg(feature = "acacia-tilemap3d")]
+    acacia_tilemap3d_ffi::register();
     #[cfg(all(
         feature = "acacia-animation2d",
         feature = "acacia-animation3d",

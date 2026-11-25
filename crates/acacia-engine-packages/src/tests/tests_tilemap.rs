@@ -27,8 +27,8 @@ fn tilemap_managed_server_features_are_data_only() {
 
     for manifest in [
         ACACIA_SCRIPTING_CARGO_TOML,
-        ACACIA_SCRIPTING_FFI_CARGO_TOML,
         ACACIA_TILEMAP_FFI_CARGO_TOML,
+        ACACIA_TILEMAP3D_FFI_CARGO_TOML,
     ] {
         let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
         let tilemap_dependency = manifest
