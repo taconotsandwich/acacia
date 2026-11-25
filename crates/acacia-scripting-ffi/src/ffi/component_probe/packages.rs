@@ -1,49 +1,4 @@
 pub(super) fn register() {
-    #[cfg(feature = "acacia-environment3d")]
-    {
-        struct Kind73;
-        super::register_component_probe::<Kind73>(|world, entity, kind| match kind {
-            73 => gated_component_exists!(
-                73,
-                feature = "acacia-environment3d",
-                acacia_environment::Atmosphere,
-                world
-                    .get_component::<acacia_environment::Atmosphere>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
-    #[cfg(feature = "acacia-environment3d")]
-    {
-        struct Kind74;
-        super::register_component_probe::<Kind74>(|world, entity, kind| match kind {
-            74 => gated_component_exists!(
-                74,
-                feature = "acacia-environment3d",
-                acacia_environment::SkyCubemap,
-                world
-                    .get_component::<acacia_environment::SkyCubemap>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
-    #[cfg(feature = "acacia-environment3d")]
-    {
-        struct Kind75;
-        super::register_component_probe::<Kind75>(|world, entity, kind| match kind {
-            75 => gated_component_exists!(
-                75,
-                feature = "acacia-environment3d",
-                acacia_environment::VolumetricClouds,
-                world
-                    .get_component::<acacia_environment::VolumetricClouds>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
     #[cfg(feature = "acacia-water")]
     {
         struct Kind78;
@@ -69,21 +24,6 @@ pub(super) fn register() {
                 acacia_water::Buoyancy,
                 world
                     .get_component::<acacia_water::Buoyancy>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
-    #[cfg(feature = "acacia-environment3d")]
-    {
-        struct Kind83;
-        super::register_component_probe::<Kind83>(|world, entity, kind| match kind {
-            83 => gated_component_exists!(
-                83,
-                feature = "acacia-environment3d",
-                acacia_environment::VolumetricFog,
-                world
-                    .get_component::<acacia_environment::VolumetricFog>(entity)
                     .is_some()
             ),
             _ => None,

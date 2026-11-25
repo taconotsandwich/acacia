@@ -94,11 +94,7 @@ acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
 acacia-animation2d = ["acacia-rendering2d"]
-acacia-environment3d = [
-    "acacia-rendering3d",
-    "dep:acacia-environment",
-    "acacia-environment/runtime",
-]
+acacia-environment3d = ["acacia-rendering3d"]
 acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water",
@@ -120,7 +116,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
-acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }

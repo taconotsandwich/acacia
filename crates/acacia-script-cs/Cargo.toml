@@ -211,7 +211,7 @@ acacia-animation2d = [
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
-    "acacia-scripting-ffi/acacia-environment3d",
+    "dep:acacia-environment3d-ffi",
 ]
 acacia-water = [
     "acacia-rendering3d",
@@ -290,6 +290,7 @@ acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false,
 acacia-tilemap3d-ffi = { path = "../acacia-tilemap3d-ffi", default-features = false, optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-cloth-ffi = { path = "../acacia-cloth-ffi", default-features = false, optional = true }
+acacia-environment3d-ffi = { path = "../acacia-environment3d-ffi", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

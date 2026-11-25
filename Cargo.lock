@@ -1793,6 +1793,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-environment3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-environment",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
@@ -3303,6 +3313,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-environment3d-ffi",
  "acacia-graph",
  "acacia-input",
  "acacia-input-ffi",
@@ -3459,7 +3470,6 @@ dependencies = [
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
- "acacia-environment",
  "acacia-ffi-abi",
  "acacia-light3d",
  "acacia-loader",
