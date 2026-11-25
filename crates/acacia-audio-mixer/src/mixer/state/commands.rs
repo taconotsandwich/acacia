@@ -3,7 +3,7 @@ use crate::stream::diagnostics::AudioDiagnosticsInternal;
 use super::*;
 use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceStart};
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 use crate::mixer::reclaim::Reclaim;
 
@@ -81,7 +81,7 @@ impl MixerEngine {
             {
                 let now = self.clock.current_samples();
                 for &id in &group.old {
-                    self.stop_voice(id, crate::Fade::NONE, now);
+                    self.stop_voice(id, acacia_audio_clock::Fade::NONE, now);
                 }
             }
             self.diagnostics.reject_voice();

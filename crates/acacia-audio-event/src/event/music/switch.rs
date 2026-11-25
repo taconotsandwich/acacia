@@ -17,13 +17,13 @@ use crate::event::nested::ChildRequest;
 use crate::event::reference::refuse_cycle;
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::{
     AudioEventDefinition, Instrument, event::music_switch::MusicSwitchContainer,
 };
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterKind};
 
 mod handover;

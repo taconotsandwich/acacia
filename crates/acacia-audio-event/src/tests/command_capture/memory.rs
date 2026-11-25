@@ -8,8 +8,8 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 #[test]
 fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {

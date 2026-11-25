@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
@@ -15,7 +16,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData, voice::fade::Fade,
+    event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,

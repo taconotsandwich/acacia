@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(test)]
-use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_clock::Fade;
 
 /// Resolves options that set no spatializer name.
 fn resolve(

@@ -16,10 +16,10 @@ use acacia_audio_core::AudioError;
 
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
-#[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 use acacia_audio_mixer::input::types::AudioInputOptions;
+#[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
+use acacia_audio_pcm::AudioTimestampSource;
+use acacia_audio_pcm::CaptureTimestamp;
 
 #[cfg(feature = "test-support")]
 pub mod convert;

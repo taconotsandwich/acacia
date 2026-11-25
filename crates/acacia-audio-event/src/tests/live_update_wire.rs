@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 
@@ -9,7 +10,7 @@ use acacia_audio_device::{
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
 use acacia_audio_mixer::{
     config::AudioConfig, event::AudioEventId, source_graph::GraphPin,
-    source_graph::SourceGraphOptions, voice::fade::Fade,
+    source_graph::SourceGraphOptions,
 };
 
 #[test]

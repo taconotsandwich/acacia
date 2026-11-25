@@ -5,12 +5,12 @@ use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 use crossbeam_channel::Receiver;
 
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -34,7 +34,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
             },
         )
         .unwrap();
-    let concurrency = acacia_audio_mixer::event::concurrency::ConcurrencyOptions {
+    let concurrency = acacia_audio_core::ConcurrencyOptions {
         groups: vec!["live".into()],
         protected: true,
         ..Default::default()
@@ -47,8 +47,8 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.apply_commands();
     assert!(
         rig.audio
-            .play_pcm_stream(acacia_audio_mixer::pcm::push::AudioPcmStreamOptions {
-                concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions {
+            .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions {
+                concurrency: acacia_audio_core::ConcurrencyOptions {
                     protected: false,
                     ..concurrency.clone()
                 },
@@ -65,7 +65,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.apply_commands();
     let stream = rig
         .audio
-        .play_pcm_stream(acacia_audio_mixer::pcm::push::AudioPcmStreamOptions {
+        .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions {
             concurrency,
             ..Default::default()
         })

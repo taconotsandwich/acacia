@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_spatial::AttenuationModel;
 use acacia_audio_spatial::SpatialParams;
 

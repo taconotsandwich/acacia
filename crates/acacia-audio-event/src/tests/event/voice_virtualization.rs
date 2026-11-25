@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
@@ -12,7 +13,7 @@ use acacia_audio_device::{
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::AudioEventId, event::TransitionLatePolicy,
-    state::options::PlayOptions, voice::fade::Fade, voice::monitor::PlaybackState,
+    state::options::PlayOptions, voice::monitor::PlaybackState,
     voice::oscillator::OscillatorOptions,
 };
 use acacia_audio_mixer::{

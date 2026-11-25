@@ -2,10 +2,10 @@ use acacia_binary::Value;
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_core::{validation::invalid, validation::non_empty};
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioStateEntry {

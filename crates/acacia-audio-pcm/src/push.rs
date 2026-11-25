@@ -1,11 +1,13 @@
-use crate::{AudioPcmFormat, Fade, StreamingVoiceProducer, VoiceMonitor};
+use crate::AudioPcmFormat;
 use acacia_audio_capture_api::StreamingVoiceCursor;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_clock::Fade;
+use acacia_audio_core::{AudioError, BusId, ConcurrencyOptions, VoiceId};
+use acacia_audio_spatial::AmbisonicOptions;
 
 #[derive(Debug, Clone)]
 pub struct AudioPcmStreamOptions {
-    pub ambisonic: Option<crate::AmbisonicOptions>,
-    pub concurrency: crate::ConcurrencyOptions,
+    pub ambisonic: Option<AmbisonicOptions>,
+    pub concurrency: ConcurrencyOptions,
     pub sample_rate: u32,
     pub channels: u16,
     /// Ring capacity in milliseconds. Playback starts when a quarter is full,
@@ -76,46 +78,118 @@ pub struct AudioPcmStreamStatus {
     pub voice_finished: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioPcmStreamPlaybackState {
+    Pending,
+    Scheduled,
+    Playing,
+    Paused,
+    Stopping,
+    Finished,
+    Stopped,
+    Rejected,
+    Evicted,
+    Virtualized,
+}
+
+pub trait AudioPcmStreamCompletionState: std::fmt::Debug + Send + Sync {
+    fn voice_finished(&self) -> bool;
+
+    fn stopped(&self) -> bool;
+
+    fn playback_state(&self) -> AudioPcmStreamPlaybackState;
+
+    fn position_seconds(&self) -> f64;
+}
+
+#[derive(Clone, Debug)]
+pub struct AudioPcmStreamCompletion {
+    state: std::sync::Arc<dyn AudioPcmStreamCompletionState>,
+}
+
+impl AudioPcmStreamCompletion {
+    pub fn new(state: impl AudioPcmStreamCompletionState + 'static) -> Self {
+        Self {
+            state: std::sync::Arc::new(state),
+        }
+    }
+
+    pub fn voice_finished(&self) -> bool {
+        self.state.voice_finished()
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.state.stopped()
+    }
+
+    pub fn playback_state(&self) -> AudioPcmStreamPlaybackState {
+        self.state.playback_state()
+    }
+
+    pub fn position_seconds(&self) -> f64 {
+        self.state.position_seconds()
+    }
+}
+
+pub trait AudioPcmStreamBackend: std::fmt::Debug {
+    fn voice(&self) -> VoiceId;
+
+    fn format(&self) -> AudioPcmFormat;
+
+    fn capacity_frames(&self) -> usize;
+
+    fn buffered_frames(&self) -> usize;
+
+    fn underrun_frames(&self) -> u64;
+
+    fn generation(&self) -> u64;
+
+    fn cursor(&self) -> Option<StreamingVoiceCursor>;
+
+    fn completion(&self) -> AudioPcmStreamCompletion;
+
+    fn write_interleaved(&mut self, samples: &[f32]) -> usize;
+
+    fn try_resize_buffer(&mut self, capacity_frames: usize) -> Result<bool, AudioError>;
+
+    fn flush(&mut self) -> u64;
+
+    fn finish(&mut self);
+}
+
 /// A bounded PCM writer attached to a normal mixer voice. Dropping the writer
 /// finishes its current generation; queued audio drains before the voice ends.
-/// Calls run on a control thread. A single producer may be moved between threads.
+/// Calls run on a control thread. The mixer supplies the voice backend.
 #[derive(Debug)]
 pub struct AudioPcmStream {
-    #[cfg(feature = "test-support")]
-    pub producer: StreamingVoiceProducer,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) producer: StreamingVoiceProducer,
-    #[cfg(feature = "test-support")]
-    pub voice: VoiceId,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) voice: VoiceId,
-    #[cfg(feature = "test-support")]
-    pub monitor: VoiceMonitor,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) monitor: VoiceMonitor,
-    #[cfg(feature = "test-support")]
-    pub finished: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) finished: bool,
+    backend: Box<dyn AudioPcmStreamBackend>,
+    completion: AudioPcmStreamCompletion,
+    finished: bool,
 }
 
 impl AudioPcmStream {
-    pub fn voice(&self) -> VoiceId {
-        self.voice
-    }
-    pub fn monitor(&self) -> &VoiceMonitor {
-        &self.monitor
-    }
-    pub fn format(&self) -> AudioPcmFormat {
-        AudioPcmFormat {
-            sample_rate: self.producer.sample_rate(),
-            channels: self.producer.channels(),
+    pub fn from_backend(backend: impl AudioPcmStreamBackend + 'static) -> Self {
+        let completion = backend.completion();
+        Self {
+            backend: Box::new(backend),
+            completion,
+            finished: false,
         }
     }
+
+    pub fn voice(&self) -> VoiceId {
+        self.backend.voice()
+    }
+    pub fn format(&self) -> AudioPcmFormat {
+        self.backend.format()
+    }
+    pub fn completion(&self) -> AudioPcmStreamCompletion {
+        self.completion.clone()
+    }
     pub fn status(&self) -> AudioPcmStreamStatus {
-        let capacity_frames = self.producer.capacity_frames();
-        let buffered_frames = self.producer.buffered_frames();
-        let voice_finished = self.monitor.read().state.is_terminal();
+        let capacity_frames = self.backend.capacity_frames();
+        let buffered_frames = self.backend.buffered_frames();
+        let voice_finished = self.completion.voice_finished();
         AudioPcmStreamStatus {
             capacity_frames,
             buffered_frames,
@@ -124,9 +198,9 @@ impl AudioPcmStream {
             } else {
                 capacity_frames.saturating_sub(buffered_frames)
             },
-            underrun_frames: self.producer.underrun_frames(),
-            generation: self.producer.generation(),
-            cursor: self.producer.cursor(),
+            underrun_frames: self.backend.underrun_frames(),
+            generation: self.backend.generation(),
+            cursor: self.backend.cursor(),
             finished: self.finished,
             voice_finished,
         }
@@ -134,39 +208,38 @@ impl AudioPcmStream {
     /// Write as many whole interleaved frames as fit. Partial trailing frames
     /// are ignored, as with `StreamingVoiceProducer::write_interleaved`.
     pub fn write_interleaved(&mut self, samples: &[f32]) -> usize {
-        if self.monitor.read().state.is_terminal() {
+        if self.completion.voice_finished() {
             return 0;
         }
-        self.producer.write_interleaved(samples)
+        self.backend.write_interleaved(samples)
     }
     /// Preserve queued PCM while replacing its ring on the control thread.
     /// Returns false if a previous resize is pending or unread frames do not
     /// yet fit. The new capacity is used by the consumer at its next read.
     pub fn try_resize_buffer(&mut self, capacity_frames: usize) -> Result<bool, AudioError> {
-        if self.finished || self.monitor.read().state.is_terminal() {
+        if self.finished || self.completion.voice_finished() {
             return Err(invalid("stream", "cannot resize a finished stream"));
         }
-        if capacity_frames == 0
-            || capacity_frames > 1_048_576 / usize::from(self.producer.channels())
+        if capacity_frames == 0 || capacity_frames > 1_048_576 / usize::from(self.format().channels)
         {
             return Err(invalid(
                 "capacity_frames",
                 "requires 1..=1048576 buffered samples",
             ));
         }
-        self.producer.try_resize_buffer(capacity_frames)
+        self.backend.try_resize_buffer(capacity_frames)
     }
     /// Discard buffered PCM and start a fresh generation. A voice that has
     /// already ended cannot restart; open another stream instead.
     pub fn flush(&mut self) -> Result<u64, AudioError> {
-        if self.finished || self.monitor.read().state.is_terminal() {
+        if self.finished || self.completion.voice_finished() {
             return Err(invalid("stream", "cannot flush a finished stream"));
         }
-        Ok(self.producer.flush())
+        Ok(self.backend.flush())
     }
     pub fn finish(&mut self) {
         self.finished = true;
-        self.producer.finish();
+        self.backend.finish();
     }
 }
 
@@ -180,29 +253,4 @@ test_access! {
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
 }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub trait AudioPcmStreamInternal {
-    fn from_parts(
-        producer: StreamingVoiceProducer,
-        voice: VoiceId,
-        monitor: VoiceMonitor,
-        finished: bool,
-    ) -> Self;
-}
-impl AudioPcmStreamInternal for AudioPcmStream {
-    fn from_parts(
-        producer: StreamingVoiceProducer,
-        voice: VoiceId,
-        monitor: VoiceMonitor,
-        finished: bool,
-    ) -> Self {
-        Self {
-            producer,
-            voice,
-            monitor,
-            finished,
-        }
-    }
 }

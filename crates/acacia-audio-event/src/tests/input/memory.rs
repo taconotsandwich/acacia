@@ -6,9 +6,9 @@ use acacia_audio_device::AudioInputSession;
 use acacia_audio_mixer::input::ring::CaptureShared;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
-use acacia_audio_mixer::input::timestamp::CaptureBlock;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::CaptureBlock;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 fn capture(memory: &AudioMemory) -> (CaptureWriter, CaptureReader) {
     capture_ring(16, 1, 48_000, clock(48_000), memory).unwrap()

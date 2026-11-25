@@ -11,12 +11,12 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::input::timestamp::AudioPcmRead;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
-use acacia_audio_mixer::pcm::recording::AudioRecording;
-use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
-use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmRead;
+use acacia_audio_pcm::recording::AudioRecording;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
+use acacia_audio_pcm::recording::AudioRecordingStatus;
 
 use super::*;
 
@@ -385,7 +385,7 @@ fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_inte
 fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_resets() {
     use acacia_audio_analysis::AudioAnalyzer;
     let mut run = Run::new();
-    let (mut tap, recording) = acacia_audio_mixer::pcm::recording::start(
+    let (mut tap, recording) = acacia_audio_pcm::recording::start(
         AudioPcmFormat {
             channels: 2,
             sample_rate: 48000,

@@ -15,8 +15,8 @@ use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp, Audio
 use super::{Callback, Port};
 use crate::input::shared::{CaptureBuffers, Destination};
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_pcm::AudioTimestampSource;
+use acacia_audio_pcm::CaptureTimestamp;
 test_access! {
 
 pub(super) struct Capture {
@@ -69,7 +69,7 @@ impl Capture {
                     unreachable!()
                 };
                 Destination {
-                    format: acacia_audio_mixer::pcm::AudioPcmFormat {
+                    format: acacia_audio_pcm::AudioPcmFormat {
                         channels: if port.processing.as_ref().unwrap().source_channel.is_some() {
                             1
                         } else {

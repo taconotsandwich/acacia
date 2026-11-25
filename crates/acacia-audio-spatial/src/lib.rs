@@ -1,6 +1,7 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
+pub mod ambisonic;
 pub mod geometry;
 pub mod reverb_zone;
 pub mod schema;
@@ -8,6 +9,7 @@ pub mod spatial;
 
 mod spatial_params;
 
+pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
 pub use geometry::{
     GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus,
 };

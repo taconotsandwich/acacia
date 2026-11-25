@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
@@ -13,7 +14,7 @@ use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, Mixer
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::output::objects::AudioStateInternal;
 use acacia_audio_mixer::{
-    config::AudioConfig, state::options::Placement, state::options::PlayOptions, voice::fade::Fade,
+    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
 };
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

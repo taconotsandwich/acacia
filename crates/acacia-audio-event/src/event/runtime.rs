@@ -1,5 +1,6 @@
 use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_clock::BeatTracker;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioNotice;
@@ -12,7 +13,7 @@ use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
 use acacia_audio_device::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::{state::options::Placement, voice::fade::Fade};
+use acacia_audio_mixer::state::options::Placement;
 use std::sync::Arc;
 
 pub struct AudioEvents {

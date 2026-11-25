@@ -1,4 +1,4 @@
-use crate::Fade;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::BusId;
 use acacia_audio_spatial::Attenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -22,9 +22,9 @@ pub enum Placement {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayOptions {
-    pub ambisonic: Option<crate::AmbisonicOptions>,
+    pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
     pub mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
-    pub concurrency: crate::ConcurrencyOptions,
+    pub concurrency: acacia_audio_core::ConcurrencyOptions,
     pub time_stretch: crate::TimeStretchOptions,
     pub preset: Option<crate::AudioPreset>,
     pub spatializer: Option<String>,

@@ -18,7 +18,6 @@ pub mod dsp;
 pub mod event;
 pub mod host;
 pub mod mixer;
-pub mod pcm;
 pub mod preset;
 pub mod processor;
 pub mod schema;
@@ -61,7 +60,7 @@ pub use command_capture::{
 };
 pub use config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
-pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
+pub use mixer::capture::{AudioCaptureOptions, AudioCaptureStatus};
 pub use mixer::compensation::{
     CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
 };
@@ -93,7 +92,6 @@ pub use voice::preset::{AudioPreset, EffectDefinition, EffectPreset};
 pub use voice::routing::VoiceSend;
 pub use voice::time_stretch::{TimeStretchOptions, TimeStretchQuality};
 pub use voice::{
-    fade::Fade,
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
     modulation::{
         LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
@@ -121,11 +119,11 @@ pub use backend::{AudioBackend, AudioBackendInfo};
 pub use event::{
     ActiveSnapshot, AudioBusBindings, AudioEventId, AudioSnapshotLoader, Automation,
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
-    ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,
-    MAX_CONCURRENCY_GROUPS, ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData,
-    TransitionLatePolicy, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation,
-    blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter,
-    transition_status, validate_group, validate_name, virtual_behavior,
+    ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS,
+    ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy,
+    VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings,
+    bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status,
+    validate_group, validate_name, virtual_behavior,
 };
 pub use mixer::BusCpuCost;
 pub use output_mode::AudioOutputMode;
@@ -135,21 +133,9 @@ pub use processor::{
 };
 pub use stream::diagnostics::AudioDiagnosticsSnapshot;
 pub mod input;
-pub use input::{AudioPcmRead, AudioTimestampSource};
-#[cfg(feature = "wav")]
-pub use pcm::file_recording;
-pub use pcm::{
-    AudioPcmFormat, AudioPcmOptions, AudioPcmStatus, AudioPcmSubscription, MAX_SUBSCRIPTIONS,
-    Shared, Tap, push, subscribe, validate_format,
-};
-
 pub use event::transition_status::TransitionPhase;
-
-pub use pcm::recording::{
-    AudioRecordedClip, AudioRecording, AudioRecordingOptions, AudioRecordingStatus,
-};
 pub mod channels;
-pub use channels::soundfield::{AmbisonicOptions, AmbisonicSpace, PreparedAmbisonic};
+pub use channels::soundfield::PreparedAmbisonic;
 mod hdr_inspection;
 pub use hdr_inspection::BusHdrInspection;
 
@@ -171,8 +157,3 @@ mod analyzer_tests;
 pub use event::bus_meters::{AudioBusMeter, AudioBusMeterInspection};
 
 pub use event::snapshot;
-pub use pcm::recording;
-
-#[cfg(all(test, feature = "wav"))]
-#[path = "tests/support/wait.rs"]
-mod wait;

@@ -1,6 +1,5 @@
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::push::AudioPcmStreamInternal;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
@@ -9,30 +8,36 @@ use glam::Vec3;
 
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::state::validate_render_format;
-use acacia_audio_mixer::voice::fade::Fade;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
+use acacia_audio_mixer::voice::monitor::{PlaybackState, VoiceMonitor};
 use acacia_audio_mixer::voice::scoring::VirtualVoice;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumer;
+use acacia_audio_mixer::voice::stream::StreamingVoiceProducer;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::push::{
+    AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState,
+    AudioPcmStreamPlaybackState,
+};
 test_access! {
 
 /// How a live stream starts.
 pub(crate) struct StreamPlay {
 #[cfg(feature="test-support")]
-    pub ambisonic: Option<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>,
+    pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
 #[cfg(not(feature="test-support"))]
-    pub(crate) ambisonic: Option<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>,
+    pub(crate) ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
 #[cfg(feature="test-support")]
     pub retiring: Option<VoiceId>,
 #[cfg(not(feature="test-support"))]
     pub(crate) retiring: Option<VoiceId>,
 #[cfg(feature="test-support")]
-    pub concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
+    pub concurrency: acacia_audio_core::ConcurrencyOptions,
 #[cfg(not(feature="test-support"))]
-    pub(crate) concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
+    pub(crate) concurrency: acacia_audio_core::ConcurrencyOptions,
 #[cfg(feature="test-support")]
     pub bus: BusId,
 #[cfg(not(feature="test-support"))]
@@ -49,6 +54,98 @@ pub(crate) struct StreamPlay {
     pub fade_in: Fade,
 #[cfg(not(feature="test-support"))]
     pub(crate) fade_in: Fade,
+}
+
+#[derive(Debug)]
+struct PcmStreamBackend {
+    producer: StreamingVoiceProducer,
+    voice: VoiceId,
+    completion: AudioPcmStreamCompletion,
+}
+
+#[derive(Debug)]
+struct VoicePcmStreamCompletion(VoiceMonitor);
+
+impl AudioPcmStreamCompletionState for VoicePcmStreamCompletion {
+    fn voice_finished(&self) -> bool {
+        self.0.read().state.is_terminal()
+    }
+
+    fn stopped(&self) -> bool {
+        self.0.read().state == PlaybackState::Stopped
+    }
+
+    fn playback_state(&self) -> AudioPcmStreamPlaybackState {
+        match self.0.read().state {
+            PlaybackState::Pending => AudioPcmStreamPlaybackState::Pending,
+            PlaybackState::Scheduled => AudioPcmStreamPlaybackState::Scheduled,
+            PlaybackState::Playing => AudioPcmStreamPlaybackState::Playing,
+            PlaybackState::Paused => AudioPcmStreamPlaybackState::Paused,
+            PlaybackState::Stopping => AudioPcmStreamPlaybackState::Stopping,
+            PlaybackState::Finished => AudioPcmStreamPlaybackState::Finished,
+            PlaybackState::Stopped => AudioPcmStreamPlaybackState::Stopped,
+            PlaybackState::Rejected => AudioPcmStreamPlaybackState::Rejected,
+            PlaybackState::Evicted => AudioPcmStreamPlaybackState::Evicted,
+            PlaybackState::Virtualized => AudioPcmStreamPlaybackState::Virtualized,
+        }
+    }
+
+    fn position_seconds(&self) -> f64 {
+        self.0.position_seconds()
+    }
+}
+
+impl AudioPcmStreamBackend for PcmStreamBackend {
+    fn voice(&self) -> VoiceId {
+        self.voice
+    }
+
+    fn format(&self) -> AudioPcmFormat {
+        AudioPcmFormat {
+            sample_rate: self.producer.sample_rate(),
+            channels: self.producer.channels(),
+        }
+    }
+
+    fn capacity_frames(&self) -> usize {
+        self.producer.capacity_frames()
+    }
+
+    fn buffered_frames(&self) -> usize {
+        self.producer.buffered_frames()
+    }
+
+    fn underrun_frames(&self) -> u64 {
+        self.producer.underrun_frames()
+    }
+
+    fn generation(&self) -> u64 {
+        self.producer.generation()
+    }
+
+    fn cursor(&self) -> Option<acacia_audio_capture_api::StreamingVoiceCursor> {
+        self.producer.cursor()
+    }
+
+    fn completion(&self) -> AudioPcmStreamCompletion {
+        self.completion.clone()
+    }
+
+    fn write_interleaved(&mut self, samples: &[f32]) -> usize {
+        self.producer.write_interleaved(samples)
+    }
+
+    fn try_resize_buffer(&mut self, capacity_frames: usize) -> Result<bool, AudioError> {
+        self.producer.try_resize_buffer(capacity_frames)
+    }
+
+    fn flush(&mut self) -> u64 {
+        self.producer.flush()
+    }
+
+    fn finish(&mut self) {
+        self.producer.finish();
+    }
 }
 }
 
@@ -88,8 +185,8 @@ impl AudioState {
 
     pub fn play_pcm_stream(
         &mut self,
-        options: acacia_audio_mixer::pcm::push::AudioPcmStreamOptions,
-    ) -> Result<acacia_audio_mixer::pcm::push::AudioPcmStream, AudioError> {
+        options: acacia_audio_pcm::push::AudioPcmStreamOptions,
+    ) -> Result<acacia_audio_pcm::push::AudioPcmStream, AudioError> {
         options.validate()?;
         validate_render_format(
             options.sample_rate,
@@ -124,8 +221,13 @@ impl AudioState {
                 fade_in: options.fade_in,
             },
         )?;
-        Ok(acacia_audio_mixer::pcm::push::AudioPcmStream::from_parts(
-            producer, voice, monitor, false,
+        let completion = AudioPcmStreamCompletion::new(VoicePcmStreamCompletion(monitor.clone()));
+        Ok(acacia_audio_pcm::push::AudioPcmStream::from_backend(
+            PcmStreamBackend {
+                producer,
+                voice,
+                completion,
+            },
         ))
     }
     test_access! {

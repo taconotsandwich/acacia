@@ -1,11 +1,11 @@
 use super::*;
 use crate::PlaybackState;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
 use crate::mixer::reclaim::Reclaim;
 
-use crate::voice::fade::Fade;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 test_access! {
 

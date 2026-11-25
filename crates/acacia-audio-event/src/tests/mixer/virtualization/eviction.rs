@@ -1,7 +1,7 @@
-use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::voice::monitor::PlaybackState;
 use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
 
 use super::*;
 
@@ -93,5 +93,8 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
     h.render(16);
     assert_eq!(monitor.read().state, PlaybackState::Evicted);
     assert!(h.mixer.scheduled_voices.is_empty());
-    assert_eq!(writer.monitor().read().state, PlaybackState::Playing);
+    assert_eq!(
+        writer.completion().playback_state(),
+        AudioPcmStreamPlaybackState::Playing
+    );
 }

@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_clock::FadeInternal;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::command::transition::VoiceTransitionInternal;
-use acacia_audio_mixer::voice::fade::FadeInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
 use std::sync::Arc;

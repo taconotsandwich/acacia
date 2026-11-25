@@ -2,14 +2,15 @@ use crate::mixer::control::EffectLoadState;
 use crate::state::play::group::AudioStateInternal as _;
 use crate::state::play::transition::AudioStateInternal as _;
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
-    state::options::PlayOptions, voice::fade::Fade, voice::monitor::PlaybackState,
-    voice::monitor::VoiceMonitor, voice::preset::AudioPreset,
+    state::options::PlayOptions, voice::monitor::PlaybackState, voice::monitor::VoiceMonitor,
+    voice::preset::AudioPreset,
 };
 use acacia_loader::Handle;
 

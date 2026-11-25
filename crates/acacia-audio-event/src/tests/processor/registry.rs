@@ -1,10 +1,11 @@
 use super::*;
 use crate::MixerEngine;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::processor::AudioProcessorRegistry;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions, voice::fade::Fade};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 #[test]
 fn registration_rejection_retains_context_and_ids_survive_world_restarts() {

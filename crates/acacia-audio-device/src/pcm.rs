@@ -1,7 +1,7 @@
 #[cfg(all(feature = "ffi", feature = "wav"))]
-use acacia_audio_mixer::pcm::file_recording;
+use acacia_audio_pcm::file_recording;
 #[cfg(feature = "ffi")]
-use acacia_audio_mixer::pcm::{AudioPcmSubscription, push, recording};
+use acacia_audio_pcm::{AudioPcmSubscription, push, recording};
 
 #[cfg(feature = "ffi")]
 use std::sync::atomic::Ordering;

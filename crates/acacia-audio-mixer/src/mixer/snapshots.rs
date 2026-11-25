@@ -1,6 +1,6 @@
 use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
-use crate::Fade;
 use crate::event::SnapshotData;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::SnapshotCover;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};

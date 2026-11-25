@@ -7,9 +7,7 @@ use super::status_from_audio_error;
 use crate::AudioState;
 use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, VoiceId};
 use acacia_audio_core::{ffi::channels, ffi::value::invalid};
-use acacia_audio_mixer::{
-    channels::soundfield::AmbisonicOptions, channels::soundfield::AmbisonicSpace,
-};
+use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
 ///

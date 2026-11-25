@@ -5,14 +5,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_audio_mixer::input::ring::{CaptureShared, CaptureWriter};
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_pcm::CaptureTimestamp;
 
 /// A replacement stream borrows the same writer; stale callbacks and errors
 /// cannot reach it after their port is retired. The callback only tries the lock.
 pub(super) struct CapturePort {
     writer: Mutex<(CaptureWriter, u64)>,
     pub(super) shared: Arc<CaptureShared>,
-    pub(super) format: acacia_audio_mixer::pcm::AudioPcmFormat,
+    pub(super) format: acacia_audio_pcm::AudioPcmFormat,
     pub(super) source_channel: Option<u16>,
     pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,

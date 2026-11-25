@@ -1,0 +1,35 @@
+[package]
+name = "acacia-audio-pcm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = [
+    "acacia-audio-analysis/test-support",
+    "acacia-audio-capture-api/test-support",
+    "acacia-audio-clock/test-support",
+]
+wav = ["dep:hound"]
+
+[dependencies]
+acacia-audio-analysis = { path = "../acacia-audio-analysis" }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+crossbeam-channel.workspace = true
+hound = { workspace = true, optional = true }
+rtrb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+hound.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

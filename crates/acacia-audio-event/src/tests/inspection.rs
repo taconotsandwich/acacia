@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, clip::AudioClip};
 
 use acacia_audio_clock::BeatClock;
@@ -12,7 +13,7 @@ use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind, source_graph::GraphPin, source_graph::GraphSignal,
     source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::PlaybackState,
+    voice::monitor::PlaybackState,
 };
 use std::sync::Arc;
 

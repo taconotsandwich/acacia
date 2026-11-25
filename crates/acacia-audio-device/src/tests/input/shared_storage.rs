@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
+use acacia_audio_pcm::AudioTimestampSource;
 
 const FORMAT: AudioPcmFormat = AudioPcmFormat {
     channels: 2,

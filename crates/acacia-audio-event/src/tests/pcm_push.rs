@@ -1,12 +1,10 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
-#[cfg(test)]
-use acacia_audio_mixer::voice::fade::Fade;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, voice::monitor::PlaybackState,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(
@@ -91,7 +89,7 @@ fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
     assert_eq!(generation, 2);
     assert_eq!(stream.status().buffered_frames, 0);
     assert_eq!(stream.write_interleaved(&[0.25; 5]), 5);
-    let monitor = stream.monitor().clone();
+    let completion = stream.completion();
     drop(stream);
     apply(&mut mixer, &rx);
     let mut output = [0.0; 16];
@@ -99,7 +97,7 @@ fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(&output[..5], &[0.25; 5]);
     assert_eq!(&output[5..], &[0.0; 11]);
-    assert!(monitor.read().state.is_terminal());
+    assert!(completion.voice_finished());
     assert_eq!(mixer.drain_reclaims(), 1);
 }
 
@@ -138,7 +136,7 @@ fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
     let mut stream = audio.play_pcm_stream(options()).unwrap();
     audio.stop(stream.voice(), Fade::NONE).unwrap();
     apply(&mut mixer, &rx);
-    assert_eq!(stream.monitor().read().state, PlaybackState::Stopped);
+    assert!(stream.completion().stopped());
     assert_eq!(stream.write_interleaved(&[0.2; 10]), 0);
     assert!(stream.flush().is_err());
 }

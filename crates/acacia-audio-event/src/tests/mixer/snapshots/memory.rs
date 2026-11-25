@@ -1,12 +1,12 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_mixer::event::AudioEventId;
 #[cfg(test)]
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::mixer::snapshots::SnapshotActivation;
 use acacia_audio_mixer::mixer::snapshots::Snapshots;
-#[cfg(test)]
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn snapshot(name: &str) -> SnapshotData {

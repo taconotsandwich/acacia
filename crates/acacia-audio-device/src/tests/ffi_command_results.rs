@@ -160,7 +160,7 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
         .control
         .subscribe_pcm(
             BusId(0),
-            acacia_audio_mixer::pcm::AudioPcmOptions {
+            acacia_audio_pcm::AudioPcmOptions {
                 capacity_frames: 19,
             },
         )
@@ -169,7 +169,7 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
         .control
         .start_recording(
             BusId(0),
-            acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 31 },
+            acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 31 },
         )
         .unwrap();
     run.play();

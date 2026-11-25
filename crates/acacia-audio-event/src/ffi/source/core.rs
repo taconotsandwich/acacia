@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, VoiceId};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_device::AudioSource2D;
@@ -6,7 +7,7 @@ use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::state::source_pose::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use acacia_audio_device::{AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState};
-use acacia_audio_mixer::{state::options::Placement, voice::fade::Fade};
+use acacia_audio_mixer::state::options::Placement;
 use acacia_ecs::Active;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out};
@@ -145,7 +146,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     spatializer: &[u8],
     preset: Option<acacia_audio_device::ffi::preset::PresetInput<'_>>,
     markers: &[f32],
-    concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
+    concurrency: acacia_audio_core::ConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],

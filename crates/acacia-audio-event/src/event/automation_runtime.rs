@@ -94,7 +94,7 @@ impl AudioEvents {
                 instance.builtins = [0.0; 4];
                 if instance.placement.is_some() && instance.position.is_some() {
                     instance.state = super::EventState::Stopping;
-                    instance.stop_fade = acacia_audio_mixer::voice::fade::Fade::NONE;
+                    instance.stop_fade = acacia_audio_clock::Fade::NONE;
                 }
                 instance.position = None;
                 continue;

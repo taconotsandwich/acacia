@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
@@ -13,8 +14,7 @@ use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::PlaybackState, voice::monitor::VoiceMonitor,
-    voice::source::VoiceState,
+    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceState,
 };
 
 fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> VoiceMonitor {

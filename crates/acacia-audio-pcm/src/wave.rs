@@ -2,10 +2,10 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use super::{AudioCaptureFormat, wav_error};
+use crate::AudioCaptureFormat;
 use acacia_audio_core::{AudioError, SpeakerLayout};
 
-pub(crate) fn create(
+pub fn create(
     path: &Path,
     layout: &SpeakerLayout,
     rate: u32,
@@ -87,12 +87,10 @@ fn open(
     ))
 }
 
-pub(crate) const BUFFER_BYTES: usize = 8192;
-test_access! {
-pub(crate) type Writer = hound::WavWriter<Stream>;
-}
+pub const BUFFER_BYTES: usize = 8192;
+pub type Writer = hound::WavWriter<Stream>;
 
-pub(crate) fn byte_rate(
+pub fn byte_rate(
     layout: &SpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
@@ -108,13 +106,35 @@ pub(crate) fn byte_rate(
             reason: "must fit the WAVE byte rate",
         })
 }
-test_access! {
 
-pub(crate) struct Stream {
+pub fn write_samples(
+    writer: &mut Writer,
+    samples: &[f32],
+    format: AudioCaptureFormat,
+    order: &[usize],
+) -> hound::Result<()> {
+    let mut samples = samples
+        .chunks_exact(order.len())
+        .flat_map(|frame| order.iter().map(move |index| frame[*index]));
+    match format {
+        AudioCaptureFormat::Float32 => samples.try_for_each(|sample| writer.write_sample(sample)),
+        AudioCaptureFormat::Int16 => samples.try_for_each(|sample| {
+            let scaled = (sample * 32_768.0).round().clamp(-32_768.0, 32_767.0);
+            writer.write_sample(scaled as i16)
+        }),
+    }
+}
+
+fn wav_error(error: hound::Error) -> AudioError {
+    match error {
+        hound::Error::IoError(error) => AudioError::Io(error),
+        other => AudioError::UnsupportedFormat(other.to_string()),
+    }
+}
+pub struct Stream {
     writer: BufWriter<File>,
     sync: bool,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
-}
 }
 
 impl Read for Stream {

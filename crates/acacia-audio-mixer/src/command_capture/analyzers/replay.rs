@@ -177,7 +177,7 @@ impl AnalyzerReplayRegistry {
     pub(in crate::command_capture) fn take_recording(
         &mut self,
         id: u64,
-    ) -> Option<crate::AudioRecordedClip> {
+    ) -> Option<acacia_audio_pcm::recording::AudioRecordedClip> {
         let index = self
             .entries
             .binary_search_by_key(&id, |entry| entry.id)

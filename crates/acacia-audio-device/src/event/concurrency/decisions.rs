@@ -1,10 +1,10 @@
 use super::{AdmissionUndo, Concurrency, ConcurrencyPlayback};
 use crate::AudioNotice;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table};
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]

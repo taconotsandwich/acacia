@@ -12,6 +12,7 @@ macro_rules! test_access {
 
 pub mod clock;
 mod effect_handle;
+mod fade;
 mod fade_shape;
 pub mod ports;
 mod send_tap;
@@ -24,6 +25,7 @@ pub use clock::{
     TempoSegment,
 };
 pub use effect_handle::{EffectHandle, EffectTarget};
+pub use fade::{Fade, FadeInternal};
 pub use fade_shape::FadeShape;
 pub use send_tap::SendTap;
 pub use session::AudioSessionState;

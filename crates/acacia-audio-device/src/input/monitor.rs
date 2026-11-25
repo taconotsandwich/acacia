@@ -11,9 +11,9 @@
 
 use crate::state::AudioStateInternal as _;
 use crate::state::{AudioState, StreamPlay};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::input::drift::AudioInputDriftOptionsInternal;
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
@@ -31,7 +31,7 @@ const RING_LATENCY_FACTOR: u32 = 4;
 /// How to play the microphone back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioInputMonitorOptions {
-    pub concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
+    pub concurrency: acacia_audio_core::ConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
     pub bus: BusId,
     pub volume: f32,

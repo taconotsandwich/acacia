@@ -11,7 +11,7 @@ struct Update {
     tap: Box<Tap>,
 }
 
-pub(crate) struct Control {
+pub struct Control {
     source_finished: Arc<AtomicBool>,
     updates: crossbeam_channel::Sender<Update>,
     retired: rtrb::Consumer<Box<Tap>>,
@@ -20,18 +20,15 @@ pub(crate) struct Control {
     clock: Arc<DspClock>,
     _reservation: Option<Arc<MemoryReservation>>,
 }
-test_access! {
-
-pub(crate) struct Writer {
+pub struct Writer {
     source_finished: Arc<AtomicBool>,
     updates: crossbeam_channel::Receiver<Update>,
     retired: rtrb::Producer<Box<Tap>>,
     slots: [Option<Box<Tap>>; MAX_SUBSCRIPTIONS],
     _reservation: Option<Arc<MemoryReservation>>,
 }
-}
 
-pub(crate) fn channel(
+pub fn channel(
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
     memory: Option<&AudioMemory>,
@@ -74,13 +71,13 @@ pub(crate) fn channel(
 }
 
 impl Control {
-    pub(crate) fn drain(&mut self) {
+    pub fn drain(&mut self) {
         while let Ok(tap) = self.retired.pop() {
             drop(tap);
         }
     }
 
-    pub(crate) fn finish(&mut self) {
+    pub fn finish(&mut self) {
         self.source_finished.store(true, Ordering::Release);
         for shared in self.slots.iter().flatten() {
             shared.finish();
@@ -88,7 +85,7 @@ impl Control {
         self.drain();
     }
 
-    pub(crate) fn attach<T>(
+    pub fn attach<T>(
         &mut self,
         create: impl FnOnce(AudioPcmFormat, Arc<DspClock>) -> Result<(Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
@@ -133,7 +130,7 @@ impl Control {
 impl Writer {
     /// Bounded queue work only. Full reclamation queues delay installation
     /// or retirement; boxes stay owned here until the game drains them.
-    pub(crate) fn write(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
+    pub fn write(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
         if self.source_finished.load(Ordering::Acquire) {
             return;
         }

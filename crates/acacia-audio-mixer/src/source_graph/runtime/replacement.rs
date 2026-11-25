@@ -1,4 +1,4 @@
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 use std::sync::{
     Arc,
     atomic::{AtomicU8, Ordering},
@@ -6,8 +6,9 @@ use std::sync::{
 
 use super::{GraphRenderer, controls::GraphControl};
 
-use crate::{Fade, GraphReplacementState};
+use crate::GraphReplacementState;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};

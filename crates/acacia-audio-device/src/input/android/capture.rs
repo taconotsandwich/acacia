@@ -13,11 +13,10 @@ use super::{Ready, device};
 use crate::input::android_recovery::Recovery;
 use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::input::ring::capture_ring;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingStatus, input::timestamp::AudioTimestampSource,
-    input::types::AudioInputOptions,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
 };
+use acacia_audio_pcm::{AudioTimestampSource, CaptureTimestamp};
 
 const READ_NON_BLOCKING: i32 = 1;
 const ERROR_DEAD_OBJECT: i32 = -6;

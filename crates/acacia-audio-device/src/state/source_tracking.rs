@@ -175,10 +175,7 @@ impl AudioStateInternal for AudioState {
             .and_then(|voices| voices.get(index))
             .copied()
         {
-            if self
-                .stop(voice, acacia_audio_mixer::voice::fade::Fade::NONE)
-                .is_err()
-            {
+            if self.stop(voice, acacia_audio_clock::Fade::NONE).is_err() {
                 index += 1;
                 continue;
             }

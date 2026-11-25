@@ -1,5 +1,6 @@
 use super::bus_path;
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -13,8 +14,7 @@ use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions,
-    voice::source::VoiceSource,
+    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::source::VoiceSource,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use glam::Vec3;

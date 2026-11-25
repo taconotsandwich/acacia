@@ -10,11 +10,11 @@ use super::EventTick;
 use super::voices::VoiceControls;
 use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::event::sequence::SequenceSettings;
 use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::fade::Fade;
 
 impl EventInstance {
     /// When the entry due next starts. Before the event's start, the timeline has

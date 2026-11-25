@@ -1,11 +1,12 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
     voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
     voice::stream::streaming_voice_with_latency,
 };

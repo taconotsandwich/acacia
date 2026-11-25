@@ -11,10 +11,10 @@ use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
 use acacia_audio_mixer::config::AudioConfig;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::mixer::capture::AudioCaptureFormat;
-#[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+#[cfg(feature = "wav")]
+use acacia_audio_pcm::AudioCaptureFormat;
 use std::path::PathBuf;
 
 struct Scratch(PathBuf);

@@ -1,4 +1,4 @@
-use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_clock::Fade;
 use std::sync::Arc;
 
 use serde_json::json;

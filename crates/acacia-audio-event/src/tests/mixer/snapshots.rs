@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
@@ -7,7 +8,7 @@ use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::snapshot::SnapshotData,
-    state::options::PlayOptions, voice::fade::Fade,
+    state::options::PlayOptions,
 };
 use std::sync::Arc;
 

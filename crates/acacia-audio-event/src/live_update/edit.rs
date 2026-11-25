@@ -1,4 +1,5 @@
 use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_device::state::source_graph::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,7 @@ use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
-use acacia_audio_mixer::{event::AudioEventId, source_graph::GraphValue, voice::fade::Fade};
+use acacia_audio_mixer::{event::AudioEventId, source_graph::GraphValue};
 
 mod delivery;
 mod mix;

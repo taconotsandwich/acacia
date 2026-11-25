@@ -1,22 +1,18 @@
 //! The capture ring between the device callback and the game thread.
 
-use crate::input::timestamp::AudioPcmReadInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_pcm::{
+    AudioPcmFormat, AudioPcmRead, AudioPcmReadInternal, CaptureBlock, CaptureTimestamp,
+};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_clock::DspClock;
 
+use super::{AudioInputDiagnostics, AudioInputPosition};
 #[cfg(feature = "test-support")]
-use super::AudioTimestampSource;
-use super::timestamp::{CaptureBlock, CaptureTimestamp};
-use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
-#[cfg(feature = "test-support")]
-pub mod checkpoint;
-#[cfg(not(feature = "test-support"))]
-mod checkpoint;
-pub(crate) use checkpoint::PcmWriterCheckpoint;
+use acacia_audio_pcm::AudioTimestampSource;
 test_access! {
 
 /// The pair (frames captured, DSP sample at that moment) written by the
@@ -70,7 +66,7 @@ pub struct CaptureShared {
     capture_clock: Option<Arc<DspClock>>,
     #[cfg(target_os = "ios")]
     processing: Mutex<(super::AudioInputProcessingStatus, bool)>,
-    subscriptions: Option<Mutex<crate::pcm::input::Control>>,
+    subscriptions: Option<Mutex<acacia_audio_pcm::input::Control>>,
     stamp: ClockStamp,
     overflow_frames: AtomicU64,
     overflows: AtomicU64,
@@ -183,9 +179,10 @@ impl CaptureShared {
     pub fn attach_pcm<T>(
         &self,
         create: impl FnOnce(
-            crate::AudioPcmFormat,
+            AudioPcmFormat,
             Arc<DspClock>,
-        ) -> Result<(crate::pcm::Tap, T), acacia_audio_core::AudioError>,
+        )
+            -> Result<(acacia_audio_pcm::Tap, T), acacia_audio_core::AudioError>,
     ) -> Result<T, acacia_audio_core::AudioError> {
         self.subscriptions
             .as_ref()
@@ -279,7 +276,7 @@ impl CaptureShared {
 /// The device callback's end of the ring.
 pub struct CaptureWriter {
     capture_epoch: u64,
-    subscriptions: Option<crate::pcm::input::Writer>,
+    subscriptions: Option<acacia_audio_pcm::input::Writer>,
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
     device_frames: u64,
@@ -299,8 +296,8 @@ pub struct CaptureWriter {
 
 impl CaptureWriter {
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
-    pub fn format(&self) -> crate::AudioPcmFormat {
-        crate::AudioPcmFormat {
+    pub fn format(&self) -> AudioPcmFormat {
+        AudioPcmFormat {
             sample_rate: self.sample_rate,
             channels: self.channels as u16,
         }
@@ -548,5 +545,3 @@ pub mod construction;
 #[cfg(not(feature = "test-support"))]
 mod construction;
 pub use construction::capture_ring;
-
-pub(crate) use construction::pcm_ring;

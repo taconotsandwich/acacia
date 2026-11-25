@@ -21,7 +21,7 @@ pub(super) fn build(
     let format = audio_format(config.sample_rate, layout).map_err(unsupported)?;
     let mut adapter = convert::FormatAdapter::with_layout(
         consumer.format,
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             channels: config.channels,
             sample_rate: config.sample_rate,
         },

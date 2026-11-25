@@ -4,8 +4,9 @@ use crate::state::play::group::AudioStateInternal as _;
 use crate::state::play::transition::AudioStateInternal as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::state::source_pose::AudioStateInternal as _;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
-use acacia_audio_mixer::{voice::fade::Fade, voice::monitor::PlaybackState};
+use acacia_audio_mixer::voice::monitor::PlaybackState;
 
 fn setup() -> (
     AudioState,

@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::definition::AudioEventDefinitionInternal as _;
 use acacia_audio_mixer::event::AudioEventId;
@@ -8,9 +9,7 @@ use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::ParameterValue;
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
-use acacia_audio_mixer::{
-    state::options::Placement, voice::fade::Fade, voice::monitor::VoiceMonitor,
-};
+use acacia_audio_mixer::{state::options::Placement, voice::monitor::VoiceMonitor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]

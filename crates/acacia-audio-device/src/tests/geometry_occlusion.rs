@@ -1,8 +1,7 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_spatial::{
     geometry::GeometryDimension, geometry::GeometryOcclusionOptions,
     geometry::GeometryOcclusionState, geometry::GeometryOcclusionStatus, spatial::ListenerState,

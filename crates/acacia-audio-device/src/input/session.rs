@@ -1,9 +1,10 @@
 use super::*;
 use acacia_audio_mixer::{
     input::drift::AudioInputDriftStatus, input::processing::AudioInputProcessingStatus,
-    input::timestamp::AudioPcmRead, input::types::AudioInputDiagnostics,
-    input::types::AudioInputFormat, input::types::AudioInputPosition,
+    input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
+    input::types::AudioInputPosition,
 };
+use acacia_audio_pcm::AudioPcmRead;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(
@@ -91,20 +92,20 @@ impl AudioInputSession {
     /// conversion. Reads and overflow are independent of other readers.
     pub fn subscribe_pcm(
         &self,
-        options: acacia_audio_mixer::pcm::AudioPcmOptions,
-    ) -> Result<acacia_audio_mixer::pcm::AudioPcmSubscription, AudioError> {
+        options: acacia_audio_pcm::AudioPcmOptions,
+    ) -> Result<acacia_audio_pcm::AudioPcmSubscription, AudioError> {
         self.attach_pcm(|format, clock, memory| {
-            acacia_audio_mixer::pcm::subscribe(format, clock, options, memory)
+            acacia_audio_pcm::subscribe(format, clock, options, memory)
         })
     }
 
     /// Record PCM at the stable capture format independently of reads and monitoring.
     pub fn start_recording(
         &self,
-        options: acacia_audio_mixer::pcm::recording::AudioRecordingOptions,
-    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecording, AudioError> {
+        options: acacia_audio_pcm::recording::AudioRecordingOptions,
+    ) -> Result<acacia_audio_pcm::recording::AudioRecording, AudioError> {
         self.attach_pcm(|format, _clock, memory| {
-            acacia_audio_mixer::pcm::recording::start(format, options, None, memory)
+            acacia_audio_pcm::recording::start(format, options, None, memory)
         })
     }
 
@@ -114,26 +115,20 @@ impl AudioInputSession {
     pub fn start_file_recording(
         &self,
         path: impl AsRef<std::path::Path>,
-        options: acacia_audio_mixer::pcm::file_recording::AudioFileRecordingOptions,
-    ) -> Result<acacia_audio_mixer::pcm::file_recording::AudioFileRecording, AudioError> {
+        options: acacia_audio_pcm::file_recording::AudioFileRecordingOptions,
+    ) -> Result<acacia_audio_pcm::file_recording::AudioFileRecording, AudioError> {
         self.attach_pcm(|format, clock, memory| {
-            acacia_audio_mixer::pcm::file_recording::start(
-                path.as_ref(),
-                format,
-                clock,
-                options,
-                memory,
-            )
+            acacia_audio_pcm::file_recording::start(path.as_ref(), format, clock, options, memory)
         })
     }
 
     fn attach_pcm<T>(
         &self,
         create: impl FnOnce(
-            acacia_audio_mixer::pcm::AudioPcmFormat,
+            acacia_audio_pcm::AudioPcmFormat,
             Arc<acacia_audio_clock::DspClock>,
             Option<&acacia_audio_core::AudioMemory>,
-        ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
+        ) -> Result<(acacia_audio_pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let state = self.lock();
         let capture = state
@@ -165,7 +160,7 @@ impl AudioInputSession {
     pub fn stop_monitor(
         &mut self,
         audio: &mut crate::AudioState,
-        fade: acacia_audio_mixer::voice::fade::Fade,
+        fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {
         self.lock().stop_monitor(audio, fade)
     }

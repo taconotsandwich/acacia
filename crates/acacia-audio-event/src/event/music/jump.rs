@@ -3,6 +3,7 @@
 //! handle for the whole chain and later hops start under that same event, so a
 //! long chain stays one level deep and each predecessor is released as it ends.
 
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::event::instrument::InstrumentInternal as _;
 use acacia_audio_device::event::transition::TransitionDestinationInternal as _;
@@ -24,9 +25,7 @@ use acacia_audio_device::{
     event::stinger::MusicSync,
 };
 use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{
-    event::TransitionLatePolicy, event::transition_status::TransitionPhase, voice::fade::Fade,
-};
+use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.
 pub(in crate::event) struct EventJump {

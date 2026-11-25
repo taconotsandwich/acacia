@@ -1,4 +1,5 @@
 use crate::AudioState;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
@@ -14,7 +15,7 @@ use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::state::command_sink::CommandSink;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, voice::fade::Fade};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use acacia_ecs::Resource;
 use std::sync::Arc;
 
@@ -44,7 +45,7 @@ pub struct BusInfo {
     #[cfg(feature = "convolution")]
     preset_load: preset::loading::PresetLoad,
     meter: Arc<BusMeter>,
-    pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
+    pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<acacia_audio_analysis::SpectrumShared>>,
     #[cfg(feature = "analysis")]

@@ -161,7 +161,7 @@ fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
         assert!(DeviceSpec::select(&config, None).is_err());
         return;
     }
-    let mixer = acacia_audio_mixer::pcm::AudioPcmFormat {
+    let mixer = acacia_audio_pcm::AudioPcmFormat {
         channels: 6,
         sample_rate: 44_100,
     };

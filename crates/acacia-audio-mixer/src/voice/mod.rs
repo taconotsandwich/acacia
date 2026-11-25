@@ -1,5 +1,4 @@
 pub mod effect_modulation;
-pub mod fade;
 pub mod granular;
 pub mod group;
 pub mod modulation;

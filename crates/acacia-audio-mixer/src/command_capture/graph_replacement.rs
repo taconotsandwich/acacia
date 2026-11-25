@@ -1,10 +1,11 @@
 use crate::source_graph::runtime::replacement::GraphReplacementInternal;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 use super::{RecordedFade, RecordedGraph, graph::BorrowedGraph};
 
+use crate::GraphReplacementState;
 use crate::source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
-use crate::{Fade, GraphReplacementState};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;

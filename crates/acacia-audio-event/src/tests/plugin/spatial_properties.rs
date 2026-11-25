@@ -1,7 +1,8 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::{AudioSource3D, AudioSourceSettings, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, voice::fade::Fade};
+use acacia_audio_mixer::command::AudioCommand;
 
 #[test]
 fn spatial_update_sends_component_runtime_properties() {

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
@@ -14,9 +15,7 @@ use acacia_audio_midi::file::MidiFileOptions;
 use acacia_audio_midi::file::MidiFileTimeline;
 use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 
 fn controls() -> (
     AudioState,

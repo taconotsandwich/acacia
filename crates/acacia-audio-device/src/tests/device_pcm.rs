@@ -141,10 +141,10 @@ fn float64_preserves_float_headroom() {
 
 #[test]
 fn capture_chunks_advance_host_time_but_keep_the_original_callback_time() {
-    let timestamp = acacia_audio_mixer::input::timestamp::CaptureTimestamp {
+    let timestamp = acacia_audio_pcm::CaptureTimestamp {
         host_time_nanos: 4_000_000_000,
         callback_delay_nanos: 100_000_000,
-        source: acacia_audio_mixer::input::timestamp::AudioTimestampSource::Host,
+        source: acacia_audio_pcm::AudioTimestampSource::Host,
     };
     for frames in [0, 1024, 2048, 3072] {
         let advanced = timestamp.advance(frames, 48_000);

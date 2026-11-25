@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_mixer::input::ring::capture_ring;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
+use acacia_audio_pcm::AudioTimestampSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn timestamp() -> CaptureTimestamp {
@@ -99,14 +99,12 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     )
     .unwrap();
     let mut subscriber = session
-        .subscribe_pcm(acacia_audio_mixer::pcm::AudioPcmOptions {
+        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions {
             capacity_frames: 4096,
         })
         .unwrap();
     let recording = session
-        .start_recording(acacia_audio_mixer::pcm::recording::AudioRecordingOptions {
-            max_frames: 4096,
-        })
+        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 4096 })
         .unwrap();
     let (producer, monitor) =
         acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
@@ -118,7 +116,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     port.shared.report_discontinuity(false);
     let next = port.next_id();
     port.activate(next, port.session.device_epoch());
-    let hardware = acacia_audio_mixer::pcm::AudioPcmFormat {
+    let hardware = acacia_audio_pcm::AudioPcmFormat {
         sample_rate: 24_000,
         channels: 2,
     };
@@ -314,10 +312,10 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let mut subscriber = port
         .shared
         .attach_pcm(|format, clock| {
-            acacia_audio_mixer::pcm::subscribe(
+            acacia_audio_pcm::subscribe(
                 format,
                 clock,
-                acacia_audio_mixer::pcm::AudioPcmOptions {
+                acacia_audio_pcm::AudioPcmOptions {
                     capacity_frames: 16,
                 },
                 None,
@@ -327,9 +325,9 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let recording = port
         .shared
         .attach_pcm(|format, _| {
-            acacia_audio_mixer::pcm::recording::start(
+            acacia_audio_pcm::recording::start(
                 format,
-                acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 8 },
+                acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 8 },
                 None,
                 None,
             )

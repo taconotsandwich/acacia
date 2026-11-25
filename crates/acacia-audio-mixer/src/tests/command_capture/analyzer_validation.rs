@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() {
     let layout = acacia_audio_core::SpeakerLayout::for_channels(2).unwrap();
-    let format = crate::AudioPcmFormat {
+    let format = acacia_audio_pcm::AudioPcmFormat {
         sample_rate: 48_000,
         channels: 2,
     };
@@ -18,13 +18,13 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
         },
         RecordedAnalyzerDefinition::Pcm {
             format,
-            options: crate::AudioPcmOptions {
+            options: acacia_audio_pcm::AudioPcmOptions {
                 capacity_frames: 16,
             },
         },
         RecordedAnalyzerDefinition::Recording {
             format,
-            options: crate::AudioRecordingOptions { max_frames: 16 },
+            options: acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 16 },
             layout,
         },
         #[cfg(feature = "wav")]
@@ -59,7 +59,7 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
 
 #[test]
 fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
-    let format = crate::AudioPcmFormat {
+    let format = acacia_audio_pcm::AudioPcmFormat {
         sample_rate: 48_000,
         channels: 2,
     };
@@ -77,11 +77,11 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         },
         RecordedAnalyzerDefinition::Pcm {
             format,
-            options: crate::AudioPcmOptions { capacity_frames: 0 },
+            options: acacia_audio_pcm::AudioPcmOptions { capacity_frames: 0 },
         },
         RecordedAnalyzerDefinition::Recording {
             format,
-            options: crate::AudioRecordingOptions { max_frames: 16 },
+            options: acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 16 },
             layout: acacia_audio_core::SpeakerLayout::for_channels(1).unwrap(),
         },
         #[cfg(feature = "wav")]

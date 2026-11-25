@@ -7,14 +7,13 @@ use crate::command::transition::ActiveVoiceInternal;
 use crate::voice::granular::engine::GranulatorInternal;
 
 use crate::{
-    Fade,
     mixer::state::{ActiveVoice, VoiceSampleSource},
     voice::source::VoiceState,
 };
 
 use acacia_audio_capture_api::RecordedFade;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
-use acacia_audio_clock::{AutomationCurve, AutomationPoint};
+use acacia_audio_clock::{AutomationCurve, AutomationPoint, Fade};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -49,7 +48,7 @@ pub struct RecordedPreparedVoice<
     pub pan_automation: A,
     pub transpose_automation: A,
     pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
-    pub analyzers: [Option<D>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pub analyzers: [Option<D>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     pub resample_phase_bits: u64,
     pub resample_history_bits: H,
     pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],

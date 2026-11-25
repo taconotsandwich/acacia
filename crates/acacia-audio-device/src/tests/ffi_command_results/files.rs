@@ -17,7 +17,7 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
             BusId(0),
             &source,
             &acacia_audio_mixer::mixer::capture::AudioCaptureOptions {
-                format: acacia_audio_mixer::mixer::capture::AudioCaptureFormat::Float32,
+                format: acacia_audio_pcm::AudioCaptureFormat::Float32,
                 buffer_ms: 1000,
             },
         )

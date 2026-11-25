@@ -10,7 +10,7 @@ use crate::{
     event::SelectionMode, event::StealingMode, event::Stinger, event::StingerTable,
     event::SwitchCase, event::SwitchContainer, event::Timeline,
 };
-use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_clock::Fade;
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind,

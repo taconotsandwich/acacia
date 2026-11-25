@@ -1,4 +1,4 @@
-use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_clock::Fade;
 use acacia_core::Asset;
 
 use super::*;

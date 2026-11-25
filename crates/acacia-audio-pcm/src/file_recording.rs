@@ -4,7 +4,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
-use crate::{AudioCaptureFormat, AudioPcmFormat, AudioPcmRead};
+use crate::{
+    AudioCaptureFormat, AudioPcmFormat, AudioPcmOptions, AudioPcmRead, Shared as PcmShared, Tap,
+    subscribe, validate_format,
+};
 use acacia_audio_core::AudioError;
 
 #[cfg(feature = "test-support")]
@@ -84,7 +87,7 @@ struct Shared {
 /// `stop` and drop request asynchronous finalization; `finish` waits for it.
 pub struct AudioFileRecording {
     format: AudioPcmFormat,
-    source: Arc<super::Shared>,
+    source: Arc<PcmShared>,
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
 }
@@ -153,13 +156,13 @@ pub fn start(
     clock: Arc<acacia_audio_clock::DspClock>,
     options: AudioFileRecordingOptions,
     memory: Option<&acacia_audio_core::AudioMemory>,
-) -> Result<(super::Tap, AudioFileRecording), AudioError> {
+) -> Result<(Tap, AudioFileRecording), AudioError> {
     if cfg!(target_arch = "wasm32") {
         return Err(invalid(
             "file recording requires a native filesystem and worker threads",
         ));
     }
-    super::validate_format(format)?;
+    validate_format(format)?;
     let bytes = match options.format {
         AudioCaptureFormat::Int16 => 2,
         AudioCaptureFormat::Float32 => 4,
@@ -175,12 +178,12 @@ pub fn start(
     let capacity_frames = (u64::from(options.buffer_ms) * u64::from(format.sample_rate) / 1000)
         .max(1)
         .min(options.max_frames);
-    let pcm_options = crate::AudioPcmOptions {
+    let pcm_options = AudioPcmOptions {
         capacity_frames: u32::try_from(capacity_frames)
             .map_err(|_| invalid("queue is too large"))?,
     };
     pcm_options.validate(format)?;
-    let (tap, subscription) = super::subscribe(format, clock, pcm_options, memory)?;
+    let (tap, subscription) = subscribe(format, clock, pcm_options, memory)?;
     let shared = Arc::new(Shared {
         status: Mutex::new(AudioFileRecordingStatus {
             max_frames: options.max_frames,
@@ -237,9 +240,9 @@ fn invalid(reason: &'static str) -> AudioError {
 }
 
 #[cfg(test)]
-#[path = "../tests/file_recording.rs"]
+#[path = "tests/file_recording.rs"]
 mod tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-#[path = "../tests/pcm/file_recording/crash.rs"]
+#[path = "tests/pcm/file_recording/crash.rs"]
 mod crash_tests;

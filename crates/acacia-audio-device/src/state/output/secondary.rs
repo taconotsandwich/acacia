@@ -10,9 +10,9 @@ use crate::AudioMixer;
 use crate::output::AudioOutputFormat;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::pcm::AudioPcmStatus;
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::AudioPcmStatus;
 
 use super::super::AudioState;
 

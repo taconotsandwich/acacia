@@ -1,5 +1,6 @@
 use crate::voice::monitor::VoiceMonitorInternal;
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::HrtfSpatializer;

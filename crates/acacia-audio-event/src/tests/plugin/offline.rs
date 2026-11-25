@@ -96,9 +96,8 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
 fn an_offline_render_is_captured_to_a_file() {
     use acacia_audio_core::BusId;
     use acacia_audio_device::AudioMixer;
-    use acacia_audio_mixer::{
-        mixer::capture::AudioCaptureFormat, mixer::capture::AudioCaptureOptions,
-    };
+    use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
+    use acacia_audio_pcm::AudioCaptureFormat;
 
     let mut app = offline_app();
     play_ramp(&app);

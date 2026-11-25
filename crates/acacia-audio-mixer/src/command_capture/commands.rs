@@ -5,7 +5,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use crate::{AudioCommand, Fade};
+use crate::AudioCommand;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId};
 
 #[cfg(feature = "test-support")]

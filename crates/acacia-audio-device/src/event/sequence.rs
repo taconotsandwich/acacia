@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

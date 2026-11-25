@@ -312,6 +312,7 @@ dependencies = [
  "acacia-audio-event",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
@@ -430,6 +431,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
@@ -551,6 +553,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
@@ -619,6 +622,7 @@ dependencies = [
  "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-midi",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
@@ -650,6 +654,25 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-audio-pcm"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "hound",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

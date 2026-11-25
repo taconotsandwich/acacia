@@ -1,6 +1,7 @@
 //! Wind measured: what its seed and value pins change and by how much, and that
 //! the graph's machinery still works with the node in it.
 
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
@@ -11,7 +12,6 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, source_graph::GraphPin,
     source_graph::GraphReplacementState, source_graph::GraphSignal, source_graph::GraphValue,
     source_graph::SourceGraph, source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::fade::Fade,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 

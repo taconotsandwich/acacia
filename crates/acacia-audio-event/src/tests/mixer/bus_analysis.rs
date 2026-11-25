@@ -3,14 +3,13 @@
 
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 

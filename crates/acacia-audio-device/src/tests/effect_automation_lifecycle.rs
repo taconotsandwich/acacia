@@ -1,8 +1,7 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_effects::{dsp::DspEffect, dsp::DspParam, dsp::DspValue};
-use acacia_audio_mixer::{
-    event::snapshot::SnapshotData, voice::fade::Fade, voice::preset::AudioPreset,
-};
+use acacia_audio_mixer::{event::snapshot::SnapshotData, voice::preset::AudioPreset};
 
 #[test]
 fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {

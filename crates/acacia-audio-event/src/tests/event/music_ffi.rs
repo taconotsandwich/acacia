@@ -1,10 +1,11 @@
 use super::*;
 use crate::{AudioEvents, AudioPlugin};
 use acacia_app::App;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::{AudioEventDefinition, AudioState, Instrument, StealingMode};
 use acacia_audio_device::{Timeline, event::stinger::Stinger, event::stinger::StingerTable};
-use acacia_audio_mixer::{config::AudioConfig, voice::fade::Fade};
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;

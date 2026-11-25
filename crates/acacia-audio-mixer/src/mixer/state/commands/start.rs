@@ -3,7 +3,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 impl MixerEngine {
     pub(super) fn new_active_voice(

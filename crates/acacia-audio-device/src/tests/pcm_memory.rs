@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, AudioMemoryCategory, BusId};
-use acacia_audio_mixer::pcm::{AudioPcmOptions, AudioPcmSubscription};
 use acacia_audio_mixer::{AudioCommand, AudioConfig};
+use acacia_audio_pcm::{AudioPcmOptions, AudioPcmSubscription};
 use std::sync::Arc;
 
 fn start(

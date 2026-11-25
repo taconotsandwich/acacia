@@ -2,9 +2,9 @@ use super::*;
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::pcm::recording::start;
-use acacia_audio_mixer::pcm::recording::start_with_capacity;
-use acacia_audio_mixer::{pcm::recording::AudioRecording, pcm::recording::AudioRecordingOptions};
+use acacia_audio_pcm::recording::{
+    AudioRecording, AudioRecordingOptions, start, start_with_capacity,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
@@ -33,7 +33,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                acacia_audio_mixer::pcm::recording::memory::Reservations::new(
+                acacia_audio_pcm::recording::memory::Reservations::new(
                     Some(&memory),
                     8,
                     8,
@@ -54,12 +54,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
     memory.set_limit(None, needed - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            acacia_audio_mixer::pcm::recording::memory::Reservations::new(
-                Some(&memory),
-                8,
-                8,
-                &layout
-            ),
+            acacia_audio_pcm::recording::memory::Reservations::new(Some(&memory), 8, 8, &layout),
             Err(AudioError::MemoryBudget { .. })
         ));
     });

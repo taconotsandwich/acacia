@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_device::{
@@ -8,7 +9,7 @@ use acacia_audio_mixer::stream::restart::GraphStreamContext;
 use acacia_audio_mixer::stream::restart::RestartSignal;
 use acacia_audio_mixer::{
     config::AudioConfig, source_graph::GraphPin, source_graph::GraphReplacementState,
-    source_graph::SourceGraphOptions, state::options::PlayOptions, voice::fade::Fade,
+    source_graph::SourceGraphOptions, state::options::PlayOptions,
 };
 
 #[path = "manual.rs"]

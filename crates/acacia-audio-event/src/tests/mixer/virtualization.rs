@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use acacia_audio_device::AudioState;
@@ -7,10 +8,11 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, pcm::push::AudioPcmStreamOptions,
-    state::options::PlayOptions, voice::fade::Fade, voice::monitor::PlaybackState,
-    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
+    voice::oscillator::OscillatorOptions, voice::source::VoiceState,
 };
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
 #[path = "virtualization/eviction.rs"]
@@ -392,8 +394,8 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         h.render(frames);
     }
     assert_eq!(
-        actual.monitor().position_seconds(),
-        expected.monitor().position_seconds()
+        actual.completion().position_seconds(),
+        expected.completion().position_seconds()
     );
     h.audio.stop(high, Fade::NONE).unwrap();
     assert_eq!(h.render(13), reference.render(13));

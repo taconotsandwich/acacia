@@ -9,12 +9,12 @@ use acacia_audio_core::resample::{
     convert_source_format_into,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::input::timestamp::AudioPcmReadInternal;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmReadInternal;
 
 use acacia_audio_mixer::input::ring::CaptureReader;
-use acacia_audio_mixer::input::timestamp::CaptureBlock;
-use acacia_audio_mixer::{input::timestamp::AudioPcmRead, input::types::AudioInputFormat};
+use acacia_audio_mixer::input::types::AudioInputFormat;
+use acacia_audio_pcm::{AudioPcmRead, CaptureBlock};
 use std::collections::VecDeque;
 
 const CHUNK_FRAMES: usize = 256;
@@ -104,7 +104,7 @@ impl Converter {
                 (source_rate, input_channels),
                 (output_rate, output_channels),
             ] {
-                acacia_audio_mixer::pcm::validate_format(AudioPcmFormat {
+                acacia_audio_pcm::validate_format(AudioPcmFormat {
                     sample_rate,
                     channels,
                 })?;

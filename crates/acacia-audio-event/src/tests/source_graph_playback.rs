@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 
 use acacia_audio_device::{
@@ -7,7 +8,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, source_graph::GraphPin, source_graph::GraphSignal,
     source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::fade::Fade, voice::oscillator::OscillatorOptions,
+    voice::oscillator::OscillatorOptions,
 };
 use std::sync::Arc;
 

@@ -1,11 +1,11 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-    voice::fade::Fade,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 

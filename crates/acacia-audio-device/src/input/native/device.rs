@@ -83,7 +83,7 @@ fn build(
     let id = capture.next_id();
     let epoch = capture.session.device_epoch();
     let mut adapter = super::convert::CaptureAdapter::new(
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: config.sample_rate,
             channels: if cfg!(target_os = "ios") && capture.source_channel.is_some() {
                 1

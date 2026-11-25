@@ -1,10 +1,11 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
     voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions,
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };

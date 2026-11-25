@@ -1,28 +1,41 @@
+#[cfg(feature = "test-support")]
+macro_rules! test_access {
+    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
+}
+#[cfg(not(feature = "test-support"))]
+macro_rules! test_access {
+    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
+}
+
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::input::ring::{CaptureReader, CaptureWriter, pcm_ring};
-
-use crate::command_capture::analyzers::MixerAnalyzerRecording;
-use crate::{AudioPcmRead, AudioTimestampSource};
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
 
-pub const MAX_SUBSCRIPTIONS: usize = 8;
+pub mod definition;
 #[cfg(feature = "wav")]
 pub mod file_recording;
-#[cfg(feature = "test-support")]
 pub mod input;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod input;
 pub mod push;
 pub mod recording;
+mod ring;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
+pub mod timestamp;
+#[cfg(feature = "wav")]
+pub mod wave;
+
+pub use definition::{PcmRecording, RecordedPcmDefinition};
+pub use timestamp::{
+    AudioPcmRead, AudioPcmReadInternal, AudioTimestampSource, CaptureBlock, CaptureTimestamp,
+};
+
+pub const MAX_SUBSCRIPTIONS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioPcmOptions {
@@ -41,6 +54,14 @@ impl Default for AudioPcmOptions {
 pub struct AudioPcmFormat {
     pub sample_rate: u32,
     pub channels: u16,
+}
+
+#[cfg(feature = "wav")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AudioCaptureFormat {
+    #[default]
+    Int16,
+    Float32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,7 +95,7 @@ impl Shared {
 /// it never changes playback or another subscriber's read position.
 pub struct AudioPcmSubscription {
     format: AudioPcmFormat,
-    reader: CaptureReader,
+    reader: ring::PcmReader,
     shared: Arc<Shared>,
 }
 
@@ -115,12 +136,12 @@ impl Drop for AudioPcmSubscription {
     }
 }
 enum Sink {
-    Reader(CaptureWriter),
+    Reader(ring::PcmWriter),
     Recording(recording::Writer),
 }
 
 pub struct Tap {
-    recording: MixerAnalyzerRecording,
+    recording: PcmRecording,
     writer: Sink,
     format: AudioPcmFormat,
     shared: Arc<Shared>,
@@ -239,7 +260,7 @@ impl AudioAnalyzer for Tap {
 }
 
 impl AudioPcmOptions {
-    pub(crate) fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
+    pub fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
         let options = self;
         if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
             return Err(AudioError::InvalidParameter {
@@ -270,7 +291,7 @@ pub fn subscribe(
     )
 }
 
-pub(crate) fn subscribe_with_capacity(
+pub fn subscribe_with_capacity(
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
     options: AudioPcmOptions,
@@ -299,7 +320,7 @@ pub(crate) fn subscribe_with_capacity(
     let shared_reservation = reservation
         .as_mut()
         .map(|reservation| reservation.split(size_of::<Shared>() as u64));
-    let (writer, reader) = pcm_ring(
+    let (writer, reader) = ring::pcm_ring(
         capacity.0.max(1),
         capacity.1.max(1),
         usize::from(format.channels),
@@ -313,9 +334,7 @@ pub(crate) fn subscribe_with_capacity(
     });
     Ok((
         Tap {
-            recording: MixerAnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::Pcm { format, options },
-            ),
+            recording: PcmRecording::new(RecordedPcmDefinition::Pcm { format, options }),
             writer: Sink::Reader(writer),
             format,
             shared: Arc::clone(&shared),
@@ -349,3 +368,12 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/pcm_memory.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/wait.rs"]
+mod wait;

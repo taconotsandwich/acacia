@@ -1,11 +1,11 @@
 #[cfg(feature = "ffi")]
 use acacia_audio_device::AudioInput;
 use acacia_audio_device::AudioInputSession;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
+use acacia_audio_pcm::AudioTimestampSource;
 
 use super::*;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::CaptureTimestamp;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
@@ -14,9 +14,7 @@ fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overfl
     let mut session =
         AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
     let recording = session
-        .start_recording(acacia_audio_mixer::pcm::recording::AudioRecordingOptions {
-            max_frames: 8,
-        })
+        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 8 })
         .unwrap();
     let operations = measure_memory_operations(|| {
         writer.write(&[0.1, 0.2, 0.3, 0.4]);
@@ -97,7 +95,7 @@ fn subscriber_format_is_native_even_when_the_main_reader_converts() {
     let mut subscriber = session.subscribe_pcm(AudioPcmOptions::default()).unwrap();
     assert_eq!(
         subscriber.format(),
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: 24_000,
             channels: 2
         }

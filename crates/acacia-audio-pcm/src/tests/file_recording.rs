@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn start_at(path: &Path, max_frames: u64) -> (crate::pcm::Tap, AudioFileRecording) {
+fn start_at(path: &Path, max_frames: u64) -> (crate::Tap, AudioFileRecording) {
     start(
         path,
         AudioPcmFormat {
@@ -216,7 +216,7 @@ fn file_recording_reports_queue_overflow_even_when_there_is_no_later_span() {
         channels: 2,
     };
     let options = AudioFileRecordingOptions::default();
-    let (mut tap, subscription) = crate::pcm::subscribe(
+    let (mut tap, subscription) = crate::subscribe(
         format,
         Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         crate::AudioPcmOptions { capacity_frames: 4 },

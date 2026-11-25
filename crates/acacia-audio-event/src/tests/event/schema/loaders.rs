@@ -9,8 +9,8 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, HandleState, LoadContext};
 
 use crate::AudioPlugin;
+use acacia_audio_clock::Fade;
 use acacia_audio_device::{schema::AudioConversionSettings, schema::AudioStateEntry};
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
 
 fn state_group() -> AudioStateGroup {

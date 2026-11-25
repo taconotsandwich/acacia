@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::source::VoiceSource;
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;

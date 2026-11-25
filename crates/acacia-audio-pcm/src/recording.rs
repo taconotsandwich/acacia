@@ -1,10 +1,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use super::{AudioPcmFormat, Shared, Sink, Tap};
+use super::{AudioPcmFormat, PcmRecording, RecordedPcmDefinition, Shared, Sink, Tap};
 
 use crate::AudioPcmRead;
-use crate::command_capture::{RecordedAnalyzerDefinition, analyzers::MixerAnalyzerRecording};
 use acacia_audio_capture_api::RecordedClipWrite;
 use acacia_audio_core::{AudioClip, AudioError};
 #[cfg(feature = "test-support")]
@@ -223,7 +222,7 @@ impl Writer {
 }
 test_access! {
 
-pub(crate) fn validate(
+    pub fn validate(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
     layout: &acacia_audio_core::SpeakerLayout,
@@ -264,7 +263,7 @@ pub fn start(
 }
 test_access! {
 
-pub(crate) fn start_with_capacity(
+pub fn start_with_capacity(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
     layout: Option<acacia_audio_core::SpeakerLayout>,
@@ -304,7 +303,7 @@ pub(crate) fn start_with_capacity(
     };
     Ok((
         Tap {
-            recording: MixerAnalyzerRecording::new(RecordedAnalyzerDefinition::Recording {
+            recording: PcmRecording::new(RecordedPcmDefinition::Recording {
                 format,
                 options,
                 layout: layout.clone(),
@@ -332,5 +331,5 @@ pub(crate) fn start_with_capacity(
 }
 
 #[cfg(test)]
-#[path = "../tests/recording.rs"]
+#[path = "tests/recording.rs"]
 mod tests;

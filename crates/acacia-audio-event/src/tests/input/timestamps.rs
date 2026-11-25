@@ -5,8 +5,8 @@ use acacia_audio_device::AudioInput;
 use acacia_audio_device::AudioInputSession;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_pcm::AudioTimestampSource;
+use acacia_audio_pcm::CaptureTimestamp;
 
 fn host(nanos: u64, delay: u64) -> CaptureTimestamp {
     CaptureTimestamp {

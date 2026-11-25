@@ -2,9 +2,9 @@ use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_spatial::PreparedSpatialParams;
 use std::sync::Arc;
 
-use crate::voice::fade::Fade;
 use crate::voice::source::VoiceSource;
 use crate::voice::stream::StreamingVoiceConsumer;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};

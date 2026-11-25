@@ -4,10 +4,8 @@ use acacia_audio_core::AudioError;
 use acacia_audio_device::state::output::secondary::CAPACITY_FRAMES;
 use acacia_audio_device::state::output::secondary::SinkKind;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{
-    AudioOutputMode, pcm::AudioPcmOptions, pcm::AudioPcmStatus,
-    schema::output::SecondaryOutputConfig,
-};
+use acacia_audio_mixer::{AudioOutputMode, schema::output::SecondaryOutputConfig};
+use acacia_audio_pcm::{AudioPcmOptions, AudioPcmStatus};
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};

@@ -1,6 +1,6 @@
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
-use acacia_audio_mixer::input::timestamp::AudioPcmRead;
+use acacia_audio_pcm::AudioPcmRead;
 
 use super::*;
 

@@ -6,8 +6,8 @@ pub mod snapshot;
 pub mod transition_status;
 pub mod virtual_behavior;
 pub use concurrency::{
-    ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid,
-    validate_group, validate_name,
+    ConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group,
+    validate_name,
 };
 pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub use id::AudioEventId;

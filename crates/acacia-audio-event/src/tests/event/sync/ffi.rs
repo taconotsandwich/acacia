@@ -1,11 +1,12 @@
 use super::*;
 use crate::{AudioEvents, AudioPlugin};
 use acacia_app::App;
+use acacia_audio_clock::Fade;
 use acacia_audio_device::Timeline;
 use acacia_audio_device::{AudioEventDefinition, AudioState, Instrument, StealingMode};
 use acacia_audio_mixer::{
     config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
-    event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter, voice::fade::Fade,
+    event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,

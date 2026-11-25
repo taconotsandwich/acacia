@@ -5,7 +5,7 @@ use acacia_audio_core::resample::{
     ResampleHistory, ResampleScratch, ResampleSpec, convert_source_format_into, snap_source_frame,
     streaming_input_frames,
 };
-use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmFormat;
 
 const CHUNK_FRAMES: usize = 256;
 test_access! {

@@ -79,12 +79,10 @@ impl AudioState {
                 source
                     .clip()
                     .and_then(|clip| clip.ambisonic_format())
-                    .map(
-                        |format| acacia_audio_mixer::channels::soundfield::AmbisonicOptions {
-                            format,
-                            ..Default::default()
-                        },
-                    )
+                    .map(|format| acacia_audio_spatial::AmbisonicOptions {
+                        format,
+                        ..Default::default()
+                    })
             }),
             source.mix_channels(),
         )?;

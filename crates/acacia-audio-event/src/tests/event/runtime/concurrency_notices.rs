@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyDecision;
 use acacia_audio_device::ConcurrencyDecisionKind;
@@ -8,7 +9,6 @@ use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::ConcurrencyReason;
 use acacia_audio_device::ConcurrencyScope;
 use acacia_audio_device::StealingMode;
-use acacia_audio_mixer::event::concurrency::ConcurrencyOptions;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::state::options::PlayOptions;

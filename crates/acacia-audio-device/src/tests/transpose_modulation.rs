@@ -1,9 +1,10 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 use super::*;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_mixer::{
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
     voice::modulation::Modulator, voice::modulation::ModulatorSource,
 };
 

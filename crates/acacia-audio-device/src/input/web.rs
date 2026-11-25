@@ -28,8 +28,8 @@ use acacia_audio_core::AudioError;
 
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureShared, CaptureWriter, capture_ring};
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
-use acacia_audio_mixer::{input::timestamp::AudioTimestampSource, input::types::AudioInputOptions};
+use acacia_audio_mixer::input::types::AudioInputOptions;
+use acacia_audio_pcm::{AudioTimestampSource, CaptureTimestamp};
 
 #[cfg(feature = "test-support")]
 pub mod lifecycle;

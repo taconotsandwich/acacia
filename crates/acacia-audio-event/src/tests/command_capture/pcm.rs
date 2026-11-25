@@ -7,10 +7,9 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::input::timestamp::AudioPcmRead;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::{
-    pcm::AudioPcmFormat, pcm::AudioPcmOptions, pcm::AudioPcmStatus, pcm::AudioPcmSubscription,
+use acacia_audio_pcm::{
+    AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmStatus, AudioPcmSubscription,
 };
 
 use super::*;
@@ -323,7 +322,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
             sample_rate: if format_change { 44100 } else { 48000 },
             channels: 2,
         };
-        let (tap, reader) = acacia_audio_mixer::pcm::subscribe(
+        let (tap, reader) = acacia_audio_pcm::subscribe(
             format,
             run.audio.clock_handle(),
             AudioPcmOptions {

@@ -9,11 +9,11 @@ use crate::input::shared::Input;
 pub(crate) use crate::output::ThreadOwner;
 use crate::session::Session;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingOptions, input::processing::AudioInputProcessingStatus,
 };
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::CaptureTimestamp;
 test_access! {
 
 type Output = Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>;

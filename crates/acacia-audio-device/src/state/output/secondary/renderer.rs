@@ -6,9 +6,9 @@ use acacia_audio_core::{
     AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, SpeakerLayout,
 };
 use acacia_audio_mixer::config::db_to_linear;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
-use acacia_audio_mixer::pcm::AudioPcmStatus;
-use acacia_audio_mixer::pcm::AudioPcmSubscription;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmStatus;
+use acacia_audio_pcm::AudioPcmSubscription;
 
 /// Queued before a device stream starts taking frames, so the first callback
 /// does not catch the bus empty.

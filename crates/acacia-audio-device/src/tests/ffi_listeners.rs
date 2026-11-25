@@ -187,7 +187,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         scope.with_mut(|world| {
             world
                 .resource_mut::<AudioState>()
-                .stop(voice, acacia_audio_mixer::voice::fade::Fade::NONE)
+                .stop(voice, acacia_audio_clock::Fade::NONE)
                 .unwrap();
         });
         assert_ne!(

@@ -2,9 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use super::switch::{validate_case_labels, validate_cases};
 use super::{ChildOptions, MusicSync, StingerTable, SwitchCase};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::voice::fade::Fade;
 
 /// One side of a transition rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

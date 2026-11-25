@@ -52,7 +52,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) geometry: Option<acacia_audio_spatial::geometry::GeometryVoice>,
     pub(crate) listener_occlusion:
         std::sync::Mutex<[Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>; acacia_audio_spatial::spatial::listeners::MAX_LISTENERS]>,
-    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>>,
+    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AmbisonicOptions>>,
 #[cfg(feature="test-support")]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub named_spatializer: Option<output::objects::NamedSpatializer>,
@@ -78,7 +78,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) tape_speed: f32,
     pub(crate) automation:
         [acacia_audio_clock::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
-    pub(crate) pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
+    pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: acacia_audio_mixer::voice::monitor::VoiceMonitor,
     pub(crate) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,

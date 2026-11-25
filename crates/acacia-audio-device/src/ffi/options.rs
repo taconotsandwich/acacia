@@ -143,7 +143,7 @@ pub fn resolve_play_options(
     spatializer: &[u8],
     preset: Option<super::preset::PresetInput<'_>>,
     markers: &[f32],
-    concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
+    concurrency: acacia_audio_core::ConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     ambisonic: In<'_, acacia_scripting_core::FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],

@@ -1,10 +1,12 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioInputMonitorOptions;
 use acacia_audio_device::AudioInputSession;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 use acacia_audio_mixer::input::types::AudioInputOptions;
+use acacia_audio_pcm::AudioTimestampSource;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 use super::*;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
@@ -12,8 +14,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    config::AudioConfig, pcm::recording::AudioRecordingOptions, state::options::PlayOptions,
-    voice::fade::Fade, voice::time_stretch::TimeStretchOptions,
+    config::AudioConfig, state::options::PlayOptions, voice::time_stretch::TimeStretchOptions,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -252,11 +253,11 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
         .is_err()
     );
     let mut adapter = acacia_audio_device::input::native::convert::CaptureAdapter::new(
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: RATE,
             channels: 2,
         },
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: RATE,
             channels: 1,
         },
@@ -293,7 +294,7 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
             .collect();
         adapter.push(
             &input,
-            acacia_audio_mixer::input::timestamp::CaptureTimestamp {
+            acacia_audio_pcm::CaptureTimestamp {
                 host_time_nanos: start as u64 * 1_000_000_000 / u64::from(RATE),
                 callback_delay_nanos: 0,
                 source: AudioTimestampSource::Host,

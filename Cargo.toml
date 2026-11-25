@@ -66,6 +66,7 @@ members = [
     "crates/acacia-audio-clock",
     "crates/acacia-audio-capture-api",
     "crates/acacia-audio-analysis",
+    "crates/acacia-audio-pcm",
     "crates/acacia-audio-midi",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-device",

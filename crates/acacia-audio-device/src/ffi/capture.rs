@@ -15,10 +15,9 @@ use super::mixer;
 use acacia_audio_core::BusId;
 use acacia_audio_core::ffi::value;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::{
-    mixer::capture::AudioCaptureFormat, mixer::capture::AudioCaptureOptions,
-    mixer::capture::AudioCaptureStatus,
-};
+use acacia_audio_mixer::{mixer::capture::AudioCaptureOptions, mixer::capture::AudioCaptureStatus};
+#[cfg(feature = "wav")]
+use acacia_audio_pcm::AudioCaptureFormat;
 
 #[cfg(not(feature = "wav"))]
 fn disabled() -> StatusCode {

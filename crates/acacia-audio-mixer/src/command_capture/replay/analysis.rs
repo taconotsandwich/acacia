@@ -24,7 +24,10 @@ impl AudioCommandReplay {
         }
     }
 
-    pub fn recording_status(&self, analyzer: u64) -> Option<crate::AudioRecordingStatus> {
+    pub fn recording_status(
+        &self,
+        analyzer: u64,
+    ) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Recording(reader) => Some(reader.status()),
             _ => None,
@@ -37,7 +40,7 @@ impl AudioCommandReplay {
     pub fn take_recording(
         &mut self,
         analyzer: u64,
-    ) -> Result<crate::AudioRecordedClip, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError> {
         if !self.is_finished() {
             return Err(super::invalid(
                 "recordings can be taken after replay finishes",
@@ -49,14 +52,14 @@ impl AudioCommandReplay {
             .ok_or_else(|| super::invalid("recorded clip is unavailable"))
     }
 
-    pub fn pcm_format(&self, analyzer: u64) -> Option<crate::AudioPcmFormat> {
+    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmFormat> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Pcm(reader) => Some(reader.format()),
             _ => None,
         }
     }
 
-    pub fn pcm_status(&self, analyzer: u64) -> Option<crate::AudioPcmStatus> {
+    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmStatus> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Pcm(reader) => Some(reader.status()),
             _ => None,
@@ -69,7 +72,7 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         output: &mut [f32],
-    ) -> Result<crate::AudioPcmRead, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_pcm::AudioPcmRead, acacia_audio_core::AudioError> {
         match self.context.analyzers.reader_mut(analyzer) {
             Some(AnalyzerReader::Pcm(reader)) => reader.read(output),
             _ => Err(super::invalid("recorded PCM reader is unavailable")),

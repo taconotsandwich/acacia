@@ -1,7 +1,7 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_device::{schema::SequenceMode, schema::SequenceSettings};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[test]
 fn container_types_round_trip() {

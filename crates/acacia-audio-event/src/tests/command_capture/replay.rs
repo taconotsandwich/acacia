@@ -3,6 +3,7 @@ use crate::*;
 use acacia_audio_capture_api::{
     AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock,
 };
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip, clip::Waveform};
 
@@ -15,11 +16,11 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    channels::soundfield::AmbisonicOptions, command::AudioCommand, command::VoiceStart,
-    config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
     voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
     voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
+use acacia_audio_spatial::AmbisonicOptions;
 
 #[cfg(feature = "analysis")]
 #[path = "analyzers.rs"]

@@ -5,9 +5,9 @@ use acacia_audio_core::resample::{
     self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
-use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioTimestampSource;
+use acacia_audio_pcm::CaptureTimestamp;
 
 const CHUNK: usize = 256;
 test_access! {

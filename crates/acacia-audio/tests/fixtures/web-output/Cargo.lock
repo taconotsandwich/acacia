@@ -40,6 +40,7 @@ dependencies = [
  "acacia-audio-event",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-spatial",
  "acacia-ffi-abi",
 ]
@@ -117,6 +118,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-binary",
@@ -188,6 +190,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-pcm",
  "acacia-audio-spatial",
  "acacia-binary",
  "acacia-core",
@@ -235,6 +238,7 @@ dependencies = [
  "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-midi",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-binary",
@@ -251,6 +255,22 @@ dependencies = [
  "objc2",
  "postcard",
  "realfft",
+ "rtrb",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-pcm"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "crossbeam-channel",
  "rtrb",
  "serde",
  "serde_json",

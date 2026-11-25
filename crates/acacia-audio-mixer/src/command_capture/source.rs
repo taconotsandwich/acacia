@@ -33,7 +33,7 @@ pub struct RecordedVoiceStart<
     P = acacia_audio_spatial::SpatialParams,
 > {
     pub effects: E,
-    pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
+    pub ambisonic: Option<(acacia_audio_spatial::AmbisonicOptions, glam::Quat)>,
     pub mix_matrix: Option<M>,
     pub default_mix_matrix: Option<M>,
     pub time_stretch: Option<T>,
@@ -56,7 +56,7 @@ pub struct RecordedVoiceStart<
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub fade_in: crate::Fade,
+    pub fade_in: acacia_audio_clock::Fade,
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,

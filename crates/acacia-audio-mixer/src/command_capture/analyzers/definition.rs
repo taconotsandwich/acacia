@@ -11,13 +11,13 @@ pub enum RecordedAnalyzerDefinition {
         options: crate::AudioCaptureOptions,
     },
     Recording {
-        format: crate::AudioPcmFormat,
-        options: crate::AudioRecordingOptions,
+        format: acacia_audio_pcm::AudioPcmFormat,
+        options: acacia_audio_pcm::recording::AudioRecordingOptions,
         layout: acacia_audio_core::SpeakerLayout,
     },
     Pcm {
-        format: crate::AudioPcmFormat,
-        options: crate::AudioPcmOptions,
+        format: acacia_audio_pcm::AudioPcmFormat,
+        options: acacia_audio_pcm::AudioPcmOptions,
     },
     Envelope {
         options: EnvelopeOptions,
@@ -48,8 +48,8 @@ test_access! {
 pub(in crate::command_capture) enum AnalyzerReader {
     #[cfg(feature = "wav")]
     FileCapture(crate::mixer::capture::ReplayCapture),
-    Recording(crate::AudioRecording),
-    Pcm(crate::AudioPcmSubscription),
+    Recording(acacia_audio_pcm::recording::AudioRecording),
+    Pcm(acacia_audio_pcm::AudioPcmSubscription),
     Envelope(Arc<EnvelopeShared>),
     Loudness(Arc<LoudnessShared>),
     #[cfg(feature = "analysis")]
@@ -100,7 +100,7 @@ impl RecordedAnalyzerDefinition {
                     format,
                     options,
                     layout,
-                } => crate::pcm::recording::validate(
+                } => acacia_audio_pcm::recording::validate(
                     *format,
                     *options,
                     layout,
@@ -158,7 +158,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 layout,
             } => {
-                let (analyzer, reader) = crate::pcm::recording::start_with_capacity(
+                let (analyzer, reader) = acacia_audio_pcm::recording::start_with_capacity(
                     *format,
                     *options,
                     Some(layout.clone()),
@@ -169,7 +169,7 @@ impl RecordedAnalyzerDefinition {
             }
             Self::Pcm { format, options } => {
                 let capacity = (capacity.pcm_frames, capacity.pcm_blocks);
-                let (analyzer, reader) = crate::pcm::subscribe_with_capacity(
+                let (analyzer, reader) = acacia_audio_pcm::subscribe_with_capacity(
                     *format,
                     Arc::new(acacia_audio_clock::DspClock::new(format.sample_rate)),
                     *options,

@@ -2,7 +2,7 @@ use super::*;
 test_access! {
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub(in crate::pcm) struct Checkpoint {
+pub(crate) struct Checkpoint {
     next_frame: Option<u64>,
     written_frames: u64,
     paused: bool,
@@ -13,7 +13,7 @@ pub(in crate::pcm) struct Checkpoint {
 }
 
 impl Writer {
-    pub(in crate::pcm) fn checkpoint(&self) -> Checkpoint {
+    pub(crate) fn checkpoint(&self) -> Checkpoint {
         Checkpoint {
             next_frame: self.next_frame,
             written_frames: self.written_frames,
@@ -24,7 +24,7 @@ impl Writer {
         }
     }
 
-    pub(in crate::pcm) fn restore_checkpoint(
+    pub(crate) fn restore_checkpoint(
         &mut self,
         state: Checkpoint,
         finished: bool,

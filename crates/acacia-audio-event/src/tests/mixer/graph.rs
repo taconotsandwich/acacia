@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
@@ -6,9 +7,7 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, voice::fade::Fade, voice::source::VoiceSource,
-};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
 use acacia_audio_mixer::{
     config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
     config::SidechainConfig, config::VcaConfig,

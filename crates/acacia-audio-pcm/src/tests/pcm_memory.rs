@@ -89,7 +89,7 @@ fn pcm_storage_stays_charged_until_both_endpoints_release_it() {
         assert!(metadata_only > 0 && metadata_only < live);
         assert_eq!(
             metadata_only,
-            size_of::<crate::input::ring::CaptureShared>() as u64
+            size_of::<crate::ring::PcmRingShared>() as u64
         );
         drop(metadata);
         assert_eq!(memory.usage(None).reserved_bytes, 0);

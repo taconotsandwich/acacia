@@ -30,7 +30,7 @@ pub(in crate::output) fn build_stream(
     };
     let mut adapter = convert::FormatAdapter::new(
         consumer.format,
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             channels: config.channels,
             sample_rate,
         },

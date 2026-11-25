@@ -1,8 +1,10 @@
+use acacia_audio_clock::Fade;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencyRule,
-    event::concurrency::ConcurrencySettings, event::concurrency::MAX_CONCURRENCY_GROUPS,
-    event::concurrency::invalid, event::concurrency::validate_group,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
+    event::concurrency::MAX_CONCURRENCY_GROUPS, event::concurrency::invalid,
+    event::concurrency::validate_group,
 };
 
 pub mod decisions;
@@ -16,7 +18,7 @@ use super::AudioEventDefinition;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{voice::fade::Fade, voice::monitor::VoiceMonitor};
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
     ConcurrencyScope,

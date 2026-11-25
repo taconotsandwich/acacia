@@ -6,9 +6,9 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-event/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-event/test-support", "acacia-audio-pcm/test-support"]
 vorbis = ["acacia-audio-codec/vorbis", "acacia-audio-event/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-event/wav"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-event/wav", "acacia-audio-pcm/wav"]
 convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution"]
 analysis = ["acacia-audio-analysis/analysis", "acacia-audio-event/analysis"]
 flac = ["acacia-audio-codec/flac", "acacia-audio-event/flac"]
@@ -37,6 +37,7 @@ acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
 acacia-audio-midi = { path = "../acacia-audio-midi" }
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
+acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }

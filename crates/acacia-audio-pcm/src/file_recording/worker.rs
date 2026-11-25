@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::{AudioFileRecordingEvent as Event, AudioFileRecordingOptions, Shared};
-use crate::mixer::capture::{wave, write_samples};
+use crate::wave::{self, write_samples};
 use crate::{AudioPcmFormat, AudioPcmSubscription};
 use acacia_audio_core::AudioError;
 
@@ -195,5 +195,5 @@ impl Prepared {
 }
 
 #[cfg(test)]
-#[path = "../../tests/file_recording_worker.rs"]
+#[path = "../tests/file_recording_worker.rs"]
 mod tests;

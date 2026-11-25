@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
@@ -6,9 +7,7 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::voice::modulation::Modulator;
 use acacia_audio_mixer::voice::modulation::ModulatorSource;
 use acacia_audio_mixer::voice::preset::AudioPreset;
-use acacia_audio_mixer::{
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle,
-};
+use acacia_audio_mixer::{voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle};
 
 struct Fixture {
     audio: AudioState,

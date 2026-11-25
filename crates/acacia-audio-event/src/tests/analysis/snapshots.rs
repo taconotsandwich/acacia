@@ -315,22 +315,22 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
 
 #[test]
 fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
-    let format = acacia_audio_mixer::pcm::AudioPcmFormat {
+    let format = acacia_audio_pcm::AudioPcmFormat {
         channels: 2,
         sample_rate: 48000,
     };
     let clock = std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000));
-    let options = acacia_audio_mixer::pcm::AudioPcmOptions {
+    let options = acacia_audio_pcm::AudioPcmOptions {
         capacity_frames: 13,
     };
     let (mut original, mut reader) =
-        acacia_audio_mixer::pcm::subscribe(format, clock.clone(), options, None).unwrap();
+        acacia_audio_pcm::subscribe(format, clock.clone(), options, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.read(&mut [0.0; 26]).unwrap();
     original.reset();
     let bytes = save(&original);
     let (mut restored, mut actual) =
-        acacia_audio_mixer::pcm::subscribe(format, clock, options, None).unwrap();
+        acacia_audio_pcm::subscribe(format, clock, options, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(actual.status(), reader.status());
@@ -345,9 +345,9 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     assert_eq!(actual_pcm, expected_pcm);
     assert_eq!(actual.status(), reader.status());
     reject_corrupt(&mut restored);
-    let (mut wrong, _recording) = acacia_audio_mixer::pcm::recording::start(
+    let (mut wrong, _recording) = acacia_audio_pcm::recording::start(
         format,
-        acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 13 },
+        acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 13 },
         None,
         None,
     )
@@ -362,23 +362,23 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
 
 #[test]
 fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_buffers() {
-    let format = acacia_audio_mixer::pcm::AudioPcmFormat {
+    let format = acacia_audio_pcm::AudioPcmFormat {
         channels: 2,
         sample_rate: 48000,
     };
-    let options = acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 97 };
+    let options = acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 97 };
     let (mut original, reader) =
-        acacia_audio_mixer::pcm::recording::start(format, options, None, None).unwrap();
+        acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.set_paused(true).unwrap();
     let bytes = save(&original);
     let (mut restored, actual) =
-        acacia_audio_mixer::pcm::recording::start(format, options, None, None).unwrap();
+        acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(
         actual.status(),
-        acacia_audio_mixer::pcm::recording::AudioRecordingStatus {
+        acacia_audio_pcm::recording::AudioRecordingStatus {
             frames: 0,
             ..reader.status()
         }
@@ -389,7 +389,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
     restored.analyze(&signal(17, 2, 151), 2, 48000, 151);
     assert_eq!(
         actual.status(),
-        acacia_audio_mixer::pcm::recording::AudioRecordingStatus {
+        acacia_audio_pcm::recording::AudioRecordingStatus {
             frames: 17,
             ..reader.status()
         }

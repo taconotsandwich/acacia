@@ -2,6 +2,7 @@
 //! its routes through the rooms. The mixer reads the meters the engine writes,
 //! as it does in a running game.
 
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::state::AudioStateInternal as _;
 #[cfg(feature = "dimension-3d")]
@@ -15,7 +16,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
     config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
-    state::options::PlayOptions, voice::fade::Fade,
+    state::options::PlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{

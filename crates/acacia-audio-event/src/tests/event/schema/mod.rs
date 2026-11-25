@@ -22,8 +22,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::voice::fade::Fade;
 
 mod automation;
 mod compatibility;

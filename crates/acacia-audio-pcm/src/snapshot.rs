@@ -1,6 +1,5 @@
 use super::*;
 
-use crate::command_capture::RecordedAnalyzerDefinition;
 use acacia_audio_analysis::snapshot;
 use acacia_audio_effects::DspSnapshotError;
 
@@ -24,7 +23,7 @@ enum Recipe<S = Vec<Speaker>> {
 
 #[derive(Serialize, Deserialize)]
 enum WriterState {
-    Reader(crate::input::ring::PcmWriterCheckpoint),
+    Reader(crate::ring::PcmWriterCheckpoint),
     Recording(recording::Checkpoint),
 }
 test_access! {
@@ -42,11 +41,11 @@ struct State<R = Recipe> {
 }
 
 impl Recipe {
-    fn matches(&self, definition: &RecordedAnalyzerDefinition) -> bool {
+    fn matches(&self, definition: &RecordedPcmDefinition) -> bool {
         match (self, definition) {
             (
                 Self::Reader { format, options },
-                RecordedAnalyzerDefinition::Pcm {
+                RecordedPcmDefinition::Pcm {
                     format: expected_format,
                     options: expected_options,
                 },
@@ -57,7 +56,7 @@ impl Recipe {
                     options,
                     speakers,
                 },
-                RecordedAnalyzerDefinition::Recording {
+                RecordedPcmDefinition::Recording {
                     format: expected_format,
                     options: expected_options,
                     layout,
@@ -76,11 +75,11 @@ impl Tap {
     test_access! {
         fn snapshot(&self) -> Result<State<Recipe<&[Speaker]>>, DspSnapshotError> {
             let recipe = match self.recording.definition() {
-                RecordedAnalyzerDefinition::Pcm { format, options } => Recipe::Reader {
+                RecordedPcmDefinition::Pcm { format, options } => Recipe::Reader {
                     format: *format,
                     options: *options,
                 },
-                RecordedAnalyzerDefinition::Recording {
+                RecordedPcmDefinition::Recording {
                     format,
                     options,
                     layout,
@@ -89,7 +88,6 @@ impl Tap {
                     options: *options,
                     speakers: layout.speakers(),
                 },
-                _ => return Err(DspSnapshotError::Unsupported),
             };
             Ok(State {
                 recipe,

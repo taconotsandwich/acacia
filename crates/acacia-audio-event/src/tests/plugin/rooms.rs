@@ -1,7 +1,7 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_spatial::reverb_zone::ReverbZoneBounds;
 use acacia_audio_spatial::schema::AudioPortal;

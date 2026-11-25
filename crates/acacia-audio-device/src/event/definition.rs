@@ -11,10 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::event::instrument::{EventLayer, Instrument};
 use crate::event::timeline::Timeline;
 use crate::event::transition::EventTransition;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_mixer::event::automation::Automation;
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::{
     event::parameter::BuiltinParameter, event::parameter::ParameterDefinition,
 };

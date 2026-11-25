@@ -1,10 +1,11 @@
 use super::super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{config::AudioConfig, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
     event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
-    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode, voice::fade::Fade,
+    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode,
 };
 
 fn group(name: &str) -> ConcurrencyGroupConfig {

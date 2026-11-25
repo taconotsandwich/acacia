@@ -7,6 +7,7 @@ use acacia_audio_device::event::reference::MAX_EVENT_NESTING;
 use std::collections::HashMap;
 
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_device::{
     EventLayer, SelectionMode, StealingMode, Timeline, TimelineAction,
     event::child_options::ChildOptions, event::dialogue::DialogueEntry,
@@ -14,7 +15,6 @@ use acacia_audio_device::{
     event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
     event::switch::SwitchCase, event::switch::SwitchContainer,
 };
-use acacia_audio_mixer::voice::fade::Fade;
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {

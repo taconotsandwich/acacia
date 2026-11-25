@@ -2,12 +2,13 @@ use super::{RecordedDecision, RecordedPreparedVoice, transition_voice::BorrowedP
 use crate::command::VoiceTransitionStorageInternal;
 
 use crate::{
-    AudioCommand, Fade, TransitionLatePolicy,
+    AudioCommand, TransitionLatePolicy,
     command::{TransitionBridge, VoiceTransition},
     event::transition_status::TransitionProgress,
     voice::group::GroupStart,
 };
 
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use std::sync::Arc;

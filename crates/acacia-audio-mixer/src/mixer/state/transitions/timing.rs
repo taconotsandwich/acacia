@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};

@@ -76,23 +76,22 @@ impl AudioCommandReplay {
     pub fn recording_status(
         &self,
         analyzer: u64,
-    ) -> Option<acacia_audio_mixer::pcm::recording::AudioRecordingStatus> {
+    ) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
         self.inner.recording_status(analyzer)
     }
 
     pub fn take_recording(
         &mut self,
         analyzer: u64,
-    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError>
-    {
+    ) -> Result<acacia_audio_pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError> {
         self.inner.take_recording(analyzer)
     }
 
-    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmFormat> {
+    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmFormat> {
         self.inner.pcm_format(analyzer)
     }
 
-    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmStatus> {
+    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmStatus> {
         self.inner.pcm_status(analyzer)
     }
 
@@ -100,8 +99,7 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         output: &mut [f32],
-    ) -> Result<acacia_audio_mixer::input::timestamp::AudioPcmRead, acacia_audio_core::AudioError>
-    {
+    ) -> Result<acacia_audio_pcm::AudioPcmRead, acacia_audio_core::AudioError> {
         self.inner.read_pcm(analyzer, output)
     }
     #[cfg(feature = "analysis")]

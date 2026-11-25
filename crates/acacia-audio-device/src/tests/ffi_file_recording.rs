@@ -8,9 +8,9 @@ fn file_recording_ffi_consumes_only_valid_finishes_and_rejects_stale_handles() {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("ffi.wav");
-    let (mut tap, recording) = acacia_audio_mixer::pcm::file_recording::start(
+    let (mut tap, recording) = acacia_audio_pcm::file_recording::start(
         &path,
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: 48_000,
             channels: 1,
         },

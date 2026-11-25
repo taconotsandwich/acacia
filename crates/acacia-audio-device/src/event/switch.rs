@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::ChildOptions;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
-use acacia_audio_mixer::voice::fade::Fade;
 
 /// A label of the selecting parameter and the event it plays.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

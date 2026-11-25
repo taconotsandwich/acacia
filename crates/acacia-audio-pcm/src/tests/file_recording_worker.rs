@@ -56,7 +56,7 @@ fn file_recording_journal_finalize_failure_is_reported_and_audio_is_closed() {
     // A read-only file accepts buffered bytes but rejects the final flush.
     prepared.journal =
         BufWriter::new(File::open(super::super::AudioFileRecording::timing_path(&path)).unwrap());
-    let (mut tap, subscription) = crate::pcm::subscribe(
+    let (mut tap, subscription) = crate::subscribe(
         format,
         std::sync::Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         crate::AudioPcmOptions::default(),

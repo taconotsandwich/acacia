@@ -1,11 +1,12 @@
 use super::*;
 use acacia_audio_clock::DspClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::runtime_channel;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{AudioMixer, AudioSource3D, AudioState};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, voice::fade::Fade};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {

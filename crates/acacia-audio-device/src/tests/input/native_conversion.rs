@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
+use acacia_audio_pcm::AudioTimestampSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn timestamp(frame: usize, rate: u32) -> CaptureTimestamp {

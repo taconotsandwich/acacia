@@ -1,5 +1,6 @@
 use crate::state::AudioStateInternal as _;
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 #[cfg(feature = "dimension-3d")]
@@ -15,9 +16,9 @@ use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig,
     mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
-    state::options::PlayOptions, voice::fade::Fade, voice::modulation::LfoWaveform,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::source::VoiceState,
+    state::options::PlayOptions, voice::modulation::LfoWaveform, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
+    voice::source::VoiceState,
 };
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};

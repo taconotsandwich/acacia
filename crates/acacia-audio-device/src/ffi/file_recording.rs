@@ -18,13 +18,13 @@ use crate::pcm::ManagedSubscriptions;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::ffi::value;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::mixer::capture::AudioCaptureFormat;
+use acacia_audio_pcm::AudioCaptureFormat;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::pcm::file_recording::AudioFileRecording;
+use acacia_audio_pcm::file_recording::AudioFileRecording;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingOptions;
+use acacia_audio_pcm::file_recording::AudioFileRecordingOptions;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingStatus;
+use acacia_audio_pcm::file_recording::AudioFileRecordingStatus;
 
 #[cfg(not(feature = "wav"))]
 fn disabled() -> StatusCode {

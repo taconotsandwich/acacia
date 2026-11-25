@@ -4,13 +4,13 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
     voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
     voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
     voice::time_stretch::TimeStretchQuality,
 };
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -287,7 +287,7 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
     assert!((frequency(&output[6_000..15_000]) / 750.0 - 1.0).abs() < 0.03);
     assert!(output[16_001..].iter().all(|sample| *sample == 0.0));
     assert!(stream.status().voice_finished);
-    assert!((stream.monitor().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
+    assert!((stream.completion().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
     assert_eq!(stream.status().underrun_frames, 0);
 }
 

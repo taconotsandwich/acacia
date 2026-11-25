@@ -1,15 +1,15 @@
 use super::*;
 use acacia_audio_clock::DspClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::monitor::PlaybackState;
 use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::source::VoiceSource;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "mode.rs"]
@@ -99,7 +99,7 @@ fn bridge() -> (
     .unwrap();
     let consumer = DeviceConsumer::new(
         consumer,
-        acacia_audio_mixer::pcm::AudioPcmFormat {
+        acacia_audio_pcm::AudioPcmFormat {
             sample_rate: 48_000,
             channels: 1,
         },
@@ -189,7 +189,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     .unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
-    let (tap, recording) = acacia_audio_mixer::pcm::recording::start(
+    let (tap, recording) = acacia_audio_pcm::recording::start(
         consumer.format,
         AudioRecordingOptions { max_frames: 64 },
         None,

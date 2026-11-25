@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::parameter_value::invalid;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::voice::fade::Fade;
 
 /// One action performed by a command instrument. Event references resolve to
 /// assets, and control actions affect every live instance of that exact asset.

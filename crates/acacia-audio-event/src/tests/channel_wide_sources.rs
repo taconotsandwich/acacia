@@ -3,12 +3,11 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{PreparedResampleHistory, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
 use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_mixer::{command::VoiceStart, voice::source::VoiceSource};
+use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
 
 use super::*;
 #[cfg(test)]
@@ -158,10 +157,16 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             actual.render(frames);
             reference.render(frames);
         }
-        assert_eq!(writer.monitor().read().state, PlaybackState::Virtualized);
+        assert_eq!(
+            writer.completion().playback_state(),
+            AudioPcmStreamPlaybackState::Virtualized
+        );
         actual.audio.stop(high, Fade::NONE).unwrap();
         assert_eq!(actual.render(29), reference.render(29));
-        assert_eq!(writer.monitor().read().state, PlaybackState::Playing);
+        assert_eq!(
+            writer.completion().playback_state(),
+            AudioPcmStreamPlaybackState::Playing
+        );
         for stream in [&mut writer, &mut expected_writer] {
             stream.flush().unwrap();
             let mut frame = vec![0.0; usize::from(channels)];

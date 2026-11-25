@@ -8,9 +8,9 @@ use crate::AudioMixer;
 use crate::pcm::ManagedSubscriptions;
 use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_mixer::input::timestamp::AudioPcmRead;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::pcm::AudioPcmSubscription;
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::AudioPcmRead;
+use acacia_audio_pcm::AudioPcmSubscription;
 
 fn missing() -> StatusCode {
     set_last_error("audio PCM subscriptions or world not found");

@@ -15,7 +15,7 @@ impl AudioState {
         voice: VoiceId,
         graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: acacia_audio_mixer::voice::fade::Fade,
+        fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {
         self.replace_graph_edit(voice, None, graph, at, fade)
     }
@@ -83,7 +83,7 @@ pub trait AudioStateInternal: Sized {
         identity: Option<u64>,
         graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: acacia_audio_mixer::voice::fade::Fade,
+        fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError>;
 
     fn send_graph_edit(
@@ -107,7 +107,7 @@ impl AudioStateInternal for AudioState {
         identity: Option<u64>,
         graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: acacia_audio_mixer::voice::fade::Fade,
+        fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {
         fade.validate()?;
         if graph.sample_rate() != self.clock.sample_rate() {

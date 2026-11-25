@@ -4,10 +4,8 @@ use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::{
-    channels::soundfield::AmbisonicOptions, channels::soundfield::AmbisonicSpace,
-    state::options::Placement, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 use glam::{Quat, Vec3};
 
 fn scene() -> (App, Entity, AudioClip) {

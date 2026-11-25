@@ -23,7 +23,7 @@ impl Analyzers {
         // and pending transitions. Retired traces die with the checkpoint on
         // the control thread, even if its predecessor capture has been dropped.
         let capacity = MAX_BUSES * acacia_audio_analysis::MAX_BUS_ANALYZERS
-            + 3 * MAX_VIRTUAL_VOICES * crate::pcm::MAX_SUBSCRIPTIONS;
+            + 3 * MAX_VIRTUAL_VOICES * acacia_audio_pcm::MAX_SUBSCRIPTIONS;
         let storage = super::queue::reserve::<Box<dyn AnalyzerTrace>>(capacity, 0, memory)?;
         let (retired, retained) = crossbeam_channel::bounded(capacity);
         Ok(Self {

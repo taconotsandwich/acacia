@@ -10,6 +10,7 @@ use acacia_audio_capture_api::{
 };
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
+use acacia_audio_pcm::{PcmRecording, RecordedPcmDefinition};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
@@ -206,6 +207,23 @@ fn recorded_definition(
             },
         });
     }
+    if let Some(recording) = recording.as_any().downcast_ref::<PcmRecording>() {
+        return Some(match recording.definition() {
+            RecordedPcmDefinition::Recording {
+                format,
+                options,
+                layout,
+            } => RecordedAnalyzerDefinition::Recording {
+                format: *format,
+                options: *options,
+                layout: layout.clone(),
+            },
+            RecordedPcmDefinition::Pcm { format, options } => RecordedAnalyzerDefinition::Pcm {
+                format: *format,
+                options: *options,
+            },
+        });
+    }
     recording
         .as_any()
         .downcast_ref::<MixerAnalyzerRecording>()
@@ -243,7 +261,7 @@ impl RecordedAnalyzerCommand {
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             let slots = match self.target {
                 EffectTarget::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
-                EffectTarget::Voice(_) => crate::pcm::MAX_SUBSCRIPTIONS,
+                EffectTarget::Voice(_) => acacia_audio_pcm::MAX_SUBSCRIPTIONS,
             };
             if self.slot >= slots {
                 return Err(invalid("invalid analyzer slot"));

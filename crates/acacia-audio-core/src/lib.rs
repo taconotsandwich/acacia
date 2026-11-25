@@ -10,6 +10,7 @@
 
 pub mod channels;
 pub mod clip;
+pub mod concurrency;
 pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;
@@ -35,6 +36,7 @@ pub use clip::{
     AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
     AudioSampleLoop, Waveform,
 };
+pub use concurrency::ConcurrencyOptions;
 pub use error::{AudioError, AudioInputPermission, GraphError};
 pub use memory::samples::AudioSampleMemory;
 pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};

@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 
@@ -8,10 +9,10 @@ use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
-    state::options::PlayOptions, voice::fade::Fade, voice::modulation::LfoWaveform,
-    voice::modulation::MAX_MODULATORS, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorHandle,
-    voice::modulation::ModulatorOwner, voice::modulation::ModulatorSource,
+    state::options::PlayOptions, voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
+    voice::modulation::ModulationCombination, voice::modulation::Modulator,
+    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::ModulatorSource,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;

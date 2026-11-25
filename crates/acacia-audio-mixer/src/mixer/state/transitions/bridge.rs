@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 fn running(group: &VoiceTransition, graph: &BusGraph) -> bool {
     group

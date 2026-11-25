@@ -1,7 +1,8 @@
 use super::{RecordedGraphClip, RecordedGraphClipSource};
 use crate::source_graph::runtime::replacement::GraphReplacementInternal;
 use crate::source_graph::runtime::{GraphRenderer, replacement::GraphReplacement};
-use crate::{AudioCommand, Fade, SourceGraphDefinition, SourceGraphOptions};
+use crate::{AudioCommand, SourceGraphDefinition, SourceGraphOptions};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipData, AudioError, VoiceId};
 use serde::{Deserialize, Serialize};

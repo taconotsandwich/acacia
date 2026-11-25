@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot};
 
-const SLOT: usize = 4 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
+const SLOT: usize = 4 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl AudioMixer {
     pub fn start_envelope(

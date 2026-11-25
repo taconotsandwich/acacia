@@ -1,7 +1,8 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::{
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
     voice::modulation::ModulatorHandle, voice::preset::AudioPreset,
 };
 

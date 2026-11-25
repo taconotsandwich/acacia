@@ -86,8 +86,8 @@ fn ring(
         .map(|memory| memory.reserve(category, bytes as u64))
         .transpose()?;
     let (control, subscriptions) = if subscribable {
-        let (control, writer) = crate::pcm::input::channel(
-            crate::AudioPcmFormat {
+        let (control, writer) = acacia_audio_pcm::input::channel(
+            acacia_audio_pcm::AudioPcmFormat {
                 sample_rate,
                 channels: channels as u16,
             },

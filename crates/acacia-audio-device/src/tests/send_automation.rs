@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 
@@ -6,7 +7,7 @@ use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarge
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::Modulator,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

@@ -1,4 +1,4 @@
-use crate::Fade;
+use acacia_audio_clock::Fade;
 
 pub fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, acacia_audio_core::AudioError> {
     let shape = match shape {

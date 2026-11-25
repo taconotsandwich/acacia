@@ -17,6 +17,7 @@ use acacia_loader::server::AssetServer;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::DspClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 #[cfg(feature = "opus")]
 use acacia_audio_codec::stream::opus::OpusLoader;
@@ -51,7 +52,6 @@ use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 mod geometry;
