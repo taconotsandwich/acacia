@@ -5,3 +5,5 @@
 extern crate acacia_animation3d_editor;
 #[cfg(feature = "editor-package-acacia-graph")]
 extern crate acacia_graph_editor;
+#[cfg(feature = "editor-package-acacia-timeline")]
+extern crate acacia_timeline_editor;

@@ -84,12 +84,6 @@ mod play_node_actions;
 mod play_world;
 #[path = "presets.rs"]
 mod presets;
-#[cfg(all(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline"
-))]
-#[path = "preview_rules.rs"]
-mod preview_rules;
 #[path = "preview_sessions.rs"]
 mod preview_sessions;
 #[path = "project_context.rs"]
@@ -245,13 +239,3 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
 }
 
 mod asset_browser;
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline_authoring.rs"]
-mod timeline_authoring;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline_gestures.rs"]
-mod timeline_gestures;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline_golden.rs"]
-mod timeline_golden;

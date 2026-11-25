@@ -4,8 +4,8 @@ use acacia_core::{Asset, AssetId};
 use crate::clip_preview::ClipPreviewSnapshot;
 use crate::presentation::clip_preview::clip_preview_stale;
 
-use super::preview_sessions::play::{FixtureBackend, play_session};
 use super::*;
+use crate::session::fixture::{FixtureBackend, play_session};
 
 use crate::test_rig as rig;
 

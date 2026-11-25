@@ -506,6 +506,17 @@ impl EditorSession {
         self.workspace.state.assets()
     }
 
+    /// The editor state a package editor reads its asset and selection from,
+    /// without building a snapshot. Edits go through [`Self::edit_context`].
+    pub fn editor_state(&self) -> &EditorState {
+        &self.workspace.state
+    }
+
+    /// The Timeline panel's view state, which the timeline package drives.
+    pub fn timeline_view(&self) -> &crate::presentation::timeline::TimelineView {
+        &self.timeline_view
+    }
+
     /// Whether a world document is currently loaded (and therefore playable).
     pub fn has_world(&self) -> bool {
         self.workspace.state.world_document_path().is_some()

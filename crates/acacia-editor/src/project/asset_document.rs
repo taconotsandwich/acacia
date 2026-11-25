@@ -31,7 +31,7 @@ pub struct AssetDocument {
 
 impl AssetDocument {
     /// The source of `asset_id` in the open project.
-    pub(super) fn open(state: &EditorState, asset_id: &str) -> Result<Self, EditorProjectError> {
+    pub fn open(state: &EditorState, asset_id: &str) -> Result<Self, EditorProjectError> {
         let project_dir = open_project_dir_from_state(state)?;
         let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
         let id = parse_asset_id(asset_id)?;
@@ -53,7 +53,7 @@ impl AssetDocument {
 
     /// The `type` header of a `.acaciadata` source, or `None` for any other
     /// file or one without a header.
-    pub(super) fn type_header(&self) -> Option<String> {
+    pub fn type_header(&self) -> Option<String> {
         let acaciadata = self
             .source_file
             .extension()
@@ -69,7 +69,7 @@ impl AssetDocument {
     /// and undo restores them exactly. A `mutate` that leaves the bytes as
     /// they were yields an operation with no effect. With `expected`, the
     /// source must still be the revision the edit was made against.
-    pub(super) fn edit(
+    pub fn edit(
         self,
         service: &ProjectImportService,
         state: &mut EditorState,

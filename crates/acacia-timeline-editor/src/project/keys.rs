@@ -1,9 +1,9 @@
+use acacia_editor::project::{
+    AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit,
+};
+use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
-use crate::state::EditorState;
-
-use super::super::curve_keys::{CurveKeyEdit, CurveRules, apply_key_edit};
-use super::super::{AssetFilesystemOperation, EditorProjectError};
 use super::document::{edit_timeline_document_journaled, timeline_find_clip_mut};
 use super::schema::track_schema;
 

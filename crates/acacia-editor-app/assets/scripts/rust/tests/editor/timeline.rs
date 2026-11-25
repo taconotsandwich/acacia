@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::session::EditorSession;
+use acacia_timeline_editor::session::TimelineEditing;
 use std::path::PathBuf;
 
 pub(super) fn project_fixture() -> (

@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
+use acacia_timeline_editor::project::{
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor,
+};
 
 use super::grain_workload::{played, prepare as silence_then_tone, wav};
 use super::scrub::{Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status};

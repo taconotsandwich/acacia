@@ -18,7 +18,7 @@ use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
-pub(crate) const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
@@ -139,8 +139,7 @@ pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use component_tables::normalize_active_components;
+pub use component_tables::normalize_active_components;
 pub use console::{
     ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
     EditorDiagnosticSeverity, console_entries_with_diagnostics,

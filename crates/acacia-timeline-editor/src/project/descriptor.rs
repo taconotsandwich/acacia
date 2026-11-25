@@ -1,10 +1,9 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
+use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
+use acacia_editor::state::{EditorState, InspectorField};
 use acacia_import::ProjectImportService;
 
-use crate::state::{EditorState, InspectorField};
-
-use super::super::{AssetFilesystemOperation, EditorProjectError};
 use super::document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_track,
     timeline_with_clip,
@@ -42,7 +41,7 @@ pub trait TimelineTrackDescriptor: Send + Sync {
     /// What a clip plays `local_time` seconds in, for a scrub over it. By default
     /// a track does not preview: the playhead moves over its clips and nothing
     /// samples. A sampled value reaches the caller as
-    /// [`crate::state::TimelineSampleValue::Track`], and it moves no transform.
+    /// [`acacia_editor::state::TimelineSampleValue::Track`], and it moves no transform.
     fn sample_clip(&self, _clip: &TimelineClipTable, _local_time: f32) -> Option<String> {
         None
     }

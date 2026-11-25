@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
+use acacia_editor::project::{
+    AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit,
+    key_value_text,
+};
+use acacia_editor::state::{EditorState, TimelineFieldView, TimelineKeyView, TimelineMarkerView};
 use acacia_import::ProjectImportService;
 use toml_edit::{Item, Table};
 
-use crate::state::{EditorState, TimelineFieldView, TimelineKeyView, TimelineMarkerView};
-
-use super::super::curve_keys::key_value_text;
-use super::super::curve_keys::{CurveKeyEdit, CurveRules, apply_key_edit};
-use super::super::{AssetFilesystemOperation, EditorProjectError};
 use super::defaults::{timeline_ensure_slot, timeline_release_slot};
 use super::document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_clip_mut,

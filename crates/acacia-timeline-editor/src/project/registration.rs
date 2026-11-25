@@ -1,8 +1,8 @@
 //! The timeline asset kind: its inspector rows and its field edits.
 
-use crate::package::{ASSET_KINDS, AssetKindProvider};
+use acacia_editor::package::{ASSET_KINDS, AssetKindProvider};
+use acacia_editor::project::is_timeline_type;
 
-use super::super::is_timeline_type;
 use super::{set_project_timeline_field_journaled, timeline_inspector_fields};
 
 #[linkme::distributed_slice(ASSET_KINDS)]

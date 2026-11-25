@@ -238,8 +238,8 @@ pub enum TimelineSampleValue {
 /// A single timeline-sampled edit: the value a track contributes to its bound
 /// node at a scrub time. `node` is the binding slot id, which the editor encodes
 /// as the target scene node's name; a registered track may have none, and then it
-/// is empty. Produced by
-/// `crate::project::sample_selected_timeline` and overlaid onto the editor's
+/// is empty. Produced by the timeline editor's
+/// `project::sample_selected_timeline` and overlaid onto the editor's
 /// preview scene non-destructively (the authoring state is never mutated).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineSampleEdit {

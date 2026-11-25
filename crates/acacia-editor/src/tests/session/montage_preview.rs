@@ -9,8 +9,8 @@ use crate::montage_authoring::{
 };
 use crate::retarget_authoring::{AnimationClip3D, Skeleton};
 
-use super::preview_sessions::play::{FixtureBackend, play_session};
 use super::*;
+use crate::session::fixture::{FixtureBackend, play_session};
 use crate::test_rig as rig;
 
 /// A project holding one imported rig and its one-second clip, in which the

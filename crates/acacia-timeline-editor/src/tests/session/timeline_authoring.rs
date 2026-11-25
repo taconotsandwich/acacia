@@ -2,7 +2,7 @@
 //! reads the source file back, which is what the runtime loader will read.
 
 use super::*;
-use crate::state::{TimelineClipView, TimelinePanelView};
+use acacia_editor::state::{TimelineClipView, TimelinePanelView};
 
 /// An eight second timeline, open in its panel.
 struct Shot {
@@ -127,9 +127,9 @@ impl Shot {
 }
 
 fn field_of<'a>(
-    fields: &'a [crate::state::TimelineFieldView],
+    fields: &'a [acacia_editor::state::TimelineFieldView],
     key: &str,
-) -> &'a crate::state::TimelineFieldView {
+) -> &'a acacia_editor::state::TimelineFieldView {
     fields.iter().find(|field| field.key == key).unwrap()
 }
 

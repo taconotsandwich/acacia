@@ -1,11 +1,63 @@
 //! The rules a timeline's scrub preview, a 3D clip's preview and a montage's
-//! keep alike, run against each. `session::timeline::preview` lists them.
+//! keep alike, run against each. `acacia-timeline-editor`'s `session::preview`
+//! lists them.
 
-use acacia_core::AssetId;
+use std::path::Path;
 
-use super::clip_preview::{import_rig, open_clip, preview};
-use super::preview_sessions::play::{FixtureBackend, play_session};
-use super::*;
+use acacia_animation3d::{AnimationClip3D, Skeleton};
+use acacia_core::{Asset, AssetId};
+use acacia_editor::clip_preview::ClipPreviewSnapshot;
+use acacia_editor::session::EditorSession;
+use acacia_timeline_editor::session::{TimelineEditing, TimelineScrub};
+
+use crate::rig;
+
+/// A new project with 3D animation and glTF import enabled, open.
+fn project_session(project_dir: &Path) -> EditorSession {
+    drop(EditorSession::create_project(project_dir, None).unwrap());
+    let manifest_path = project_dir.join("acacia.toml");
+    let mut manifest: toml::Table =
+        toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"]
+        .as_array_mut()
+        .unwrap();
+    for package in ["acacia-animation3d", "acacia-import-gltf"] {
+        let package = toml::Value::from(package);
+        if !enabled.contains(&package) {
+            enabled.push(package);
+        }
+    }
+    std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
+    EditorSession::open_project(project_dir).unwrap().0
+}
+
+/// Import a rig into the session's project. Returns its clip and skeleton.
+fn import_rig(session: &mut EditorSession, project_dir: &Path, name: &str) -> (AssetId, AssetId) {
+    rig::write_rig(&project_dir.join("assets"), name, 1.0);
+    let imported = session.import_asset(&format!("assets/{name}.gltf"));
+    assert!(imported.is_success(), "{imported:?}");
+    let id_of = |kind: &str| {
+        let assets = session.snapshot().assets;
+        let asset = assets
+            .iter()
+            .find(|asset| asset.kind == kind && asset.path.contains(&format!("/{name}.")))
+            .unwrap();
+        asset.id.parse::<AssetId>().unwrap()
+    };
+    (
+        id_of(AnimationClip3D::TYPE_NAME),
+        id_of(Skeleton::TYPE_NAME),
+    )
+}
+
+fn open_clip(session: &mut EditorSession, clip: AssetId) {
+    assert!(session.select_asset(&clip.to_string()).is_success());
+    session.sync_clip_preview();
+}
+
+fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
+    session.snapshot().clip_preview.unwrap()
+}
 
 #[derive(Clone, Copy, Debug)]
 enum Kind {
@@ -31,7 +83,7 @@ impl Bench {
     fn open(kind: Kind) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("project");
-        let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+        let mut session = project_session(&project_dir);
         let (clip, _) = import_rig(&mut session, &project_dir, "hero");
         let timeline = open_timeline(&mut session);
         let mut bench = Self {
@@ -249,29 +301,6 @@ fn a_preview_ends_when_its_panel_leaves_it() {
         assert!(bench.session.preview_owners().is_empty(), "{kind:?}");
         assert_eq!(bench.time(), None, "{kind:?}");
     }
-}
-
-#[test]
-fn a_timeline_preview_gives_way_to_play_and_none_opens_during_it() {
-    let (_temp, mut session) = play_session(FixtureBackend::default());
-    open_timeline(&mut session);
-    session.scrub_timeline(2.0);
-    assert_eq!(session.snapshot().timeline_preview.unwrap().time, 2.0);
-
-    session.enter_play_mode().unwrap();
-    assert!(session.preview_owners().is_empty());
-    assert_eq!(session.snapshot().timeline_preview, None);
-    session.scrub_timeline(3.0);
-    assert!(session.preview_owners().is_empty(), "Play owns the world");
-
-    session.exit_play_mode().unwrap();
-    assert_eq!(
-        session.snapshot().timeline_preview,
-        None,
-        "it needs a new scrub"
-    );
-    session.scrub_timeline(3.0);
-    assert_eq!(session.snapshot().timeline_preview.unwrap().time, 3.0);
 }
 
 #[test]

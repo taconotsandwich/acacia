@@ -1,85 +1,53 @@
-#[cfg(feature = "editor-package-acacia-timeline")]
-use crate::state::EditorState;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use acacia_import::ProjectImportService;
+//! Timeline assets: the document a timeline is, the edits that author its
+//! tracks, clips, keys and markers, its inspector rows and its scene preview.
 
-use super::paths::open_project_dir_from_state;
-use super::{
+use acacia_editor::project::{
     AssetFilesystemOperation, EditorProjectError, TIMELINE_DATA_TYPE, import_project_asset,
-    normalize_asset_stem,
+    normalize_asset_stem, open_project_dir_from_state,
 };
+use acacia_editor::state::EditorState;
+use acacia_import::ProjectImportService;
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
 /// (`schema = "acacia.timeline.v1"`); mirrors `TimelineDefinition.V1Schema`. Written
 /// on creation so an editor-authored timeline loads through the strict runtime
 /// loader without a separate migration step.
-#[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/defaults.rs"]
 mod defaults;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/descriptor.rs"]
 mod descriptor;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/document.rs"]
 mod document;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/fields.rs"]
 mod fields;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/keys.rs"]
 mod keys;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/registration.rs"]
 mod registration;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/sampling.rs"]
 mod sampling;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/schema.rs"]
 mod schema;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "timeline/view.rs"]
 mod view;
-#[cfg(feature = "editor-package-acacia-timeline")]
 use defaults::{
     timeline_apply_default_payload, timeline_default_binding_target, timeline_ensure_slot,
     timeline_release_slot, timeline_scene_transforms, timeline_slot_keys,
 };
-#[cfg(feature = "editor-package-acacia-timeline")]
 use descriptor::timeline_apply_descriptor_payload;
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use descriptor::timeline_track_is_registered;
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub use descriptor::{
     TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
     timeline_edit_clip_payload, timeline_track_types,
 };
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(super) use document::set_project_timeline_field_journaled;
-#[cfg(feature = "editor-package-acacia-timeline")]
+use document::set_project_timeline_field_journaled;
 use document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,
     timeline_find_track, timeline_generate_id, timeline_time_value, timeline_with_clip,
 };
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub use fields::{TimelineFieldTarget, timeline_set_field};
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub use keys::timeline_edit_key;
-#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
-pub(super) use sampling::sample_timeline_table;
-#[cfg(feature = "editor-package-acacia-timeline")]
+#[cfg(test)]
+use sampling::sample_timeline_table;
 pub(crate) use sampling::{apply_timeline_sample, sample_selected_timeline};
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub use schema::BUILTIN_TRACK_TYPES;
-#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
-pub(super) use view::parse_timeline_tracks;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use view::selected_timeline_view;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(super) use view::timeline_inspector_fields;
+#[cfg(test)]
+use view::parse_timeline_tracks;
+pub use view::selected_timeline_view;
+use view::timeline_inspector_fields;
 
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
 ///
@@ -89,7 +57,6 @@ pub(super) use view::timeline_inspector_fields;
 /// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
 /// by the runtime loader; the empty arrays give the timeline editor stable
 /// top-level collections to populate.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn create_timeline_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -133,7 +100,6 @@ pub fn create_timeline_asset(
 
 /// Append a new `[[tracks]]` lane to a timeline. Returns the rewrite operation
 /// and the generated track id so the caller can focus the new lane.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_track(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -178,7 +144,6 @@ pub fn timeline_add_track(
 }
 
 /// Remove a track (and all of its clips) from a timeline.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_track(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -223,7 +188,6 @@ pub fn timeline_remove_track(
 
 /// Append a clip to a track lane. Returns the rewrite operation and the
 /// generated clip id.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_clip(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -299,7 +263,6 @@ pub fn timeline_add_clip(
 }
 
 /// Remove a single clip from a track.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_clip(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -345,7 +308,6 @@ pub fn timeline_remove_clip(
 }
 
 /// Move a clip along its lane: set a new `start`, leaving its `duration` intact.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_move_clip(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -373,7 +335,6 @@ pub fn timeline_move_clip(
 
 /// Trim a clip: set both a new `start` and `duration` (an edge drag in the
 /// clip-lane canvas).
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_trim_clip(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -406,7 +367,6 @@ pub fn timeline_trim_clip(
 /// registered marker type) to a timeline. The entry carries only the keys the
 /// strict runtime loader reads: the authored `id`, `type` and `time`. Returns the
 /// rewrite operation and the generated marker id.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_marker(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -442,7 +402,6 @@ pub fn timeline_add_marker(
 }
 
 /// Remove a marker from a timeline.
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_marker(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -490,3 +449,7 @@ fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
 fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
     timeline_number_f64(value) as f32
 }
+
+#[cfg(test)]
+#[path = "tests/project/mod.rs"]
+mod tests;

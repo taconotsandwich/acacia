@@ -1,15 +1,13 @@
 use std::collections::HashMap;
 
 use acacia_animation3d::{AnimationCurve, InterpolationMode, Keyframe};
+use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
+use acacia_editor::state::{
+    EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components,
+};
 use acacia_node::NodeFile;
 use glam::{Quat, Vec3};
 
-use crate::state::{
-    EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components,
-};
-
-use super::super::paths::open_project_dir_from_state;
-use super::super::{is_timeline_type, read_data_document};
 use super::descriptor::{TimelineTrackDescriptor, timeline_track_descriptor};
 use super::timeline_number;
 
@@ -569,7 +567,7 @@ pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<Ti
 /// tracks are already weight-blended into one edit upstream by
 /// [`sample_timeline_table`], so each `(node, component)` is patched once. Mirrors
 /// the unique-name safety of
-/// [`crate::session::overlay_live_transforms`]: a value is only applied to a node
+/// [`acacia_editor::session::overlay_live_transforms`]: a value is only applied to a node
 /// whose name is unique in the scene AND that already carries the transform the
 /// value is for, so an ambiguous binding never moves the wrong node and a
 /// transform is never forced onto a node of another dimension.

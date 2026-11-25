@@ -1,8 +1,6 @@
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline_tracks.rs"]
 mod timeline_tracks;
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn sample_timeline_table_weight_blends_same_component_tracks() {
     // Two TransformPosition tracks drive the same node's position. At t=2 the
@@ -57,7 +55,6 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
     }
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) -> NodeData {
     NodeData {
         id: Uuid::new_v4(),
@@ -82,7 +79,6 @@ fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) ->
     }
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn apply_timeline_sample_patches_only_named_components() {
     let mut scene = NodeFile {
@@ -125,7 +121,6 @@ fn apply_timeline_sample_patches_only_named_components() {
     assert!(scene.nodes[1].transform_3d.is_none());
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn apply_timeline_sample_skips_ambiguous_names() {
     let mut scene = NodeFile {
@@ -170,7 +165,6 @@ fn apply_timeline_sample_skips_ambiguous_names() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_track_and_clip_round_trip() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
@@ -218,7 +212,6 @@ fn timeline_add_track_and_clip_round_trip() {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_clip_writes_what_a_non_transform_track_needs() {
     // The strict runtime loader rejects a whole asset over a clip missing a
@@ -237,7 +230,6 @@ fn timeline_add_clip_writes_what_a_non_transform_track_needs() {
     assert!(clip.get("keyframes").is_none());
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_move_and_trim_clip_update_timing() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
@@ -260,7 +252,6 @@ fn timeline_move_and_trim_clip_update_timing() {
     assert_eq!(clips[0].duration, 0.75);
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_remove_clip_and_track() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
@@ -285,7 +276,6 @@ fn timeline_remove_clip_and_track() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_and_remove_marker() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
@@ -331,7 +321,6 @@ fn timeline_add_and_remove_marker() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_marker_rejects_empty_type() {
     // The runtime loader requires a marker `type`; an empty one would make the
@@ -347,7 +336,6 @@ fn timeline_add_marker_rejects_empty_type() {
     assert_eq!(std::fs::read(&source_file).unwrap(), before);
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_clip_edit_undo_and_redo_restore_bytes() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
@@ -377,7 +365,6 @@ fn timeline_clip_edit_undo_and_redo_restore_bytes() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_track_preserves_existing_tracks_and_comments() {
     let temp = tempfile::tempdir().unwrap();
@@ -426,7 +413,6 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_edits_reject_invalid_targets_and_values() {
     let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
@@ -464,19 +450,6 @@ fn timeline_edits_reject_invalid_targets_and_values() {
     assert!(matches!(err, EditorProjectError::InvalidTimelineEdit(_)));
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-timeline",
-    feature = "editor-package-acacia-rendering"
-))]
-#[test]
-fn timeline_edit_rejects_non_timeline_asset() {
-    let (_temp, mut state, service, asset_id, _source) = project_with_material();
-    let err =
-        timeline_add_track(&service, &mut state, &asset_id, "X", "TransformPosition").unwrap_err();
-    assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_move_clip_to_same_start_is_no_op() {
     let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
@@ -490,117 +463,4 @@ fn timeline_move_clip_to_same_start_is_no_op() {
         !op.has_effect(),
         "moving a clip to its current start changes nothing"
     );
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn set_asset_field_rewrites_material_file() {
-    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
-    let before = std::fs::read_to_string(&source_file).unwrap();
-    assert!(before.contains("type = \"acacia.material.unlitmaterial\""));
-
-    let op = set_project_asset_field_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "base_color",
-        "1, 0, 0, 1",
-    )
-    .unwrap();
-    assert!(op.has_effect());
-
-    let after = std::fs::read_to_string(&source_file).unwrap();
-    // The edited key is rewritten and the type header (and the rest) is kept.
-    assert!(after.contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
-    assert!(after.contains("type = \"acacia.material.unlitmaterial\""));
-    assert!(after.contains("alpha_mode = \"opaque\""));
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn set_asset_field_can_set_absent_key() {
-    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
-    // `tiling` is absent from a freshly-created unlit material.
-    assert!(
-        !std::fs::read_to_string(&source_file)
-            .unwrap()
-            .contains("tiling")
-    );
-
-    set_project_asset_field_journaled(&service, &mut state, &asset_id, "tiling", "2, 3").unwrap();
-
-    let after = std::fs::read_to_string(&source_file).unwrap();
-    assert!(after.contains("tiling = [2.0, 3.0]"));
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn set_asset_field_undo_restores_exact_prior_bytes() {
-    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
-    let before = std::fs::read(&source_file).unwrap();
-
-    let op = set_project_asset_field_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "base_color",
-        "0.2, 0.4, 0.6, 1",
-    )
-    .unwrap();
-    let after_edit = std::fs::read(&source_file).unwrap();
-    assert_ne!(after_edit, before);
-
-    op.undo(&service).unwrap();
-    assert_eq!(std::fs::read(&source_file).unwrap(), before);
-
-    op.redo(&service).unwrap();
-    assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn set_asset_field_rejects_invalid_value() {
-    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
-    let before = std::fs::read(&source_file).unwrap();
-
-    // base_color is a color (3 or 4 numeric components); a single token is invalid.
-    let err = set_project_asset_field_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "base_color",
-        "not-a-color",
-    )
-    .unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::InvalidMaterialFieldValue { .. }
-    ));
-    // The file is untouched on a rejected edit.
-    assert_eq!(std::fs::read(&source_file).unwrap(), before);
-
-    // An unknown field key is rejected too.
-    let err =
-        set_project_asset_field_journaled(&service, &mut state, &asset_id, "bogus_field", "1")
-            .unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::UnknownMaterialField { .. }
-    ));
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn set_asset_field_rejects_invalid_alpha_mode() {
-    let (_temp, mut state, service, asset_id, _file) = project_with_material();
-    let err =
-        set_project_asset_field_journaled(&service, &mut state, &asset_id, "alpha_mode", "ghostly")
-            .unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::InvalidMaterialFieldValue { .. }
-    ));
-    // A valid cutoff grammar is accepted.
-    set_project_asset_field_journaled(&service, &mut state, &asset_id, "alpha_mode", "cutoff:0.5")
-        .unwrap();
 }

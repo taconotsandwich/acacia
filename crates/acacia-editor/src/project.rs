@@ -46,8 +46,6 @@ use crate::state::NodeDimension;
 use crate::state::{AssetLifecycleState, InspectorField};
 #[cfg(test)]
 use crate::state::{ScriptBehaviorEntry, ScriptDimension};
-#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
-use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
 
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/animation.rs"]
@@ -161,9 +159,6 @@ mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
 mod tag_settings;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "project/timeline.rs"]
-mod timeline;
 #[cfg(feature = "editor-package-acacia-tweening")]
 mod tween;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -232,21 +227,22 @@ pub use css_authoring::edit_css_stylesheet_field_journaled;
     feature = "editor-package-acacia-timeline",
     feature = "editor-package-acacia-animation3d"
 ))]
-pub use curve_keys::CurveKeyEdit;
+pub use curve_keys::{CurveKeyEdit, CurveRules, CurveValueKind, apply_key_edit, key_value_text};
 #[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
 use data_inspector::data_inspector_fields;
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
-use data_inspector::read_data_document;
+pub use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{DATA_HINT_GROUP, data_kind_label};
 #[cfg(feature = "editor-package-acacia-timeline")]
-use data_types::TIMELINE_DATA_TYPE;
+pub use data_types::TIMELINE_DATA_TYPE;
+use data_types::is_animation_clip_data_type;
+pub use data_types::is_timeline_type;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use data_types::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
-use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::create_graph_asset;
@@ -275,7 +271,8 @@ use paths::apply_asset_file_moves;
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;
-use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
+use paths::{existing_project_relative_file, writable_project_relative_file};
+pub use paths::{normalize_asset_stem, open_project_dir_from_state};
 pub(crate) use paths::{registered_asset_source_file, write_project_file_atomically};
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
@@ -304,29 +301,6 @@ pub use settings::{
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub use timeline::create_timeline_asset;
-#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
-use timeline::parse_timeline_tracks;
-#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
-use timeline::sample_timeline_table;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use timeline::timeline_track_is_registered;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub use timeline::{
-    BUILTIN_TRACK_TYPES, TimelineClipContext, TimelineClipTable, TimelineFieldTarget,
-    TimelineTrackDescriptor, register_timeline_track, timeline_edit_clip_payload,
-    timeline_edit_key, timeline_set_field, timeline_track_types,
-};
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use timeline::{
-    apply_timeline_sample, sample_selected_timeline, selected_timeline_view,
-};
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub use timeline::{
-    timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
-    timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
-};
 #[cfg(feature = "editor-package-acacia-tweening")]
 pub(crate) use tween::{TweenPreviewAsset, selected_tween_preview_asset, selected_tween_view};
 #[cfg(feature = "editor-package-acacia-tweening")]

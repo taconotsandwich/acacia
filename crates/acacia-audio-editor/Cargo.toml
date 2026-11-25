@@ -30,6 +30,7 @@ graph = [
 # enables.
 timeline = [
     "dep:acacia-editor",
+    "dep:acacia-timeline-editor",
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor-host/editor-package-acacia-timeline",
     "acacia-editor-ui/editor-package-acacia-timeline",
@@ -59,6 +60,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style" }
 base64.workspace = true
 glam.workspace = true

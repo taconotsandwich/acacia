@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 
 use acacia_editor::{
     presentation::timeline::{TimelinePoint, TimelineSelection},
-    project::BUILTIN_TRACK_TYPES,
     state::{EditorPanelSnapshot, TimelineFieldView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_timeline_editor::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 

@@ -1,4 +1,3 @@
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn sprite_scene() -> NodeFile {
     let mut sprite = scene_node("Sprite", None);
     sprite.dimension = Some("2d".into());
@@ -18,7 +17,6 @@ fn sprite_scene() -> NodeFile {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 const TWO_D_AND_ENABLED: &str = r#"
 type = "TimelineAsset"
 schema = "acacia.timeline.v1"
@@ -84,13 +82,12 @@ binding = "Door"
 mode = "EnableEntity"
 "#;
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn a_scrub_shows_two_d_transforms_and_enabled_state_on_the_scene() {
     let table = toml::from_str::<acacia_binary::Table>(TWO_D_AND_ENABLED).unwrap();
 
     let mut scene = sprite_scene();
-    crate::state::normalize_active_components(&mut scene.nodes[2].components, false);
+    acacia_editor::state::normalize_active_components(&mut scene.nodes[2].components, false);
     let authored_door = scene.nodes[2].components.clone();
     apply_timeline_sample(&mut scene, &sample_timeline_table(&table, 2.0));
     let sprite = scene.nodes[0].transform_2d.as_ref().unwrap();
@@ -100,30 +97,29 @@ fn a_scrub_shows_two_d_transforms_and_enabled_state_on_the_scene() {
     assert!(
         scene.nodes[1]
             .components
-            .contains_key(crate::state::DISABLED_COMPONENT_KEY),
+            .contains_key(acacia_editor::state::DISABLED_COMPONENT_KEY),
         "an activation clip can hold its node off"
     );
     assert!(
         !scene.nodes[2]
             .components
-            .contains_key(crate::state::DISABLED_COMPONENT_KEY),
+            .contains_key(acacia_editor::state::DISABLED_COMPONENT_KEY),
         "a control clip turns its target on"
     );
 
     // Outside their clips neither says anything, so the scene holds what it was
     // authored with.
     let mut scene = sprite_scene();
-    crate::state::normalize_active_components(&mut scene.nodes[2].components, false);
+    acacia_editor::state::normalize_active_components(&mut scene.nodes[2].components, false);
     apply_timeline_sample(&mut scene, &sample_timeline_table(&table, 3.5));
     assert!(
         !scene.nodes[1]
             .components
-            .contains_key(crate::state::DISABLED_COMPONENT_KEY)
+            .contains_key(acacia_editor::state::DISABLED_COMPONENT_KEY)
     );
     assert_eq!(scene.nodes[2].components, authored_door);
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn a_two_d_value_never_lands_on_a_node_of_another_dimension() {
     let table = toml::from_str::<acacia_binary::Table>(TWO_D_AND_ENABLED).unwrap();

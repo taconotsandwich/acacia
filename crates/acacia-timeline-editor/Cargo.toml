@@ -1,0 +1,33 @@
+[package]
+name = "acacia-timeline-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-timeline package's editor: timeline documents, their tracks,
+# clips, keys and markers, the Timeline panel's gestures and the scene
+# preview, linked into the editor and run for projects that enable the
+# package.
+
+[dependencies]
+acacia-animation3d = { path = "../acacia-animation3d" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-timeline"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-import = { path = "../acacia-import", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-ui-controls = { path = "../acacia-ui-controls" }
+glam.workspace = true
+linkme.workspace = true
+serde.workspace = true
+toml_edit.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-timeline", "test-support", "import-worker-fixtures"] }
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true

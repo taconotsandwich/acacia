@@ -2,12 +2,13 @@
 //! descriptor and the same document, gestures and history as a transform track.
 
 use super::*;
-use crate::project::timeline::{
+use crate::project::{
     BUILTIN_TRACK_TYPES, TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
     timeline_edit_clip_payload, timeline_inspector_fields, timeline_track_types,
 };
-use crate::session::EditorSession;
-use crate::state::InspectorField;
+use crate::session::{TimelineEditing, TimelineGestures, TimelineKeys, TimelineScrub};
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::InspectorField;
 use acacia_ui_controls::TimeSpanDrag;
 use std::path::Path;
 use std::sync::Arc;

@@ -25,6 +25,7 @@ acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-terrain = { path = "../../../../acacia-terrain", default-features = false, optional = true }
 acacia-terrain-editor = { path = "../../../../acacia-terrain-editor", optional = true }
 acacia-tilemap-editor = { path = "../../../../acacia-tilemap-editor", optional = true }
+acacia-timeline-editor = { path = "../../../../acacia-timeline-editor", optional = true }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
@@ -213,6 +214,7 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-tweening",
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor-host/editor-package-acacia-timeline",
+    "dep:acacia-timeline-editor",
     "acacia-audio-editor?/timeline",
 ]
 editor-package-acacia-tweening = [

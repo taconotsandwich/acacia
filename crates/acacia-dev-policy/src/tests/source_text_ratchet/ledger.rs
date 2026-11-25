@@ -163,22 +163,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "project::tests::project_build_process_helpers_are_split_from_script_workflow",
     ),
     (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::timeline_default_authoring_is_split_from_timeline_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::timeline_document_helpers_are_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::timeline_sampling_is_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::timeline_view_is_split_from_timeline_authoring",
-    ),
-    (
         "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::animation_and_timeline_session_modules_are_package_split",
     ),
@@ -425,6 +409,22 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
+    ),
+    (
+        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
+        "project::tests::timeline_default_authoring_is_split_from_timeline_commands",
+    ),
+    (
+        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
+        "project::tests::timeline_document_helpers_are_split_from_timeline_authoring",
+    ),
+    (
+        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
+        "project::tests::timeline_sampling_is_split_from_timeline_authoring",
+    ),
+    (
+        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
+        "project::tests::timeline_view_is_split_from_timeline_authoring",
     ),
     (
         "crates/acacia-ui-core/src/tests/boundary_tests/mod.rs",

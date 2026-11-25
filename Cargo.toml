@@ -110,6 +110,7 @@ members = [
     "crates/acacia-animation3d-editor",
     "crates/acacia-behavior-editor",
     "crates/acacia-audio-editor",
+    "crates/acacia-timeline-editor",
     "crates/acacia-editor-app",
     "crates/acacia-editor-app/assets/scripts/rust",
     "crates/acacia-launcher",

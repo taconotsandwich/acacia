@@ -1,8 +1,10 @@
 //! The `Audio` track: the keys `TimelineTomlLoader` reads into a
 //! `TimelineAudioClip`, as the timeline edits and shows them.
 
-use acacia_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
 use acacia_editor::state::InspectorField;
+use acacia_timeline_editor::project::{
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor,
+};
 
 use super::scrub;
 

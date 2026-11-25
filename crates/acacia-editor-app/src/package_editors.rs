@@ -17,3 +17,5 @@ extern crate acacia_graph_editor;
 extern crate acacia_terrain_editor;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 extern crate acacia_tilemap_editor;
+#[cfg(feature = "editor-package-acacia-timeline")]
+extern crate acacia_timeline_editor;

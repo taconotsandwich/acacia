@@ -11,6 +11,7 @@ use acacia_audio_editor::timeline::{ScrubStatus, scrub_status};
 use acacia_editor::presentation::{inspector::InspectorRow, options::reference_options};
 use acacia_editor::state::TimelinePanelView;
 use acacia_editor_host::managed_editor::fixture::managed_editor_dir;
+use acacia_timeline_editor::session::TimelineEditing;
 
 use crate::audio_documents::{import_project, linked_editor, wav_of};
 use crate::*;

@@ -18,12 +18,12 @@ use acacia_editor::session::{
 use acacia_graph::{GraphNode, GraphValue, NodeId};
 use serde_json::{Value, json};
 
-use super::super::animation_inspection::rig;
 use super::super::behavior_graphs::{
     connect, enter, errors, imported, named, property_key, set_text,
 };
 use super::super::graph_schemas::create;
 use super::SLOT;
+use crate::rig;
 
 const CHARACTER: &str = "assets/models/hero.gltf";
 const WORLD: &str = "assets/worlds/hero.acacia";

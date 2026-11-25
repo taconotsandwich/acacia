@@ -5,8 +5,8 @@ use crate::retarget_authoring::{
     RetargetMapDocument, RetargetMapEdit, Skeleton, UnmappedBonePolicy,
 };
 
-use super::preview_sessions::play::{FixtureBackend, play_session};
 use super::*;
+use crate::session::fixture::{FixtureBackend, play_session};
 
 use crate::test_rig as rig;
 

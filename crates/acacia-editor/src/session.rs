@@ -46,6 +46,8 @@ mod edit_context;
 mod extensions;
 #[path = "session/file_facts.rs"]
 mod file_facts;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod game_view;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
@@ -76,9 +78,6 @@ mod selection;
 mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "session/timeline.rs"]
-mod timeline;
 mod tree_drag;
 #[cfg(feature = "editor-package-acacia-tweening")]
 mod tween;

@@ -2,7 +2,8 @@
 //! Timeline panel's fields, the key commands and the default clip of a type
 //! all read it, so a field the runtime does not read cannot be authored.
 
-use super::super::curve_keys::CurveValueKind;
+use acacia_editor::project::CurveValueKind;
+
 use super::descriptor::timeline_track_is_registered;
 
 const EASES: &[&str] = &[

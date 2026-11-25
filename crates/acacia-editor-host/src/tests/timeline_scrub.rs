@@ -1,6 +1,33 @@
+use acacia_editor::package::{SCENE_PREVIEWS, ScenePreviewProvider};
+use acacia_editor::state::EditorStateError;
+use acacia_node::NodeFile;
+
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport::ViewportRenderer;
+
+/// The scene preview the scrub drives, standing in for the timeline
+/// package's, which this crate does not link: the authored scene at any time.
+#[linkme::distributed_slice(SCENE_PREVIEWS)]
+static AUTHORED_SCENE: ScenePreviewProvider = ScenePreviewProvider {
+    package: TIMELINE_PACKAGE,
+    scene_at: authored_scene,
+    scrub: no_scrub,
+    stop: no_stop,
+    time: no_time,
+};
+
+fn authored_scene(session: &EditorSession, _time: f32) -> Result<NodeFile, EditorStateError> {
+    session.to_node_file()
+}
+
+fn no_scrub(_session: &mut EditorSession, _time: f32) {}
+
+fn no_stop(_session: &mut EditorSession) {}
+
+fn no_time(_session: &EditorSession) -> Option<f32> {
+    None
+}
 
 fn fixture() -> Option<(RenderCoordinator, EditorSession)> {
     let gpu = crate::viewport_world::shared_test_gpu()?;

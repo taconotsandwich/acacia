@@ -134,6 +134,7 @@ dependencies = [
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-timeline-editor",
  "acacia-tween",
  "acacia-ui",
  "acacia-ui-compiler",
@@ -526,6 +527,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-timeline-editor",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -1299,6 +1301,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
+ "acacia-timeline-editor",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
@@ -1346,6 +1349,7 @@ dependencies = [
  "acacia-file-lock",
  "acacia-graph-editor",
  "acacia-project",
+ "acacia-timeline-editor",
  "clap",
  "serde_json",
  "tempfile",
@@ -1444,6 +1448,7 @@ dependencies = [
  "image",
  "insta",
  "libc",
+ "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -1707,6 +1712,7 @@ dependencies = [
  "acacia-test",
  "acacia-test-host",
  "acacia-tilemap-editor",
+ "acacia-timeline-editor",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -3620,6 +3626,27 @@ dependencies = [
  "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-script-rs",
+]
+
+[[package]]
+name = "acacia-timeline-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-import",
+ "acacia-node",
+ "acacia-ui-controls",
+ "glam 0.34.2",
+ "linkme",
+ "serde",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "uuid",
 ]
 
 [[package]]

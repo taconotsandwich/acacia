@@ -122,9 +122,7 @@ pub(crate) fn registered_asset_source_file(state: &EditorState, asset_id: &str) 
     resolve_asset_source_file(&project_dir, &source_path).ok()?
 }
 
-pub(super) fn open_project_dir_from_state(
-    state: &EditorState,
-) -> Result<PathBuf, EditorProjectError> {
+pub fn open_project_dir_from_state(state: &EditorState) -> Result<PathBuf, EditorProjectError> {
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
@@ -258,7 +256,7 @@ pub(super) fn normalize_asset_labels(labels: Vec<String>) -> Vec<String> {
 }
 
 /// Validate an asset file stem (single path segment, no extension/separators).
-pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
+pub fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
     let trimmed = name.trim();
     if trimmed.is_empty()
         || trimmed.contains('/')

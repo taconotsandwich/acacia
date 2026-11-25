@@ -2,12 +2,78 @@
 //! change on disk, and an idle session whose files stay put publishes nothing.
 
 use acacia_editor::state::EditorPanelSnapshot;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use acacia_editor::{
+    package::{FILE_FACTS, FileFact, FileFactsProvider},
+    project::{TIMELINE_DATA_TYPE, open_project_dir_from_state, read_data_document},
+    state::TimelinePanelView,
+};
 
 use super::*;
 
 const RECENTS: &str = "recent-projects.toml";
 
 const ANOTHER_WINDOWS_RECENTS: &str = "[[projects]]\nname = \"Elsewhere\"\npath = \"/elsewhere\"\n";
+
+/// The selected timeline's duration on the Timeline panel, standing in for
+/// the timeline package's file fact, which this crate does not link.
+#[cfg(feature = "editor-package-acacia-timeline")]
+struct TimelineDuration(TimelinePanelView);
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+impl FileFact for TimelineDuration {
+    fn fill(self: Box<Self>, snapshot: &mut EditorPanelSnapshot) {
+        snapshot.timeline_panel = Some(self.0);
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[linkme::distributed_slice(FILE_FACTS)]
+static TIMELINE_DURATION: FileFactsProvider = FileFactsProvider {
+    package: "acacia-timeline",
+    read: read_timeline_duration,
+    of: published_timeline_duration,
+};
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn read_timeline_duration(session: &EditorSession) -> Option<Box<dyn FileFact>> {
+    let state = session.editor_state();
+    let asset = state.selected_asset()?;
+    let project_dir = open_project_dir_from_state(state).ok()?;
+    let (kind, document) = read_data_document(&project_dir, &asset.path)?;
+    if kind != TIMELINE_DATA_TYPE {
+        return None;
+    }
+    let duration = document.get("duration").and_then(|value| {
+        value
+            .as_float()
+            .or_else(|| value.as_integer().map(|value| value as f64))
+    })?;
+    Some(Box::new(TimelineDuration(TimelinePanelView {
+        asset_id: asset.id.clone(),
+        asset_name: asset.name.clone(),
+        is_tween: false,
+        revision: String::new(),
+        context_label: String::new(),
+        status_label: String::new(),
+        editable: true,
+        playback_enabled: false,
+        track_types: Vec::new(),
+        duration: duration as f32,
+        tracks: Vec::new(),
+        clips: Vec::new(),
+        markers: Vec::new(),
+    })))
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
+    let view = snapshot
+        .timeline_panel
+        .clone()
+        .filter(|view| !view.is_tween)?;
+    Some(Box::new(TimelineDuration(view)))
+}
 
 /// A live session on a project with one timeline, four seconds long and
 /// selected, and the path of the timeline's source file.
@@ -23,10 +89,19 @@ fn timeline_session(
     let recents = temp.path().join(RECENTS);
     EditorSession::create_project(&root, None).unwrap();
     let source = root.join("assets/timelines/Shot.acaciadata");
+    let written = source.clone();
     let (thread, logs) = live_session_of(move || {
         let (session, _) = EditorSession::open_project(&root).unwrap();
         let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
-        let (created, _) = session.create_timeline("Shot", 4.0);
+        std::fs::create_dir_all(written.parent().unwrap()).unwrap();
+        std::fs::write(
+            &written,
+            format!(
+                "type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline.v1\"\nduration = 4\n"
+            ),
+        )
+        .unwrap();
+        let created = session.import_asset("assets/timelines/Shot.acaciadata");
         assert!(created.is_success(), "{}", created.message);
         let shot = session
             .assets()

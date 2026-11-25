@@ -137,10 +137,10 @@ fn project_engine_data_type_classifiers_are_split_from_facade() {
         "project facade must keep engine data type classifiers in a focused module"
     );
     for token in [
-        "pub(super) const TIMELINE_DATA_TYPE",
+        "pub const TIMELINE_DATA_TYPE",
         "pub(super) const SPRITE_ANIMATION_CLIP_DATA_TYPE",
         "pub(super) const ANIMATION_CLIP_3D_DATA_TYPE",
-        "pub(super) fn is_timeline_type(",
+        "pub fn is_timeline_type(",
         "pub(super) fn is_animation_clip_data_type(",
     ] {
         assert!(

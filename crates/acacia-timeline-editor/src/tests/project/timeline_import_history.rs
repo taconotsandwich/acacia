@@ -1,4 +1,3 @@
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_edits_publish_before_journaling_and_survive_watcher_reimports() {
     for duration_edit in [false, true] {

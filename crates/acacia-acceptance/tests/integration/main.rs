@@ -9,6 +9,17 @@ mod inspection;
 #[cfg(all(unix, feature = "acacia-graph", feature = "import-worker-fixtures"))]
 mod package_windows;
 
+// The generated glTF rig the animation inspector and the timeline previews
+// import.
+#[cfg(all(
+    unix,
+    feature = "acacia-animation3d",
+    feature = "import-worker-fixtures",
+    any(feature = "acacia-graph", feature = "acacia-timeline")
+))]
+#[path = "../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
+mod rig;
+
 // The route registry with the package routes the editor app links.
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
 mod route_registry;
@@ -62,5 +73,20 @@ mod terrain2d_physics2d;
 mod tilemap3d_physics3d;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]
 mod tilemap_physics2d;
+// The timeline editor beside 3D clips and montages, and beside materials.
+#[cfg(all(
+    unix,
+    feature = "acacia-timeline",
+    feature = "acacia-animation3d",
+    feature = "import-worker-fixtures"
+))]
+mod timeline_animation3d;
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-timeline",
+    feature = "acacia-rendering"
+))]
+mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;

@@ -18,11 +18,11 @@
 
 use acacia_core::AssetId;
 
-use crate::presentation::timeline::TimelineSelection;
-use crate::session::{
+use acacia_editor::presentation::timeline::TimelineSelection;
+use acacia_editor::session::{
     EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
 };
-use crate::state::{EditorPanelSnapshot, TimelinePreviewSnapshot};
+use acacia_editor::state::{EditorPanelSnapshot, TimelinePreviewSnapshot};
 
 #[derive(Debug)]
 struct TimelinePreview {
@@ -32,7 +32,7 @@ struct TimelinePreview {
 
 impl PreviewHooks for TimelinePreview {
     fn on_event(&mut self, event: PreviewEvent, session: &mut EditorSession) -> PreviewDisposition {
-        let assets = session.workspace.state.assets();
+        let assets = session.assets();
         if event == PreviewEvent::AssetReplaced
             && assets.iter().any(|asset| asset.id == self.asset_id)
         {
@@ -50,54 +50,63 @@ impl PreviewHooks for TimelinePreview {
     }
 }
 
-impl EditorSession {
+/// The Timeline panel's ruler: the scrub preview it opens on the scene.
+pub trait TimelineScrub {
     /// Move the playhead, and show the selected timeline at it. Nothing opens
     /// during Play, which owns the world until it stops.
-    pub fn scrub_timeline(&mut self, time: f32) -> TimelineSelection {
+    fn scrub_timeline(&mut self, time: f32) -> TimelineSelection;
+
+    /// End the preview. The source was never touched, so the scene the viewport
+    /// goes back to is the one it left.
+    fn stop_timeline_preview(&mut self);
+
+    /// The time the viewport should show, while a preview is open.
+    fn timeline_preview_time(&self) -> Option<f32>;
+}
+
+impl TimelineScrub for EditorSession {
+    fn scrub_timeline(&mut self, time: f32) -> TimelineSelection {
         let snapshot = self.snapshot();
-        let selection = self.timeline_view.scrub(&snapshot, time);
+        let selection = self.timeline_view().scrub(&snapshot, time);
         // A tween previews through its own bindings, not as a timeline.
         let shown = snapshot
             .timeline_panel
             .filter(|view| view.playback_enabled && !view.is_tween)
             .filter(|_| !self.play_session_state().is_active());
         if let Some(view) = shown {
-            self.show_timeline_preview(view.asset_id, selection.playhead);
+            show_timeline_preview(self, view.asset_id, selection.playhead);
         }
         self.publish_snapshot();
         selection
     }
 
-    fn show_timeline_preview(&mut self, asset_id: String, time: f32) {
-        if let Some((owner, preview)) = self.preview_mut::<TimelinePreview>() {
-            if preview.asset_id == asset_id {
-                preview.time = time;
-                return;
-            }
-            self.close_preview(owner);
-        }
-        let Ok(id) = asset_id.parse::<AssetId>() else {
-            return;
-        };
-        self.open_preview(
-            "timeline",
-            PreviewSubject::Asset(id),
-            Box::new(TimelinePreview { asset_id, time }),
-        );
-    }
-
-    /// End the preview. The source was never touched, so the scene the viewport
-    /// goes back to is the one it left.
-    pub fn stop_timeline_preview(&mut self) {
+    fn stop_timeline_preview(&mut self) {
         if let Some((owner, _)) = self.preview::<TimelinePreview>() {
             self.close_preview(owner);
             self.publish_snapshot();
         }
     }
 
-    /// The time the viewport should show, while a preview is open.
-    pub fn timeline_preview_time(&self) -> Option<f32> {
+    fn timeline_preview_time(&self) -> Option<f32> {
         self.preview::<TimelinePreview>()
             .map(|(_, preview)| preview.time)
     }
+}
+
+fn show_timeline_preview(session: &mut EditorSession, asset_id: String, time: f32) {
+    if let Some((owner, preview)) = session.preview_mut::<TimelinePreview>() {
+        if preview.asset_id == asset_id {
+            preview.time = time;
+            return;
+        }
+        session.close_preview(owner);
+    }
+    let Ok(id) = asset_id.parse::<AssetId>() else {
+        return;
+    };
+    session.open_preview(
+        "timeline",
+        PreviewSubject::Asset(id),
+        Box::new(TimelinePreview { asset_id, time }),
+    );
 }

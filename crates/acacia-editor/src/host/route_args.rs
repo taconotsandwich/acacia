@@ -85,7 +85,7 @@ pub(crate) fn host_number(value: &EditorHostValue) -> Option<f64> {
 
 /// Read a numeric argument (`F64`/`I64`/`U64`) as an `f64`, or `None` if absent
 /// or not a number.
-pub(crate) fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
+pub fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
     request.arguments.get(name).and_then(host_number)
 }
 

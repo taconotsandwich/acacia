@@ -10,6 +10,7 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
     "crates/acacia-animation3d-editor/src",
+    "crates/acacia-timeline-editor/src",
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[

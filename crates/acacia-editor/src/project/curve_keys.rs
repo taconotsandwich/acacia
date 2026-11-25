@@ -15,7 +15,7 @@ const MODES: [&str; 3] = ["Step", "Linear", "CubicSpline"];
 /// The value a curve must hold, when its owner declares one. A curve with no
 /// declared kind holds what its first key holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CurveValueKind {
+pub enum CurveValueKind {
     Float,
     Vector(usize),
 }
@@ -23,7 +23,7 @@ pub(crate) enum CurveValueKind {
 /// What an owner allows of its curve. Times are in the curve's own time,
 /// `0..=limit`.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct CurveRules {
+pub struct CurveRules {
     pub kind: Option<CurveValueKind>,
     pub limit: f64,
     pub minimum: usize,
@@ -53,7 +53,7 @@ pub enum CurveKeyEdit {
 
 /// Apply `edit` and rewrite the curve's keys in time order. Returns the index
 /// of the key the edit left selected.
-pub(crate) fn apply_key_edit(
+pub fn apply_key_edit(
     curve: &mut dyn TableLike,
     rules: &CurveRules,
     edit: &CurveKeyEdit,
@@ -132,7 +132,7 @@ pub(crate) fn trim_float(value: f64) -> String {
 }
 
 /// A key's value as the panels show it, and as [`apply_key_edit`] reads it back.
-pub(crate) fn key_value_text(value: Option<&acacia_binary::Value>) -> String {
+pub fn key_value_text(value: Option<&acacia_binary::Value>) -> String {
     let scalar = |value: &acacia_binary::Value| match value {
         acacia_binary::Value::Float(value) => trim_float(*value),
         acacia_binary::Value::Integer(value) => value.to_string(),

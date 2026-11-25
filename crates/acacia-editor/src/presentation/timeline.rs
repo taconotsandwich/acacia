@@ -50,8 +50,7 @@ pub struct TimelinePointPreview {
     pub time: f64,
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) struct TimelinePointCommit {
+pub struct TimelinePointCommit {
     pub asset: String,
     pub point: TimelinePoint,
     pub time: f64,
@@ -92,8 +91,7 @@ pub struct TimelineSelection {
     pub point: Option<TimelinePointPreview>,
 }
 
-#[cfg(any(feature = "editor-package-acacia-timeline", test))]
-pub(crate) struct TimelineDragCommit {
+pub struct TimelineDragCommit {
     pub asset: String,
     pub track: String,
     pub clip: String,
@@ -294,11 +292,7 @@ impl TimelineView {
         self.project(snapshot)
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(crate) fn finish_point(
-        &self,
-        snapshot: &EditorPanelSnapshot,
-    ) -> Option<TimelinePointCommit> {
+    pub fn finish_point(&self, snapshot: &EditorPanelSnapshot) -> Option<TimelinePointCommit> {
         self.project(snapshot);
         let drag = self.state.borrow_mut().point.take()?;
         if !drag.active || drag.current == drag.origin {
@@ -388,8 +382,7 @@ impl TimelineView {
         self.project(snapshot)
     }
 
-    #[cfg(any(feature = "editor-package-acacia-timeline", test))]
-    pub(crate) fn finish_drag(&self, snapshot: &EditorPanelSnapshot) -> Option<TimelineDragCommit> {
+    pub fn finish_drag(&self, snapshot: &EditorPanelSnapshot) -> Option<TimelineDragCommit> {
         self.project(snapshot);
         let drag = self.state.borrow_mut().drag.take()?;
         if !drag.active || drag.current == drag.origin {
@@ -405,7 +398,7 @@ impl TimelineView {
     }
 }
 
-pub(crate) fn editable_track(view: &TimelinePanelView, id: &str) -> bool {
+pub fn editable_track(view: &TimelinePanelView, id: &str) -> bool {
     view.editable
         && view
             .tracks

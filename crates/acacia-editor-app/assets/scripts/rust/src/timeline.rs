@@ -3,6 +3,7 @@ use acacia_editor::{
     state::{EditorPanelSnapshot, TimelinePanelView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_timeline_editor::session::{TimelineGestures, TimelineKeys, TimelineScrub};
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::TimeSpanDrag;

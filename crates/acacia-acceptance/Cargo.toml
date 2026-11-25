@@ -370,6 +370,7 @@ acacia-timeline = [
     "acacia-editor-runtime?/editor-package-acacia-timeline",
     "acacia-import?/acacia-timeline",
     "acacia?/acacia-timeline",
+    "dep:acacia-timeline-editor",
 ]
 acacia-tweening = [
     "acacia-core",
@@ -473,6 +474,7 @@ acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = 
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
+acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-behavior = { path = "../acacia-behavior", features = ["inspection"], optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }

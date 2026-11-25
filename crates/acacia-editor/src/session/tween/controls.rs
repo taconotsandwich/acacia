@@ -1,7 +1,6 @@
 use crate::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
-#[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::TimelinePanelView;
 
 impl EditorSession {
@@ -29,8 +28,7 @@ impl EditorSession {
         self.tween_compose(&view.asset_id, parent, kind, placement, at)
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(in crate::session) fn move_tween_view_clip(
+    pub fn move_tween_view_clip(
         &mut self,
         view: &TimelinePanelView,
         track: &str,
@@ -50,8 +48,7 @@ impl EditorSession {
         self.tween_move_clip(&view.asset_id, node, parent, at)
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(in crate::session) fn remove_tween_view_clip(
+    pub fn remove_tween_view_clip(
         &mut self,
         view: &TimelinePanelView,
         clip: &str,

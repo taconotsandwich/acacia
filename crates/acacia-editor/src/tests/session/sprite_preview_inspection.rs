@@ -6,8 +6,8 @@ use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHistoryEvent, PlaybackPhase, PlaybackResult, PlaybackRow};
 
-use super::preview_sessions::play::{FixtureBackend, play_session};
 use super::*;
+use crate::session::fixture::{FixtureBackend, play_session};
 
 /// Every step is a binary fraction of a half-second clip, so times add up exactly.
 const DT: f32 = 0.125;

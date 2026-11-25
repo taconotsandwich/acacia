@@ -79,10 +79,8 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
             cfg!(feature = "editor-package-acacia-animation3d"),
             AssetCreation::AnimationClip,
         ),
-        (
-            cfg!(feature = "editor-package-acacia-timeline"),
-            AssetCreation::Timeline,
-        ),
+        // acacia-timeline-editor registers timelines, and these tests do not link it.
+        (false, AssetCreation::Timeline),
     ];
     for (_, request) in requests.into_iter().filter(|(available, _)| !available) {
         let result = session.create_and_select_asset(request);

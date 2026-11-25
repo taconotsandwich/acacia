@@ -4,11 +4,14 @@
 use super::*;
 use acacia_editor::{
     presentation::inspector::InspectorRow,
+    session::EditorSession,
+    state::{InspectorField, TimelinePanelView, TimelineSampleValue},
+};
+use acacia_timeline_editor::{
     project::{
         TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
     },
-    session::EditorSession,
-    state::{InspectorField, TimelinePanelView, TimelineSampleValue},
+    session::TimelineEditing,
 };
 use std::{
     path::Path,

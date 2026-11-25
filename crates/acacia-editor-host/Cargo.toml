@@ -412,6 +412,8 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 insta = { workspace = true }
+# Tests stand in for the package editors this crate does not link.
+linkme.workspace = true
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
 

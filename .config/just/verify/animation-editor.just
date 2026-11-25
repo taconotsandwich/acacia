@@ -14,7 +14,7 @@ animation-assets-save-reopen-montage: import-fixture-worker
 [metadata("id=animation.assets.save-reopen.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-save-reopen-timeline: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib project::tests::timeline_add_track_and_clip_round_trip -- --exact --test-threads=1
+    cargo test --locked -p acacia-timeline-editor --lib project::tests::timeline_add_track_and_clip_round_trip -- --exact --test-threads=1
 
 # Animation assets: a broken asset reference is located on its row
 [private, group("animation")]
@@ -46,7 +46,7 @@ animation-assets-reimport-montage: import-fixture-worker
 [metadata("id=animation.assets.reimport.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-reimport-timeline: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib project::tests::timeline_edits_publish_before_journaling_and_survive_watcher_reimports -- --exact --test-threads=1
+    cargo test --locked -p acacia-timeline-editor --lib project::tests::timeline_edits_publish_before_journaling_and_survive_watcher_reimports -- --exact --test-threads=1
 
 # Animation assets: a reimport leaves a clip's copy until it is refreshed
 [private, group("animation")]
@@ -120,7 +120,7 @@ animation-transactions-binding-ik: import-fixture-worker
 [metadata("id=animation.transactions.key.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-key-timeline: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::timeline_authoring::keys_run_in_the_clip_own_time_and_stay_in_order -- --exact --test-threads=1
+    cargo test --locked -p acacia-timeline-editor --lib session::tests::timeline_authoring::keys_run_in_the_clip_own_time_and_stay_in_order -- --exact --test-threads=1
 
 # Animation editor transactions: a clip key edit undoes
 [private, group("animation")]
@@ -134,14 +134,16 @@ animation-transactions-key-clip: import-fixture-worker
 [metadata("id=animation.transactions.drag", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-drag: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::timeline_gestures::timeline_gestures_preview_without_writes_and_commit_one_undoable_edit -- --exact --test-threads=1
+    cargo test --locked -p acacia-timeline-editor --lib session::tests::timeline_gestures::timeline_gestures_preview_without_writes_and_commit_one_undoable_edit -- --exact --test-threads=1
 
 # Animation preview: nothing a preview does writes its source
 [private, group("animation")]
-[metadata("id=animation.preview.isolation.source", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.preview.isolation.source", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
+[env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 animation-preview-isolation-source: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::preview_rules::nothing_a_preview_does_writes_its_source -- --exact --test-threads=1
+    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-animation3d,acacia-timeline,import-worker-fixtures --test integration timeline_animation3d::preview_rules::nothing_a_preview_does_writes_its_source -- --exact --test-threads=1
 
 # Animation preview: preview search settings are not saved
 [private, group("animation")]

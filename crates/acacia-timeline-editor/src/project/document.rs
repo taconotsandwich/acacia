@@ -1,10 +1,9 @@
+use acacia_editor::project::{
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, is_timeline_type,
+};
+use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
-use crate::state::EditorState;
-
-use super::super::asset_document::AssetDocument;
-use super::super::is_timeline_type;
-use super::super::{AssetFilesystemOperation, EditorProjectError};
 use super::descriptor::{timeline_edit_clip_in, timeline_parse_clip_field_key};
 
 /// Set the timeline field `field_key` of the opened timeline `document`: its

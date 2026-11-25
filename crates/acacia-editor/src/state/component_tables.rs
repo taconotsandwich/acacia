@@ -21,7 +21,7 @@ pub(super) fn node_components_active(components: &acacia_binary::Table) -> bool 
     !components.contains_key(DISABLED_COMPONENT_KEY)
 }
 
-pub(crate) fn normalize_active_components(components: &mut acacia_binary::Table, active: bool) {
+pub fn normalize_active_components(components: &mut acacia_binary::Table, active: bool) {
     if active {
         components.remove(DISABLED_COMPONENT_KEY);
     } else {

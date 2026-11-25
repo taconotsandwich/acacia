@@ -1,22 +1,20 @@
 use std::path::Path;
 
-use crate::state::{
+use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
+use acacia_editor::state::{
     AssetEntry, EditorState, InspectorField, TimelineClipView, TimelinePanelView, TimelineTrackView,
 };
 
 use super::defaults::timeline_scene_nodes;
+use super::descriptor::{
+    TimelineClipTable, TimelineTrackDescriptor, timeline_clip_field_key, timeline_track_descriptor,
+    timeline_track_types,
+};
 use super::fields::{
     TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views,
     slot_views, track_field_views,
 };
 use super::schema::track_schema;
-
-use super::super::paths::open_project_dir_from_state;
-use super::super::{is_timeline_type, read_data_document};
-use super::descriptor::{
-    TimelineClipTable, TimelineTrackDescriptor, timeline_clip_field_key, timeline_track_descriptor,
-    timeline_track_types,
-};
 use super::{timeline_number, timeline_number_f64};
 
 /// The rows a clip's descriptor shows, placed under the clip and keyed so that an
@@ -245,7 +243,7 @@ fn selected_timeline_asset_view(
 /// timeline asset. Returns `None` for any other selection (no asset, an unrelated
 /// asset, an animation clip, or an unreadable file), in which case the Timeline
 /// panel shows its empty state. Called by the session snapshot.
-pub(crate) fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
+pub fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
     let asset = state.selected_asset()?;
     let project_dir = open_project_dir_from_state(state).ok()?;
     selected_timeline_asset_view(asset, &project_dir, &timeline_scene_nodes(state))

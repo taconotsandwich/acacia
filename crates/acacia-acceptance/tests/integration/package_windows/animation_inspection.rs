@@ -22,6 +22,7 @@ use acacia_graph_editor::{AnimationInspection, AnimationRow, EntrySelection};
 use serde_json::Value;
 
 use super::graph_schemas::{GRAPH_EDITOR, services};
+use crate::rig;
 use acacia_editor_host::editor_services::fixture::{
     install_linked_editors, update_extension_windows,
 };
@@ -30,8 +31,6 @@ use acacia_editor_host::editor_services::fixture::{
 mod graph_fixture;
 #[cfg(feature = "inspection-test-support")]
 mod play;
-#[path = "../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
-pub(super) mod rig;
 
 use graph_fixture::{Authored, asset_value, authored_graph, key};
 

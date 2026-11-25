@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 
+use acacia_editor::project::EditorProjectError;
+use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
 
-use crate::state::{EditorState, Node, NodeDimension};
-
-use super::super::EditorProjectError;
 use super::document::timeline_array_of_tables;
 use super::fields::TimelineSceneNodes;
 use super::schema::TrackTarget;
