@@ -540,7 +540,7 @@ pub use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
 pub use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 pub use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
-pub use acacia_audio_clock;
+pub use acacia_audio_clock as clock;
 pub use acacia_audio_core::clip;
 pub use acacia_audio_device::command_capture;
 pub use acacia_audio_effects::dsp;
@@ -583,7 +583,7 @@ pub use acacia_audio_io::output;
 pub use acacia_audio_io::probe_default_audio_output_device;
 #[cfg(all(not(test), target_os = "android"))]
 pub use acacia_audio_io::set_android_activity;
-pub use acacia_audio_source_graph;
+pub use acacia_audio_source_graph as source_graph;
 pub use acacia_audio_spatial::spatial;
 pub use acacia_audio_voice::voice::stream::streaming_voice;
 pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
