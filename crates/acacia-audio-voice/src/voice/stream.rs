@@ -317,7 +317,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 
 pub struct StreamingVoiceConsumer {
     decoder: Option<manual::DecoderRefill>,
-    trace: Option<acacia_audio_capture_api::StreamTraceHandle>,
+    trace: Option<acacia_audio_capture_api::StreamTrace>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
@@ -407,7 +407,7 @@ pub struct StreamingVoiceSource {
     )]
     buffer: Box<Arc<buffer::StreamBuffer>>,
     decoder: Option<manual::DecoderRefill>,
-    trace: Option<acacia_audio_capture_api::StreamTraceHandle>,
+    trace: Option<acacia_audio_capture_api::StreamTrace>,
     read_started: bool,
     restart: Option<Box<restart::RestartReader>>,
     drift: Option<Box<DriftController>>,

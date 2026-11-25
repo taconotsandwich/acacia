@@ -132,12 +132,11 @@ impl AnalyzerReplayRegistry {
                 let observations = DspBuffer::try_from_fn(count, memory, |_| {
                     Ok(*selected.next().expect("counted analyzer observations"))
                 })?;
-                entry.trace = Some(Arc::new(AnalyzerReplay {
+                entry.trace = Some(Arc::new(AnalyzerReplay::new(
                     observations,
-                    cursor: AtomicUsize::new(0),
-                    failed: Arc::clone(&failed),
-                    _storage: storage,
-                }));
+                    Arc::clone(&failed),
+                    storage,
+                )));
             }
             Ok(Self {
                 memory: memory.clone(),
@@ -152,8 +151,11 @@ impl AnalyzerReplayRegistry {
     }
     pub(crate) fn complete(&self) -> bool {
         self.entries.iter().all(|entry| {
-            let trace = entry.trace.as_ref().expect("prepared analyzer trace");
-            trace.cursor.load(Ordering::Relaxed) == trace.observations.len()
+            entry
+                .trace
+                .as_ref()
+                .expect("prepared analyzer trace")
+                .complete()
         })
     }
     pub(crate) fn reader(&self, id: u64) -> Option<&AnalyzerReader> {
@@ -208,7 +210,7 @@ impl AnalyzerReplayRegistry {
         }
         let trace = entry.trace.as_ref().expect("prepared analyzer trace");
         let mut capacity = ReplayCapacity::default();
-        for observation in &trace.observations {
+        for observation in trace.observations() {
             match observation.event {
                 #[cfg(feature = "analysis")]
                 RecordedAnalyzerEvent::Onset { accepted: true, .. } => capacity.events += 1,
@@ -235,11 +237,7 @@ impl AnalyzerReplayRegistry {
         analyzer
             .recording_mut()
             .expect("built-in analyzer")
-            .replace_trace(Some(Box::new(MixerAnalyzerTrace {
-                id: recorded.id,
-                capture: None,
-                replay: Some(Arc::clone(trace)),
-            })));
+            .replace_trace(Some(AnalyzerTrace::replay(recorded.id, Arc::clone(trace))));
         entry.reader = Some(reader);
         entry.prepared = true;
         Ok(analyzer)

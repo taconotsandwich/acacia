@@ -71,7 +71,7 @@ impl acacia_audio_capture_api::CheckpointCapture<MixerEngine> for Checkpoint {
 impl Checkpoint {
     pub(super) fn new(
         capacity: usize,
-        inputs: Arc<super::observations::InputCaptureBuffer>,
+        inputs: Arc<acacia_audio_capture_api::observations::InputCaptureBuffer>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let storage =

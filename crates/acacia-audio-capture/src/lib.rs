@@ -36,10 +36,6 @@ pub mod checkpoint;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod checkpoint;
 mod mixer_state;
-#[cfg(feature = "test-support")]
-pub mod observations;
-#[cfg(not(feature = "test-support"))]
-mod observations;
 pub use mixer_state::{RecordedMixerState, RecordedMixerVoice};
 mod spatial_voice;
 pub use checkpoint::RecordedGroupCheckpoint;
@@ -292,7 +288,7 @@ test_access! {
 
 struct Shared {
     checkpoint: Arc<checkpoint::Checkpoint>,
-    inputs: Arc<observations::InputCaptureBuffer>,
+    inputs: Arc<acacia_audio_capture_api::observations::InputCaptureBuffer>,
     config: acacia_audio_mixer::mixer::graph::config::PreparedConfig,
 #[cfg(feature="test-support")]
     pub timeline: Arc<Timeline>,
@@ -353,11 +349,13 @@ impl CaptureSlot {
         )?;
         let config = acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory)?;
         let timeline = Arc::new(Timeline::new(options.max_render_blocks, memory)?);
-        let inputs = Arc::new(observations::InputCaptureBuffer::new(
-            options.max_input_bytes,
-            Arc::clone(&timeline),
-            memory,
-        )?);
+        let inputs = Arc::new(
+            acacia_audio_capture_api::observations::InputCaptureBuffer::new(
+                options.max_input_bytes,
+                Arc::clone(&timeline),
+                memory,
+            )?,
+        );
         let shared = Arc::new(Shared {
             checkpoint: Arc::new(checkpoint::Checkpoint::new(
                 options.max_checkpoint_bytes,

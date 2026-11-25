@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_capture_api::{
-    RecordedStreamEvent as Event, RecordedStreamReadStatus as Status, StreamTraceHandle,
+    RecordedStreamEvent as Event, RecordedStreamReadStatus as Status, StreamTrace,
 };
 
 impl StreamingVoiceConsumer {
-    pub fn capture_reads(&mut self, trace: StreamTraceHandle) {
+    pub fn capture_reads(&mut self, trace: StreamTrace) {
         self.trace = Some(trace);
     }
     pub fn recording_id(&self) -> Option<u64> {
@@ -43,14 +43,11 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
-    pub fn capture_reads(&mut self, trace: StreamTraceHandle) {
+    pub fn capture_reads(&mut self, trace: StreamTrace) {
         self.trace = Some(trace);
     }
 
-    pub fn replace_capture_reads(
-        &mut self,
-        trace: Option<StreamTraceHandle>,
-    ) -> Option<StreamTraceHandle> {
+    pub fn replace_capture_reads(&mut self, trace: Option<StreamTrace>) -> Option<StreamTrace> {
         std::mem::replace(&mut self.trace, trace)
     }
 

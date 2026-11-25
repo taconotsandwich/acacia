@@ -1,15 +1,102 @@
+use crate::{ReplayFailure, observations::InputCaptureBuffer};
+use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, VoiceId};
 use serde::{Deserialize, Serialize};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, AtomicUsize, Ordering},
+};
 
-pub trait StreamTrace: std::fmt::Debug + Send + Sync + std::panic::RefUnwindSafe {
-    fn id(&self) -> u64;
-    fn replaying(&self) -> bool;
-    fn record(&self, event: RecordedStreamEvent<&[f32]>);
-    fn next(&self) -> Option<&RecordedStreamEvent>;
-    fn fail(&self);
+/// A streaming voice's read trace: it records reads into the capture buffer
+/// or, in replay, hands back the recorded ones. Cloning never allocates.
+#[derive(Debug, Clone)]
+pub struct StreamTrace {
+    id: u64,
+    capture: Option<Arc<InputCaptureBuffer>>,
+    replay: Option<Arc<StreamReplay>>,
 }
 
-pub type StreamTraceHandle = std::sync::Arc<dyn StreamTrace>;
+/// One stream's recorded reads, shared by its replay traces.
+#[derive(Debug)]
+pub struct StreamReplay {
+    events: DspBuffer<RecordedStreamEvent>,
+    cursor: AtomicUsize,
+    failed: Arc<ReplayFailure>,
+    _storage: MemoryReservation,
+    _pcm: MemoryReservation,
+}
+
+impl StreamReplay {
+    pub fn new(
+        events: DspBuffer<RecordedStreamEvent>,
+        failed: Arc<ReplayFailure>,
+        storage: MemoryReservation,
+        pcm: MemoryReservation,
+    ) -> Self {
+        Self {
+            events,
+            cursor: AtomicUsize::new(0),
+            failed,
+            _storage: storage,
+            _pcm: pcm,
+        }
+    }
+}
+
+impl StreamTrace {
+    pub fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
+        static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
+        Self {
+            id: NEXT_STREAM.fetch_add(1, Ordering::Relaxed),
+            capture: Some(Arc::clone(buffer)),
+            replay: None,
+        }
+    }
+
+    pub fn replay(id: u64, replay: Arc<StreamReplay>) -> Self {
+        Self {
+            id,
+            capture: None,
+            replay: Some(replay),
+        }
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    pub fn replaying(&self) -> bool {
+        self.replay.is_some()
+    }
+
+    pub fn record(&self, event: RecordedStreamEvent<&[f32]>) {
+        if let Some(buffer) = &self.capture {
+            buffer.record_stream(self.id, event);
+        }
+    }
+
+    pub fn next(&self) -> Option<&RecordedStreamEvent> {
+        let replay = self.replay.as_ref()?;
+        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
+        let event = replay.events.get(cursor);
+        if event.is_none() {
+            self.fail();
+        }
+        event
+    }
+
+    pub fn fail(&self) {
+        if let Some(replay) = &self.replay {
+            replay.failed.mark_failed();
+        }
+    }
+
+    /// Whether this replay trace handed back every recorded read.
+    pub fn complete(&self) -> bool {
+        let replay = self.replay.as_ref().expect("stream replay trace");
+        replay.cursor.load(Ordering::Relaxed) == replay.events.len()
+    }
+}
 
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {

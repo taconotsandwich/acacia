@@ -1,12 +1,12 @@
 use super::*;
-use crate::{observations::InputCaptureBuffer, stream::MixerStreamTrace};
-use acacia_audio_capture_api::StreamTraceHandle;
+use acacia_audio_capture_api::StreamTrace;
+use acacia_audio_capture_api::observations::InputCaptureBuffer;
 
 #[derive(Debug)]
 pub(super) struct Streams {
     input: Arc<InputCaptureBuffer>,
-    retired: crossbeam_channel::Sender<StreamTraceHandle>,
-    _retained: crossbeam_channel::Receiver<StreamTraceHandle>,
+    retired: crossbeam_channel::Sender<StreamTrace>,
+    _retained: crossbeam_channel::Receiver<StreamTrace>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -16,7 +16,7 @@ impl Streams {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let capacity = acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES * 6;
-        let storage = super::queue::reserve::<StreamTraceHandle>(capacity, 0, memory)?;
+        let storage = super::queue::reserve::<StreamTrace>(capacity, 0, memory)?;
         let (retired, retained) = crossbeam_channel::bounded(capacity);
         Ok(Self {
             input,
@@ -41,7 +41,7 @@ impl Streams {
         &self,
         source: &mut acacia_audio_voice::voice::stream::StreamingVoiceSource,
     ) -> bool {
-        let next = MixerStreamTrace::capture(&self.input);
+        let next = StreamTrace::capture(&self.input);
         if let Some(old) = source.replace_capture_reads(Some(next))
             && let Err(error) = self.retired.try_send(old)
         {

@@ -7,7 +7,7 @@ test_access! {
 
 pub(crate) struct StreamReplayRegistry {
     memory: acacia_audio_core::AudioMemory,
-    traces: DspBuffer<(Option<RecordedStream>, Arc<MixerStreamTrace>)>,
+    traces: DspBuffer<(Option<RecordedStream>, StreamTrace)>,
     failed: Arc<acacia_audio_capture_api::ReplayFailure>,
 }
 }
@@ -93,10 +93,6 @@ impl StreamReplayRegistry {
                     acacia_audio_core::AudioMemoryCategory::Dsp,
                     arc_storage_bytes::<StreamReplay>() as u64,
                 )?;
-                let trace_storage = memory.reserve(
-                    acacia_audio_core::AudioMemoryCategory::Dsp,
-                    arc_storage_bytes::<MixerStreamTrace>() as u64,
-                )?;
                 let mut selected = observations
                     .iter()
                     .filter(|observation| observation.stream == id);
@@ -136,18 +132,10 @@ impl StreamReplayRegistry {
                 })?;
                 Ok((
                     Some(format),
-                    Arc::new(MixerStreamTrace {
+                    StreamTrace::replay(
                         id,
-                        capture: None,
-                        replay: Some(Arc::new(StreamReplay {
-                            events,
-                            cursor: AtomicUsize::new(0),
-                            failed: Arc::clone(&failed),
-                            _storage: storage,
-                            _trace_storage: trace_storage,
-                            _pcm: pcm,
-                        })),
-                    }),
+                        Arc::new(StreamReplay::new(events, Arc::clone(&failed), storage, pcm)),
+                    ),
                 ))
             })?;
             Ok(Self {
@@ -163,10 +151,7 @@ impl StreamReplayRegistry {
     }
 
     pub(crate) fn complete(&self) -> bool {
-        self.traces.iter().all(|(_, trace)| {
-            let replay = trace.replay.as_ref().expect("stream replay trace");
-            replay.cursor.load(Ordering::Relaxed) == replay.events.len()
-        })
+        self.traces.iter().all(|(_, trace)| trace.complete())
     }
 
     pub(crate) fn prepare(

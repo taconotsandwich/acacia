@@ -68,6 +68,7 @@ fn stream_history_storage_follows_the_last_trace_and_reads_without_allocating() 
     );
     let registry = registry.unwrap();
     let trace = registry.traces[0].1.clone();
+    let failed = Arc::clone(&registry.failed);
     drop(registry);
     assert_eq!(
         memory
@@ -82,8 +83,9 @@ fn stream_history_storage_follows_the_last_trace_and_reads_without_allocating() 
         assert!(trace.next().is_none());
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(trace.replay.as_ref().unwrap().failed.failed());
+    assert!(failed.failed());
     drop(trace);
+    drop(failed);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 

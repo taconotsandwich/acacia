@@ -1,16 +1,12 @@
+use acacia_audio_capture_api::observations::InputCaptureBuffer;
 use acacia_audio_capture_api::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
-    RecordedStreamReplacement, StreamTrace, StreamTraceHandle,
+    RecordedStreamReplacement, StreamReplay, StreamTrace,
 };
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, AtomicUsize, Ordering},
-};
-
-use super::observations::InputCaptureBuffer;
+use std::sync::Arc;
 #[cfg(feature = "test-support")]
 pub mod replay;
 #[cfg(not(feature = "test-support"))]
@@ -62,71 +58,6 @@ pub(super) fn prepare_replacement(
         offset_seconds: replacement.offset_seconds,
     })
 }
-test_access! {
-
-#[derive(Debug, Clone)]
-pub(crate) struct MixerStreamTrace {
-    pub(crate) id: u64,
-    capture: Option<Arc<InputCaptureBuffer>>,
-    replay: Option<Arc<StreamReplay>>,
-}
-}
-
-#[derive(Debug)]
-struct StreamReplay {
-    events: acacia_audio_core::memory::buffer::DspBuffer<RecordedStreamEvent>,
-    cursor: AtomicUsize,
-    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
-    _storage: acacia_audio_core::memory::MemoryReservation,
-    _trace_storage: acacia_audio_core::memory::MemoryReservation,
-    _pcm: acacia_audio_core::memory::MemoryReservation,
-}
-
-impl MixerStreamTrace {
-    test_access! {
-        pub(crate) fn capture(buffer: &Arc<InputCaptureBuffer>) -> StreamTraceHandle {
-            static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
-            Arc::new(Self {
-                id: NEXT_STREAM.fetch_add(1, Ordering::Relaxed),
-                capture: Some(Arc::clone(buffer)),
-                replay: None,
-            })
-        }
-    }
-}
-
-impl StreamTrace for MixerStreamTrace {
-    fn id(&self) -> u64 {
-        self.id
-    }
-
-    fn replaying(&self) -> bool {
-        self.replay.is_some()
-    }
-
-    fn record(&self, event: RecordedStreamEvent<&[f32]>) {
-        if let Some(buffer) = &self.capture {
-            buffer.record_stream(self.id, event);
-        }
-    }
-
-    fn next(&self) -> Option<&RecordedStreamEvent> {
-        let replay = self.replay.as_ref()?;
-        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-        let event = replay.events.get(cursor);
-        if event.is_none() {
-            self.fail();
-        }
-        event
-    }
-
-    fn fail(&self) {
-        if let Some(replay) = &self.replay {
-            replay.failed.mark_failed();
-        }
-    }
-}
-
 pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer>) {
     match command {
         AudioCommand::PlaySourceGraph { graph, .. } => {
@@ -143,9 +74,9 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         | AudioCommand::ReplaceStream {
             stream, release, ..
         } => {
-            stream.capture_reads(MixerStreamTrace::capture(buffer));
+            stream.capture_reads(StreamTrace::capture(buffer));
             if let Some(release) = release {
-                release.capture_reads(MixerStreamTrace::capture(buffer));
+                release.capture_reads(StreamTrace::capture(buffer));
             }
         }
         AudioCommand::PlayGroup(group) => {
@@ -156,7 +87,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         AudioCommand::TransitionGroup(group) => {
             for voice in group.voices.iter_mut().flatten() {
                 visit_voice_streams(voice, |stream| {
-                    stream.capture_reads(MixerStreamTrace::capture(buffer));
+                    stream.capture_reads(StreamTrace::capture(buffer));
                     true
                 });
             }
@@ -249,7 +180,7 @@ fn trace_graph(
     for (_, clip) in renderer.recording_clips_mut() {
         clip.visit_stream_mut(&mut |stream| {
             if let Some(buffer) = buffer {
-                stream.capture_reads(MixerStreamTrace::capture(buffer));
+                stream.capture_reads(StreamTrace::capture(buffer));
             } else {
                 stream.clear_capture_reads();
             }

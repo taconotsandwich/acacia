@@ -1,7 +1,6 @@
 use super::*;
-use crate::{analyzers::MixerAnalyzerTrace, observations::InputCaptureBuffer};
-
 use acacia_audio_capture_api::AnalyzerTrace;
+use acacia_audio_capture_api::observations::InputCaptureBuffer;
 use acacia_audio_effects::DspSnapshotError;
 use acacia_audio_mixer::mixer::topology::MAX_BUSES;
 use acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES;
@@ -9,8 +8,8 @@ use acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES;
 #[derive(Debug)]
 pub(super) struct Analyzers {
     input: Arc<InputCaptureBuffer>,
-    retired: crossbeam_channel::Sender<Box<dyn AnalyzerTrace>>,
-    _retained: crossbeam_channel::Receiver<Box<dyn AnalyzerTrace>>,
+    retired: crossbeam_channel::Sender<AnalyzerTrace>,
+    _retained: crossbeam_channel::Receiver<AnalyzerTrace>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -24,7 +23,7 @@ impl Analyzers {
         // the control thread, even if its predecessor capture has been dropped.
         let capacity = MAX_BUSES * acacia_audio_analysis::MAX_BUS_ANALYZERS
             + 3 * MAX_VIRTUAL_VOICES * acacia_audio_pcm::MAX_SUBSCRIPTIONS;
-        let storage = super::queue::reserve::<Box<dyn AnalyzerTrace>>(capacity, 0, memory)?;
+        let storage = super::queue::reserve::<AnalyzerTrace>(capacity, 0, memory)?;
         let (retired, retained) = crossbeam_channel::bounded(capacity);
         Ok(Self {
             input,
@@ -39,7 +38,7 @@ impl Analyzers {
             let Some(recording) = analyzer.recording_mut() else {
                 return false;
             };
-            let next = Box::new(MixerAnalyzerTrace::capture(&self.input));
+            let next = AnalyzerTrace::capture(&self.input);
             if let Some(old) = recording.replace_trace(Some(next))
                 && let Err(error) = self.retired.try_send(old)
             {

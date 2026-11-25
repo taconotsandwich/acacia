@@ -1,9 +1,11 @@
-use super::{observations::InputCaptureBuffer, replay::invalid};
+use super::replay::invalid;
 use acacia_audio_analysis::{AnalysisRecording, AudioAnalyzer, RecordedAnalysisDefinition};
 #[cfg(test)]
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
+use acacia_audio_capture_api::observations::InputCaptureBuffer;
 use acacia_audio_capture_api::{
-    AnalyzerRecordingState, AnalyzerTrace, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
+    AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace, RecordedAnalyzerEvent,
+    RecordedAnalyzerObservation,
 };
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
@@ -11,10 +13,7 @@ use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_pcm::{PcmRecording, RecordedPcmDefinition};
 use serde::{Deserialize, Serialize};
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, AtomicUsize, Ordering},
-};
+use std::sync::Arc;
 
 #[cfg(feature = "test-support")]
 pub mod replay;
@@ -48,70 +47,6 @@ pub struct RecordedAnalyzerCommand {
     pub target: EffectTarget,
     pub slot: usize,
     pub analyzer: Option<RecordedAnalyzer>,
-}
-
-#[derive(Debug)]
-struct AnalyzerReplay {
-    observations: acacia_audio_core::memory::buffer::DspBuffer<RecordedAnalyzerObservation>,
-    cursor: AtomicUsize,
-    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
-    _storage: acacia_audio_core::memory::MemoryReservation,
-}
-test_access! {
-
-#[derive(Debug)]
-pub(super) struct MixerAnalyzerTrace {
-    id: u64,
-    capture: Option<Arc<InputCaptureBuffer>>,
-    replay: Option<Arc<AnalyzerReplay>>,
-}
-}
-
-impl MixerAnalyzerTrace {
-    test_access! {
-        pub(super) fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
-            static NEXT_ANALYZER: AtomicU64 = AtomicU64::new(1);
-            Self {
-                id: NEXT_ANALYZER.fetch_add(1, Ordering::Relaxed),
-                capture: Some(Arc::clone(buffer)),
-                replay: None,
-            }
-        }
-    }
-}
-
-impl AnalyzerTrace for MixerAnalyzerTrace {
-    fn id(&self) -> u64 {
-        self.id
-    }
-
-    fn replaying(&self) -> bool {
-        self.replay.is_some()
-    }
-
-    fn next(&self) -> Option<RecordedAnalyzerEvent> {
-        let replay = self.replay.as_ref()?;
-        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-        replay
-            .observations
-            .get(cursor)
-            .map(|observation| observation.event)
-    }
-
-    fn record(&self, event: RecordedAnalyzerEvent) {
-        if let Some(capture) = &self.capture {
-            capture.record_analyzer(RecordedAnalyzerObservation {
-                analyzer: self.id,
-                event,
-            });
-        }
-    }
-
-    fn fail(&self) {
-        if let Some(replay) = &self.replay {
-            replay.failed.mark_failed();
-        }
-    }
 }
 
 impl RecordedAnalyzer {
@@ -308,9 +243,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: Option<&Arc<InputCaptur
             .as_mut()
             .and_then(|analyzer| analyzer.recording_mut())
         {
-            recording.replace_trace(buffer.map(|buffer| {
-                Box::new(MixerAnalyzerTrace::capture(buffer)) as Box<dyn AnalyzerTrace>
-            }));
+            recording.replace_trace(buffer.map(AnalyzerTrace::capture));
         }
     };
     match command {

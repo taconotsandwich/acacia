@@ -1,16 +1,101 @@
-use crate::{RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedClipWrite, RecordedFileWrite};
+use crate::{
+    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
+    RecordedFileWrite, ReplayFailure, observations::InputCaptureBuffer,
+};
+use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, AtomicUsize, Ordering},
+};
 use std::{any::Any, fmt};
 
-pub trait AnalyzerTrace: fmt::Debug + Send {
-    fn id(&self) -> u64;
+/// One analyzer's recorded observations, shared by its replay trace.
+#[derive(Debug)]
+pub struct AnalyzerReplay {
+    observations: DspBuffer<RecordedAnalyzerObservation>,
+    cursor: AtomicUsize,
+    failed: Arc<ReplayFailure>,
+    _storage: MemoryReservation,
+}
 
-    fn replaying(&self) -> bool;
+impl AnalyzerReplay {
+    pub fn new(
+        observations: DspBuffer<RecordedAnalyzerObservation>,
+        failed: Arc<ReplayFailure>,
+        storage: MemoryReservation,
+    ) -> Self {
+        Self {
+            observations,
+            cursor: AtomicUsize::new(0),
+            failed,
+            _storage: storage,
+        }
+    }
 
-    fn next(&self) -> Option<RecordedAnalyzerEvent>;
+    pub fn observations(&self) -> &[RecordedAnalyzerObservation] {
+        &self.observations
+    }
 
-    fn record(&self, event: RecordedAnalyzerEvent);
+    /// Whether replay handed back every recorded observation.
+    pub fn complete(&self) -> bool {
+        self.cursor.load(Ordering::Relaxed) == self.observations.len()
+    }
+}
 
-    fn fail(&self);
+/// An analyzer's trace: it records observations into the capture buffer
+/// or, in replay, hands back the recorded ones.
+#[derive(Debug)]
+pub struct AnalyzerTrace {
+    id: u64,
+    capture: Option<Arc<InputCaptureBuffer>>,
+    replay: Option<Arc<AnalyzerReplay>>,
+}
+
+impl AnalyzerTrace {
+    pub fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
+        static NEXT_ANALYZER: AtomicU64 = AtomicU64::new(1);
+        Self {
+            id: NEXT_ANALYZER.fetch_add(1, Ordering::Relaxed),
+            capture: Some(Arc::clone(buffer)),
+            replay: None,
+        }
+    }
+
+    pub fn replay(id: u64, replay: Arc<AnalyzerReplay>) -> Self {
+        Self {
+            id,
+            capture: None,
+            replay: Some(replay),
+        }
+    }
+
+    fn replaying(&self) -> bool {
+        self.replay.is_some()
+    }
+
+    fn next(&self) -> Option<RecordedAnalyzerEvent> {
+        let replay = self.replay.as_ref()?;
+        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
+        replay
+            .observations
+            .get(cursor)
+            .map(|observation| observation.event)
+    }
+
+    fn record(&self, event: RecordedAnalyzerEvent) {
+        if let Some(capture) = &self.capture {
+            capture.record_analyzer(RecordedAnalyzerObservation {
+                analyzer: self.id,
+                event,
+            });
+        }
+    }
+
+    fn fail(&self) {
+        if let Some(replay) = &self.replay {
+            replay.failed.mark_failed();
+        }
+    }
 }
 
 pub trait AnalyzerRecordingState: fmt::Debug + Send {
@@ -22,10 +107,7 @@ pub trait AnalyzerRecordingState: fmt::Debug + Send {
 
     fn processed(&self) -> bool;
 
-    fn replace_trace(
-        &mut self,
-        trace: Option<Box<dyn AnalyzerTrace>>,
-    ) -> Option<Box<dyn AnalyzerTrace>>;
+    fn replace_trace(&mut self, trace: Option<AnalyzerTrace>) -> Option<AnalyzerTrace>;
 }
 
 /// Capture support retained beside a built-in analyzer's processing state.
@@ -33,7 +115,7 @@ pub trait AnalyzerRecordingState: fmt::Debug + Send {
 pub struct AnalyzerRecording<D> {
     definition: D,
     processed: bool,
-    trace: Option<Box<dyn AnalyzerTrace>>,
+    trace: Option<AnalyzerTrace>,
 }
 
 impl<D> AnalyzerRecording<D> {
@@ -204,15 +286,12 @@ impl<D> AnalyzerRecording<D> {
         native
     }
 
-    pub fn replace_trace(
-        &mut self,
-        trace: Option<Box<dyn AnalyzerTrace>>,
-    ) -> Option<Box<dyn AnalyzerTrace>> {
+    pub fn replace_trace(&mut self, trace: Option<AnalyzerTrace>) -> Option<AnalyzerTrace> {
         std::mem::replace(&mut self.trace, trace)
     }
 
     pub fn identity(&self) -> Option<u64> {
-        self.trace.as_ref().map(|trace| trace.id())
+        self.trace.as_ref().map(|trace| trace.id)
     }
 
     fn write_observation(
@@ -257,10 +336,7 @@ where
         AnalyzerRecording::processed(self)
     }
 
-    fn replace_trace(
-        &mut self,
-        trace: Option<Box<dyn AnalyzerTrace>>,
-    ) -> Option<Box<dyn AnalyzerTrace>> {
+    fn replace_trace(&mut self, trace: Option<AnalyzerTrace>) -> Option<AnalyzerTrace> {
         AnalyzerRecording::replace_trace(self, trace)
     }
 }
