@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
+use acacia_navigation_core::ffi::managed::{vec3_from_ffi, write_path_into_buffer};
 use acacia_navigation_core::ffi::{
     ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
-    vec3_from_ffi, write_path_into_buffer,
 };
 use acacia_navigation3d::NavMeshAgent3D;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};

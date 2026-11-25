@@ -1,4 +1,11 @@
-use super::*;
+use crate::ffi::ERROR_INVALID_HANDLE;
+use crate::ffi::managed::FfiNavMeshHit;
+use crate::ffi::managed::bake::{
+    FfiNavMeshBakeSettings, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
+};
+use crate::ffi::managed::path::{
+    acacia_nav_path_handle_is_complete, acacia_nav_path_handle_try_take,
+};
 use acacia_scripting_core::abi::Out;
 
 #[test]

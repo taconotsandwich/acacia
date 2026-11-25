@@ -2,7 +2,7 @@ use crate::AgentType;
 use crate::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use crate::ffi::{FfiNavMeshBakeSettings, insert_bake_tiled_output_for_builder};
+use crate::ffi::managed::bake::{FfiNavMeshBakeSettings, insert_bake_tiled_output_for_builder};
 
 use super::registry;
 

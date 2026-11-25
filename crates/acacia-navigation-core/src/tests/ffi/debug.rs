@@ -7,7 +7,11 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
-use super::*;
+use crate::ffi::navigation_debug::{
+    FfiNavMeshStats, acacia_nav_debug_get_flags, acacia_nav_debug_get_overlay_alpha,
+    acacia_nav_debug_get_stats, acacia_nav_debug_loaded_agent_types, acacia_nav_debug_set_enabled,
+    acacia_nav_debug_set_flags, acacia_nav_debug_set_overlay_alpha,
+};
 use acacia_scripting_core::abi::{Out, out_value};
 
 fn simple_navmesh() -> NavMesh3D {

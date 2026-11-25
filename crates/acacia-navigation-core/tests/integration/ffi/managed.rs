@@ -2,12 +2,17 @@ use std::time::{Duration, Instant};
 
 use acacia_ecs::world::World;
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::ffi::{
-    ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, FfiNavMeshBakeSettings,
-    FfiNavMeshHit, TRUNCATED, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
+use acacia_navigation_core::ffi::managed::FfiNavMeshHit;
+use acacia_navigation_core::ffi::managed::bake::{
+    FfiNavMeshBakeSettings, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
+};
+use acacia_navigation_core::ffi::managed::path::{
     acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
     acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
     acacia_nav_path_handle_try_take, acacia_nav_sample_position, acacia_nav_set_area_cost,
+};
+use acacia_navigation_core::ffi::{
+    ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED,
 };
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld};
