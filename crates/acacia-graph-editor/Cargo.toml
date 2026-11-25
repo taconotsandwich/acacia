@@ -9,9 +9,20 @@ publish = false
 # the package.
 
 [features]
+default = ["schemas"]
+# The graph domains' schemas, which run in the editor's script runtime. The
+# headless editor CLI links only the routes and their host handlers, so it
+# leaves them out and does not reach the script runtime.
+schemas = [
+    "dep:acacia-core",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-shader",
+]
 routes = ["dep:acacia-editor-protocol"]
 host = ["routes", "dep:acacia-editor", "dep:serde_json"]
 behavior = [
+    "schemas",
     "dep:acacia-behavior",
     "acacia-behavior/graph-authoring",
     "acacia-behavior/inspection",
@@ -20,6 +31,7 @@ behavior = [
 ]
 # The Animation Graph schema, which the acacia-animation3d package enables.
 animation3d = [
+    "schemas",
     "dep:acacia-animation3d",
     "acacia-animation3d/graph-authoring",
     "dep:toml",
@@ -32,11 +44,11 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
-acacia-core = { path = "../acacia-core" }
-acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-graph = { path = "../acacia-graph" }
-acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"] }
+acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
 base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse"], optional = true }

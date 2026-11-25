@@ -14,6 +14,7 @@ mod behavior;
 mod behavior_inspector;
 #[cfg(any(feature = "animation3d", feature = "behavior"))]
 mod inspector_lines;
+#[cfg(feature = "schemas")]
 mod shader;
 
 #[cfg(feature = "animation3d")]
@@ -30,9 +31,10 @@ pub use behavior_inspector::model::{
 };
 #[cfg(any(feature = "animation3d", feature = "behavior"))]
 pub use inspector_lines::{InspectorLine, InspectorRoutes};
+#[cfg(feature = "schemas")]
 pub use shader::ShaderGraphSchema;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "schemas"))]
 #[path = "tests/shader.rs"]
 mod shader_tests;
 
