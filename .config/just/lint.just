@@ -161,6 +161,7 @@ _lint-runtime *args:
         -p acacia-terrain \
         -p acacia-terrain-import \
         -p acacia-terrain2d-shader-aot \
+        -p acacia-terrain3d-shader-aot \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \

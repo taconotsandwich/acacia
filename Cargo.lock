@@ -3329,6 +3329,7 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-terrain",
  "acacia-terrain2d-shader-aot",
+ "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
  "acacia-tilemap-shader-aot",
  "acacia-ui",
@@ -3461,6 +3462,14 @@ dependencies = [
 
 [[package]]
 name = "acacia-terrain2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader-groups",
+ "acacia-terrain",
+]
+
+[[package]]
+name = "acacia-terrain3d-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-shader-groups",

@@ -24,6 +24,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_water_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-terrain2d")]
     acacia_terrain2d_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-terrain3d")]
+    acacia_terrain3d_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -52,12 +54,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-material/render3d",
         requires: &[&["acacia-rendering3d"]],
         sets: acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-terrain3d")]
-    ShaderGroup {
-        name: "acacia-terrain3d",
-        requires: &[&["acacia-terrain3d"]],
-        sets: acacia_terrain::TERRAIN_SHADER_VARIANTS,
     },
 ];
 

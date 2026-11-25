@@ -151,6 +151,7 @@ acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain",
     "acacia-terrain/render-3d",
+    "dep:acacia-terrain3d-shader-aot",
 ]
 acacia-tilemap3d = ["acacia-rendering3d"]
 acacia-ui = [
@@ -254,6 +255,7 @@ acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
 acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot", optional = true }
 acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 acacia-terrain2d-shader-aot = { path = "../acacia-terrain2d-shader-aot", optional = true }
+acacia-terrain3d-shader-aot = { path = "../acacia-terrain3d-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render"], optional = true }
