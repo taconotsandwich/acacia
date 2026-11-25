@@ -2708,6 +2708,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-post-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-post",
+ "acacia-shader-groups",
+]
+
+[[package]]
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
@@ -3297,6 +3305,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-post",
+ "acacia-post-shader-aot",
  "acacia-process-supervisor",
  "acacia-render",
  "acacia-render2d",

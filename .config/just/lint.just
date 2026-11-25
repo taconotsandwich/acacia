@@ -127,6 +127,7 @@ _lint-runtime *args:
         -p acacia-physics3d-rapier \
         -p acacia-pkg \
         -p acacia-post \
+        -p acacia-post-shader-aot \
         -p acacia-process-supervisor \
         -p acacia-profiler \
         -p acacia-project \

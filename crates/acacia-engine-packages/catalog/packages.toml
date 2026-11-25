@@ -280,7 +280,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering"]
-crates = ["acacia-post"]
+crates = ["acacia-post", "acacia-post-shader-aot"]
 runtime_features = ["acacia-post"]
 editor_features = ["editor-package-acacia-post"]
 runtime_feature_entries = ["dep:acacia-post", "acacia-script-cs?/acacia-post"]
@@ -293,7 +293,7 @@ editor_runtime_feature_entries = ["dep:acacia-post", "acacia-runtime/acacia-post
 facade_features = ["acacia-post"]
 facade_feature_entries = ["dep:acacia-post"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-post"]
-shader_aot_feature_entries = ["dep:acacia-post"]
+shader_aot_feature_entries = ["dep:acacia-post", "dep:acacia-post-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-post"]
 
 [[packages]]

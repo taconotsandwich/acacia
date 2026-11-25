@@ -37,6 +37,7 @@ render-tests = [
     "dep:acacia-window",
     "acacia-gpu/editor-backend",
     "acacia-light3d/authoring",
+    "acacia-post/post3d",
     "acacia-render2d/lighting-2d",
     "acacia-tilemap/render-3d",
     "acacia-ui/test-support",
@@ -127,6 +128,7 @@ acacia-lighting2d = [
 acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",
+    "dep:acacia-post-shader-aot",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -237,6 +239,7 @@ acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optiona
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
 acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
 acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
+acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.

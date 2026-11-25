@@ -12,6 +12,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_lighting2d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-tilemap")]
     acacia_tilemap_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-post")]
+    acacia_post_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-ui")]
     acacia_ui_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
@@ -42,18 +44,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-material/render3d",
         requires: &["acacia-rendering3d"],
         sets: acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-post")]
-    ShaderGroup {
-        name: "acacia-post/shared",
-        requires: &["acacia-post"],
-        sets: acacia_post::shader_registry::SHARED_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    ShaderGroup {
-        name: "acacia-post/post3d",
-        requires: &["acacia-rendering3d"],
-        sets: acacia_post::shader_registry::POST3D_VARIANT_SETS,
     },
     #[cfg(feature = "acacia-terrain3d")]
     ShaderGroup {

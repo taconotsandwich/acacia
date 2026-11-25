@@ -16,7 +16,7 @@ default = []
 # so a 2D-only game never drags 3D rendering in.
 post3d = ["dep:acacia-light3d", "dep:acacia-render3d"]
 server = []
-shader-authoring = ["post3d", "acacia-shader/authoring"]
+shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }

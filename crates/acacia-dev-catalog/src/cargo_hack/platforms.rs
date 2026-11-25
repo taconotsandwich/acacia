@@ -65,6 +65,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-package-editor-fixture"
         | "acacia-pkg"
         | "acacia-play-child"
+        | "acacia-post-shader-aot"
         | "acacia-project"
         | "acacia-rendering-shader-aot"
         | "acacia-rendering2d-shader-aot"
