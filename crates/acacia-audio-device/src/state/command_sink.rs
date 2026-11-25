@@ -5,20 +5,15 @@ impl AudioState {
     test_access! {
 
         pub(crate) fn command_sink(&self) -> CommandSink {
-            CommandSink {
-                sender: self.command_tx.clone(),
-                diagnostics: self.diagnostics.clone(),
-                runtime: self.runtime_control.as_ref().map(|control| {
-                    acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
-                        generation: Arc::clone(&control.generation),
-                        keepalive: control.0.clone(),
-                    }
-                }),
-                generation: self.runtime_generation,
-                clock: Arc::clone(&self.clock),
-                memory: self.memory(),
-                capture: Arc::<acacia_audio_capture::CaptureSlot>::clone(&self.command_capture),
-            }
+            build_sink(
+                &self.command_tx,
+                &self.diagnostics,
+                self.runtime_control.as_ref(),
+                self.runtime_generation,
+                &self.clock,
+                self.memory(),
+                &self.command_capture,
+            )
         }
     }
 
@@ -35,10 +30,35 @@ impl acacia_audio_clock::ports::ScheduleHost for AudioState {
         self.clock_handle()
     }
     fn deadline_sink(&self) -> Arc<dyn acacia_audio_clock::ports::DeadlineSink> {
-        Arc::new(self.command_sink())
+        Arc::<CommandSink>::clone(&self.deadline_sink)
     }
     fn schedule_generation(&self) -> u64 {
         AudioStateInternal::schedule_generation(self)
+    }
+}
+
+pub(super) fn build_sink(
+    sender: &AudioCommandSender,
+    diagnostics: &AudioDiagnostics,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    clock: &Arc<DspClock>,
+    memory: acacia_audio_core::AudioMemory,
+    capture: &Arc<acacia_audio_capture::CaptureSlot>,
+) -> CommandSink {
+    CommandSink {
+        sender: sender.clone(),
+        diagnostics: diagnostics.clone(),
+        runtime: runtime.map(|control| {
+            acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
+                generation: Arc::clone(&control.generation),
+                keepalive: control.0.clone(),
+            }
+        }),
+        generation,
+        clock: Arc::clone(clock),
+        memory,
+        capture: Arc::<acacia_audio_capture::CaptureSlot>::clone(capture),
     }
 }
 

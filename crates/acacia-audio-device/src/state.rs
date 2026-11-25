@@ -107,6 +107,8 @@ pub struct AudioState {
     tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
     command_capture: Arc<acacia_audio_capture::CaptureSlot>,
+    /// Musical deadlines share this sink, so scheduling one never allocates.
+    deadline_sink: Arc<acacia_audio_mixer::state::command_sink::CommandSink>,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: AudioSourceTracking,
     #[cfg(feature = "test-support")]
@@ -194,10 +196,21 @@ impl AudioState {
         );
         let concurrency =
             crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock), &memory)?;
+        let command_capture = Arc::default();
+        let deadline_sink = Arc::new(command_sink::build_sink(
+            &command_tx,
+            &diagnostics,
+            runtime_control.as_ref(),
+            runtime_generation,
+            &clock,
+            memory.clone(),
+            &command_capture,
+        ));
         Ok(Self {
             processors: Default::default(),
             command_tx,
-            command_capture: Arc::default(),
+            command_capture,
+            deadline_sink,
             banks: crate::AudioBanks::new(memory),
             reverb_zones: Default::default(),
             concurrency,
@@ -574,6 +587,7 @@ impl AudioStateInternal for AudioState {
         self.runtime_config_frozen = runtime_config_frozen;
         self.pending_output_device = None;
         self.pending_output_mode = None;
+        self.deadline_sink = Arc::new(self.command_sink());
     }
 
     fn runtime_config(&self) -> &AudioConfig {
