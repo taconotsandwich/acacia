@@ -16,7 +16,7 @@ editor-controlled-play-child-fixture:
 [private, group("fast")]
 [metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 editor-project-play:
-    cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
 
 # Play image engine units reused by a second project's cold build
 [private, group("editor")]
@@ -108,17 +108,17 @@ editor-project-tests-authoring: import-fixture-worker
 
 # native project test isolation and gameplay conformance
 [private, group("test-framework")]
-[metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest", "packages=acacia-input")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
-    cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-input --test integration -- native_project:: --ignored
 
 # native audio project output, clock, recording and cleanup probes
 [private, group("test-framework")]
-[metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest", "packages=acacia-audio,acacia-rendering")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-audio-native:
-    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-audio,acacia-rendering --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
 # Test the Rust editor scripting API with every feature.
 [private, group("fast")]

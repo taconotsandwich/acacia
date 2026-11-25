@@ -388,10 +388,16 @@ fn init_git(project_dir: &Path) -> Result<(), ProjectError> {
     init_git_with_program(project_dir, OsStr::new("git"))
 }
 
+/// An inherited `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` would initialize
+/// and configure another repository instead of the project's, so both commands
+/// clear them.
 fn init_git_with_program(project_dir: &Path, git_program: &OsStr) -> Result<(), ProjectError> {
     let output = std::process::Command::new(git_program)
         .arg("init")
         .arg(project_dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .output()?;
     require_git_success("initialize", output)?;
 
@@ -399,6 +405,9 @@ fn init_git_with_program(project_dir: &Path, git_program: &OsStr) -> Result<(), 
         .arg("-C")
         .arg(project_dir)
         .args(["config", "--local", "include.path", "../.gitconfig"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .output()?;
     require_git_success("configure", output)
 }

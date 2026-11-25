@@ -4,6 +4,7 @@ use super::TweenRuntime;
 use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
 
 #[cfg(all(test, feature = "dimension-3d"))]
+#[path = "../tests/runtime/advancement.rs"]
 mod tests;
 
 #[derive(Clone, Copy)]

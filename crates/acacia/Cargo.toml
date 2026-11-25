@@ -320,7 +320,7 @@ acacia-water = [
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/render-3d",
+    "acacia-tilemap?/render-3d",
 ]
 
 [lints]

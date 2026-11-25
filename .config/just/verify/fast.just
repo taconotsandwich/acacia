@@ -89,7 +89,7 @@ fast-dev-tests-docs:
 
 # fixture staging unit tests
 [private, group("fast")]
-[metadata("id=fast.dev-tests-fixtures", "timeout=3600", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.dev-tests-fixtures", "timeout=3600", "host=dev-only-host", "kind=libtest", "packages=acacia-rendering")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-fixtures:
     cargo test -p acacia-dev-fixtures --features benchmarks --locked
@@ -106,7 +106,7 @@ fast-dev-tests-formal:
 [metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-inspect:
-    cargo test -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked
+    cargo test -p acacia-dev-inspect --no-default-features --locked
 
 # LTC table generator unit tests
 [private, group("fast")]
@@ -144,7 +144,7 @@ fast-cli-command-output:
 
 # acacia build lighting writes probe volume data beside the scene
 [private, group("fast")]
-[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest", "needs=cargo-nextest", "packages=acacia-rendering3d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
@@ -159,7 +159,7 @@ fast-ecs-tests:
 # Lighting baker tests: BVH, lights, SH projection, deterministic path tracing
 # and scene probe-volume bakes
 [private, group("fast")]
-[metadata("id=fast.lightbake-tests", "timeout=900", "host=any", "kind=libtest")]
+[metadata("id=fast.lightbake-tests", "timeout=900", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 fast-lightbake-tests:
     cargo test -p acacia-lightbake --features scene --locked
 
@@ -191,7 +191,7 @@ fast-script-rs-doc-tests:
 
 # Rust scripting saves and options on a real persistence store
 [private, group("fast")]
-[metadata("id=fast.script-rs-persistence-tests", "timeout=900", "host=any", "kind=libtest")]
+[metadata("id=fast.script-rs-persistence-tests", "timeout=900", "host=any", "kind=libtest", "packages=acacia-persistence")]
 fast-script-rs-persistence-tests:
     cargo test -p acacia-script-rs --features persistence --test integration --locked -- persistence_interop::
 
@@ -218,7 +218,7 @@ fast-sprite-atlas-option-rejection:
 
 # build-tool tests with the sibling import fixture worker
 [private, group("fast")]
-[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest", "needs=node")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest", "needs=node", "packages=every")]
 fast-build-tests: import-build-libtest-worker
     cargo test -p acacia-build --locked
 
@@ -251,7 +251,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
-    cargo test -p acacia-play-child --locked
+    cargo test -p acacia-play-child --no-default-features --features play-backend --locked
 
 # editor host managed editor tests
 [private, group("fast")]
@@ -289,7 +289,7 @@ fast-runtime-pending-script-diagnostics:
 
 # runtime plugin dylib script contracts
 [private, group("fast")]
-[metadata("id=fast.runtime-plugin-dylib-scripts", "timeout=900", "host=per-host", "kind=libtest")]
+[metadata("id=fast.runtime-plugin-dylib-scripts", "timeout=900", "host=per-host", "kind=libtest", "packages=acacia-physics3d")]
 fast-runtime-plugin-dylib-scripts:
     cargo test -p acacia-runtime --no-default-features --features scripting-rs,native-plugin-dylib,acacia-physics3d --lib rust_scripts::tests:: --locked
 
@@ -329,7 +329,7 @@ fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
 
 # authored launcher UI tests
 [private, group("fast")]
-[metadata("id=fast.launcher-ui-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.launcher-ui-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-editor")]
 fast-launcher-ui-tests:
     cargo test -p acacia-launcher-ui --lib --test integration --locked
 
@@ -408,7 +408,7 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 
 # generated FFI binding consistency
 [private, group("fast")]
-[metadata("id=fast.bindgen-consistency", "timeout=1200", "host=dev-only-host", "resource=acacia-bindgen-bin")]
+[metadata("id=fast.bindgen-consistency", "timeout=1200", "host=dev-only-host", "resource=acacia-bindgen-bin", "packages=acacia-ui")]
 fast-bindgen-consistency:
     cargo run -p acacia-bindgen --features ui --locked -- --check
 

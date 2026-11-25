@@ -15,6 +15,7 @@ use crate::{
 use super::{TweenRuntime, playback::NodeContent};
 
 #[cfg(test)]
+#[path = "../tests/runtime/events.rs"]
 mod tests;
 
 pub(super) enum Notification {

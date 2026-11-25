@@ -40,6 +40,19 @@ acacia-ui = { path = "../acacia-ui" }
     ),
     ("acacia-ui", ""),
     ("acacia-render2d", ""),
+    ("acacia-physics2d", ""),
+    (
+        "acacia-tilemap",
+        r#"
+[features]
+physics = ["dep:acacia-physics2d"]
+audio = ["dep:acacia-audio"]
+
+[dependencies]
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+"#,
+    ),
     (
         "acacia-runtime",
         r#"
@@ -168,6 +181,49 @@ fn a_step_names_the_one_adapter_it_turns_on() {
         "it turns on acacia-audio, which it neither owns nor names",
     );
     assert!(unnamed.problems[0].contains("name them in `packages=`"));
+}
+
+#[test]
+fn a_shared_crate_and_one_named_package_pass() {
+    let command = "cargo build -p acacia-tilemap --no-default-features --features physics --locked";
+    let packages = passes(command, &["acacia-physics2d"]);
+    assert!(packages.own.contains("acacia-tilemap"));
+    assert!(packages.own.contains("acacia-tilemap3d"));
+
+    let unnamed = fails(command, &[], "it turns on acacia-physics2d");
+    assert!(unnamed.problems[0].contains("name them in `packages=`"));
+}
+
+#[test]
+fn tilemap3d_feature_forwarding_keeps_the_2d_package_off() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let workspace = CargoWorkspace::read(&root).unwrap();
+    let mut selection = FeatureSelection {
+        default_features: false,
+        ..FeatureSelection::default()
+    };
+    selection
+        .features
+        .extend(["acacia-tilemap3d", "acacia-physics3d"].map(str::to_owned));
+    let compiled = workspace
+        .compiled_crates(&["acacia-acceptance"], &selection, true)
+        .unwrap();
+    assert!(compiled["acacia-tilemap"].contains("tilemap3d"));
+    assert!(compiled["acacia-tilemap"].contains("physics-3d"));
+    assert!(!compiled["acacia-acceptance"].contains("acacia-tilemap"));
+    assert!(!compiled.contains_key("acacia-animation2d"));
+    assert!(!compiled.contains_key("acacia-render2d"));
+    assert!(!compiled.contains_key("acacia-tween"));
+}
+
+#[test]
+fn a_shared_crate_and_two_named_packages_still_fail() {
+    let packages = fails(
+        "cargo build -p acacia-tilemap --no-default-features --features physics,audio --locked",
+        &["acacia-physics2d", "acacia-audio"],
+        "a step tests one package or the meeting of two",
+    );
+    assert_eq!(packages.problems.len(), 1, "{:?}", packages.problems);
 }
 
 #[test]

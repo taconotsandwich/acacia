@@ -1,26 +1,26 @@
 # managed packed browser Player conformance
 [private, group("test-framework")]
-[metadata("id=web.project-tests-managed", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
+[metadata("id=web.project-tests-managed", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=acacia-input,acacia-window")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 web-project-tests-managed:
-    cargo test --locked -p acacia-test-runner --features build --test integration managed_web_project::managed_cases_execute_in_the_browser_player_with_packed_assets -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-window --test integration managed_web_project::managed_cases_execute_in_the_browser_player_with_packed_assets -- --ignored --exact
 
 # managed browser scheme changes drained through the emitted bridge
 [private, group("test-framework")]
-[metadata("id=web.project-tests-managed-schemes", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
+[metadata("id=web.project-tests-managed-schemes", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=acacia-input,acacia-window")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 web-project-tests-managed-schemes:
-    cargo test --locked -p acacia-test-runner --features build --test integration managed_web_project::managed_scheme_changes_drain_in_the_browser_player -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-window --test integration managed_web_project::managed_scheme_changes_drain_in_the_browser_player -- --ignored --exact
 
 # managed browser camera readback and retained PNG evidence
 [private, group("test-framework")]
-[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
+[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=every")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

@@ -293,7 +293,7 @@ fn static_bundle_paths() -> BTreeSet<String> {
         format!("{MAIN_ROOT}/assets/acacia_asset_manifest.txt"),
     ]
     .into_iter()
-    .chain(java_sources::SOURCES.map(|(name, _)| java_sources::bundled_path(name)))
+    .chain(java_sources::REVIEWED_SOURCE_DIGESTS.map(|(name, _)| java_sources::bundled_path(name)))
     .collect()
 }
 

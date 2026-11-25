@@ -1,14 +1,44 @@
-# Full public surface, adapters, lifecycle, scheduling, and native boundary.
+# Core public surface, lifecycle, scheduling, and native boundary.
 [private, group("tween"), group("general")]
 [metadata("id=tween.native", "timeout=1800", "host=per-host", "kind=libtest")]
 tween-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --all-features
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,ffi,profiler,measurement -- --include-ignored
+
+# Audio adapter lifecycle and native bridge errors.
+[private, group("tween"), group("general")]
+[metadata("id=tween.native-audio", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-audio")]
+tween-native-audio:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,ffi --test integration -- audio_targets::
+
+# Material parameter lifecycle and allocation contracts.
+[private, group("tween"), group("general")]
+[metadata("id=tween.native-material", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-rendering3d")]
+tween-native-material:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features material --test material_targets
+
+# HDR values through the material vector adapter.
+[private, group("tween"), group("general")]
+[metadata("id=tween.native-material-color", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-rendering3d")]
+tween-native-material-color:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features material --test integration -- colors::hdr_material_vectors_preserve_values_above_one --exact
+
+# UI property and image adapter lifecycle and allocation contracts.
+[private, group("tween"), group("general")]
+[metadata("id=tween.native-ui", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-ui")]
+tween-native-ui:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features ui,test-fixtures --test ui_targets --test ui_image_targets
 
 # Allocation assertions without profiler instrumentation.
 [private, group("tween"), group("general")]
 [metadata("id=tween.allocations", "timeout=1200", "host=per-host", "kind=libtest")]
 tween-allocations:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,ffi,audio,camera-2d,camera-3d,material,ui,test-fixtures --test allocations
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-3d,ffi --test allocations
+
+# Allocation assertions for the audio adapter.
+[private, group("tween"), group("general")]
+[metadata("id=tween.allocations-audio", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-audio")]
+tween-allocations-audio:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio --test allocations -- audio_target_updates_and_completion_allocate_nothing --exact
 
 # Adapter-capable libraries for the required-native managed acceptance suite.
 [private, group("tween"), group("general")]
@@ -18,7 +48,7 @@ tween-managed-native-ffi:
 
 # Missing native support is a failure; retain machine-readable test evidence.
 [private, group("tween"), group("general")]
-[metadata("id=tween.managed", "timeout=600", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=tween.managed", "timeout=600", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]

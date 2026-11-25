@@ -6,6 +6,7 @@ use std::sync::{
 mod cancellation;
 mod observers;
 #[cfg(test)]
+#[path = "tests/handle.rs"]
 pub(crate) mod tests;
 pub use cancellation::TweenCancellationToken;
 pub use observers::TweenWait;

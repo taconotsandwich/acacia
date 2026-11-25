@@ -92,6 +92,11 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     );
     assert!(!std::env::split_paths(path).any(|entry| entry == fixture.nasm.parent().unwrap()));
     assert_eq!(
+        command_env(&command, "CMAKE"),
+        Some(fixture.cmake.as_os_str())
+    );
+    assert!(!std::env::split_paths(path).any(|entry| entry == fixture.cmake.parent().unwrap()));
+    assert_eq!(
         command_env(&command, "CARGO_TARGET_DIR"),
         Some(expected_target.as_os_str())
     );
@@ -147,6 +152,7 @@ fn command_falls_back_to_a_scenario_target_without_runner_cache() {
     );
     assert_eq!(command_env(&command, "CARGO_PROFILE_DEV_DEBUG"), None);
     assert_eq!(command_env(&command, "NASM"), None);
+    assert_eq!(command_env(&command, "CMAKE"), None);
 
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
@@ -181,6 +187,13 @@ fn retained_inputs_and_fixture_configuration_are_revalidated() {
     let failed_close = resources.close_all();
     assert_eq!(failed_close.failures.len(), 1);
     fs::write(&fixture.nasm, b"retained nasm").unwrap();
+
+    fs::write(&fixture.cmake, b"mutated retained cmake").unwrap();
+    let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();
+    assert!(error.contains("retained cmake command"), "{error}");
+    let failed_close = resources.close_all();
+    assert_eq!(failed_close.failures.len(), 1);
+    fs::write(&fixture.cmake, b"retained cmake").unwrap();
 
     fs::write(fixture.cargo_home.join("config.toml"), b"[net]").unwrap();
     let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();

@@ -181,15 +181,15 @@ isolation-runtime-wasm-featureless-check:
 
 # runtime wasm32 render-neutral check
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-wasm-window-check", "timeout=600", "host=web", "resource=runtime-wasm")]
+[metadata("id=isolation.runtime-wasm-window-check", "timeout=600", "host=web", "resource=runtime-wasm", "packages=acacia-window")]
 isolation-runtime-wasm-window-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-window --locked
 
 # runtime wasm32 combined render check
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-wasm-render-check", "timeout=600", "host=web", "resource=runtime-wasm")]
+[metadata("id=isolation.runtime-wasm-render-check", "timeout=600", "host=web", "resource=runtime-wasm", "packages=acacia-rendering2d,acacia-rendering3d")]
 isolation-runtime-wasm-render-check:
-    cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-rendering2d,acacia-rendering3d,acacia-window --locked
+    cargo check -p acacia-runtime --no-default-features --features acacia-rendering2d,acacia-rendering3d --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --locked
 
 # engine no_std aarch64 check
 [private, group("feature-isolation")]
@@ -223,7 +223,7 @@ isolation-runtime-wasm-web-reset:
 
 # runtime wasm32 web-entry build
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-wasm-web-build", "timeout=600", "host=web", "resource=runtime-wasm")]
+[metadata("id=isolation.runtime-wasm-web-build", "timeout=600", "host=web", "resource=runtime-wasm", "packages=acacia-rendering2d,acacia-window")]
 isolation-runtime-wasm-web-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
     cargo build --profile web-release -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window --locked
@@ -243,7 +243,7 @@ isolation-runtime-wasm-scaffold-reset:
 
 # runtime wasm32 scaffold web build
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600", "host=web", "resource=runtime-wasm")]
+[metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600", "host=web", "resource=runtime-wasm", "packages=acacia-rendering3d,acacia-window")]
 isolation-runtime-wasm-scaffold-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
     cargo build --profile web-release -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window --locked
@@ -295,13 +295,13 @@ isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
 
 # runtime render3d-without-animation link
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host")]
+[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host", "packages=acacia-rendering3d")]
 isolation-runtime-render3d-build:
     cargo build -p acacia-runtime --no-default-features --features acacia-rendering3d --locked
 
 # runtime dedicated-server product feature check
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=per-host")]
+[metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=per-host", "packages=every")]
 isolation-runtime-server-product-check:
     cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server --locked
 
@@ -379,15 +379,15 @@ isolation-loader-no-default-lint:
 
 # runtime Android target lint
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=android-ndk")]
+[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=android-ndk", "packages=acacia-window")]
 isolation-runtime-android-lint:
-    .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window --locked -- -D warnings -A clippy::missing_const_for_thread_local
+    .config/just/android-ndk cargo clippy -p acacia-runtime --no-default-features --features internal-window --target aarch64-linux-android --locked -- -D warnings -A clippy::missing_const_for_thread_local
 
 # runtime lint with the Rust-script and UI features
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host")]
+[metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host", "packages=acacia-ui")]
 isolation-runtime-script-ui-lint:
-    cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui,test-support --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-runtime --no-default-features --features scripting-rs,acacia-ui,test-support --all-targets --locked -- -D warnings
 
 # runtime lint with the project-tests feature
 [private, group("feature-isolation")]

@@ -20,9 +20,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         root.join("vendor/rtm").display()
     );
     println!("cargo:rerun-if-changed=native");
+    println!("cargo:rerun-if-env-changed=CMAKE");
 
     // Checking never downloads or changes native sources, including offline builds.
-    let status = Command::new("cmake")
+    // `CMAKE` names the program, as it does for the `cmake` crate, for builds
+    // whose PATH does not hold the host's CMake.
+    let cmake = env::var_os("CMAKE").unwrap_or_else(|| "cmake".into());
+    let status = Command::new(cmake)
         .args(["-DACACIA_VENDOR_CHECK_ONLY=ON", "-P"])
         .arg(sources)
         .status()

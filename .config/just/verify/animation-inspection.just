@@ -6,67 +6,67 @@
 [private, group("animation")]
 [metadata("id=animation.layers.masked-blend.extremes", "timeout=1800", "host=any", "kind=libtest")]
 animation-layers-masked-blend-extremes:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib blend::tests::test_masked_blend_extremes -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib blend::tests::test_masked_blend_extremes -- --exact
 
 # Animation layers: a partial mask weight blends between them
 [private, group("animation")]
 [metadata("id=animation.layers.masked-blend.partial", "timeout=1800", "host=any", "kind=libtest")]
 animation-layers-masked-blend-partial:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib blend::tests::test_masked_blend_partial -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib blend::tests::test_masked_blend_partial -- --exact
 
 # Animation layers: an additive layer adds its difference from rest
 [private, group("animation")]
 [metadata("id=animation.layers.additive-blend", "timeout=1800", "host=any", "kind=libtest")]
 animation-layers-additive-blend:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib blend::tests::test_additive_blend_translation -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib blend::tests::test_additive_blend_translation -- --exact
 
 # Animation layers: an authored layer compiles and reads back
 [private, group("animation")]
-[metadata("id=animation.layers.round-trip.layer", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.layers.round-trip.layer", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-graph")]
 animation-layers-round-trip-layer:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::authoring::tests::nodes_basic::layer_blend_round_trips -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features graph-authoring --lib graph::authoring::tests::nodes_basic::layer_blend_round_trips -- --exact
 
 # Animation layers: an authored additive layer compiles and reads back
 [private, group("animation")]
-[metadata("id=animation.layers.round-trip.additive", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.layers.round-trip.additive", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-graph")]
 animation-layers-round-trip-additive:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::authoring::tests::nodes_basic::additive_blend_round_trips -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features graph-authoring --lib graph::authoring::tests::nodes_basic::additive_blend_round_trips -- --exact
 
 # Animation layers: a layer keeps its mask through its encoding
 [private, group("animation")]
 [metadata("id=animation.layers.round-trip.mask", "timeout=1800", "host=any", "kind=libtest")]
 animation-layers-round-trip-mask:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::descriptor::encode::tests::layer_blend_round_trips_with_and_without_bone_mask -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib graph::descriptor::encode::tests::layer_blend_round_trips_with_and_without_bone_mask -- --exact
 
 # Animation layers: a mask addresses bones, not the slots a level of detail compacts them to
 [private, group("animation")]
 [metadata("id=animation.layers.mask-survives-lod", "timeout=1800", "host=any", "kind=libtest")]
 animation-layers-mask-survives-lod:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::lod_tests::constraints::layer_masks_address_original_bones_not_compact_slots -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::lod_tests::constraints::layer_masks_address_original_bones_not_compact_slots -- --exact
 
 # Animation inspection: a row says who plays what and how far
 [private, group("animation")]
 [metadata("id=animation.inspection.playback.row", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-playback-row:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_row_says_who_plays_what_and_how_far -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_row_says_who_plays_what_and_how_far -- --exact
 
 # Animation inspection: a looping row counts each pass from zero
 [private, group("animation")]
 [metadata("id=animation.inspection.playback.looping", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-playback-looping:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_looping_playback_counts_each_pass_from_zero -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_looping_playback_counts_each_pass_from_zero -- --exact
 
 # Animation inspection: a queued row names what it will play
 [private, group("animation")]
 [metadata("id=animation.inspection.playback.queued", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-playback-queued:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_queued_playback_names_what_it_will_play -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_queued_playback_names_what_it_will_play -- --exact
 
 # Animation inspection: a montage row shows its blend and section progress
 [private, group("animation")]
 [metadata("id=animation.inspection.playback.montage", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-playback-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::montages::a_montage_row_shows_its_blend_and_its_section_progress -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::montages::a_montage_row_shows_its_blend_and_its_section_progress -- --exact
 
 # Animation inspection: a sprite row reads its owner, clip, time and result
 [private, group("animation")]
@@ -108,73 +108,73 @@ animation-inspection-playback-table-released:
 [private, group("animation")]
 [metadata("id=animation.inspection.blending.fade", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-blending-fade:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_fade_shows_who_contributes_and_how_far_along -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_fade_shows_who_contributes_and_how_far_along -- --exact
 
 # Animation inspection: a play during a fade reads as interrupted
 [private, group("animation")]
 [metadata("id=animation.inspection.blending.interruption", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-blending-interruption:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_play_during_a_fade_reads_as_interrupted -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_play_during_a_fade_reads_as_interrupted -- --exact
 
 # Animation inspection: a state restarting itself from rest is no interruption
 [private, group("animation")]
 [metadata("id=animation.inspection.blending.no-false-interruption", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-blending-no-false-interruption:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_state_restarting_itself_from_rest_is_no_interruption -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_state_restarting_itself_from_rest_is_no_interruption -- --exact
 
 # Animation inspection: a replaced montage reads as outgoing with its weight
 [private, group("animation")]
 [metadata("id=animation.inspection.blending.outgoing-montage", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-blending-outgoing-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::montages::a_replaced_montage_reads_as_outgoing_with_its_weight -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::montages::a_replaced_montage_reads_as_outgoing_with_its_weight -- --exact
 
 # Animation inspection: active nodes are those of the states that ran
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.active-nodes", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-active-nodes:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::active_nodes_are_those_of_the_states_that_ran -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::active_nodes_are_those_of_the_states_that_ran -- --exact
 
 # Animation inspection: a reading carries parameter values by name
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.parameters", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-parameters:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_reading_carries_parameter_values_by_name -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_reading_carries_parameter_values_by_name -- --exact
 
 # Animation inspection: a reading names the graph and the revision it ran
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.revision", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-revision:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_reading_names_the_graph_and_the_revision_it_ran -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_reading_names_the_graph_and_the_revision_it_ran -- --exact
 
 # Animation inspection: a graph revision follows what evaluation reads
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.revision-follows-evaluation", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-revision-follows-evaluation:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::a_graph_revision_follows_what_evaluation_reads -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::a_graph_revision_follows_what_evaluation_reads -- --exact
 
 # Animation inspection: an animator running before the install is read
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.late-install", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-late-install:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::an_animator_already_running_at_the_install_is_read -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::an_animator_already_running_at_the_install_is_read -- --exact
 
 # Animation inspection: reading an animator does not change it
 [private, group("animation")]
 [metadata("id=animation.inspection.pose-graph.read-only", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-pose-graph-read-only:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::reading_an_animator_does_not_change_it -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::reading_an_animator_does_not_change_it -- --exact
 
 # Animation inspection: a document has the revision of its loaded output
 [private, group("animation")]
-[metadata("id=animation.inspection.pose-graph.document-revision", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.inspection.pose-graph.document-revision", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-graph")]
 animation-inspection-pose-graph-document-revision:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::authoring::tests::revision::a_document_has_the_revision_of_its_loaded_output -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features graph-authoring --lib graph::authoring::tests::revision::a_document_has_the_revision_of_its_loaded_output -- --exact
 
 # Animation inspection: another clip is another revision
 [private, group("animation")]
-[metadata("id=animation.inspection.pose-graph.revision-by-content", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.inspection.pose-graph.revision-by-content", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-graph")]
 animation-inspection-pose-graph-revision-by-content:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::authoring::tests::revision::another_clip_is_another_revision -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features graph-authoring --lib graph::authoring::tests::revision::another_clip_is_another_revision -- --exact
 
 # Animation inspection: a history records a start and one end
 [private, group("animation")]
@@ -210,13 +210,13 @@ animation-inspection-history-bounded:
 [private, group("animation")]
 [metadata("id=animation.inspection.history.graph", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-history-graph:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::history::history_tells_how_each_playback_went -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::history::history_tells_how_each_playback_went -- --exact
 
 # Animation inspection: an animator leaving the world tears its reading down
 [private, group("animation")]
 [metadata("id=animation.inspection.history.graph-teardown", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-history-graph-teardown:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::history::an_animator_leaving_the_world_tears_its_reading_down -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::history::an_animator_leaving_the_world_tears_its_reading_down -- --exact
 
 # Animation inspection: history tells how each sprite play went
 [private, group("animation")]
@@ -232,51 +232,51 @@ animation-inspection-history-sprite-teardown:
 
 # Animation inspection: a running node id resolves to its authored node
 [private, group("animation")]
-[metadata("id=animation.inspection.navigation.node-id", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.inspection.navigation.node-id", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-graph")]
 animation-inspection-navigation-node-id:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::authoring::tests::revision::a_running_node_id_resolves_to_its_authored_node -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features graph-authoring --lib graph::authoring::tests::revision::a_running_node_id_resolves_to_its_authored_node -- --exact
 
 # Animation inspection: a preview says which revision of which graph it runs
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.runtime-reading", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-runtime-reading:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::a_preview_says_which_revision_of_which_graph_it_runs -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::a_preview_says_which_revision_of_which_graph_it_runs -- --exact
 
 # Animation inspection: a previewed graph moves only when stepped
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.explicit-clock", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-explicit-clock:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::a_previewed_graph_moves_only_when_stepped -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::a_previewed_graph_moves_only_when_stepped -- --exact
 
 # Animation inspection: a preview runs what it is told to play through to its end
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.plays-through", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-plays-through:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::a_preview_runs_what_it_is_told_to_play_through_to_its_end -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::a_preview_runs_what_it_is_told_to_play_through_to_its_end -- --exact
 
 # Animation inspection: a graph never imported has no preview
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.never-imported", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-never-imported:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::a_graph_that_was_never_imported_has_no_preview -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::a_graph_that_was_never_imported_has_no_preview -- --exact
 
 # Animation inspection: assets that cannot be mounted are reported
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.unmountable-assets", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-unmountable-assets:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::assets_that_cannot_be_mounted_are_reported -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::assets_that_cannot_be_mounted_are_reported -- --exact
 
 # Animation inspection: a graph without its skeleton says which asset is missing
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.missing-skeleton", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-missing-skeleton:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::a_graph_without_its_skeleton_says_which_asset_is_missing -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::a_graph_without_its_skeleton_says_which_asset_is_missing -- --exact
 
 # Animation inspection: an editor can hold a preview
 [private, group("animation")]
 [metadata("id=animation.inspection.preview.held-by-editor", "timeout=1800", "host=any", "kind=libtest")]
 animation-inspection-preview-held-by-editor:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib inspection::tests::preview::an_editor_can_hold_a_preview -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib inspection::tests::preview::an_editor_can_hold_a_preview -- --exact
 
 # Animation inspection: what an earlier source showed goes with it
 [private, group("animation")]

@@ -37,7 +37,12 @@ use retained_pkg_config::RetainedPkgConfig;
 pub(super) use retained_toolchain::RetainedRustToolchain;
 
 const RESOURCE_NAME: &str = "cargo-process";
-const NASM: &str = "nasm";
+/// Host build tools that dependency build scripts run by name, each with the
+/// variable that names it to them: rav1d's x86 assembly runs `nasm` and
+/// acacia-acl's native source check runs `cmake`. They may live outside the
+/// controlled PATH, so the first of each on the host PATH is retained and named
+/// to the child by its variable. A host whose builds need none goes without.
+const HOST_BUILD_TOOLS: [(&str, &str); 2] = [("nasm", "NASM"), ("cmake", "CMAKE")];
 const SCENARIO_TARGET_DIRECTORY_NAME: &str = ".acacia-acceptance-cargo-target";
 const RETAINED_CARGO_BYTE_LENGTH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_BYTE_LENGTH");
 const RETAINED_CARGO_HOME: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_HOME");
@@ -55,7 +60,7 @@ struct CargoProcessState {
     cargo_inputs: RetainedCargoInputs,
     outer_owner: RetainedOuterProcessOwner,
     pkg_config: RetainedPkgConfig,
-    nasm: Option<RetainedHostCommand>,
+    host_tools: Vec<(&'static str, RetainedHostCommand)>,
     toolchain: RetainedRustToolchain,
     closed: bool,
 }
@@ -65,8 +70,8 @@ impl CargoProcessState {
         self.cargo_inputs.validate_unchanged()?;
         self.outer_owner.validate_unchanged()?;
         self.pkg_config.validate_unchanged()?;
-        if let Some(nasm) = &self.nasm {
-            nasm.validate_unchanged()?;
+        for (_, tool) in &self.host_tools {
+            tool.validate_unchanged()?;
         }
         self.toolchain.validate_unchanged()
     }
@@ -89,24 +94,26 @@ pub struct CargoProcessAdapter {
 
 impl fmt::Debug for CargoProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, cargo_home, cargo_target, cargo_profile, cargo, rustc, pkg_config, nasm) = self
-            .state
-            .try_borrow()
-            .map_or((false, None, None, None, None, None, None, None), |state| {
-                (
-                    !state.closed,
-                    Some(state.cargo_inputs.home().to_path_buf()),
-                    state.cargo_inputs.target_directory().map(Path::to_path_buf),
-                    state.cargo_inputs.profile_dev_debug().map(str::to_owned),
-                    Some(state.toolchain.cargo_path().to_path_buf()),
-                    Some(state.toolchain.rustc_path().to_path_buf()),
-                    Some(state.pkg_config.command_path().to_path_buf()),
-                    state
-                        .nasm
-                        .as_ref()
-                        .map(|nasm| nasm.command_path().to_path_buf()),
-                )
-            });
+        let (open, cargo_home, cargo_target, cargo_profile, cargo, rustc, pkg_config, host_tools) =
+            self.state.try_borrow().map_or(
+                (false, None, None, None, None, None, None, Vec::new()),
+                |state| {
+                    (
+                        !state.closed,
+                        Some(state.cargo_inputs.home().to_path_buf()),
+                        state.cargo_inputs.target_directory().map(Path::to_path_buf),
+                        state.cargo_inputs.profile_dev_debug().map(str::to_owned),
+                        Some(state.toolchain.cargo_path().to_path_buf()),
+                        Some(state.toolchain.rustc_path().to_path_buf()),
+                        Some(state.pkg_config.command_path().to_path_buf()),
+                        state
+                            .host_tools
+                            .iter()
+                            .map(|(variable, tool)| (*variable, tool.command_path().to_path_buf()))
+                            .collect(),
+                    )
+                },
+            );
         formatter
             .debug_struct("CargoProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -118,7 +125,7 @@ impl fmt::Debug for CargoProcessAdapter {
             .field("cargo", &cargo)
             .field("rustc", &rustc)
             .field("pkg_config", &pkg_config)
-            .field("nasm", &nasm)
+            .field("host_tools", &host_tools)
             .finish()
     }
 }
@@ -134,7 +141,7 @@ impl CargoProcessAdapter {
     ) -> Result<Self, String> {
         let outer_owner = RetainedOuterProcessOwner::capture(RESOURCE_NAME)?;
         let pkg_config = RetainedPkgConfig::capture()?;
-        let nasm = capture_host_nasm()?;
+        let host_tools = capture_host_build_tools(std::env::var_os("PATH").as_deref())?;
         let toolchain = RetainedRustToolchain::capture_expected(
             PathBuf::from(RETAINED_CARGO_PATH),
             PathBuf::from(RETAINED_RUSTC_PATH),
@@ -154,7 +161,7 @@ impl CargoProcessAdapter {
             RETAINED_CARGO_TARGET_ROOT.map(PathBuf::from),
             RETAINED_CARGO_PROFILE_DEV_DEBUG.map(str::to_owned),
             pkg_config,
-            nasm,
+            host_tools,
             toolchain,
             outer_owner,
         )
@@ -175,12 +182,10 @@ impl CargoProcessAdapter {
         cargo_path: PathBuf,
         rustc_path: PathBuf,
         pkg_config_path: PathBuf,
-        nasm_path: Option<PathBuf>,
+        host_path: Option<&OsStr>,
     ) -> Result<Self, String> {
         let pkg_config = RetainedPkgConfig::capture_for_test(pkg_config_path)?;
-        let nasm = nasm_path
-            .map(|path| RetainedHostCommand::capture(NASM, path))
-            .transpose()?;
+        let host_tools = capture_host_build_tools(host_path)?;
         let toolchain = RetainedRustToolchain::capture(cargo_path, rustc_path)?;
         Self::install_with_outer_owner(
             clock,
@@ -193,7 +198,7 @@ impl CargoProcessAdapter {
             cargo_target_root,
             cargo_profile_dev_debug,
             pkg_config,
-            nasm,
+            host_tools,
             toolchain,
             RetainedOuterProcessOwner::for_test(RESOURCE_NAME),
         )
@@ -211,7 +216,7 @@ impl CargoProcessAdapter {
         cargo_target_root: Option<PathBuf>,
         cargo_profile_dev_debug: Option<String>,
         pkg_config: RetainedPkgConfig,
-        nasm: Option<RetainedHostCommand>,
+        host_tools: Vec<(&'static str, RetainedHostCommand)>,
         toolchain: RetainedRustToolchain,
         outer_owner: RetainedOuterProcessOwner,
     ) -> Result<Self, String> {
@@ -230,15 +235,15 @@ impl CargoProcessAdapter {
         )?;
         outer_owner.validate_unchanged()?;
         pkg_config.validate_unchanged()?;
-        if let Some(nasm) = &nasm {
-            nasm.validate_unchanged()?;
+        for (_, tool) in &host_tools {
+            tool.validate_unchanged()?;
         }
         toolchain.validate_unchanged()?;
         let state = Rc::new(RefCell::new(CargoProcessState {
             cargo_inputs,
             outer_owner,
             pkg_config,
-            nasm,
+            host_tools,
             toolchain,
             closed: false,
         }));
@@ -279,7 +284,7 @@ impl CargoProcessAdapter {
             rustc,
             mut command_directories,
             pkg_config,
-            nasm,
+            host_tools,
             outer_process_token,
         ) = {
             let state = self
@@ -298,7 +303,7 @@ impl CargoProcessAdapter {
                 state.toolchain.rustc_path().to_path_buf(),
                 state.toolchain.command_directories()?,
                 state.pkg_config.clone(),
-                state.nasm.clone(),
+                state.host_tools.clone(),
                 state.outer_owner.token().map(OsStr::to_os_string),
             )
         };
@@ -319,8 +324,8 @@ impl CargoProcessAdapter {
         )?;
         set_controlled_command_path(&mut command, &command_directories)?;
         pkg_config.configure(&mut command);
-        if let Some(nasm) = &nasm {
-            command.env("NASM", nasm.command_path());
+        for (variable, tool) in &host_tools {
+            command.env(variable, tool.command_path());
         }
         command
             .env("CARGO", cargo)
@@ -345,16 +350,21 @@ impl CargoProcessAdapter {
     }
 }
 
-/// rav1d's x86 assembly runs `nasm`, which may live outside the controlled
-/// PATH, so a host `nasm` is retained when there is one and named by `NASM`.
-/// Hosts that build no x86 assembly need none.
-fn capture_host_nasm() -> Result<Option<RetainedHostCommand>, String> {
-    let Some(path) = std::env::var_os("PATH") else {
-        return Ok(None);
+/// Retains the first of each [`HOST_BUILD_TOOLS`] command on `path`, paired
+/// with the variable that names it to the child.
+fn capture_host_build_tools(
+    path: Option<&OsStr>,
+) -> Result<Vec<(&'static str, RetainedHostCommand)>, String> {
+    let Some(path) = path else {
+        return Ok(Vec::new());
     };
-    RetainedHostCommand::find(NASM, &path)?
-        .map(|command| RetainedHostCommand::capture(NASM, command))
-        .transpose()
+    let mut tools = Vec::new();
+    for (name, variable) in HOST_BUILD_TOOLS {
+        if let Some(command) = RetainedHostCommand::find(name, path)? {
+            tools.push((variable, RetainedHostCommand::capture(name, command)?));
+        }
+    }
+    Ok(tools)
 }
 
 #[cfg(test)]

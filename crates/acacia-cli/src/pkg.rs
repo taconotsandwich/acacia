@@ -362,10 +362,14 @@ scripts = ["dotnet/{pascal_name}/**/*.cs"]
 
     std::fs::write(dir.join(".gitignore"), "bin/\nobj/\n")?;
 
-    // Initialize git repo
+    // Initialize the package's own repository: an inherited `GIT_DIR`,
+    // `GIT_WORK_TREE` or `GIT_INDEX_FILE` would reinitialize another one instead.
     let _ = std::process::Command::new("git")
         .arg("init")
         .arg(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status();

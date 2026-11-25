@@ -16,3 +16,6 @@ mod audio_geometry;
     feature = "acacia-physics3d"
 ))]
 mod audio_surfaces;
+
+#[cfg(feature = "acacia-tweening")]
+mod tween_targets;

@@ -70,6 +70,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs",
     "crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs",
     "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
+    "crates/acacia-editor-host/tests/tween_viewport.rs",
     "crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs",
     "crates/acacia-editor-app/src/tests/surfaces/texture_publication.rs",
     "crates/acacia-editor-app/tests/integration/main.rs",

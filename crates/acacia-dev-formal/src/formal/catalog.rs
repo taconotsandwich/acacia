@@ -94,6 +94,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "tilemap behavior contracts",
     },
     DomainDefinition {
+        id: "tween",
+        subject: "tween lifecycle, allocation and managed bridge contracts",
+    },
+    DomainDefinition {
         id: "ui-doc",
         subject: "UI document contracts",
     },

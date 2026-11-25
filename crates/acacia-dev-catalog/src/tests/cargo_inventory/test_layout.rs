@@ -4,6 +4,8 @@ use source_modules::TestKind;
 // Integration test targets that keep their own binary. Every other libtest
 // integration target of a package is a module of its one `integration` binary.
 const SEPARATE_BINARIES: &[(&str, &str)] = &[
+    // counting global allocator
+    ("acacia-acceptance", "tween_camera_allocations"),
     // Device fixtures mutate process-wide driver and server state.
     ("acacia-audio", "asio_driver"),
     ("acacia-audio", "asio_runtime"),
@@ -40,6 +42,16 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-script-rs", "behavior_plugin"),
     ("acacia-script-rs", "data_only"),
     ("acacia-script-rs", "plugin"),
+    // Each counting global allocator must observe only its own test binary.
+    ("acacia-tween", "admission_storage"),
+    ("acacia-tween", "allocations"),
+    ("acacia-tween", "hierarchy_reprovisioning"),
+    ("acacia-tween", "material_targets"),
+    ("acacia-tween", "outputs"),
+    ("acacia-tween", "performance"),
+    ("acacia-tween", "scale"),
+    ("acacia-tween", "ui_image_targets"),
+    ("acacia-tween", "ui_targets"),
     // The backend registry is built once per process, and the two need
     // opposite install orders.
     ("acacia-video", "installed_backends"),

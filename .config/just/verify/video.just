@@ -42,9 +42,9 @@ video-packed-lifecycle:
     cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --nocapture
 
 # Packaged fixture identity and captured-frame correctness.
-[private, metadata("id=video.packaged-contract", "timeout=3600", "host=per-host", "probe=packed-player-host,gpu-adapter-any,audio-output-device", "resource=gpu,audio-device", "kind=libtest")]
+[private, metadata("id=video.packaged-contract", "timeout=3600", "host=per-host", "probe=packed-player-host,gpu-adapter-any,audio-output-device", "resource=gpu,audio-device", "kind=libtest", "packages=acacia-video")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 video-packaged-contract:
-    cargo test --locked -p acacia-test-runner --features build --test integration video_project:: -- --include-ignored --nocapture
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-video --test integration video_project:: -- --include-ignored --nocapture

@@ -11,13 +11,13 @@ animation-playback-finite-completion-sprite:
 [private, group("animation")]
 [metadata("id=animation.playback.finite-completion.montage", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-finite-completion-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::playback::tests::normal_completion_ends_the_result_before_the_fade_ends_the_contribution -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::playback::tests::normal_completion_ends_the_result_before_the_fade_ends_the_contribution -- --exact
 
 # Animation playback: a finite state completes and stays shown
 [private, group("animation")]
-[metadata("id=animation.playback.finite-completion.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.finite-completion.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-finite-completion-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::follow_ons::a_clip_with_nothing_to_follow_completes_and_stays_shown -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::follow_ons::a_clip_with_nothing_to_follow_completes_and_stays_shown -- --exact
 
 # Animation playback: a looping sprite clip runs until stopped
 [private, group("animation")]
@@ -29,13 +29,13 @@ animation-playback-looping-sprite:
 [private, group("animation")]
 [metadata("id=animation.playback.looping.montage", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-looping-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::montage_events::a_section_linked_to_itself_fires_its_marker_every_loop -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::montage_events::a_section_linked_to_itself_fires_its_marker_every_loop -- --exact
 
 # Animation playback: a looping state keeps its follow-on waiting
 [private, group("animation")]
-[metadata("id=animation.playback.looping.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.looping.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-looping-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::follow_ons::a_looping_state_keeps_its_follow_on_waiting -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::follow_ons::a_looping_state_keeps_its_follow_on_waiting -- --exact
 
 # Animation playback: a new sprite request interrupts the old one
 [private, group("animation")]
@@ -45,45 +45,45 @@ animation-playback-interruption-sprite:
 
 # Animation playback: an interrupted montage stays under its replacement
 [private, group("animation")]
-[metadata("id=animation.playback.interruption.montage", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.interruption.montage", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-interruption-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::an_outgoing_montage_stays_in_the_pose_under_its_replacement -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::an_outgoing_montage_stays_in_the_pose_under_its_replacement -- --exact
 
 # Animation playback: a play during a fade leaves the old playback outgoing
 [private, group("animation")]
-[metadata("id=animation.playback.interruption.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.interruption.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-interruption-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::a_play_during_a_played_fade_leaves_the_old_playback_outgoing -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::a_play_during_a_played_fade_leaves_the_old_playback_outgoing -- --exact
 
 # Animation playback: a blended replacement keeps the old pose under the new one
 [private, group("animation")]
 [metadata("id=animation.playback.slot-replacement.blend-out", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-slot-replacement-blend-out:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::playback::tests::blend_out_replacement_keeps_the_old_pose_under_the_new_one_without_authority -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::playback::tests::blend_out_replacement_keeps_the_old_pose_under_the_new_one_without_authority -- --exact
 
 # Animation playback: a cut replacement drops the old pose at once
 [private, group("animation")]
 [metadata("id=animation.playback.slot-replacement.cut", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-slot-replacement-cut:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::playback::tests::cut_replacement_drops_the_old_pose_at_once -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::playback::tests::cut_replacement_drops_the_old_pose_at_once -- --exact
 
 # Animation playback: a rejecting slot keeps what holds it
 [private, group("animation")]
 [metadata("id=animation.playback.slot-replacement.reject", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-slot-replacement-reject:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::playback::tests::reject_keeps_the_playback_holding_the_slot -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::playback::tests::reject_keeps_the_playback_holding_the_slot -- --exact
 
 # Animation playback: a cancelled montage contributes until its fade ends
 [private, group("animation")]
-[metadata("id=animation.playback.cancel-during-blend.montage", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.cancel-during-blend.montage", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-cancel-during-blend-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::a_cancelled_montage_keeps_contributing_until_its_fade_ends -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::a_cancelled_montage_keeps_contributing_until_its_fade_ends -- --exact
 
 # Animation playback: a stopped state lets its running fade finish
 [private, group("animation")]
-[metadata("id=animation.playback.cancel-during-blend.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.cancel-during-blend.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-cancel-during-blend-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::stop_lets_a_running_fade_finish -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::stop_lets_a_running_fade_finish -- --exact
 
 # Animation playback: a missing clip loses its sprite playback
 [private, group("animation")]
@@ -93,15 +93,15 @@ animation-playback-target-loss-sprite:
 
 # Animation playback: a failed montage asset reads target lost
 [private, group("animation")]
-[metadata("id=animation.playback.target-loss.montage", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.target-loss.montage", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-target-loss-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::a_failed_montage_asset_ends_its_playback_as_target_lost -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::a_failed_montage_asset_ends_its_playback_as_target_lost -- --exact
 
 # Animation playback: a reload without the state loses its playback
 [private, group("animation")]
-[metadata("id=animation.playback.target-loss.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.target-loss.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-target-loss-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::a_reload_without_the_state_loses_its_playback_on_the_next_evaluation -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::a_reload_without_the_state_loses_its_playback_on_the_next_evaluation -- --exact
 
 # Animation playback: results stay until retention is exceeded
 [private, group("animation")]
@@ -119,37 +119,37 @@ animation-playback-retained-results-sprite:
 [private, group("animation")]
 [metadata("id=animation.playback.retained-results.montage", "timeout=1800", "host=any", "kind=libtest")]
 animation-playback-retained-results-montage:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::playback::tests::results_outlive_many_updates_and_release_reclaims_them -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::playback::tests::results_outlive_many_updates_and_release_reclaims_them -- --exact
 
 # Animation playback: a stop after the end keeps the state's result
 [private, group("animation")]
-[metadata("id=animation.playback.retained-results.state", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.playback.retained-results.state", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-playback-retained-results-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::stop_after_a_playback_ended_keeps_its_result -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::stop_after_a_playback_ended_keeps_its_result -- --exact
 
 # Animation scheduling: the fixed clock owns its ticks and a frame only interpolates
 [private, group("animation")]
 [metadata("id=animation.scheduling.frame-fixed.fixed-clock", "timeout=1800", "host=any", "kind=libtest")]
 animation-scheduling-frame-fixed-fixed-clock:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose -- --exact
 
 # Animation scheduling: a render frame advances nothing
 [private, group("animation")]
 [metadata("id=animation.scheduling.frame-fixed.render-frame", "timeout=1800", "host=any", "kind=libtest")]
 animation-scheduling-frame-fixed-render-frame:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::state_playback::a_render_frame_applies_no_request_and_advances_nothing -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::state_playback::a_render_frame_applies_no_request_and_advances_nothing -- --exact
 
 # Animation scheduling: a play waits for the next evaluation
 [private, group("animation")]
-[metadata("id=animation.scheduling.feedback.play-waits", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.scheduling.feedback.play-waits", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-scheduling-feedback-play-waits:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::a_play_waits_for_the_next_evaluation -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::a_play_waits_for_the_next_evaluation -- --exact
 
 # Animation scheduling: a follow-on starts on the update its clip ends
 [private, group("animation")]
-[metadata("id=animation.scheduling.feedback.follow-on", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.scheduling.feedback.follow-on", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-scheduling-feedback-follow-on:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::follow_ons::a_follow_on_starts_on_the_update_the_clip_ends -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::follow_ons::a_follow_on_starts_on_the_update_the_clip_ends -- --exact
 
 # Animation scheduling: deferred plays keep their handles in call order
 [private, group("animation")]
@@ -179,31 +179,31 @@ animation-scheduling-feedback-managed-observes: fast-managed-native-ffi
 [private, group("animation")]
 [metadata("id=animation.scheduling.no-duplicate-advance.redraw", "timeout=1800", "host=any", "kind=libtest")]
 animation-scheduling-no-duplicate-advance-redraw:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::repeated_redraws_do_not_advance_or_reapply_simulation -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::repeated_redraws_do_not_advance_or_reapply_simulation -- --exact
 
 # Animation scheduling: registering twice does not double the ticks
 [private, group("animation")]
 [metadata("id=animation.scheduling.no-duplicate-advance.registration", "timeout=1800", "host=any", "kind=libtest")]
 animation-scheduling-no-duplicate-advance-registration:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::repeated_runtime_plugin_registration_does_not_duplicate_ticks -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::repeated_runtime_plugin_registration_does_not_duplicate_ticks -- --exact
 
 # Animation identity: restart enters a state again and continue keeps its clock
 [private, group("animation")]
-[metadata("id=animation.identity.re-entered.restart", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.identity.re-entered.restart", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-identity-re-entered-restart:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::restart_enters_the_state_again_and_continue_keeps_its_clock -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::restart_enters_the_state_again_and_continue_keeps_its_clock -- --exact
 
 # Animation identity: a looping state restarts on each entry
 [private, group("animation")]
 [metadata("id=animation.identity.re-entered.entry", "timeout=1800", "host=any", "kind=libtest")]
 animation-identity-re-entered-entry:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::eval::tests::playback_channel::entry::a_looping_state_restarts_on_each_entry -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib graph::eval::tests::playback_channel::entry::a_looping_state_restarts_on_each_entry -- --exact
 
 # Animation identity: entering a state restarts its nested channel
 [private, group("animation")]
 [metadata("id=animation.identity.re-entered.nested", "timeout=1800", "host=any", "kind=libtest")]
 animation-identity-re-entered-nested:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::eval::tests::playback_channel::nested::entering_a_state_restarts_its_nested_channel -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib graph::eval::tests::playback_channel::nested::entering_a_state_restarts_its_nested_channel -- --exact
 
 # Animation identity: a handle passed over reads unknown
 [private, group("animation")]
@@ -213,9 +213,9 @@ animation-identity-stale-completion-passed-over:
 
 # Animation identity: resetting the graph state loses what played on it
 [private, group("animation")]
-[metadata("id=animation.identity.stale-completion.reset", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.identity.stale-completion.reset", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-identity-stale-completion-reset:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::resetting_the_graph_state_loses_what_played_on_it -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::resetting_the_graph_state_loses_what_played_on_it -- --exact
 
 # Animation identity: a new play on a key releases what it held
 [private, group("animation")]
@@ -231,21 +231,21 @@ animation-identity-stale-completion-managed-key: fast-managed-native-ffi
 
 # Animation identity: changing the graph loses what played on it
 [private, group("animation")]
-[metadata("id=animation.identity.graph-revision.changed", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.identity.graph-revision.changed", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-identity-graph-revision-changed:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::changing_the_graph_loses_what_played_on_it -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::changing_the_graph_loses_what_played_on_it -- --exact
 
 # Animation identity: a reload of the same channel keeps what plays
 [private, group("animation")]
-[metadata("id=animation.identity.graph-revision.same-channel", "timeout=1800", "host=any", "kind=libtest")]
+[metadata("id=animation.identity.graph-revision.same-channel", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 animation-identity-graph-revision-same-channel:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::tests::state_playback::endings::a_reload_of_the_same_channel_keeps_what_plays -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime-render --lib systems::tests::state_playback::endings::a_reload_of_the_same_channel_keeps_what_plays -- --exact
 
 # Animation identity: hot reload matches nodes by identity
 [private, group("animation")]
 [metadata("id=animation.identity.graph-revision.node-identity", "timeout=1800", "host=any", "kind=libtest")]
 animation-identity-graph-revision-node-identity:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib graph::hot_reload::tests::test_transfer_state_matches_node_identity_not_offsets -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib graph::hot_reload::tests::test_transfer_state_matches_node_identity_not_offsets -- --exact
 
 # Animation identity: an invalid sprite handle reads unknown
 [private, group("animation")]
@@ -269,7 +269,7 @@ animation-identity-invalidated-handle-foreign:
 [private, group("animation")]
 [metadata("id=animation.identity.invalidated-handle.checkpoint", "timeout=1800", "host=any", "kind=libtest")]
 animation-identity-invalidated-handle-checkpoint:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib components::state::tests::a_handle_issued_after_a_checkpoint_is_issued_again_after_restore -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib components::state::tests::a_handle_issued_after_a_checkpoint_is_issued_again_after_restore -- --exact
 
 # Animation identity: an invalid managed sprite handle reads unknown
 [private, group("animation")]
@@ -473,10 +473,10 @@ animation-assets-invalid-clip-loader:
 [private, group("animation")]
 [metadata("id=animation.preview.scrub.state", "timeout=1800", "host=any", "kind=libtest")]
 animation-preview-scrub-state:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::state_playback::scrubbing_fires_nothing_and_playback_after_it_does -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::state_playback::scrubbing_fires_nothing_and_playback_after_it_does -- --exact
 
 # Animation preview: a silent seek fires nothing
 [private, group("animation")]
 [metadata("id=animation.preview.scrub.silent-seek", "timeout=1800", "host=any", "kind=libtest")]
 animation-preview-scrub-silent-seek:
-    cargo test --locked -p acacia-animation3d --features runtime-render,graph-authoring,physics --lib systems::timing_tests::state_playback::a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends -- --exact
+    cargo test --locked -p acacia-animation3d --no-default-features --features runtime --lib systems::timing_tests::state_playback::a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends -- --exact

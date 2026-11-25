@@ -164,6 +164,36 @@ impl LightmapAtlasLayout {
                 | api::TextureUsages::COPY_SRC,
             view_formats: &[],
         })?;
+        // Define every texel as zero first, like the canonical lookup's
+        // padding. Bilinear taps at a lightmap's or lookup block's edge read
+        // the next texel with zero weight, and a native backend leaves new
+        // texture memory undefined: a NaN there survives the zero weight.
+        let zeros = vec![0u8; self.extent.width as usize * self.extent.height as usize * 8];
+        for layer in 0..self.extent.depth_or_array_layers {
+            gpu.write_texture(
+                api::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: 0,
+                    origin: api::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: layer,
+                    },
+                    aspect: api::TextureAspect::All,
+                },
+                &zeros,
+                api::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(self.extent.width * 8),
+                    rows_per_image: Some(self.extent.height),
+                },
+                api::Extent3d {
+                    width: self.extent.width,
+                    height: self.extent.height,
+                    depth_or_array_layers: 1,
+                },
+            )?;
+        }
         for (map, placement) in data.iter().zip(&self.rows) {
             let [x, y, width, height] = placement.rect;
             if map.size() != [width, height] {

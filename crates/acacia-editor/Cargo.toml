@@ -249,7 +249,7 @@ editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-import/acacia-tilemap3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d",
+    "acacia-tilemap?/tilemap3d",
     "dep:acacia-loader",
     "acacia-editor-manifest?/editor-package-acacia-tilemap3d",
 ]

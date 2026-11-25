@@ -132,6 +132,58 @@ fn every_action_has_non_happy_path_coverage() {
 }
 
 #[test]
+fn tween_actions_bind_every_live_tween_test_step() {
+    assert_binding(
+        "tween",
+        "compose and control native playback",
+        ActionDisposition::Covered,
+        &[
+            "formal.breadth.acacia-acceptance",
+            "formal.tween.allocations-audio",
+            "formal.tween.native",
+            "formal.tween.native-audio",
+            "formal.tween.native-material",
+            "formal.tween.native-material-color",
+            "formal.tween.native-ui",
+        ],
+    );
+    assert_binding(
+        "tween",
+        "keep prepared playback allocation free",
+        ActionDisposition::Covered,
+        &[
+            "formal.breadth.acacia-acceptance",
+            "formal.tween.allocations",
+            "formal.tween.allocations-audio",
+        ],
+    );
+    assert_binding(
+        "tween",
+        "execute the required native managed bridge",
+        ActionDisposition::Covered,
+        &["formal.tween.managed"],
+    );
+    let mut bound = std::collections::BTreeSet::new();
+    for spec in ACTIONS.iter().filter(|spec| spec.category == "tween") {
+        let coverage = action_coverage(spec).unwrap();
+        let expected = if spec.action == "execute the required native managed bridge" {
+            vec!["testing.verifier.tween"]
+        } else {
+            vec!["testing.verifier.breadth", "testing.verifier.tween"]
+        };
+        assert_eq!(coverage.requirement_ids, expected);
+        bound.extend(coverage.step_ids);
+    }
+    let mut registered = acacia_dev_catalog::step_catalog::live_catalog_steps()
+        .into_iter()
+        .filter(|step| step.id.starts_with("tween.") && step.is_test_bearing())
+        .map(|step| step.id)
+        .collect::<std::collections::BTreeSet<_>>();
+    registered.insert("breadth.acacia-acceptance".to_owned());
+    assert_eq!(bound, registered);
+}
+
+#[test]
 fn actions_json_includes_coverage_status_and_tiers() {
     let value = actions_json().unwrap();
     assert_eq!(

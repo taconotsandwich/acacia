@@ -6,15 +6,21 @@ use super::*;
 fn java_helpers_reject_missing_and_changed_source_bytes() {
     let root = tempfile::tempdir().unwrap();
     let mut files = Vec::new();
-    for (name, source) in SOURCES {
+    for (name, _) in REVIEWED_SOURCE_DIGESTS {
+        let source = std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../acacia-audio/platform/android/com/acacia/audio")
+                .join(name),
+        )
+        .unwrap();
         let path = bundled_path(name);
         let destination = root.path().join(&path);
         std::fs::create_dir_all(destination.parent().unwrap()).unwrap();
-        std::fs::write(destination, source).unwrap();
+        std::fs::write(destination, &source).unwrap();
         files.push(PlatformFileArtifact {
             path,
             byte_length: u64::try_from(source.len()).unwrap(),
-            digest: EvidenceDigest::from_bytes(source.as_bytes()),
+            digest: EvidenceDigest::from_bytes(&source),
         });
     }
     validate(root.path(), &files).unwrap();

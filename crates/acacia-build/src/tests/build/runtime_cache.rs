@@ -108,6 +108,7 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
     fs::write(
         host.join("build.rs"),
         r#"fn main() {
+    println!("cargo:rerun-if-env-changed=ACACIA_RUNTIME_BUILD_PATH_REPORT");
     std::fs::write(
         std::env::var_os("ACACIA_RUNTIME_BUILD_PATH_REPORT").unwrap(),
         std::env::var_os("OUT_DIR").unwrap().to_string_lossy().as_bytes(),

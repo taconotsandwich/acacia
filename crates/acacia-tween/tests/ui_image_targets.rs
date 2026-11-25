@@ -1,5 +1,5 @@
 #![cfg(all(feature = "ui", feature = "test-fixtures"))]
-#[path = "support/ui_scene.rs"]
+#[path = "../src/ffi/fixtures/ui_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;

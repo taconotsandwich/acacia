@@ -32,6 +32,13 @@ mod post_3d_chain;
 ))]
 mod core_vertical;
 
+#[cfg(all(
+    feature = "acacia-tweening",
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d"
+))]
+mod tween_camera_targets;
+
 // Each module below spans two packages.
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
