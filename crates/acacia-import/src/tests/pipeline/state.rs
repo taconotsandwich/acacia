@@ -6,7 +6,7 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
     let source_path = asset_dir.join("asset.TXT");
     fs::write(&source_path, b"some content").expect("write");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let imported = pipeline.import_all().expect("import all");
     assert_eq!(imported.len(), 1);
@@ -23,7 +23,7 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
 #[test]
 fn registry_construction_rejects_duplicate_extension_ownership() {
     let copy = acacia_asset::ImporterCatalogEntry::from_importer(
-        &crate::CopyImporter,
+        &CopyImporter::default(),
         acacia_asset::ImporterImplementation::BuiltIn,
         "acacia-test-engine",
     )
@@ -48,7 +48,7 @@ fn unsupported_extension_rejection_has_no_source_key() {
     let source_path = asset_dir.join("model.glb");
     fs::write(&source_path, b"glb data").expect("write");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let failure = pipeline
         .import_file(&source_path)
@@ -92,7 +92,7 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable").expect("write");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let first = pipeline
         .import_file_with_options(&source_path, ImportOptions { force: false })
@@ -203,7 +203,7 @@ fn load_save_state_round_trip() {
     let source_path = asset_dir.join("round_trip.txt");
     fs::write(&source_path, b"round trip data").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_dir, CopyImporter::default());
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);
@@ -211,7 +211,7 @@ fn load_save_state_round_trip() {
 
     pipeline.save_state().expect("save_state");
 
-    let mut pipeline2 = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
+    let mut pipeline2 = pipeline_with_importer(&asset_dir, &project_dir, CopyImporter::default());
     pipeline2.load_state().expect("load_state");
 
     let entry = pipeline2
@@ -242,7 +242,7 @@ fn load_save_state_round_trip() {
 fn malformed_current_manifest_is_rejected() {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().unwrap().to_path_buf();
-    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
     pipeline.load_state().expect("load fresh state");
     pipeline.save_state().expect("commit target manifest");
 
@@ -263,7 +263,7 @@ fn malformed_current_manifest_is_rejected() {
     )
     .expect("corrupt manifest");
 
-    let mut reloaded = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    let mut reloaded = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
     let failure = reloaded
         .load_state()
         .expect_err("malformed state must fail preparation");
@@ -290,7 +290,7 @@ fn malformed_current_manifest_is_rejected() {
 fn save_state_classifies_registry_rejection_as_project_publication_failure() {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().unwrap().to_path_buf();
-    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
     pipeline.load_state().expect("load fresh state");
 
     let source_id = AssetId::new();
@@ -342,7 +342,7 @@ fn stale_assets_returns_sources_with_changed_primary_inputs() {
     let source = asset_dir.join("item.txt");
     fs::write(&source, b"initial").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
     pipeline.import_all().expect("initial import");
     assert!(pipeline.stale_assets().expect("fresh actions").is_empty());
 

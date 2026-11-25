@@ -41,6 +41,8 @@ members = [
     "crates/acacia-process-supervisor",
     "crates/acacia-import",
     "crates/acacia-rendering-import",
+    "crates/acacia-terrain3d-import",
+    "crates/acacia-ui-import",
     "crates/acacia-animation2d-import",
     "crates/acacia-animation3d-import",
     "crates/acacia-rendering2d-import",

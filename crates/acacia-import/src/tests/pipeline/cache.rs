@@ -237,7 +237,7 @@ fn configured_cache_seeds_and_hits_a_current_local_record() {
     fs::write(&source, b"seeded import").expect("write source");
 
     {
-        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
         assert!(
             pipeline
                 .import_file(&source)

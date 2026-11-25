@@ -13,6 +13,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
+acacia-loader = { path = "../acacia-loader" }
 acacia-model-import = { path = "../acacia-model-import", default-features = false, optional = true }
 image = { workspace = true, optional = true }
 serde.workspace = true
@@ -21,8 +22,8 @@ toml = { workspace = true, features = ["parse", "display"] }
 [dev-dependencies]
 acacia-image = { path = "../acacia-image" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
-acacia-loader = { path = "../acacia-loader" }
 tempfile.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

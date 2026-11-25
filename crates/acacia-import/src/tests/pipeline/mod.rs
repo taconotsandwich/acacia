@@ -1,3 +1,5 @@
+use acacia_import_core::copy_importer::CopyImporter;
+
 include!("helpers.rs");
 include!("fixtures.rs");
 include!("dependency_fixtures.rs");

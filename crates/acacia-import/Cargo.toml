@@ -95,11 +95,8 @@ acacia-audio = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui-authoring",
-    "dep:acacia-ui-compiler",
+    "dep:acacia-ui-import",
     "dep:acacia-ui-core",
-    "dep:acacia-ui-text",
-    "dep:usvg",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -193,7 +190,7 @@ acacia-rendering3d = [
 acacia-lighting2d = ["acacia-rendering2d"]
 acacia-terrain3d = [
     "acacia-rendering3d",
-    "dep:acacia-terrain-import",
+    "dep:acacia-terrain3d-import",
     "dep:acacia-terrain",
     "dep:image",
     "acacia-terrain/source",
@@ -218,9 +215,10 @@ acacia-tilemap3d = [
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
 acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
+acacia-terrain3d-import = { path = "../acacia-terrain3d-import", optional = true }
+acacia-ui-import = { path = "../acacia-ui-import", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-core = { path = "../acacia-audio-core", optional = true }
-acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
@@ -251,12 +249,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-video-import = { path = "../acacia-video-import", optional = true }
-# The UI compiler and the authoring surface this build selected: build-time
-# only. The package features below pick the fragments.
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
-# Writing compiled documents is what an import does, so it takes the writer
-# half of the schema.
 acacia-ui-core = { path = "../acacia-ui-core", features = [
     "authoring",
 ], optional = true }
@@ -276,7 +269,6 @@ acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
 # terrain tile import and settings use only CPU-side
 # types (e.g. `HeightmapFormat`), never the GPU/render half.
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-acacia-terrain-import = { path = "../acacia-terrain-import", optional = true }
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
@@ -291,7 +283,6 @@ serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
-usvg = { version = "=0.50.0", default-features = false, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { version = "=0.2.191", optional = true }

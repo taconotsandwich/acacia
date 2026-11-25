@@ -7,7 +7,7 @@ fn centralized_evaluation_returns_status_with_the_exact_action() {
     let source = asset_dir.join("evaluation.txt");
     fs::write(&source, b"current source").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, CopyImporter::default());
     let outcome = pipeline.import_file(&source).expect("import source");
     let registry_path = pipeline
         .registry_asset_path(&source)

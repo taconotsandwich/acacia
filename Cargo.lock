@@ -2479,13 +2479,12 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-shader",
  "acacia-terrain",
- "acacia-terrain-import",
+ "acacia-terrain3d-import",
  "acacia-tilemap",
  "acacia-tilemap-import",
  "acacia-ui-authoring",
- "acacia-ui-compiler",
  "acacia-ui-core",
- "acacia-ui-text",
+ "acacia-ui-import",
  "acacia-video-import",
  "crossbeam-channel",
  "flacenc",
@@ -2504,7 +2503,6 @@ dependencies = [
  "toml",
  "tracing",
  "ureq",
- "usvg",
  "uuid",
 ]
 
@@ -2541,6 +2539,7 @@ dependencies = [
  "serde",
  "tempfile",
  "toml",
+ "uuid",
 ]
 
 [[package]]
@@ -4199,6 +4198,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain3d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-rendering-import",
+ "acacia-terrain",
+ "acacia-terrain-import",
+ "glam 0.34.2",
+ "image",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-test"
 version = "0.1.0"
 dependencies = [
@@ -4543,6 +4559,25 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-ui",
  "acacia-window",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-ui-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-ui-authoring",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
+ "acacia-ui-text",
+ "tempfile",
+ "tracing",
+ "usvg",
  "uuid",
 ]
 

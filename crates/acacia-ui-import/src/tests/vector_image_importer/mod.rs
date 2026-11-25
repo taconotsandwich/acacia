@@ -96,7 +96,10 @@ fn svg_sources_belong_to_the_vector_image_importer_alone() {
             .any(|extension| extension == "svg")
     };
     assert!(claims(VectorImageImporter.metadata()));
-    assert!(!claims(crate::copy_importer::CopyImporter.metadata()));
+    let mut extensions = acacia_import_core::copy_importer::CopyImporterExtensions::default();
+    crate::register_copy_importer_extensions(&mut extensions);
+    let copy = acacia_import_core::copy_importer::CopyImporter::new(extensions);
+    assert!(!claims(copy.metadata()));
 }
 
 /// The box `[left, top, right, bottom]` the points of absolute path data span.

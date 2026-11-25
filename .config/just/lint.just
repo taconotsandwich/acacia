@@ -199,6 +199,7 @@ _lint-runtime *args:
         -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
         -p acacia-terrain3d-ffi \
+        -p acacia-terrain3d-import \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \
@@ -217,6 +218,7 @@ _lint-runtime *args:
         -p acacia-ui-compiler \
         -p acacia-ui-controls \
         -p acacia-ui-core \
+        -p acacia-ui-import \
         -p acacia-ui-layout \
         -p acacia-ui-paint \
         -p acacia-ui-style \

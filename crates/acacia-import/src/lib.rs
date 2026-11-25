@@ -3,8 +3,6 @@ mod acaciadata_importer;
 pub(crate) mod action_cache;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
-#[cfg(any(test, feature = "import-worker"))]
-mod copy_importer;
 mod evaluation;
 #[cfg(all(feature = "acacia-import-fbx", any(test, feature = "import-worker")))]
 mod fbx_importer;
@@ -27,15 +25,9 @@ mod project_service;
 mod registry;
 pub mod rename_detect;
 pub mod systems;
-#[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
-mod terrain_data_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/test_support/mod.rs"]
 pub(crate) mod test_support;
-#[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
-mod ui_document_importer;
-#[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
-mod vector_image_importer;
 pub mod watcher;
 mod worker;
 
@@ -66,8 +58,6 @@ pub use acacia_import_protocol::{
     feature = "import-worker-fixtures"
 ))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
-#[cfg(all(test, feature = "import-worker-fixtures"))]
-pub(crate) use copy_importer::CopyImporter;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion,

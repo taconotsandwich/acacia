@@ -48,7 +48,7 @@ worker_fixture!(SettingsProbeImporter, PACKAGE_SETTINGS_PROBE);
 worker_fixture!(SupervisorProbeImporter, PACKAGE_SUPERVISOR_PROBE);
 worker_fixture!(ProgressReportingImporter, PACKAGE_PROGRESS_REPORTING);
 
-impl WorkerFixture for crate::CopyImporter {
+impl WorkerFixture for CopyImporter {
     fn package(&self) -> &'static str {
         "acacia-core"
     }

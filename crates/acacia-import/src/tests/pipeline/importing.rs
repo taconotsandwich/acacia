@@ -3,7 +3,7 @@ fn import_all_empty_dir() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert!(imported.is_empty());
@@ -127,7 +127,7 @@ fn copy_importer_copies_to_cache() {
     let source_path = asset_dir.join("hello.txt");
     fs::write(&source_path, b"hello world").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert_eq!(imported.len(), 1);
@@ -180,7 +180,7 @@ fn import_all_skips_hidden_files_and_directories() {
     fs::create_dir_all(&nested_cache).expect("create hidden dir");
     fs::write(nested_cache.join("player.projects.v9.cache"), b"{}").expect("write cache artifact");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert_eq!(imported.len(), 1, "only the visible file imports");
@@ -443,7 +443,7 @@ fn reimport_skipped_when_action_unchanged() {
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable content").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let imported_first = pipeline.import_all().expect("first import");
     assert_eq!(imported_first.len(), 1);
@@ -484,7 +484,7 @@ fn reimport_triggered_when_source_changed() {
     let source_path = asset_dir.join("changing.txt");
     fs::write(&source_path, b"original content").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let first = pipeline.import_all().expect("first import");
     let id = first[0].asset_id;
@@ -525,7 +525,7 @@ fn missing_and_tampered_objects_are_rebuilt_from_trusted_output() {
     let source_path = asset_dir.join("guarded.txt");
     fs::write(&source_path, b"trusted output").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
 
     let first = pipeline.import_file(&source_path).expect("first import");
     let output_path = pipeline

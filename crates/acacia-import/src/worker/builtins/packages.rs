@@ -1,4 +1,5 @@
 use acacia_import_core::ImporterRegistry;
+use acacia_import_core::copy_importer::CopyImporterExtensions;
 
 #[cfg(any(
     feature = "acacia-animation3d",
@@ -115,6 +116,21 @@ pub(super) fn register_enabled_importers(
     }
 }
 
+pub(super) fn register_copy_importer_extensions(
+    extensions: &mut CopyImporterExtensions,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    #[cfg(feature = "acacia-ui")]
+    if package_enabled(PACKAGE_UI) {
+        acacia_ui_import::register_copy_importer_extensions(extensions);
+    }
+    #[cfg(not(feature = "acacia-ui"))]
+    {
+        let _ = extensions;
+        let _ = &package_enabled;
+    }
+}
+
 #[cfg(feature = "acacia-graph")]
 fn register_graph_importers(
     registry: &mut impl ImporterRegistry,
@@ -177,10 +193,14 @@ fn register_render_importers(
         return;
     }
     #[cfg(feature = "acacia-terrain3d")]
-    acacia_rendering_import::register_with_terrain(
-        registry,
-        crate::terrain_data_importer::TerrainSourceImageImporter,
-    );
+    if package_enabled(PACKAGE_TERRAIN) {
+        acacia_rendering_import::register_with_terrain(
+            registry,
+            acacia_terrain3d_import::terrain_image_importer(),
+        );
+    } else {
+        acacia_rendering_import::register(registry);
+    }
     #[cfg(not(feature = "acacia-terrain3d"))]
     acacia_rendering_import::register(registry);
 }
@@ -266,7 +286,7 @@ fn register_terrain_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_TERRAIN) {
-        registry.register_builtin(crate::terrain_data_importer::TerrainTileImporter);
+        acacia_terrain3d_import::register(registry);
     }
 }
 
@@ -276,8 +296,7 @@ fn register_ui_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_UI) {
-        registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
-        registry.register_builtin(crate::vector_image_importer::VectorImageImporter);
+        acacia_ui_import::register(registry);
     }
 }
 
