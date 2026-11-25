@@ -19,6 +19,7 @@ members = [
     "crates/acacia-storage",
     "crates/acacia-persistence-ffi",
     "crates/acacia-behavior",
+    "crates/acacia-behavior-ffi",
     "crates/acacia-mesh",
     "crates/acacia-xatlas",
     "crates/acacia-world-hydrate",

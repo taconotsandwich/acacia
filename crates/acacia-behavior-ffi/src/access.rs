@@ -30,7 +30,7 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
         set_last_error("behavior owner entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if crate::systems::is_entity_retiring(world, owner.entity) {
+    if acacia_scripting_core::script_teardown::is_entity_retiring(world, owner.entity) {
         set_last_error("behavior owner entity is retiring");
         return Err(StatusCode::EntityDead);
     }
@@ -41,7 +41,7 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
     }
 
     let script_type_id = ScriptTypeId(owner.script_type_id);
-    if crate::systems::is_script_retiring(world, owner.entity, script_type_id)
+    if acacia_scripting_ffi::systems::is_script_retiring(world, owner.entity, script_type_id)
         || is_script_attachment_retiring(
             world,
             owner.entity,

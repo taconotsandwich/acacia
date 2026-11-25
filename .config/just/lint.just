@@ -58,6 +58,7 @@ _lint-runtime *args:
         -p acacia-audio-mixer \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
+        -p acacia-behavior-ffi \
         -p acacia-benchmark-support \
         -p acacia-binary \
         -p acacia-bindgen \

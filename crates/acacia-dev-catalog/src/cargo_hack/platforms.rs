@@ -100,6 +100,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-audio-event"
         | "acacia-audio-plugin-api"
         | "acacia-behavior"
+        | "acacia-behavior-ffi"
         | "acacia-binary"
         | "acacia-boot"
         | "acacia-boot-linkcheck"

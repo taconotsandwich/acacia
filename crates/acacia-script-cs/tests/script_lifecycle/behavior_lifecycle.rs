@@ -1,7 +1,8 @@
 use super::*;
 use acacia_behavior::BehaviorRuntimeSet;
+use acacia_behavior_ffi as behavior;
+use acacia_script_cs::ffi::time;
 use acacia_script_cs::ffi::world_ptr::enter_world;
-use acacia_script_cs::ffi::{behavior, time};
 use acacia_script_cs::hosting::managed_fn::ManagedFn;
 use acacia_script_cs::systems::script_fixed_update;
 use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};

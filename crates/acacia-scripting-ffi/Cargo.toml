@@ -105,10 +105,7 @@ acacia-video = [
     "acacia-audio",
     "dep:acacia-video",
 ]
-acacia-behavior = [
-    "acacia-core",
-    "dep:acacia-behavior",
-]
+acacia-behavior = ["acacia-core"]
 acacia-collections = ["acacia-core"]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -188,7 +185,6 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
-acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }

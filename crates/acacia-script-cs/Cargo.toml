@@ -86,8 +86,8 @@ acacia-video = [
 ]
 acacia-behavior = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-behavior",
     "dep:acacia-behavior",
+    "dep:acacia-behavior-ffi",
 ]
 acacia-collections = [
     "acacia-core",
@@ -213,6 +213,7 @@ test-support = [
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
 acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features = false, optional = true }
 acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }
+acacia-behavior-ffi = { path = "../acacia-behavior-ffi", default-features = false, optional = true }
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }

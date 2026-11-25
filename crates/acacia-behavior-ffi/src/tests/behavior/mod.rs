@@ -1,4 +1,5 @@
 mod clock;
+mod detach;
 mod lifecycle;
 
 use acacia_behavior::{

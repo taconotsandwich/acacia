@@ -293,7 +293,6 @@ fn detach_controls(plan: &DetachPlan) -> Vec<DispatchControlBatch> {
 }
 
 fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode {
-    register_package_hooks();
     for hook in crate::package_hooks::detach_hooks() {
         hook(
             world,
@@ -336,26 +335,4 @@ fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode 
         return StatusCode::InternalError;
     }
     StatusCode::Ok
-}
-
-fn register_package_hooks() {
-    static REGISTER: std::sync::Once = std::sync::Once::new();
-    REGISTER.call_once(|| {
-        #[cfg(feature = "acacia-behavior")]
-        {
-            struct BehaviorDetach;
-            crate::package_hooks::register_detach_hook::<BehaviorDetach>(
-                |world, entity, script_type_id, attachment_identity| {
-                    crate::ffi::behavior::remove_owner_instances(
-                        world,
-                        acacia_behavior::BehaviorOwner::new(
-                            entity,
-                            script_type_id.0,
-                            attachment_identity,
-                        ),
-                    );
-                },
-            );
-        }
-    });
 }
