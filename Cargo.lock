@@ -3347,6 +3347,7 @@ dependencies = [
  "acacia-ui-ffi",
  "acacia-vfx",
  "acacia-video-ffi",
+ "acacia-water-ffi",
  "acacia-window",
  "acacia-window-ffi",
  "criterion",
@@ -3483,7 +3484,6 @@ dependencies = [
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-ui",
- "acacia-water",
  "acacia-zone",
  "criterion",
  "crossbeam-channel",
@@ -4270,6 +4270,16 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "acacia-water-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-water",
 ]
 
 [[package]]

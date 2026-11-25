@@ -54,8 +54,6 @@ mod enable;
 #[path = "component_probe/exports.rs"]
 mod exports;
 pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
-#[path = "component_probe/packages.rs"]
-mod packages;
 #[path = "component_probe/physics2d.rs"]
 mod physics2d;
 #[path = "component_probe/physics3d.rs"]
@@ -155,7 +153,6 @@ pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
 fn register_package_probes() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
     REGISTER.call_once(|| {
-        packages::register();
         struct Physics3d;
         register_component_probe::<Physics3d>(physics3d::exists);
         struct Physics2d;

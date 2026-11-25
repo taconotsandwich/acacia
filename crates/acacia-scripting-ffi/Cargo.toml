@@ -95,11 +95,7 @@ acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
 acacia-animation2d = ["acacia-rendering2d"]
 acacia-environment3d = ["acacia-rendering3d"]
-acacia-water = [
-    "acacia-rendering3d",
-    "dep:acacia-water",
-    "acacia-water/runtime",
-]
+acacia-water = ["acacia-rendering3d"]
 acacia-tilemap3d = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = ["acacia-binary/authoring", "acacia-loader/authoring"]
@@ -129,7 +125,6 @@ acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
-acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

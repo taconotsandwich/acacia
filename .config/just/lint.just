@@ -206,6 +206,7 @@ _lint-runtime *args:
         -p acacia-vulkan-host \
         -p acacia-vulkan-video-capabilities \
         -p acacia-water \
+        -p acacia-water-ffi \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-window-ffi \
