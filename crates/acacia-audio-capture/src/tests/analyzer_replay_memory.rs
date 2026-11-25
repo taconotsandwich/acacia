@@ -63,10 +63,12 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
     let failed = Arc::clone(&registry.failed);
     drop(registry);
     assert!(memory.usage(None).reserved_bytes > 0);
-    let mut recording = AnalyzerRecording::new(RecordedAnalyzerDefinition::Envelope {
-        options: Default::default(),
-        sample_rate: 48_000,
-    });
+    let mut recording = AnalyzerRecording::<RecordedAnalyzerDefinition>::new(
+        RecordedAnalyzerDefinition::Envelope {
+            options: Default::default(),
+            sample_rate: 48_000,
+        },
+    );
     recording.replace_trace(Some(AnalyzerTrace::replay(7, Arc::clone(&trace))));
     let operations = measure_memory_operations(|| {
         assert!(!recording.observe(2, 2, 48_000, 0, false));

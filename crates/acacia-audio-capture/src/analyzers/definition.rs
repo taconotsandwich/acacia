@@ -3,17 +3,17 @@ use acacia_audio_analysis::*;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedAnalyzerDefinition {
+pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::SpeakerLayout> {
     #[cfg(feature = "wav")]
     FileCapture {
-        layout: acacia_audio_core::SpeakerLayout,
+        layout: L,
         sample_rate: u32,
         options: acacia_audio_mixer::AudioCaptureOptions,
     },
     Recording {
         format: acacia_audio_pcm::AudioPcmFormat,
         options: acacia_audio_pcm::recording::AudioRecordingOptions,
-        layout: acacia_audio_core::SpeakerLayout,
+        layout: L,
     },
     Pcm {
         format: acacia_audio_pcm::AudioPcmFormat,
@@ -24,7 +24,7 @@ pub enum RecordedAnalyzerDefinition {
         sample_rate: u32,
     },
     Loudness {
-        layout: acacia_audio_core::SpeakerLayout,
+        layout: L,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]

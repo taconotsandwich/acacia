@@ -38,8 +38,10 @@ pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
 }
 test_access! {
 
-pub(crate) type BorrowedAnalyzer<'a> =
-    RecordedAnalyzer<RecordedAnalyzerDefinition, BorrowedSnapshot<'a>>;
+pub(crate) type BorrowedAnalyzer<'a> = RecordedAnalyzer<
+    RecordedAnalyzerDefinition<&'a acacia_audio_core::SpeakerLayout>,
+    BorrowedSnapshot<'a>,
+>;
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,7 +57,10 @@ impl RecordedAnalyzer {
             let borrowed = Self::borrowed(analyzer)?;
             Some(Self {
                 id: borrowed.id,
-                definition: borrowed.definition.clone(),
+                definition: recorded_definition(
+                    analyzer.recording()?,
+                    acacia_audio_core::SpeakerLayout::clone,
+                )?,
                 history: match borrowed.history {
                     Some(history) => {
                         let mut bytes = Vec::with_capacity(history.byte_len());
@@ -74,7 +79,7 @@ impl RecordedAnalyzer {
         let recording = analyzer.recording()?;
         Some(RecordedAnalyzer {
             id: recording.identity()?,
-            definition: recorded_definition(recording)?,
+            definition: recorded_definition(recording, |layout| layout)?,
             history: if recording.processed() {
                 Some(BorrowedSnapshot::analyzer(analyzer).ok()?)
             } else {
@@ -93,9 +98,12 @@ impl RecordedAnalyzer {
     }
 }
 
-fn recorded_definition(
-    recording: &dyn AnalyzerRecordingState,
-) -> Option<RecordedAnalyzerDefinition> {
+// A checkpoint serializes the borrowed definition on the render thread, so
+// it keeps the layout by reference instead of cloning it.
+fn recorded_definition<'a, L>(
+    recording: &'a dyn AnalyzerRecordingState,
+    keep: impl Fn(&'a acacia_audio_core::SpeakerLayout) -> L,
+) -> Option<RecordedAnalyzerDefinition<L>> {
     if let Some(recording) = recording.as_any().downcast_ref::<AnalysisRecording>() {
         return Some(match recording.definition() {
             RecordedAnalysisDefinition::Envelope {
@@ -109,7 +117,7 @@ fn recorded_definition(
                 layout,
                 sample_rate,
             } => RecordedAnalyzerDefinition::Loudness {
-                layout: layout.clone(),
+                layout: keep(layout),
                 sample_rate: *sample_rate,
             },
             #[cfg(feature = "analysis")]
@@ -147,7 +155,7 @@ fn recorded_definition(
             } => RecordedAnalyzerDefinition::Recording {
                 format: *format,
                 options: *options,
-                layout: layout.clone(),
+                layout: keep(layout),
             },
             RecordedPcmDefinition::Pcm { format, options } => RecordedAnalyzerDefinition::Pcm {
                 format: *format,
@@ -162,7 +170,7 @@ fn recorded_definition(
     ) {
         let definition = recording.definition();
         return Some(RecordedAnalyzerDefinition::FileCapture {
-            layout: definition.layout.clone(),
+            layout: keep(&definition.layout),
             sample_rate: definition.sample_rate,
             options: definition.options.clone(),
         });
