@@ -10,10 +10,16 @@ use crate::error::PkgError;
 /// cache owns. Without `-c safe.bareRepository=all`, a host or CI git config of
 /// `safe.bareRepository=explicit` makes git refuse every command whose working
 /// directory is a bare repo (exit 128), which is exactly how we drive these
-/// clones (`fetch`, `tag`, `rev-parse`, `show`, `archive`).
+/// clones (`fetch`, `tag`, `rev-parse`, `show`, `archive`). An inherited
+/// `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` would point them at another
+/// repository instead of the clone in `dir`, so they are cleared.
 pub(crate) fn git_in_bare(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
-    cmd.args(["-c", "safe.bareRepository=all"]).current_dir(dir);
+    cmd.args(["-c", "safe.bareRepository=all"])
+        .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE");
     cmd
 }
 

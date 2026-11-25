@@ -17,6 +17,7 @@ fn git(root: &Path, args: &[&str]) -> String {
         .args(args)
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .output()
         .unwrap();
     assert!(

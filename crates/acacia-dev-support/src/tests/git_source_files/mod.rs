@@ -6,6 +6,9 @@ fn git(root: &Path, args: &[&str]) {
     let status = Command::new("git")
         .args(args)
         .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .status()
         .unwrap();
     assert!(status.success(), "git {args:?} failed with {status}");

@@ -10,6 +10,9 @@ fn source_tree() -> tempfile::TempDir {
     let status = Command::new("git")
         .args(["init", "--quiet"])
         .arg(directory.path())
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .status()
         .unwrap();
     assert!(status.success());

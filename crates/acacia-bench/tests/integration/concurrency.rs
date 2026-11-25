@@ -86,7 +86,11 @@ fn workspace(root: &Path, value: u64) -> PathBuf {
     fs::create_dir_all(root.join("workload")).unwrap();
     fs::write(root.join("Cargo.toml"), "[workspace]\nmembers=[]\n").unwrap();
     let mut git = Command::new("git");
-    git.args(["init", "--quiet"]).arg(root);
+    git.args(["init", "--quiet"])
+        .arg(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE");
     success(Process::start(git).finish());
     fs::write(
         root.join("workload/main.sh"),
