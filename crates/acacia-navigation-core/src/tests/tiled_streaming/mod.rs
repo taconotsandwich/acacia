@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use super::*;
 
 #[test]
@@ -23,12 +25,12 @@ fn sphere_overlap_handles_inside_outside() {
 fn filesystem_source_resolves_path() {
     let src = FilesystemTileSource::new("/tmp/tiles");
     let p = src.path_for(TileCoord::new(2, -3));
-    assert_eq!(p.to_string_lossy(), "/tmp/tiles/tile_2_-3.atil");
+    assert_eq!(p, Path::new("/tmp/tiles/tile_2_-3.atil"));
 }
 
 #[test]
 fn filesystem_source_with_pattern() {
     let src = FilesystemTileSource::with_pattern("/tmp", "t-{x}-{z}.bin");
     let p = src.path_for(TileCoord::new(1, 1));
-    assert_eq!(p.to_string_lossy(), "/tmp/t-1-1.bin");
+    assert_eq!(p, Path::new("/tmp/t-1-1.bin"));
 }

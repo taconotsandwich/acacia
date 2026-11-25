@@ -181,17 +181,10 @@ namespace Acacia.Engine.Tweening
             CSharpSyntaxTree.ParseText(userSource),
         };
 
-        string? trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
-        Assert.False(string.IsNullOrWhiteSpace(trustedPlatformAssemblies));
-        MetadataReference[] references = trustedPlatformAssemblies!
-            .Split(Path.PathSeparator)
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .ToArray();
-
         CSharpCompilation compilation = CSharpCompilation.Create(
             "TweenBindingDiagnosticTest",
             trees,
-            references,
+            TrustedPlatformReferences.All,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new TweenBindingGenerator());
