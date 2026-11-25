@@ -127,5 +127,6 @@ variant	breadth.acacia-audio-capture.full	-	acacia-audio-capture	test|-p|acacia-
 variant	breadth.acacia-audio-io.full	-	acacia-audio-io	test|-p|acacia-audio-io|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event-model.full	-	acacia-audio-event-model	test|-p|acacia-audio-event-model|--all-features	-	600	none	none
 variant	breadth.acacia-audio-bank.full	-	acacia-audio-bank	test|-p|acacia-audio-bank|--all-features	-	600	none	none
+variant	breadth.acacia-audio-midi-io.full	-	acacia-audio-midi-io	test|-p|acacia-audio-midi-io|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none

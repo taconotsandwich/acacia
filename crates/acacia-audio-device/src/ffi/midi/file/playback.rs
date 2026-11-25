@@ -1,6 +1,7 @@
 use super::types::{dispatch_info, playback_status};
 use super::*;
-use crate::{AudioState, MidiFilePlayback};
+use crate::AudioState;
+use acacia_audio_midi_io::{MidiFilePlayback, MidiFilePlaybackInternal as _};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiMidiFileDispatchInfo, FfiMidiFilePlaybackStatus};
 

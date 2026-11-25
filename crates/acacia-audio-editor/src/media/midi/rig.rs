@@ -424,7 +424,7 @@ impl MidiRig {
             return;
         };
         let state = audition.app.world.resource::<AudioState>();
-        match MidiInput::open(&state, port, MidiInputOptions::default()) {
+        match MidiInput::open(&*state, port, MidiInputOptions::default()) {
             Ok(input) => audition.input = Some(input),
             Err(error) => self.message = format!("MIDI input '{port}': {error}"),
         }

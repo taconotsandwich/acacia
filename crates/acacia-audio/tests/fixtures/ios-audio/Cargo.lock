@@ -44,6 +44,7 @@ dependencies = [
  "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-source-graph",
@@ -165,6 +166,7 @@ dependencies = [
  "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
@@ -179,10 +181,6 @@ dependencies = [
  "cpal",
  "crossbeam-channel",
  "glam",
- "jni 0.22.4",
- "js-sys",
- "midir",
- "rtrb",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -329,6 +327,23 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "serde",
+]
+
+[[package]]
+name = "acacia-audio-midi-io"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "jni 0.22.4",
+ "js-sys",
+ "midir",
+ "rtrb",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

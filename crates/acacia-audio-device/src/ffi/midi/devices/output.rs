@@ -1,6 +1,6 @@
 use super::*;
-use crate::MidiScheduleId;
 use acacia_audio_midi::MidiQueueOptions;
+use acacia_audio_midi_io::{MidiOutputInternal as _, MidiScheduleId, MidiScheduleIdInternal as _};
 use acacia_scripting_core::FfiMidiOutputStatus;
 
 /// Opens the output port whose ID is `port` and writes its handle to `out`.
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_cancel(id: u64, schedule: u64) -> u8 {
     output(id, |output| {
-        Ok(u8::from(output.cancel(MidiScheduleId(schedule))))
+        Ok(u8::from(output.cancel(MidiScheduleId::from_raw(schedule))))
     })
     .unwrap_or(super::super::super::FFI_ERROR_BOOL)
 }

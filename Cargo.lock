@@ -315,6 +315,7 @@ dependencies = [
  "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
@@ -481,6 +482,7 @@ dependencies = [
  "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
@@ -501,12 +503,7 @@ dependencies = [
  "glam 0.34.2",
  "hound",
  "insta",
- "jni 0.22.4",
- "js-sys",
  "libc",
- "midir",
- "proptest",
- "rtrb",
  "serde",
  "serde_json",
  "tempfile",
@@ -712,6 +709,26 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-midi-io"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "jni 0.22.4",
+ "js-sys",
+ "midir",
+ "proptest",
+ "rtrb",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

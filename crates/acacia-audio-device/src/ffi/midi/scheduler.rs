@@ -1,6 +1,9 @@
 use super::*;
-use crate::{AudioState, MidiScheduleId};
+use crate::AudioState;
 use acacia_audio_midi::MidiQueueOptions;
+use acacia_audio_midi_io::{
+    MidiScheduleId, MidiScheduleIdInternal as _, MidiSchedulerInternal as _,
+};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiMidiDispatchInfo, FfiMidiQueueStatus};
 
@@ -16,7 +19,7 @@ fn scheduler<T>(
     })
 }
 
-pub(super) fn queue_status(value: crate::MidiQueueStatus) -> FfiMidiQueueStatus {
+pub(super) fn queue_status(value: acacia_audio_midi_io::MidiQueueStatus) -> FfiMidiQueueStatus {
     FfiMidiQueueStatus {
         pending_bytes: value.pending_bytes,
         accepted: value.accepted,
@@ -93,7 +96,9 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> u8 {
     scheduler(id, |scheduler| {
-        Ok(u8::from(scheduler.cancel(MidiScheduleId(schedule))))
+        Ok(u8::from(
+            scheduler.cancel(MidiScheduleId::from_raw(schedule)),
+        ))
     })
     .unwrap_or(super::super::FFI_ERROR_BOOL)
 }

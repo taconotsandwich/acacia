@@ -1,5 +1,5 @@
 use super::*;
-use crate::{MidiAccessState, MidiAccessStatus, MidiDevices};
+use acacia_audio_midi_io::{MidiAccessState, MidiAccessStatus, MidiDevices};
 use acacia_scripting_core::FfiMidiAccessStatus;
 test_access! {
 

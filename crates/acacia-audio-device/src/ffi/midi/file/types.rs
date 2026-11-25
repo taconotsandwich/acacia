@@ -71,7 +71,9 @@ pub(super) fn timed_info(event: MidiFileTimedEvent<'_>) -> FfiMidiFileTimedInfo 
     }
 }
 
-pub(super) fn dispatch_info(dispatch: &crate::MidiFileDispatch<'_>) -> FfiMidiFileDispatchInfo {
+pub(super) fn dispatch_info(
+    dispatch: &acacia_audio_midi_io::MidiFileDispatch<'_>,
+) -> FfiMidiFileDispatchInfo {
     FfiMidiFileDispatchInfo {
         scheduled_sample: dispatch.scheduled_sample,
         actual_sample: dispatch.actual_sample,
@@ -82,7 +84,9 @@ pub(super) fn dispatch_info(dispatch: &crate::MidiFileDispatch<'_>) -> FfiMidiFi
 
 /// The playback status's ABI form. `flags` bits: runtime active, paused,
 /// looping, finished, stopped.
-pub(super) fn playback_status(status: crate::MidiFilePlaybackStatus) -> FfiMidiFilePlaybackStatus {
+pub(super) fn playback_status(
+    status: acacia_audio_midi_io::MidiFilePlaybackStatus,
+) -> FfiMidiFilePlaybackStatus {
     FfiMidiFilePlaybackStatus {
         position_frame: status.position_frame,
         iteration: status.iteration,

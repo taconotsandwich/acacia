@@ -6,9 +6,9 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
 
 use super::status_from_audio_error;
-use crate::MidiScheduler;
 use acacia_audio_core::ffi::value;
 use acacia_audio_midi::decoder::MidiDecoder;
+use acacia_audio_midi_io::MidiScheduler;
 
 pub mod bank;
 
@@ -92,7 +92,7 @@ enum Entry {
     Snapshot(devices::Snapshot),
     File(acacia_audio_midi::file::MidiFile),
     Timeline(acacia_audio_midi::file::MidiFileTimeline),
-    Playback(crate::MidiFilePlayback),
+    Playback(acacia_audio_midi_io::MidiFilePlayback),
     Bank(acacia_audio_midi::bank::MidiSampleBank),
     SamplerMonitor(acacia_audio_midi::sampler::MidiSamplerMonitor),
 }

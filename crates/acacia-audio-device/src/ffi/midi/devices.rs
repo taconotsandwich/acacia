@@ -5,7 +5,8 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world, handle_ids::alloc_handle};
 
 use super::{status_from_audio_error, value};
-use crate::{AudioState, MidiInput, MidiOutput, MidiPortInfo};
+use crate::AudioState;
+use acacia_audio_midi_io::{MidiInput, MidiOutput, MidiPortInfo};
 
 pub mod input;
 

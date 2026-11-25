@@ -47,6 +47,7 @@ acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-audio-bank = { path = "../acacia-audio-bank" }
+acacia-audio-midi-io = { path = "../acacia-audio-midi-io" }
 acacia-audio-event = { path = "../acacia-audio-event" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true, features = ["std", "managed"] }

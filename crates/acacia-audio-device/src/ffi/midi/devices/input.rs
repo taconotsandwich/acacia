@@ -1,5 +1,5 @@
 use super::*;
-use crate::MidiInputOptions;
+use acacia_audio_midi_io::MidiInputOptions;
 use acacia_scripting_core::{FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus};
 
 /// Opens the input port whose ID is `port` and writes its handle to `out`.

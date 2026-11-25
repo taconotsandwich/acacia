@@ -15,7 +15,7 @@ ignored = ["acacia-audio-plugin-api"]
 default = []
 benchmarks = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support", "acacia-audio-midi-io/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -79,7 +79,7 @@ dimension-3d = ["acacia-audio-mixer/dimension-3d",
 # unconditional here. The listener and source halves are layered on
 # `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
 # so a 3D-only game carries the 3D ABI and none of the 2D one.
-ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi", "acacia-audio-io/ffi",
+ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi", "acacia-audio-io/ffi", "acacia-audio-midi-io/ffi",
     "acacia-audio-spatial/ffi",
     "dep:acacia-scripting-core",
     "acacia-audio-core/ffi",
@@ -113,6 +113,7 @@ acacia-audio-capture = { path = "../acacia-audio-capture" }
 acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-audio-bank = { path = "../acacia-audio-bank" }
+acacia-audio-midi-io = { path = "../acacia-audio-midi-io" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
@@ -128,38 +129,14 @@ glam.workspace              = true
 serde.workspace             = true
 serde_json.workspace        = true
 crossbeam-channel.workspace = true
-rtrb.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
 
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
-midir.workspace = true
-
-[target.'cfg(target_os = "android")'.dependencies]
-jni = "=0.22.4"
-
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-js-sys.workspace = true
-web-sys = { workspace = true, features = [
-    "DomException",
-    "Event",
-    "EventTarget",
-    "MidiAccess",
-    "MidiInput",
-    "MidiInputMap",
-    "MidiMessageEvent",
-    "MidiOptions",
-    "MidiOutput",
-    "MidiOutputMap",
-    "MidiPort",
-    "MidiPortConnectionState",
-    "MidiPortDeviceState",
-    "Navigator",
-    "Window",
-] }
+web-sys = { workspace = true, features = ["Window"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
@@ -174,7 +151,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
-proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true
 toml = { workspace = true, features = ["parse"] }

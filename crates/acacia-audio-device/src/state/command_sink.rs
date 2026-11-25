@@ -36,6 +36,14 @@ impl acacia_audio_clock::ports::ScheduleHost for AudioState {
         AudioStateInternal::schedule_generation(self)
     }
 }
+impl acacia_audio_midi_io::MidiHost for AudioState {
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        AudioState::memory(self)
+    }
+    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+        super::AudioStateInternal::runtime_lifecycle(self)
+    }
+}
 
 pub(super) fn build_sink(
     sender: &AudioCommandSender,

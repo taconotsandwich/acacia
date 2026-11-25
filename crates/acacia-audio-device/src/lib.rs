@@ -38,14 +38,7 @@ pub use command_capture::{RecordedGraph, RecordedGraphReplacement, RecordedGraph
 pub use command_capture::RecordedVoiceGroup;
 pub use command_capture::{RecordedPreparedVoice, RecordedTransition};
 
-pub mod midi;
 pub mod mixer;
-pub use midi::{
-    MidiAccessState, MidiAccessStatus, MidiDevices, MidiDirection, MidiDispatch, MidiFileDispatch,
-    MidiFilePlayback, MidiFilePlaybackStatus, MidiInput, MidiInputEvent, MidiInputEventInfo,
-    MidiInputOptions, MidiInputStatus, MidiOutput, MidiOutputStatus, MidiPortInfo, MidiQueueStatus,
-    MidiScheduleId, MidiScheduler,
-};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
 pub mod plugin;
