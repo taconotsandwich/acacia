@@ -1,11 +1,11 @@
 use crate::routes::AnimationRoute;
-use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
+use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler, no_query};
 
 #[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
 static HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-animation3d",
     dispatch,
-    query: None,
+    query: no_query,
 };
 
 use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};

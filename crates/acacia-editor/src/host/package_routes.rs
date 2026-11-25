@@ -5,9 +5,18 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 pub struct PackageRouteHandler {
     pub package: &'static str,
     pub dispatch: fn(&mut EditorSession, PackageRoute, &EditorHostRequest) -> EditorHostResponse,
-    pub query: Option<
+    pub query:
         fn(&EditorPanelSnapshot, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
-    >,
+}
+
+/// The `query` of a package whose routes all mutate: none answers from the
+/// snapshot.
+pub fn no_query(
+    _snapshot: &EditorPanelSnapshot,
+    _route: PackageRoute,
+    _request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    None
 }
 
 #[linkme::distributed_slice]
@@ -35,6 +44,5 @@ pub(super) fn query(
     PACKAGE_ROUTE_HANDLERS
         .iter()
         .find(|handler| handler.package == route.package)
-        .and_then(|handler| handler.query)
-        .and_then(|query| query(snapshot, route, request))
+        .and_then(|handler| (handler.query)(snapshot, route, request))
 }

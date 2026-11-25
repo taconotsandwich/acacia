@@ -6,7 +6,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 static HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-graph",
     dispatch,
-    query: Some(query),
+    query,
 };
 
 fn query(
