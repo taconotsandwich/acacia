@@ -154,6 +154,7 @@ acacia-ui = [
     "acacia-input",
     "acacia-window",
     "dep:acacia-ui-paint",
+    "dep:acacia-ui-shader-aot",
 ]
 acacia-audio = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
@@ -236,6 +237,7 @@ acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optiona
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
 acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
 acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
+acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }

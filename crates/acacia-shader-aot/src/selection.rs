@@ -12,6 +12,8 @@ const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
     acacia_lighting2d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-tilemap")]
     acacia_tilemap_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-ui")]
+    acacia_ui_shader_aot::SHADER_GROUPS,
     UNMOVED_SHADER_GROUPS,
 ];
 
@@ -64,12 +66,6 @@ const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
         name: "acacia-terrain2d",
         requires: &["acacia-terrain2d"],
         sets: acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
-    },
-    #[cfg(feature = "acacia-ui")]
-    ShaderGroup {
-        name: "acacia-ui-paint",
-        requires: &["acacia-ui"],
-        sets: acacia_ui_paint::shader_registry::VARIANT_SETS,
     },
     #[cfg(feature = "acacia-environment3d")]
     ShaderGroup {

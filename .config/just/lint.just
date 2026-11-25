@@ -175,6 +175,7 @@ _lint-runtime *args:
         -p acacia-ui-core \
         -p acacia-ui-layout \
         -p acacia-ui-paint \
+        -p acacia-ui-shader-aot \
         -p acacia-ui-style \
         -p acacia-ui-text \
         -p acacia-validation \

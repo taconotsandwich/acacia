@@ -462,7 +462,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-input", "acacia-window"]
-crates = ["acacia-ui", "acacia-ui-layout", "acacia-ui-paint", "acacia-ui-core", "acacia-ui-compiler", "acacia-ui-style", "acacia-ui-text", "acacia-ui-authoring", "acacia-dev-docs"]
+crates = ["acacia-ui", "acacia-ui-layout", "acacia-ui-paint", "acacia-ui-core", "acacia-ui-compiler", "acacia-ui-style", "acacia-ui-text", "acacia-ui-authoring", "acacia-dev-docs", "acacia-ui-shader-aot"]
 runtime_features = ["acacia-ui"]
 editor_features = ["editor-package-acacia-ui"]
 runtime_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-compiler", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-script-cs?/acacia-ui", "acacia-tween?/ui"]
@@ -476,7 +476,7 @@ facade_features = ["acacia-ui"]
 facade_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration", "acacia-tween?/ui"]
 editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-ui", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-editor-manifest?/editor-package-acacia-ui", "acacia-tween?/ui"]
 build_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-core", "dep:acacia-ui-compiler", "acacia-bindgen/ui"]
-shader_aot_feature_entries = ["dep:acacia-ui-paint"]
+shader_aot_feature_entries = ["dep:acacia-ui-paint", "dep:acacia-ui-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-compiler", "dep:acacia-ui-paint"]
 
 [[packages]]

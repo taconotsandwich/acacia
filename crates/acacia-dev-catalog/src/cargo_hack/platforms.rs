@@ -82,6 +82,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ufbx"
         | "acacia-ui-authoring"
         | "acacia-ui-compiler"
+        | "acacia-ui-shader-aot"
         | "acacia-validation"
         | "acacia-video-ffmpeg"
         | "acacia-video-fixtures"
