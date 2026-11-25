@@ -1,11 +1,11 @@
 use super::*;
+use acacia_audio_capture::RecordedTimedCommand;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::command_capture::RecordedTimedCommand;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 #[test]
@@ -28,15 +28,9 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
             )
             .unwrap(),
         };
-        let (encoded, _) = acacia_audio_mixer::command_capture::commands::encode(
-            &command,
-            4096,
-            &run.audio.memory(),
-        )
-        .unwrap();
-        let acacia_audio_mixer::command_capture::RecordedAudioCommand::Timed { command } =
-            encoded.decode()
-        else {
+        let (encoded, _) =
+            acacia_audio_capture::commands::encode(&command, 4096, &run.audio.memory()).unwrap();
+        let acacia_audio_capture::RecordedAudioCommand::Timed { command } = encoded.decode() else {
             panic!("timed MIDI command")
         };
         let AudioCommand::SendMidi { voice_id, packet } =
@@ -52,11 +46,8 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     beats.set_bpm(60.0).unwrap();
     let update = run.rx.recv().unwrap();
     let (encoded, _) =
-        acacia_audio_mixer::command_capture::commands::encode(&update, 4096, &run.audio.memory())
-            .unwrap();
-    let acacia_audio_mixer::command_capture::RecordedAudioCommand::Timed { command } =
-        encoded.decode()
-    else {
+        acacia_audio_capture::commands::encode(&update, 4096, &run.audio.memory()).unwrap();
+    let acacia_audio_capture::RecordedAudioCommand::Timed { command } = encoded.decode() else {
         panic!("timed update")
     };
     let AudioCommand::UpdateMusicalDeadlines(update) =

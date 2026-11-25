@@ -150,7 +150,7 @@ pub struct LatencyCompensation {
 }
 
 impl LatencyCompensation {
-    pub(crate) fn disable(&mut self) {
+    pub fn disable(&mut self) {
         self.enabled = false;
         self.active = false;
         self.meter.report(LatencyCompensationState::Disabled, 0);
@@ -180,13 +180,7 @@ impl LatencyCompensation {
         }
     }
 
-    pub(crate) fn prepare(
-        &mut self,
-        graph: &BusGraph,
-        voices: &VoiceTable,
-        channels: usize,
-        rate: u32,
-    ) {
+    pub fn prepare(&mut self, graph: &BusGraph, voices: &VoiceTable, channels: usize, rate: u32) {
         self.processed = true;
         if !self.enabled {
             return;

@@ -17,20 +17,11 @@ test_access! {
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;
 }
 
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct ReverbSends {
+pub struct ReverbSends {
     pub level: f32,
-#[cfg(feature="test-support")]
     pub sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
-#[cfg(not(feature="test-support"))]
-    pub(crate) sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
-#[cfg(feature="test-support")]
     pub fades: [FadeState; MAX_REVERB_BUSES],
-#[cfg(not(feature="test-support"))]
-    pub(crate) fades: [FadeState; MAX_REVERB_BUSES],
-}
 }
 
 impl Default for ReverbSends {

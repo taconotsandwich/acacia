@@ -29,7 +29,7 @@ impl MixerEngine {
     #[allow(clippy::result_large_err)]
     pub(super) fn apply_captured_command(
         &mut self,
-        mut captured: Box<crate::command_capture::CapturedCommand>,
+        mut captured: Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, MixerEngine>>,
     ) -> Result<(), AudioCommand> {
         if captured.command.is_none() {
             if !self.reclaimer.prepare_objects(2) {

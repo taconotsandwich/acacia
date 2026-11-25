@@ -273,27 +273,21 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
     let mut log = log.rehost::<MixerHost>();
     let replay_memory = acacia_audio_core::AudioMemory::default();
-    let mut registry = acacia_audio_mixer::command_capture::graph_replay::GraphReplayRegistry::new(
-        &log,
+    let mut registry =
+        acacia_audio_capture::graph_replay::GraphReplayRegistry::new(&log, &replay_memory).unwrap();
+    let mut streams = acacia_audio_capture::stream::replay::StreamReplayRegistry::new(
+        &log.commands,
+        Vec::new(),
+        None,
         &replay_memory,
     )
     .unwrap();
-    let mut streams =
-        acacia_audio_mixer::command_capture::stream::replay::StreamReplayRegistry::new(
-            &log.commands,
-            Vec::new(),
-            None,
-            &replay_memory,
-        )
-        .unwrap();
-    let acacia_audio_mixer::command_capture::RecordedAudioCommand::Playback { playback } =
+    let acacia_audio_capture::RecordedAudioCommand::Playback { playback } =
         log.commands.remove(0).command
     else {
         panic!("playback")
     };
-    let acacia_audio_mixer::command_capture::RecordedSource::Graph { graph: recipe, .. } =
-        playback.source
-    else {
+    let acacia_audio_capture::RecordedSource::Graph { graph: recipe, .. } = playback.source else {
         panic!("recipe")
     };
     let registry_storage = replay_memory.usage(None).reserved_bytes;

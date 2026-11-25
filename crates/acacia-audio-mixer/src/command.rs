@@ -125,18 +125,9 @@ impl Default for VoiceStart {
 /// Prepared starts owned by one event. Constructed by the event runtime.
 #[derive(Debug)]
 pub struct VoiceGroup {
-    #[cfg(feature = "test-support")]
     pub commands: Box<[Option<AudioCommand>]>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) commands: Box<[Option<AudioCommand>]>,
-    #[cfg(feature = "test-support")]
     pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) start: Arc<acacia_audio_voice::voice::group::GroupStart>,
-    #[cfg(feature = "test-support")]
     pub _storage: acacia_audio_core::memory::MemoryReservation,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 #[cfg(feature = "test-support")]
@@ -229,10 +220,11 @@ impl AudioCommand {
 }
 
 #[derive(Debug)]
-#[non_exhaustive]
 pub enum AudioCommand {
     #[doc(hidden)]
-    Captured(Box<crate::command_capture::CapturedCommand>),
+    Captured(
+        Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>,
+    ),
     SetAmbisonicRotation {
         voice_id: VoiceId,
         rotation: glam::Quat,

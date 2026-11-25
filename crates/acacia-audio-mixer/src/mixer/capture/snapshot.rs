@@ -23,12 +23,9 @@ struct State<O = AudioCaptureOptions, S = Vec<Speaker>> {
 impl CaptureTap {
     test_access! {
         fn definition(&self) -> (&AudioCaptureOptions, &acacia_audio_core::SpeakerLayout) {
-            let RecordedAnalyzerDefinition::FileCapture {
+            let RecordedFileCaptureDefinition {
                 options, layout, ..
-            } = self.recording.definition()
-            else {
-                unreachable!("file capture recipe");
-            };
+            } = self.recording.definition();
             (options, layout)
         }
     }

@@ -41,6 +41,7 @@ acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-capture = { path = "../acacia-audio-capture" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-event = { path = "../acacia-audio-event" }

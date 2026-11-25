@@ -1,3 +1,5 @@
+use acacia_audio_capture::RecordedAnalyzerDefinition;
+use acacia_audio_capture::RecordedMixerCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedAnalyzerObservation};
@@ -6,8 +8,6 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
-use acacia_audio_mixer::command_capture::RecordedMixerCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;

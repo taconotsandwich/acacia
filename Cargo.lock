@@ -303,6 +303,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
@@ -356,6 +357,28 @@ dependencies = [
  "realfft",
  "serde",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-audio-capture"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-midi",
+ "acacia-audio-mixer",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -425,6 +448,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
@@ -549,6 +573,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",

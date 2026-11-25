@@ -18,20 +18,11 @@ pub(super) struct ParameterState {
 /// Processor and its control state, prepared together outside the callback.
 #[derive(Debug)]
 pub struct PreparedEffect {
-    #[cfg(feature = "test-support")]
     pub processor: Box<dyn DspEffect>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) processor: Box<dyn DspEffect>,
     pub(super) parameters: DspBuffer<ParameterState>,
-    pub(crate) reload: bool,
-    #[cfg(feature = "test-support")]
+    pub reload: bool,
     pub preparation: Option<super::preparation::RetainedPreparation>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) preparation: Option<super::preparation::RetainedPreparation>,
-    #[cfg(feature = "test-support")]
     pub processed: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) processed: bool,
 }
 
 impl PreparedEffect {
@@ -56,7 +47,7 @@ impl PreparedEffect {
         self.processor.as_ref()
     }
 
-    pub(crate) fn parameter_states(
+    pub fn parameter_states(
         &self,
     ) -> impl Iterator<Item = (Option<f32>, bool, &acacia_audio_clock::AutomationCurve)> {
         self.parameters
@@ -64,7 +55,7 @@ impl PreparedEffect {
             .map(|parameter| (parameter.base, parameter.modulated, &parameter.curve))
     }
 
-    pub(crate) fn restore_parameter_state(
+    pub fn restore_parameter_state(
         &mut self,
         index: usize,
         base: f32,

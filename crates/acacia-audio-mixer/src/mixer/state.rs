@@ -26,10 +26,7 @@ use acacia_audio_capture_api::FadeState;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_voice::voice::source::VoiceState;
 use acacia_audio_voice::voice::stream::StreamingVoiceSource;
-#[cfg(feature = "test-support")]
-pub mod checkpoint;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod checkpoint;
+mod checkpoint;
 pub mod delivery;
 #[cfg(feature = "test-support")]
 pub mod groups;
@@ -44,7 +41,7 @@ pub mod virtualization;
 #[cfg(not(feature = "test-support"))]
 mod virtualization;
 
-pub(crate) use render::graph_clip::MixerGraphClip;
+pub use render::graph_clip::MixerGraphClip;
 
 pub use render::reflections::{ReflectionLimits, ReflectionStorage};
 
@@ -53,65 +50,32 @@ pub use render::reflections::RecordedReflections;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
-    #[cfg(feature = "test-support")]
     pub reverb: reverb_zones::ReverbSends,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) reverb: reverb_zones::ReverbSends,
-    #[cfg(feature = "test-support")]
     pub listener_occlusion:
         [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) listener_occlusion:
-        [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
-    pub(crate) paths: acacia_audio_spatial::spatial::paths::VoicePaths,
+    pub paths: acacia_audio_spatial::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     pub default_mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
-    #[cfg(feature = "test-support")]
     pub physical_slot: Option<usize>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) physical_slot: Option<usize>,
-    #[cfg(feature = "test-support")]
     pub time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) time_stretch:
-        Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
-    pub(crate) time_stretch_routes:
-        [Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2],
-    pub(crate) preset_pending: bool,
-    pub(crate) group_start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
-    pub(crate) effect_tail: usize,
-    pub(crate) key_off: bool,
-    pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::ModulatorState>;
+    pub time_stretch_routes: [Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2],
+    pub preset_pending: bool,
+    pub group_start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
+    pub effect_tail: usize,
+    pub key_off: bool,
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::ModulatorState>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    #[cfg(feature = "test-support")]
     pub pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>;
         acacia_audio_pcm::MAX_SUBSCRIPTIONS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>;
-        acacia_audio_pcm::MAX_SUBSCRIPTIONS],
-    #[cfg(feature = "test-support")]
     pub send_automation:
         [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) send_automation:
-        [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    #[cfg(feature = "test-support")]
     pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
         acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    #[cfg(feature = "test-support")]
     pub effects: crate::dsp::chain::EffectChain,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) effects: crate::dsp::chain::EffectChain,
-    #[cfg(feature = "test-support")]
     pub tail_remaining: Option<usize>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) tail_remaining: Option<usize>,
-    pub(crate) routing_epoch: u64,
-    pub(crate) compensation_tail: usize,
+    pub routing_epoch: u64,
+    pub compensation_tail: usize,
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
@@ -127,64 +91,37 @@ pub struct ActiveVoice {
     /// 32-bit `usize`.
     pub playback_position: u64,
     pub resample_phase: f64,
-    pub(crate) resample_history: acacia_audio_core::resample::ResampleHistory,
+    pub resample_history: acacia_audio_core::resample::ResampleHistory,
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
-    #[cfg(feature = "test-support")]
     pub virtualization: crate::event::VirtualSettings,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) virtualization: crate::event::VirtualSettings,
     #[cfg(feature = "test-support")]
     /// Lost its physical slot under a behaviour that resumes on return.
     pub virtual_away: bool,
     #[cfg(not(feature = "test-support"))]
     /// Lost its physical slot under a behaviour that resumes on return.
-    pub(crate) virtual_away: bool,
-    pub(crate) evicted_voice: Option<VoiceId>,
+    pub virtual_away: bool,
+    pub evicted_voice: Option<VoiceId>,
     pub volume: f32,
     pub volume_fade: FadeState,
     pub ducking_fade: FadeState,
     pub ducking_sample: u64,
-    #[cfg(feature = "test-support")]
     pub gain_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) gain_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(feature = "test-support")]
     pub pan_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) pan_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(feature = "test-support")]
     pub transpose_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) transpose_automation: acacia_audio_clock::AutomationCurve,
     pub playback_rate: f32,
-    #[cfg(feature = "test-support")]
     pub tape: FadeState,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) tape: FadeState,
     pub pan: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
     pub state: VoiceState,
     pub fade: FadeState,
-    #[cfg(feature = "test-support")]
     pub seek_ramp: FadeState,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) seek_ramp: FadeState,
-    pub(crate) transition_out: bool,
-    #[cfg(feature = "test-support")]
+    pub transition_out: bool,
     pub pending_seek: Option<playhead::PendingSeek>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) pending_seek: Option<playhead::PendingSeek>,
-    #[cfg(feature = "test-support")]
     pub start_at: Option<acacia_audio_clock::ScheduledTime>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) start_at: Option<acacia_audio_clock::ScheduledTime>,
-    #[cfg(feature = "test-support")]
     pub pending_stop: Option<stop::PendingStop>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) pending_stop: Option<stop::PendingStop>,
     pub spatial: Option<PreparedSpatialParams>,
 }
 
@@ -234,11 +171,11 @@ pub enum VoiceSampleSource {
 
 #[derive(Debug)]
 pub struct MixerEngine {
-    command_position: crate::command_capture::receipt::RenderPosition,
-    reverb_zones: Box<acacia_audio_spatial::PreparedReverbZones>,
-    transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
+    pub command_position: acacia_audio_capture_api::RenderPosition,
+    pub reverb_zones: Box<acacia_audio_spatial::PreparedReverbZones>,
+    pub transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
-    compensation: Option<Box<super::compensation::LatencyCompensation>>,
+    pub compensation: Option<Box<super::compensation::LatencyCompensation>>,
     pub master_id: BusId,
     pub listeners: ListenerSet,
     pub master_volume: f32,
@@ -246,42 +183,23 @@ pub struct MixerEngine {
     pub clock: Arc<DspClock>,
     pub active_voices: VoiceTable,
     pub scheduled_voices: ScheduledTable,
-    #[cfg(feature = "test-support")]
     pub render_limits: RenderLimits,
-    #[cfg(not(feature = "test-support"))]
-    render_limits: RenderLimits,
-    #[cfg(feature = "test-support")]
     pub output_sample_rate: u32,
-    #[cfg(not(feature = "test-support"))]
-    output_sample_rate: u32,
-    #[cfg(feature = "test-support")]
     pub mix_layout: Arc<crate::state::prepared_layout::PreparedLayout>,
-    #[cfg(not(feature = "test-support"))]
-    mix_layout: Arc<crate::state::prepared_layout::PreparedLayout>,
-    #[cfg(feature = "test-support")]
     pub render_scratch: RenderScratch,
-    #[cfg(not(feature = "test-support"))]
-    render_scratch: RenderScratch,
-    #[cfg(feature = "test-support")]
     pub spatial_voices:
         acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
-    #[cfg(not(feature = "test-support"))]
-    spatial_voices:
-        acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
-    reflections: Option<Box<ReflectionStorage>>,
+    pub reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
-    spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,
-    default_speed_of_sound: f32,
+    pub default_speed_of_sound: f32,
     delivery: Option<acacia_audio_voice::voice::monitor::delivery::DeliveryQueue>,
 }
 
-#[cfg(feature = "test-support")]
 pub mod scratch;
-#[cfg(not(feature = "test-support"))]
-mod scratch;
 
 use scratch::RenderScratch;
 
@@ -298,16 +216,13 @@ impl MixerEngine {
         )
         .expect("standalone mixer storage")
     }
-    test_access! {
-
-        pub(crate) fn new_with_diagnostics(
-            config: &AudioConfig,
-            diagnostics: AudioDiagnostics,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, acacia_audio_core::AudioError> {
-            let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize, memory)?;
-            Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx), memory)
-        }
+    pub fn new_with_diagnostics(
+        config: &AudioConfig,
+        diagnostics: AudioDiagnostics,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, acacia_audio_core::AudioError> {
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize, memory)?;
+        Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx), memory)
     }
 
     fn build(
@@ -458,23 +373,10 @@ mod commands;
 pub mod effects;
 #[cfg(not(feature = "test-support"))]
 mod effects;
-#[cfg(feature = "test-support")]
 pub mod playhead;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod playhead;
 pub mod render;
-#[cfg(feature = "test-support")]
 pub mod reverb_zones;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod reverb_zones;
-#[cfg(feature = "test-support")]
 pub mod stop;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod stop;
-
-#[cfg(test)]
-#[path = "../tests/mixer/spatial_memory.rs"]
-mod spatial_memory_tests;
 
 pub trait MixerEngineInternal: Sized {
     fn apply_runtime_update(

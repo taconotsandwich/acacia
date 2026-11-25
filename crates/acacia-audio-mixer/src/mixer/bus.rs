@@ -12,44 +12,20 @@ use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct Bus {
-    #[cfg(feature = "test-support")]
     pub sidechain_levels: super::sidechain::SidechainHistory,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) sidechain_levels: super::sidechain::SidechainHistory,
     pub id: BusId,
     pub name: String,
     pub parent: Option<BusId>,
     pub children: DspBuffer<BusId>,
     pub volume: f32,
-    #[cfg(feature = "test-support")]
     pub fade: FadeState,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade: FadeState,
-    #[cfg(feature = "test-support")]
     pub gain_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) gain_automation: acacia_audio_clock::AutomationCurve,
-    #[cfg(feature = "test-support")]
     pub snapshot: super::snapshot_ramp::SnapshotMix,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) snapshot: super::snapshot_ramp::SnapshotMix,
-    #[cfg(feature = "test-support")]
     pub modulators: acacia_audio_voice::voice::effect_modulation::Modulators,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) modulators: acacia_audio_voice::voice::effect_modulation::Modulators,
-    #[cfg(feature = "test-support")]
     pub effects: EffectChain,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) effects: EffectChain,
-    #[cfg(feature = "test-support")]
     pub analyzers: AnalyzerSlots,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) analyzers: AnalyzerSlots,
     pub meter: Arc<BusMeter>,
-    #[cfg(feature = "test-support")]
     pub duck_gain: f32,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) duck_gain: f32,
     pub muted: bool,
     pub soloed: bool,
     pub paused: bool,
@@ -95,13 +71,7 @@ impl Bus {
     }
 
     /// Let the meter and the analyzers see the finished block.
-    pub(crate) fn observe(
-        &mut self,
-        samples: usize,
-        channels: usize,
-        rate: u32,
-        start_sample: u64,
-    ) {
+    pub fn observe(&mut self, samples: usize, channels: usize, rate: u32, start_sample: u64) {
         self.sidechain_levels
             .record(&self.mix_buffer[..samples], channels, start_sample);
         self.meter

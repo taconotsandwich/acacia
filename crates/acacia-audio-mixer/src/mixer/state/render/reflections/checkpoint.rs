@@ -167,42 +167,38 @@ impl RecordedTap {
 }
 
 impl RecordedReflections {
-    test_access! {
-        /// Storage holding what was recorded, for a mixer of `slots` physical voices
-        /// rendering blocks up to `max_frames`.
-        pub(crate) fn prepare(
-            self,
-            slots: usize,
-            max_frames: usize,
-            memory: &AudioMemory,
-        ) -> Result<ReflectionStorage, AudioError> {
-            let mut storage = ReflectionStorage::new(self.limits, memory)?;
-            if !storage.fits(slots, max_frames)
-                || self.lines.len() != storage.lines.len()
-                || self.entries.len() > storage.entries.capacity()
-            {
-                return Err(invalid());
-            }
-            for entry in self.entries {
-                entry.taps.iter().try_for_each(VoiceTap::validate)?;
-                storage.entries.push_reserved(VoiceEntry {
-                    voice: entry.voice,
-                    taps: entry.taps.into_boxed_slice(),
-                });
-            }
-            for (line, recorded) in storage.lines.iter_mut().zip(self.lines) {
-                line.restore(recorded, self.limits.delay_frames)?;
-            }
-            storage.generation = self.generation;
-            Ok(storage)
+    /// Storage holding what was recorded, for a mixer of `slots` physical voices
+    /// rendering blocks up to `max_frames`.
+    pub fn prepare(
+        self,
+        slots: usize,
+        max_frames: usize,
+        memory: &AudioMemory,
+    ) -> Result<ReflectionStorage, AudioError> {
+        let mut storage = ReflectionStorage::new(self.limits, memory)?;
+        if !storage.fits(slots, max_frames)
+            || self.lines.len() != storage.lines.len()
+            || self.entries.len() > storage.entries.capacity()
+        {
+            return Err(invalid());
         }
+        for entry in self.entries {
+            entry.taps.iter().try_for_each(VoiceTap::validate)?;
+            storage.entries.push_reserved(VoiceEntry {
+                voice: entry.voice,
+                taps: entry.taps.into_boxed_slice(),
+            });
+        }
+        for (line, recorded) in storage.lines.iter_mut().zip(self.lines) {
+            line.restore(recorded, self.limits.delay_frames)?;
+        }
+        storage.generation = self.generation;
+        Ok(storage)
     }
 }
 
 impl ReflectionStorage {
-    pub(in crate::mixer::state) fn recorded(
-        &self,
-    ) -> RecordedReflections<impl Serialize + '_, impl Serialize + '_> {
+    pub fn recorded(&self) -> RecordedReflections<impl Serialize + '_, impl Serialize + '_> {
         RecordedReflections {
             limits: self.limits,
             generation: self.generation,

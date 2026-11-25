@@ -32,18 +32,9 @@ pub(crate) struct ProcessBlock {
 }
 
 pub struct EffectChain {
-    #[cfg(feature = "test-support")]
     pub order: EffectOrder,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) order: EffectOrder,
-    #[cfg(feature = "test-support")]
     pub slots: [Option<PreparedEffect>; MAX_EFFECTS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) slots: [Option<PreparedEffect>; MAX_EFFECTS],
-    #[cfg(feature = "test-support")]
     pub bypass: [bool; MAX_EFFECTS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) bypass: [bool; MAX_EFFECTS],
 }
 
 impl fmt::Debug for EffectChain {
@@ -70,22 +61,20 @@ impl Default for EffectChain {
 }
 
 impl EffectChain {
-    test_access! {
-        pub(crate) fn from_config(
-            config: &[DspEffectConfig],
-            limits: RenderLimits,
-            rate: u32,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, acacia_audio_core::AudioError> {
-            let mut chain = Self {
-                order: EffectOrder::from_count(config.len()),
-                ..Self::default()
-            };
-            for (slot, config) in chain.slots.iter_mut().zip(config) {
-                *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
-            }
-            Ok(chain)
+    pub fn from_config(
+        config: &[DspEffectConfig],
+        limits: RenderLimits,
+        rate: u32,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, acacia_audio_core::AudioError> {
+        let mut chain = Self {
+            order: EffectOrder::from_count(config.len()),
+            ..Self::default()
+        };
+        for (slot, config) in chain.slots.iter_mut().zip(config) {
+            *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
         }
+        Ok(chain)
     }
 
     /// Run every effect that is not bypassed and time each occupied slot
@@ -210,7 +199,7 @@ impl EffectChain {
         }
     }
 
-    pub(crate) fn set_param(
+    pub fn set_param(
         &mut self,
         slot: usize,
         index: usize,

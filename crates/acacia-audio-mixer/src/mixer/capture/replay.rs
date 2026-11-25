@@ -1,7 +1,6 @@
 use super::*;
-test_access! {
 
-pub(crate) struct ReplayCapture {
+pub struct ReplayCapture {
     consumer: memory::Consumer,
     shared: Arc<CaptureShared>,
     layout: acacia_audio_core::SpeakerLayout,
@@ -9,10 +8,9 @@ pub(crate) struct ReplayCapture {
     format: AudioCaptureFormat,
     memory: acacia_audio_core::AudioMemory,
 }
-}
 
 impl ReplayCapture {
-    pub(crate) fn new(
+    pub fn new(
         layout: &acacia_audio_core::SpeakerLayout,
         sample_rate: u32,
         options: &AudioCaptureOptions,
@@ -31,7 +29,7 @@ impl ReplayCapture {
         Ok((tap, output))
     }
 
-    pub(crate) fn export(&mut self, path: &Path) -> Result<AudioCaptureStatus, AudioError> {
+    pub fn export(&mut self, path: &Path) -> Result<AudioCaptureStatus, AudioError> {
         let reservation = memory::writer(Some(&self.memory), 0, self.layout.channels())?;
         let (mut writer, order) =
             wave::create(path, &self.layout, self.sample_rate, self.format, None)?;

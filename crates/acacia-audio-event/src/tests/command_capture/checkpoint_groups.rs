@@ -1,10 +1,10 @@
 use super::*;
+use acacia_audio_capture::RecordedGroupCheckpoint;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::command_capture::RecordedGroupCheckpoint;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_voice::voice::group::GroupStart;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;

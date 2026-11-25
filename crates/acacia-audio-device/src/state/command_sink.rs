@@ -17,7 +17,7 @@ impl AudioState {
                 generation: self.runtime_generation,
                 clock: Arc::clone(&self.clock),
                 memory: self.memory(),
-                capture: Arc::clone(&self.command_capture),
+                capture: Arc::<acacia_audio_capture::CaptureSlot>::clone(&self.command_capture),
             }
         }
     }
@@ -49,7 +49,7 @@ pub(super) fn send_command(
     runtime: Option<&AudioRuntimeControl>,
     generation: u64,
     clock: &DspClock,
-    capture: &acacia_audio_mixer::command_capture::CaptureSlot,
+    capture: &acacia_audio_capture::CaptureSlot,
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
     acacia_audio_mixer::state::command_sink::send_command(

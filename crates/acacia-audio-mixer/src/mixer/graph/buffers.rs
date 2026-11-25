@@ -10,7 +10,7 @@ test_access! {
 pub(super) struct GraphScratch {
     pub(super) send_buffer: DspBuffer<f32>,
     pub(super) duck_gains: DspBuffer<f32>,
-    pub(super) modulation: ModulationBlock,
+    pub modulation: ModulationBlock,
     pub(super) modulation_inputs: SidechainInputs,
     memory: AudioMemory,
     _modulation_storage: MemoryReservation,
@@ -28,7 +28,7 @@ impl std::fmt::Debug for GraphScratch {
 }
 
 impl GraphScratch {
-    pub(super) fn new(limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid = || AudioError::InvalidParameter {
             name: "graph buffers",
             reason: "capacity exceeds the addressable range",

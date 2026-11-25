@@ -5,9 +5,9 @@ use acacia_audio_voice::voice::monitor::PlaybackState;
 
 #[derive(Debug)]
 pub struct RuntimeUpdate {
-    pub(crate) generation: u64,
-    pub(crate) receiver: Option<RuntimeReceiver<RuntimeAudioCommand>>,
-    pub(crate) graph: Option<Box<BusGraph>>,
+    pub generation: u64,
+    pub receiver: Option<RuntimeReceiver<RuntimeAudioCommand>>,
+    pub graph: Option<Box<BusGraph>>,
 }
 
 impl Drop for RuntimeUpdate {

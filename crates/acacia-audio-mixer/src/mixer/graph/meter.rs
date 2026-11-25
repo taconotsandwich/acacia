@@ -82,9 +82,9 @@ pub struct BusMeter {
     pub effects: [EffectMeter; MAX_EFFECTS],
     #[cfg(not(feature = "test-support"))]
     /// What each effect slot of the bus costs, written where the chain runs.
-    pub(crate) effects: [EffectMeter; MAX_EFFECTS],
+    pub effects: [EffectMeter; MAX_EFFECTS],
     /// The bus's HDR window, written where the window moves.
-    pub(crate) hdr: super::hdr::HdrMeter,
+    pub hdr: super::hdr::HdrMeter,
     _storage: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 

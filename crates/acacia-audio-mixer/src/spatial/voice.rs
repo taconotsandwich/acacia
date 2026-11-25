@@ -9,32 +9,21 @@ use acacia_audio_spatial::spatial::listeners::ListenerMix;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
-#[cfg(feature = "test-support")]
-pub mod state;
-#[cfg(not(feature = "test-support"))]
-mod state;
-pub use state::{RecordedSpatialListener, RecordedSpatialVoice};
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct SpatialVoiceState {
+pub struct SpatialVoiceState {
     pub voice: Option<VoiceId>,
     pub listeners: [SpatialListenerState; MAX_LISTENERS],
-    kind: Spatializer,
+    pub kind: Spatializer,
 }
-}
-test_access! {
-
 
 #[derive(Debug)]
-pub(crate) struct SpatialListenerState {
+pub struct SpatialListenerState {
     pub renderer: Box<dyn HrtfSpatializer>,
     pub filter: OcclusionFilter,
-    path_filter: OcclusionFilter,
-    path_enabled: bool,
+    pub path_filter: OcclusionFilter,
+    pub path_enabled: bool,
     pub direction: glam::Vec3,
-    active: bool,
-}
+    pub active: bool,
 }
 
 impl SpatialVoiceState {

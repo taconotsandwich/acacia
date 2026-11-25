@@ -29,11 +29,11 @@ pub struct VoiceTable {
 }
 
 impl VoiceTable {
-    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+    pub fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
         reserve_slots::<ActiveVoice>(&self.memory, self.slots.len())
     }
 
-    pub(crate) fn restore_slots(
+    pub fn restore_slots(
         &mut self,
         slots: Vec<Option<ActiveVoice>>,
         reservation: MemoryReservation,
@@ -126,18 +126,15 @@ impl VoiceTable {
         self.len -= 1;
         slot.take()
     }
-    test_access! {
-
-        pub(crate) fn slots(&self) -> &[Option<ActiveVoice>] {
-            &self.slots
-        }
+    pub fn slots(&self) -> &[Option<ActiveVoice>] {
+        &self.slots
     }
 
     pub(crate) fn free_slots(&self) -> usize {
         self.slots.len() - self.len
     }
 
-    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
+    pub fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
         &mut self.slots
     }
 
@@ -215,11 +212,11 @@ pub struct ScheduledTable {
 }
 
 impl ScheduledTable {
-    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+    pub fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
         reserve_slots::<ScheduledVoice>(&self.memory, self.slots.len())
     }
 
-    pub(crate) fn restore_slots(
+    pub fn restore_slots(
         &mut self,
         slots: Vec<Option<ScheduledVoice>>,
         reservation: MemoryReservation,
@@ -340,14 +337,11 @@ impl ScheduledTable {
         self.len -= 1;
         self.slots[index].take()
     }
-    test_access! {
-
-        pub(crate) fn slots(&self) -> &[Option<ScheduledVoice>] {
-            &self.slots
-        }
+    pub fn slots(&self) -> &[Option<ScheduledVoice>] {
+        &self.slots
     }
 
-    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
+    pub fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
         &mut self.slots
     }
 

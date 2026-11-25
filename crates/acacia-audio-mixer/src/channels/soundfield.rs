@@ -15,14 +15,11 @@ mod paths;
 
 #[derive(Debug)]
 pub struct PreparedAmbisonic {
-    pub(crate) options: AmbisonicOptions,
-    #[cfg(feature = "test-support")]
+    pub options: AmbisonicOptions,
     pub source_rotation: Quat,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) source_rotation: Quat,
     decoder: ChannelMixMatrix,
     matrix: ChannelMixMatrix,
-    pub(crate) gain: f32,
+    pub gain: f32,
     filter: acacia_audio_spatial::spatial::occlusion::OcclusionFilter,
     paths: paths::SoundfieldPaths,
     _storage: acacia_audio_core::memory::MemoryReservation,
@@ -162,7 +159,7 @@ impl PreparedAmbisonic {
         }
     }
 
-    pub(crate) fn filter(
+    pub fn filter(
         &mut self,
         samples: &mut [f32],
         channels: usize,

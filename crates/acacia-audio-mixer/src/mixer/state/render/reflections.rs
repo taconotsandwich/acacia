@@ -58,22 +58,20 @@ pub struct ReflectionLimits {
 }
 
 impl ReflectionLimits {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            let positive = [self.slots, self.entries, self.taps, self.max_frames];
-            if positive
-                .iter()
-                .chain([&self.delay_frames])
-                .any(|value| *value > MAX_LIMIT)
-                || positive.contains(&0)
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "reflection limits",
-                    reason: "must be positive and within the addressable range",
-                });
-            }
-            Ok(())
+    pub fn validate(&self) -> Result<(), AudioError> {
+        let positive = [self.slots, self.entries, self.taps, self.max_frames];
+        if positive
+            .iter()
+            .chain([&self.delay_frames])
+            .any(|value| *value > MAX_LIMIT)
+            || positive.contains(&0)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "reflection limits",
+                reason: "must be positive and within the addressable range",
+            });
         }
+        Ok(())
     }
 }
 
@@ -330,7 +328,7 @@ pub struct ReflectionStorage {
 }
 
 impl ReflectionStorage {
-    pub(crate) fn limits(&self) -> ReflectionLimits {
+    pub fn limits(&self) -> ReflectionLimits {
         self.limits
     }
 

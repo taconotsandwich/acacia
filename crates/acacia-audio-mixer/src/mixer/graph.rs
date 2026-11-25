@@ -37,10 +37,6 @@ use buffers::GraphScratch;
 pub mod config;
 pub mod meter;
 pub mod prepared_meters;
-#[cfg(feature = "test-support")]
-pub mod recorded;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod recorded;
 
 use config::PreparedConfig;
 
@@ -55,10 +51,7 @@ use hdr::HdrWindows;
 pub struct Vca {
     pub name: String,
     pub volume: f32,
-    #[cfg(feature = "test-support")]
     pub fade: FadeState,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade: FadeState,
     gains: DspBuffer<f32>,
     _name_storage: acacia_audio_core::memory::MemoryReservation,
 }
@@ -68,18 +61,9 @@ pub struct BusGraph {
     preparation: PreparedConfig,
     pub buses: DspBuffer<Bus>,
     pub vcas: DspBuffer<Vca>,
-    #[cfg(feature = "test-support")]
     pub layout: GraphLayout,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) layout: GraphLayout,
-    #[cfg(feature = "test-support")]
     pub send_automation: DspBuffer<acacia_audio_clock::AutomationCurve>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) send_automation: DspBuffer<acacia_audio_clock::AutomationCurve>,
-    #[cfg(feature = "test-support")]
     pub hdr: HdrWindows,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) hdr: HdrWindows,
     scratch: GraphScratch,
     pub(crate) solo: super::solo::SoloRouting,
     #[cfg(feature = "test-support")]
@@ -89,11 +73,8 @@ pub struct BusGraph {
     default_layout: GraphLayout,
     defaults: DspBuffer<f32>,
     vca_defaults: DspBuffer<f32>,
-    #[cfg(feature = "test-support")]
     pub limits: RenderLimits,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) limits: RenderLimits,
-    pub(crate) sample_rate: u32,
+    pub sample_rate: u32,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -203,11 +184,8 @@ impl BusGraph {
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
         self.layout.index(id).map(|index| &mut self.buses[index])
     }
-    test_access! {
-
-        pub(crate) fn recording_config(&self) -> &AudioConfig {
-            &self.preparation
-        }
+    pub fn recording_config(&self) -> &AudioConfig {
+        &self.preparation
     }
 
     /// Put `analyzer` in the bus's slot and return what was there. An

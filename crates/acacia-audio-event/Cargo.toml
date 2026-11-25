@@ -202,6 +202,7 @@ criterion.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
 acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
+acacia-audio-capture = { path = "../acacia-audio-capture", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }

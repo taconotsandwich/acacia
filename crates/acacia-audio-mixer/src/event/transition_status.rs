@@ -44,14 +44,8 @@ pub struct RecordedTransitionProgress {
 /// This observation owns no musical deadline and cannot retain scheduling quota.
 #[derive(Debug)]
 pub struct TransitionProgress {
-    #[cfg(feature = "test-support")]
     pub cancellation: acacia_audio_capture_api::DecisionTrace,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) cancellation: acacia_audio_capture_api::DecisionTrace,
-    #[cfg(feature = "test-support")]
     pub fade_commit: acacia_audio_capture_api::DecisionTrace,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade_commit: acacia_audio_capture_api::DecisionTrace,
     replaying: bool,
     _storage: acacia_audio_core::memory::MemoryReservation,
     pub start: Arc<GroupStart>,
@@ -61,7 +55,7 @@ pub struct TransitionProgress {
 }
 
 impl TransitionProgress {
-    pub(crate) fn checkpoint(&self) -> RecordedTransitionProgress {
+    pub fn checkpoint(&self) -> RecordedTransitionProgress {
         let departure = self.departure.load(Ordering::Acquire);
         RecordedTransitionProgress {
             phase: self.phase.load(Ordering::Acquire),
@@ -70,10 +64,7 @@ impl TransitionProgress {
         }
     }
 
-    pub(crate) fn restore_checkpoint(
-        &self,
-        state: RecordedTransitionProgress,
-    ) -> Result<(), AudioError> {
+    pub fn restore_checkpoint(&self, state: RecordedTransitionProgress) -> Result<(), AudioError> {
         if state.phase > TransitionPhase::Rejected as u8
             || state.phase == TransitionPhase::Started as u8
             || (state.phase == TransitionPhase::Fading as u8 && state.departure.is_none())
@@ -191,26 +182,23 @@ impl TransitionProgress {
         }
     }
 
-    test_access! {
-
-        pub(crate) fn replay(
-            start: Arc<GroupStart>,
-            sample: u64,
-            cancellation: acacia_audio_capture_api::RecordedDecision,
-            fade: acacia_audio_capture_api::RecordedDecision,
-            failed: Arc<acacia_audio_capture_api::ReplayFailure>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, AudioError> {
-            Ok(Self {
-                cancellation: acacia_audio_capture_api::DecisionTrace::replay(
-                    cancellation,
-                    Arc::clone(&failed),
-                )?,
-                fade_commit: acacia_audio_capture_api::DecisionTrace::replay(fade, failed)?,
-                replaying: true,
-                ..Self::new(start, sample, memory)?
-            })
-        }
+    pub fn replay(
+        start: Arc<GroupStart>,
+        sample: u64,
+        cancellation: acacia_audio_capture_api::RecordedDecision,
+        fade: acacia_audio_capture_api::RecordedDecision,
+        failed: Arc<acacia_audio_capture_api::ReplayFailure>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            cancellation: acacia_audio_capture_api::DecisionTrace::replay(
+                cancellation,
+                Arc::clone(&failed),
+            )?,
+            fade_commit: acacia_audio_capture_api::DecisionTrace::replay(fade, failed)?,
+            replaying: true,
+            ..Self::new(start, sample, memory)?
+        })
     }
 
     pub(crate) fn update_destination(&self, sample: u64) {

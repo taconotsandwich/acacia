@@ -1,8 +1,8 @@
 use super::*;
+use acacia_audio_capture::RecordedSpatializers;
+use acacia_audio_capture::spatializers::BorrowedSpatializers;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::command_capture::RecordedSpatializers;
-use acacia_audio_mixer::command_capture::spatializers::BorrowedSpatializers;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::{self, Spatializer};

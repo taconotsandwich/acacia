@@ -3,6 +3,8 @@ pub mod analyzer_recording;
 pub mod decision;
 pub mod document;
 pub mod json;
+pub mod receipt;
+pub mod sidechain;
 pub mod snapshot;
 pub mod storage;
 pub mod stream;
@@ -18,6 +20,8 @@ pub use analyzer_recording::{AnalyzerRecording, AnalyzerRecordingState, Analyzer
 pub use decision::{DecisionTrace, RecordedDecision, ReplayFailure};
 pub use document::{AudioCommandCaptureLog, AudioCommandRecord, CaptureDocument};
 pub use json::JsonStorage;
+pub use receipt::{CapturedCommand, CheckpointCapture, CommandRecorder, Receipt, RenderPosition};
+pub use sidechain::RecordedSidechainHistory;
 pub use snapshot::BorrowedSampleBits;
 pub use stream::{
     CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation,

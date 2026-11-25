@@ -151,7 +151,8 @@ fn graph_preparation_reuses_unchanged_storage_and_stages_replacement_overlap() {
 
 #[test]
 fn replay_sidechain_history_is_admitted_and_retains_its_memory_owner() {
-    use crate::command_capture::RecordedSidechainHistory;
+    use crate::mixer::sidechain::SidechainHistory;
+    use acacia_audio_capture_api::RecordedSidechainHistory;
     let memory = AudioMemory::default();
     let recorded = RecordedSidechainHistory {
         levels: vec![0.25; 16],
@@ -162,12 +163,12 @@ fn replay_sidechain_history_is_admitted_and_retains_its_memory_owner() {
     };
     memory.set_limit(None, 191).unwrap();
     assert!(matches!(
-        recorded.clone().prepare(&memory),
+        SidechainHistory::from_recorded(recorded.clone(), &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, 192).unwrap();
-    let restored = recorded.prepare(&memory).unwrap();
+    let restored = SidechainHistory::from_recorded(recorded, &memory).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 192);
     assert_eq!(restored.delayed(16), 0.25);
     assert_eq!(restored.delayed(8), 0.0);

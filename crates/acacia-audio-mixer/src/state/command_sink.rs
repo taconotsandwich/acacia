@@ -15,7 +15,7 @@ pub struct CommandSink {
     pub generation: u64,
     pub clock: Arc<DspClock>,
     pub memory: acacia_audio_core::AudioMemory,
-    pub capture: Arc<crate::command_capture::CaptureSlot>,
+    pub capture: Arc<dyn acacia_audio_capture_api::CommandRecorder<AudioCommand>>,
 }
 
 impl CommandSink {
@@ -38,7 +38,7 @@ impl CommandSink {
                 .map(|control| control.generation.as_ref()),
             self.generation,
             &self.clock,
-            &self.capture,
+            self.capture.as_ref(),
             command,
         )
     }
@@ -64,10 +64,10 @@ pub fn send_command(
     runtime: Option<&AtomicU64>,
     generation: u64,
     clock: &DspClock,
-    capture: &crate::command_capture::CaptureSlot,
+    capture: &dyn acacia_audio_capture_api::CommandRecorder<AudioCommand>,
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
-    let result = capture.submit(command, clock.current_samples(), |command| {
+    let result = capture.submit(command, clock.current_samples(), &mut |command| {
         send_uncaptured(sender, runtime, generation, command)
     });
     if result.is_err() {

@@ -12,15 +12,14 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::*;
-use acacia_audio_mixer::command_capture::{
+use acacia_audio_capture::{
+    analyzers::replay::AnalyzerReplayRegistry, stream::replay::StreamReplayRegistry,
+};
+use acacia_audio_capture::{
     graph_replay::{GraphReplayRegistry, ReplayContext},
     transition_voice::BorrowedPreparedVoice,
 };
 use acacia_audio_mixer::dsp::chain::EffectChain;
-use acacia_audio_mixer::{
-    command_capture::analyzers::replay::AnalyzerReplayRegistry,
-    command_capture::stream::replay::StreamReplayRegistry,
-};
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 pub(super) fn context(run: &Run) -> ReplayContext {

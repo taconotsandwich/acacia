@@ -9,18 +9,15 @@ use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSo
 /// inaudible on sustained material and costs less latency than one small
 /// render block.
 const SEEK_RAMP_SECONDS: f64 = 0.002;
-test_access! {
-
 /// A freshly opened stream waiting to take over a streamed voice.
 #[derive(Debug)]
-pub(crate) struct StreamReplacement {
+pub struct StreamReplacement {
     pub stream: StreamingVoiceSource,
     pub release: Option<StreamingVoiceSource>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
     pub offset_seconds: f64,
-}
 }
 
 test_access! {
@@ -30,20 +27,17 @@ test_access! {
     clippy::large_enum_variant,
     reason = "queuing a stream replacement must not allocate a box on the callback"
 )]
-pub(crate) enum SeekTarget {
+pub enum SeekTarget {
     Frame(u64),
     Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Stream(StreamReplacement),
 }
 }
 
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct PendingSeek {
+pub struct PendingSeek {
     pub target: SeekTarget,
     pub at: u64,
-}
 }
 
 pub(super) fn seek_ramp_frames(sample_rate: u32) -> u32 {

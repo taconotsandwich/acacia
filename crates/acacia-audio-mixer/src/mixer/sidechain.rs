@@ -1,43 +1,37 @@
-use crate::command_capture::RecordedSidechainHistory;
+use acacia_audio_capture_api::RecordedSidechainHistory;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_effects::DspSidechainInternal;
-test_access! {
-
 #[derive(Debug, Default)]
-pub(crate) struct SidechainHistory {
+pub struct SidechainHistory {
     levels: DspBuffer<f32>,
     pcm: DspBuffer<f32>,
     channels: usize,
     delay_frames: usize,
     range: std::ops::Range<u64>,
 }
-}
-
-impl RecordedSidechainHistory {
-    test_access! {
-        pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<SidechainHistory, AudioError> {
-            Ok(SidechainHistory {
-                levels: DspBuffer::copy_from(&self.levels, memory)?,
-                pcm: DspBuffer::copy_from(&self.pcm, memory)?,
-                channels: self.channels,
-                delay_frames: self.delay_frames,
-                range: self.range,
-            })
-        }
-    }
-}
 
 impl SidechainHistory {
-    test_access! {
-        pub(crate) fn snapshot(&self) -> RecordedSidechainHistory<&[f32]> {
-            RecordedSidechainHistory {
-                levels: &self.levels,
-                pcm: &self.pcm,
-                channels: self.channels,
-                delay_frames: self.delay_frames,
-                range: self.range.clone(),
-            }
+    pub fn from_recorded(
+        recorded: RecordedSidechainHistory,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            levels: DspBuffer::copy_from(&recorded.levels, memory)?,
+            pcm: DspBuffer::copy_from(&recorded.pcm, memory)?,
+            channels: recorded.channels,
+            delay_frames: recorded.delay_frames,
+            range: recorded.range,
+        })
+    }
+
+    pub fn snapshot(&self) -> RecordedSidechainHistory<&[f32]> {
+        RecordedSidechainHistory {
+            levels: &self.levels,
+            pcm: &self.pcm,
+            channels: self.channels,
+            delay_frames: self.delay_frames,
+            range: self.range.clone(),
         }
     }
     test_access! {

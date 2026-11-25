@@ -26,24 +26,18 @@ impl PreparedLayout {
         let speakers = layout.speakers().map_or(0, <[Speaker]>::len);
         Self::build(speakers, memory, || Ok(layout.clone()))
     }
-    test_access! {
-
-        pub(crate) fn for_channels(
-            channels: u16,
-            memory: &AudioMemory,
-        ) -> Result<Arc<Self>, AudioError> {
-            if channels == 0 || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS {
-                return Err(acacia_audio_core::channels::invalid(
-                    "channel count must be in 1..=64",
-                ));
-            }
-            let speakers = if channels <= 2 {
-                usize::from(channels)
-            } else {
-                0
-            };
-            Self::build(speakers, memory, || SpeakerLayout::for_channels(channels))
+    pub fn for_channels(channels: u16, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+        if channels == 0 || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS {
+            return Err(acacia_audio_core::channels::invalid(
+                "channel count must be in 1..=64",
+            ));
         }
+        let speakers = if channels <= 2 {
+            usize::from(channels)
+        } else {
+            0
+        };
+        Self::build(speakers, memory, || SpeakerLayout::for_channels(channels))
     }
 
     fn build(

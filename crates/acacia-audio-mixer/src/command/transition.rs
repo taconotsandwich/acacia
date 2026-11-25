@@ -6,62 +6,20 @@ use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 /// Replacement voices prepared off the render thread for one event transport jump.
 #[derive(Debug)]
 pub struct VoiceTransition {
-    #[cfg(feature = "test-support")]
     pub voices: Box<[Option<ActiveVoice>]>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) voices: Box<[Option<ActiveVoice>]>,
-    #[cfg(feature = "test-support")]
     pub old: Box<[VoiceId]>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) old: Box<[VoiceId]>,
-    #[cfg(feature = "test-support")]
     pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) start: Arc<acacia_audio_voice::voice::group::GroupStart>,
-    #[cfg(feature = "test-support")]
     pub progress: Arc<crate::event::transition_status::TransitionProgress>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) progress: Arc<crate::event::transition_status::TransitionProgress>,
-    #[cfg(feature = "test-support")]
     pub at: u64,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) at: u64,
-    #[cfg(feature = "test-support")]
     pub fade_at: Option<u64>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade_at: Option<u64>,
-    #[cfg(feature = "test-support")]
     pub fade_ready: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade_ready: bool,
-    #[cfg(feature = "test-support")]
     pub fade: Fade,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade: Fade,
-    #[cfg(feature = "test-support")]
     pub late_policy: crate::TransitionLatePolicy,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) late_policy: crate::TransitionLatePolicy,
-    #[cfg(feature = "test-support")]
     pub overlap: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) overlap: bool,
-    #[cfg(feature = "test-support")]
     pub bridge: Option<TransitionBridge>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) bridge: Option<TransitionBridge>,
-    #[cfg(feature = "test-support")]
     pub rate: u32,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) rate: u32,
-    #[cfg(feature = "test-support")]
     pub stopping: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) stopping: bool,
-    #[cfg(feature = "test-support")]
     pub _storage: acacia_audio_core::memory::MemoryReservation,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 #[derive(Debug)]
@@ -93,11 +51,8 @@ impl VoiceTransition {
             && !self.start.primed()
             && !self.start.cancelled()
     }
-    test_access! {
-
-        pub(crate) fn contains(&self, id: VoiceId) -> bool {
-            self.voices.iter().flatten().any(|voice| voice.id == id)
-        }
+    pub fn contains(&self, id: VoiceId) -> bool {
+        self.voices.iter().flatten().any(|voice| voice.id == id)
     }
 
     pub(crate) fn report(

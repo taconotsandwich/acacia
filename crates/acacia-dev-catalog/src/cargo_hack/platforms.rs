@@ -104,6 +104,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-audio-source-graph"
         | "acacia-audio-midi"
         | "acacia-audio-mixer"
+        | "acacia-audio-capture"
         | "acacia-audio-device"
         | "acacia-audio-event"
         | "acacia-audio-plugin-api"

@@ -12,9 +12,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::command_capture::{RecordedAnalyzerDefinition, analyzers::MixerAnalyzerRecording};
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_capture_api::RecordedFileWrite;
+use acacia_audio_capture_api::{AnalyzerRecording, RecordedFileWrite};
 use acacia_audio_core::AudioError;
 use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_audio_pcm::wave::{self, wav_error, write_samples};
@@ -27,15 +26,12 @@ mod manual;
 pub mod memory;
 #[cfg(not(feature = "test-support"))]
 mod memory;
-#[cfg(feature = "test-support")]
-pub mod replay;
-#[cfg(not(feature = "test-support"))]
 mod replay;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
-pub(crate) use replay::ReplayCapture;
+pub use replay::ReplayCapture;
 
 /// How long the writer sleeps when the ring is empty.
 const WRITER_NAP: Duration = Duration::from_millis(5);
@@ -103,9 +99,19 @@ impl CaptureShared {
     }
 }
 
+/// What a replay needs to rebuild a file capture tap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordedFileCaptureDefinition {
+    pub layout: acacia_audio_core::SpeakerLayout,
+    pub sample_rate: u32,
+    pub options: AudioCaptureOptions,
+}
+
+pub type FileCaptureRecording = AnalyzerRecording<RecordedFileCaptureDefinition>;
+
 /// The analyzer that copies the bus into the ring.
 pub struct CaptureTap {
-    recording: MixerAnalyzerRecording,
+    recording: FileCaptureRecording,
     producer: rtrb::Producer<f32>,
     channels: usize,
     sample_rate: u32,
@@ -322,7 +328,7 @@ fn pair(
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     Ok((
         CaptureTap {
-            recording: MixerAnalyzerRecording::new(RecordedAnalyzerDefinition::FileCapture {
+            recording: FileCaptureRecording::new(RecordedFileCaptureDefinition {
                 layout: layout.clone(),
                 sample_rate,
                 options: options.clone(),
@@ -345,9 +351,7 @@ fn pair(
     ))
 }
 }
-test_access! {
-
-pub(crate) fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
+pub fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
     if options.buffer_ms == 0 {
         return Err(AudioError::InvalidParameter {
             name: "buffer_ms",
@@ -361,7 +365,6 @@ pub(crate) fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Resul
         });
     }
     Ok(())
-}
 }
 
 test_access! {

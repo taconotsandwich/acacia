@@ -1,7 +1,4 @@
-#[cfg(feature = "test-support")]
 pub mod bus;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod bus;
 #[cfg(feature = "wav")]
 pub mod capture;
 pub mod compensation;
@@ -17,10 +14,7 @@ pub mod profile;
 mod profile;
 pub mod reclaim;
 pub mod runtime_update;
-#[cfg(feature = "test-support")]
 pub mod sidechain;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod sidechain;
 pub mod snapshot_ramp;
 pub mod snapshots;
 #[cfg(feature = "test-support")]

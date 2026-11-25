@@ -67,54 +67,48 @@ impl LatencyCompensation {
         }
     }
 
-    pub(crate) fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
         postcard::experimental::serialized_size(&(*b"LCMP", self.snapshot()))
             .map_err(|_| DspSnapshotError::InvalidState)
     }
-    test_access! {
-
-        pub(crate) fn write_snapshot(
-            &self,
-            output: &mut dyn std::io::Write,
-        ) -> Result<usize, DspSnapshotError> {
-            acacia_audio_effects::dsp::snapshot::write_value((*b"LCMP", self.snapshot()), output)
-        }
+    pub fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, DspSnapshotError> {
+        acacia_audio_effects::dsp::snapshot::write_value((*b"LCMP", self.snapshot()), output)
     }
 
-    test_access! {
-
-        pub(crate) fn from_snapshot(
-            bytes: &[u8],
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Box<Self>, AudioError> {
-            let saved = read_snapshot(bytes).map_err(|_| invalid())?;
-            let preparation = saved.preparation;
-            let mut restored = preparation.build(memory)?;
-            let mut reader = Reader::from_bytes(saved.lines);
-            for (index, destination) in restored.lines.iter_mut().enumerate() {
-                if let Some(line) = read_line(&mut reader, preparation, index).map_err(|_| invalid())? {
-                    let offset = index * restored.stride;
-                    let delay = line.samples.len();
-                    line.samples
-                        .copy_to(&mut restored.memory[offset..offset + delay]);
-                    *destination = DelayLine {
-                        key: Some(line.key),
-                        delay,
-                        cursor: line.cursor,
-                    };
-                }
+    pub fn from_snapshot(
+        bytes: &[u8],
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        let saved = read_snapshot(bytes).map_err(|_| invalid())?;
+        let preparation = saved.preparation;
+        let mut restored = preparation.build(memory)?;
+        let mut reader = Reader::from_bytes(saved.lines);
+        for (index, destination) in restored.lines.iter_mut().enumerate() {
+            if let Some(line) = read_line(&mut reader, preparation, index).map_err(|_| invalid())? {
+                let offset = index * restored.stride;
+                let delay = line.samples.len();
+                line.samples
+                    .copy_to(&mut restored.memory[offset..offset + delay]);
+                *destination = DelayLine {
+                    key: Some(line.key),
+                    delay,
+                    cursor: line.cursor,
+                };
             }
-            restored
-                .restore_histories(saved.histories)
-                .map_err(|_| invalid())?;
-            saved.downstream.copy_to(&mut restored.downstream);
-            saved.path.copy_to(&mut restored.path);
-            restored.active = saved.active;
-            restored.enabled = saved.enabled;
-            restored.processed = saved.processed;
-            restored.meter.value.store(saved.meter, Ordering::Release);
-            Ok(restored)
         }
+        restored
+            .restore_histories(saved.histories)
+            .map_err(|_| invalid())?;
+        saved.downstream.copy_to(&mut restored.downstream);
+        saved.path.copy_to(&mut restored.path);
+        restored.active = saved.active;
+        restored.enabled = saved.enabled;
+        restored.processed = saved.processed;
+        restored.meter.value.store(saved.meter, Ordering::Release);
+        Ok(restored)
     }
 }
 

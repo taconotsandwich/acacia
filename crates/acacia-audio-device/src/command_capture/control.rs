@@ -5,11 +5,11 @@ use acacia_audio_analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapsho
 use super::AudioCommandCaptureLog;
 use crate::control_host::DeviceHost;
 
+use acacia_audio_capture::host::Rehost;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_mixer::command_capture::host::Rehost;
 
 pub struct AudioCommandCapture {
-    pub(crate) inner: acacia_audio_mixer::AudioCommandCapture,
+    pub(crate) inner: acacia_audio_capture::AudioCommandCapture,
 }
 impl AudioCommandCapture {
     pub fn stop(&self) {
@@ -26,11 +26,11 @@ impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCaptu
     }
 }
 pub struct AudioCommandReplay {
-    inner: acacia_audio_mixer::AudioCommandReplay,
+    inner: acacia_audio_capture::AudioCommandReplay,
 }
 impl AudioCommandReplay {
     pub fn new(log: AudioCommandCaptureLog, memory: &AudioMemory) -> Result<Self, AudioError> {
-        acacia_audio_mixer::AudioCommandReplay::new(
+        acacia_audio_capture::AudioCommandReplay::new(
             log.rehost::<acacia_audio_source_graph::MixerHost>(),
             memory,
         )
@@ -134,7 +134,7 @@ impl AudioCommandReplay {
 
 #[cfg(feature = "test-support")]
 impl std::ops::Deref for AudioCommandCapture {
-    type Target = acacia_audio_mixer::AudioCommandCapture;
+    type Target = acacia_audio_capture::AudioCommandCapture;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }

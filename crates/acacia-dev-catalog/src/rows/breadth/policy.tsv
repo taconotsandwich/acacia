@@ -123,5 +123,6 @@ variant	breadth.acacia-audio-voice.full	-	acacia-audio-voice	test|-p|acacia-audi
 variant	breadth.acacia-audio-source-graph.full	-	acacia-audio-source-graph	test|-p|acacia-audio-source-graph|--all-features	-	600	none	none
 variant	breadth.acacia-audio-midi.full	-	acacia-audio-midi	test|-p|acacia-audio-midi|--all-features	-	600	none	none
 variant	breadth.acacia-audio-mixer.full	-	acacia-audio-mixer	test|-p|acacia-audio-mixer|--all-features	-	600	none	none
+variant	breadth.acacia-audio-capture.full	-	acacia-audio-capture	test|-p|acacia-audio-capture|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none

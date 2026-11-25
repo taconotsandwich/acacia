@@ -64,6 +64,7 @@ _lint-runtime *args:
         -p acacia-audio-midi \
         -p acacia-audio-event \
         -p acacia-audio-mixer \
+        -p acacia-audio-capture \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
         -p acacia-benchmark-support \

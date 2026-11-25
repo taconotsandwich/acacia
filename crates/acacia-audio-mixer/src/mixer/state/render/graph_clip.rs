@@ -7,18 +7,15 @@ use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
-test_access! {
-
 /// A graph playback node shares the voice renderer's resampler, history and
 /// loop boundary handling. Its storage is prepared before entering the mixer.
 #[derive(Debug)]
-pub(crate) struct MixerGraphClip {
+pub struct MixerGraphClip {
     voice: ActiveVoice,
     scratch: RenderScratch,
     sample_rate: u32,
     playing: bool,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl MixerGraphClip {
@@ -53,54 +50,51 @@ impl MixerGraphClip {
         }
     }
 
-    test_access! {
-
-        pub(crate) fn with_source(
-            clip: &AudioClip,
-            sample_rate: u32,
-            looping: bool,
-            autoplay: bool,
-            memory: &acacia_audio_core::AudioMemory,
-            source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
-        ) -> Result<Box<Self>, AudioError> {
-            acacia_audio_core::validate_clip(clip, sample_rate)?;
-            let storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                size_of::<Self>() as u64,
-            )?;
-            let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
-            let default_mix_matrix = acacia_audio_core::PreparedMixMatrix::for_layouts(
-                &clip.speaker_layout()?,
-                &acacia_audio_core::SpeakerLayout::for_channels(clip.channels)?,
-                memory,
-            )?;
-            let source = source()?;
-            let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
-            let voice = ActiveVoice::new(
-                VoiceId(0),
-                source,
-                clip.sample_rate,
-                clip.channels,
-                VoiceStart {
-                    resample_history: acacia_audio_core::PreparedResampleHistory::new(
-                        clip.channels,
-                        memory,
-                    )?,
-                    default_mix_matrix: Some(default_mix_matrix),
-                    looping,
-                    ..VoiceStart::default()
-                },
-                sample_rate,
-                4.0,
-            );
-            Ok(Box::new(Self {
-                voice,
-                scratch,
-                sample_rate,
-                playing: autoplay,
-                _storage: storage,
-            }))
-        }
+    pub fn with_source(
+        clip: &AudioClip,
+        sample_rate: u32,
+        looping: bool,
+        autoplay: bool,
+        memory: &acacia_audio_core::AudioMemory,
+        source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
+    ) -> Result<Box<Self>, AudioError> {
+        acacia_audio_core::validate_clip(clip, sample_rate)?;
+        let storage = memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Dsp,
+            size_of::<Self>() as u64,
+        )?;
+        let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
+        let default_mix_matrix = acacia_audio_core::PreparedMixMatrix::for_layouts(
+            &clip.speaker_layout()?,
+            &acacia_audio_core::SpeakerLayout::for_channels(clip.channels)?,
+            memory,
+        )?;
+        let source = source()?;
+        let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
+        let voice = ActiveVoice::new(
+            VoiceId(0),
+            source,
+            clip.sample_rate,
+            clip.channels,
+            VoiceStart {
+                resample_history: acacia_audio_core::PreparedResampleHistory::new(
+                    clip.channels,
+                    memory,
+                )?,
+                default_mix_matrix: Some(default_mix_matrix),
+                looping,
+                ..VoiceStart::default()
+            },
+            sample_rate,
+            4.0,
+        );
+        Ok(Box::new(Self {
+            voice,
+            scratch,
+            sample_rate,
+            playing: autoplay,
+            _storage: storage,
+        }))
     }
 
     test_access! {
@@ -232,7 +226,7 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
     }
 }
 
-pub(crate) fn instantiate(
+pub fn instantiate(
     graph: &acacia_audio_source_graph::SourceGraph,
     streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
     memory: &acacia_audio_core::AudioMemory,

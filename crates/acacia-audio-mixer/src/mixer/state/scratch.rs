@@ -4,11 +4,11 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
 test_access! {
 
-pub(super) struct RenderScratch {
+pub struct RenderScratch {
     pub(super) speaker_output: Option<acacia_audio_spatial::spatial::speaker_output::SpeakerOutput>,
     pub(super) sidechain_inputs: acacia_audio_voice::voice::sidechain::SidechainInputs,
     pub(super) effect_modulation: acacia_audio_voice::voice::modulation::block::ModulationBlock,
-    pub(super) resample: acacia_audio_core::resample::ResampleScratch,
+    pub resample: acacia_audio_core::resample::ResampleScratch,
 #[cfg(feature="test-support")]
     pub decoded: Vec<f32>,
 #[cfg(not(feature="test-support"))]
@@ -18,10 +18,7 @@ pub(super) struct RenderScratch {
 #[cfg(not(feature="test-support"))]
     pub(super) channel_matched: Vec<f32>,
     pub(super) soundfield_decoded: Vec<f32>,
-#[cfg(feature="test-support")]
     pub processed: Vec<f32>,
-#[cfg(not(feature="test-support"))]
-    pub(super) processed: Vec<f32>,
     pub(super) pre_fader: Vec<f32>,
     pub(super) playback_rate_source: Vec<f32>,
     pub(super) playback_rates: Vec<f64>,
@@ -120,10 +117,8 @@ fn bytes<T>(count: usize) -> Result<u64, AudioError> {
 }
 
 impl RenderScratch {
-    test_access! {
-        pub(super) fn memory(&self) -> &AudioMemory {
-            &self.memory
-        }
+    pub fn memory(&self) -> &AudioMemory {
+        &self.memory
     }
     test_access! {
 

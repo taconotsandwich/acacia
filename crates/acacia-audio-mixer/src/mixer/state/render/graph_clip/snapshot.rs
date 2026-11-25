@@ -1,5 +1,5 @@
 use super::*;
-use crate::command_capture::processor_snapshot::BorrowedSnapshot;
+use crate::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_capture_api::BorrowedSampleBits;
 use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
@@ -40,19 +40,19 @@ impl MixerGraphClip {
         }
     }
 
-    pub(crate) fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
         postcard::experimental::serialized_size(&(*b"GCLP", self.snapshot()?))
             .map_err(|_| DspSnapshotError::InvalidState)
     }
 
-    pub(crate) fn write_snapshot(
+    pub fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
     ) -> Result<usize, DspSnapshotError> {
         acacia_audio_effects::dsp::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
     }
 
-    pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
         type Saved = ([u8; 4], State<Vec<u32>, Vec<u8>>);
         let ((magic, saved), remaining): (Saved, _) =
             postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;

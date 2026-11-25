@@ -7,15 +7,12 @@ use crate::mixer::reclaim::Reclaim;
 
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-test_access! {
-
 /// A stop waiting for its sample on the output clock.
 #[derive(Debug)]
-pub(crate) struct PendingStop {
+pub struct PendingStop {
     pub at: acacia_audio_clock::ScheduledTime,
     pub fade: Fade,
     pub started: bool,
-}
 }
 
 impl ActiveVoice {

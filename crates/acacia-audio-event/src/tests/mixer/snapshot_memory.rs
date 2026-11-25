@@ -127,7 +127,7 @@ fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_all
     let mut bytes = Vec::with_capacity(2048);
     let operations = measure_memory_operations(|| serde_json::to_writer(&mut bytes, &mix).unwrap());
     assert_eq!(operations, MemoryOperations::default());
-    let recorded: acacia_audio_mixer::command_capture::RecordedSnapshotMix =
+    let recorded: acacia_audio_capture::RecordedSnapshotMix =
         serde_json::from_slice(&bytes).unwrap();
     assert!(!recorded.enabled);
     assert_eq!(recorded.layers.len(), 1);

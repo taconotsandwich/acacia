@@ -1,3 +1,4 @@
+use acacia_audio_capture::RecordedPreparedCommand;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::SendTap;
@@ -8,7 +9,6 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::command_capture::RecordedPreparedCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -108,9 +108,8 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
         &source_memory,
     )
     .unwrap();
-    let borrowed =
-        acacia_audio_mixer::command_capture::effects::BorrowedEffect::capture(&original).unwrap();
-    let record: acacia_audio_mixer::command_capture::RecordedEffect =
+    let borrowed = acacia_audio_capture::effects::BorrowedEffect::capture(&original).unwrap();
+    let record: acacia_audio_capture::RecordedEffect =
         serde_json::from_value(serde_json::to_value(borrowed).unwrap()).unwrap();
     let source_bytes = source_memory.usage(None).reserved_bytes;
     let memory = acacia_audio_core::AudioMemory::default();

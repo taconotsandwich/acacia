@@ -12,7 +12,6 @@ macro_rules! test_access {
 
 pub mod backend;
 pub mod command;
-pub mod command_capture;
 pub mod config;
 pub mod dsp;
 pub mod event;
@@ -20,39 +19,13 @@ pub mod graph_runtime;
 pub mod mixer;
 pub mod preset;
 pub mod processor;
+pub mod processor_snapshot;
 pub mod schema;
 pub mod spatial;
 pub mod state;
 
 pub use command::AudioCommand;
 pub use command::VoiceStart;
-pub use command_capture::RecordedBus;
-pub use command_capture::RecordedBusGraph;
-pub use command_capture::RecordedMixerCommand;
-pub use command_capture::RecordedMixerState;
-pub use command_capture::RecordedMixerVoice;
-pub use command_capture::RecordedSidechainHistory;
-pub use command_capture::RecordedSpatialListener;
-pub use command_capture::RecordedSpatialVoice;
-pub use command_capture::RecordedVca;
-pub use command_capture::RecordedVoiceGroup;
-pub use command_capture::{
-    AudioCommandCapture, AudioCommandReplay, RecordedAudioCommand, RecordedEffect,
-    RecordedEffectChain, RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand,
-    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
-    RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
-};
-pub use command_capture::{RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition};
-pub use command_capture::{
-    RecordedGraph, RecordedGraphAsset, RecordedGraphClip, RecordedGraphClipSource,
-    RecordedGraphReplacement, RecordedGraphReplacementState, RecordedGroupCheckpoint,
-};
-pub use command_capture::{
-    RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
-    RecordedStreamRoute, RecordedTransition, RecordedTransitionBridge,
-    RecordedTransitionBridgeState, RecordedTransitionCheckpoint, RecordedTransitionProgress,
-    RecordedVoiceTransport,
-};
 pub use config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureOptions, AudioCaptureStatus};

@@ -230,16 +230,13 @@ impl HopTables {
         &self.knots[bus * self.stride..][..self.stride]
     }
 }
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct HdrWindows {
+pub struct HdrWindows {
     windows: DspBuffer<Window>,
     tables: HopTables,
     frames: usize,
     active: bool,
     engaged: bool,
-}
 }
 
 impl HdrWindows {
@@ -277,36 +274,24 @@ impl HdrWindows {
         }
     }
 
-    test_access! {
-
-        /// Whether the pre-pass has work this chunk.
-        pub(crate) fn active(&self) -> bool {
-            self.active
-        }
+    /// Whether the pre-pass has work this chunk.
+    pub fn active(&self) -> bool {
+        self.active
     }
 
-    test_access! {
-
-        pub(crate) fn config(&self, bus: usize) -> Option<HdrConfig> {
-            self.windows[bus].config
-        }
+    pub fn config(&self, bus: usize) -> Option<HdrConfig> {
+        self.windows[bus].config
     }
 
-    test_access! {
-
-        pub(crate) fn reduction_db(&self, bus: usize) -> f32 {
-            self.windows[bus].reduction_db
-        }
+    pub fn reduction_db(&self, bus: usize) -> f32 {
+        self.windows[bus].reduction_db
     }
-    test_access! {
 
-
-        pub(crate) fn restore(&mut self, bus: usize, config: Option<HdrConfig>, reduction_db: f32) {
-            let window = &mut self.windows[bus];
-            window.config = config;
-            window.reduction_db = reduction_db;
-            self.active |= config.is_some() || reduction_db != 0.0;
-        }
+    pub fn restore(&mut self, bus: usize, config: Option<HdrConfig>, reduction_db: f32) {
+        let window = &mut self.windows[bus];
+        window.config = config;
+        window.reduction_db = reduction_db;
+        self.active |= config.is_some() || reduction_db != 0.0;
     }
 
     /// Pair the windows with the routes their voices climb.
@@ -324,7 +309,7 @@ impl HdrWindows {
 
     /// Note a voice's level on its own bus at the end of a hop. The loudest
     /// voice sets the level, not the sum.
-    pub(crate) fn observe(&mut self, bus: usize, hop: usize, level: f32) {
+    pub fn observe(&mut self, bus: usize, hop: usize, level: f32) {
         let slot = &mut self.tables.levels[bus * self.tables.stride + hop];
         *slot = slot.max(level);
     }
@@ -356,23 +341,20 @@ impl VoiceWindows<'_> {
     pub(crate) fn engaged(&self) -> bool {
         self.windows.engaged
     }
-    test_access! {
-
-        /// Scale one voice's block by every window above its bus. The block starts
-        /// at the chunk's first frame and may end before its last.
-        pub(crate) fn apply(&self, bus: usize, samples: &mut [f32], channels: usize) {
-            let mut index = bus;
-            loop {
-                match self.windows.windows[index].gain {
-                    WindowGain::Unity => {}
-                    WindowGain::Steady(gain) => samples.iter_mut().for_each(|sample| *sample *= gain),
-                    WindowGain::Ramp => self.windows.ramp(index, samples, channels),
-                }
-                let Some(parent) = self.routes[index].parent else {
-                    return;
-                };
-                index = parent as usize;
+    /// Scale one voice's block by every window above its bus. The block starts
+    /// at the chunk's first frame and may end before its last.
+    pub fn apply(&self, bus: usize, samples: &mut [f32], channels: usize) {
+        let mut index = bus;
+        loop {
+            match self.windows.windows[index].gain {
+                WindowGain::Unity => {}
+                WindowGain::Steady(gain) => samples.iter_mut().for_each(|sample| *sample *= gain),
+                WindowGain::Ramp => self.windows.ramp(index, samples, channels),
             }
+            let Some(parent) = self.routes[index].parent else {
+                return;
+            };
+            index = parent as usize;
         }
     }
 }

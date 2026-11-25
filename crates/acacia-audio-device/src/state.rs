@@ -110,7 +110,7 @@ pub struct AudioState {
     #[cfg(not(feature = "test-support"))]
     tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
-    command_capture: Arc<acacia_audio_mixer::command_capture::CaptureSlot>,
+    command_capture: Arc<acacia_audio_capture::CaptureSlot>,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: AudioSourceTracking,
     #[cfg(feature = "test-support")]

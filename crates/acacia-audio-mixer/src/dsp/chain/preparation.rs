@@ -24,14 +24,11 @@ pub struct EffectImpulse {
     pub samples: Vec<f32>,
     pub channels: usize,
 }
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct RetainedPreparation {
+pub struct RetainedPreparation {
     value: Box<EffectPreparation>,
     _storage: MemoryReservation,
     _impulse_storage: Option<MemoryReservation>,
-}
 }
 
 impl Deref for RetainedPreparation {
@@ -141,38 +138,36 @@ fn impulse_bytes(samples: usize) -> Result<u64, AudioError> {
 }
 
 impl EffectPreparation {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            let invalid = || AudioError::InvalidParameter {
-                name: "effect preparation",
-                reason: "invalid recorded construction inputs",
-            };
-            if self.max_frames == 0
-                || self.max_frames > 8192
-                || self.channels == 0
-                || self.channels > acacia_audio_core::MAX_AUDIO_CHANNELS
-                || self.sample_rate == 0
-                || self.sample_rate > 384000
-                || !self
-                    .config
-                    .with_parameters(|values| values.iter().all(|v| v.is_finite()))
-            {
-                return Err(invalid());
-            }
-            if let Some(impulse) = &self.impulse
-                && (self.config.kind() != acacia_audio_effects::DspEffectKind::ConvolutionReverb
-                    || (impulse.channels != 1 && impulse.channels != self.channels)
-                    || impulse.samples.is_empty()
-                    || !impulse.samples.len().is_multiple_of(impulse.channels)
-                    || impulse.samples.iter().any(|sample| !sample.is_finite()))
-            {
-                return Err(invalid());
-            }
-            Ok(())
+    pub fn validate(&self) -> Result<(), AudioError> {
+        let invalid = || AudioError::InvalidParameter {
+            name: "effect preparation",
+            reason: "invalid recorded construction inputs",
+        };
+        if self.max_frames == 0
+            || self.max_frames > 8192
+            || self.channels == 0
+            || self.channels > acacia_audio_core::MAX_AUDIO_CHANNELS
+            || self.sample_rate == 0
+            || self.sample_rate > 384000
+            || !self
+                .config
+                .with_parameters(|values| values.iter().all(|v| v.is_finite()))
+        {
+            return Err(invalid());
         }
+        if let Some(impulse) = &self.impulse
+            && (self.config.kind() != acacia_audio_effects::DspEffectKind::ConvolutionReverb
+                || (impulse.channels != 1 && impulse.channels != self.channels)
+                || impulse.samples.is_empty()
+                || !impulse.samples.len().is_multiple_of(impulse.channels)
+                || impulse.samples.iter().any(|sample| !sample.is_finite()))
+        {
+            return Err(invalid());
+        }
+        Ok(())
     }
 
-    pub(crate) fn build(self, memory: &AudioMemory) -> Result<PreparedEffect, AudioError> {
+    pub fn build(self, memory: &AudioMemory) -> Result<PreparedEffect, AudioError> {
         self.validate()?;
         let preparation = RetainedPreparation::from_owned(self, memory)?;
         let effect = if let Some(impulse) = &preparation.impulse {
