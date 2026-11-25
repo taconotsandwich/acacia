@@ -93,6 +93,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-image",
  "acacia-import",
  "acacia-import-cli",
  "acacia-input",
@@ -115,10 +116,12 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering-ffi",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
@@ -2930,9 +2933,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-scripting-core",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-rendering3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
@@ -2943,11 +2965,15 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-post",
  "acacia-render",
  "acacia-render3d",
+ "acacia-rendering-ffi",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-shader",
  "glam 0.34.2",
+ "toml",
  "uuid",
 ]
 
@@ -3143,6 +3169,7 @@ dependencies = [
  "acacia-persistence-ffi",
  "acacia-physics3d",
  "acacia-render2d",
+ "acacia-rendering-ffi",
  "acacia-rendering3d-ffi",
  "acacia-script-rs",
  "acacia-scripting-build",
@@ -3704,6 +3731,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-rendering-ffi",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-ui-api",

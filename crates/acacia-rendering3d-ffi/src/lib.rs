@@ -7,6 +7,7 @@ pub mod material;
 pub mod mesh;
 pub mod mesh_renderer;
 mod registration;
+mod render_pipeline;
 use camera::{
     acacia_camera3d_add_overlay, acacia_camera3d_clear_overlays, acacia_camera3d_cut,
     acacia_camera3d_get, acacia_camera3d_get_convergence, acacia_camera3d_get_culling_mask,

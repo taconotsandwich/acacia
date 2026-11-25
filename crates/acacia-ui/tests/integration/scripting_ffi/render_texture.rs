@@ -233,7 +233,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         let (status, texture) = acacia_scripting_core::abi::out_value(|out| {
             // SAFETY: `image` is `image.len()` readable bytes.
             unsafe {
-                acacia_scripting_ffi::ffi::texture::acacia_texture2d_create_from_image(
+                acacia_rendering_ffi::texture::acacia_texture2d_create_from_image(
                     image.as_ptr(),
                     image.len() as i32,
                     1,

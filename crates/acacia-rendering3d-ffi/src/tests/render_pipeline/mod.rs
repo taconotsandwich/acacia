@@ -26,13 +26,10 @@ impl RenderFeature for TestFeature {
 /// build, matching the boot path: the full-replace FFI can only construct
 /// features whose package plugin registered a constructor.
 fn populated_registry() -> RenderFeatureConstructorRegistry {
+    crate::register();
     let mut registry = RenderFeatureConstructorRegistry::new();
     acacia_material::register_authored_feature_constructors(&mut registry);
     acacia_post::register_authored_feature_constructors(&mut registry);
-    #[cfg(feature = "acacia-ui")]
-    acacia_ui_paint::register_authored_feature_constructors(&mut registry);
-    #[cfg(feature = "acacia-rendering2d")]
-    acacia_render2d::render_plugin::register_authored_feature_constructors(&mut registry);
     registry
 }
 

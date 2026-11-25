@@ -98,8 +98,6 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
         }),
     );
     let registry = populated_registry();
-    // This fixture seeds a fake plugin pass even without the 2D package.
-    #[cfg(not(feature = "acacia-rendering2d"))]
     let registry = {
         let mut registry = registry;
         registry.register(WORLD_SPRITES, |_, _| {
@@ -139,50 +137,4 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let merged: Vec<&str> = merged.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(merged, PLUGIN_BASELINE);
     assert_eq!(replaced, PLUGIN_BASELINE);
-}
-
-/// [`BUILTIN_RENDERER`] also naming the world sprites, turned off, where a
-/// renderer asset orders them: after the transparent pass.
-#[cfg(feature = "acacia-rendering2d")]
-fn renderer_naming_world_sprites_off() -> String {
-    std::str::from_utf8(BUILTIN_RENDERER).unwrap().replace(
-        "[[features]]\nid = \"acacia::world_sprites\"\nenabled = true",
-        "[[features]]\nid = \"acacia::world_sprites\"\nenabled = false",
-    )
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn apply_config_takes_the_state_of_a_plugin_feature_it_names() {
-    let mut baseline = RenderPipeline::new();
-    for id in PLUGIN_BASELINE {
-        baseline.add_feature(Box::new(TestFeature {
-            id,
-            display_name: id,
-        }));
-    }
-    let config = renderer_naming_world_sprites_off();
-
-    let mut world = World::new();
-    world.insert_resource(baseline);
-    world.insert_resource(populated_registry());
-    let (replaced, status) = enter_world(&mut world, |_| {
-        let status = apply_config(config.as_bytes());
-        let replaced: Vec<(String, bool)> = (0..acacia_render_pipeline_get_feature_count())
-            .map(|index| {
-                (
-                    feature_id(index),
-                    acacia_render_pipeline_get_feature_enabled(index) == 1,
-                )
-            })
-            .collect();
-        (replaced, status)
-    })
-    .expect("no world is bound");
-
-    assert_eq!(status, StatusCode::Ok);
-    let ids: Vec<&str> = replaced.iter().map(|(id, _)| id.as_str()).collect();
-    assert_eq!(ids, PLUGIN_BASELINE);
-    let world_sprites = replaced.iter().find(|(id, _)| id == WORLD_SPRITES);
-    assert_eq!(world_sprites, Some(&(WORLD_SPRITES.to_string(), false)));
 }

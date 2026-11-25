@@ -135,6 +135,7 @@ _lint-runtime *args:
         -p acacia-project \
         -p acacia-reflect \
         -p acacia-render \
+        -p acacia-rendering-ffi \
         -p acacia-render2d \
         -p acacia-render3d \
         -p acacia-rendering3d-ffi \

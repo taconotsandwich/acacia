@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
 use super::builder::build_pipeline_from_config;
-use super::replacement::apply_built_pipeline;
+use super::hooks::prepare_pipeline_applies;
 
 /// Replace the native render pipeline from a baked binary `PipelineConfig`.
 ///
@@ -56,12 +56,23 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
                 }
             }
         };
+        let prepared = match prepare_pipeline_applies(&config) {
+            Ok(prepared) => prepared,
+            Err(err) => {
+                set_last_error(&err);
+                return StatusCode::InvalidArgument;
+            }
+        };
         for message in &built.dropped {
             tracing::error!("render pipeline config: {message}");
         }
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "rendering2d")]
         acacia_render2d::apply_sort_settings(world, &config);
-        apply_built_pipeline(world, built)
+        for apply in prepared {
+            apply(world);
+        }
+        world.insert_resource(built.pipeline);
+        StatusCode::Ok
     });
 
     match status {

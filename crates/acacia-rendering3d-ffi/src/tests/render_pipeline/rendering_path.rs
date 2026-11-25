@@ -120,41 +120,6 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
 }
 
 #[test]
-fn apply_config_reports_each_deferred_feature_a_forward_renderer_turns_on() {
-    let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
-    let value: acacia_binary::Value = toml::from_str(source).unwrap();
-    let config =
-        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
-            .unwrap();
-    let registry = populated_registry();
-
-    let built = super::builder::build_pipeline_from_config(
-        &config,
-        Some(plugin_pipeline()),
-        |id, settings, context| registry.construct(id, settings, context),
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
-
-    // SSAO is off, and the depth copy draws from the prepass, so only the
-    // three the renderer turns on are reported.
-    assert_eq!(built.dropped.len(), 3, "{:?}", built.dropped);
-    for id in [
-        "acacia::gbuffer",
-        "acacia::decals",
-        "acacia::deferred_lighting",
-    ] {
-        assert!(
-            built
-                .dropped
-                .iter()
-                .any(|message| message.contains(&format!("\"{id}\"")) && message.contains("Forward")),
-            "{id}: {:?}",
-            built.dropped
-        );
-    }
-}
-
-#[test]
 fn apply_config_rejects_a_forward_renderer_whose_depth_copy_has_no_prepass() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {

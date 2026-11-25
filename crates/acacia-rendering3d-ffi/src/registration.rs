@@ -2,6 +2,9 @@ pub fn register() {
     struct Package;
     crate::commands::register();
     crate::loaded_assets::register();
+    acacia_rendering_ffi::render_pipeline::register_pipeline_prepare_hook::<Package>(
+        crate::render_pipeline::prepare,
+    );
     acacia_scripting_ffi::ffi::asset::register_material_request_matcher::<Package>(
         material_request_matches,
     );

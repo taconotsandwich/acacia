@@ -286,5 +286,5 @@ pub unsafe extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32
 }
 
 #[cfg(test)]
-#[path = "../tests/ffi/graphics/mod.rs"]
+#[path = "tests/graphics/mod.rs"]
 mod tests;

@@ -152,6 +152,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-profiler"
         | "acacia-reflect"
         | "acacia-render"
+        | "acacia-rendering-ffi"
         | "acacia-render2d"
         | "acacia-render3d"
         | "acacia-rendering3d-ffi"

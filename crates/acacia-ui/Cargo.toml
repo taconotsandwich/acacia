@@ -76,6 +76,7 @@ tracing-subscriber.workspace = true
 # FFI crate cannot reach the compiler, so these tests live with the UI.
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", features = ["acacia-ui"] }
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
 
 [lints]
 workspace = true

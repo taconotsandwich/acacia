@@ -1,15 +1,8 @@
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
-
-use acacia_gpu::{
-    BufferPool, BufferStore, ReadbackStatus, TextureFormat, TexturePool, TextureStore,
-};
-use acacia_render::{
-    FrameTargetDescriptor, FrameTargetKind, RenderGraph, RenderPipeline, render_pipeline_system,
-};
+use acacia_gpu::ReadbackStatus;
 use acacia_scripting_core::abi::out_value;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::sync::Mutex;
 
 use super::*;
 
@@ -143,66 +136,4 @@ fn screen_capture_needs_the_render_core_resources() {
         assert_eq!(size(1).0, StatusCode::InternalError);
     })
     .expect("no world is bound");
-}
-
-#[test]
-fn a_rendered_frame_reads_back_through_the_screen_capture_calls() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let (width, height) = (3, 2);
-    let mut world = capture_world();
-    let mut textures = TextureStore::new();
-    let target = FrameTargetDescriptor::new(
-        FrameTargetKind::Test,
-        "capture",
-        width,
-        height,
-        TextureFormat::Rgba8Unorm,
-    )
-    .with_debug_readback()
-    .create(&gpu, &mut textures);
-    world.insert_resource(target);
-    world.insert_resource(textures);
-    world.insert_resource(BufferStore::new());
-    world.insert_resource(BufferPool::new());
-    world.insert_resource(TexturePool::new());
-    world.insert_resource(RenderGraph::new(width, height));
-    world.insert_resource(RenderPipeline::new());
-    world.insert_resource(gpu);
-
-    {
-        let _lock = WORLD_PTR_LOCK.lock().unwrap();
-        enter_world(&mut world, |scope| {
-            let handle = request();
-            // The default output clears the frame to opaque black.
-            scope.with_mut(render_pipeline_system);
-            assert_eq!(size(handle), (StatusCode::Ok, width, height));
-
-            let deadline = Instant::now() + Duration::from_secs(20);
-            let status = loop {
-                let status = poll(handle);
-                if status != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
-                    break status;
-                }
-                std::thread::sleep(Duration::from_millis(1));
-            };
-            assert_eq!(status, ReadbackStatus::Done as u8);
-
-            let mut pixels = vec![0xAA_u8; (width * height * 4) as usize];
-            // SAFETY: `pixels` is `pixels.len()` writable bytes.
-            let status = unsafe {
-                acacia_screen_capture_get_data(handle, pixels.as_mut_ptr(), pixels.len() as i32)
-            };
-            assert_eq!(status, StatusCode::Ok);
-            assert_eq!(pixels, [0, 0, 0, 255].repeat((width * height) as usize));
-            assert_eq!(acacia_screen_capture_release(handle), StatusCode::Ok);
-        })
-        .expect("no world is bound");
-    }
-
-    if let Some(gpu) = world.remove_resource::<GpuDevice>() {
-        gpu.poll_and_destroy()
-            .expect("screen capture GPU resources retire");
-    }
 }

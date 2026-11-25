@@ -162,5 +162,5 @@ fn invalid_handle() -> StatusCode {
 }
 
 #[cfg(test)]
-#[path = "../tests/ffi/screen_capture/mod.rs"]
+#[path = "tests/screen_capture/mod.rs"]
 mod tests;

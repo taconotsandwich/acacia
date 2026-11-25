@@ -1,0 +1,60 @@
+pub mod graphics;
+mod registration;
+pub mod render_pipeline;
+pub mod screen_capture;
+pub mod texture;
+
+use graphics::acacia_graphics_snapshot;
+pub use registration::register;
+use render_pipeline::{
+    acacia_render_pipeline_apply_config, acacia_render_pipeline_get_feature_count,
+    acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
+    acacia_render_pipeline_get_feature_name, acacia_render_pipeline_set_feature_enabled,
+};
+use screen_capture::{
+    acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
+    acacia_screen_capture_request, acacia_screen_capture_size,
+};
+use texture::{
+    acacia_graphics_blit, acacia_render_texture_create, acacia_render_texture_destroy,
+    acacia_render_texture_get_height, acacia_render_texture_get_width, acacia_texture2d_apply,
+    acacia_texture2d_create, acacia_texture2d_create_from_image, acacia_texture2d_destroy,
+    acacia_texture2d_get_height, acacia_texture2d_get_pixel, acacia_texture2d_get_pixels,
+    acacia_texture2d_get_width, acacia_texture2d_set_filter_mode, acacia_texture2d_set_pixel,
+    acacia_texture2d_set_pixels, acacia_texture2d_set_wrap_mode,
+};
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "acacia-rendering-ffi",
+    exports: [
+        acacia_graphics_snapshot,
+        acacia_screen_capture_request,
+        acacia_screen_capture_poll,
+        acacia_screen_capture_size,
+        acacia_screen_capture_get_data,
+        acacia_screen_capture_release,
+        acacia_texture2d_create,
+        acacia_texture2d_create_from_image,
+        acacia_texture2d_destroy,
+        acacia_texture2d_set_pixel,
+        acacia_texture2d_get_pixel,
+        acacia_texture2d_set_pixels,
+        acacia_texture2d_get_pixels,
+        acacia_texture2d_apply,
+        acacia_texture2d_get_width,
+        acacia_texture2d_get_height,
+        acacia_texture2d_set_filter_mode,
+        acacia_texture2d_set_wrap_mode,
+        acacia_render_texture_create,
+        acacia_render_texture_destroy,
+        acacia_render_texture_get_width,
+        acacia_render_texture_get_height,
+        acacia_graphics_blit,
+        acacia_render_pipeline_get_feature_count,
+        acacia_render_pipeline_get_feature_id,
+        acacia_render_pipeline_get_feature_name,
+        acacia_render_pipeline_get_feature_enabled,
+        acacia_render_pipeline_set_feature_enabled,
+        acacia_render_pipeline_apply_config,
+    ],
+}

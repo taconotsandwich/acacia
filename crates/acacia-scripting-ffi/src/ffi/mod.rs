@@ -11,8 +11,6 @@ pub mod compute;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
-#[cfg(feature = "acacia-rendering")]
-pub mod graphics;
 pub mod layer;
 #[cfg(feature = "acacia-lighting2d")]
 pub mod light2d;
@@ -29,15 +27,9 @@ pub mod particle_events;
 #[cfg(feature = "internal-particles")]
 pub mod particle_system;
 pub mod profiler;
-#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-pub mod render_pipeline;
-#[cfg(feature = "acacia-rendering")]
-pub mod screen_capture;
 pub mod script;
 #[cfg(feature = "acacia-rendering2d")]
 pub mod sprite;
-#[cfg(feature = "acacia-rendering")]
-pub mod texture;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;
 #[cfg(feature = "acacia-video")]

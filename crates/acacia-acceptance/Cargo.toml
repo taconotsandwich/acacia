@@ -157,13 +157,17 @@ acacia-rendering = [
     "acacia-import?/acacia-rendering",
     "acacia?/acacia-rendering",
     "dep:acacia-gpu",
+    "dep:acacia-image",
     "dep:acacia-render",
+    "dep:acacia-rendering-ffi",
 ]
 acacia-compute = [
     "acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-compute",
     "acacia-import?/acacia-compute",
     "acacia?/acacia-compute",
+    "dep:acacia-scripting-ffi",
+    "acacia-scripting-ffi/acacia-compute",
 ]
 acacia-window = [
     "acacia-rendering",
@@ -453,6 +457,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play"], optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"], optional = true }
 # The reviewed import scenarios import glTF models only.
 acacia-import-cli = { path = "../acacia-import-cli", default-features = false, features = ["import-worker-fixtures", "scripting", "scripting-rs", "acacia-import-gltf"], optional = true }
@@ -476,10 +481,12 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }

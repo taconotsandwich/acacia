@@ -113,5 +113,5 @@ fn create(
 }
 
 #[cfg(test)]
-#[path = "../../tests/ffi/texture/image.rs"]
+#[path = "../tests/texture/image.rs"]
 mod tests;

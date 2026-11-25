@@ -113,12 +113,12 @@ gpu-host-model-thumbnails:
 
 # scripting FFI GPU readback and texture contracts
 [private, group("gpu")]
-[metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=acacia-acceptance-bin,gpu", "kind=libtest", "packages=acacia-rendering")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-scripting-ffi-readback:
-    cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer --locked -- ffi::screen_capture::tests:: ffi::texture::image::tests::
+    cargo test -p acacia-acceptance --no-default-features --features acacia-compute --test integration --locked -- scripting_ffi_readback::
 
 # scripting FFI images shown in UI elements
 [private, group("gpu")]

@@ -1,11 +1,10 @@
-use acacia_gpu::TextureStore;
 use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat};
 use acacia_scripting_core::abi::out_value;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::ffi::texture::acacia_texture2d_destroy;
+use crate::texture::acacia_texture2d_destroy;
 
 /// A 4x2 image whose top row is red and bottom row blue.
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -162,44 +161,4 @@ fn creating_from_an_image_without_a_world_is_an_internal_error() {
     let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
     assert_eq!(create(&bytes, 1), (StatusCode::InternalError, 0));
     assert_eq!(peek_last_error(), "no world pointer set");
-}
-
-#[test]
-fn with_a_gpu_the_texture_is_uploaded_at_once_and_an_oversized_image_refused() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let max = gpu.limits().max_texture_dimension_2d;
-    let mut world = texture_world();
-    world.insert_resource(TextureStore::new());
-    world.insert_resource(gpu);
-    enter_world(&mut world, |scope| {
-        let (status, handle) = create(&atex(ImageFormat::Rgba8, 4, 2, &rows()), 1);
-        assert_eq!(status, StatusCode::Ok);
-        scope.with_mut(|world| {
-            let registry = world.resource::<Tex2DRegistry>();
-            let texture = registry
-                .get(Handle::from_bits(handle))
-                .expect("the handle names the new texture");
-            assert!(
-                texture.gpu_texture.is_some(),
-                "the texture is drawable at once"
-            );
-            assert!(!texture.gpu_dirty);
-        });
-
-        let wide = atex(
-            ImageFormat::Rgba8,
-            max + 1,
-            1,
-            &vec![0; (max as usize + 1) * 4],
-        );
-        assert_eq!(create(&wide, 1), (StatusCode::InvalidArgument, 0));
-        let message = peek_last_error();
-        assert!(message.contains(&format!("{}x1", max + 1)), "{message}");
-        assert!(message.contains(&format!("at most {max}")), "{message}");
-
-        assert_eq!(acacia_texture2d_destroy(handle), StatusCode::Ok);
-    })
-    .expect("no world is bound");
 }
