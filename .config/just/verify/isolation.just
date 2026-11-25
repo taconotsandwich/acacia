@@ -112,17 +112,17 @@ isolation-runtime-featureless-build:
 isolation-tween-ffi-test-compile:
     cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run --locked
 
-# scripting-ffi 2D-only physics build
+# physics2d FFI 2D-only build
 [private, group("feature-isolation")]
-[metadata("id=isolation.scripting-ffi-2d-build", "timeout=300", "host=per-host")]
-isolation-scripting-ffi-2d-build:
-    cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics2d --locked
+[metadata("id=isolation.physics2d-ffi-build", "timeout=300", "host=per-host")]
+isolation-physics2d-ffi-build:
+    cargo build -p acacia-physics2d-ffi --locked
 
-# scripting-ffi 3D-only physics build
+# physics3d FFI 3D-only build
 [private, group("feature-isolation")]
-[metadata("id=isolation.scripting-ffi-3d-build", "timeout=300", "host=per-host")]
-isolation-scripting-ffi-3d-build:
-    cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics3d --locked
+[metadata("id=isolation.physics3d-ffi-build", "timeout=300", "host=per-host")]
+isolation-physics3d-ffi-build:
+    cargo build -p acacia-physics3d-ffi --locked
 
 # editor-runtime 2D-only physics check
 [private, group("feature-isolation")]

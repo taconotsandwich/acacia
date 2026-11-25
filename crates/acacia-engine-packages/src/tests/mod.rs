@@ -15,8 +15,6 @@ const ACACIA_EDITOR_APP_CARGO_TOML: &str = include_str!("../../../acacia-editor-
 const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../../acacia-import/Cargo.toml");
 const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Cargo.toml");
 const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../../acacia-script-cs/Cargo.toml");
-const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
-    include_str!("../../../acacia-scripting-ffi/Cargo.toml");
 const ACACIA_TILEMAP_CARGO_TOML: &str = include_str!("../../../acacia-tilemap/Cargo.toml");
 const ACACIA_TILEMAP_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap-ffi/Cargo.toml");
 const ACACIA_TILEMAP3D_FFI_CARGO_TOML: &str =

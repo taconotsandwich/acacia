@@ -2,7 +2,6 @@
 fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
     let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
     let scripting_features = cargo_feature_names(ACACIA_SCRIPTING_CARGO_TOML);
-    let scripting_ffi_features = cargo_feature_names(ACACIA_SCRIPTING_FFI_CARGO_TOML);
 
     for feature in catalog_runtime_features() {
         // `scripting` (C#) and `scripting-rs` (native Rust) are the two scripting
@@ -26,10 +25,6 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
             scripting_features.contains(feature),
             "acacia-script-cs must declare catalog runtime feature {feature}"
         );
-        assert!(
-            scripting_ffi_features.contains(feature),
-            "acacia-scripting-ffi must declare catalog runtime feature {feature}"
-        );
 
         // Domain features weak-forward into acacia-script-cs so the C# host is
         // only touched when it is already enabled; stripping the host (opting
@@ -45,10 +40,19 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
         let scripting_entries = cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, feature);
         let spec = catalog().iter().find(|spec| spec.scripting_features.contains(&feature))
             .expect("a scripting feature belongs to a catalog package");
-        assert!(
-            !spec.scripting_feature_entries.is_empty(),
-            "acacia-script-cs feature {feature} must name its catalog provider"
-        );
+        // Every scripting build links the scripting FFI itself; a package's
+        // own FFI crates are linked by its scripting feature.
+        for ffi_crate in spec
+            .crates
+            .iter()
+            .filter(|name| name.ends_with("-ffi") && **name != "acacia-scripting-ffi")
+        {
+            let entry = format!("dep:{ffi_crate}");
+            assert!(
+                spec.scripting_feature_entries.iter().any(|actual| *actual == entry),
+                "acacia-script-cs feature {feature} must link its package's {ffi_crate}"
+            );
+        }
         for entry in spec.scripting_feature_entries {
             assert!(
                 scripting_entries.iter().any(|actual| actual == entry),
@@ -270,11 +274,6 @@ fn generated_package_features_match_committed_cargo_manifests() {
             CargoFeatureContext::Scripting,
             ACACIA_SCRIPTING_CARGO_TOML,
             "acacia-script-cs",
-        ),
-        (
-            CargoFeatureContext::ScriptingFfi,
-            ACACIA_SCRIPTING_FFI_CARGO_TOML,
-            "acacia-scripting-ffi",
         ),
         (
             CargoFeatureContext::Editor,

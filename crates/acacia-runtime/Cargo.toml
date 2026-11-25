@@ -260,7 +260,7 @@ platform-accessibility = ["acacia-winit?/accessibility"]
 linux-x11 = ["acacia-winit?/x11"]
 linux-wayland = ["acacia-winit?/wayland"]
 linux-decorations = ["acacia-winit?/wayland-decorations"]
-internal-window = ["dep:acacia-window", "dep:acacia-winit", "acacia-script-cs?/internal-window"]
+internal-window = ["dep:acacia-window", "dep:acacia-winit"]
 acacia-input = [
     "acacia-core",
     "dep:acacia-input",
@@ -340,7 +340,7 @@ acacia-ui = [
     "acacia-script-cs?/acacia-ui",
     "acacia-tween?/ui",
 ]
-internal-physics = ["acacia-script-cs?/internal-physics"]
+internal-physics = []
 acacia-physics2d = [
     "acacia-core",
     "acacia-audio?/physics-2d",
