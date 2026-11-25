@@ -68,19 +68,6 @@ impl ImporterRegistry {
         })
     }
 
-    #[cfg(all(
-        test,
-        feature = "import-worker-fixtures",
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d"
-    ))]
-    pub(crate) fn resolve(
-        &self,
-        path: &Path,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        self.catalog_entry_for_source(path)
-    }
-
     pub(crate) fn catalog_entry_for_source(
         &self,
         path: &Path,
@@ -106,19 +93,6 @@ impl ImporterRegistry {
             .ok_or(ImporterResolutionError::UnknownExtension {
                 extension: normalized,
             })
-    }
-
-    #[cfg(all(
-        test,
-        feature = "import-worker-fixtures",
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d"
-    ))]
-    pub(crate) fn resolve_by_id(
-        &self,
-        id: &str,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        self.catalog_entry_by_id(id)
     }
 
     pub fn catalog_entry_by_id(

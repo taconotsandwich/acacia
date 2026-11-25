@@ -2,8 +2,9 @@ use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_import::HostPluginRole;
 use acacia_ui_core::{CompiledUiDocument, compiled::CompiledNodeId};
 
-use crate::support;
+use crate::import_support as support;
 
+#[path = "import_ui_documents/package_changes.rs"]
 mod package_changes;
 
 fn project(ui_package: bool) -> tempfile::TempDir {

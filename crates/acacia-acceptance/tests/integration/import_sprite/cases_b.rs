@@ -101,12 +101,12 @@ path = "ui/*.png"
 
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
-    let registry = crate::test_support::fixture_importer_registry(
+    let registry = crate::import_support::fixture_importer_registry(
         ImportTarget::default(),
         &["acacia-rendering2d"],
     );
     let settings = registry
-        .resolve_by_id("sprite-atlas")
+        .catalog_entry_by_id("sprite-atlas")
         .expect("sprite-atlas importer in worker catalog")
         .settings_schema()
         .defaults();
@@ -198,31 +198,40 @@ duration = 0.25
             ]),
         );
     });
-    let mut pipeline = ImportPipeline::with_importer_registry(&project, registry, None);
-    pipeline
+    let service = crate::import_support::import_service(
+        &project,
+        ImportTarget::default(),
+        &[
+            "acacia-rendering",
+            "acacia-rendering2d",
+            "acacia-animation2d",
+        ],
+    );
+    service
         .configure_importer_settings(&sheet, settings)
         .expect("configure sprite settings");
-    pipeline.import_all().expect("pipeline import");
+    service.import_all().expect("pipeline import");
 
     // Find the hero sprite ids.
-    let idle0_id = pipeline
+    let transaction = service.begin().expect("inspect animation import");
+    let idle0_id = transaction
         .registry()
         .lookup_by_path("assets/textures/hero.png#sprite/idle0.acaciadata")
         .expect("idle0 entry")
         .id();
-    let idle1_id = pipeline
+    let idle1_id = transaction
         .registry()
         .lookup_by_path("assets/textures/hero.png#sprite/idle1.acaciadata")
         .expect("idle1 entry")
         .id();
 
     // Animation should resolve to those ids and record them as dependencies.
-    let anim_id = pipeline
+    let anim_id = transaction
         .registry()
         .lookup_by_path("assets/anims/hero_walk.acaciadata")
         .expect("anim entry")
         .id();
-    let manifest_output = pipeline
+    let manifest_output = transaction
         .manifest()
         .output(anim_id)
         .expect("animation manifest output");
@@ -230,7 +239,7 @@ duration = 0.25
     assert!(manifest_output.dependencies.contains(&idle1_id));
 
     // Cache file content must list the same frame ids.
-    let anim_path = pipeline
+    let anim_path = transaction
         .output_path(anim_id)
         .expect("resolve animation output")
         .expect("animation output path");
@@ -318,25 +327,22 @@ value = 1.0
     )
     .expect("anim3d file");
 
-    let registry = crate::test_support::fixture_importer_registry(
-        ImportTarget::default(),
-        &["acacia-animation3d"],
-    );
-    let mut pipeline = ImportPipeline::with_importer_registry(
+    let service = crate::import_support::import_service(
         asset_dir
             .parent()
             .expect("asset directory has project root"),
-        registry,
-        None,
+        ImportTarget::default(),
+        &["acacia-animation3d"],
     );
-    pipeline.import_all().expect("pipeline import");
+    service.import_all().expect("pipeline import");
 
-    let animation_id = pipeline
+    let transaction = service.begin().expect("inspect animation import");
+    let animation_id = transaction
         .registry()
         .lookup_by_path("assets/anims/move.acaciadata")
         .expect("3D animation entry")
         .id();
-    let animation_output = pipeline
+    let animation_output = transaction
         .output_path(animation_id)
         .expect("resolve 3D animation output")
         .expect("3D animation manifest output");

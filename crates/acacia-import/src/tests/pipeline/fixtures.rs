@@ -54,7 +54,6 @@ impl WorkerFixture for CopyImporter {
     }
 }
 
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
 impl WorkerFixture for crate::AcaciaDataImporter {
     fn package(&self) -> &'static str {
         "acacia-core"

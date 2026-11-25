@@ -1,45 +1,45 @@
-//! Cross-format parity: the FBX and glTF frontends must land on identical asset
-//! structures for the same logical model.
-//!
-//! Both fixtures (`parity.fbx`, `parity.gltf`) encode ONE model twice -- a short
-//! `Bone0 -> Bone1` chain skinning a textured quad, a 1.0-second clip animating
-//! `Bone1`, a named `"Bulge"` morph target, a base-color-textured material, and a
-//! plain empty `Marker` parked at the asymmetric position `(1, 2, -3)`. The two
-//! frontends feed the SAME shared emitter ([`acacia_model_import::emit_model`]),
-//! so any divergence can only come from the frontends' coordinate/unit handling
-//! or data extraction. This test imports both and asserts they agree on:
-//!
-//! * the node tree (names present + parent/child isomorphism);
-//! * every node's local transform within `1e-4` -- the `Marker` at `(1, 2, -3)`
-//!   is the **handedness arbiter**: a mirrored axis anywhere in either frontend
-//!   flips a sign here and fails the test;
-//! * the component set attached to each node;
-//! * the skeleton (joint count, names, parent hierarchy);
-//! * the animation clip count and durations;
-//! * the morph-target names;
-//! * the material slot count and base-color binding.
-//!
-//! ## Deliberate, documented normalizations
-//!
-//! * **Synthetic root.** Both frontends synthesize a root node named after the
-//!   source file stem. The twins share the stem `parity`, so the roots compare
-//!   equal by name with no special-casing. Neither format introduces an
-//!   intermediate armature node here (the FBX joints are plain `LimbNode`s and
-//!   the glTF joints are plain nodes), so the trees are structurally identical.
-//! * **Base-color binding key.** Both frontends load their external image and
-//!   write `albedo_texture` with the emitted texture asset id.
-//! * **Clip / animation names.** glTF names animations from the file; FBX names
-//!   them from the take. Names are format-specific, so only clip count and
-//!   duration are compared.
-//!
-//! ## Handedness verdict
-//!
-//! With the FBX fixture authored on ufbx's right-handed-Y-up target axes
-//! (`UpAxis = +Y`, `FrontAxis = +Z`, `CoordAxis = +X`) and `UnitScaleFactor = 100`
-//! (one unit = one metre), ufbx bakes an identity axis+unit conversion, so FBX
-//! node transforms pass through unchanged -- exactly matching the natively
-//! right-handed, metre-unit glTF. The `Marker` sign check confirms the two
-//! frontends already agree on handedness; this test locks that invariant in place.
+// Cross-format parity: the FBX and glTF frontends must land on identical asset
+// structures for the same logical model.
+//
+// Both fixtures (`parity.fbx`, `parity.gltf`) encode ONE model twice -- a short
+// `Bone0 -> Bone1` chain skinning a textured quad, a 1.0-second clip animating
+// `Bone1`, a named `"Bulge"` morph target, a base-color-textured material, and a
+// plain empty `Marker` parked at the asymmetric position `(1, 2, -3)`. The two
+// frontends feed the SAME shared emitter ([`acacia_model_import::emit_model`]),
+// so any divergence can only come from the frontends' coordinate/unit handling
+// or data extraction. This test imports both and asserts they agree on:
+//
+// * the node tree (names present + parent/child isomorphism);
+// * every node's local transform within `1e-4` -- the `Marker` at `(1, 2, -3)`
+//   is the **handedness arbiter**: a mirrored axis anywhere in either frontend
+//   flips a sign here and fails the test;
+// * the component set attached to each node;
+// * the skeleton (joint count, names, parent hierarchy);
+// * the animation clip count and durations;
+// * the morph-target names;
+// * the material slot count and base-color binding.
+//
+// Deliberate, documented normalizations:
+//
+// * **Synthetic root.** Both frontends synthesize a root node named after the
+//   source file stem. The twins share the stem `parity`, so the roots compare
+//   equal by name with no special-casing. Neither format introduces an
+//   intermediate armature node here (the FBX joints are plain `LimbNode`s and
+//   the glTF joints are plain nodes), so the trees are structurally identical.
+// * **Base-color binding key.** Both frontends load their external image and
+//   write `albedo_texture` with the emitted texture asset id.
+// * **Clip / animation names.** glTF names animations from the file; FBX names
+//   them from the take. Names are format-specific, so only clip count and
+//   duration are compared.
+//
+// Handedness verdict:
+//
+// With the FBX fixture authored on ufbx's right-handed-Y-up target axes
+// (`UpAxis = +Y`, `FrontAxis = +Z`, `CoordAxis = +X`) and `UnitScaleFactor = 100`
+// (one unit = one metre), ufbx bakes an identity axis+unit conversion, so FBX
+// node transforms pass through unchanged -- exactly matching the natively
+// right-handed, metre-unit glTF. The `Marker` sign check confirms the two
+// frontends already agree on handedness; this test locks that invariant in place.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -52,7 +52,7 @@ use acacia_import::ArtifactChange;
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
-use crate::support;
+use crate::import_support as support;
 
 /// Position/scale agreement tolerance. Local transforms are copied through both
 /// frontends verbatim, so they match to well within this.
@@ -63,7 +63,7 @@ const EPS: f32 = 1e-4;
 const DUR_EPS: f32 = 1e-3;
 
 fn fixtures_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/import_model_parity")
 }
 
 fn temp_dir(label: &str) -> PathBuf {

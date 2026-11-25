@@ -38,7 +38,7 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::test_with_packages(false, false, false);
+    let importer = AcaciaDataImporter::test_with_audio(false);
     for (type_name, package) in [
         (
             "acacia.animation2d.spriteanimationclip",
@@ -81,7 +81,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::test_with_packages(false, false, false)
+    let result = AcaciaDataImporter::test_with_audio(false)
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -340,7 +340,6 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
 }
 
 #[test]
-#[cfg(not(feature = "acacia-graph"))]
 fn graph_remains_reserved_when_package_support_is_not_compiled() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("graph.acaciadata");

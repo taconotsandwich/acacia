@@ -64,7 +64,7 @@ fn imported_segment(dir: &Path, name: &str, text: &str) -> (AssetId, std::path::
         dir.join("cache").to_str().unwrap(),
         ImporterSettings::empty(),
     );
-    let result = AcaciaDataImporter::test_with_packages(false, false, true)
+    let result = AcaciaDataImporter::test_with_audio(true)
         .execute(&request, &mut ())
         .unwrap();
     (asset, result.outputs[0].output_path.clone().into())
@@ -125,8 +125,7 @@ fn import_switch(
     .unwrap()
     .with_dependency_objects(objects)
     .unwrap();
-    let result =
-        AcaciaDataImporter::test_with_packages(false, false, true).execute(&request, &mut ())?;
+    let result = AcaciaDataImporter::test_with_audio(true).execute(&request, &mut ())?;
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     Ok(AudioEventLoader
         .load(&bytes, &mut LoadContext::new(asset))

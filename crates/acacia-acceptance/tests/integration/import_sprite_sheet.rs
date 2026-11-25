@@ -1,5 +1,3 @@
-#![cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +6,7 @@ use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 use image::ImageEncoder;
 
-use crate::{ImportOutcome, ProjectImportService};
+use acacia_import::{ImportOutcome, ProjectImportService};
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -29,7 +27,7 @@ fn write_solid_png(path: &Path, width: u32, height: u32, color: [u8; 4]) {
 }
 
 fn import_service(asset_dir: &Path, packages: &[&str]) -> ProjectImportService {
-    super::fixture_import_service(
+    crate::import_support::import_service(
         asset_dir
             .parent()
             .expect("asset directory has project root"),

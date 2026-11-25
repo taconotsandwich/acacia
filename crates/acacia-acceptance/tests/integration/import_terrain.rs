@@ -1,5 +1,3 @@
-#![cfg(all(feature = "acacia-terrain3d", feature = "import-worker-fixtures"))]
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -8,7 +6,7 @@ use acacia_asset::{
     AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
 };
 
-use crate::{ArtifactChangeKind, ImportOutcome, ProjectImportService};
+use acacia_import::{ArtifactChangeKind, ImportOutcome, ProjectImportService};
 
 fn image_settings(
     import_service: &ProjectImportService,
@@ -94,7 +92,7 @@ fn write_heightmap(path: &Path, resolution: u32) {
 }
 
 fn terrain_service(project_root: &Path) -> ProjectImportService {
-    super::fixture_import_service(
+    crate::import_support::import_service(
         project_root,
         ImportTarget::default(),
         &["acacia-rendering", "acacia-terrain3d"],

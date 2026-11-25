@@ -57,58 +57,28 @@ fn import_all_executes_a_claimed_source_only_through_its_owner() {
     fs::remove_dir_all(&project_root).ok();
 }
 
-#[cfg(all(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 #[test]
 fn import_plan_orders_referenced_image_before_acaciadata() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
-    let animation_dir = asset_dir.join("anims");
-    let texture_dir = asset_dir.join("textures");
-    fs::create_dir_all(&animation_dir).expect("animation dir");
-    fs::create_dir_all(&texture_dir).expect("texture dir");
-    let animation_path = animation_dir.join("clip.acaciadata");
-    let texture_path = texture_dir.join("sheet.png");
-    fs::write(
-        &animation_path,
-        br#"type = "acacia.animation2d.spriteanimationclip"
-schema = "acacia.sprite_animation_clip"
-repeat_count = 0
-direction = "forward"
-
-[[frames]]
-sprite = "project://assets/textures/sheet.png#sprite/idle.acaciadata"
-duration = 1.0
-"#,
-    )
-    .expect("animation source");
+    let animation_path = asset_dir.join("a-root.chain");
+    let intermediate_path = asset_dir.join("b-middle.chain");
+    let texture_path = asset_dir.join("c-leaf.chain");
+    fs::write(&animation_path, b"animation").expect("animation source");
+    fs::write(&intermediate_path, b"intermediate").expect("intermediate source");
     fs::write(&texture_path, b"texture").expect("image source");
 
-    let mut pipeline = pipeline_with_packages(
-        &asset_dir,
-        &cache_dir,
-        acacia_asset::ImportTarget::default(),
-        [
-            "acacia-rendering",
-            "acacia-rendering2d",
-            "acacia-animation2d",
-            "acacia-animation3d",
-        ],
-    );
-    pipeline.load_state().expect("load import state");
-    let cancellation = ImportBatchCancellation::new();
-    let mut ignore = |_| {};
-    let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut ignore);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, DependencyChainImporter);
     let planned = pipeline
-        .plan_import_batch(&mut reporter)
-        .expect("plan dependency-ordered imports")
-        .into_dependency_order();
+        .import_all()
+        .expect("import dependency-ordered sources");
     let image_position = planned
         .iter()
-        .position(|action| action.path == texture_path)
+        .position(|outcome| outcome.source_path == "c-leaf.chain")
         .expect("image action planned");
     let animation_position = planned
         .iter()
-        .position(|action| action.path == animation_path)
+        .position(|outcome| outcome.source_path == "a-root.chain")
         .expect("acaciadata action planned");
     assert!(
         image_position < animation_position,

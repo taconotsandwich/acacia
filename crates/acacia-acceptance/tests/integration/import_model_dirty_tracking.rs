@@ -1,11 +1,11 @@
-//! Dirty-tracking integration for the model importers.
-//!
-//! A model import reads more than its source file: the `.mtl` an `.obj` names,
-//! its texture images, and glTF buffers. Each must be declared in the action
-//! identity so editing it re-imports. These tests drive the real
-//! [`ProjectImportService`] over an on-disk OBJ + MTL and assert the service's
-//! staleness detection fires on external dependency edits, and that the
-//! importer logic version participates in the action.
+// Dirty-tracking integration for the model importers.
+//
+// A model import reads more than its source file: the `.mtl` an `.obj` names,
+// its texture images, and glTF buffers. Each must be declared in the action
+// identity so editing it re-imports. These tests drive the real
+// [`ProjectImportService`] over an on-disk OBJ + MTL and assert the service's
+// staleness detection fires on external dependency edits, and that the
+// importer logic version participates in the action.
 
 use std::fs;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ use acacia_core::AssetId;
 use acacia_import::ImportOptions;
 use acacia_import::ProjectImportService;
 
-use crate::support;
+use crate::import_support as support;
 
 fn make_temp_project(label: &str) -> PathBuf {
     let project_root =

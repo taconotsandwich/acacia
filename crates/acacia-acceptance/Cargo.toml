@@ -160,6 +160,7 @@ acacia-rendering = [
     "dep:acacia-image",
     "dep:acacia-render",
     "dep:acacia-rendering-ffi",
+    "dep:acacia-shader",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -231,15 +232,18 @@ acacia-rendering3d = [
 acacia-import-gltf = [
     "acacia-rendering3d",
     "acacia-import?/acacia-import-gltf",
+    "dep:acacia-gltf",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-import-fbx",
     "acacia-import?/acacia-import-fbx",
+    "dep:acacia-fbx",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "acacia-import?/acacia-import-obj",
+    "dep:acacia-obj",
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
@@ -273,6 +277,7 @@ acacia-ui = [
     "acacia?/acacia-ui",
     "dep:acacia-ui",
     "dep:acacia-ui-compiler",
+    "dep:acacia-ui-core",
     "dep:acacia-ui-paint",
 ]
 acacia-audio = [
@@ -301,6 +306,7 @@ acacia-video = [
     "acacia-editor-runtime?/editor-package-acacia-video",
     "acacia-import?/acacia-video",
     "acacia?/acacia-video",
+    "dep:acacia-video-import",
 ]
 acacia-physics2d = [
     "acacia-core",
@@ -465,6 +471,8 @@ acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] 
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play"], optional = true }
+acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
+acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-import = { path = "../acacia-graph-import", optional = true }
@@ -483,6 +491,7 @@ acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
@@ -500,14 +509,17 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
+acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-validation = { path = "../acacia-validation" }
+acacia-video-import = { path = "../acacia-video-import", optional = true }
 acacia-water = { path = "../acacia-water", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 base64.workspace = true
@@ -536,9 +548,12 @@ sha2.workspace = true
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
+acacia-import-protocol = { path = "../acacia-import-protocol" }
 goblin = "=0.10.7"
+image.workspace = true
 tree-sitter = "=0.27.1"
 tree-sitter-javascript = "=0.25.0"
+uuid.workspace = true
 
 [lints]
 workspace = true

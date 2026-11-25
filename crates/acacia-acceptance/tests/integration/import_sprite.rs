@@ -1,10 +1,4 @@
-#![cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "import-worker-fixtures"
-))]
-
-//! Integration tests for sprite import and atlas emission.
+// Integration tests for sprite import and atlas emission.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -17,10 +11,8 @@ use acacia_asset::{
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_import::ImporterRegistry;
 use image::ImageEncoder;
-
-use crate::pipeline::ImportPipeline;
-use crate::registry::ImporterRegistry;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -100,7 +92,7 @@ fn execute_request(
         paths,
         target,
         registry
-            .resolve_by_id("image")
+            .catalog_entry_by_id("image")
             .expect("image importer in worker catalog")
             .settings_schema()
             .defaults(),
@@ -163,7 +155,7 @@ fn sprite_and_texture_settings(
     configure_texture: impl FnOnce(&mut Table),
 ) -> ImporterSettings {
     let defaults = registry
-        .resolve_by_id("image")
+        .catalog_entry_by_id("image")
         .expect("image importer in worker catalog")
         .settings_schema()
         .defaults();
@@ -194,7 +186,7 @@ fn texture_settings(
     configure: impl FnOnce(&mut Table),
 ) -> ImporterSettings {
     let defaults = registry
-        .resolve_by_id("image")
+        .catalog_entry_by_id("image")
         .expect("image importer in worker catalog")
         .settings_schema()
         .defaults();
@@ -208,7 +200,7 @@ fn texture_settings(
 }
 
 fn image_registry(target: ImportTarget) -> ImporterRegistry {
-    crate::test_support::fixture_importer_registry(
+    crate::import_support::fixture_importer_registry(
         target,
         &[
             "acacia-rendering",
@@ -608,5 +600,5 @@ fn stable_id_survives_name_rename() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-include!("sprite/cases_b.rs");
-include!("sprite/cases_c.rs");
+include!("import_sprite/cases_b.rs");
+include!("import_sprite/cases_c.rs");

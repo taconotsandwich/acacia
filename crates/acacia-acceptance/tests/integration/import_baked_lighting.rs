@@ -46,7 +46,7 @@ fn encoded<T: Serialize>(type_name: &'static str, payload: &T) -> Vec<u8> {
 #[test]
 fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
     let project = tempfile::tempdir().unwrap();
-    let service = crate::support::import_service(
+    let service = crate::import_support::import_service(
         project.path(),
         ImportTarget::default(),
         &["acacia-rendering3d"],
@@ -63,7 +63,7 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
     };
     let lightmap = LightmapPayload {
         size: [1; 2],
-        rgba16_float: vec![0; 32],
+        rgba16_float: vec![0; 16],
     };
     // Each source as the bake publishes it, at the key the renderer loads.
     for (relative, text, bytes, type_name) in [

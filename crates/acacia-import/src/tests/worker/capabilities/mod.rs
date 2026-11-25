@@ -16,14 +16,13 @@ fn capability_validation_covers_behavior_only_packages() {
     }
 }
 
-#[cfg(not(feature = "acacia-import-aseprite"))]
 #[test]
 fn compiled_worker_rejects_requested_feature_it_does_not_contain() {
     let packages = [
         "acacia-core".to_string(),
         "acacia-import-aseprite".to_string(),
     ];
-    let error = super::validate_engine_package_capabilities(&packages)
+    let error = validate_engine_package_capabilities_with(&packages, "acacia-core")
         .expect_err("feature-poor worker must reject Aseprite capability");
     assert_eq!(
         error,
@@ -34,11 +33,10 @@ fn compiled_worker_rejects_requested_feature_it_does_not_contain() {
     );
 }
 
-#[cfg(feature = "acacia-import-aseprite")]
 #[test]
 fn compiled_worker_accepts_a_package_it_contains() {
     let packages = ["acacia-import-aseprite".to_string()];
-    super::validate_engine_package_capabilities(&packages)
+    validate_engine_package_capabilities_with(&packages, "acacia-import-aseprite")
         .expect("the worker is compiled with Aseprite import");
 }
 

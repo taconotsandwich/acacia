@@ -19,7 +19,6 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
-
 #[test]
 fn registry_construction_rejects_duplicate_extension_ownership() {
     let copy = acacia_asset::ImporterCatalogEntry::from_importer(
@@ -83,7 +82,6 @@ fn unsupported_extension_rejection_has_no_source_key() {
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
-
 #[test]
 fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let asset_dir = make_temp_dir();
@@ -352,7 +350,6 @@ fn stale_assets_returns_sources_with_changed_primary_inputs() {
     fs::remove_dir_all(project_root).ok();
 }
 
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
 #[test]
 fn acacia_material_imported() {
     let asset_dir = make_temp_dir();
@@ -390,74 +387,4 @@ base_color = [1.0, 0.0, 0.0, 1.0]
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
-}
-
-#[cfg(feature = "acacia-rendering")]
-#[test]
-fn an_image_imported_by_the_previous_image_algorithm_reimports() {
-    // The image importer before textures kept straight alpha and off-grid
-    // extents kept their pixels.
-    const PREVIOUS_IMAGE_ALGORITHM: &str = "atex-binary-value-acaciadata";
-    let asset_dir = make_temp_dir();
-    let project_root = asset_dir.parent().unwrap().to_path_buf();
-    let source = asset_dir.join("icon.png");
-    let mut png = Vec::new();
-    image::ImageEncoder::write_image(
-        image::codecs::png::PngEncoder::new(&mut png),
-        &[255, 255, 255, 192].repeat(13 * 10),
-        13,
-        10,
-        image::ExtendedColorType::Rgba8,
-    )
-    .expect("encode icon");
-    fs::write(&source, png).expect("write icon");
-    let target = acacia_asset::ImportTarget::default();
-
-    let mut pipeline = pipeline_with_packages(
-        &asset_dir,
-        &project_root,
-        target.clone(),
-        ["acacia-rendering"],
-    );
-    pipeline.load_state().expect("load fresh state");
-    let id = pipeline.import_file(&source).expect("import icon").asset_id;
-    let manifest = pipeline.manifest.to_toml().expect("serialize manifest");
-    let current = format!(
-        "\"{}\"",
-        acacia_rendering_import::IMAGE_IMPORTER_ALGORITHM
-    );
-    assert_eq!(
-        manifest.matches(&current).count(),
-        2,
-        "the record names the image algorithm as its version and its variant"
-    );
-    pipeline.manifest = acacia_asset::ImportManifest::from_toml(
-        &manifest.replace(&current, &format!("\"{PREVIOUS_IMAGE_ALGORITHM}\"")),
-    )
-    .expect("record the previous image algorithm");
-    pipeline.save_state().expect("save the previous record");
-
-    let mut reloaded =
-        pipeline_with_packages(&asset_dir, &project_root, target, ["acacia-rendering"]);
-    reloaded.load_state().expect("load the previous record");
-    assert_eq!(
-        reloaded.stale_assets().expect("evaluate the previous record"),
-        vec![id],
-        "an image imported by the previous algorithm must be stale"
-    );
-
-    let outcome = reloaded.import_file(&source).expect("reimport icon");
-    assert!(outcome.executed);
-    let source_key = acacia_asset::AssetKey::project("icon.png").unwrap();
-    let record = reloaded.manifest().get(&source_key).expect("icon record");
-    assert_eq!(
-        record.action.importer().algorithm_version(),
-        acacia_rendering_import::IMAGE_IMPORTER_ALGORITHM
-    );
-    assert!(reloaded
-        .stale_assets()
-        .expect("evaluate the new record")
-        .is_empty());
-
-    fs::remove_dir_all(project_root).ok();
 }

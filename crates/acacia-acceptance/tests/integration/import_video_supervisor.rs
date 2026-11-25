@@ -1,6 +1,34 @@
-use super::*;
-use acacia_asset::Importer;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use acacia_asset::{
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink,
+    ImportTarget, Importer, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    hash_file,
+};
+use acacia_core::AssetId;
+use acacia_import::{
+    ImportBatchCancellation, ImportFailure, ImportFailureContext, ImportFailureKind,
+    ImportFailurePhase, WorkerPoolConfig, start_importer_registry_fixture_with_config,
+};
+use acacia_import_protocol::WorkerInitialization;
 use acacia_video_import::video_import_settings::video_import_settings_schema;
+
+const ENGINE_IDENTITY: &str = "acacia-test-engine";
+
+struct CancellationSink {
+    cancellation: ImportBatchCancellation,
+}
+
+impl ImportProgressSink for CancellationSink {
+    fn report(&mut self, _update: acacia_asset::ImportProgressUpdate) {}
+
+    fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
+    }
+}
 
 #[test]
 fn cancellation_contains_each_blocked_video_stage_and_removes_partial_outputs() {
@@ -22,11 +50,10 @@ fn blocked_stages(cancel: bool) {
     )
     .unwrap();
     let registry = Arc::new(
-        ImporterRegistry::start_worker_with_config(
-            &fixture_worker_path(),
+        start_importer_registry_fixture_with_config(
+            &crate::import_support::fixture_worker_path(),
             &initialization,
             pool_config(1, Duration::from_secs(10), Duration::from_secs(30)),
-            crate::ImportPreparationControl::default(),
         )
         .unwrap(),
     );
@@ -44,7 +71,7 @@ fn blocked_stages(cancel: bool) {
         let source = project.path().join("clip.webm");
         std::fs::write(
             &source,
-            include_bytes!("../../../../../acacia-video/src/decode/fixtures/stereo_audio.webm"),
+            include_bytes!("../../../acacia-video/src/decode/fixtures/stereo_audio.webm"),
         )
         .unwrap();
         std::fs::write(source.with_extension("block-stage"), stage).unwrap();
@@ -75,7 +102,6 @@ fn blocked_stages(cancel: bool) {
             )
         });
         let pid = wait_for_pid(&entered);
-        // Simulate native work which already created both partial files.
         std::fs::write(&pending, b"partial artifact").unwrap();
         std::fs::write(&media, b"partial encoded media").unwrap();
         let requested = Instant::now();
@@ -118,7 +144,21 @@ fn blocked_stages(cancel: bool) {
             .len()
             > 0
     );
-    registry.shutdown().unwrap();
+}
+
+fn pool_config(
+    max_workers: usize,
+    acquire_timeout: Duration,
+    request_timeout: Duration,
+) -> WorkerPoolConfig {
+    WorkerPoolConfig::new(
+        NonZeroUsize::new(max_workers).unwrap(),
+        Duration::from_secs(5),
+        acquire_timeout,
+        request_timeout,
+        Duration::from_secs(1),
+    )
+    .unwrap()
 }
 
 fn request(project: &Path, source: &Path, transcode: bool, seconds: f64) -> ImportExecuteRequest {
@@ -166,4 +206,58 @@ fn request(project: &Path, source: &Path, transcode: bool, seconds: f64) -> Impo
         project.to_string_lossy(),
     )
     .unwrap()
+}
+
+fn wait_for_file(path: &Path) {
+    let started = Instant::now();
+    while !path.is_file() {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timed out waiting for `{}`",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn wait_for_pid(path: &Path) -> u32 {
+    wait_for_file(path);
+    std::fs::read_to_string(path).unwrap().parse().unwrap()
+}
+
+fn assert_execution_failure(
+    failure: &ImportFailure,
+    kind: ImportFailureKind,
+    request: &ImportExecuteRequest,
+) {
+    assert_eq!(failure.phase(), ImportFailurePhase::Execution);
+    assert_eq!(failure.kind(), kind);
+    assert_eq!(failure.target(), request.target());
+    match failure.context() {
+        ImportFailureContext::Action {
+            source_path,
+            action,
+        } => {
+            assert_eq!(source_path, request.source_path());
+            assert_eq!(action.as_ref(), request.identity());
+        }
+        context => panic!("expected action failure context, received {context:?}"),
+    }
+}
+
+fn wait_for_process_exit(pid: u32) {
+    let pid = i32::try_from(pid).unwrap();
+    let started = Instant::now();
+    loop {
+        // SAFETY: Signal `0` sends nothing and only reports whether the worker `pid` still exists.
+        let result = unsafe { libc::kill(pid, 0) };
+        if result == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+            return;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "process {pid} survived containment termination"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

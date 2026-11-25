@@ -71,23 +71,13 @@ impl ImporterRegistry for TestTypedDataRegistry {
 
 #[cfg(test)]
 impl AcaciaDataImporter {
-    pub(crate) fn test_with_packages(
-        _tilemap3d_enabled: bool,
-        rendering3d_enabled: bool,
-        audio_enabled: bool,
-    ) -> Self {
+    pub(crate) fn test_with_audio(audio_enabled: bool) -> Self {
         let mut registry = TestTypedDataRegistry {
             typed: TypedDataImporters::reserved(),
         };
         for importer in unconditional_typed_data_importers() {
             registry.typed.insert(importer);
         }
-        #[cfg(feature = "acacia-rendering3d")]
-        if rendering3d_enabled {
-            acacia_rendering3d_import::register(&mut registry);
-        }
-        #[cfg(not(feature = "acacia-rendering3d"))]
-        let _ = rendering3d_enabled;
         #[cfg(feature = "acacia-audio")]
         if audio_enabled {
             for importer in audio::importers() {
@@ -100,7 +90,7 @@ impl AcaciaDataImporter {
     }
 
     pub(crate) fn test_default() -> Self {
-        Self::test_with_packages(true, true, true)
+        Self::test_with_audio(true)
     }
 }
 

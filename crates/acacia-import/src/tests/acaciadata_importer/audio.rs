@@ -96,7 +96,7 @@ struct Baked {
 }
 
 fn importer() -> AcaciaDataImporter {
-    AcaciaDataImporter::test_with_packages(false, false, true)
+    AcaciaDataImporter::test_with_audio(true)
 }
 
 fn import(
@@ -562,7 +562,7 @@ fn audio_documents_need_the_audio_package() {
             dir.path().join("cache").to_str().unwrap(),
             ImporterSettings::empty(),
         );
-        let error = AcaciaDataImporter::test_with_packages(false, false, false)
+        let error = AcaciaDataImporter::test_with_audio(false)
             .execute(&request, &mut ())
             .expect_err("a disabled package must reject the import");
         assert!(error.to_string().contains("acacia-audio"), "{error}");

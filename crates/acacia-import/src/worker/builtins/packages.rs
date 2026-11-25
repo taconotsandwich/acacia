@@ -167,6 +167,7 @@ fn register_graph_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_GRAPH) {
+        acacia_graph_import::register(registry, Default::default());
         return;
     }
     let packages = acacia_graph_import::GraphCompilerPackages {

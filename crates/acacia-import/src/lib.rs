@@ -4,9 +4,6 @@ pub(crate) mod action_cache;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
 mod evaluation;
-#[cfg(all(test, feature = "import-worker-fixtures"))]
-#[path = "tests/integration_tests/mod.rs"]
-mod integration_tests;
 #[cfg(any(test, feature = "import-worker"))]
 mod managed_importer;
 mod morph_bindings;
@@ -26,7 +23,9 @@ pub mod watcher;
 mod worker;
 
 #[cfg(feature = "import-worker-fixtures")]
-pub use worker::{WorkerPoolConfig, WorkerPoolConfigError};
+pub use registry::ImporterRegistry;
+#[cfg(feature = "import-worker-fixtures")]
+pub use worker::{WorkerPoolConfig, WorkerPoolConfigError, WorkerStartupError};
 #[cfg(feature = "import-worker")]
 pub use worker::{WorkerProcessError, run_stdio as run_import_worker_stdio};
 
@@ -40,17 +39,39 @@ pub fn start_project_import_service_fixture(
     ProjectImportService::fixture(project_root, executable, initialization, config)
 }
 
+#[cfg(feature = "import-worker-fixtures")]
+pub fn start_importer_registry_fixture(
+    executable: &std::path::Path,
+    initialization: &acacia_import_protocol::WorkerInitialization,
+) -> Result<ImporterRegistry, WorkerStartupError> {
+    start_importer_registry_fixture_with_config(
+        executable,
+        initialization,
+        WorkerPoolConfig::default(),
+    )
+}
+
+#[cfg(feature = "import-worker-fixtures")]
+pub fn start_importer_registry_fixture_with_config(
+    executable: &std::path::Path,
+    initialization: &acacia_import_protocol::WorkerInitialization,
+    config: WorkerPoolConfig,
+) -> Result<ImporterRegistry, WorkerStartupError> {
+    ImporterRegistry::start_worker_with_config(
+        executable,
+        initialization,
+        config,
+        ImportPreparationControl::default(),
+    )
+}
+
 pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
 pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
     ImportFailurePhase, ManagedImporterAssembly, ManagedImporterRuntime,
 };
-#[cfg(all(
-    any(feature = "acacia-animation3d", feature = "acacia-rendering2d"),
-    test,
-    feature = "import-worker-fixtures"
-))]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{

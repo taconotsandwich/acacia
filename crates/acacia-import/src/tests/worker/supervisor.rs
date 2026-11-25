@@ -31,9 +31,8 @@ const PROGRESS_IMPORTER_ID: &str = "test-progress-reporting";
 #[path = "supervisor/control.rs"]
 mod control;
 
-#[cfg(all(unix, feature = "acacia-video"))]
-#[path = "supervisor/video.rs"]
-mod video;
+#[path = "supervisor/request_hooks.rs"]
+mod request_hooks;
 
 #[derive(Debug, PartialEq, Eq)]
 enum CoordinatorEvent {

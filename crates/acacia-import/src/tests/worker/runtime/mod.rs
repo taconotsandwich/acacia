@@ -13,7 +13,6 @@ use acacia_import_protocol::{
 
 use super::WorkerRuntime;
 
-#[cfg(feature = "acacia-ui")]
 mod source_scope;
 
 const IMPORTER_ID: &str = "rejecting-settings";
