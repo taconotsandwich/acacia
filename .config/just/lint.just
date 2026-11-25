@@ -308,7 +308,10 @@ _lint-editor *args:
         --features acacia-editor-runtime/native-play \
         --features acacia-animation2d-editor/runtime \
         --features acacia-animation3d-editor/runtime \
+        --features acacia-animation3d-editor/host \
+        --features acacia-animation3d-editor/graph \
         --features acacia-behavior-editor/runtime \
+        --features acacia-graph-editor/host \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

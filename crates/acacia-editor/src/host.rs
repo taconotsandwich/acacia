@@ -4,10 +4,11 @@ mod dispatch;
 mod ffi;
 #[path = "host/launcher_project_command.rs"]
 mod launcher_project_command;
+pub mod package_routes;
 #[path = "host/queries.rs"]
 mod queries;
 #[path = "host/route_args.rs"]
-mod route_args;
+pub mod route_args;
 #[path = "host/routes/mod.rs"]
 mod routes;
 #[path = "host/values.rs"]
@@ -22,6 +23,7 @@ pub(crate) use route_args::*;
 pub(crate) use values::*;
 pub use values::{
     NavBakeRequest, command_response, nav_bake_message, nav_bake_report_value, nav_bake_request,
+    object,
 };
 
 #[cfg(test)]

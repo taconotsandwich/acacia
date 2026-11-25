@@ -1,23 +1,36 @@
-//! The animation inspector's routes. Each answers with what became of the request
-//! rather than failing it, so a panel can say why a stale row led nowhere.
+use crate::routes::AnimationRoute;
+use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
+
+#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
+static HANDLER: PackageRouteHandler = PackageRouteHandler {
+    package: "acacia-animation3d",
+    dispatch,
+    query: None,
+};
 
 use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_core::AssetId;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::AnimationRoute,
+    routes::PackageRoute,
 };
 use serde_json::{Value, json};
 
-use crate::host::{f32_arg, optional_string_arg, string_arg, u64_arg};
-use crate::session::{AnimationInspectionError, EditorSession};
+use acacia_editor::host::route_args::{f32_arg, optional_string_arg, string_arg, u64_arg};
+use acacia_editor::session::{AnimationInspectionError, EditorSession};
 
-pub(super) fn dispatch(
+fn dispatch(
     session: &mut EditorSession,
-    route: AnimationRoute,
+    route: PackageRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
+    let Some(route) = AnimationRoute::from_operation(route.operation) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            format!("Unknown animation operation '{}'.", route.operation),
+        );
+    };
     match route {
         AnimationRoute::Inspect => answer(inspect(session)),
         AnimationRoute::RevealEntry => match reveal_arguments(request) {
@@ -75,7 +88,7 @@ fn inspect(session: &mut EditorSession) -> Result<Value, AnimationInspectionErro
     Ok(json!({
         "status": "ok",
         "source": source.to_string(),
-        "previewing": matches!(source, crate::session::AnimationInspectionSource::Preview(_)),
+        "previewing": matches!(source, acacia_editor::session::AnimationInspectionSource::Preview(_)),
         "frame": reading.frame,
         "animators": reading.animators,
         "sprites": reading.sprites,

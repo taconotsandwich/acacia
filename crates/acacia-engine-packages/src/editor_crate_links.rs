@@ -1,6 +1,6 @@
-//! The editor app and play child link their packages' editor crates through generated
-//! modules of feature-gated `extern crate` items, kept in step with the catalog
-//! by `just packages sync --write`.
+//! The editor app, editor CLI and play child link their packages' editor crates
+//! through generated modules of feature-gated `extern crate` items, kept in step
+//! with the catalog by `just packages sync --write`.
 
 use std::path::Path;
 
@@ -11,6 +11,7 @@ use crate::{
 
 /// The generated module of the editor app.
 pub const EDITOR_CRATE_LINKS_PATH: &str = "crates/acacia-editor-app/src/package_editors.rs";
+pub const EDITOR_CLI_CRATE_LINKS_PATH: &str = "crates/acacia-editor-cli/src/package_editors.rs";
 pub const PLAY_CHILD_CRATE_LINKS_PATH: &str = "crates/acacia-play-child/src/package_editors.rs";
 
 /// The source of the generated module for the packages of the catalog.
@@ -27,12 +28,30 @@ pub(crate) fn editor_crate_links_for(
 ) -> String {
     let mut links = Vec::new();
     for spec in specs {
-        let (crates, features) = match context {
-            CargoFeatureContext::EditorApp => (spec.editor_crates, spec.editor_app_features),
-            CargoFeatureContext::PlayChild => {
-                (spec.editor_runtime_crates, spec.editor_runtime_features)
+        let (crates, features): (Vec<_>, _) = match context {
+            CargoFeatureContext::EditorApp => {
+                (spec.editor_crates.to_vec(), spec.editor_app_features)
             }
-            _ => panic!("editor crate links require an editor app or play child context"),
+            // The CLI serves the routes of the editor crates its package
+            // entries depend on.
+            CargoFeatureContext::EditorCli => (
+                spec.editor_crates
+                    .iter()
+                    .copied()
+                    .filter(|editor_crate| {
+                        spec.editor_cli_feature_entries
+                            .contains(&format!("dep:{editor_crate}").as_str())
+                    })
+                    .collect(),
+                spec.editor_features,
+            ),
+            CargoFeatureContext::PlayChild => (
+                spec.editor_runtime_crates.to_vec(),
+                spec.editor_runtime_features,
+            ),
+            _ => {
+                panic!("editor crate links require an editor app, editor CLI or play child context")
+            }
         };
         let features: Vec<_> = features
             .iter()
@@ -55,9 +74,11 @@ pub(crate) fn editor_crate_links_for(
     source.push_str(match context {
         CargoFeatureContext::EditorApp => "// Each engine package's editor crates link into the editor with the\n\
             // package's editor feature, so their extensions reach its declaration tables.\n",
+        CargoFeatureContext::EditorCli => "// Each engine package's route-serving editor crates link into the editor CLI\n\
+            // with the package's editor feature, so their routes reach its registry.\n",
         CargoFeatureContext::PlayChild => "// Each engine package's editor runtime crates link into the play child with\n\
             // the package's play child feature, so their inspection providers reach its registry.\n",
-        _ => panic!("editor crate links require an editor app or play child context"),
+        _ => panic!("editor crate links require an editor app, editor CLI or play child context"),
     });
     for (name, condition) in links {
         source.push_str(&format!("#[cfg({condition})]\nextern crate {name};\n"));
@@ -74,6 +95,11 @@ pub(crate) fn sync_reports(
             CargoFeatureContext::EditorApp,
             EDITOR_CRATE_LINKS_PATH,
             "editor-crate-links",
+        ),
+        (
+            CargoFeatureContext::EditorCli,
+            EDITOR_CLI_CRATE_LINKS_PATH,
+            "editor-cli-editor-crate-links",
         ),
         (
             CargoFeatureContext::PlayChild,

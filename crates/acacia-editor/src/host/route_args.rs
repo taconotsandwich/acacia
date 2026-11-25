@@ -13,10 +13,7 @@ pub(crate) use render::host_vec4;
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) use render::optional_color_arg;
 
-pub(crate) fn string_arg(
-    request: &EditorHostRequest,
-    name: &str,
-) -> Result<String, EditorHostResponse> {
+pub fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, EditorHostResponse> {
     request
         .arguments
         .get(name)
@@ -34,7 +31,7 @@ pub(crate) fn no_world_document_response() -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::State, "No world document is loaded.")
 }
 
-pub(crate) fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String> {
+pub fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String> {
     request
         .arguments
         .get(name)
@@ -141,7 +138,7 @@ pub(crate) fn engine_packages_manifest_bytes(
     Ok(document.to_string().into_bytes())
 }
 
-pub(crate) fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {
+pub fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {
     request
         .arguments
         .get(name)
@@ -244,7 +241,7 @@ pub(crate) fn object_field(value: &EditorHostValue) -> Option<&BTreeMap<String, 
     }
 }
 
-pub(crate) fn vec2_arg(
+pub fn vec2_arg(
     request: &EditorHostRequest,
     object: Option<&BTreeMap<String, EditorHostValue>>,
     name: &str,
@@ -301,7 +298,7 @@ pub(crate) fn quat_arg(
     })
 }
 
-pub(crate) fn f32_arg(
+pub fn f32_arg(
     request: &EditorHostRequest,
     object: Option<&BTreeMap<String, EditorHostValue>>,
     name: &str,

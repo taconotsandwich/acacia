@@ -227,7 +227,7 @@ fast-build-tests: import-build-libtest-worker
 [metadata("id=fast.editor-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 fast-editor-tests: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --locked
+    cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d,test-support --locked
 
 # editor Play protocol and backend equivalence tests
 [private, group("fast")]

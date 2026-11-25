@@ -1,3 +1,4 @@
+#[macro_export]
 macro_rules! route_group {
     (
         pub enum $route:ident;
@@ -23,21 +24,30 @@ macro_rules! route_group {
             $($variant),*
         }
 
+        impl $route {
+            pub fn from_operation(operation: &str) -> Option<Self> {
+                match operation {
+                    $(stringify!($variant) => Some(Self::$variant),)*
+                    _ => None,
+                }
+            }
+        }
+
         pub mod api {
             $(pub const $constant: &str = $api;)*
         }
 
-        pub static $routes: &[crate::routes::RouteSpec] = &[
+        pub static $routes: &[$crate::routes::RouteSpec] = &[
             $(
-                crate::routes::RouteSpec {
+                $crate::routes::RouteSpec {
                     constant: stringify!($constant),
                     api: api::$constant,
-                    kind: crate::routes::RouteKind::$kind,
+                    kind: $crate::routes::RouteKind::$kind,
                     requirements: &[$($requirement),*],
                     description: $description,
                     arguments: &[
                         $(
-                            crate::routes::RouteArgument {
+                            $crate::routes::RouteArgument {
                                 name: $argument,
                                 ty: $ty,
                                 required: $required,
@@ -55,13 +65,11 @@ macro_rules! route_group {
     };
 }
 
-mod animation;
 mod application;
 mod assets;
 mod authoring;
 mod build;
 mod diagnostics;
-mod graph;
 mod headless;
 mod inspection;
 mod jobs;
@@ -73,13 +81,11 @@ mod undo;
 mod world;
 mod world_document;
 
-pub use animation::AnimationRoute;
 pub use application::ApplicationRoute;
 pub use assets::AssetsRoute;
 pub use authoring::AuthoringRoute;
 pub use build::BuildRoute;
 pub use diagnostics::DiagnosticsRoute;
-pub use graph::GraphRoute;
 pub use headless::HeadlessRoute;
 pub use inspection::InspectionRoute;
 pub use jobs::JobsRoute;
@@ -107,19 +113,16 @@ pub enum HostRoute {
     World(WorldRoute),
     Inspection(InspectionRoute),
     Diagnostics(DiagnosticsRoute),
-    Animation(AnimationRoute),
-    Graph(GraphRoute),
     Jobs(JobsRoute),
+    Package(super::PackageRoute),
 }
 
 pub mod api {
-    pub use super::animation::api::*;
     pub use super::application::api::*;
     pub use super::assets::api::*;
     pub use super::authoring::api::*;
     pub use super::build::api::*;
     pub use super::diagnostics::api::*;
-    pub use super::graph::api::*;
     pub use super::headless::api::*;
     pub use super::inspection::api::*;
     pub use super::jobs::api::*;
@@ -132,21 +135,29 @@ pub mod api {
     pub use super::world_document::api::*;
 }
 
-pub static ROUTE_GROUPS: &[&[super::RouteSpec]] = &[
-    headless::ROUTES,
-    application::ROUTES,
-    authoring::ROUTES,
-    build::ROUTES,
-    packages::ROUTES,
-    world_document::ROUTES,
-    launcher::ROUTES,
-    assets::ROUTES,
-    undo::ROUTES,
-    world::ROUTES,
-    inspection::ROUTES,
-    diagnostics::ROUTES,
-    animation::ROUTES,
-    graph::ROUTES,
-    jobs::ROUTES,
-    live::ROUTES,
-];
+pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<&'static [super::RouteSpec]>> =
+    std::sync::LazyLock::new(|| {
+        let mut groups = vec![
+            (0, headless::ROUTES),
+            (1, application::ROUTES),
+            (2, authoring::ROUTES),
+            (3, build::ROUTES),
+            (4, packages::ROUTES),
+            (5, world_document::ROUTES),
+            (6, launcher::ROUTES),
+            (7, assets::ROUTES),
+            (8, undo::ROUTES),
+            (9, world::ROUTES),
+            (10, inspection::ROUTES),
+            (11, diagnostics::ROUTES),
+            (14, jobs::ROUTES),
+            (15, live::ROUTES),
+        ];
+        groups.extend(
+            super::PACKAGE_ROUTE_GROUPS
+                .iter()
+                .map(|group| (group.order, group.routes)),
+        );
+        groups.sort_by_key(|(order, _)| *order);
+        groups.into_iter().map(|(_, routes)| routes).collect()
+    });

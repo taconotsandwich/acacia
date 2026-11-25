@@ -11,12 +11,14 @@ acacia-acceptance	integration	navigation_dimensions	all(+acacia-navigation2d,+ac
 acacia-acceptance	integration	package_windows	all(+acacia-graph,+import-worker-fixtures)
 acacia-acceptance	integration	post_2d_chain	all(+acacia-post,+acacia-rendering2d)
 acacia-acceptance	integration	post_3d_chain	all(+acacia-rendering3d,+acacia-ui)
+acacia-acceptance	integration	route_registry	all(+acacia-animation3d,+acacia-graph)
 acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	tilemap3d_physics3d	all(+acacia-physics3d,+acacia-tilemap3d)
 acacia-acceptance	integration	tilemap_physics2d	all(+acacia-physics2d,+acacia-tilemap)
 acacia-acceptance	integration	tween_camera_targets	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)
 acacia-acceptance	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
+acacia-animation3d-editor	integration	host	all(+graph,+host)
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution
 acacia-audio	integration	source_graph_replacement	+test-support
@@ -26,7 +28,7 @@ acacia-cli	integration	project_test_process	+test
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	control_parity	+import-worker-fixtures
-acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-animation3d,+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+editor-package-acacia-timeline,+editor-package-acacia-ui,+import-worker-fixtures)
+acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-animation3d,+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+editor-package-acacia-timeline,+editor-package-acacia-ui,+import-worker-fixtures,+test-support)
 acacia-editor	integration	workflows	all(+editor-package-acacia-rendering3d,+import-worker-fixtures)
 acacia-editor-host	integration	tween_preview_bindings	all(+editor-package-acacia-editor,+editor-package-acacia-tweening)
 acacia-editor-host	integration	tween_viewport	all(+editor-package-acacia-editor,+editor-package-acacia-rendering3d,+editor-package-acacia-tweening,+test-support)
@@ -44,6 +46,7 @@ acacia-editor-ui	integration	montage	+editor-package-acacia-animation3d
 acacia-editor-ui	integration	skeletal_clip	+editor-package-acacia-animation3d
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
+acacia-graph-editor	integration	host	+host
 acacia-http	integration	ffi	+ffi
 acacia-import	integration	baked_lighting	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-import	integration	editor_folder_documents	all(+acacia-ui,+import-worker-fixtures)

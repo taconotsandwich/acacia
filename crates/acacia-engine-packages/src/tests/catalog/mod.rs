@@ -57,6 +57,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         editor_manifest_feature_entries: &[],
         editor_runtime_feature_entries: &[],
         editor_host_feature_entries: &[],
+        editor_cli_feature_entries: &[],
         build_feature_entries: &[],
         import_cli_feature_entries: &[],
         test_runner_feature_entries: &[],
@@ -130,6 +131,56 @@ fn catalog_hash_includes_editor_ui_features() {
     assert_ne!(
         catalog_hash_for(&[original], ""),
         catalog_hash_for(&[changed], "")
+    );
+}
+
+#[test]
+fn editor_cli_links_the_editor_crates_its_package_entries_depend_on() {
+    let mut spec = facade_probe_spec();
+    spec.editor_features = &["editor-package-acacia-probe"];
+    spec.editor_crates = &["acacia-probe-editor", "acacia-probe-shell"];
+    spec.editor_cli_feature_entries = &["dep:acacia-probe-editor", "acacia-probe-editor/host"];
+    let entries = crate::features::generated_cargo_feature_entries_for_spec(
+        crate::CargoFeatureContext::EditorCli,
+        &spec,
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry == "dep:acacia-probe-editor")
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry == "acacia-probe-editor/host")
+    );
+    // The catalog's graph package links its route-serving editor crate.
+    let graph = crate::features::generated_cargo_feature_entries_for_spec(
+        crate::CargoFeatureContext::EditorCli,
+        package_spec("acacia-graph").unwrap(),
+    );
+    assert!(
+        graph
+            .iter()
+            .any(|entry| entry == "acacia-graph-editor/host"),
+        "{graph:?}"
+    );
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::EditorCli,
+    );
+    assert!(
+        links.ends_with(
+            "#[cfg(feature = \"editor-package-acacia-probe\")]\nextern crate acacia_probe_editor;\n"
+        ),
+        "{links}"
+    );
+    assert!(!links.contains("acacia_probe_shell"), "{links}");
+    let original = spec;
+    spec.editor_cli_feature_entries = &[];
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[spec], "")
     );
 }
 

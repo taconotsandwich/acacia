@@ -9,6 +9,7 @@ use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window, json};
 use acacia_graph::GraphSourceDocument;
+use acacia_graph_editor::routes::api as graph_api;
 
 use crate::document::{action_text, host};
 use crate::preview::graph::{Audition, AuditionProgram, compile_audition};
@@ -172,7 +173,8 @@ struct OpenGraph {
 }
 
 fn open_graph() -> Result<Option<OpenGraph>, String> {
-    let snapshot = EditorContext::current()?.invoke(api::AUTHORING_GRAPH_SNAPSHOT, json!({}))?;
+    let snapshot =
+        EditorContext::current()?.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({}))?;
     let text = |value: &serde_json::Value| value.as_str().map(ToString::to_string);
     let (Some(asset), Some(source_hash)) =
         (text(&snapshot["assetId"]), text(&snapshot["sourceHash"]))
@@ -198,7 +200,7 @@ fn set_selected_clip(path: &str) -> Result<(), String> {
     let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset at '{path}'."))?;
     EditorContext::current()?
         .invoke(
-            api::AUTHORING_GRAPH_SET_NODE_PROPERTY,
+            graph_api::AUTHORING_GRAPH_SET_NODE_PROPERTY,
             json!({
                 "node": node,
                 "property": Keys::property("clip"),

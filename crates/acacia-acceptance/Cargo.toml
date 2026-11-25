@@ -33,10 +33,14 @@ required-features = ["acacia-tweening", "acacia-rendering2d", "acacia-rendering3
 
 [features]
 inspection-test-support = ["acacia-editor-runtime?/test-support"]
-# The tests that drive package editors through a live editor host, whose
-# project loads import with the fixture worker.
+# The tests that drive the editor and its package editors through a live
+# editor host, whose project loads import with the fixture worker, and the
+# host's route schema snapshot.
 import-worker-fixtures = [
     "acacia-editor",
+    "acacia-editor?/test-support",
+    "acacia-graph-editor?/host",
+    "acacia-animation3d-editor?/host",
     "dep:acacia-editor-host",
     "acacia-editor-host/test-support",
     "acacia-editor-host/import-worker-fixtures",
@@ -303,6 +307,8 @@ acacia-graph = [
     "acacia?/acacia-graph",
     "dep:acacia-graph",
     "dep:acacia-graph-editor",
+    "acacia-graph-editor/routes",
+    "acacia-animation3d-editor?/graph",
     "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
@@ -354,6 +360,7 @@ acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "dep:acacia-animation3d-editor",
+    "acacia-animation3d-editor/routes",
     "acacia-graph-editor?/animation3d",
 ]
 acacia-timeline = [
@@ -552,6 +559,8 @@ sha2.workspace = true
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-bindgen = { path = "../acacia-bindgen" }
+insta.workspace = true
 uuid.workspace = true
 goblin = "=0.10.7"
 tree-sitter = "=0.27.1"

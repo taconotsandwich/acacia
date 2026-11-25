@@ -2,6 +2,8 @@
 //! them: the graph package's editor and the windows the behavior and
 //! animation packages give it, each driven through the host's services.
 
+#[cfg(feature = "acacia-animation3d")]
+extern crate acacia_animation3d_editor;
 extern crate acacia_graph_editor;
 
 mod graph_schemas;

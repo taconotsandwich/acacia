@@ -6,8 +6,14 @@ publish = false
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
+routes = ["dep:acacia-editor-protocol"]
+host = ["routes", "dep:acacia-editor"]
+graph = ["acacia-editor?/editor-package-acacia-graph"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
+serde_json.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }

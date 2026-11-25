@@ -5,12 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
+linkme.workspace = true
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-
-[dev-dependencies]
-acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
 
 [lints]
 workspace = true

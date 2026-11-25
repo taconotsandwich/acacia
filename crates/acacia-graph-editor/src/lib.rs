@@ -39,3 +39,7 @@ mod shader_tests;
 #[cfg(all(test, feature = "animation3d"))]
 #[path = "tests/animation.rs"]
 mod animation_tests;
+#[cfg(feature = "host")]
+mod host;
+#[cfg(feature = "routes")]
+pub mod routes;

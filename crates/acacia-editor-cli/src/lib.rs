@@ -8,6 +8,7 @@ pub use acacia_editor_host::managed_editor::enable_modifiable_assemblies;
 pub use editor::{InternalEditorAction, cmd_internal_editor, open_in_process};
 mod host;
 mod interface;
+mod package_editors;
 pub use error::EditorCliError;
 pub use host::serve_headless;
 pub use interface::{EditorAction, cmd_editor};

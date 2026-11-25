@@ -19,6 +19,7 @@ benchmarks = []
 # The Audio Graph window and its audition, which the acacia-graph package
 # enables: audio graphs import only with that package.
 graph = [
+    "dep:acacia-graph-editor",
     "dep:acacia-graph",
     "acacia-audio/graph-authoring",
     "acacia-editor-rs/graph",
@@ -35,6 +36,7 @@ timeline = [
 ]
 
 [dependencies]
+acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-device = { path = "../acacia-audio-device" }

@@ -6,6 +6,9 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
 
 #[path = "protocol/replay.rs"]
 mod replay;
+#[cfg(feature = "test-support")]
+#[path = "protocol/snapshot.rs"]
+pub mod snapshot;
 
 pub use replay::{
     DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_VERSION,

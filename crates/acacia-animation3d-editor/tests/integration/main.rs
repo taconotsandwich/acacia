@@ -2,6 +2,9 @@ extern crate acacia_animation3d_editor;
 
 mod inspection;
 
+#[cfg(all(feature = "host", feature = "graph"))]
+mod host;
+
 fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
     acacia_editor_runtime::INSPECTION_PROVIDERS
         .iter()

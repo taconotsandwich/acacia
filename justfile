@@ -68,7 +68,10 @@ check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
     external-texture) shift; exec cargo run --quiet -p acacia-dev-check --locked -- external-texture "$@" ;;
     complexity | toolchain)
         exec cargo run --quiet -p acacia-dev-check --locked -- check "$@" ;;
-    bindgen) shift; exec cargo run --quiet -p acacia-bindgen --features ui --locked -- --check "$@" ;;
+    bindgen)
+        shift
+        cargo run --quiet -p acacia-bindgen --features ui --locked -- --check "$@"
+        exec cargo run --quiet -p acacia-editor-cli --bin acacia-editor-routes --locked -- --check ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
     "" | -*) set -- check fast "$@" ;;

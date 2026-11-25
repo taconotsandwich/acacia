@@ -9,6 +9,10 @@ mod inspection;
 #[cfg(all(unix, feature = "acacia-graph", feature = "import-worker-fixtures"))]
 mod package_windows;
 
+// The route registry with the package routes the editor app links.
+#[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
+mod route_registry;
+
 // The checked-in Gherkin corpus against the scenario harness.
 #[cfg(feature = "harness")]
 mod feature_contract;

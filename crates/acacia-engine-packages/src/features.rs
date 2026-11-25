@@ -127,9 +127,8 @@ fn feature_entries_of(
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
         CargoFeatureContext::EditorHost => spec.editor_host_feature_entries,
-        CargoFeatureContext::EditorCli
-        | CargoFeatureContext::PlayChild
-        | CargoFeatureContext::Run => &[],
+        CargoFeatureContext::EditorCli => spec.editor_cli_feature_entries,
+        CargoFeatureContext::PlayChild | CargoFeatureContext::Run => &[],
         CargoFeatureContext::ImportCli => spec.import_cli_feature_entries,
         CargoFeatureContext::Build => spec.build_feature_entries,
         CargoFeatureContext::TestRunner => spec.test_runner_feature_entries,

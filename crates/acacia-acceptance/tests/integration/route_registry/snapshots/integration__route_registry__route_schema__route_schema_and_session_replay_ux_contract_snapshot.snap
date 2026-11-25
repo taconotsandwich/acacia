@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-editor/tests/integration/ux_snapshots.rs
+source: crates/acacia-acceptance/tests/integration/route_registry/route_schema.rs
 expression: value
 ---
 {

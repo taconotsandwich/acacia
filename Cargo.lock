@@ -90,6 +90,7 @@ dependencies = [
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-bindgen",
  "acacia-build",
  "acacia-core",
  "acacia-dylib",
@@ -147,6 +148,7 @@ dependencies = [
  "glam 0.34.2",
  "goblin",
  "image",
+ "insta",
  "libc",
  "semver",
  "serde",
@@ -252,10 +254,13 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-editor",
  "acacia-editor-play",
+ "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-loader",
  "linkme",
+ "serde_json",
  "uuid",
 ]
 
@@ -511,6 +516,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-editor-ui",
  "acacia-graph",
+ "acacia-graph-editor",
  "acacia-import",
  "acacia-input",
  "acacia-loader",
@@ -1248,6 +1254,7 @@ dependencies = [
  "image",
  "insta",
  "libc",
+ "linkme",
  "quick-xml 0.42.0",
  "serde",
  "serde_json",
@@ -1326,8 +1333,10 @@ dependencies = [
 name = "acacia-editor-cli"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d-editor",
  "acacia-api-desc",
  "acacia-api-manifest",
+ "acacia-bindgen",
  "acacia-editor",
  "acacia-editor-client",
  "acacia-editor-host",
@@ -1335,6 +1344,7 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-file-lock",
+ "acacia-graph-editor",
  "acacia-project",
  "clap",
  "serde_json",
@@ -1536,8 +1546,8 @@ dependencies = [
 name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
- "acacia-bindgen",
  "acacia-scripting-tools",
+ "linkme",
  "serde",
  "serde_json",
 ]
@@ -1895,13 +1905,16 @@ dependencies = [
  "acacia-animation3d",
  "acacia-behavior",
  "acacia-core",
+ "acacia-editor",
  "acacia-editor-build",
+ "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-graph",
  "acacia-script-rs",
  "acacia-shader",
  "acacia-ui-core",
  "base64 0.23.1",
+ "linkme",
  "serde_json",
  "tempfile",
  "toml",

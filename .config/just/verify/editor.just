@@ -80,7 +80,7 @@ editor-audio-live-play: editor-play-child-fixture
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 editor-ux-snapshots: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- ux_snapshots::
+    cargo test -p acacia-editor --features import-worker-fixtures,test-support --test integration --locked -- ux_snapshots::
 
 # native script live field edits during Play
 [private, group("editor")]

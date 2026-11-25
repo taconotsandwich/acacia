@@ -2,6 +2,9 @@
 
 extern crate acacia_audio_editor;
 extern crate acacia_editor_ui;
+// The Audio Graph window drives the graph package's routes.
+#[cfg(feature = "graph")]
+extern crate acacia_graph_editor;
 
 #[path = "../../src/workloads/wait.rs"]
 mod workloads;

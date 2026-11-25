@@ -22,10 +22,11 @@ replay-route-registry-architecture:
 
 # editor route inventory and replay UX snapshot
 [private, group("replay")]
-[metadata("id=replay.route-inventory-snapshot", "timeout=180", "host=dev-only-host", "kind=libtest")]
+[metadata("id=replay.route-inventory-snapshot", "timeout=180", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("packages=every")]
 [metadata("fixtures=import-worker")]
 replay-route-inventory-snapshot: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures --test integration ux_snapshots::routes::route_schema_and_session_replay --locked
+    cargo test -p acacia-acceptance --no-default-features --features acacia-graph,acacia-animation3d,import-worker-fixtures --test integration route_registry::route_schema::route_schema_and_session_replay --locked
 
 # editor CLI replay tests
 [private, group("replay")]

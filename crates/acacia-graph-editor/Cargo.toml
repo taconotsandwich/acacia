@@ -9,6 +9,8 @@ publish = false
 # the package.
 
 [features]
+routes = ["dep:acacia-editor-protocol"]
+host = ["routes", "dep:acacia-editor", "dep:serde_json"]
 behavior = [
     "dep:acacia-behavior",
     "acacia-behavior/graph-authoring",
@@ -25,6 +27,9 @@ animation3d = [
 ]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-graph"], optional = true }
+linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core" }
@@ -47,3 +52,8 @@ toml = { workspace = true, features = ["parse", "display"] }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]

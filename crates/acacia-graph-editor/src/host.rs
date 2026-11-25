@@ -1,28 +1,60 @@
+use crate::routes::GraphRoute;
+use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
+use acacia_editor::state::EditorPanelSnapshot;
+
+#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
+static HANDLER: PackageRouteHandler = PackageRouteHandler {
+    package: "acacia-graph",
+    dispatch,
+    query: Some(query),
+};
+
+fn query(
+    snapshot: &EditorPanelSnapshot,
+    route: PackageRoute,
+    _request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match GraphRoute::from_operation(route.operation)? {
+        GraphRoute::Snapshot => Some(graph_snapshot(snapshot)),
+        _ => None,
+    }
+}
+
 use acacia_graph::GraphElementId;
 
-use crate::{
+use acacia_editor::{
     graph_authoring::{
         GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
         GraphViewState,
     },
-    host::{command_response, f32_arg, object, optional_string_arg, queries, string_arg, vec2_arg},
+    host::{
+        command_response, object,
+        route_args::{f32_arg, optional_string_arg, string_arg, vec2_arg},
+    },
     session::{EditorCommandResult, EditorCommandStatus, EditorSession},
 };
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::GraphRoute,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::PackageRoute,
 };
 
-pub(super) fn dispatch(
+fn dispatch(
     session: &mut EditorSession,
-    route: GraphRoute,
+    route: PackageRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
+    let Some(route) = GraphRoute::from_operation(route.operation) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            format!("Unknown graph operation '{}'.", route.operation),
+        );
+    };
     match route {
         GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),
         GraphRoute::Close => command_response(session.close_graph_asset(), None),
-        GraphRoute::Snapshot => queries::graph::graph_snapshot(&session.snapshot()),
+        GraphRoute::Snapshot => graph_snapshot(&session.snapshot()),
         GraphRoute::Select => session.graph_select_route(request),
         GraphRoute::CreateNode => session.graph_create_node_route(request),
         GraphRoute::MoveNode => session.graph_move_node_route(request),
@@ -43,7 +75,42 @@ pub(super) fn dispatch(
     }
 }
 
-impl EditorSession {
+trait GraphRoutes {
+    fn graph_create_from_template_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse;
+
+    fn graph_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_find_document_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_reveal_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_reload_route(&mut self) -> EditorHostResponse;
+
+    fn graph_select_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_create_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_move_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_connect_ports_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_disconnect_edge_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_set_node_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_set_viewport_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_snapshot_command_response(&self, result: EditorCommandResult) -> EditorHostResponse;
+
+    fn graph_view_command_response(&self, result: EditorCommandResult) -> EditorHostResponse;
+
+    fn current_graph_snapshot_value(&self) -> Result<Option<EditorHostValue>, EditorHostResponse>;
+}
+
+impl GraphRoutes for EditorSession {
     fn graph_create_from_template_route(
         &mut self,
         request: &EditorHostRequest,
@@ -269,7 +336,7 @@ impl EditorSession {
     }
 }
 
-pub(in crate::host) fn graph_snapshot_value(
+fn graph_snapshot_value(
     snapshot: GraphEditorSnapshot,
     create_options: Vec<GraphNodeCreateOption>,
 ) -> Result<EditorHostValue, EditorHostResponse> {
@@ -449,5 +516,15 @@ fn optional_bool_arg(
                 request.api
             ),
         )),
+    }
+}
+
+fn graph_snapshot(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
+    let Some(graph) = snapshot.graph_editor.clone() else {
+        return EditorHostResponse::success(Some(acacia_editor_protocol::EditorHostValue::Null));
+    };
+    match graph_snapshot_value(graph, snapshot.graph_node_create_options.clone()) {
+        Ok(value) => EditorHostResponse::success(Some(value)),
+        Err(response) => response,
     }
 }

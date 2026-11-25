@@ -8,9 +8,9 @@ mod window;
 use acacia_audio_mixer::{
     source_graph::authoring::AudioGraphDescriptorKeys, source_graph::authoring::AudioGraphSchema,
 };
-use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, graph_schema, json};
 use acacia_graph::{GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider};
+use acacia_graph_editor::routes::api;
 
 pub use window::AudioGraphWindow;
 
