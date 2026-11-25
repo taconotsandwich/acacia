@@ -109,9 +109,7 @@ impl StreamBuffer {
         (position % self.capacity_frames as u64) as usize * self.channels
     }
 }
-test_access! {
-
-pub(crate) fn streaming_voice_with_capacity(
+pub fn streaming_voice_with_capacity(
     sample_rate: u32,
     channels: u16,
     capacity_frames: usize,
@@ -200,7 +198,6 @@ pub(crate) fn streaming_voice_with_capacity(
             buffer: Box::new(buffer),
         },
     ))
-}
 }
 
 impl StreamingVoiceProducer {

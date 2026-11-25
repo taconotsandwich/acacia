@@ -89,7 +89,7 @@ fn create_schedule(
     let (clock, sink, generation) = match read_resource::<AudioState, _>(|state| {
         (
             state.clock_handle(),
-            state.command_sink(),
+            acacia_audio_clock::ports::ScheduleHost::deadline_sink(state),
             state.schedule_generation(),
         )
     }) {

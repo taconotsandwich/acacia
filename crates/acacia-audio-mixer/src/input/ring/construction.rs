@@ -22,27 +22,6 @@ pub fn capture_ring(
         Some(memory),
     )
 }
-test_access! {
-
-pub(crate) fn pcm_ring(
-    capacity_frames: usize,
-    capacity_blocks: usize,
-    channels: usize,
-    sample_rate: u32,
-    clock: Arc<DspClock>,
-    memory: Option<&AudioMemory>,
-) -> Result<(CaptureWriter, CaptureReader), AudioError> {
-    ring(
-        capacity_frames,
-        capacity_blocks,
-        channels,
-        sample_rate,
-        clock,
-        false,
-        memory,
-    )
-}
-}
 
 fn ring(
     capacity_frames: usize,

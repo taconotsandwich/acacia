@@ -68,7 +68,9 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
         let graph = definition
             .prepare(
                 &memory,
-                processors.as_ref(),
+                processors
+                    .as_ref()
+                    .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
                 sample_rate,
                 SourceGraphOptions {
                     tail_seconds,

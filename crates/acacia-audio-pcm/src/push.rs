@@ -131,7 +131,7 @@ impl AudioPcmStreamCompletion {
     }
 }
 
-pub trait AudioPcmStreamBackend: std::fmt::Debug {
+pub trait AudioPcmStreamBackend: std::fmt::Debug + Send {
     fn voice(&self) -> VoiceId;
 
     fn format(&self) -> AudioPcmFormat;

@@ -26,7 +26,7 @@ authoring = ["acacia-audio-spatial/authoring", "acacia-app/authoring", "acacia-b
 graph-authoring = ["dep:acacia-graph", "acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-spatial/dimension-2d", "acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-audio-spatial/dimension-3d", "acacia-ecs/dimension-3d"]
-ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-spatial/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
+ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-spatial/ffi", "acacia-audio-voice/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
 web-worklet = []
 server = []
 

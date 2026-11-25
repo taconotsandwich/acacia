@@ -131,10 +131,13 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         // `key_length` bytes, as this export's contract states.
         let assets = unsafe { clip_bindings(bindings, &memory) }?;
         let processors = processors();
+        let lookup = processors
+            .as_ref()
+            .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup);
         let layout = if sample_rate == 0 {
-            definition.validate(processors.as_ref())
+            definition.validate(lookup)
         } else {
-            definition.validate_assets(processors.as_ref(), sample_rate, |key| {
+            definition.validate_assets(lookup, sample_rate, |key| {
                 resolve(&assets, banks.as_ref(), key)
             })
         }

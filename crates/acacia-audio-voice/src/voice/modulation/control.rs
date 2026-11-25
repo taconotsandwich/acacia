@@ -38,9 +38,9 @@ pub enum ModulatorOwner {
 /// Event handles survive stop/start while the instance retains its slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ModulatorHandle {
-    pub(crate) id: u64,
-    pub(crate) owner: ModulatorOwner,
-    pub(crate) slot: usize,
+    pub id: u64,
+    pub owner: ModulatorOwner,
+    pub slot: usize,
 }
 
 impl ModulatorHandle {

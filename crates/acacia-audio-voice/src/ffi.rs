@@ -1,5 +1,5 @@
-use crate::*;
-use acacia_scripting_core::*;
+use crate::voice::granular::GranularOptions;
+use acacia_scripting_core::FfiAudioGranularOptions;
 
 impl From<GranularOptions> for FfiAudioGranularOptions {
     fn from(options: GranularOptions) -> Self {

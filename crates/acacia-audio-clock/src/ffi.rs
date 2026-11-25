@@ -1,9 +1,8 @@
-use crate::*;
-use acacia_audio_clock::{EffectHandle, EffectTarget};
+use crate::{EffectHandle, EffectTarget};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
-use acacia_scripting_core::*;
+use acacia_scripting_core::FfiAudioEffectHandle;
 
 impl From<EffectHandle> for FfiAudioEffectHandle {
     fn from(handle: EffectHandle) -> Self {

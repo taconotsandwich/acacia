@@ -80,58 +80,54 @@ pub struct GraphStreamContext<'a> {
     pub memory: &'a acacia_audio_core::AudioMemory,
     pub buffers: StreamBufferOptions,
 }
-test_access! {
 
-pub(crate) enum GraphStream {
+pub enum GraphStream {
     Buffered(Arc<[f32]>),
     Streaming(crate::voice::stream::StreamingVoiceSource),
 }
-}
 
 impl GraphStreamContext<'_> {
-    test_access! {
-        /// Predecode at most one ring's worth of source frames. Short assets fit
-        /// entirely in this cache; long assets keep decoding on the normal worker.
-        pub(crate) fn open(self, clip: &AudioClip, looping: bool) -> Result<GraphStream, AudioError> {
-            self.buffers.validate()?;
-            let AudioClipData::Streaming {
-                path,
-                codec,
-                encoded,
-            } = &clip.data
-            else {
-                unreachable!("stream clip")
-            };
-            let source = encoded.as_ref().map_or_else(
-                || StreamSource::Path(path.clone()),
-                |bytes| StreamSource::Bytes(Arc::clone(bytes)),
-            );
-            let frames = self.buffers.capacity_frames(clip.sample_rate)?;
-            let prefix = decode_prefix(clip, *codec, &source, frames, self.buffers, self.memory)?;
-            if prefix.ended {
-                return Ok(GraphStream::Buffered(prefix.pcm));
-            }
-            let signal = RestartSignal::new(self.memory)?;
-            let request = signal.request();
-            let (consumer, _) = self.driver.open_restartable(
-                StreamOpen {
-                    memory: self.memory.clone(),
-                    source,
-                    codec: *codec,
-                    source_rate: clip.sample_rate,
-                    channels: clip.channels,
-                    buffers: self.buffers,
-                    start_frame: prefix.frames as u64,
-                    looping,
-                    loop_region: None,
-                    total_frames: clip.frames,
-                },
-                Arc::clone(&signal),
-            )?;
-            let mut stream = consumer.claim();
-            stream.set_restart_prefix(prefix.pcm, signal, request);
-            Ok(GraphStream::Streaming(stream))
+    /// Predecode at most one ring's worth of source frames. Short assets fit
+    /// entirely in this cache; long assets keep decoding on the normal worker.
+    pub fn open(self, clip: &AudioClip, looping: bool) -> Result<GraphStream, AudioError> {
+        self.buffers.validate()?;
+        let AudioClipData::Streaming {
+            path,
+            codec,
+            encoded,
+        } = &clip.data
+        else {
+            unreachable!("stream clip")
+        };
+        let source = encoded.as_ref().map_or_else(
+            || StreamSource::Path(path.clone()),
+            |bytes| StreamSource::Bytes(Arc::clone(bytes)),
+        );
+        let frames = self.buffers.capacity_frames(clip.sample_rate)?;
+        let prefix = decode_prefix(clip, *codec, &source, frames, self.buffers, self.memory)?;
+        if prefix.ended {
+            return Ok(GraphStream::Buffered(prefix.pcm));
         }
+        let signal = RestartSignal::new(self.memory)?;
+        let request = signal.request();
+        let (consumer, _) = self.driver.open_restartable(
+            StreamOpen {
+                memory: self.memory.clone(),
+                source,
+                codec: *codec,
+                source_rate: clip.sample_rate,
+                channels: clip.channels,
+                buffers: self.buffers,
+                start_frame: prefix.frames as u64,
+                looping,
+                loop_region: None,
+                total_frames: clip.frames,
+            },
+            Arc::clone(&signal),
+        )?;
+        let mut stream = consumer.claim();
+        stream.set_restart_prefix(prefix.pcm, signal, request);
+        Ok(GraphStream::Streaming(stream))
     }
 }
 test_access! {

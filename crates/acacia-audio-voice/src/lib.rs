@@ -8,6 +8,8 @@ macro_rules! test_access {
 }
 
 pub mod drift;
+#[cfg(feature = "ffi")]
+mod ffi;
 pub mod stream;
 pub mod voice;
 

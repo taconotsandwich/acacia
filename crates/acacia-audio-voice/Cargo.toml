@@ -15,6 +15,7 @@ wav = ["acacia-audio-codec/wav"]
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
 convolution = ["acacia-audio-effects/convolution"]
+ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
@@ -23,6 +24,7 @@ acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 crossbeam-channel.workspace = true
 glam.workspace = true
 postcard.workspace = true

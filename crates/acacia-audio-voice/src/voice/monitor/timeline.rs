@@ -3,19 +3,13 @@ use acacia_audio_core::resample::snap_source_frame as snap_frame;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-test_access! {
-
-pub(crate) type MarkerWriter = Box<MarkerSender>;
-}
-test_access! {
-
+pub type MarkerWriter = Box<MarkerSender>;
 
 #[derive(Debug)]
-pub(crate) struct MarkerSender {
+pub struct MarkerSender {
     producer: rtrb::Producer<VoiceMarker>,
     _ring: std::sync::Arc<acacia_audio_core::memory::MemoryReservation>,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl std::ops::Deref for MarkerSender {
@@ -36,10 +30,8 @@ pub struct VoiceMarker {
     pub index: u32,
     pub dsp_sample: u64,
 }
-test_access! {
-
 #[derive(Clone)]
-pub(crate) struct RenderProgress {
+pub struct RenderProgress {
     pub start: f64,
     pub end: f64,
     pub step: f64,
@@ -47,7 +39,6 @@ pub(crate) struct RenderProgress {
     pub dsp_sample: u64,
     pub loop_region: Option<Range<f64>>,
     pub looping: bool,
-}
 }
 
 impl RenderProgress {
