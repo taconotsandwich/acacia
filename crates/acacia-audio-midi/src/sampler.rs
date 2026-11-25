@@ -57,14 +57,11 @@ impl std::fmt::Debug for Sampler {
 }
 
 impl Sampler {
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn message(&mut self, bytes: &[u8]) {
-            if !self.keyed_off {
-                self.decoder
-                    .push(bytes, |message| self.engine.message(message));
-            }
+    #[cfg(feature = "test-support")]
+    pub fn message(&mut self, bytes: &[u8]) {
+        if !self.keyed_off {
+            self.decoder
+                .push(bytes, |message| self.engine.message(message));
         }
     }
 
@@ -184,14 +181,11 @@ impl Sampler {
         });
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "MIDI sampler",
         reason,
     }
-}
 }
 
 pub trait SamplerInternal: Sized {

@@ -5,25 +5,23 @@ use serde::{Serializer, ser::SerializeSeq};
 pub(super) struct BorrowedMixerState<'a>(&'a MixerEngine);
 
 impl<'a> BorrowedMixerState<'a> {
-    test_access! {
-        pub(super) fn capture(
-            mixer: &'a MixerEngine,
-            samples: &crate::checkpoint::Samples,
-        ) -> Option<Self> {
-            BorrowedBusGraph::capture(&mixer.graph)?;
-            for voice in mixer.checkpoint_voices() {
-                BorrowedPreparedVoice::capture(voice)?;
-                if !samples.capture(voice) {
-                    return None;
-                }
+    pub(super) fn capture(
+        mixer: &'a MixerEngine,
+        samples: &crate::checkpoint::Samples,
+    ) -> Option<Self> {
+        BorrowedBusGraph::capture(&mixer.graph)?;
+        for voice in mixer.checkpoint_voices() {
+            BorrowedPreparedVoice::capture(voice)?;
+            if !samples.capture(voice) {
+                return None;
             }
-            for spatial in &mixer.spatial_voices {
-                if spatial.voice.is_some() {
-                    BorrowedSpatialVoice::capture(spatial, mixer.output_sample_rate)?;
-                }
-            }
-            Some(Self(mixer))
         }
+        for spatial in &mixer.spatial_voices {
+            if spatial.voice.is_some() {
+                BorrowedSpatialVoice::capture(spatial, mixer.output_sample_rate)?;
+            }
+        }
+        Some(Self(mixer))
     }
 }
 

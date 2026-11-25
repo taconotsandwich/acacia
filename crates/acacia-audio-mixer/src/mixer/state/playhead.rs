@@ -20,8 +20,6 @@ pub struct StreamReplacement {
     pub offset_seconds: f64,
 }
 
-test_access! {
-
 #[derive(Debug)]
 #[allow(
     clippy::large_enum_variant,
@@ -31,7 +29,6 @@ pub enum SeekTarget {
     Frame(u64),
     Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Stream(StreamReplacement),
-}
 }
 
 #[derive(Debug)]

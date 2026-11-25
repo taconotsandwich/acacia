@@ -7,8 +7,6 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
-test_access! {
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 struct Grain {
     position: f64,
@@ -18,7 +16,6 @@ struct Grain {
     gains: [f32; 2],
     envelope: GrainEnvelope,
     looping: bool,
-}
 }
 
 /// Prepared on the control thread, including the bounded grain pool. Rendering
@@ -51,38 +48,29 @@ impl Granulator {
     fn frames(&self) -> f64 {
         (self.data.len() / self.channels) as f64
     }
-    test_access! {
-
-        pub fn set_options(&mut self, options: GranularOptions) {
-            if options.max_grains != self.options.max_grains {
-                return;
-            }
-            if options.seed != self.options.seed {
-                self.noise = options.seed.max(1);
-            }
-            self.options = options;
+    pub fn set_options(&mut self, options: GranularOptions) {
+        if options.max_grains != self.options.max_grains {
+            return;
         }
+        if options.seed != self.options.seed {
+            self.noise = options.seed.max(1);
+        }
+        self.options = options;
     }
 
-    test_access! {
-
-        /// A seek moves future grain origins; existing grains finish their windows.
-        /// While interpolating, the seek owns the playhead; playback resumes after it.
-        pub fn seek(&mut self, seconds: f64, fade_seconds: f32, output_rate: u32) {
-            self.seek_target = seconds * f64::from(self.rate);
-            self.seek_left = (f64::from(fade_seconds) * f64::from(output_rate)).round() as u64;
-            if self.seek_left == 0 {
-                self.position = self.seek_target;
-            }
-            self.publish();
+    /// A seek moves future grain origins; existing grains finish their windows.
+    /// While interpolating, the seek owns the playhead; playback resumes after it.
+    pub fn seek(&mut self, seconds: f64, fade_seconds: f32, output_rate: u32) {
+        self.seek_target = seconds * f64::from(self.rate);
+        self.seek_left = (f64::from(fade_seconds) * f64::from(output_rate)).round() as u64;
+        if self.seek_left == 0 {
+            self.position = self.seek_target;
         }
+        self.publish();
     }
 
-    test_access! {
-
-        pub fn key_off(&mut self) {
-            self.keyed_off = true;
-        }
+    pub fn key_off(&mut self) {
+        self.keyed_off = true;
     }
 
     pub fn restart(&mut self) {
@@ -95,90 +83,81 @@ impl Granulator {
         self.dropped = 0;
         self.keyed_off = false;
     }
-    test_access! {
-
-        pub fn finished(&self) -> bool {
-            (self.keyed_off
-                || (!self.options.looping
-                    && self.seek_left == 0
-                    && !(0.0..self.frames()).contains(&self.position)))
-                && self.grains.iter().all(Option::is_none)
-        }
+    pub fn finished(&self) -> bool {
+        (self.keyed_off
+            || (!self.options.looping
+                && self.seek_left == 0
+                && !(0.0..self.frames()).contains(&self.position)))
+            && self.grains.iter().all(Option::is_none)
     }
 
-    test_access! {
-
-        pub fn publish(&self) {
-            self.monitor.publish(GranularStatus {
-                playhead_seconds: self.position / f64::from(self.rate),
-                active_grains: self.grains.iter().filter(|g| g.is_some()).count() as u32,
-                dropped_grains: self.dropped,
-            });
-        }
+    pub fn publish(&self) {
+        self.monitor.publish(GranularStatus {
+            playhead_seconds: self.position / f64::from(self.rate),
+            active_grains: self.grains.iter().filter(|g| g.is_some()).count() as u32,
+            dropped_grains: self.dropped,
+        });
     }
 
-    test_access! {
-
-        pub fn sample(&mut self, output_rate: u32, voice_playback_rate: f32) -> [f32; 2] {
-            let frames = self.frames();
-            if self.options.looping && self.seek_left == 0 {
+    pub fn sample(&mut self, output_rate: u32, voice_playback_rate: f32) -> [f32; 2] {
+        let frames = self.frames();
+        if self.options.looping && self.seek_left == 0 {
+            self.position = self.position.rem_euclid(frames);
+        }
+        if !self.keyed_off
+            && (0.0..frames).contains(&self.position)
+            && self.options.grains_per_second > 0.0
+        {
+            while self.spawn_phase >= 1.0 {
+                self.spawn_phase -= 1.0;
+                self.spawn(output_rate);
+            }
+            self.spawn_phase += f64::from(self.options.grains_per_second) / f64::from(output_rate);
+        }
+        let mut output = [0.0; 2];
+        for slot in &mut self.grains {
+            let Some(grain) = slot else {
+                continue;
+            };
+            let phase = f64::from(grain.age) / f64::from(grain.frames - 1);
+            let window = match grain.envelope {
+                GrainEnvelope::Hann => (0.5 - 0.5 * (std::f64::consts::TAU * phase).cos()) as f32,
+                GrainEnvelope::Triangle => (1.0 - (2.0 * phase - 1.0).abs()) as f32,
+                GrainEnvelope::Sine => (std::f64::consts::PI * phase).sin() as f32,
+                GrainEnvelope::Trapezoid => (phase.min(1.0 - phase) * 4.0).min(1.0) as f32,
+            };
+            for (channel, value) in output.iter_mut().enumerate() {
+                *value += sample(
+                    &self.data,
+                    self.channels,
+                    channel.min(self.channels - 1),
+                    grain.position,
+                    grain.looping,
+                ) * grain.gains[channel]
+                    * window;
+            }
+            grain.position += grain.step * f64::from(voice_playback_rate);
+            if grain.looping {
+                grain.position = grain.position.rem_euclid(frames);
+            }
+            grain.age += 1;
+            if grain.age == grain.frames {
+                *slot = None;
+            }
+        }
+        if self.seek_left > 0 {
+            self.position += (self.seek_target - self.position) / self.seek_left as f64;
+            self.seek_left -= 1;
+        } else {
+            self.position += f64::from(self.options.playback_rate) * f64::from(self.rate)
+                / f64::from(output_rate);
+            if self.options.looping {
                 self.position = self.position.rem_euclid(frames);
-            }
-            if !self.keyed_off
-                && (0.0..frames).contains(&self.position)
-                && self.options.grains_per_second > 0.0
-            {
-                while self.spawn_phase >= 1.0 {
-                    self.spawn_phase -= 1.0;
-                    self.spawn(output_rate);
-                }
-                self.spawn_phase += f64::from(self.options.grains_per_second) / f64::from(output_rate);
-            }
-            let mut output = [0.0; 2];
-            for slot in &mut self.grains {
-                let Some(grain) = slot else {
-                    continue;
-                };
-                let phase = f64::from(grain.age) / f64::from(grain.frames - 1);
-                let window = match grain.envelope {
-                    GrainEnvelope::Hann => (0.5 - 0.5 * (std::f64::consts::TAU * phase).cos()) as f32,
-                    GrainEnvelope::Triangle => (1.0 - (2.0 * phase - 1.0).abs()) as f32,
-                    GrainEnvelope::Sine => (std::f64::consts::PI * phase).sin() as f32,
-                    GrainEnvelope::Trapezoid => (phase.min(1.0 - phase) * 4.0).min(1.0) as f32,
-                };
-                for (channel, value) in output.iter_mut().enumerate() {
-                    *value += sample(
-                        &self.data,
-                        self.channels,
-                        channel.min(self.channels - 1),
-                        grain.position,
-                        grain.looping,
-                    ) * grain.gains[channel]
-                        * window;
-                }
-                grain.position += grain.step * f64::from(voice_playback_rate);
-                if grain.looping {
-                    grain.position = grain.position.rem_euclid(frames);
-                }
-                grain.age += 1;
-                if grain.age == grain.frames {
-                    *slot = None;
-                }
-            }
-            if self.seek_left > 0 {
-                self.position += (self.seek_target - self.position) / self.seek_left as f64;
-                self.seek_left -= 1;
             } else {
-                self.position += f64::from(self.options.playback_rate) * f64::from(self.rate)
-                    / f64::from(output_rate);
-                if self.options.looping {
-                    self.position = self.position.rem_euclid(frames);
-                } else {
-                    self.position = self.position.clamp(-1.0, frames);
-                }
+                self.position = self.position.clamp(-1.0, frames);
             }
-            output
         }
+        output
     }
 
     fn random(&mut self) -> f64 {
@@ -224,8 +203,6 @@ impl Granulator {
         });
     }
 }
-test_access! {
-
 // Fractional source positions use linear interpolation. Samples beyond a
 // non-looping source are silent, while looped grains wrap across the seam.
 fn sample(data: &[f32], channels: usize, channel: usize, position: f64, looping: bool) -> f32 {
@@ -250,7 +227,6 @@ fn sample(data: &[f32], channels: usize, channel: usize, position: f64, looping:
     };
     let left = at(index);
     left + (at(index + 1) - left) * (position - position.floor()) as f32
-}
 }
 
 #[cfg(test)]

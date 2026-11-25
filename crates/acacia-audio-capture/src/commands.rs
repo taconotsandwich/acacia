@@ -97,7 +97,7 @@ macro_rules! value_commands {
             Unavailable { command: &'static str },
         }
 
-        test_access! {pub(super) fn encode(command: &AudioCommand, limit: usize, memory: &acacia_audio_core::AudioMemory) -> Option<(EncodedCommand, usize)> {
+        pub fn encode(command: &AudioCommand, limit: usize, memory: &acacia_audio_core::AudioMemory) -> Option<(EncodedCommand, usize)> {
             let borrowed = match command {
                 AudioCommand::SetVoiceSpatial { voice_id, spatial } => BorrowedCommand::SetVoiceSpatial { voice_id, spatial },
                 AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => BorrowedCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial },
@@ -147,14 +147,14 @@ macro_rules! value_commands {
                 _ => Kind::Value,
             };
             EncodedCommand::new(&borrowed, kind, limit, memory)
-        }}
+        }
 
         impl RecordedAudioCommand {
-            test_access! {pub(super) fn encode(&self, memory: &acacia_audio_core::AudioMemory) -> Result<EncodedCommand, acacia_audio_core::AudioError> {
+            pub(super) fn encode(&self, memory: &acacia_audio_core::AudioMemory) -> Result<EncodedCommand, acacia_audio_core::AudioError> {
                 EncodedCommand::try_new(self, Kind::Value, isize::MAX as usize, memory).map(|(command, _)| command)
-            }}
+            }
 
-            test_access! {pub(super) fn prepare(self, layout: &acacia_audio_core::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, acacia_audio_core::AudioError> {
+            pub fn prepare(self, layout: &acacia_audio_core::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, acacia_audio_core::AudioError> {
                 Ok(match self {
                     Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },
                     Self::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial: spatial.map(|spatial| spatial.prepare(&context.graphs.memory)).transpose()? },
@@ -174,7 +174,7 @@ macro_rules! value_commands {
                     $(Self::$lane { command } => return command.prepare(layout, rate, context),)*
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
-            }}
+            }
         }
     };
 }

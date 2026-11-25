@@ -53,14 +53,12 @@ struct Context {
 }
 
 impl Context {
-    test_access! {
-        fn new(memory: &AudioMemory, producer: Producer) -> Result<Self, AudioError> {
-            let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
-            Ok(Self {
-                producer,
-                _storage: storage,
-            })
-        }
+    fn new(memory: &AudioMemory, producer: Producer) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
+        Ok(Self {
+            producer,
+            _storage: storage,
+        })
     }
 }
 

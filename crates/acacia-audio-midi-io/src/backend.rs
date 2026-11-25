@@ -72,14 +72,11 @@ pub(super) use web::{
 pub(super) type OutputSink = Box<dyn Output + Send>;
 #[cfg(target_arch = "wasm32")]
 pub(super) type OutputSink = Box<dyn Output>;
-test_access! {
-
 pub(super) trait Output {
     fn ready(&self) -> Result<bool, AudioError> {
         Ok(true)
     }
     fn send(&mut self, bytes: &[u8]) -> Result<(), AudioError>;
-}
 }
 
 #[cfg(not(any(

@@ -358,11 +358,8 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 }
-test_access! {
-
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
-}
 }
 
 fn validate_gain(value: f32) -> Result<(), AudioError> {

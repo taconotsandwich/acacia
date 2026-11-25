@@ -5,15 +5,6 @@
 //! scheduler and MIDI file playback, driven by the audio runtime's clock.
 
 #[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
-#[cfg(feature = "test-support")]
 pub mod backend;
 #[cfg(not(feature = "test-support"))]
 mod backend;
@@ -116,14 +107,11 @@ impl MidiDevices {
         backend::outputs()
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> acacia_audio_core::AudioError {
     acacia_audio_core::AudioError::InvalidParameter {
         name: "MIDI",
         reason,
     }
-}
 }
 
 #[cfg(test)]

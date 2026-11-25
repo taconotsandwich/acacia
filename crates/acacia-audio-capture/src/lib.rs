@@ -1,15 +1,6 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
@@ -274,25 +265,20 @@ struct PendingRecord {
     command: commands::EncodedCommand,
     receipt: Arc<acacia_audio_capture_api::Receipt>,
 }
-test_access! {
-
 struct Data {
     options: AudioCommandCaptureOptions,
     status: AudioCommandCaptureStatus,
     records: Vec<PendingRecord>,
     graph_inputs: Vec<graph_inputs::PendingGraphInput>,
 }
-}
 
-test_access! {
-
-struct Shared {
+pub struct Shared {
     checkpoint: Arc<checkpoint::Checkpoint>,
     inputs: Arc<acacia_audio_capture_api::observations::InputCaptureBuffer>,
     config: acacia_audio_mixer::mixer::graph::config::PreparedConfig,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub timeline: Arc<Timeline>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     timeline: Arc<Timeline>,
     sample_rate: u32,
     start_sample: u64,
@@ -300,7 +286,6 @@ struct Shared {
     data: Mutex<Data>,
     memory: acacia_audio_core::AudioMemory,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 #[derive(Default)]

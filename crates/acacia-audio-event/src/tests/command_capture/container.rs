@@ -2,11 +2,15 @@
 //! voice commands they sent, and `Run::render` checks that applying those
 //! commands and rendering them does not allocate.
 
-use super::*;
+use crate::{AudioEvents, EventState};
 use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioError;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::command_capture::{AudioCommandCaptureLog, AudioCommandReplay};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
@@ -18,7 +22,9 @@ use acacia_audio_event_model::schema::SequenceMode;
 use acacia_audio_event_model::schema::SequenceSettings;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
@@ -28,6 +34,70 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+struct Run {
+    audio: AudioState,
+    rx: crossbeam_channel::Receiver<AudioCommand>,
+    mixer: MixerEngine,
+    samples: Vec<f32>,
+}
+
+impl Run {
+    fn configured(config: AudioConfig) -> Self {
+        let (tx, rx) = crossbeam_channel::bounded(128);
+        let audio = AudioState::new(tx, &config);
+        let mut mixer = MixerEngine::new_from_config(&config);
+        mixer.clock = audio.clock_handle();
+        Self {
+            audio,
+            rx,
+            mixer,
+            samples: Vec::new(),
+        }
+    }
+
+    fn render(&mut self, frames: usize) {
+        for command in self.rx.try_iter() {
+            let operations =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    self.mixer.apply_command(command).unwrap();
+                });
+            assert_eq!(operations.allocations, 0);
+            assert_eq!(operations.deallocations, 0);
+        }
+        let mut samples = vec![0.0; frames * 2];
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                self.mixer.render(&mut samples, frames, 2, 48000);
+            });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+        self.mixer.clock.advance(frames as u64);
+        self.mixer.drain_reclaims();
+        self.samples.extend(samples);
+    }
+}
+
+fn replay(log: AudioCommandCaptureLog, chunks: &[usize]) -> Vec<f32> {
+    let serialized = serde_json::to_vec(&log).unwrap();
+    let restored = serde_json::from_slice(&serialized).unwrap();
+    let mut replay =
+        AudioCommandReplay::new(restored, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut samples = Vec::new();
+    let mut index = 0;
+    while !replay.is_finished() {
+        let mut output = vec![99.0; chunks[index % chunks.len()] * usize::from(replay.channels())];
+        let frames = replay.render(&mut output).unwrap();
+        assert!(frames > 0 || replay.is_finished());
+        let used = frames * usize::from(replay.channels());
+        assert!(output[used..].iter().all(|sample| *sample == 0.0));
+        samples.extend_from_slice(&output[..used]);
+        index += 1;
+    }
+    assert_eq!(replay.position_frames(), replay.total_frames());
+    assert_eq!(replay.sample_rate(), 48000);
+    samples
+}
 
 struct Session {
     run: Run,

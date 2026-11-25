@@ -42,35 +42,33 @@ struct PendingPreset {
 }
 
 impl PresetLoad {
-    test_access! {
-        pub(in crate::state) fn new(
-            application: PresetApplication,
-            preset: &AudioPreset,
-            tracked: &TrackedVoice,
-            initial: bool,
-            banks: &crate::AudioBanks,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let assets = PendingAssets::new(preset, banks, memory)?;
-            let storage = memory.reserve(
-                AudioMemoryCategory::Dsp,
-                size_of::<Mutex<PendingPreset>>() as u64,
-            )?;
-            let pending = PendingPreset {
-                application,
-                assets,
-                generations: generations(tracked),
-                order: tracked.effect_order,
-                time_stretch: tracked.time_stretch,
-            };
-            Ok(Self {
-                state: EffectLoadState::Loading,
-                initial,
-                pending: Some(Box::new(Mutex::new(pending))),
-                storage: Some(storage),
-                error_storage: None,
-            })
-        }
+    pub(in crate::state) fn new(
+        application: PresetApplication,
+        preset: &AudioPreset,
+        tracked: &TrackedVoice,
+        initial: bool,
+        banks: &crate::AudioBanks,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let assets = PendingAssets::new(preset, banks, memory)?;
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            size_of::<Mutex<PendingPreset>>() as u64,
+        )?;
+        let pending = PendingPreset {
+            application,
+            assets,
+            generations: generations(tracked),
+            order: tracked.effect_order,
+            time_stretch: tracked.time_stretch,
+        };
+        Ok(Self {
+            state: EffectLoadState::Loading,
+            initial,
+            pending: Some(Box::new(Mutex::new(pending))),
+            storage: Some(storage),
+            error_storage: None,
+        })
     }
 
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
@@ -176,12 +174,9 @@ fn generations(tracked: &TrackedVoice) -> [Option<u64>; MAX_EFFECTS] {
             .map(|effect| effect.generation)
     })
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "voice preset",
         reason,
     }
-}
 }

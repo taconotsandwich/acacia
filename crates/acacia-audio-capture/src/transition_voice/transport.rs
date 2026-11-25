@@ -34,48 +34,42 @@ impl<'a>
         acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     >
 {
-    test_access! {
-        pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
-            let seek = match &voice.pending_seek {
-                Some(pending) => Some(RecordedPendingSeek::capture(pending)?),
-                None => None,
-            };
-            Some(Self {
-                seek,
-                stop: voice
-                    .pending_stop
-                    .as_ref()
-                    .map(|pending| RecordedPendingStop {
-                        at: (&pending.at).into(),
-                        fade: pending.fade,
-                        started: pending.started,
-                    }),
-                tail_remaining: voice.tail_remaining,
-                effect_tail: voice.effect_tail,
-                compensation_tail: voice.compensation_tail,
-                routing_epoch: voice.routing_epoch,
-                transition_out: voice.transition_out,
-            })
-        }
+    pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
+        let seek = match &voice.pending_seek {
+            Some(pending) => Some(RecordedPendingSeek::capture(pending)?),
+            None => None,
+        };
+        Some(Self {
+            seek,
+            stop: voice
+                .pending_stop
+                .as_ref()
+                .map(|pending| RecordedPendingStop {
+                    at: (&pending.at).into(),
+                    fade: pending.fade,
+                    started: pending.started,
+                }),
+            tail_remaining: voice.tail_remaining,
+            effect_tail: voice.effect_tail,
+            compensation_tail: voice.compensation_tail,
+            routing_epoch: voice.routing_epoch,
+            transition_out: voice.transition_out,
+        })
     }
 }
 
 impl RecordedVoiceTransport {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if let Some(seek) = &self.seek {
-                seek.validate()?;
-            }
-            if let Some(stop) = &self.stop {
-                stop.at.validate()?;
-                if !stop.fade.seconds.is_finite() || stop.fade.seconds < 0.0 {
-                    return Err(crate::replay::invalid(
-                        "invalid pending stop fade",
-                    ));
-                }
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if let Some(seek) = &self.seek {
+            seek.validate()?;
         }
+        if let Some(stop) = &self.stop {
+            stop.at.validate()?;
+            if !stop.fade.seconds.is_finite() || stop.fade.seconds < 0.0 {
+                return Err(crate::replay::invalid("invalid pending stop fade"));
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn restore(
@@ -121,42 +115,33 @@ pub struct RecordedReverbSends {
 }
 
 impl RecordedReverbSends {
-    test_access! {
-        pub(super) fn capture(reverb: &ReverbSends) -> Option<Self> {
-            let mut fades = [None; MAX_REVERB_BUSES];
-            for (saved, fade) in fades.iter_mut().zip(&reverb.fades) {
-                *saved = Some(RecordedFade::capture(fade)?);
-            }
-            Some(Self {
-                level: reverb.level,
-                sends: reverb.sends,
-                fades: fades.map(|fade| fade.expect("captured fade")),
-            })
+    pub(super) fn capture(reverb: &ReverbSends) -> Option<Self> {
+        let mut fades = [None; MAX_REVERB_BUSES];
+        for (saved, fade) in fades.iter_mut().zip(&reverb.fades) {
+            *saved = Some(RecordedFade::capture(fade)?);
         }
+        Some(Self {
+            level: reverb.level,
+            sends: reverb.sends,
+            fades: fades.map(|fade| fade.expect("captured fade")),
+        })
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if !self.level.is_finite()
-                || self.level < 0.0
-                || self.sends.iter().flatten().any(|send| {
-                    !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader
-                })
-            {
-                return Err(crate::replay::invalid(
-                    "invalid recorded reverb sends",
-                ));
-            }
-            for fade in &self.fades {
-                fade.validate()?;
-                if fade.current < 0.0 || fade.target < 0.0 || fade.start < 0.0 {
-                    return Err(crate::replay::invalid(
-                        "invalid recorded reverb fade",
-                    ));
-                }
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if !self.level.is_finite()
+            || self.level < 0.0
+            || self.sends.iter().flatten().any(|send| {
+                !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader
+            })
+        {
+            return Err(crate::replay::invalid("invalid recorded reverb sends"));
         }
+        for fade in &self.fades {
+            fade.validate()?;
+            if fade.current < 0.0 || fade.target < 0.0 || fade.start < 0.0 {
+                return Err(crate::replay::invalid("invalid recorded reverb fade"));
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn prepare(self) -> ReverbSends {

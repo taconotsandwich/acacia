@@ -19,35 +19,33 @@ pub struct MixerGraphClip {
 }
 
 impl MixerGraphClip {
-    test_access! {
-        pub(crate) fn new(
-            clip: &AudioClip,
-            sample_rate: u32,
-            looping: bool,
-            autoplay: bool,
-            streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Box<Self>, AudioError> {
-            Self::with_source(clip, sample_rate, looping, autoplay, memory, || {
-                Ok(match &clip.data {
-                    AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
-                    AudioClipData::Streaming { .. } => {
-                        let streams = streams.ok_or(AudioError::InvalidParameter {
-                            name: "graph stream",
-                            reason: "missing stream worker",
-                        })?;
-                        match streams.open(clip, looping)? {
-                            acacia_audio_voice::stream::restart::GraphStream::Buffered(data) => {
-                                VoiceSampleSource::Buffer(data)
-                            }
-                            acacia_audio_voice::stream::restart::GraphStream::Streaming(stream) => {
-                                VoiceSampleSource::Stream(stream)
-                            }
+    pub fn new(
+        clip: &AudioClip,
+        sample_rate: u32,
+        looping: bool,
+        autoplay: bool,
+        streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        Self::with_source(clip, sample_rate, looping, autoplay, memory, || {
+            Ok(match &clip.data {
+                AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
+                AudioClipData::Streaming { .. } => {
+                    let streams = streams.ok_or(AudioError::InvalidParameter {
+                        name: "graph stream",
+                        reason: "missing stream worker",
+                    })?;
+                    match streams.open(clip, looping)? {
+                        acacia_audio_voice::stream::restart::GraphStream::Buffered(data) => {
+                            VoiceSampleSource::Buffer(data)
+                        }
+                        acacia_audio_voice::stream::restart::GraphStream::Streaming(stream) => {
+                            VoiceSampleSource::Stream(stream)
                         }
                     }
-                })
+                }
             })
-        }
+        })
     }
 
     pub fn with_source(
@@ -97,74 +95,68 @@ impl MixerGraphClip {
         }))
     }
 
-    test_access! {
-
-        pub(crate) fn restart(&mut self) {
-            if let VoiceSampleSource::Stream(stream) = &mut self.voice.sample_source {
-                stream.restart();
-                self.voice.resample_phase = 0.0;
-                self.voice.resample_history.clear();
-                self.voice.playback_position = 0;
-            } else {
-                self.voice.seek_to(0);
-            }
-            self.playing = true;
+    pub fn restart(&mut self) {
+        if let VoiceSampleSource::Stream(stream) = &mut self.voice.sample_source {
+            stream.restart();
+            self.voice.resample_phase = 0.0;
+            self.voice.resample_history.clear();
+            self.voice.playback_position = 0;
+        } else {
+            self.voice.seek_to(0);
         }
+        self.playing = true;
     }
 
     pub(crate) fn stop(&mut self) {
         self.playing = false;
     }
-    test_access! {
-
-        pub(crate) fn sample(
-            &mut self,
-            dsp_sample: u64,
-            rate: f32,
-        ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
-            if !self.playing || rate <= 0.0 || !rate.is_finite() {
-                return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], false, 0);
-            }
-            if matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if data.is_empty()) {
-                self.playing = false;
-                return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
-            }
-            let channels = usize::from(self.voice.clip_channels);
-            let rate = f64::from(self.voice.clip_sample_rate) * f64::from(rate.min(4.0));
-            let result = source::render_source(
-                &mut self.voice,
-                RenderCallbackShape {
-                    render_samples: true,
-                    frames: 1,
-                    channels,
-                    stereo_pair: (channels == 2).then_some([0, 1]),
-                    sample_rate: self.sample_rate,
-                    sample_count: channels,
-                    max_playback_rate: 4.0,
-                    dsp_sample,
-                    compensation_tail: 0,
-                    control_frame: 0,
-                },
-                &ListenerSet::default(),
-                343.0,
-                &mut self.scratch,
-                Some(&[rate]),
-            );
-            let (finished, underruns) = match result {
-                source::SourceRenderResult::Finished => (true, 0),
-                source::SourceRenderResult::Rendered {
-                    finished,
-                    underrun_frames,
-                } => (finished, underrun_frames),
-                source::SourceRenderResult::Skipped => (false, 0),
-            };
-            self.playing &= !finished;
-            let mut output = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
-            for (value, sample) in output.iter_mut().zip(&self.scratch.channel_matched) {
-                *value = *sample;
-            }
-            (output, finished, underruns)
+    pub fn sample(
+        &mut self,
+        dsp_sample: u64,
+        rate: f32,
+    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+        if !self.playing || rate <= 0.0 || !rate.is_finite() {
+            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], false, 0);
         }
+        if matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if data.is_empty()) {
+            self.playing = false;
+            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
+        }
+        let channels = usize::from(self.voice.clip_channels);
+        let rate = f64::from(self.voice.clip_sample_rate) * f64::from(rate.min(4.0));
+        let result = source::render_source(
+            &mut self.voice,
+            RenderCallbackShape {
+                render_samples: true,
+                frames: 1,
+                channels,
+                stereo_pair: (channels == 2).then_some([0, 1]),
+                sample_rate: self.sample_rate,
+                sample_count: channels,
+                max_playback_rate: 4.0,
+                dsp_sample,
+                compensation_tail: 0,
+                control_frame: 0,
+            },
+            &ListenerSet::default(),
+            343.0,
+            &mut self.scratch,
+            Some(&[rate]),
+        );
+        let (finished, underruns) = match result {
+            source::SourceRenderResult::Finished => (true, 0),
+            source::SourceRenderResult::Rendered {
+                finished,
+                underrun_frames,
+            } => (finished, underrun_frames),
+            source::SourceRenderResult::Skipped => (false, 0),
+        };
+        self.playing &= !finished;
+        let mut output = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        for (value, sample) in output.iter_mut().zip(&self.scratch.channel_matched) {
+            *value = *sample;
+        }
+        (output, finished, underruns)
     }
 }
 

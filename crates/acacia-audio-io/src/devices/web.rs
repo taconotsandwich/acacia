@@ -88,35 +88,33 @@ fn refresh_while(
 }
 
 impl Watcher {
-    test_access! {
-        pub(super) fn start(cache: Arc<DeviceCache>, _interval: Duration) -> Result<Self, AudioError> {
-            let media = media_devices()?;
-            let active = Arc::new(AtomicBool::new(true));
-            let event_active = active.clone();
-            let event_cache = cache.clone();
-            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
-                if let Err(error) = refresh_while(&event_cache, Some(event_active.clone())) {
-                    web_sys::console::warn_1(&format!("audio device refresh failed: {error}").into());
-                }
-            });
-            media
-                .add_event_listener_with_callback("devicechange", listener.as_ref().unchecked_ref())
-                .map_err(|error| AudioError::Device(format!("devicechange listener: {error:?}")))?;
-            let id = NEXT_WATCHER.fetch_add(1, Ordering::Relaxed);
-            WATCHERS.with(|watchers| {
-                watchers.borrow_mut().insert(
-                    id,
-                    WebWatcher {
-                        media,
-                        listener,
-                        active: active.clone(),
-                    },
-                )
-            });
-            let watcher = Self { id };
-            refresh_while(&cache, Some(active))?;
-            Ok(watcher)
-        }
+    pub(super) fn start(cache: Arc<DeviceCache>, _interval: Duration) -> Result<Self, AudioError> {
+        let media = media_devices()?;
+        let active = Arc::new(AtomicBool::new(true));
+        let event_active = active.clone();
+        let event_cache = cache.clone();
+        let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            if let Err(error) = refresh_while(&event_cache, Some(event_active.clone())) {
+                web_sys::console::warn_1(&format!("audio device refresh failed: {error}").into());
+            }
+        });
+        media
+            .add_event_listener_with_callback("devicechange", listener.as_ref().unchecked_ref())
+            .map_err(|error| AudioError::Device(format!("devicechange listener: {error:?}")))?;
+        let id = NEXT_WATCHER.fetch_add(1, Ordering::Relaxed);
+        WATCHERS.with(|watchers| {
+            watchers.borrow_mut().insert(
+                id,
+                WebWatcher {
+                    media,
+                    listener,
+                    active: active.clone(),
+                },
+            )
+        });
+        let watcher = Self { id };
+        refresh_while(&cache, Some(active))?;
+        Ok(watcher)
     }
 }
 

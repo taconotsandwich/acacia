@@ -15,24 +15,22 @@ pub(super) struct Status {
 }
 
 impl Status {
-    test_access! {
-        pub(super) fn new<F>(wake_failure: F, memory: &AudioMemory) -> Result<Arc<Self>, AudioError>
-        where
-            F: Fn() + Send + Sync + 'static,
-        {
-            let reservation = memory.reserve(
-                AudioMemoryCategory::Streams,
-                (acacia_audio_core::memory::arc_storage_bytes::<Self>() + std::mem::size_of::<F>())
-                    as u64,
-            )?;
-            Ok(Arc::new(Self {
-                live: AtomicBool::new(true),
-                prepared: AtomicI32::new(-1),
-                failed: AtomicI32::new(0),
-                wake_failure: Box::new(wake_failure),
-                _reservation: reservation,
-            }))
-        }
+    pub(super) fn new<F>(wake_failure: F, memory: &AudioMemory) -> Result<Arc<Self>, AudioError>
+    where
+        F: Fn() + Send + Sync + 'static,
+    {
+        let reservation = memory.reserve(
+            AudioMemoryCategory::Streams,
+            (acacia_audio_core::memory::arc_storage_bytes::<Self>() + std::mem::size_of::<F>())
+                as u64,
+        )?;
+        Ok(Arc::new(Self {
+            live: AtomicBool::new(true),
+            prepared: AtomicI32::new(-1),
+            failed: AtomicI32::new(0),
+            wake_failure: Box::new(wake_failure),
+            _reservation: reservation,
+        }))
     }
 
     pub(super) fn fail(&self, reason: i32) {
@@ -53,34 +51,32 @@ pub(super) struct Notifications {
 }
 
 impl Notifications {
-    test_access! {
-        pub(super) fn new(status: &Arc<Status>, memory: &AudioMemory) -> Result<Self, AudioError> {
-            let prepared_status = status.clone();
-            let prepared = super::storage::block(memory, |reservation| {
-                move |reason: isize| {
-                    let _reservation = &reservation;
-                    prepared_status
-                        .prepared
-                        .store(reason as i32, Ordering::Release);
-                    if reason != 1 {
-                        prepared_status.fail(1);
-                    }
+    pub(super) fn new(status: &Arc<Status>, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let prepared_status = status.clone();
+        let prepared = super::storage::block(memory, |reservation| {
+            move |reason: isize| {
+                let _reservation = &reservation;
+                prepared_status
+                    .prepared
+                    .store(reason as i32, Ordering::Release);
+                if reason != 1 {
+                    prepared_status.fail(1);
                 }
-            })?;
-            let completion_status = status.clone();
-            let completed = super::storage::block(memory, |reservation| {
-                move |_: isize| {
-                    let _reservation = &reservation;
-                    // A pull stream is indefinite. Unsolicited completion means that
-                    // the live output no longer consumes the mixer.
-                    completion_status.fail(2);
-                }
-            })?;
-            Ok(Self {
-                prepared,
-                completed,
-            })
-        }
+            }
+        })?;
+        let completion_status = status.clone();
+        let completed = super::storage::block(memory, |reservation| {
+            move |_: isize| {
+                let _reservation = &reservation;
+                // A pull stream is indefinite. Unsolicited completion means that
+                // the live output no longer consumes the mixer.
+                completion_status.fail(2);
+            }
+        })?;
+        Ok(Self {
+            prepared,
+            completed,
+        })
     }
 }
 

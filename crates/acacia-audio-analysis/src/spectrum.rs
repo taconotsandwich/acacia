@@ -91,55 +91,53 @@ impl Default for SpectrumOptions {
 }
 
 impl SpectrumOptions {
-    test_access! {
-        /// The hop the options mean, once they check out.
-        pub fn validate(
-            &self,
-            sample_rate: u32,
-        ) -> Result<(usize, std::ops::Range<usize>), AudioError> {
-            let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
-            if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
-                return Err(AudioError::InvalidParameter {
-                    name: "window_size",
-                    reason: "must be a power of two in 128..=16384",
-                });
-            }
-            if self.hop_size > self.window_size {
-                return Err(AudioError::InvalidParameter {
-                    name: "hop_size",
-                    reason: "must be at most the window size",
-                });
-            }
-            let nyquist = sample_rate as f32 * 0.5;
-            let max_hz = self.max_hz.unwrap_or(nyquist);
-            if sample_rate == 0
-                || !self.min_hz.is_finite()
-                || !max_hz.is_finite()
-                || self.min_hz < 0.0
-                || max_hz < self.min_hz
-                || max_hz > nyquist
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "frequency_range",
-                    reason: "must be finite and within 0..=Nyquist, with min <= max",
-                });
-            }
-            let width = sample_rate as f32 / self.window_size as f32;
-            let first = (self.min_hz / width).ceil() as usize;
-            let end = ((max_hz / width).floor() as usize + 1).min(self.window_size / 2 + 1);
-            if first >= end {
-                return Err(AudioError::InvalidParameter {
-                    name: "frequency_range",
-                    reason: "must include at least one FFT bin center",
-                });
-            }
-            let hop = if self.hop_size == 0 {
-                self.window_size / 2
-            } else {
-                self.hop_size
-            };
-            Ok((hop, first..end))
+    /// The hop the options mean, once they check out.
+    pub fn validate(
+        &self,
+        sample_rate: u32,
+    ) -> Result<(usize, std::ops::Range<usize>), AudioError> {
+        let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
+        if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
+            return Err(AudioError::InvalidParameter {
+                name: "window_size",
+                reason: "must be a power of two in 128..=16384",
+            });
         }
+        if self.hop_size > self.window_size {
+            return Err(AudioError::InvalidParameter {
+                name: "hop_size",
+                reason: "must be at most the window size",
+            });
+        }
+        let nyquist = sample_rate as f32 * 0.5;
+        let max_hz = self.max_hz.unwrap_or(nyquist);
+        if sample_rate == 0
+            || !self.min_hz.is_finite()
+            || !max_hz.is_finite()
+            || self.min_hz < 0.0
+            || max_hz < self.min_hz
+            || max_hz > nyquist
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "frequency_range",
+                reason: "must be finite and within 0..=Nyquist, with min <= max",
+            });
+        }
+        let width = sample_rate as f32 / self.window_size as f32;
+        let first = (self.min_hz / width).ceil() as usize;
+        let end = ((max_hz / width).floor() as usize + 1).min(self.window_size / 2 + 1);
+        if first >= end {
+            return Err(AudioError::InvalidParameter {
+                name: "frequency_range",
+                reason: "must include at least one FFT bin center",
+            });
+        }
+        let hop = if self.hop_size == 0 {
+            self.window_size / 2
+        } else {
+            self.hop_size
+        };
+        Ok((hop, first..end))
     }
 }
 
@@ -238,53 +236,48 @@ pub struct SpectrumShared {
 }
 
 impl SpectrumShared {
-    test_access! {
-        pub(super) fn new(
-            window_size: usize,
-            range: std::ops::Range<usize>,
-            reservation: Option<acacia_audio_core::memory::MemoryReservation>,
-        ) -> Self {
-            Self {
-                sequence: AtomicU64::new(0),
-                dsp_sample: AtomicU64::new(0),
-                sample_rate: AtomicU32::new(0),
-                rms: AtomicU32::new(0),
-                window_size,
-                first_bin: range.start,
-                bins: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
-                phases: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
-                _reservation: reservation,
-            }
+    pub fn new(
+        window_size: usize,
+        range: std::ops::Range<usize>,
+        reservation: Option<acacia_audio_core::memory::MemoryReservation>,
+    ) -> Self {
+        Self {
+            sequence: AtomicU64::new(0),
+            dsp_sample: AtomicU64::new(0),
+            sample_rate: AtomicU32::new(0),
+            rms: AtomicU32::new(0),
+            window_size,
+            first_bin: range.start,
+            bins: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
+            phases: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
+            _reservation: reservation,
         }
     }
 
-    test_access! {
-
-        /// Store one analysis. Only the render thread calls this.
-        pub(super) fn publish(
-            &self,
-            magnitudes: &[f32],
-            phases: &[f32],
-            sample_rate: u32,
-            dsp_sample: u64,
-            rms: f32,
-        ) {
-            let sequence = self.sequence.load(Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(1), Ordering::Relaxed);
-            fence(Ordering::Release);
-            for (bin, magnitude) in self.bins.iter().zip(magnitudes) {
-                bin.store(magnitude.to_bits(), Ordering::Relaxed);
-            }
-            for (bin, phase) in self.phases.iter().zip(phases) {
-                bin.store(phase.to_bits(), Ordering::Relaxed);
-            }
-            self.sample_rate.store(sample_rate, Ordering::Relaxed);
-            self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-            self.rms.store(rms.to_bits(), Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(2), Ordering::Release);
+    /// Store one analysis. Only the render thread calls this.
+    pub fn publish(
+        &self,
+        magnitudes: &[f32],
+        phases: &[f32],
+        sample_rate: u32,
+        dsp_sample: u64,
+        rms: f32,
+    ) {
+        let sequence = self.sequence.load(Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        fence(Ordering::Release);
+        for (bin, magnitude) in self.bins.iter().zip(magnitudes) {
+            bin.store(magnitude.to_bits(), Ordering::Relaxed);
         }
+        for (bin, phase) in self.phases.iter().zip(phases) {
+            bin.store(phase.to_bits(), Ordering::Relaxed);
+        }
+        self.sample_rate.store(sample_rate, Ordering::Relaxed);
+        self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
+        self.rms.store(rms.to_bits(), Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     /// Copy the latest analysis into `out`. False, with `out` untouched,

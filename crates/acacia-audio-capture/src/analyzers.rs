@@ -36,13 +36,10 @@ pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
     pub definition: D,
     pub history: Option<H>,
 }
-test_access! {
-
 pub(crate) type BorrowedAnalyzer<'a> = RecordedAnalyzer<
     RecordedAnalyzerDefinition<&'a acacia_audio_core::SpeakerLayout>,
     BorrowedSnapshot<'a>,
 >;
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedAnalyzerCommand {
@@ -52,27 +49,25 @@ pub struct RecordedAnalyzerCommand {
 }
 
 impl RecordedAnalyzer {
-    test_access! {
-        pub(super) fn capture(analyzer: &dyn AudioAnalyzer) -> Option<Self> {
-            let borrowed = Self::borrowed(analyzer)?;
-            Some(Self {
-                id: borrowed.id,
-                definition: recorded_definition(
-                    analyzer.recording()?,
-                    acacia_audio_core::SpeakerLayout::clone,
-                )?,
-                history: match borrowed.history {
-                    Some(history) => {
-                        let mut bytes = Vec::with_capacity(history.byte_len());
-                        if history.write(&mut bytes).ok()? != history.byte_len() {
-                            return None;
-                        }
-                        Some(bytes)
+    pub(super) fn capture(analyzer: &dyn AudioAnalyzer) -> Option<Self> {
+        let borrowed = Self::borrowed(analyzer)?;
+        Some(Self {
+            id: borrowed.id,
+            definition: recorded_definition(
+                analyzer.recording()?,
+                acacia_audio_core::SpeakerLayout::clone,
+            )?,
+            history: match borrowed.history {
+                Some(history) => {
+                    let mut bytes = Vec::with_capacity(history.byte_len());
+                    if history.write(&mut bytes).ok()? != history.byte_len() {
+                        return None;
                     }
-                    None => None,
-                },
-            })
-        }
+                    Some(bytes)
+                }
+                None => None,
+            },
+        })
     }
 
     pub(crate) fn borrowed(analyzer: &dyn AudioAnalyzer) -> Option<BorrowedAnalyzer<'_>> {
@@ -87,14 +82,11 @@ impl RecordedAnalyzer {
             },
         })
     }
-    test_access! {
-
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            if self.id == 0 {
-                return Err(invalid("invalid analyzer identity"));
-            }
-            self.definition.validate()
+    pub(crate) fn validate(&self) -> Result<(), AudioError> {
+        if self.id == 0 {
+            return Err(invalid("invalid analyzer identity"));
         }
+        self.definition.validate()
     }
 }
 
@@ -179,46 +171,41 @@ fn recorded_definition<'a, L>(
 }
 
 impl RecordedAnalyzerCommand {
-    test_access! {
-        pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
-            let (target, slot, analyzer) = match command {
-                AudioCommand::SetBusAnalyzer {
-                    bus,
-                    slot,
-                    analyzer,
-                } => (EffectTarget::Bus(*bus), *slot, analyzer),
-                AudioCommand::SetVoiceAnalyzer {
-                    voice_id,
-                    slot,
-                    analyzer,
-                } => (EffectTarget::Voice(*voice_id), *slot, analyzer),
-                _ => return None,
-            };
-            Some(Self {
-                target,
+    pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
+        let (target, slot, analyzer) = match command {
+            AudioCommand::SetBusAnalyzer {
+                bus,
                 slot,
-                analyzer: match analyzer {
-                    Some(analyzer) => Some(RecordedAnalyzer::capture(analyzer.as_ref())?),
-                    None => None,
-                },
-            })
-        }
+                analyzer,
+            } => (EffectTarget::Bus(*bus), *slot, analyzer),
+            AudioCommand::SetVoiceAnalyzer {
+                voice_id,
+                slot,
+                analyzer,
+            } => (EffectTarget::Voice(*voice_id), *slot, analyzer),
+            _ => return None,
+        };
+        Some(Self {
+            target,
+            slot,
+            analyzer: match analyzer {
+                Some(analyzer) => Some(RecordedAnalyzer::capture(analyzer.as_ref())?),
+                None => None,
+            },
+        })
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            let slots = match self.target {
-                EffectTarget::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
-                EffectTarget::Voice(_) => acacia_audio_pcm::MAX_SUBSCRIPTIONS,
-            };
-            if self.slot >= slots {
-                return Err(invalid("invalid analyzer slot"));
-            }
-            if let Some(analyzer) = &self.analyzer {
-                analyzer.validate()?;
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        let slots = match self.target {
+            EffectTarget::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
+            EffectTarget::Voice(_) => acacia_audio_pcm::MAX_SUBSCRIPTIONS,
+        };
+        if self.slot >= slots {
+            return Err(invalid("invalid analyzer slot"));
         }
+        if let Some(analyzer) = &self.analyzer {
+            analyzer.validate()?;
+        }
+        Ok(())
     }
 
     pub(super) fn prepare(

@@ -10,17 +10,12 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::{AudioDeviceInfo, AudioDeviceKind, DeviceCache};
 use acacia_audio_core::AudioError;
-test_access! {
-
 /// The default configuration of one direction of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Direction {
     pub channels: Option<u16>,
     pub sample_rate: Option<u32>,
 }
-}
-
-test_access! {
 
 /// What one host device reports before it becomes list entries.
 #[derive(Debug)]
@@ -32,9 +27,6 @@ pub(super) struct DeviceProbe {
     /// Present when the device plays.
     pub output: Option<Direction>,
 }
-}
-
-test_access! {
 
 #[derive(Debug)]
 pub(super) struct HostProbe {
@@ -42,7 +34,6 @@ pub(super) struct HostProbe {
     pub devices: Vec<DeviceProbe>,
     pub default_input: Option<String>,
     pub default_output: Option<String>,
-}
 }
 
 impl HostProbe {
@@ -68,8 +59,6 @@ impl HostProbe {
         }
     }
 }
-test_access! {
-
 /// One entry per direction a device supports, flagged as default by id.
 pub(super) fn entries(probe: HostProbe) -> Vec<AudioDeviceInfo> {
     let mut list = Vec::with_capacity(probe.devices.len());
@@ -95,7 +84,6 @@ pub(super) fn entries(probe: HostProbe) -> Vec<AudioDeviceInfo> {
         }
     }
     list
-}
 }
 
 fn direction(config: Result<SupportedStreamConfig, cpal::Error>) -> Direction {
@@ -147,8 +135,6 @@ fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
             .then(|| direction(device.default_output_config())),
     })
 }
-test_access! {
-
 pub fn find_device(
     host: &cpal::Host,
     kind: AudioDeviceKind,
@@ -177,7 +163,6 @@ pub fn find_device(
     }
     host.device_by_id(&parsed)
         .ok_or_else(|| format!("{label} device {:?} is not present", requested.unwrap()))
-}
 }
 
 pub(super) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
@@ -270,47 +255,45 @@ pub(super) struct Watcher {
 }
 
 impl Watcher {
-    test_access! {
-        pub(super) fn start(cache: Arc<DeviceCache>, interval: Duration) -> Result<Self, AudioError> {
-            if interval.is_zero() {
-                return Err(AudioError::InvalidParameter {
-                    name: "interval",
-                    reason: "must be longer than zero",
-                });
-            }
-            let stop = Arc::new(AtomicBool::new(false));
-            let stopping = Arc::clone(&stop);
-            let thread = std::thread::Builder::new()
-                .name("acacia-audio-devices".into())
-                .spawn(move || {
-                    #[cfg(target_os = "ios")]
-                    let _notifications = super::ios::Notifications::new(std::thread::current())
-                        .map_err(|error| eprintln!("{error}; using device polling"))
-                        .ok();
-                    #[cfg(all(target_os = "android", not(test)))]
-                    let _notifications = super::android::Notifications::new(std::thread::current())
-                        .map_err(|error| eprintln!("{error}; using device polling"))
-                        .ok();
-                    #[cfg(target_os = "macos")]
-                    let _notifications = super::macos::Notifications::new(std::thread::current())
-                        .map_err(|error| eprintln!("{error}; using device polling"))
-                        .ok();
-                    #[cfg(target_os = "windows")]
-                    let _notifications = super::windows::Notifications::new(std::thread::current())
-                        .map_err(|error| eprintln!("{error}; using device polling"))
-                        .ok();
-                    while !stopping.load(Ordering::Acquire) {
-                        // A host that fails to answer keeps the last good list.
-                        let _ = refresh(&cache);
-                        std::thread::park_timeout(interval);
-                    }
-                })
-                .map_err(|error| AudioError::Device(error.to_string()))?;
-            Ok(Self {
-                stop,
-                thread: Some(thread),
-            })
+    pub(super) fn start(cache: Arc<DeviceCache>, interval: Duration) -> Result<Self, AudioError> {
+        if interval.is_zero() {
+            return Err(AudioError::InvalidParameter {
+                name: "interval",
+                reason: "must be longer than zero",
+            });
         }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = Arc::clone(&stop);
+        let thread = std::thread::Builder::new()
+            .name("acacia-audio-devices".into())
+            .spawn(move || {
+                #[cfg(target_os = "ios")]
+                let _notifications = super::ios::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
+                #[cfg(all(target_os = "android", not(test)))]
+                let _notifications = super::android::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
+                #[cfg(target_os = "macos")]
+                let _notifications = super::macos::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
+                #[cfg(target_os = "windows")]
+                let _notifications = super::windows::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
+                while !stopping.load(Ordering::Acquire) {
+                    // A host that fails to answer keeps the last good list.
+                    let _ = refresh(&cache);
+                    std::thread::park_timeout(interval);
+                }
+            })
+            .map_err(|error| AudioError::Device(error.to_string()))?;
+        Ok(Self {
+            stop,
+            thread: Some(thread),
+        })
     }
 }
 

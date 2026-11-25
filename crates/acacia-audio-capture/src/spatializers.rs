@@ -14,19 +14,13 @@ pub struct RecordedSpatializers<S = [Vec<u8>; MAX_LISTENERS]> {
     pub sample_rate: u32,
     pub renderers: S,
 }
-test_access! {
-
-pub(crate) type BorrowedSpatializers<'a> =
-    RecordedSpatializers<[BorrowedSnapshot<'a>; MAX_LISTENERS]>;
-}
+pub type BorrowedSpatializers<'a> = RecordedSpatializers<[BorrowedSnapshot<'a>; MAX_LISTENERS]>;
 
 impl<'a> BorrowedSpatializers<'a> {
-    test_access! {
-        pub(super) fn capture(prepared: &'a PreparedSpatializers) -> Option<Self> {
-            let kind = prepared.builtin()?;
-            let sample_rate = prepared.sample_rate()?;
-            Self::capture_renderers(kind, sample_rate, |index| prepared.renderer(index))
-        }
+    pub fn capture(prepared: &'a PreparedSpatializers) -> Option<Self> {
+        let kind = prepared.builtin()?;
+        let sample_rate = prepared.sample_rate()?;
+        Self::capture_renderers(kind, sample_rate, |index| prepared.renderer(index))
     }
 
     pub(crate) fn capture_renderers(
@@ -47,37 +41,32 @@ impl<'a> BorrowedSpatializers<'a> {
 }
 
 impl RecordedSpatializers {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            if self.sample_rate == 0
-                || self.sample_rate > 384000
-                || (self.kind == Spatializer::Hrtf
-                    && (!cfg!(feature = "hrtf") || !(8000..=192000).contains(&self.sample_rate)))
-                || self.renderers.iter().any(Vec::is_empty)
-            {
-                return Err(invalid("invalid recorded spatializer preparation"));
-            }
-            Ok(())
+    pub(crate) fn validate(&self) -> Result<(), AudioError> {
+        if self.sample_rate == 0
+            || self.sample_rate > 384000
+            || (self.kind == Spatializer::Hrtf
+                && (!cfg!(feature = "hrtf") || !(8000..=192000).contains(&self.sample_rate)))
+            || self.renderers.iter().any(Vec::is_empty)
+        {
+            return Err(invalid("invalid recorded spatializer preparation"));
         }
+        Ok(())
     }
 
-    test_access! {
-
-        pub(crate) fn prepare(
-            self,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Box<PreparedSpatializers>, AudioError> {
-            self.validate()?;
-            let mut prepared =
-                PreparedSpatializers::new(|| hrtf::build(self.kind, self.sample_rate, memory), memory)?;
-            prepared.set_builtin(Some(self.kind), self.sample_rate);
-            for (index, saved) in self.renderers.iter().enumerate() {
-                prepared
-                    .renderer_mut(index)
-                    .restore_snapshot(saved)
-                    .map_err(|_| invalid("invalid recorded spatializer history"))?;
-            }
-            Ok(prepared)
+    pub fn prepare(
+        self,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Box<PreparedSpatializers>, AudioError> {
+        self.validate()?;
+        let mut prepared =
+            PreparedSpatializers::new(|| hrtf::build(self.kind, self.sample_rate, memory), memory)?;
+        prepared.set_builtin(Some(self.kind), self.sample_rate);
+        for (index, saved) in self.renderers.iter().enumerate() {
+            prepared
+                .renderer_mut(index)
+                .restore_snapshot(saved)
+                .map_err(|_| invalid("invalid recorded spatializer history"))?;
         }
+        Ok(prepared)
     }
 }

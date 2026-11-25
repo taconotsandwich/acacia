@@ -8,8 +8,9 @@ use acacia_scripting_core::{
     abi::{self, In},
     error_buffer::{report, set_last_error},
 };
-test_access! {
-fn invalid(message:&str)->StatusCode{set_last_error(message);StatusCode::InvalidArgument}
+fn invalid(message: &str) -> StatusCode {
+    set_last_error(message);
+    StatusCode::InvalidArgument
 }
 
 /// The handle a script receives. Id zero stands for an empty slot.

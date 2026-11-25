@@ -40,34 +40,30 @@ pub enum RecordedGraphClipSource<S = Vec<f32>> {
 }
 
 impl<'a> RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]> {
-    test_access! {
-        pub(super) fn capture(clip: &'a AudioClip) -> Self {
-            Self {
-                metadata: clip.metadata.as_ref(),
-                data: match &clip.data {
-                    AudioClipData::Buffer(samples) => RecordedGraphAsset::Buffer { samples },
-                    AudioClipData::Streaming { codec, .. } => {
-                        RecordedGraphAsset::Streaming { codec: *codec }
-                    }
-                },
-                sample_rate: clip.sample_rate,
-                channels: clip.channels,
-                frames: clip.frames,
-                duration: clip.duration,
-            }
+    pub(super) fn capture(clip: &'a AudioClip) -> Self {
+        Self {
+            metadata: clip.metadata.as_ref(),
+            data: match &clip.data {
+                AudioClipData::Buffer(samples) => RecordedGraphAsset::Buffer { samples },
+                AudioClipData::Streaming { codec, .. } => {
+                    RecordedGraphAsset::Streaming { codec: *codec }
+                }
+            },
+            sample_rate: clip.sample_rate,
+            channels: clip.channels,
+            frames: clip.frames,
+            duration: clip.duration,
         }
     }
 }
 
 impl RecordedGraphClip {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            let samples = match &self.data {
-                RecordedGraphAsset::Buffer { samples } => samples.as_slice(),
-                RecordedGraphAsset::Streaming { .. } => &[],
-            };
-            super::source::validate_pcm(samples, self.sample_rate, self.channels)
-        }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        let samples = match &self.data {
+            RecordedGraphAsset::Buffer { samples } => samples.as_slice(),
+            RecordedGraphAsset::Streaming { .. } => &[],
+        };
+        super::source::validate_pcm(samples, self.sample_rate, self.channels)
     }
 
     pub(super) fn prepare(

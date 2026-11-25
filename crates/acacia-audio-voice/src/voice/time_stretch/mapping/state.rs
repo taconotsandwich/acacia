@@ -4,13 +4,10 @@ use acacia_audio_effects::DspSnapshotError;
 use acacia_audio_effects::dsp::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 pub(crate) struct SourceMapState<F = Vec<SourceFrame>> {
     first: u64,
     frames: F,
-}
 }
 
 struct Frames<'a> {

@@ -14,18 +14,15 @@ impl Failure {
             _storage: None,
         }
     }
-    test_access! {
-
-        pub(crate) fn new(error: &AudioError, owner: &MemoryReservation) -> Self {
-            let (text, storage) = acacia_audio_core::memory::error::message(
-                error,
-                owner,
-                "MIDI failure; error detail exceeded the audio memory budget",
-            );
-            Self {
-                text,
-                _storage: storage,
-            }
+    pub(crate) fn new(error: &AudioError, owner: &MemoryReservation) -> Self {
+        let (text, storage) = acacia_audio_core::memory::error::message(
+            error,
+            owner,
+            "MIDI failure; error detail exceeded the audio memory budget",
+        );
+        Self {
+            text,
+            _storage: storage,
         }
     }
 

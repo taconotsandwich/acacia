@@ -154,12 +154,9 @@ impl AudioState {
             .ok_or_else(|| invalid("voice is not a MIDI sampler"))
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "MIDI sampler",
         reason,
     }
-}
 }

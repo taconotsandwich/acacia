@@ -42,8 +42,6 @@ pub fn config_at_rate(
         .min_by_key(|(config, rank)| (config.channels() != channels, *rank))
         .map(|(config, _)| config)
 }
-test_access! {
-
 pub(crate) fn select_stream_config(
     requested_sample_rate: u32,
     default: SupportedStreamConfig,
@@ -63,7 +61,6 @@ pub(crate) fn select_stream_config(
             supported,
         )
     })
-}
 }
 
 #[cfg(test)]

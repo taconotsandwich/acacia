@@ -108,8 +108,6 @@ impl Cursor {
         Ok(())
     }
 }
-test_access! {
-
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct RecordedCursor<T = super::timeline::recording::RecordedTimeline> {
     timeline: T,
@@ -117,7 +115,6 @@ pub(crate) struct RecordedCursor<T = super::timeline::recording::RecordedTimelin
     iteration: u64,
     looping: bool,
     next: usize,
-}
 }
 
 impl RecordedCursor {

@@ -1,25 +1,23 @@
 use super::*;
 
 impl DeviceConsumer {
-    test_access! {
-        #[cfg(any(
-            any(test, feature = "test-support"),
-            target_os = "ios",
-            target_arch = "wasm32"
-        ))]
-        pub(super) fn render(
-            &self,
-            port: u64,
-            adapter: &mut convert::FormatAdapter,
-            output: &mut [f32],
-        ) -> usize {
-            output.fill(0.0);
-            self.with_current(
-                port,
-                output.len() / usize::from(adapter.destination.channels),
-                |playback| adapter.render(&mut playback.consumer, &mut playback.cursor, output),
-            )
-        }
+    #[cfg(any(
+        any(test, feature = "test-support"),
+        target_os = "ios",
+        target_arch = "wasm32"
+    ))]
+    pub fn render(
+        &self,
+        port: u64,
+        adapter: &mut convert::FormatAdapter,
+        output: &mut [f32],
+    ) -> usize {
+        output.fill(0.0);
+        self.with_current(
+            port,
+            output.len() / usize::from(adapter.destination.channels),
+            |playback| adapter.render(&mut playback.consumer, &mut playback.cursor, output),
+        )
     }
 
     pub(super) fn with_current(

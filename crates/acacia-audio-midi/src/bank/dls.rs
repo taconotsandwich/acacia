@@ -92,12 +92,9 @@ pub(super) fn parse(
 fn unsupported(reason: &'static str) -> AudioError {
     AudioError::UnsupportedFormat(reason.into())
 }
-test_access! {
-
 struct Storage {
     reservation: MemoryReservation,
     bytes: u64,
-}
 }
 
 impl Storage {

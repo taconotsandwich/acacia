@@ -104,7 +104,7 @@ impl AudioState {
     /// the room it shares with its listeners, and the other positions of its
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
-    pub(crate) fn update_room_reflections(
+    pub fn update_room_reflections(
         &mut self,
         graph: &RoomGraph,
         rooms: &[ReflectiveRoom],

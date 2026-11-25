@@ -248,9 +248,6 @@ impl Drop for AudioPcmStream {
         self.finish();
     }
 }
-test_access! {
-
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
-}
 }

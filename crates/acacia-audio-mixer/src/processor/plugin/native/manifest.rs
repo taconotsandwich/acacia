@@ -3,18 +3,12 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_effects::validate_processor_name;
 use std::ops::Deref;
-test_access! {
-
 pub(super) const MAX_PROCESSORS: usize = 64;
-}
-
-test_access! {
 
 pub(super) struct Entry {
     pub name: String,
     pub dsp: sdk::FfiAudioPluginCreateDsp,
     pub spatializer: sdk::FfiAudioPluginCreateSpatializer,
-}
 }
 
 #[derive(Clone, Copy)]
@@ -23,12 +17,9 @@ struct BorrowedEntry<'a> {
     dsp: sdk::FfiAudioPluginCreateDsp,
     spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
-test_access! {
-
 pub(super) struct Entries {
     values: DspBuffer<Entry>,
     _names: MemoryReservation,
-}
 }
 
 impl Deref for Entries {
@@ -37,13 +28,10 @@ impl Deref for Entries {
         &self.values
     }
 }
-test_access! {
-
 pub(super) struct Manifest {
     pub name: String,
     pub entries: Entries,
     pub name_storage: MemoryReservation,
-}
 }
 
 /// # Safety

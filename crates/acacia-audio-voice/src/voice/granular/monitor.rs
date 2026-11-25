@@ -15,8 +15,6 @@ pub struct GranularStatus {
     pub active_grains: u32,
     pub dropped_grains: u64,
 }
-test_access! {
-
 #[derive(Debug)]
 struct Shared {
     sequence: AtomicU32,
@@ -24,7 +22,6 @@ struct Shared {
     active: AtomicU32,
     dropped: AtomicU64,
     _storage: MemoryReservation,
-}
 }
 
 #[derive(Debug, Clone)]

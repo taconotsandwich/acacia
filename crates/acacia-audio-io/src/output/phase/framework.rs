@@ -23,14 +23,12 @@ fn class(name: &std::ffi::CStr) -> Result<&'static AnyClass, String> {
     AnyClass::get(name).ok_or_else(|| format!("PHASE class {name:?} unavailable on this OS"))
 }
 
-test_access! {
 pub(crate) struct Stream {
     engine: Retained<AnyObject>,
     event: Retained<AnyObject>,
     status: Arc<Status>,
     notifications: Notifications,
     started: Cell<bool>,
-}
 }
 
 impl Stream {

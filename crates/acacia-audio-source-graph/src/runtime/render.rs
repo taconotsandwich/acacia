@@ -5,10 +5,8 @@ impl GraphRenderer {
     pub fn is_pristine(&self) -> bool {
         self.pending.tick == 0 && self.tail_remaining.is_none() && self.pending.is_empty()
     }
-    test_access! {
-        pub fn prepare_capture(&mut self) {
-            self.pending.prepare_capture();
-        }
+    pub fn prepare_capture(&mut self) {
+        self.pending.prepare_capture();
     }
 
     pub fn channels(&self) -> usize {
@@ -20,87 +18,81 @@ impl GraphRenderer {
     pub fn options(&self) -> crate::SourceGraphOptions {
         self.program.options
     }
-    test_access! {
-
-        pub(crate) fn sample(
-            &mut self,
-            dsp_sample: u64,
-            playback_rate: f32,
-        ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
-            if self.tail_remaining == Some(0) {
-                return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
-            }
-            self.pending.apply(dsp_sample, &mut self.input_values);
-            let draining = self.tail_remaining.is_some();
-            for &index in &self.delays {
-                let node = &self.nodes[index];
-                if let NodeState::Delay(history) = &node.state {
-                    self.values[node.outputs[0]] = history.read();
-                }
-            }
-            let mut underruns = 0u64;
-            for &index in &self.order {
-                let node = &mut self.nodes[index];
-                if matches!(node.state, NodeState::Delay(_)) {
-                    continue;
-                }
-                let (value, finished, missing) = execute(
-                    node,
-                    &self.values,
-                    &self.input_values,
-                    self.rate,
-                    dsp_sample,
-                    playback_rate,
-                    draining,
-                );
-                underruns = underruns.saturating_add(missing);
-                self.values[node.outputs[0]] = value;
-                if node.outputs.len() > 1 {
-                    self.values[node.outputs[1]] = finished;
-                }
-            }
-            for &index in &self.delays {
-                let node = &mut self.nodes[index];
-                if let NodeState::Delay(history) = &mut node.state {
-                    history.push(self.values[node.inputs[0].expect("validated delay input")]);
-                }
-            }
-            for (value, signal) in self.input_values.iter_mut().zip(&self.input_signals) {
-                if *signal == GraphSignal::Trigger {
-                    *value = Sample::Trigger(false);
-                }
-            }
-            if let Some(remaining) = &mut self.tail_remaining {
-                *remaining = remaining.saturating_sub(1);
-            } else if self
-                .completion
-                .is_some_and(|slot| self.values[slot].boolean())
-            {
-                self.begin_tail();
-            }
-            (
-                self.values[self.output].audio(),
-                self.tail_remaining == Some(0),
-                underruns,
-            )
+    pub fn sample(
+        &mut self,
+        dsp_sample: u64,
+        playback_rate: f32,
+    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+        if self.tail_remaining == Some(0) {
+            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
         }
+        self.pending.apply(dsp_sample, &mut self.input_values);
+        let draining = self.tail_remaining.is_some();
+        for &index in &self.delays {
+            let node = &self.nodes[index];
+            if let NodeState::Delay(history) = &node.state {
+                self.values[node.outputs[0]] = history.read();
+            }
+        }
+        let mut underruns = 0u64;
+        for &index in &self.order {
+            let node = &mut self.nodes[index];
+            if matches!(node.state, NodeState::Delay(_)) {
+                continue;
+            }
+            let (value, finished, missing) = execute(
+                node,
+                &self.values,
+                &self.input_values,
+                self.rate,
+                dsp_sample,
+                playback_rate,
+                draining,
+            );
+            underruns = underruns.saturating_add(missing);
+            self.values[node.outputs[0]] = value;
+            if node.outputs.len() > 1 {
+                self.values[node.outputs[1]] = finished;
+            }
+        }
+        for &index in &self.delays {
+            let node = &mut self.nodes[index];
+            if let NodeState::Delay(history) = &mut node.state {
+                history.push(self.values[node.inputs[0].expect("validated delay input")]);
+            }
+        }
+        for (value, signal) in self.input_values.iter_mut().zip(&self.input_signals) {
+            if *signal == GraphSignal::Trigger {
+                *value = Sample::Trigger(false);
+            }
+        }
+        if let Some(remaining) = &mut self.tail_remaining {
+            *remaining = remaining.saturating_sub(1);
+        } else if self
+            .completion
+            .is_some_and(|slot| self.values[slot].boolean())
+        {
+            self.begin_tail();
+        }
+        (
+            self.values[self.output].audio(),
+            self.tail_remaining == Some(0),
+            underruns,
+        )
     }
 
-    test_access! {
-
-        pub fn begin_tail(&mut self) {
-            if self.tail_remaining.is_some() {
-                return;
-            }
-            for node in &mut self.nodes {
-                match &mut node.state {
-                    NodeState::Clip(clip) => clip.stop(),
-                    NodeState::Granular { source, .. } => source.key_off(),
-                    _ => {}
-                }
-            }
-            self.tail_remaining = Some(self.tail_limit);
+    pub fn begin_tail(&mut self) {
+        if self.tail_remaining.is_some() {
+            return;
         }
+        for node in &mut self.nodes {
+            match &mut node.state {
+                NodeState::Clip(clip) => clip.stop(),
+                NodeState::Granular { source, .. } => source.key_off(),
+                _ => {}
+            }
+        }
+        self.tail_remaining = Some(self.tail_limit);
     }
 }
 

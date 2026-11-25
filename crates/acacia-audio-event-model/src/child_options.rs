@@ -20,11 +20,8 @@ impl ChildOptions {
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            super::reference::validate_overrides(&self.parameters)
-        }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        super::reference::validate_overrides(&self.parameters)
     }
 }
 

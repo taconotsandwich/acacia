@@ -112,20 +112,15 @@ pub struct StreamingVoiceProducer {
 }
 
 impl StreamingVoiceProducer {
-    test_access! {
-        pub(crate) fn memory(&self) -> Option<&acacia_audio_core::AudioMemory> {
-            self.memory.as_ref()
-        }
+    pub(crate) fn memory(&self) -> Option<&acacia_audio_core::AudioMemory> {
+        self.memory.as_ref()
     }
 
     pub fn drift_status(&self) -> Option<AudioInputDriftStatus> {
         self.ring.drift.as_ref().map(DriftMeter::read)
     }
-    test_access! {
-
-        pub fn prime(&self) {
-            self.ring.primed.store(true, Ordering::Release);
-        }
+    pub fn prime(&self) {
+        self.ring.primed.store(true, Ordering::Release);
     }
 
     /// Writes as many complete interleaved frames as the current ring can hold.
@@ -179,12 +174,9 @@ impl StreamingVoiceProducer {
     pub fn flush(&mut self) -> u64 {
         self.flush_after_publish(|| {})
     }
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn flush_with_test_hook(&mut self, published: impl FnOnce()) -> u64 {
-            self.flush_after_publish(published)
-        }
+    #[cfg(feature = "test-support")]
+    pub fn flush_with_test_hook(&mut self, published: impl FnOnce()) -> u64 {
+        self.flush_after_publish(published)
     }
 
     fn flush_after_publish(&mut self, published: impl FnOnce()) -> u64 {
@@ -272,33 +264,27 @@ impl StreamingVoiceProducer {
     pub fn channels(&self) -> u16 {
         self.ring.channels
     }
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn allocated_sample_bytes(&self) -> usize {
-            std::mem::size_of_val(&*self.buffer.slots)
-        }
+    #[cfg(feature = "test-support")]
+    pub fn allocated_sample_bytes(&self) -> usize {
+        std::mem::size_of_val(&*self.buffer.slots)
     }
 
-    test_access! {
-
-        /// Starts this empty, unclaimed ring at `position` instead of 0, as if
-        /// that many frames had already streamed through it.
-        #[cfg(feature = "test-support")]
-        pub(crate) fn seed_position(&mut self, position: u64) {
-            assert_eq!(self.buffered_frames(), 0, "only an empty ring is seeded");
-            assert!(
-                !self.ring.consumer_claimed.load(Ordering::Acquire),
-                "the ring is seeded before its consumer is claimed"
-            );
-            self.write_position = position;
-            self.ring.read_position.store(position, Ordering::Relaxed);
-            self.ring.flush_position.store(position, Ordering::Relaxed);
-            self.ring.write_position.store(position, Ordering::Release);
-            self.buffer
-                .write_position
-                .store(position, Ordering::Release);
-        }
+    /// Starts this empty, unclaimed ring at `position` instead of 0, as if
+    /// that many frames had already streamed through it.
+    #[cfg(feature = "test-support")]
+    pub fn seed_position(&mut self, position: u64) {
+        assert_eq!(self.buffered_frames(), 0, "only an empty ring is seeded");
+        assert!(
+            !self.ring.consumer_claimed.load(Ordering::Acquire),
+            "the ring is seeded before its consumer is claimed"
+        );
+        self.write_position = position;
+        self.ring.read_position.store(position, Ordering::Relaxed);
+        self.ring.flush_position.store(position, Ordering::Relaxed);
+        self.ring.write_position.store(position, Ordering::Release);
+        self.buffer
+            .write_position
+            .store(position, Ordering::Release);
     }
 }
 
@@ -333,12 +319,9 @@ pub struct StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceConsumer {
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn allocated_sample_bytes(&self) -> usize {
-            std::mem::size_of_val(&*self.decoded)
-        }
+    #[cfg(feature = "test-support")]
+    pub fn allocated_sample_bytes(&self) -> usize {
+        std::mem::size_of_val(&*self.decoded)
     }
 
     /// Turns the one-shot token into the ring's source. Each ring has exactly
@@ -422,10 +405,8 @@ pub struct StreamingVoiceSource {
 }
 
 impl StreamingVoiceSource {
-    test_access! {
-        pub fn underrun_frames(&self) -> u64 {
-            self.ring.underrun_frames.load(Ordering::Acquire)
-        }
+    pub fn underrun_frames(&self) -> u64 {
+        self.ring.underrun_frames.load(Ordering::Acquire)
     }
 }
 
@@ -460,22 +441,19 @@ impl Drop for StreamingVoiceSource {
         self.ring.consumer_active.store(false, Ordering::Release);
     }
 }
-test_access! {
-
 pub struct StreamingRead {
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub frames_read: usize,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub frames_read: usize,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub status: StreamingReadStatus,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub status: StreamingReadStatus,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub generation_changed: bool,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub generation_changed: bool,
-}
 }
 
 impl StreamingRead {
@@ -487,14 +465,11 @@ impl StreamingRead {
         }
     }
 }
-test_access! {
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StreamingReadStatus {
     Running,
     Flushed,
     Ended,
-}
 }
 
 struct ActiveRead<'a> {

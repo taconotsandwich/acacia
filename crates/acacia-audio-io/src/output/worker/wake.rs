@@ -12,28 +12,23 @@ struct WakeState {
     #[cfg(not(target_arch = "wasm32"))]
     thread: OnceLock<Thread>,
 }
-test_access! {
-
 #[derive(Clone)]
 pub(in crate::output) struct RenderWake(Arc<WakeState>);
-}
 
 impl RenderWake {
-    test_access! {
-        pub(in crate::output) fn new(
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, acacia_audio_core::AudioError> {
-            let reservation = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Streams,
-                acacia_audio_core::memory::arc_storage_bytes::<WakeState>() as u64,
-            )?;
-            Ok(Self(Arc::new(WakeState {
-                sequence: AtomicI32::new(0),
-                #[cfg(not(target_arch = "wasm32"))]
-                thread: OnceLock::new(),
-                _reservation: reservation,
-            })))
-        }
+    pub(in crate::output) fn new(
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, acacia_audio_core::AudioError> {
+        let reservation = memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Streams,
+            acacia_audio_core::memory::arc_storage_bytes::<WakeState>() as u64,
+        )?;
+        Ok(Self(Arc::new(WakeState {
+            sequence: AtomicI32::new(0),
+            #[cfg(not(target_arch = "wasm32"))]
+            thread: OnceLock::new(),
+            _reservation: reservation,
+        })))
     }
 
     #[cfg(not(target_arch = "wasm32"))]

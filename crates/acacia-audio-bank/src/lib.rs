@@ -5,15 +5,6 @@
 //! graphs, snapshots, language documents and surface materials, their
 //! residency leases and the sample budget they are charged to.
 
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
@@ -98,8 +89,6 @@ struct Bank {
     residency_leases: u32,
     unloading: bool,
 }
-test_access! {
-
 #[derive(Default)]
 struct Registry<H: ControlHost> {
     banks: Table<AudioBankId, Bank>,
@@ -107,7 +96,6 @@ struct Registry<H: ControlHost> {
     memory: acacia_audio_core::AudioMemory,
     usage: u64,
     language: Option<String>,
-}
 }
 
 /// Control-thread bank ownership shared by the state's playback admission and
@@ -357,8 +345,6 @@ impl Bank {
         Ok(())
     }
 }
-test_access! {
-
 fn validate_name(name: &str) -> Result<(), AudioError> {
     if name.is_empty() || name.len() > 256 || name.chars().any(char::is_control) {
         return Err(invalid(
@@ -366,7 +352,6 @@ fn validate_name(name: &str) -> Result<(), AudioError> {
         ));
     }
     Ok(())
-}
 }
 
 /// The error every bank refusal reports, for the FFI's own bank refusals.

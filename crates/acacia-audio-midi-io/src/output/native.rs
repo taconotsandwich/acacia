@@ -1,10 +1,7 @@
 use super::*;
 use std::thread::JoinHandle;
 use std::time::Duration;
-test_access! {
-
 pub(super) struct Worker(JoinHandle<()>);
-}
 
 struct Task {
     shared: Arc<Shared>,

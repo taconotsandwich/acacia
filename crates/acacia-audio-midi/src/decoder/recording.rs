@@ -1,14 +1,11 @@
 use super::*;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct RecordedDecoder<B = Vec<u8>> {
     bytes: B,
     running: Option<u8>,
     dropping_sysex: bool,
     status: MidiDecoderStatus,
-}
 }
 
 impl MidiDecoder {

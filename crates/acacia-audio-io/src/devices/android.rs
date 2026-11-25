@@ -39,65 +39,63 @@ pub(super) struct Notifications {
 }
 
 impl Notifications {
-    test_access! {
-        pub(super) fn new(thread: Thread) -> Result<Self, String> {
-            let id = NEXT_ID
-                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
-                    (id < i64::MAX as u64).then_some(id + 1)
-                })
-                .map_err(|_| "Android audio device watcher IDs exhausted")?;
-            let registration = Registration(id);
-            watchers()
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(id, thread);
-            let (object, vm) = with_activity(|env, activity| {
-                Ok(call(env, |env| {
-                    let vm = env.get_java_vm()?;
-                    let class = load_class(env, activity, "com.acacia.audio.AudioDevices")?;
-                    // SAFETY: native_changed is the static JNI callback with (J)V signature.
-                    unsafe {
-                        env.register_native_methods(
-                            &class,
-                            &[NativeMethod::from_raw_parts(
-                                jni::jni_str!("nativeChanged"),
-                                jni::jni_str!("(J)V"),
-                                native_changed as *mut std::ffi::c_void,
-                            )],
-                        )?;
-                    }
-                    let object = env
-                        .call_static_method(
-                            &class,
-                            jni::jni_str!("watch"),
-                            jni::jni_sig!(
-                                "(Landroid/content/Context;J)Lcom/acacia/audio/AudioDevices;"
-                            ),
-                            &[activity.into(), JValue::Long(id as i64)],
-                        )?
-                        .l()?;
-                    match env.new_global_ref(&object) {
-                        Ok(global) => Ok((global, vm)),
-                        Err(error) => {
-                            env.exception_clear();
-                            let _ = env.call_method(
-                                object,
-                                jni::jni_str!("close"),
-                                jni::jni_sig!("()V"),
-                                &[],
-                            );
-                            env.exception_clear();
-                            Err(error)
-                        }
-                    }
-                }))
-            })??;
-            Ok(Self {
-                registration,
-                object,
-                vm,
+    pub(super) fn new(thread: Thread) -> Result<Self, String> {
+        let id = NEXT_ID
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
+                (id < i64::MAX as u64).then_some(id + 1)
             })
-        }
+            .map_err(|_| "Android audio device watcher IDs exhausted")?;
+        let registration = Registration(id);
+        watchers()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, thread);
+        let (object, vm) = with_activity(|env, activity| {
+            Ok(call(env, |env| {
+                let vm = env.get_java_vm()?;
+                let class = load_class(env, activity, "com.acacia.audio.AudioDevices")?;
+                // SAFETY: native_changed is the static JNI callback with (J)V signature.
+                unsafe {
+                    env.register_native_methods(
+                        &class,
+                        &[NativeMethod::from_raw_parts(
+                            jni::jni_str!("nativeChanged"),
+                            jni::jni_str!("(J)V"),
+                            native_changed as *mut std::ffi::c_void,
+                        )],
+                    )?;
+                }
+                let object = env
+                    .call_static_method(
+                        &class,
+                        jni::jni_str!("watch"),
+                        jni::jni_sig!(
+                            "(Landroid/content/Context;J)Lcom/acacia/audio/AudioDevices;"
+                        ),
+                        &[activity.into(), JValue::Long(id as i64)],
+                    )?
+                    .l()?;
+                match env.new_global_ref(&object) {
+                    Ok(global) => Ok((global, vm)),
+                    Err(error) => {
+                        env.exception_clear();
+                        let _ = env.call_method(
+                            object,
+                            jni::jni_str!("close"),
+                            jni::jni_sig!("()V"),
+                            &[],
+                        );
+                        env.exception_clear();
+                        Err(error)
+                    }
+                }
+            }))
+        })??;
+        Ok(Self {
+            registration,
+            object,
+            vm,
+        })
     }
 }
 

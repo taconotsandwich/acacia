@@ -4,13 +4,10 @@ use super::super::web_stream::Stream as NativeStream;
 use crate::apple_io::Stream as NativeStream;
 #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 use cpal::{Stream as NativeStream, traits::StreamTrait};
-test_access! {
-
 pub(super) enum PlatformStream {
     Native(NativeStream),
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     Phase(super::super::phase::Stream),
-}
 }
 
 impl PlatformStream {

@@ -13,17 +13,14 @@ use acacia_audio_voice::{drift::AudioInputDriftStatus, voice::stream::StreamingV
 use super::{AudioInputDiagnostics, AudioInputPosition};
 #[cfg(feature = "test-support")]
 use acacia_audio_pcm::AudioTimestampSource;
-test_access! {
-
 /// The pair (frames captured, DSP sample at that moment) written by the
 /// device callback and read by the game. A sequence lock keeps the two
 /// values of one write together without blocking the callback.
 #[derive(Default)]
-pub(crate) struct ClockStamp {
+pub struct ClockStamp {
     sequence: AtomicU64,
     captured: AtomicU64,
     dsp_sample: AtomicU64,
-}
 }
 
 impl ClockStamp {
@@ -297,41 +294,35 @@ impl CaptureWriter {
             channels: self.channels as u16,
         }
     }
-    test_access! {
-        /// Push the whole frames of `block`, hand them to the monitor voice when
-        /// one is installed, and stamp the ring with the DSP clock. Frames that
-        /// find no room are dropped and counted. Nothing here allocates or
-        /// blocks: a monitor being installed or taken at this moment misses the
-        /// block, which counts as monitor overflow.
-        #[cfg(feature = "test-support")]
-        pub(crate) fn write(&mut self, block: &[f32]) {
-            self.write_at(
-                block,
-                CaptureTimestamp {
-                    host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
-                        / u128::from(self.sample_rate)) as u64,
-                    callback_delay_nanos: 0,
-                    source: AudioTimestampSource::Estimated,
-                },
-            );
-        }
+    /// Push the whole frames of `block`, hand them to the monitor voice when
+    /// one is installed, and stamp the ring with the DSP clock. Frames that
+    /// find no room are dropped and counted. Nothing here allocates or
+    /// blocks: a monitor being installed or taken at this moment misses the
+    /// block, which counts as monitor overflow.
+    #[cfg(feature = "test-support")]
+    pub fn write(&mut self, block: &[f32]) {
+        self.write_at(
+            block,
+            CaptureTimestamp {
+                host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
+                    / u128::from(self.sample_rate)) as u64,
+                callback_delay_nanos: 0,
+                source: AudioTimestampSource::Estimated,
+            },
+        );
     }
-    test_access! {
-
-
-        /// Account for frames lost before reaching the ring, such as a stalled
-        /// browser receiver exhausting the worklet's transfer buffer pool.
-        #[cfg(any(test,feature="test-support", target_arch = "wasm32"))]
-        pub fn skip_frames(&mut self, frames: u64) {
-            if frames == 0 {
-                return;
-            }
-            self.device_frames = self.device_frames.saturating_add(frames);
-            self.shared
-                .overflow_frames
-                .fetch_add(frames, Ordering::Relaxed);
-            self.shared.report_discontinuity(true);
+    /// Account for frames lost before reaching the ring, such as a stalled
+    /// browser receiver exhausting the worklet's transfer buffer pool.
+    #[cfg(any(test, feature = "test-support", target_arch = "wasm32"))]
+    pub fn skip_frames(&mut self, frames: u64) {
+        if frames == 0 {
+            return;
         }
+        self.device_frames = self.device_frames.saturating_add(frames);
+        self.shared
+            .overflow_frames
+            .fetch_add(frames, Ordering::Relaxed);
+        self.shared.report_discontinuity(true);
     }
 
     pub fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
@@ -430,13 +421,10 @@ impl CaptureWriter {
     pub fn shared(&self) -> Arc<CaptureShared> {
         Arc::clone(&self.shared)
     }
-    test_access! {
-
-        /// Whether the reader has gone, with whatever session held it.
-        #[cfg(feature = "test-support")]
-        pub(super) fn abandoned(&self) -> bool {
-            self.producer.is_abandoned()
-        }
+    /// Whether the reader has gone, with whatever session held it.
+    #[cfg(feature = "test-support")]
+    pub fn abandoned(&self) -> bool {
+        self.producer.is_abandoned()
     }
 }
 

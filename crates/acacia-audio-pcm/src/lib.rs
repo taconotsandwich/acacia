@@ -1,12 +1,3 @@
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -157,11 +148,9 @@ impl Tap {
     pub fn shared(&self) -> Arc<Shared> {
         Arc::clone(&self.shared)
     }
-    test_access! {
-        pub(crate) fn write_stamped(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
-            if self.open() {
-                self.write_open(samples, timestamp);
-            }
+    pub fn write_stamped(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
+        if self.open() {
+            self.write_open(samples, timestamp);
         }
     }
 

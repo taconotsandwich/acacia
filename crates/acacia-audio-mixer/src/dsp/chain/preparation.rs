@@ -64,61 +64,52 @@ impl RetainedPreparation {
             .ok_or_else(capacity_error)?;
         memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)
     }
-    test_access! {
-
-        fn from_config(
-            config: &DspEffectConfig,
-            limits: RenderLimits,
-            rate: u32,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let storage = Self::metadata(config, false, memory)?;
-            Ok(Self {
-                value: Box::new(EffectPreparation {
-                    config: config.clone(),
-                    max_frames: limits.max_frames,
-                    channels: limits.out_channels,
-                    sample_rate: rate,
-                    impulse: None,
-                }),
-                _storage: storage,
-                _impulse_storage: None,
-            })
-        }
+    pub fn from_config(
+        config: &DspEffectConfig,
+        limits: RenderLimits,
+        rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let storage = Self::metadata(config, false, memory)?;
+        Ok(Self {
+            value: Box::new(EffectPreparation {
+                config: config.clone(),
+                max_frames: limits.max_frames,
+                channels: limits.out_channels,
+                sample_rate: rate,
+                impulse: None,
+            }),
+            _storage: storage,
+            _impulse_storage: None,
+        })
     }
 
-    test_access! {
-
-        fn from_owned(value: EffectPreparation, memory: &AudioMemory) -> Result<Self, AudioError> {
-            let storage = Self::metadata(&value.config, true, memory)?;
-            let impulse_storage = value
-                .impulse
-                .as_ref()
-                .map(|impulse| storage.reserve_additional(impulse_bytes(impulse.samples.capacity())?))
-                .transpose()?;
-            Ok(Self {
-                value: Box::new(value),
-                _storage: storage,
-                _impulse_storage: impulse_storage,
-            })
-        }
+    pub fn from_owned(value: EffectPreparation, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let storage = Self::metadata(&value.config, true, memory)?;
+        let impulse_storage = value
+            .impulse
+            .as_ref()
+            .map(|impulse| storage.reserve_additional(impulse_bytes(impulse.samples.capacity())?))
+            .transpose()?;
+        Ok(Self {
+            value: Box::new(value),
+            _storage: storage,
+            _impulse_storage: impulse_storage,
+        })
     }
 
-    test_access! {
-
-        #[cfg(feature = "convolution")]
-        fn set_impulse(&mut self, samples: &[f32], channels: usize) -> Result<(), AudioError> {
-            let storage = self
-                ._storage
-                .reserve_additional(impulse_bytes(samples.len())?)?;
-            let impulse = EffectImpulse {
-                samples: samples.to_vec(),
-                channels,
-            };
-            self.value.impulse = Some(impulse);
-            self._impulse_storage = Some(storage);
-            Ok(())
-        }
+    #[cfg(feature = "convolution")]
+    pub fn set_impulse(&mut self, samples: &[f32], channels: usize) -> Result<(), AudioError> {
+        let storage = self
+            ._storage
+            .reserve_additional(impulse_bytes(samples.len())?)?;
+        let impulse = EffectImpulse {
+            samples: samples.to_vec(),
+            channels,
+        };
+        self.value.impulse = Some(impulse);
+        self._impulse_storage = Some(storage);
+        Ok(())
     }
 }
 
@@ -208,20 +199,13 @@ impl EffectPreparation {
 }
 
 impl PreparedEffect {
-    test_access! {
-
-        #[cfg(feature = "convolution")]
-        pub(crate) fn with_impulse(
-            mut self,
-            samples: &[f32],
-            channels: usize,
-        ) -> Result<Self, AudioError> {
-            self.preparation
-                .as_mut()
-                .expect("configured convolution")
-                .set_impulse(samples, channels)?;
-            Ok(self)
-        }
+    #[cfg(feature = "convolution")]
+    pub fn with_impulse(mut self, samples: &[f32], channels: usize) -> Result<Self, AudioError> {
+        self.preparation
+            .as_mut()
+            .expect("configured convolution")
+            .set_impulse(samples, channels)?;
+        Ok(self)
     }
 }
 

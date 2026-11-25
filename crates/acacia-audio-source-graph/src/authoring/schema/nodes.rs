@@ -213,8 +213,6 @@ fn default_effect() -> GraphValue {
         )])),
     )]))
 }
-test_access! {
-
 /// Every node kind but the interface's two come from the runtime's node enum;
 /// the pins are `SourceGraphNodeKind::input_pins` and `output_pins`.
 pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
@@ -460,7 +458,6 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
             vec![required("initial", "Initial", Keys::TYPE_FLOAT, float(0.0))],
         ),
     ]
-}
 }
 
 fn math_key(operation: GraphMath) -> &'static str {

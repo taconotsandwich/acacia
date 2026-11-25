@@ -85,11 +85,8 @@ impl GraphSchemaProvider for AudioGraphSchema {
         }
     }
 }
-test_access! {
-
 fn key_ref(key: &str) -> DescriptorRef {
     descriptor(key).expect("static Audio Graph descriptor key is valid")
-}
 }
 
 fn edge_kind(key: &str, name: &str, port_types: &[&str]) -> EdgeKindDescriptor {
@@ -100,13 +97,10 @@ fn edge_kind(key: &str, name: &str, port_types: &[&str]) -> EdgeKindDescriptor {
         port_types: port_types.iter().copied().map(key_ref).collect(),
     }
 }
-test_access! {
-
 /// A node's ports, built knowing its kind.
 struct Ports<'a> {
     kind: &'a str,
     ports: Vec<PortDescriptor>,
-}
 }
 
 impl Ports<'_> {
@@ -134,32 +128,25 @@ impl Ports<'_> {
         });
         self
     }
-    test_access! {
-
-        /// An input the node needs connected.
-        fn required(self, pin: &str, name: &str, data_type: &str) -> Self {
-            self.add(
-                pin,
-                name,
-                PortDirection::Input,
-                data_type,
-                PortFlags::empty(),
-            )
-        }
+    /// An input the node needs connected.
+    fn required(self, pin: &str, name: &str, data_type: &str) -> Self {
+        self.add(
+            pin,
+            name,
+            PortDirection::Input,
+            data_type,
+            PortFlags::empty(),
+        )
     }
-    test_access! {
-
-
-        /// An input the node works without.
-        fn optional(self, pin: &str, name: &str, data_type: &str) -> Self {
-            self.add(
-                pin,
-                name,
-                PortDirection::Input,
-                data_type,
-                PortFlags::OPTIONAL,
-            )
-        }
+    /// An input the node works without.
+    fn optional(self, pin: &str, name: &str, data_type: &str) -> Self {
+        self.add(
+            pin,
+            name,
+            PortDirection::Input,
+            data_type,
+            PortFlags::OPTIONAL,
+        )
     }
 
     /// An input of a run the author can extend.
@@ -183,17 +170,12 @@ impl Ports<'_> {
         )
     }
 }
-test_access! {
-
 fn ports(kind: &str) -> Ports<'_> {
     Ports {
         kind,
         ports: Vec::new(),
     }
 }
-}
-
-test_access! {
 
 fn node_kind(
     kind: &str,
@@ -234,9 +216,6 @@ fn node_kind(
         ordered_children: false,
     }
 }
-}
-
-test_access! {
 
 /// A property the node needs, with what a new node starts holding, if anything.
 fn required(
@@ -257,10 +236,6 @@ fn required(
         choice_source: None,
     }
 }
-}
-test_access! {
-
-
 /// A property with a runtime default.
 fn optional(
     field: &str,
@@ -273,9 +248,6 @@ fn optional(
         ..required(field, name, value_type, default)
     }
 }
-}
-
-test_access! {
 
 /// An enum property; `selected` is its `choices` key a new node starts at.
 fn choice(field: &str, name: &str, choices: &[(&str, &str)], selected: &str) -> PropertyDescriptor {
@@ -295,27 +267,17 @@ fn choice(field: &str, name: &str, choices: &[(&str, &str)], selected: &str) -> 
         )
     }
 }
-}
-
-test_access! {
 
 fn float(value: f32) -> Option<GraphValue> {
     Some(GraphValue::F64(f64::from(value)))
 }
-}
-
-test_access! {
 
 fn count(value: u64) -> Option<GraphValue> {
     Some(GraphValue::U64(value))
 }
-}
-
-test_access! {
 
 fn flag(value: bool) -> Option<GraphValue> {
     Some(GraphValue::Bool(value))
-}
 }
 
 /// An oscillator feeding the graph's one audio output.

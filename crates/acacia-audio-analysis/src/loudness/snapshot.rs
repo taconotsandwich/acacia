@@ -4,8 +4,6 @@ use crate::snapshot;
 use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<W = Vec<f64>, S = Vec<KState>, H = Vec<PeakHistory>, I = Integrator> {
     sample_rate: u32,
@@ -27,35 +25,32 @@ struct State<W = Vec<f64>, S = Vec<KState>, H = Vec<PeakHistory>, I = Integrator
     levels: [u32; 9],
     reset: bool,
 }
-}
 
 impl LoudnessAnalyzer {
-    test_access! {
-        fn snapshot(&self) -> State<&[f64], &[KState], &[PeakHistory], &Integrator> {
-            State {
-                sample_rate: self.sample_rate,
-                channels: self.channels,
-                weights: &self.channel_weights,
-                weighting: self.weighting,
-                states: &self.states,
-                true_peak: self.true_peak,
-                histories: &self.histories,
-                integrator: &self.integrator,
-                block_frames: self.block_frames,
-                block_filled: self.block_filled,
-                block_power: self.block_power,
-                peak: self.peak,
-                dsp_sample: self.dsp_sample,
-                sequence: self.shared.sequence.load(Ordering::Relaxed),
-                published_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
-                published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
-                levels: self
-                    .shared
-                    .levels
-                    .each_ref()
-                    .map(|value| value.load(Ordering::Relaxed)),
-                reset: self.shared.reset_requested.load(Ordering::Acquire),
-            }
+    fn snapshot(&self) -> State<&[f64], &[KState], &[PeakHistory], &Integrator> {
+        State {
+            sample_rate: self.sample_rate,
+            channels: self.channels,
+            weights: &self.channel_weights,
+            weighting: self.weighting,
+            states: &self.states,
+            true_peak: self.true_peak,
+            histories: &self.histories,
+            integrator: &self.integrator,
+            block_frames: self.block_frames,
+            block_filled: self.block_filled,
+            block_power: self.block_power,
+            peak: self.peak,
+            dsp_sample: self.dsp_sample,
+            sequence: self.shared.sequence.load(Ordering::Relaxed),
+            published_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
+            published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
+            levels: self
+                .shared
+                .levels
+                .each_ref()
+                .map(|value| value.load(Ordering::Relaxed)),
+            reset: self.shared.reset_requested.load(Ordering::Acquire),
         }
     }
 

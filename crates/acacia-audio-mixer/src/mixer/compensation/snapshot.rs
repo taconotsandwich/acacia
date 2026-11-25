@@ -5,8 +5,6 @@ use acacia_audio_effects::dsp::snapshot::Reader;
 use acacia_audio_effects::dsp::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<L, P, H> {
     preparation: CompensationPreparation,
@@ -19,7 +17,6 @@ struct State<L, P, H> {
     processed: bool,
     meter: u64,
 }
-}
 
 type BorrowedState<'a> = State<&'a [u8], Sequence<'a, usize>, &'a [u8]>;
 
@@ -29,10 +26,7 @@ struct Line<M> {
     cursor: usize,
     samples: M,
 }
-test_access! {
-
 struct Lines<'a>(&'a LatencyCompensation);
-}
 
 impl Serialize for Lines<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -51,19 +45,17 @@ impl Serialize for Lines<'_> {
 }
 
 impl LatencyCompensation {
-    test_access! {
-        fn snapshot(&self) -> State<Lines<'_>, &[usize], super::detector_snapshot::Histories<'_>> {
-            State {
-                preparation: self.preparation(),
-                lines: Lines(self),
-                histories: super::detector_snapshot::Histories(self),
-                downstream: &self.downstream,
-                path: &self.path,
-                active: self.active,
-                enabled: self.enabled,
-                processed: self.processed,
-                meter: self.meter.value.load(Ordering::Acquire),
-            }
+    fn snapshot(&self) -> State<Lines<'_>, &[usize], super::detector_snapshot::Histories<'_>> {
+        State {
+            preparation: self.preparation(),
+            lines: Lines(self),
+            histories: super::detector_snapshot::Histories(self),
+            downstream: &self.downstream,
+            path: &self.path,
+            active: self.active,
+            enabled: self.enabled,
+            processed: self.processed,
+            meter: self.meter.value.load(Ordering::Acquire),
         }
     }
 
@@ -189,14 +181,11 @@ fn read_line<'a>(
     }
     Ok(Some(line))
 }
-test_access! {
-
 fn invalid() -> AudioError {
     AudioError::InvalidParameter {
         name: "latency compensation snapshot",
         reason: "invalid delay buffer dimensions, routing state or playback history",
     }
-}
 }
 
 #[cfg(test)]

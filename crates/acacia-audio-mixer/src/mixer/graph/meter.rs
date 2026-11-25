@@ -111,41 +111,35 @@ impl BusMeter {
             rms: std::array::from_fn(|i| f32::from_bits(self.rms[i].load(Ordering::Relaxed))),
         }
     }
-    test_access! {
-
-        pub(crate) fn update(&self, samples: &[f32], channels: usize, sample_rate: u32) {
-            let frames = samples.len() / channels;
-            let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
-            for channel in 0..channels.min(MAX_AUDIO_CHANNELS) {
-                let mut peak = f32::from_bits(self.peak[channel].load(Ordering::Relaxed)) * decay;
-                let mut squares = 0.0_f64;
-                for frame in samples.chunks_exact(channels) {
-                    let value = frame[channel].abs();
-                    peak = peak.max(value);
-                    squares += f64::from(value).powi(2);
-                }
-                let rms = (squares / frames.max(1) as f64).sqrt() as f32;
-                self.peak[channel].store(peak.to_bits(), Ordering::Relaxed);
-                self.rms[channel].store(rms.to_bits(), Ordering::Relaxed);
+    pub fn update(&self, samples: &[f32], channels: usize, sample_rate: u32) {
+        let frames = samples.len() / channels;
+        let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
+        for channel in 0..channels.min(MAX_AUDIO_CHANNELS) {
+            let mut peak = f32::from_bits(self.peak[channel].load(Ordering::Relaxed)) * decay;
+            let mut squares = 0.0_f64;
+            for frame in samples.chunks_exact(channels) {
+                let value = frame[channel].abs();
+                peak = peak.max(value);
+                squares += f64::from(value).powi(2);
             }
-            for channel in channels.min(MAX_AUDIO_CHANNELS)..MAX_AUDIO_CHANNELS {
-                self.peak[channel].store(0, Ordering::Relaxed);
-                self.rms[channel].store(0, Ordering::Relaxed);
-            }
-            self.channels
-                .store(channels.min(MAX_AUDIO_CHANNELS) as u32, Ordering::Relaxed);
+            let rms = (squares / frames.max(1) as f64).sqrt() as f32;
+            self.peak[channel].store(peak.to_bits(), Ordering::Relaxed);
+            self.rms[channel].store(rms.to_bits(), Ordering::Relaxed);
         }
+        for channel in channels.min(MAX_AUDIO_CHANNELS)..MAX_AUDIO_CHANNELS {
+            self.peak[channel].store(0, Ordering::Relaxed);
+            self.rms[channel].store(0, Ordering::Relaxed);
+        }
+        self.channels
+            .store(channels.min(MAX_AUDIO_CHANNELS) as u32, Ordering::Relaxed);
     }
 
-    test_access! {
-
-        pub(crate) fn reset(&self) {
-            self.exclusive_cost.reset();
-            self.inclusive_cost.reset();
-            self.hdr.reset();
-            for value in self.peak.iter().chain(&self.rms) {
-                value.store(0, Ordering::Relaxed);
-            }
+    pub fn reset(&self) {
+        self.exclusive_cost.reset();
+        self.inclusive_cost.reset();
+        self.hdr.reset();
+        for value in self.peak.iter().chain(&self.rms) {
+            value.store(0, Ordering::Relaxed);
         }
     }
 

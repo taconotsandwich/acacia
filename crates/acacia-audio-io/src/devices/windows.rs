@@ -26,13 +26,11 @@ pub(super) struct Notifications {
 struct Apartment(PhantomData<Rc<()>>);
 
 impl Apartment {
-    test_access! {
-        fn new() -> Result<Self> {
-            // SAFETY: the watcher is a dedicated thread. MTA delivers endpoint
-            // callbacks without requiring an STA message pump while it is parked.
-            unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
-            Ok(Self(PhantomData))
-        }
+    fn new() -> Result<Self> {
+        // SAFETY: the watcher is a dedicated thread. MTA delivers endpoint
+        // callbacks without requiring an STA message pump while it is parked.
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
+        Ok(Self(PhantomData))
     }
 }
 
@@ -45,28 +43,26 @@ impl Drop for Apartment {
 }
 
 impl Notifications {
-    test_access! {
-        pub(super) fn new(thread: Thread) -> Result<Self> {
-            let apartment = Apartment::new()?;
-            // SAFETY: this thread owns an initialized COM apartment.
-            let enumerator: IMMDeviceEnumerator =
-                unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? };
-            let active = Arc::new(AtomicBool::new(true));
-            let client: IMMNotificationClient = Client {
-                thread,
-                active: active.clone(),
-            }
-            .into();
-            // SAFETY: registration does not AddRef. This owner holds client until
-            // successful unregistration, including across callbacks on other threads.
-            unsafe { enumerator.RegisterEndpointNotificationCallback(&client)? };
-            Ok(Self {
-                enumerator,
-                client: Some(client),
-                active,
-                _apartment: apartment,
-            })
+    pub(super) fn new(thread: Thread) -> Result<Self> {
+        let apartment = Apartment::new()?;
+        // SAFETY: this thread owns an initialized COM apartment.
+        let enumerator: IMMDeviceEnumerator =
+            unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? };
+        let active = Arc::new(AtomicBool::new(true));
+        let client: IMMNotificationClient = Client {
+            thread,
+            active: active.clone(),
         }
+        .into();
+        // SAFETY: registration does not AddRef. This owner holds client until
+        // successful unregistration, including across callbacks on other threads.
+        unsafe { enumerator.RegisterEndpointNotificationCallback(&client)? };
+        Ok(Self {
+            enumerator,
+            client: Some(client),
+            active,
+            _apartment: apartment,
+        })
     }
 }
 

@@ -65,10 +65,8 @@ impl PartialEq for MusicalTime {
         Arc::ptr_eq(&self.point, &other.point) && self.offset_frames == other.offset_frames
     }
 }
-test_access! {
-
 #[derive(Debug)]
-struct Deadline {
+pub struct Deadline {
     id: u64,
     beat: f64,
     sample: AtomicU64,
@@ -76,7 +74,6 @@ struct Deadline {
     clock: Arc<DspClock>,
     generation: u64,
     _storage: MemoryReservation,
-}
 }
 
 impl Deadline {
@@ -182,14 +179,11 @@ impl BeatClock {
         )
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "musical schedule",
         reason,
     }
-}
 }
 
 pub trait ScheduledTimeInternal: Sized {

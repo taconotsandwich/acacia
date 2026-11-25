@@ -106,35 +106,32 @@ impl AudioState {
             }
         }
     }
-    test_access! {
-        pub(crate) fn prepare_graph(
-            &mut self,
-            graph: &acacia_audio_source_graph::SourceGraph,
-        ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
-            self.banks.admit(graph.clips())?;
-            let driver = graph
-                .has_streams()
-                .then(|| self.stream_driver())
-                .transpose()?;
-            let memory = self.memory();
-            let context = driver
-                .as_deref()
-                .map(|driver| acacia_audio_voice::stream::restart::GraphStreamContext {
-                    driver,
-                    memory: &memory,
-                    buffers: self.stream_buffers(),
-                });
-            let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-                graph, context, &memory,
-            )?;
-            let capture: Arc<dyn acacia_audio_source_graph::GraphInputCapture> =
-                self.command_capture.clone();
-            renderer
-                .control_mut()
-                .expect("new graph controller")
-                .bind_capture(capture, Arc::clone(&self.clock));
-            Ok(renderer)
-        }
+    pub(crate) fn prepare_graph(
+        &mut self,
+        graph: &acacia_audio_source_graph::SourceGraph,
+    ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
+        self.banks.admit(graph.clips())?;
+        let driver = graph
+            .has_streams()
+            .then(|| self.stream_driver())
+            .transpose()?;
+        let memory = self.memory();
+        let context = driver.as_deref().map(|driver| {
+            acacia_audio_voice::stream::restart::GraphStreamContext {
+                driver,
+                memory: &memory,
+                buffers: self.stream_buffers(),
+            }
+        });
+        let mut renderer =
+            acacia_audio_mixer::graph_runtime::instantiate_source_graph(graph, context, &memory)?;
+        let capture: Arc<dyn acacia_audio_source_graph::GraphInputCapture> =
+            self.command_capture.clone();
+        renderer
+            .control_mut()
+            .expect("new graph controller")
+            .bind_capture(capture, Arc::clone(&self.clock));
+        Ok(renderer)
     }
 
     fn stream_driver(

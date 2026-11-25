@@ -44,13 +44,10 @@ impl SwitchContainer {
             .chain(self.default_event.as_mut())
             .collect()
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
-            acacia_audio_core::validation::nested_field("crossfade", self.crossfade.validate())?;
-            acacia_audio_core::validation::nested_field("child", self.child.validate())
-        }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
+        acacia_audio_core::validation::nested_field("crossfade", self.crossfade.validate())?;
+        acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
     pub(super) fn validate_parameters(
@@ -60,8 +57,6 @@ impl SwitchContainer {
         validate_case_labels(&self.parameter, &self.cases, parameters)
     }
 }
-test_access! {
-
 /// The selecting parameter and case table shared with the music switch.
 pub(super) fn validate_cases(
     parameter: &str,
@@ -97,9 +92,6 @@ pub(super) fn validate_cases(
     }
     Ok(())
 }
-}
-
-test_access! {
 
 pub(super) fn validate_case_labels(
     parameter: &str,
@@ -116,7 +108,6 @@ pub(super) fn validate_case_labels(
         }
     }
     Ok(())
-}
 }
 
 pub trait SwitchContainerInternal: Sized {

@@ -7,15 +7,12 @@ struct Slot {
     info: MidiInputEventInfo,
     bytes: Vec<u8>,
 }
-test_access! {
-
 pub(crate) struct Producer {
     runtime: Runtime,
     decoder: MidiDecoder,
     free: Consumer<Slot>,
     ready: RingProducer<Slot>,
     shared: Arc<Shared>,
-}
 }
 
 pub(super) struct Reader {
@@ -81,45 +78,43 @@ pub(super) fn channel(
 }
 
 impl Producer {
-    test_access! {
-        pub(crate) fn push(&mut self, timestamp_micros: u64, bytes: &[u8]) {
-            if !self.runtime.active() || self.shared.closed.load(Ordering::Acquire) {
-                return;
-            }
-            let info = MidiInputEventInfo {
-                timestamp_micros,
-                dsp_sample: self.runtime.clock.current_samples(),
-                clock_paused: self.runtime.clock.is_paused(),
-                byte_count: 0,
-            };
-            let shared = &self.shared;
-            let free = &mut self.free;
-            let ready = &mut self.ready;
-            self.decoder.push(bytes, |message| {
-                let Ok(mut slot) = free.pop() else {
-                    shared.dropped.fetch_add(1, Ordering::Relaxed);
-                    return;
-                };
-                slot.bytes.extend_from_slice(message);
-                slot.info = MidiInputEventInfo {
-                    byte_count: message.len() as u32,
-                    ..info
-                };
-                shared
-                    .buffered_bytes
-                    .fetch_add(message.len() as u64, Ordering::Relaxed);
-                // Each free slot reserves one position in ready; only this producer
-                // publishes slots, and the reader returns each slot exactly once.
-                assert!(ready.push(slot).is_ok());
-            });
-            let status = self.decoder.status();
-            shared.messages.store(status.messages, Ordering::Relaxed);
-            shared.malformed.store(status.malformed, Ordering::Relaxed);
-            shared.oversized.store(status.oversized, Ordering::Relaxed);
-            shared
-                .partial_bytes
-                .store(status.partial_bytes as u64, Ordering::Relaxed);
+    pub(crate) fn push(&mut self, timestamp_micros: u64, bytes: &[u8]) {
+        if !self.runtime.active() || self.shared.closed.load(Ordering::Acquire) {
+            return;
         }
+        let info = MidiInputEventInfo {
+            timestamp_micros,
+            dsp_sample: self.runtime.clock.current_samples(),
+            clock_paused: self.runtime.clock.is_paused(),
+            byte_count: 0,
+        };
+        let shared = &self.shared;
+        let free = &mut self.free;
+        let ready = &mut self.ready;
+        self.decoder.push(bytes, |message| {
+            let Ok(mut slot) = free.pop() else {
+                shared.dropped.fetch_add(1, Ordering::Relaxed);
+                return;
+            };
+            slot.bytes.extend_from_slice(message);
+            slot.info = MidiInputEventInfo {
+                byte_count: message.len() as u32,
+                ..info
+            };
+            shared
+                .buffered_bytes
+                .fetch_add(message.len() as u64, Ordering::Relaxed);
+            // Each free slot reserves one position in ready; only this producer
+            // publishes slots, and the reader returns each slot exactly once.
+            assert!(ready.push(slot).is_ok());
+        });
+        let status = self.decoder.status();
+        shared.messages.store(status.messages, Ordering::Relaxed);
+        shared.malformed.store(status.malformed, Ordering::Relaxed);
+        shared.oversized.store(status.oversized, Ordering::Relaxed);
+        shared
+            .partial_bytes
+            .store(status.partial_bytes as u64, Ordering::Relaxed);
     }
 }
 

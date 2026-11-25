@@ -15,23 +15,18 @@
 //! it; the JNI calls below it are the Android-only part.
 
 use acacia_audio_core::AudioInputPermission;
-test_access! {
-
 /// What one poll of the system sees.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::input) struct Observation {
+pub struct Observation {
     /// `checkSelfPermission` reports the permission as granted.
     pub granted: bool,
     /// The activity's window has the focus.
     pub focused: bool,
 }
-}
-
-test_access! {
 
 /// What a request has to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::input) enum RequestAction {
+pub enum RequestAction {
     /// Put the system dialog up.
     Ask,
     /// The system will not ask again; the permission is denied.
@@ -39,92 +34,74 @@ pub(in crate::input) enum RequestAction {
     /// Granted already, or the dialog is up.
     Nothing,
 }
-}
-
-test_access! {
 
 /// The permission as the polls and requests so far leave it.
 #[derive(Debug, Default)]
-pub(in crate::input) struct Rules {
+pub struct Rules {
     state: AudioInputPermission,
     /// A request went out from this process.
     requested: bool,
     /// The dialog took the window focus since the last request.
     unfocused: bool,
 }
-}
 
 impl Rules {
-    test_access! {
-        pub(in crate::input) fn state(&self) -> AudioInputPermission {
-            self.state
-        }
+    pub fn state(&self) -> AudioInputPermission {
+        self.state
     }
 
-    test_access! {
-
-        /// Fold in one poll and return the state it leaves.
-        pub(in crate::input) fn observe(&mut self, seen: Observation) -> AudioInputPermission {
-            if seen.granted {
-                self.state = AudioInputPermission::Granted;
-                self.unfocused = false;
-                return self.state;
-            }
-            match self.state {
-                // The system kills an app whose permission it revokes; a process
-                // that sees the revocation anyway has lost the permission.
-                AudioInputPermission::Granted => self.state = AudioInputPermission::Denied,
-                AudioInputPermission::Pending => {
-                    if !seen.focused {
-                        self.unfocused = true;
-                    } else if self.unfocused {
-                        self.state = AudioInputPermission::Denied;
-                        self.unfocused = false;
-                    }
-                }
-                AudioInputPermission::Undetermined | AudioInputPermission::Denied => {}
-            }
-            self.state
-        }
-    }
-
-    test_access! {
-
-        /// What a request has to do, given whether the system would show a
-        /// rationale for asking again.
-        pub(in crate::input) fn decide(&self, rationale: bool) -> RequestAction {
-            let silent = self.requested && !rationale;
-            match self.state {
-                AudioInputPermission::Granted => RequestAction::Nothing,
-                // A dialog that took the focus is still up; one that never came
-                // was the system refusing without asking.
-                AudioInputPermission::Pending if silent && !self.unfocused => RequestAction::Refuse,
-                AudioInputPermission::Pending => RequestAction::Nothing,
-                AudioInputPermission::Undetermined | AudioInputPermission::Denied if silent => {
-                    RequestAction::Refuse
-                }
-                AudioInputPermission::Undetermined | AudioInputPermission::Denied => RequestAction::Ask,
-            }
-        }
-    }
-
-    test_access! {
-
-        /// The dialog request went out.
-        pub(in crate::input) fn asked(&mut self) {
-            self.state = AudioInputPermission::Pending;
-            self.requested = true;
+    /// Fold in one poll and return the state it leaves.
+    pub fn observe(&mut self, seen: Observation) -> AudioInputPermission {
+        if seen.granted {
+            self.state = AudioInputPermission::Granted;
             self.unfocused = false;
+            return self.state;
+        }
+        match self.state {
+            // The system kills an app whose permission it revokes; a process
+            // that sees the revocation anyway has lost the permission.
+            AudioInputPermission::Granted => self.state = AudioInputPermission::Denied,
+            AudioInputPermission::Pending => {
+                if !seen.focused {
+                    self.unfocused = true;
+                } else if self.unfocused {
+                    self.state = AudioInputPermission::Denied;
+                    self.unfocused = false;
+                }
+            }
+            AudioInputPermission::Undetermined | AudioInputPermission::Denied => {}
+        }
+        self.state
+    }
+
+    /// What a request has to do, given whether the system would show a
+    /// rationale for asking again.
+    pub fn decide(&self, rationale: bool) -> RequestAction {
+        let silent = self.requested && !rationale;
+        match self.state {
+            AudioInputPermission::Granted => RequestAction::Nothing,
+            // A dialog that took the focus is still up; one that never came
+            // was the system refusing without asking.
+            AudioInputPermission::Pending if silent && !self.unfocused => RequestAction::Refuse,
+            AudioInputPermission::Pending => RequestAction::Nothing,
+            AudioInputPermission::Undetermined | AudioInputPermission::Denied if silent => {
+                RequestAction::Refuse
+            }
+            AudioInputPermission::Undetermined | AudioInputPermission::Denied => RequestAction::Ask,
         }
     }
 
-    test_access! {
+    /// The dialog request went out.
+    pub fn asked(&mut self) {
+        self.state = AudioInputPermission::Pending;
+        self.requested = true;
+        self.unfocused = false;
+    }
 
-        /// The system refused to ask.
-        pub(in crate::input) fn refused(&mut self) {
-            self.state = AudioInputPermission::Denied;
-            self.unfocused = false;
-        }
+    /// The system refused to ask.
+    pub fn refused(&mut self) {
+        self.state = AudioInputPermission::Denied;
+        self.unfocused = false;
     }
 }
 

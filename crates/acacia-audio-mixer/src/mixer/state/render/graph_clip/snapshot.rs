@@ -3,8 +3,6 @@ use crate::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_capture_api::BorrowedSampleBits;
 use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<H, S> {
     sample_rate: u32,
@@ -16,28 +14,25 @@ struct State<H, S> {
     source: Option<S>,
     playing: bool,
 }
-}
 
 impl MixerGraphClip {
-    test_access! {
-        fn snapshot(
-            &self,
-        ) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, DspSnapshotError> {
-            Ok(State {
-                sample_rate: self.sample_rate,
-                source_rate: self.voice.clip_sample_rate,
-                channels: self.voice.clip_channels,
-                position: self.voice.playback_position,
-                phase: self.voice.resample_phase,
-                history: BorrowedSampleBits(self.voice.resample_history.samples()),
-                source: match &self.voice.sample_source {
-                    VoiceSampleSource::Buffer(_) => None,
-                    VoiceSampleSource::Stream(stream) => Some(BorrowedSnapshot::stream(stream)?),
-                    _ => return Err(DspSnapshotError::Unsupported),
-                },
-                playing: self.playing,
-            })
-        }
+    fn snapshot(
+        &self,
+    ) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, DspSnapshotError> {
+        Ok(State {
+            sample_rate: self.sample_rate,
+            source_rate: self.voice.clip_sample_rate,
+            channels: self.voice.clip_channels,
+            position: self.voice.playback_position,
+            phase: self.voice.resample_phase,
+            history: BorrowedSampleBits(self.voice.resample_history.samples()),
+            source: match &self.voice.sample_source {
+                VoiceSampleSource::Buffer(_) => None,
+                VoiceSampleSource::Stream(stream) => Some(BorrowedSnapshot::stream(stream)?),
+                _ => return Err(DspSnapshotError::Unsupported),
+            },
+            playing: self.playing,
+        })
     }
 
     pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {

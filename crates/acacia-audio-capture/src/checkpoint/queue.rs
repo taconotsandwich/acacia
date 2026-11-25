@@ -2,8 +2,6 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::OnceLock;
-test_access! {
-
 #[derive(Debug)]
 pub(super) struct CapturedQueue<T> {
     sender: crossbeam_channel::Sender<T>,
@@ -11,7 +9,6 @@ pub(super) struct CapturedQueue<T> {
     saved: OnceLock<Vec<T>>,
     capacity: usize,
     _storage: MemoryReservation,
-}
 }
 
 impl<T> CapturedQueue<T> {
@@ -26,24 +23,17 @@ impl<T> CapturedQueue<T> {
             _storage: storage,
         })
     }
-    test_access! {
-
-        pub(super) fn push(&self, value: T) -> bool {
-            self.sender.try_send(value).is_ok()
-        }
+    pub(super) fn push(&self, value: T) -> bool {
+        self.sender.try_send(value).is_ok()
     }
-    test_access! {
-
-
-        // Called off-thread only after the checkpoint's completion is acquired.
-        // Keep both queue slots and the saved array admitted until this owner dies.
-        pub(super) fn snapshot(&self) -> &[T] {
-            self.saved.get_or_init(|| {
-                let mut saved = Vec::with_capacity(self.capacity);
-                saved.extend(self.receiver.try_iter());
-                saved
-            })
-        }
+    // Called off-thread only after the checkpoint's completion is acquired.
+    // Keep both queue slots and the saved array admitted until this owner dies.
+    pub(super) fn snapshot(&self) -> &[T] {
+        self.saved.get_or_init(|| {
+            let mut saved = Vec::with_capacity(self.capacity);
+            saved.extend(self.receiver.try_iter());
+            saved
+        })
     }
 }
 

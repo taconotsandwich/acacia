@@ -22,10 +22,8 @@ impl Default for Sidechain {
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    test_access! {
-        pub(crate) fn sends(&self) -> impl Iterator<Item = &BusSend> {
-            self.layout.sends().iter().flatten()
-        }
+    pub fn sends(&self) -> impl Iterator<Item = &BusSend> {
+        self.layout.sends().iter().flatten()
     }
 
     pub fn send_level(&self, source: BusId, target: BusId, tap: SendTap) -> Option<f32> {

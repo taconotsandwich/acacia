@@ -98,11 +98,11 @@ impl AudioRuntimeControl {
             driver.shutdown();
         }
     }
-    test_access! {
-
-        pub(crate) fn set_render_resources(&self, resources: acacia_audio_mixer::mixer::control::RenderResources) {
-            *self.render.lock().expect("audio render resources") = Some(resources);
-        }
+    pub fn set_render_resources(
+        &self,
+        resources: acacia_audio_mixer::mixer::control::RenderResources,
+    ) {
+        *self.render.lock().expect("audio render resources") = Some(resources);
     }
 
     pub fn begin_generation(&self) -> u64 {

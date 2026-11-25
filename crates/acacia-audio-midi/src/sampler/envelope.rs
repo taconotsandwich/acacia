@@ -1,17 +1,12 @@
 use crate::MidiEnvelope;
-test_access! {
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) enum EnvelopeKind {
+pub enum EnvelopeKind {
     Amplitude,
     Pitch,
 }
-}
-
-test_access! {
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub(super) struct Envelope {
+pub struct Envelope {
     kind: EnvelopeKind,
     age: u64,
     #[serde(rename = "attack_bits", with = "super::recording::bits")]
@@ -24,7 +19,6 @@ pub(super) struct Envelope {
     release: f64,
     #[serde(rename = "released_bits", with = "super::recording::bits::release")]
     released: Option<(u64, f64)>,
-}
 }
 
 impl Envelope {

@@ -22,14 +22,11 @@ pub struct MidiSamplerStatus {
     pub rejected_messages: u64,
     pub late_messages: u64,
 }
-test_access! {
-
 #[derive(Debug)]
 struct Shared {
     sequence: AtomicU64,
     values: [AtomicU64; 13],
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 #[derive(Debug, Clone)]

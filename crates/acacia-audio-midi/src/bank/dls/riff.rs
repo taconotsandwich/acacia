@@ -1,22 +1,16 @@
 use super::*;
 
 type List<'a> = (&'a [u8], &'a [u8]);
-test_access! {
-
 #[derive(Clone, Copy)]
 pub(super) struct Chunk<'a> {
     pub kind: &'a [u8],
     pub data: &'a [u8],
     pub offset: usize,
 }
-}
-
-test_access! {
 
 pub(super) struct Chunks<'a> {
     bytes: &'a [u8],
     offset: usize,
-}
 }
 
 impl<'a> Chunks<'a> {
@@ -70,24 +64,16 @@ impl<'a> Chunk<'a> {
         Ok(Some((kind, data)))
     }
 }
-test_access! {
-
 pub(super) fn set_once<'a>(slot: &mut Option<&'a [u8]>, data: &'a [u8]) -> Result<(), AudioError> {
     if slot.replace(data).is_some() {
         return Err(invalid("duplicate DLS chunk"));
     }
     Ok(())
 }
-}
-
-test_access! {
 
 pub(super) fn required(slot: Option<&[u8]>) -> Result<&[u8], AudioError> {
     slot.ok_or_else(|| invalid("DLS is missing a required chunk"))
 }
-}
-
-test_access! {
 
 pub(super) fn u16_at(bytes: &[u8], offset: usize) -> Result<u16, AudioError> {
     let data = bytes
@@ -95,16 +81,12 @@ pub(super) fn u16_at(bytes: &[u8], offset: usize) -> Result<u16, AudioError> {
         .ok_or_else(|| invalid("truncated DLS field"))?;
     Ok(u16::from_le_bytes(data.try_into().unwrap()))
 }
-}
-
-test_access! {
 
 pub(super) fn u32_at(bytes: &[u8], offset: usize) -> Result<u32, AudioError> {
     let data = bytes
         .get(offset..offset.saturating_add(4))
         .ok_or_else(|| invalid("truncated DLS field"))?;
     Ok(u32::from_le_bytes(data.try_into().unwrap()))
-}
 }
 
 pub(super) fn records(

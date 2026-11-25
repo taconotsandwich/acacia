@@ -88,28 +88,25 @@ impl AudioState {
             .pcm[slot] = Some(shared);
         Ok(reader)
     }
-    test_access! {
-
-        pub(crate) fn reap_pcm(&mut self) {
-            let sender = self.command_sink();
-            for (voice_id, voice) in self.tracked_voices.iter_mut() {
-                for (slot, entry) in voice.pcm.iter_mut().enumerate() {
-                    if entry
-                        .as_ref()
-                        .is_some_and(|shared| shared.closed() || shared.finished())
+    pub(crate) fn reap_pcm(&mut self) {
+        let sender = self.command_sink();
+        for (voice_id, voice) in self.tracked_voices.iter_mut() {
+            for (slot, entry) in voice.pcm.iter_mut().enumerate() {
+                if entry
+                    .as_ref()
+                    .is_some_and(|shared| shared.closed() || shared.finished())
+                {
+                    if sender
+                        .send(AudioCommand::SetVoiceAnalyzer {
+                            voice_id: *voice_id,
+                            slot,
+                            analyzer: None,
+                        })
+                        .is_err()
                     {
-                        if sender
-                            .send(AudioCommand::SetVoiceAnalyzer {
-                                voice_id: *voice_id,
-                                slot,
-                                analyzer: None,
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
-                        *entry = None;
+                        return;
                     }
+                    *entry = None;
                 }
             }
         }

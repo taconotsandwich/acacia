@@ -24,20 +24,17 @@ impl Transitions {
         mixer.checkpoint_transitions().iter().flatten().count()
             * std::mem::size_of::<(usize, TransitionObserver)>()
     }
-    test_access! {
-
-        pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
-            for (slot, group) in mixer.checkpoint_transitions().iter().enumerate() {
-                if let Some(group) = group
-                    && !self
-                        .captured
-                        .push((slot, TransitionObserver::capture(group)))
-                {
-                    return false;
-                }
+    pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
+        for (slot, group) in mixer.checkpoint_transitions().iter().enumerate() {
+            if let Some(group) = group
+                && !self
+                    .captured
+                    .push((slot, TransitionObserver::capture(group)))
+            {
+                return false;
             }
-            true
         }
+        true
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {

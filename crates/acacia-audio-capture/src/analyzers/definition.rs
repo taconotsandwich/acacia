@@ -43,8 +43,6 @@ pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::SpeakerLayout> {
         sample_rate: u32,
     },
 }
-test_access! {
-
 pub(crate) enum AnalyzerReader {
     #[cfg(feature = "wav")]
     FileCapture(acacia_audio_mixer::mixer::capture::ReplayCapture),
@@ -59,7 +57,6 @@ pub(crate) enum AnalyzerReader {
     #[cfg(feature = "analysis")]
     Onset(Arc<OnsetShared>),
 }
-}
 
 impl RecordedAnalyzerDefinition {
     pub(super) fn cloned_storage_bytes(&self) -> u64 {
@@ -73,62 +70,59 @@ impl RecordedAnalyzerDefinition {
             .and_then(acacia_audio_core::SpeakerLayout::speakers)
             .map_or(0, |speakers| std::mem::size_of_val(speakers) as u64)
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            let rate = match self {
-                #[cfg(feature = "wav")]
-                Self::FileCapture { sample_rate, .. } => *sample_rate,
-                Self::Pcm { format, .. } | Self::Recording { format, .. } => format.sample_rate,
-                Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
-                #[cfg(feature = "analysis")]
-                Self::Spectrum { sample_rate, .. }
-                | Self::ConstantQ { sample_rate, .. }
-                | Self::Onset { sample_rate, .. } => *sample_rate,
-            };
-            if rate == 0 || rate > 384000 {
-                return Err(invalid("invalid analyzer sample rate"));
-            }
-            match self {
-                #[cfg(feature = "wav")]
-                Self::FileCapture {
-                    options,
-                    sample_rate,
-                    ..
-                } => acacia_audio_mixer::mixer::capture::validate(options, *sample_rate),
-                Self::Recording {
-                    format,
-                    options,
-                    layout,
-                } => acacia_audio_pcm::recording::validate(
-                    *format,
-                    *options,
-                    layout,
-                    options.max_frames as usize,
-                )
-                .map(|_| ()),
-                Self::Pcm { format, options } => options.validate(*format),
-                Self::Loudness { .. } => Ok(()),
-                Self::Envelope {
-                    options,
-                    sample_rate,
-                } => options.validate(*sample_rate),
-                #[cfg(feature = "analysis")]
-                Self::Spectrum {
-                    options,
-                    sample_rate,
-                } => options.validate(*sample_rate).map(|_| ()),
-                #[cfg(feature = "analysis")]
-                Self::ConstantQ {
-                    options,
-                    sample_rate,
-                } => options.validate(*sample_rate),
-                #[cfg(feature = "analysis")]
-                Self::Onset {
-                    options,
-                    sample_rate,
-                } => options.validate(*sample_rate).map(|_| ()),
-            }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        let rate = match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture { sample_rate, .. } => *sample_rate,
+            Self::Pcm { format, .. } | Self::Recording { format, .. } => format.sample_rate,
+            Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
+            #[cfg(feature = "analysis")]
+            Self::Spectrum { sample_rate, .. }
+            | Self::ConstantQ { sample_rate, .. }
+            | Self::Onset { sample_rate, .. } => *sample_rate,
+        };
+        if rate == 0 || rate > 384000 {
+            return Err(invalid("invalid analyzer sample rate"));
+        }
+        match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture {
+                options,
+                sample_rate,
+                ..
+            } => acacia_audio_mixer::mixer::capture::validate(options, *sample_rate),
+            Self::Recording {
+                format,
+                options,
+                layout,
+            } => acacia_audio_pcm::recording::validate(
+                *format,
+                *options,
+                layout,
+                options.max_frames as usize,
+            )
+            .map(|_| ()),
+            Self::Pcm { format, options } => options.validate(*format),
+            Self::Loudness { .. } => Ok(()),
+            Self::Envelope {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate),
+            #[cfg(feature = "analysis")]
+            Self::Spectrum {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate).map(|_| ()),
+            #[cfg(feature = "analysis")]
+            Self::ConstantQ {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate),
+            #[cfg(feature = "analysis")]
+            Self::Onset {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate).map(|_| ()),
         }
     }
 

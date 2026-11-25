@@ -93,47 +93,42 @@ pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
 }
 
 impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
-    test_access! {
-        fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
-            Ok(match node {
-                NodeState::Oscillator { source, .. } => Self::Oscillator {
-                    options: source.options(),
-                    history: BorrowedNodeSnapshot::oscillator(source)?.byte_len(),
-                },
-                NodeState::Granular { source, playing } => Self::Granular {
-                    options: source.options(),
-                    playing: *playing,
-                    history: BorrowedNodeSnapshot::granular(source)?.byte_len(),
-                },
-                NodeState::Effect { effect, bypass, .. } => Self::Effect {
-                    bypass: *bypass,
-                    history: BorrowedNodeSnapshot::new(effect.as_ref())?.byte_len(),
-                },
-                NodeState::Clip(clip) => {
-                    Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len())
-                }
-                // Delay history already contains sample bits; its borrowed view
-                // serializes those words directly through the node wrapper below.
-                NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
-                NodeState::OnStart(value) => Self::OnStart(*value),
-                NodeState::Interval { phase, .. } => Self::Interval(*phase),
-                NodeState::SampleHold { value, .. } => {
-                    Self::SampleHold(values::SavedSample::capture(value))
-                }
-                NodeState::Wind(wind) => Self::Wind(wind.state()),
-                NodeState::Modal(modal) => Self::Modal {
-                    ringing: modal.ringing(),
-                    modes: modal.states(),
-                },
-                _ => Self::Stateless,
-            })
-        }
+    fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
+        Ok(match node {
+            NodeState::Oscillator { source, .. } => Self::Oscillator {
+                options: source.options(),
+                history: BorrowedNodeSnapshot::oscillator(source)?.byte_len(),
+            },
+            NodeState::Granular { source, playing } => Self::Granular {
+                options: source.options(),
+                playing: *playing,
+                history: BorrowedNodeSnapshot::granular(source)?.byte_len(),
+            },
+            NodeState::Effect { effect, bypass, .. } => Self::Effect {
+                bypass: *bypass,
+                history: BorrowedNodeSnapshot::new(effect.as_ref())?.byte_len(),
+            },
+            NodeState::Clip(clip) => {
+                Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len())
+            }
+            // Delay history already contains sample bits; its borrowed view
+            // serializes those words directly through the node wrapper below.
+            NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
+            NodeState::OnStart(value) => Self::OnStart(*value),
+            NodeState::Interval { phase, .. } => Self::Interval(*phase),
+            NodeState::SampleHold { value, .. } => {
+                Self::SampleHold(values::SavedSample::capture(value))
+            }
+            NodeState::Wind(wind) => Self::Wind(wind.state()),
+            NodeState::Modal(modal) => Self::Modal {
+                ringing: modal.ringing(),
+                modes: modal.states(),
+            },
+            _ => Self::Stateless,
+        })
     }
 }
-test_access! {
-
 pub(super) struct Nodes<'a>(pub(super) &'a [Node]);
-}
 
 impl Serialize for Nodes<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

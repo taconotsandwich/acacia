@@ -155,14 +155,11 @@ impl AudioBackend {
             })
             .collect()
     }
-    test_access! {
-
-        pub(crate) fn host_id(self) -> Option<cpal::HostId> {
-            cpal::ALL_HOSTS
-                .iter()
-                .copied()
-                .find(|id| id.name().eq_ignore_ascii_case(self.id()))
-        }
+    pub fn host_id(self) -> Option<cpal::HostId> {
+        cpal::ALL_HOSTS
+            .iter()
+            .copied()
+            .find(|id| id.name().eq_ignore_ascii_case(self.id()))
     }
 }
 

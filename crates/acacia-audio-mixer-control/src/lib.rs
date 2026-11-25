@@ -1,15 +1,6 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 pub mod control;
 pub mod inspection;
 pub mod preset;

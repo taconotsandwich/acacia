@@ -23,20 +23,15 @@ impl Packet {
         Self::prepare(message.as_bytes().len(), at, memory, || Ok(message))
     }
 }
-test_access! {
-
 struct Slot {
     packet: Option<Packet>,
     pending: bool,
     serial: u64,
 }
-}
-
-test_access! {
 
 /// Consumed packets stay in their slots until a command swaps them out for
 /// deferred reclamation. Dispatching must never free a message or deadline.
-pub(super) struct Queue {
+pub struct Queue {
     slots: acacia_audio_core::memory::buffer::DspBuffer<Slot>,
     max_bytes: u64,
     pending_bytes: u64,
@@ -44,7 +39,6 @@ pub(super) struct Queue {
     pub pending: u32,
     pub rejected: u64,
     pub late: u64,
-}
 }
 
 impl Queue {

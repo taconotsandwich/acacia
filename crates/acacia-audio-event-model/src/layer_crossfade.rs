@@ -20,28 +20,25 @@ pub struct LayerCrossfade {
 }
 
 impl LayerCrossfade {
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
-            if self.parameter.is_empty() {
-                return invalid("parameter: must not be empty");
-            }
-            if !(self.start.is_finite() && self.end.is_finite() && self.start < self.end) {
-                return invalid("start: must be finite and below end");
-            }
-            if !(self.fade_in.is_finite() && self.fade_in >= 0.0)
-                || !(self.fade_out.is_finite() && self.fade_out >= 0.0)
-            {
-                return invalid("fade_in: fades must be finite and non-negative");
-            }
-            if f64::from(self.fade_in) + f64::from(self.fade_out)
-                > f64::from(self.end) - f64::from(self.start)
-            {
-                return invalid("fade_in: fades must fit inside the range");
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
+        if self.parameter.is_empty() {
+            return invalid("parameter: must not be empty");
         }
+        if !(self.start.is_finite() && self.end.is_finite() && self.start < self.end) {
+            return invalid("start: must be finite and below end");
+        }
+        if !(self.fade_in.is_finite() && self.fade_in >= 0.0)
+            || !(self.fade_out.is_finite() && self.fade_out >= 0.0)
+        {
+            return invalid("fade_in: fades must be finite and non-negative");
+        }
+        if f64::from(self.fade_in) + f64::from(self.fade_out)
+            > f64::from(self.end) - f64::from(self.start)
+        {
+            return invalid("fade_in: fades must fit inside the range");
+        }
+        Ok(())
     }
 }
 

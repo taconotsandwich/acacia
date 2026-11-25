@@ -57,3 +57,55 @@ mod modulation_tests;
 #[cfg(test)]
 #[path = "tests/mixer/preset.rs"]
 mod preset_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/routing_memory.rs"]
+mod routing_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/state/mod.rs"]
+mod state_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/hdr.rs"]
+mod hdr_tests;
+
+#[cfg(test)]
+#[path = "tests/spatial/layout_render.rs"]
+mod spatial_layout_render_tests;
+
+#[cfg(test)]
+#[path = "tests/spatial/surround_render.rs"]
+mod spatial_surround_render_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/virtualization.rs"]
+mod virtualization_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/snapshots.rs"]
+mod snapshots_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/snapshots/memory.rs"]
+mod snapshots_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/snapshot_memory.rs"]
+mod snapshot_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/graph.rs"]
+mod graph_tests;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/mixer/capture_memory.rs"]
+mod capture_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/compensation_memory.rs"]
+mod compensation_memory_tests;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/mixer/capture.rs"]
+mod capture_tests;

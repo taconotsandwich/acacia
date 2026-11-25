@@ -70,16 +70,13 @@ impl MidiKeyRange {
     pub fn contains(self, key: u8) -> bool {
         (self.low..=self.high).contains(&key)
     }
-    test_access! {
-
-        fn validate(self) -> Result<(), AudioError> {
-            if self.low > self.high || self.high > 127 {
-                return Err(invalid(
-                    "key and velocity ranges must be ordered within 0..=127",
-                ));
-            }
-            Ok(())
+    fn validate(self) -> Result<(), AudioError> {
+        if self.low > self.high || self.high > 127 {
+            return Err(invalid(
+                "key and velocity ranges must be ordered within 0..=127",
+            ));
         }
+        Ok(())
     }
 }
 
@@ -110,27 +107,25 @@ impl Default for MidiSampleOptions {
 }
 
 impl MidiSampleOptions {
-    test_access! {
-        fn validate(self, frames: u64) -> Result<(), AudioError> {
-            if self.root_key > 127
-                || !finite_range(self.fine_tune_cents, -32_768.0, 32_767.0)
-                || !finite_range(self.gain_db, -3276.8, 24.0)
-            {
-                return Err(invalid("invalid sample root, tuning or gain"));
-            }
-            if self.loop_region.is_some_and(|region| {
-                region.length_frames == 0
-                    || region
-                        .start_frame
-                        .checked_add(region.length_frames)
-                        .is_none_or(|end| end > frames)
-            }) {
-                return Err(invalid(
-                    "sample loop must be nonempty and contained in the PCM",
-                ));
-            }
-            Ok(())
+    fn validate(self, frames: u64) -> Result<(), AudioError> {
+        if self.root_key > 127
+            || !finite_range(self.fine_tune_cents, -32_768.0, 32_767.0)
+            || !finite_range(self.gain_db, -3276.8, 24.0)
+        {
+            return Err(invalid("invalid sample root, tuning or gain"));
         }
+        if self.loop_region.is_some_and(|region| {
+            region.length_frames == 0
+                || region
+                    .start_frame
+                    .checked_add(region.length_frames)
+                    .is_none_or(|end| end > frames)
+        }) {
+            return Err(invalid(
+                "sample loop must be nonempty and contained in the PCM",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -156,8 +151,6 @@ pub struct MidiInstrument {
     pub regions: Vec<MidiRegion>,
     pub articulation: MidiArticulation,
 }
-test_access! {
-
 struct Data {
     samples: Vec<AudioClip>,
     sample_sources: Vec<usize>,
@@ -165,7 +158,6 @@ struct Data {
     decoded_bytes: u64,
     _owner: AudioMemory,
     _storage: MemoryReservation,
-}
 }
 
 impl std::fmt::Debug for Data {
@@ -310,21 +302,15 @@ fn validate_sample(clip: &AudioClip) -> Result<(), AudioError> {
 fn locale(instrument: &MidiInstrument) -> (bool, u16, u8) {
     (instrument.drums, instrument.bank, instrument.program)
 }
-test_access! {
-
 fn finite_range(value: f32, low: f32, high: f32) -> bool {
     value.is_finite() && (low..=high).contains(&value)
 }
-}
-
-test_access! {
 
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "MIDI sample bank",
         reason,
     }
-}
 }
 
 #[cfg(test)]

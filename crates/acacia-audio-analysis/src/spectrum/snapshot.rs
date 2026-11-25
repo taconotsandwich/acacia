@@ -6,8 +6,6 @@ use crate::snapshot::WindowState;
 use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<O = SpectrumOptions, R = Vec<f32>> {
     options: O,
@@ -15,7 +13,6 @@ struct State<O = SpectrumOptions, R = Vec<f32>> {
     window: WindowState<R>,
     published_rate: u32,
     rms: u32,
-}
 }
 
 impl SpectrumAnalyzer {
@@ -29,25 +26,22 @@ impl SpectrumAnalyzer {
         };
         (options, *sample_rate)
     }
-    test_access! {
-
-        fn snapshot(&self) -> State<&SpectrumOptions, &[f32]> {
-            let (options, prepared_rate) = self.options();
-            State {
-                options,
-                prepared_rate,
-                window: WindowState {
-                    ring: &self.ring,
-                    head: self.head,
-                    since_hop: self.since_hop,
-                    magnitudes: &self.magnitudes,
-                    phases: &self.phases,
-                    sequence: self.shared.sequence.load(Ordering::Relaxed),
-                    dsp_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
-                },
-                published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
-                rms: self.shared.rms.load(Ordering::Relaxed),
-            }
+    fn snapshot(&self) -> State<&SpectrumOptions, &[f32]> {
+        let (options, prepared_rate) = self.options();
+        State {
+            options,
+            prepared_rate,
+            window: WindowState {
+                ring: &self.ring,
+                head: self.head,
+                since_hop: self.since_hop,
+                magnitudes: &self.magnitudes,
+                phases: &self.phases,
+                sequence: self.shared.sequence.load(Ordering::Relaxed),
+                dsp_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
+            },
+            published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
+            rms: self.shared.rms.load(Ordering::Relaxed),
         }
     }
 

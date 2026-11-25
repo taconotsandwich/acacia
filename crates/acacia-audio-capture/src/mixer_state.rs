@@ -291,12 +291,9 @@ pub(crate) fn restore_checkpoint(
     mixer.clock.set_paused(state.paused);
     Ok(())
 }
-test_access! {
-
 fn invalid() -> AudioError {
     AudioError::InvalidParameter {
         name: "mixer checkpoint",
         reason: "invalid mixer format, voice slots, or routing state",
     }
-}
 }

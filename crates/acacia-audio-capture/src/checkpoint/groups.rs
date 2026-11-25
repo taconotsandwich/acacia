@@ -71,19 +71,16 @@ impl Groups {
             .count()
             .saturating_mul(std::mem::size_of::<RecordedGroupCheckpoint>())
     }
-    test_access! {
-
-        pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
-            for gate in gates(mixer) {
-                if !self.captured.push(Captured {
-                    gate: Arc::clone(gate),
-                    initial: gate.recorded(),
-                }) {
-                    return false;
-                }
+    pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
+        for gate in gates(mixer) {
+            if !self.captured.push(Captured {
+                gate: Arc::clone(gate),
+                initial: gate.recorded(),
+            }) {
+                return false;
             }
-            true
         }
+        true
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {

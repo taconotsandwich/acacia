@@ -85,13 +85,10 @@ impl Default for AudioInputMonitorOptions {
         }
     }
 }
-test_access! {
-
 /// The monitor voice as the game sees it.
 pub(super) struct Monitor {
     voice: VoiceId,
     status: VoiceMonitor,
-}
 }
 
 impl SessionState {
@@ -203,22 +200,19 @@ impl SessionState {
             self.retired.push(finished(producer));
         }
     }
-    test_access! {
-
-        /// Let go of a monitor whose voice the mixer ended, and of rings the
-        /// mixer has released. The watch system calls this every frame.
-        pub(super) fn reap_monitor(&mut self) {
-            let ended = self
-                .capture
-                .as_ref()
-                .and_then(|capture| capture.monitor.as_ref())
-                .is_some_and(|monitor| monitor.status.read().state.is_terminal());
-            if ended {
-                self.retire_monitor();
-            }
-            self.retired
-                .retain(|producer| !producer.consumer_released());
+    /// Let go of a monitor whose voice the mixer ended, and of rings the
+    /// mixer has released. The watch system calls this every frame.
+    pub fn reap_monitor(&mut self) {
+        let ended = self
+            .capture
+            .as_ref()
+            .and_then(|capture| capture.monitor.as_ref())
+            .is_some_and(|monitor| monitor.status.read().state.is_terminal());
+        if ended {
+            self.retire_monitor();
         }
+        self.retired
+            .retain(|producer| !producer.consumer_released());
     }
 }
 

@@ -1,7 +1,5 @@
 use super::*;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
-test_access! {
-
 pub(in crate::output) fn build_stream(
     device: &OutputDevice,
     config: cpal::StreamConfig,
@@ -116,7 +114,6 @@ pub(in crate::output) fn build_stream(
         #[cfg(not(target_arch = "wasm32"))]
         source_frames,
     })
-}
 }
 
 pub(super) fn preparation_error(error: acacia_audio_core::AudioError) -> cpal::Error {

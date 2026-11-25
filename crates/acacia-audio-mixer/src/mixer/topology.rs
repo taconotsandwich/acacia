@@ -190,11 +190,8 @@ where
         }
     }
 }
-test_access! {
-
 fn invalid(message: &str) -> AudioError {
     AudioError::InvalidBus(message.into())
-}
 }
 
 fn validate_gain(db: f32) -> Result<(), AudioError> {

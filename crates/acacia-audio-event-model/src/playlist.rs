@@ -58,45 +58,42 @@ impl PlaylistItem {
             }
         }
     }
-    test_access! {
-
-        fn validate(&self, depth: usize, items: &mut usize) -> Result<(), AudioError> {
-            *items += 1;
-            if depth > MAX_DEPTH || *items > MAX_ITEMS {
-                return Err(AudioError::InvalidEvent(format!(
-                    "root: playlists hold at most {MAX_ITEMS} items, {MAX_DEPTH} levels deep"
-                )));
-            }
-            let weight = match self {
-                Self::Segment { event, weight, .. } => {
-                    if event.is_empty() {
-                        return Err(AudioError::InvalidEvent(
-                            "root: segment event must not be empty".into(),
-                        ));
-                    }
-                    weight
-                }
-                Self::Group {
-                    children, weight, ..
-                } => {
-                    if children.is_empty() {
-                        return Err(AudioError::InvalidEvent(
-                            "root: group must hold at least one child".into(),
-                        ));
-                    }
-                    for child in children {
-                        child.validate(depth + 1, items)?;
-                    }
-                    weight
-                }
-            };
-            if !(weight.is_finite() && *weight > 0.0) {
-                return Err(AudioError::InvalidEvent(
-                    "root: weight must be finite and positive".into(),
-                ));
-            }
-            Ok(())
+    fn validate(&self, depth: usize, items: &mut usize) -> Result<(), AudioError> {
+        *items += 1;
+        if depth > MAX_DEPTH || *items > MAX_ITEMS {
+            return Err(AudioError::InvalidEvent(format!(
+                "root: playlists hold at most {MAX_ITEMS} items, {MAX_DEPTH} levels deep"
+            )));
         }
+        let weight = match self {
+            Self::Segment { event, weight, .. } => {
+                if event.is_empty() {
+                    return Err(AudioError::InvalidEvent(
+                        "root: segment event must not be empty".into(),
+                    ));
+                }
+                weight
+            }
+            Self::Group {
+                children, weight, ..
+            } => {
+                if children.is_empty() {
+                    return Err(AudioError::InvalidEvent(
+                        "root: group must hold at least one child".into(),
+                    ));
+                }
+                for child in children {
+                    child.validate(depth + 1, items)?;
+                }
+                weight
+            }
+        };
+        if !(weight.is_finite() && *weight > 0.0) {
+            return Err(AudioError::InvalidEvent(
+                "root: weight must be finite and positive".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -130,12 +127,9 @@ impl MusicPlaylist {
         references.extend(self.stingers.references_mut());
         references
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            self.root.validate(1, &mut 0)?;
-            acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
-            acacia_audio_core::validation::nested_field("child", self.child.validate())
-        }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        self.root.validate(1, &mut 0)?;
+        acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
+        acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 }

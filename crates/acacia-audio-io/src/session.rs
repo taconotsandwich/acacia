@@ -55,48 +55,60 @@ pub struct Session {
     #[cfg(all(target_os = "android", not(test)))]
     android: std::sync::OnceLock<Result<android::Controller, String>>,
 }
-test_access! {
-
 #[derive(Default)]
-struct Inner {
-    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
+pub struct Inner {
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        any(test, feature = "test-support")
+    ))]
     revision: u64,
     #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
     media_reset_pending: bool,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
     pub route_requires_consent: bool,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
     route_requires_consent: bool,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     #[cfg(any(target_arch = "wasm32", any(test, feature = "test-support")))]
     pub web_output: Option<u64>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     #[cfg(any(target_arch = "wasm32", any(test, feature = "test-support")))]
     web_output: Option<u64>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub error: Option<String>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     error: Option<String>,
-#[cfg(feature="test-support")]
-    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
+    #[cfg(feature = "test-support")]
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        any(test, feature = "test-support")
+    ))]
     pub last_change: AudioSessionChange,
-#[cfg(not(feature="test-support"))]
-    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
+    #[cfg(not(feature = "test-support"))]
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        any(test, feature = "test-support")
+    ))]
     last_change: AudioSessionChange,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub notices: VecDeque<AudioSessionChange>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     notices: VecDeque<AudioSessionChange>,
     dropped: u64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     #[cfg(not(target_arch = "wasm32"))]
     pub listeners: Vec<Weak<crossbeam_channel::Sender<()>>>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     #[cfg(not(target_arch = "wasm32"))]
     listeners: Vec<Weak<crossbeam_channel::Sender<()>>>,
-}
 }
 
 impl Session {
@@ -104,35 +116,26 @@ impl Session {
     pub(crate) fn processing_changed(&self) {
         Self::wake(&mut self.inner.lock().unwrap());
     }
-    test_access! {
-
-        pub(crate) fn state(&self) -> AudioSessionState {
-            match self.state.load(Ordering::Acquire) {
-                1 => acacia_audio_clock::AudioSessionState::Interrupted,
-                2 => acacia_audio_clock::AudioSessionState::ResumeRequired,
-                3 => acacia_audio_clock::AudioSessionState::Resuming,
-                4 => acacia_audio_clock::AudioSessionState::Unavailable,
-                _ => acacia_audio_clock::AudioSessionState::Active,
-            }
+    pub(crate) fn state(&self) -> AudioSessionState {
+        match self.state.load(Ordering::Acquire) {
+            1 => acacia_audio_clock::AudioSessionState::Interrupted,
+            2 => acacia_audio_clock::AudioSessionState::ResumeRequired,
+            3 => acacia_audio_clock::AudioSessionState::Resuming,
+            4 => acacia_audio_clock::AudioSessionState::Unavailable,
+            _ => acacia_audio_clock::AudioSessionState::Active,
         }
     }
 
     pub fn suspended(&self) -> bool {
         self.state() != acacia_audio_clock::AudioSessionState::Active
     }
-    test_access! {
-
-        pub(crate) fn device_epoch(&self) -> u64 {
-            self.device_epoch.load(Ordering::Acquire)
-        }
+    pub(crate) fn device_epoch(&self) -> u64 {
+        self.device_epoch.load(Ordering::Acquire)
     }
 
-    test_access! {
-
-        #[cfg(any(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
-        pub(crate) fn capture_epoch(&self) -> u64 {
-            self.capture_epoch.load(Ordering::Acquire)
-        }
+    #[cfg(any(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+    pub fn capture_epoch(&self) -> u64 {
+        self.capture_epoch.load(Ordering::Acquire)
     }
 
     pub(crate) fn output_mode_changed(&self) {
@@ -192,21 +195,18 @@ impl Session {
             "audio session cannot resume on this host".into(),
         ))
     }
-    test_access! {
-
-        #[cfg(not(target_arch = "wasm32"))]
-        pub(crate) fn watch(&self) -> Watch {
-            let (sender, events) = crossbeam_channel::bounded(1);
-            let sender = Arc::new(sender);
-            let mut inner = self.inner.lock().unwrap();
-            inner
-                .listeners
-                .retain(|listener| listener.strong_count() != 0);
-            inner.listeners.push(Arc::downgrade(&sender));
-            Watch {
-                _sender: sender,
-                events,
-            }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn watch(&self) -> Watch {
+        let (sender, events) = crossbeam_channel::bounded(1);
+        let sender = Arc::new(sender);
+        let mut inner = self.inner.lock().unwrap();
+        inner
+            .listeners
+            .retain(|listener| listener.strong_count() != 0);
+        inner.listeners.push(Arc::downgrade(&sender));
+        Watch {
+            _sender: sender,
+            events,
         }
     }
 
@@ -263,269 +263,257 @@ impl Session {
             }
         });
     }
-    test_access! {
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn interrupted(&self, reason: AudioSessionReason) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.route_requires_consent |= reason == AudioSessionReason::RouteUnavailable;
+        if self.state() == acacia_audio_clock::AudioSessionState::Unavailable {
+            return;
+        }
+        self.change(
+            &mut inner,
+            acacia_audio_clock::AudioSessionState::Interrupted,
+            reason,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
+    }
 
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn interrupted(&self, reason: AudioSessionReason) {
-            let mut inner = self.inner.lock().unwrap();
-            inner.route_requires_consent |= reason == AudioSessionReason::RouteUnavailable;
-            if self.state() == acacia_audio_clock::AudioSessionState::Unavailable {
-                return;
-            }
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn route_reconfigured(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        // VoiceProcessingIO changes the configuration of the existing ports.
+        // Retiring it here would generate another configuration notification
+        // and repeatedly replace the unit. Its client PCM formats stay fixed.
+        self.capture_epoch.fetch_add(1, Ordering::Release);
+        if self.state() == acacia_audio_clock::AudioSessionState::Active {
             self.change(
                 &mut inner,
-                acacia_audio_clock::AudioSessionState::Interrupted,
+                acacia_audio_clock::AudioSessionState::Active,
+                AudioSessionReason::RouteChanged,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(&mut inner);
+    }
+
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn route_changed(&self, unavailable: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        self.device_epoch.fetch_add(1, Ordering::Release);
+        inner.route_requires_consent |= unavailable;
+        let state = self.state();
+        if unavailable
+            && !matches!(
+                state,
+                acacia_audio_clock::AudioSessionState::Interrupted
+                    | acacia_audio_clock::AudioSessionState::Unavailable
+            )
+        {
+            let reason = if inner.media_reset_pending {
+                inner.last_change.reason
+            } else {
+                AudioSessionReason::RouteUnavailable
+            };
+            self.change(
+                &mut inner,
+                acacia_audio_clock::AudioSessionState::ResumeRequired,
                 reason,
                 AudioSessionRecovery::NotAttempted,
                 None,
             );
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn route_reconfigured(&self) {
-            let mut inner = self.inner.lock().unwrap();
-            // VoiceProcessingIO changes the configuration of the existing ports.
-            // Retiring it here would generate another configuration notification
-            // and repeatedly replace the unit. Its client PCM formats stay fixed.
-            self.capture_epoch.fetch_add(1, Ordering::Release);
-            if self.state() == acacia_audio_clock::AudioSessionState::Active {
-                self.change(
-                    &mut inner,
-                    acacia_audio_clock::AudioSessionState::Active,
-                    AudioSessionReason::RouteChanged,
-                    AudioSessionRecovery::NotAttempted,
-                    None,
-                );
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::wake(&mut inner);
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn route_changed(&self, unavailable: bool) {
-            let mut inner = self.inner.lock().unwrap();
-            self.device_epoch.fetch_add(1, Ordering::Release);
-            inner.route_requires_consent |= unavailable;
-            let state = self.state();
-            if unavailable
-                && !matches!(
-                    state,
-                    acacia_audio_clock::AudioSessionState::Interrupted | acacia_audio_clock::AudioSessionState::Unavailable
-                )
-            {
-                let reason = if inner.media_reset_pending {
-                    inner.last_change.reason
-                } else {
-                    AudioSessionReason::RouteUnavailable
-                };
-                self.change(
-                    &mut inner,
-                    acacia_audio_clock::AudioSessionState::ResumeRequired,
-                    reason,
-                    AudioSessionRecovery::NotAttempted,
-                    None,
-                );
-            } else if state == acacia_audio_clock::AudioSessionState::Active {
-                self.change(
-                    &mut inner,
-                    state,
-                    AudioSessionReason::RouteChanged,
-                    AudioSessionRecovery::NotAttempted,
-                    None,
-                );
-            }
-            // Repeated route notifications may leave the public state unchanged,
-            // but every invalidated device still needs its owner to retire it.
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::wake(&mut inner);
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn media_services_lost(&self) {
-            let mut inner = self.inner.lock().unwrap();
-            if self.state() == acacia_audio_clock::AudioSessionState::Unavailable {
-                return;
-            }
-            inner.media_reset_pending = true;
-            self.device_epoch.fetch_add(1, Ordering::Release);
-            self.change(
-                &mut inner,
-                acacia_audio_clock::AudioSessionState::Unavailable,
-                AudioSessionReason::MediaServicesLost,
-                AudioSessionRecovery::NotAttempted,
-                None,
-            );
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn media_services_reset(&self) {
-            let mut inner = self.inner.lock().unwrap();
-            if self.state() != acacia_audio_clock::AudioSessionState::Unavailable {
-                if inner.media_reset_pending && self.state() == acacia_audio_clock::AudioSessionState::ResumeRequired {
-                    return;
-                }
-                self.device_epoch.fetch_add(1, Ordering::Release);
-            }
-            inner.media_reset_pending = true;
-            // Apple requires a user action before restarting after a media reset.
-            self.change(
-                &mut inner,
-                acacia_audio_clock::AudioSessionState::ResumeRequired,
-                AudioSessionReason::MediaServicesReset,
-                AudioSessionRecovery::NotAttempted,
-                None,
-            );
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn device_unavailable(&self, error: String) {
-            let mut inner = self.inner.lock().unwrap();
-            if self.state() != acacia_audio_clock::AudioSessionState::Active {
-                return;
-            }
-            // CPAL can deliver its device error before our session observer sees
-            // the same Apple notification. Keep capture alive until OS state and
-            // application consent are known, rather than closing its ring early.
-            self.device_epoch.fetch_add(1, Ordering::Release);
-            self.change(
-                &mut inner,
-                acacia_audio_clock::AudioSessionState::ResumeRequired,
-                AudioSessionReason::DeviceFailure,
-                AudioSessionRecovery::NotAttempted,
-                Some(error),
-            );
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-        pub(crate) fn interruption_ended(&self, should_resume: bool) -> Option<u64> {
-            let mut inner = self.inner.lock().unwrap();
-            if self.state() == acacia_audio_clock::AudioSessionState::Interrupted {
-                let should_resume =
-                    should_resume && !inner.media_reset_pending && !inner.route_requires_consent;
-                let next = if should_resume {
-                    acacia_audio_clock::AudioSessionState::Resuming
-                } else {
-                    acacia_audio_clock::AudioSessionState::ResumeRequired
-                };
-                let reason = inner.last_change.reason;
-                let recovery = if should_resume {
-                    AudioSessionRecovery::Pending
-                } else {
-                    AudioSessionRecovery::NotAttempted
-                };
-                self.change(&mut inner, next, reason, recovery, None);
-                return should_resume.then_some(inner.revision);
-            }
-            None
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
-        pub(crate) fn begin_resume(&self) -> Result<Option<u64>, AudioError> {
-            let mut inner = self.inner.lock().unwrap();
-            match self.state() {
-                acacia_audio_clock::AudioSessionState::Unavailable => Err(AudioError::Device(
-                    "the operating system's audio service is unavailable".into(),
-                )),
-                acacia_audio_clock::AudioSessionState::Interrupted => Err(AudioError::Device(
-                    "the operating system is still interrupting audio".into(),
-                )),
-                acacia_audio_clock::AudioSessionState::Active | acacia_audio_clock::AudioSessionState::Resuming => Ok(None),
-                acacia_audio_clock::AudioSessionState::ResumeRequired => {
-                    let reason = inner.last_change.reason;
-                    self.change(
-                        &mut inner,
-                        acacia_audio_clock::AudioSessionState::Resuming,
-                        reason,
-                        AudioSessionRecovery::Pending,
-                        None,
-                    );
-                    Ok(Some(inner.revision))
-                }
-            }
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "ios", target_os = "android", any(test, feature = "test-support")))]
-        pub(crate) fn complete_resume(&self, revision: u64, result: Result<(), String>) {
-            let mut inner = self.inner.lock().unwrap();
-            if inner.revision != revision || self.state() != acacia_audio_clock::AudioSessionState::Resuming {
-                return;
-            }
-            let (state, error) = match result {
-                Ok(()) => (acacia_audio_clock::AudioSessionState::Active, None),
-                Err(error) => (acacia_audio_clock::AudioSessionState::ResumeRequired, Some(error)),
-            };
-            #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-            if state == acacia_audio_clock::AudioSessionState::Active {
-                inner.media_reset_pending = false;
-                inner.route_requires_consent = false;
-            }
-            let reason = inner.last_change.reason;
-            let recovery = if error.is_some() {
-                AudioSessionRecovery::Failed
-            } else {
-                AudioSessionRecovery::Succeeded
-            };
-            self.change(&mut inner, state, reason, recovery, error);
-        }
-    }
-
-    test_access! {
-
-        #[cfg(any(target_os = "android", any(test, feature = "test-support")))]
-        fn android_focus_changed(&self, code: i32) {
-            let (state, error) = match code {
-                0 => (acacia_audio_clock::AudioSessionState::Active, None),
-                1 => (acacia_audio_clock::AudioSessionState::Interrupted, None),
-                2 => (acacia_audio_clock::AudioSessionState::ResumeRequired, None),
-                3 => (acacia_audio_clock::AudioSessionState::Resuming, None),
-                4 => (
-                    acacia_audio_clock::AudioSessionState::ResumeRequired,
-                    Some("Android denied audio focus".into()),
-                ),
-                _ => return,
-            };
-            let mut inner = self
-                .inner
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let recovery = match code {
-                0 => AudioSessionRecovery::Succeeded,
-                3 => AudioSessionRecovery::Pending,
-                4 => AudioSessionRecovery::Failed,
-                _ => AudioSessionRecovery::NotAttempted,
-            };
+        } else if state == acacia_audio_clock::AudioSessionState::Active {
             self.change(
                 &mut inner,
                 state,
-                AudioSessionReason::AudioFocus,
-                recovery,
-                error,
+                AudioSessionReason::RouteChanged,
+                AudioSessionRecovery::NotAttempted,
+                None,
             );
         }
+        // Repeated route notifications may leave the public state unchanged,
+        // but every invalidated device still needs its owner to retire it.
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(&mut inner);
+    }
+
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn media_services_lost(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        if self.state() == acacia_audio_clock::AudioSessionState::Unavailable {
+            return;
+        }
+        inner.media_reset_pending = true;
+        self.device_epoch.fetch_add(1, Ordering::Release);
+        self.change(
+            &mut inner,
+            acacia_audio_clock::AudioSessionState::Unavailable,
+            AudioSessionReason::MediaServicesLost,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
+    }
+
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn media_services_reset(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        if self.state() != acacia_audio_clock::AudioSessionState::Unavailable {
+            if inner.media_reset_pending
+                && self.state() == acacia_audio_clock::AudioSessionState::ResumeRequired
+            {
+                return;
+            }
+            self.device_epoch.fetch_add(1, Ordering::Release);
+        }
+        inner.media_reset_pending = true;
+        // Apple requires a user action before restarting after a media reset.
+        self.change(
+            &mut inner,
+            acacia_audio_clock::AudioSessionState::ResumeRequired,
+            AudioSessionReason::MediaServicesReset,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
+    }
+
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn device_unavailable(&self, error: String) {
+        let mut inner = self.inner.lock().unwrap();
+        if self.state() != acacia_audio_clock::AudioSessionState::Active {
+            return;
+        }
+        // CPAL can deliver its device error before our session observer sees
+        // the same Apple notification. Keep capture alive until OS state and
+        // application consent are known, rather than closing its ring early.
+        self.device_epoch.fetch_add(1, Ordering::Release);
+        self.change(
+            &mut inner,
+            acacia_audio_clock::AudioSessionState::ResumeRequired,
+            AudioSessionReason::DeviceFailure,
+            AudioSessionRecovery::NotAttempted,
+            Some(error),
+        );
+    }
+
+    #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+    pub fn interruption_ended(&self, should_resume: bool) -> Option<u64> {
+        let mut inner = self.inner.lock().unwrap();
+        if self.state() == acacia_audio_clock::AudioSessionState::Interrupted {
+            let should_resume =
+                should_resume && !inner.media_reset_pending && !inner.route_requires_consent;
+            let next = if should_resume {
+                acacia_audio_clock::AudioSessionState::Resuming
+            } else {
+                acacia_audio_clock::AudioSessionState::ResumeRequired
+            };
+            let reason = inner.last_change.reason;
+            let recovery = if should_resume {
+                AudioSessionRecovery::Pending
+            } else {
+                AudioSessionRecovery::NotAttempted
+            };
+            self.change(&mut inner, next, reason, recovery, None);
+            return should_resume.then_some(inner.revision);
+        }
+        None
+    }
+
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        any(test, feature = "test-support")
+    ))]
+    pub fn begin_resume(&self) -> Result<Option<u64>, AudioError> {
+        let mut inner = self.inner.lock().unwrap();
+        match self.state() {
+            acacia_audio_clock::AudioSessionState::Unavailable => Err(AudioError::Device(
+                "the operating system's audio service is unavailable".into(),
+            )),
+            acacia_audio_clock::AudioSessionState::Interrupted => Err(AudioError::Device(
+                "the operating system is still interrupting audio".into(),
+            )),
+            acacia_audio_clock::AudioSessionState::Active
+            | acacia_audio_clock::AudioSessionState::Resuming => Ok(None),
+            acacia_audio_clock::AudioSessionState::ResumeRequired => {
+                let reason = inner.last_change.reason;
+                self.change(
+                    &mut inner,
+                    acacia_audio_clock::AudioSessionState::Resuming,
+                    reason,
+                    AudioSessionRecovery::Pending,
+                    None,
+                );
+                Ok(Some(inner.revision))
+            }
+        }
+    }
+
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        any(test, feature = "test-support")
+    ))]
+    pub fn complete_resume(&self, revision: u64, result: Result<(), String>) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.revision != revision
+            || self.state() != acacia_audio_clock::AudioSessionState::Resuming
+        {
+            return;
+        }
+        let (state, error) = match result {
+            Ok(()) => (acacia_audio_clock::AudioSessionState::Active, None),
+            Err(error) => (
+                acacia_audio_clock::AudioSessionState::ResumeRequired,
+                Some(error),
+            ),
+        };
+        #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
+        if state == acacia_audio_clock::AudioSessionState::Active {
+            inner.media_reset_pending = false;
+            inner.route_requires_consent = false;
+        }
+        let reason = inner.last_change.reason;
+        let recovery = if error.is_some() {
+            AudioSessionRecovery::Failed
+        } else {
+            AudioSessionRecovery::Succeeded
+        };
+        self.change(&mut inner, state, reason, recovery, error);
+    }
+
+    #[cfg(any(target_os = "android", any(test, feature = "test-support")))]
+    pub fn android_focus_changed(&self, code: i32) {
+        let (state, error) = match code {
+            0 => (acacia_audio_clock::AudioSessionState::Active, None),
+            1 => (acacia_audio_clock::AudioSessionState::Interrupted, None),
+            2 => (acacia_audio_clock::AudioSessionState::ResumeRequired, None),
+            3 => (acacia_audio_clock::AudioSessionState::Resuming, None),
+            4 => (
+                acacia_audio_clock::AudioSessionState::ResumeRequired,
+                Some("Android denied audio focus".into()),
+            ),
+            _ => return,
+        };
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let recovery = match code {
+            0 => AudioSessionRecovery::Succeeded,
+            3 => AudioSessionRecovery::Pending,
+            4 => AudioSessionRecovery::Failed,
+            _ => AudioSessionRecovery::NotAttempted,
+        };
+        self.change(
+            &mut inner,
+            state,
+            AudioSessionReason::AudioFocus,
+            recovery,
+            error,
+        );
     }
 
     #[cfg(target_os = "ios")]
@@ -536,16 +524,13 @@ impl Session {
             .then_some(inner.media_reset_pending)
     }
 }
-test_access! {
-
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Watch {
     _sender: Arc<crossbeam_channel::Sender<()>>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub events: crossbeam_channel::Receiver<()>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) events: crossbeam_channel::Receiver<()>,
-}
 }
 
 #[cfg(not(target_arch = "wasm32"))]

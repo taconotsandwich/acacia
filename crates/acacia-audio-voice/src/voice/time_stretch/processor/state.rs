@@ -13,8 +13,6 @@ type ReadState<'a> = State<
     Sequence<'a, f32>,
     Sequence<'a, f64>,
 >;
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<C = TimePitchState, M = SourceMapState, F = Vec<f32>, P = Vec<f64>> {
     options: TimeStretchOptions,
@@ -31,7 +29,6 @@ struct State<C = TimePitchState, M = SourceMapState, F = Vec<f32>, P = Vec<f64>>
     samples: F,
     positions: P,
     next_position: f64,
-}
 }
 
 impl PreparedTimeStretch {

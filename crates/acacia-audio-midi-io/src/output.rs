@@ -61,14 +61,11 @@ struct State {
     connected: bool,
     last_error: Option<failure::Failure>,
 }
-test_access! {
-
 struct Shared {
     state: Mutex<State>,
     #[cfg(not(target_arch = "wasm32"))]
     wake: Condvar,
     storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl Shared {

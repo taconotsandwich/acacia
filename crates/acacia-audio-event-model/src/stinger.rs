@@ -19,18 +19,16 @@ pub enum MusicSync {
 }
 
 impl MusicSync {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            match self {
-                Self::NextCue { name } if name.is_empty() => Err(AudioError::InvalidEvent(
-                    "sync.name: must not be empty".into(),
-                )),
-                Self::Immediate
-                | Self::NextBeat
-                | Self::NextBar
-                | Self::NextCue { .. }
-                | Self::ExitCue => Ok(()),
-            }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        match self {
+            Self::NextCue { name } if name.is_empty() => Err(AudioError::InvalidEvent(
+                "sync.name: must not be empty".into(),
+            )),
+            Self::Immediate
+            | Self::NextBeat
+            | Self::NextBar
+            | Self::NextCue { .. }
+            | Self::ExitCue => Ok(()),
         }
     }
 }
@@ -71,33 +69,33 @@ impl StingerTable {
             .map(|stinger| &mut stinger.event)
             .collect()
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            for (index, stinger) in self.entries.iter().enumerate() {
-                let invalid = |reason: &str| {
-                    Err(AudioError::InvalidEvent(format!(
-                        "entries[{index}].{reason}"
-                    )))
-                };
-                if stinger.trigger.is_empty() {
-                    return invalid("trigger: must not be empty");
-                }
-                if self.entries[..index]
-                    .iter()
-                    .any(|other| other.trigger == stinger.trigger)
-                {
-                    return invalid("trigger: must be unique in the table");
-                }
-                if stinger.event.is_empty() {
-                    return invalid("event: must not be empty");
-                }
-                if !(stinger.dont_repeat_seconds.is_finite() && stinger.dont_repeat_seconds >= 0.0) {
-                    return invalid("dont_repeat_seconds: must be finite and non-negative");
-                }
-                acacia_audio_core::validation::nested_field(&format!("entries[{index}]"), stinger.sync.validate())?;
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        for (index, stinger) in self.entries.iter().enumerate() {
+            let invalid = |reason: &str| {
+                Err(AudioError::InvalidEvent(format!(
+                    "entries[{index}].{reason}"
+                )))
+            };
+            if stinger.trigger.is_empty() {
+                return invalid("trigger: must not be empty");
             }
-            Ok(())
+            if self.entries[..index]
+                .iter()
+                .any(|other| other.trigger == stinger.trigger)
+            {
+                return invalid("trigger: must be unique in the table");
+            }
+            if stinger.event.is_empty() {
+                return invalid("event: must not be empty");
+            }
+            if !(stinger.dont_repeat_seconds.is_finite() && stinger.dont_repeat_seconds >= 0.0) {
+                return invalid("dont_repeat_seconds: must be finite and non-negative");
+            }
+            acacia_audio_core::validation::nested_field(
+                &format!("entries[{index}]"),
+                stinger.sync.validate(),
+            )?;
         }
+        Ok(())
     }
 }

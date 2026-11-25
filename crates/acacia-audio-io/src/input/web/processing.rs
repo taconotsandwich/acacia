@@ -41,8 +41,6 @@ pub(super) fn apply(audio: &web_sys::MediaTrackConstraints, options: AudioInputP
         options.automatic_gain_control,
     ));
 }
-test_access! {
-
 fn state(enabled: Option<bool>) -> AudioInputProcessingState {
     match enabled {
         Some(true) => AudioInputProcessingState::Enabled,
@@ -50,9 +48,6 @@ fn state(enabled: Option<bool>) -> AudioInputProcessingState {
         None => AudioInputProcessingState::Unknown,
     }
 }
-}
-test_access! {
-
 pub(super) fn status(stream: &web_sys::MediaStream) -> AudioInputProcessingStatus {
     let Some(track) = super::tracks(stream).into_iter().next() else {
         return AudioInputProcessingStatus::default();
@@ -63,5 +58,4 @@ pub(super) fn status(stream: &web_sys::MediaStream) -> AudioInputProcessingStatu
         noise_suppression: state(settings.get_noise_suppression()),
         automatic_gain_control: state(settings.get_auto_gain_control()),
     }
-}
 }

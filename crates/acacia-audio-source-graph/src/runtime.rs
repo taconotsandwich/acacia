@@ -36,8 +36,6 @@ pub mod replacement_control;
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
-test_access! {
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 // Audio edges use fixed inline frames so copying an edge never allocates.
 #[allow(clippy::large_enum_variant)]
@@ -47,7 +45,6 @@ enum Sample {
     Integer(i32),
     Boolean(bool),
     Trigger(bool),
-}
 }
 
 impl Sample {
@@ -60,13 +57,11 @@ impl Sample {
             GraphSignal::Trigger => Self::Trigger(false),
         }
     }
-    test_access! {
-        fn float(self) -> f32 {
-            if let Self::Float(value) = self {
-                value
-            } else {
-                0.0
-            }
+    fn float(self) -> f32 {
+        if let Self::Float(value) = self {
+            value
+        } else {
+            0.0
         }
     }
 
@@ -103,8 +98,6 @@ struct Node {
     outputs: DspBuffer<usize>,
     state: NodeState,
 }
-test_access! {
-
 #[derive(Debug)]
 enum NodeState {
     Input(usize),
@@ -147,7 +140,6 @@ enum NodeState {
     },
     Wind(super::wind::Wind),
     Modal(Box<super::modal::Modal>),
-}
 }
 
 /// All buffers and processors are constructed off the render thread. Every

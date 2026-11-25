@@ -79,8 +79,6 @@ unsafe fn factory(
     }
     result
 }
-test_access! {
-
 /// # Safety
 /// Loading runs the library's initializers. The library and its callbacks
 /// must satisfy the processor SDK's pointer and lifetime contracts.
@@ -185,5 +183,4 @@ where
         },
     )));
     Ok(id)
-}
 }

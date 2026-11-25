@@ -15,15 +15,13 @@ pub enum ModulationCombination {
 }
 
 impl ModulationCombination {
-    test_access! {
-        pub fn apply(self, base: f64, source: f64) -> f64 {
-            let value = match self {
-                Self::Multiply => base * source,
-                Self::Add => base + source,
-                Self::Replace => source,
-            };
-            value.clamp(-f64::from(f32::MAX), f64::from(f32::MAX))
-        }
+    pub fn apply(self, base: f64, source: f64) -> f64 {
+        let value = match self {
+            Self::Multiply => base * source,
+            Self::Add => base + source,
+            Self::Replace => source,
+        };
+        value.clamp(-f64::from(f32::MAX), f64::from(f32::MAX))
     }
 
     pub fn bounds(self, base: (f64, f64), source: (f64, f64)) -> (f64, f64) {
@@ -39,8 +37,6 @@ impl ModulationCombination {
         )
     }
 }
-test_access! {
-
 pub fn evaluate(
     modulators: &mut [Option<ModulatorState>; MAX_MODULATORS],
     target: ModulationTarget,
@@ -58,5 +54,4 @@ pub fn evaluate(
             m.combination()
                 .apply(value, f64::from(m.next(rate, inputs.level(slot, frame))))
         })
-}
 }

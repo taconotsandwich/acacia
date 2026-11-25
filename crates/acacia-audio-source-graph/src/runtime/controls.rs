@@ -18,8 +18,6 @@ pub(super) mod snapshot;
 pub mod storage;
 #[cfg(not(feature = "test-support"))]
 mod storage;
-test_access! {
-
 #[derive(Debug)]
 struct Event {
     id: u64,
@@ -27,7 +25,6 @@ struct Event {
     index: usize,
     value: Sample,
     receipt: Option<Arc<GraphInputReceipt>>,
-}
 }
 
 impl Drop for Event {
@@ -118,75 +115,72 @@ impl GraphControl {
     pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
         &self.inputs
     }
-    test_access! {
-
-        pub(crate) fn send(
-            &mut self,
-            name: &str,
-            value: Option<GraphValue>,
-            at: u64,
-        ) -> Result<(), AudioError> {
-            let signal = value.map_or(GraphSignal::Trigger, GraphValue::signal);
-            let Some(index) = self
-                .inputs
-                .iter()
-                .position(|pin| pin.name == name && pin.signal == signal)
-            else {
-                return Err(AudioError::InvalidParameter {
-                    name: "graph input",
-                    reason: "unknown name or mismatched value type",
-                });
-            };
-            if matches!(value, Some(GraphValue::Float(value)) if !value.is_finite()) {
-                return Err(AudioError::InvalidParameter {
-                    name: "graph input",
-                    reason: "float must be finite",
-                });
-            }
-            let capture = self
-                .capture
-                .as_ref()
-                .map(|(capture, clock)| (Arc::clone(capture), Arc::clone(clock)));
-            let producer = self
-                .producer
-                .get_mut()
-                .expect("graph producer is never locked");
-            if producer.is_abandoned() {
-                return Err(AudioError::NoVoiceSlot);
-            }
-            let retired = self
-                .retired
-                .get_mut()
-                .expect("graph retirement consumer is never locked");
-            while retired.pop().is_ok() {}
-            static NEXT_INPUT: AtomicU64 = AtomicU64::new(1);
-            let id = NEXT_INPUT.fetch_add(1, Ordering::Relaxed);
-            let mut sender = EventSender {
-                producer,
-                credits: &self.credits,
-                id,
-                at,
-                index,
-                value,
-            };
-            if let Some((capture, clock)) = capture {
-                capture.submit_graph_input(
-                    RecordedGraphInput {
-                        sequence: 0,
-                        id,
-                        graph_id: self.id,
-                        input: index,
-                        at,
-                        value,
-                        submitted_dsp_sample: clock.current_samples(),
-                        disposition: GraphInputDisposition::Queued,
-                        application: None,
-                    },
-                    &mut sender,
-                )
-            } else {
-                sender.send(None)
-            }
+    pub fn send(
+        &mut self,
+        name: &str,
+        value: Option<GraphValue>,
+        at: u64,
+    ) -> Result<(), AudioError> {
+        let signal = value.map_or(GraphSignal::Trigger, GraphValue::signal);
+        let Some(index) = self
+            .inputs
+            .iter()
+            .position(|pin| pin.name == name && pin.signal == signal)
+        else {
+            return Err(AudioError::InvalidParameter {
+                name: "graph input",
+                reason: "unknown name or mismatched value type",
+            });
+        };
+        if matches!(value, Some(GraphValue::Float(value)) if !value.is_finite()) {
+            return Err(AudioError::InvalidParameter {
+                name: "graph input",
+                reason: "float must be finite",
+            });
+        }
+        let capture = self
+            .capture
+            .as_ref()
+            .map(|(capture, clock)| (Arc::clone(capture), Arc::clone(clock)));
+        let producer = self
+            .producer
+            .get_mut()
+            .expect("graph producer is never locked");
+        if producer.is_abandoned() {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        let retired = self
+            .retired
+            .get_mut()
+            .expect("graph retirement consumer is never locked");
+        while retired.pop().is_ok() {}
+        static NEXT_INPUT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT_INPUT.fetch_add(1, Ordering::Relaxed);
+        let mut sender = EventSender {
+            producer,
+            credits: &self.credits,
+            id,
+            at,
+            index,
+            value,
+        };
+        if let Some((capture, clock)) = capture {
+            capture.submit_graph_input(
+                RecordedGraphInput {
+                    sequence: 0,
+                    id,
+                    graph_id: self.id,
+                    input: index,
+                    at,
+                    value,
+                    submitted_dsp_sample: clock.current_samples(),
+                    disposition: GraphInputDisposition::Queued,
+                    application: None,
+                },
+                &mut sender,
+            )
+        } else {
+            sender.send(None)
         }
     }
 }
@@ -246,44 +240,41 @@ impl PendingControls {
         self.drain();
         self.capture_prepared = true;
     }
-    test_access! {
-
-        pub(super) fn apply(&mut self, at: u64, values: &mut [Sample]) {
-            self.capture_prepared = false;
-            self.drain();
-            let due = self.events.partition_point(|event| event.at <= at);
-            for mut event in self.events.drain(..due) {
-                if let Some(replay) = &mut self.replay {
-                    replay.apply(self.tick, at, &mut self.order, |index, value| {
-                        values[index] = value.map_or(Sample::Trigger(true), Sample::from);
-                    });
-                }
-                values[event.index] = event.value;
-                if let Some(receipt) = event.receipt.take() {
-                    receipt.applied(GraphInputApplication {
-                        sample_index: self.tick,
-                        dsp_sample: at,
-                        order: self.order,
-                    });
-                    if let Err(rtrb::PushError::Full(receipt)) = self.retired.push(receipt) {
-                        // With an abandoned controller, no more inputs can arrive.
-                        // Retain its at-most-C receipts until off-thread reclamation.
-                        self.retained.push(receipt);
-                    }
-                }
-                self.order += 1;
-            }
-            if due != 0 {
-                self.credits.available.fetch_add(due, Ordering::Release);
-            }
+    pub(super) fn apply(&mut self, at: u64, values: &mut [Sample]) {
+        self.capture_prepared = false;
+        self.drain();
+        let due = self.events.partition_point(|event| event.at <= at);
+        for mut event in self.events.drain(..due) {
             if let Some(replay) = &mut self.replay {
                 replay.apply(self.tick, at, &mut self.order, |index, value| {
                     values[index] = value.map_or(Sample::Trigger(true), Sample::from);
                 });
-                replay.finish_sample(self.tick);
             }
-            self.tick += 1;
+            values[event.index] = event.value;
+            if let Some(receipt) = event.receipt.take() {
+                receipt.applied(GraphInputApplication {
+                    sample_index: self.tick,
+                    dsp_sample: at,
+                    order: self.order,
+                });
+                if let Err(rtrb::PushError::Full(receipt)) = self.retired.push(receipt) {
+                    // With an abandoned controller, no more inputs can arrive.
+                    // Retain its at-most-C receipts until off-thread reclamation.
+                    self.retained.push(receipt);
+                }
+            }
+            self.order += 1;
         }
+        if due != 0 {
+            self.credits.available.fetch_add(due, Ordering::Release);
+        }
+        if let Some(replay) = &mut self.replay {
+            replay.apply(self.tick, at, &mut self.order, |index, value| {
+                values[index] = value.map_or(Sample::Trigger(true), Sample::from);
+            });
+            replay.finish_sample(self.tick);
+        }
+        self.tick += 1;
     }
 }
 

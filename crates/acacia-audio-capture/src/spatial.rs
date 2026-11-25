@@ -14,12 +14,7 @@ pub enum Recorded {
         paths: VoicePaths,
     },
 }
-test_access! {
-
 pub(super) type Borrowed<'a> = Recorded;
-}
-
-test_access! {
 
 pub(super) fn capture(command: &SpatialCommand) -> Option<Borrowed<'_>> {
     match command {
@@ -28,7 +23,6 @@ pub(super) fn capture(command: &SpatialCommand) -> Option<Borrowed<'_>> {
             paths: *paths,
         }),
     }
-}
 }
 
 pub(super) fn kind(command: &SpatialCommand) -> &'static str {

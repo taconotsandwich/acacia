@@ -3,29 +3,21 @@ use crate::MidiSampleBank;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::resample::ResampleScratch;
-test_access! {
-
-pub(super) struct Slot {
+pub struct Slot {
     pub note: Option<Note>,
     scratch: ResampleScratch,
 }
-}
-
-test_access! {
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
-pub(super) struct Counters {
+pub struct Counters {
     pub messages: u64,
     pub unsupported: u64,
     pub stolen: u64,
     pub dropped: u64,
     pub unmapped: u64,
 }
-}
 
-test_access! {
-
-pub(super) struct Engine {
+pub struct Engine {
     pub bank: MidiSampleBank,
     pub channels: [Channel; 16],
     pub slots: acacia_audio_core::memory::buffer::DspBuffer<Slot>,
@@ -37,7 +29,6 @@ pub(super) struct Engine {
     pub serial: u64,
     pub device_id: u8,
     _scratch_storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl Engine {
@@ -330,73 +321,70 @@ impl Engine {
             }
         }
     }
-    test_access! {
-
-        fn control(&mut self, channel: usize, controller: u8, value: u8) {
-            let state = &mut self.channels[channel];
-            match controller {
-                0 => state.pending_bank = u16::from(value) * 128 + (state.pending_bank & 127),
-                32 => state.pending_bank = (state.pending_bank & !127) + u16::from(value),
-                1 => state.modulation = value,
-                7 => state.volume = value,
-                10 => state.pan = value,
-                11 => state.expression = value,
-                6 | 38 | 96 | 97 => state.data_entry(controller, value),
-                100 => {
-                    state.rpn = (state.rpn & !127) + u16::from(value);
-                    state.nrpn_selected = false;
-                }
-                101 => {
-                    state.rpn = u16::from(value) * 128 + (state.rpn & 127);
-                    state.nrpn_selected = false;
-                }
-                98 | 99 => state.nrpn_selected = true,
-                64 => {
-                    state.sustain = value >= 64;
-                    self.release_pedals(channel);
-                }
-                66 => {
-                    let pressed = value >= 64;
-                    if pressed && !state.sostenuto {
-                        for slot in &mut self.slots {
-                            if let Some(note) = &mut slot.note
-                                && usize::from(note.channel) == channel
-                                && note.held
-                            {
-                                note.sostenuto = true;
-                            }
-                        }
-                    }
-                    state.sostenuto = pressed;
-                    self.release_pedals(channel);
-                }
-                120 => {
-                    for slot in &mut self.slots {
-                        if slot
-                            .note
-                            .as_ref()
-                            .is_some_and(|note| usize::from(note.channel) == channel)
-                        {
-                            slot.note = None;
-                        }
-                    }
-                }
-                121 => {
-                    state.reset_controllers(value == 127);
-                    self.release_pedals(channel);
-                }
-                123 => {
+    fn control(&mut self, channel: usize, controller: u8, value: u8) {
+        let state = &mut self.channels[channel];
+        match controller {
+            0 => state.pending_bank = u16::from(value) * 128 + (state.pending_bank & 127),
+            32 => state.pending_bank = (state.pending_bank & !127) + u16::from(value),
+            1 => state.modulation = value,
+            7 => state.volume = value,
+            10 => state.pan = value,
+            11 => state.expression = value,
+            6 | 38 | 96 | 97 => state.data_entry(controller, value),
+            100 => {
+                state.rpn = (state.rpn & !127) + u16::from(value);
+                state.nrpn_selected = false;
+            }
+            101 => {
+                state.rpn = u16::from(value) * 128 + (state.rpn & 127);
+                state.nrpn_selected = false;
+            }
+            98 | 99 => state.nrpn_selected = true,
+            64 => {
+                state.sustain = value >= 64;
+                self.release_pedals(channel);
+            }
+            66 => {
+                let pressed = value >= 64;
+                if pressed && !state.sostenuto {
                     for slot in &mut self.slots {
                         if let Some(note) = &mut slot.note
                             && usize::from(note.channel) == channel
+                            && note.held
                         {
-                            note.held = false;
+                            note.sostenuto = true;
                         }
                     }
-                    self.release_pedals(channel);
                 }
-                _ => self.counters.unsupported = self.counters.unsupported.saturating_add(1),
+                state.sostenuto = pressed;
+                self.release_pedals(channel);
             }
+            120 => {
+                for slot in &mut self.slots {
+                    if slot
+                        .note
+                        .as_ref()
+                        .is_some_and(|note| usize::from(note.channel) == channel)
+                    {
+                        slot.note = None;
+                    }
+                }
+            }
+            121 => {
+                state.reset_controllers(value == 127);
+                self.release_pedals(channel);
+            }
+            123 => {
+                for slot in &mut self.slots {
+                    if let Some(note) = &mut slot.note
+                        && usize::from(note.channel) == channel
+                    {
+                        note.held = false;
+                    }
+                }
+                self.release_pedals(channel);
+            }
+            _ => self.counters.unsupported = self.counters.unsupported.saturating_add(1),
         }
     }
 

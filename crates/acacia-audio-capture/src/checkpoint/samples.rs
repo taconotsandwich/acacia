@@ -6,8 +6,6 @@ use crate::RecordedSource;
 use acacia_audio_mixer::mixer::state::{ActiveVoice, VoiceSampleSource};
 
 use acacia_audio_core::VoiceId;
-test_access! {
-
 #[derive(Debug)]
 enum Data {
     Pcm(Arc<[f32]>),
@@ -20,15 +18,11 @@ enum Data {
         replacement: Option<Arc<acacia_audio_source_graph::runtime::GraphAssets>>,
     },
 }
-}
 
 type Captured = (VoiceId, Data);
-test_access! {
-
 #[derive(Debug)]
 pub(crate) struct Samples {
     captured: CapturedQueue<Captured>,
-}
 }
 
 impl Samples {
@@ -75,30 +69,25 @@ impl Samples {
             _ => None,
         }
     }
-    test_access! {
-
-        pub(crate) fn capture(&self, voice: &ActiveVoice) -> bool {
-            let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
-                Data::Graph {
-                    current: Arc::clone(graph.recording_renderer().recording_assets()),
-                    replacement: graph
-                        .recording_replacement()
-                        .map(|replacement| {
-                            Arc::clone(replacement.recording_renderer().recording_assets())
-                        }),
-                }
-            } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
-                Data::Midi {
-                    current: sampler.capture_bank().clone(),
-                    replacement: midi_replacement(voice).cloned(),
-                }
-            } else if let Some(samples) = Self::pcm(voice) {
-                Data::Pcm(Arc::clone(samples))
-            } else {
-                return true;
-            };
-            self.captured.push((voice.id, data))
-        }
+    pub(crate) fn capture(&self, voice: &ActiveVoice) -> bool {
+        let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
+            Data::Graph {
+                current: Arc::clone(graph.recording_renderer().recording_assets()),
+                replacement: graph.recording_replacement().map(|replacement| {
+                    Arc::clone(replacement.recording_renderer().recording_assets())
+                }),
+            }
+        } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
+            Data::Midi {
+                current: sampler.capture_bank().clone(),
+                replacement: midi_replacement(voice).cloned(),
+            }
+        } else if let Some(samples) = Self::pcm(voice) {
+            Data::Pcm(Arc::clone(samples))
+        } else {
+            return true;
+        };
+        self.captured.push((voice.id, data))
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {

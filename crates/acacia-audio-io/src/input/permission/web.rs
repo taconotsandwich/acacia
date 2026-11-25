@@ -19,13 +19,10 @@ const UNDETERMINED: u8 = 0;
 const PENDING: u8 = 1;
 const GRANTED: u8 = 2;
 const DENIED: u8 = 3;
-test_access! {
-
 #[derive(Debug, Default)]
 pub(in crate::input) struct Permission {
     state: Arc<AtomicU8>,
     error: Arc<Mutex<Option<String>>>,
-}
 }
 
 impl Permission {

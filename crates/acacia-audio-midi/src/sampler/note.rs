@@ -5,10 +5,8 @@ use super::{
 use crate::{MidiArticulation, MidiRegion, MidiSampleBank};
 use acacia_audio_core::AudioClipData;
 use acacia_audio_core::resample::{BufferedLoop, ResampleScratch, buffered_frame};
-test_access! {
-
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub(super) struct Note {
+pub struct Note {
     pub channel: u8,
     pub key: u8,
     pub effective_key: u8,
@@ -26,7 +24,6 @@ pub(super) struct Note {
     amplitude: Envelope,
     pitch: Envelope,
     finished: bool,
-}
 }
 
 impl Note {

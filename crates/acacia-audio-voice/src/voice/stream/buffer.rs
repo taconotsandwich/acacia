@@ -223,14 +223,11 @@ pub(super) fn sample_bytes(samples: usize) -> Result<u64, acacia_audio_core::Aud
         .map(|bytes| bytes as u64)
         .ok_or_else(storage_error)
 }
-test_access! {
-
 fn storage_error() -> acacia_audio_core::AudioError {
     acacia_audio_core::AudioError::InvalidParameter {
         name: "stream capacity",
         reason: "must have a valid format and representable, allocatable storage",
     }
-}
 }
 
 #[cfg(test)]

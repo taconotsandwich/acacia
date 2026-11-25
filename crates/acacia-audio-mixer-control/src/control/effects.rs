@@ -5,29 +5,27 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
-    test_access! {
-        pub(crate) fn set_effect(
-            &mut self,
-            bus: BusId,
-            slot: usize,
-            config: Option<&DspEffectConfig>,
-        ) -> Result<(), AudioError> {
-            self.bus_index(bus)?;
-            if slot >= MAX_EFFECTS {
-                return Err(invalid("slot", "effect slot must be in 0..8"));
-            }
-            let effect = config
-                .map(|config| {
-                    config.build(
-                        self.resources.limits.max_frames,
-                        self.resources.limits.out_channels,
-                        self.resources.sample_rate,
-                        &self.memory,
-                    )
-                })
-                .transpose()?;
-            self.install_effect(bus, slot, effect, config)
+    pub fn set_effect(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        config: Option<&DspEffectConfig>,
+    ) -> Result<(), AudioError> {
+        self.bus_index(bus)?;
+        if slot >= MAX_EFFECTS {
+            return Err(invalid("slot", "effect slot must be in 0..8"));
         }
+        let effect = config
+            .map(|config| {
+                config.build(
+                    self.resources.limits.max_frames,
+                    self.resources.limits.out_channels,
+                    self.resources.sample_rate,
+                    &self.memory,
+                )
+            })
+            .transpose()?;
+        self.install_effect(bus, slot, effect, config)
     }
 
     /// Hand `effect` to the render thread in `slot`, or empty the slot with

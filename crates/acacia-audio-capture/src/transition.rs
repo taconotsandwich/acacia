@@ -62,50 +62,46 @@ impl Serialize for BorrowedVoices<'_> {
 }
 
 impl<'a> BorrowedTransition<'a> {
-    test_access! {
-        pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
-            let AudioCommand::TransitionGroup(group) = command else {
-                return None;
-            };
-            if group.fade_at.is_some() || group.fade_ready || group.stopping {
-                return None;
-            }
-            let bridge = match &group.bridge {
-                None => None,
-                Some(bridge) => {
-                    if bridge.last_sample.is_some() || bridge.running || bridge.fading {
-                        return None;
-                    }
-                    Some(RecordedTransitionBridge {
-                        slot: bridge.slot,
-                        voice: bridge.voice,
-                        remaining: bridge.remaining,
-                        readiness: Default::default(),
-                    })
-                }
-            };
-            for voice in &group.voices {
-                BorrowedPreparedVoice::capture(voice.as_ref()?)?;
-            }
-            Some(Self {
-                voices: BorrowedVoices(group),
-                old: &group.old,
-                at: group.at,
-                fade: group.fade,
-                late_policy: group.late_policy,
-                overlap: group.overlap,
-                bridge,
-                sample_rate: group.rate,
-                readiness: Default::default(),
-                cancellation: Default::default(),
-                fade_commit: Default::default(),
-                checkpoint: None,
-            })
+    pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
+        let AudioCommand::TransitionGroup(group) = command else {
+            return None;
+        };
+        if group.fade_at.is_some() || group.fade_ready || group.stopping {
+            return None;
         }
+        let bridge = match &group.bridge {
+            None => None,
+            Some(bridge) => {
+                if bridge.last_sample.is_some() || bridge.running || bridge.fading {
+                    return None;
+                }
+                Some(RecordedTransitionBridge {
+                    slot: bridge.slot,
+                    voice: bridge.voice,
+                    remaining: bridge.remaining,
+                    readiness: Default::default(),
+                })
+            }
+        };
+        for voice in &group.voices {
+            BorrowedPreparedVoice::capture(voice.as_ref()?)?;
+        }
+        Some(Self {
+            voices: BorrowedVoices(group),
+            old: &group.old,
+            at: group.at,
+            fade: group.fade,
+            late_policy: group.late_policy,
+            overlap: group.overlap,
+            bridge,
+            sample_rate: group.rate,
+            readiness: Default::default(),
+            cancellation: Default::default(),
+            fade_commit: Default::default(),
+            checkpoint: None,
+        })
     }
 }
-test_access! {
-
 #[derive(Debug)]
 pub(super) struct TransitionObserver {
     start: Arc<GroupStart>,
@@ -113,29 +109,26 @@ pub(super) struct TransitionObserver {
     progress: Arc<TransitionProgress>,
     cursors: [u64; 4],
 }
-}
 
 impl TransitionObserver {
-    test_access! {
-        pub(super) fn capture(group: &VoiceTransition) -> Self {
-            let cursors = [
-                group.start.readiness.capture_cursor(),
-                group.progress.cancellation.capture_cursor(),
-                group.progress.fade_commit.capture_cursor(),
-                group
-                    .bridge
-                    .as_ref()
-                    .map_or(0, |bridge| bridge.start.readiness.capture_cursor()),
-            ];
-            Self {
-                start: Arc::clone(&group.start),
-                bridge: group
-                    .bridge
-                    .as_ref()
-                    .map(|bridge| Arc::clone(&bridge.start)),
-                progress: Arc::clone(&group.progress),
-                cursors,
-            }
+    pub(super) fn capture(group: &VoiceTransition) -> Self {
+        let cursors = [
+            group.start.readiness.capture_cursor(),
+            group.progress.cancellation.capture_cursor(),
+            group.progress.fade_commit.capture_cursor(),
+            group
+                .bridge
+                .as_ref()
+                .map_or(0, |bridge| bridge.start.readiness.capture_cursor()),
+        ];
+        Self {
+            start: Arc::clone(&group.start),
+            bridge: group
+                .bridge
+                .as_ref()
+                .map(|bridge| Arc::clone(&bridge.start)),
+            progress: Arc::clone(&group.progress),
+            cursors,
         }
     }
 
@@ -181,65 +174,64 @@ impl RecordedTransition {
             stopping: false,
         })))
     }
-    test_access! {
-
-        pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-            if self.sample_rate != rate
-                || self.voices.is_empty()
-                || self.voices.len()
-                    > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
-                || self.old.len()
-                    > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
-            {
-                return Err(super::replay::invalid("invalid recorded transition shape"));
-            }
-            self.fade.validate()?;
-            self.readiness.validate()?;
-            self.cancellation.validate()?;
-            self.fade_commit.validate()?;
-            for voice in &self.voices {
-                voice.validate(rate)?;
-            }
-            if let Some(bridge) = &self.bridge {
-                bridge.readiness.validate()?;
-                let departed = self
-                    .checkpoint
-                    .and_then(|state| state.bridge)
-                    .is_some_and(|state| state.last_sample.is_some());
-                if !self.overlap
-                    || (departed && bridge.slot > self.voices.len())
-                    || (!departed
-                        && self
-                            .voices
-                            .get(bridge.slot)
-                            .map(|voice| voice.playback.voice_id)
-                            != Some(bridge.voice))
-                    || !self.old.contains(&bridge.voice)
-                {
-                    return Err(super::replay::invalid(
-                        "invalid recorded transition instrument",
-                    ));
-                }
-            }
-            if let Some(state) = self.checkpoint
-                && (state.bridge.is_some() != self.bridge.is_some()
-                    || state.bridge.is_some_and(|bridge| {
-                        bridge.start == state.start
-                            || (bridge.last_sample.is_none() && (bridge.running || bridge.fading))
-                            || (bridge.fading
-                                && self
-                                    .bridge
-                                    .as_ref()
-                                    .is_some_and(|value| value.remaining != 0))
-                            || (bridge.last_sample.is_some() && state.fade_at.is_some())
-                    }))
+    pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
+        if self.sample_rate != rate
+            || self.voices.is_empty()
+            || self.voices.len()
+                > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
+                    + usize::from(self.bridge.is_some())
+            || self.old.len()
+                > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
+                    + usize::from(self.bridge.is_some())
+        {
+            return Err(super::replay::invalid("invalid recorded transition shape"));
+        }
+        self.fade.validate()?;
+        self.readiness.validate()?;
+        self.cancellation.validate()?;
+        self.fade_commit.validate()?;
+        for voice in &self.voices {
+            voice.validate(rate)?;
+        }
+        if let Some(bridge) = &self.bridge {
+            bridge.readiness.validate()?;
+            let departed = self
+                .checkpoint
+                .and_then(|state| state.bridge)
+                .is_some_and(|state| state.last_sample.is_some());
+            if !self.overlap
+                || (departed && bridge.slot > self.voices.len())
+                || (!departed
+                    && self
+                        .voices
+                        .get(bridge.slot)
+                        .map(|voice| voice.playback.voice_id)
+                        != Some(bridge.voice))
+                || !self.old.contains(&bridge.voice)
             {
                 return Err(super::replay::invalid(
-                    "invalid transition checkpoint shape",
+                    "invalid recorded transition instrument",
                 ));
             }
-            Ok(())
         }
+        if let Some(state) = self.checkpoint
+            && (state.bridge.is_some() != self.bridge.is_some()
+                || state.bridge.is_some_and(|bridge| {
+                    bridge.start == state.start
+                        || (bridge.last_sample.is_none() && (bridge.running || bridge.fading))
+                        || (bridge.fading
+                            && self
+                                .bridge
+                                .as_ref()
+                                .is_some_and(|value| value.remaining != 0))
+                        || (bridge.last_sample.is_some() && state.fade_at.is_some())
+                }))
+        {
+            return Err(super::replay::invalid(
+                "invalid transition checkpoint shape",
+            ));
+        }
+        Ok(())
     }
 
     pub(super) fn prepare(

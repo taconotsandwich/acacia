@@ -175,33 +175,30 @@ impl VoiceMonitor {
             None,
         ))
     }
-    test_access! {
-
-        /// Meter a block on its way out of the voice. `input` is the block before
-        /// the voice's gains and `output` the block after them. Peak and RMS take
-        /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
-        /// the two blocks' energy, so a silent input leaves it as it was.
-        pub fn record_contribution(
-            &self,
-            input: &[f32],
-            output: &[f32],
-            channels: usize,
-            sample_rate: u32,
-        ) {
-            let meter = &self.0.contribution;
-            let frames = output.len() / channels;
-            let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
-            let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
-            let (peak, energy_out) = block_levels(output);
-            let (_, energy_in) = block_levels(input);
-            store_finite(&meter.peak, peak.max(held));
-            store_finite(
-                &meter.rms,
-                (energy_out / output.len().max(1) as f64).sqrt() as f32,
-            );
-            if energy_in > 0.0 {
-                store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
-            }
+    /// Meter a block on its way out of the voice. `input` is the block before
+    /// the voice's gains and `output` the block after them. Peak and RMS take
+    /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
+    /// the two blocks' energy, so a silent input leaves it as it was.
+    pub fn record_contribution(
+        &self,
+        input: &[f32],
+        output: &[f32],
+        channels: usize,
+        sample_rate: u32,
+    ) {
+        let meter = &self.0.contribution;
+        let frames = output.len() / channels;
+        let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
+        let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
+        let (peak, energy_out) = block_levels(output);
+        let (_, energy_in) = block_levels(input);
+        store_finite(&meter.peak, peak.max(held));
+        store_finite(
+            &meter.rms,
+            (energy_out / output.len().max(1) as f64).sqrt() as f32,
+        );
+        if energy_in > 0.0 {
+            store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
         }
     }
 
@@ -228,32 +225,22 @@ impl VoiceMonitor {
     pub fn dropped_markers(&self) -> u64 {
         self.0.timeline.dropped()
     }
-    test_access! {
-
-        pub fn take_marker_writer(&self) -> Option<MarkerWriter> {
-            if self.1.is_some() {
-                return None;
-            }
-            self.0.timeline.take_marker_writer()
+    pub fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        if self.1.is_some() {
+            return None;
         }
+        self.0.timeline.take_marker_writer()
     }
 
     pub fn rebase(&self, position: f64, offset: f64) {
         self.0.timeline.rebase(position, offset);
     }
-    test_access! {
-
-        pub fn record_progress(
-            &self,
-            progress: RenderProgress,
-            writer: Option<&mut MarkerWriter>,
-        ) {
-            if self.1.is_some() {
-                self.defer_progress(progress);
-                return;
-            }
-            self.0.timeline.record(progress, writer);
+    pub fn record_progress(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
+        if self.1.is_some() {
+            self.defer_progress(progress);
+            return;
         }
+        self.0.timeline.record(progress, writer);
     }
 
     pub fn read(&self) -> VoiceStatus {

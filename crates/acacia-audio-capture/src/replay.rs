@@ -254,14 +254,11 @@ impl AudioCommandReplay {
         Ok(())
     }
 }
-test_access! {
-
 pub(super) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "command replay",
         reason,
     }
-}
 }
 
 fn reserve_queue<T>(

@@ -1,12 +1,3 @@
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 pub mod bank;
 pub mod message;
 pub mod sampler;
@@ -21,8 +12,11 @@ pub use bank::{
 pub use bank::{articulation, recording};
 pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
 pub use sampler::{MidiSamplerMonitor, MidiSamplerOptions, MidiSamplerStatus};
-test_access! {
-fn invalid(reason: &'static str)->acacia_audio_core::AudioError {acacia_audio_core::AudioError::InvalidParameter{name:"MIDI",reason}}
+fn invalid(reason: &'static str) -> acacia_audio_core::AudioError {
+    acacia_audio_core::AudioError::InvalidParameter {
+        name: "MIDI",
+        reason,
+    }
 }
 
 pub mod decoder;

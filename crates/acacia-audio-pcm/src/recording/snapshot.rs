@@ -1,6 +1,4 @@
 use super::*;
-test_access! {
-
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Checkpoint {
     next_frame: Option<u64>,
@@ -9,7 +7,6 @@ pub(crate) struct Checkpoint {
     limit_reached: bool,
     dropped_frames: u64,
     discontinuities: u64,
-}
 }
 
 impl Writer {

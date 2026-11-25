@@ -63,14 +63,11 @@ fn read_status(session: &AVAudioSession) -> AudioInputProcessingStatus {
         automatic_gain_control: AudioInputProcessingState::Disabled,
     }
 }
-test_access! {
-
 pub(crate) fn status() -> AudioInputProcessingStatus {
     let _requests = REQUESTS.lock().unwrap();
     // SAFETY: the singleton is live; read_status guards optional selectors.
     let session = unsafe { AVAudioSession::sharedInstance() };
     read_status(&session)
-}
 }
 
 pub(crate) fn voice_allowed() -> bool {

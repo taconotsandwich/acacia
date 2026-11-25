@@ -82,8 +82,6 @@ pub use fake::Permission;
 #[cfg(all(not(any(test, feature = "test-support")), target_arch = "wasm32"))]
 pub(super) use web::Permission;
 
-test_access! {
-
 /// Platforms without a microphone permission.
 #[cfg(all(
     not(any(test, feature = "test-support")),
@@ -96,7 +94,6 @@ test_access! {
 ))]
 #[derive(Debug, Default)]
 pub(super) struct Permission;
-}
 
 #[cfg(all(
     not(any(test, feature = "test-support")),

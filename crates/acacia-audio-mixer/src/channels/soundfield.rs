@@ -176,12 +176,9 @@ impl PreparedAmbisonic {
             }
         }
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            self.filter.reset();
-            self.paths.reset();
-        }
+    pub(crate) fn reset(&mut self) {
+        self.filter.reset();
+        self.paths.reset();
     }
 }
 

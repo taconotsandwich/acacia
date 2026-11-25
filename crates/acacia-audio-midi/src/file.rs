@@ -114,13 +114,10 @@ pub struct MidiFile {
     division: MidiFileDivision,
     tracks: Arc<Storage<MidiFileTrack>>,
 }
-test_access! {
-
 #[derive(Debug)]
 struct Storage<T> {
     values: Vec<T>,
     reservation: MemoryReservation,
-}
 }
 
 impl<T> std::ops::Deref for Storage<T> {

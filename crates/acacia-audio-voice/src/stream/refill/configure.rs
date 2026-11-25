@@ -1,14 +1,11 @@
 use super::*;
 use crate::voice::stream::resize::PreparedStreamBuffer;
 use acacia_audio_codec::StreamBufferOptionsInternal;
-test_access! {
-
 pub(crate) struct PreparedStreamPolicy {
     buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     capacity_frames: usize,
     replacement: Option<PreparedStreamBuffer>,
     input: DecodeInput,
-}
 }
 
 impl DecodedStream {

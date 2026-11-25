@@ -38,30 +38,28 @@ pub(super) struct Selection {
 }
 
 impl Selection {
-    test_access! {
-        pub(super) fn new(
-            context: web_sys::AudioContext,
-            control: AudioRuntimeControl,
-            closed: Arc<AtomicBool>,
-            format: AudioOutputFormat,
-            completed: Arc<Mutex<Option<WebOutputChange>>>,
-        ) -> Rc<Self> {
-            let selection = Rc::new(Self {
-                context,
-                control,
-                closed,
-                format: RefCell::new(format),
-                device: RefCell::new(None),
-                pending: RefCell::new(None),
-                running: Cell::new(false),
-                retired: Cell::new(false),
-                recovery: RefCell::new(None),
-                deferred: RefCell::new(None),
-                completed,
-            });
-            selection.refresh_support();
-            selection
-        }
+    pub(super) fn new(
+        context: web_sys::AudioContext,
+        control: AudioRuntimeControl,
+        closed: Arc<AtomicBool>,
+        format: AudioOutputFormat,
+        completed: Arc<Mutex<Option<WebOutputChange>>>,
+    ) -> Rc<Self> {
+        let selection = Rc::new(Self {
+            context,
+            control,
+            closed,
+            format: RefCell::new(format),
+            device: RefCell::new(None),
+            pending: RefCell::new(None),
+            running: Cell::new(false),
+            retired: Cell::new(false),
+            recovery: RefCell::new(None),
+            deferred: RefCell::new(None),
+            completed,
+        });
+        selection.refresh_support();
+        selection
     }
 
     pub(super) fn refresh_support(&self) {

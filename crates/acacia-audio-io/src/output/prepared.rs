@@ -28,8 +28,6 @@ pub mod storage;
 
 #[cfg(not(feature = "test-support"))]
 mod storage;
-test_access! {
-
 struct Block {
     samples: Box<[f32]>,
     playback: acacia_audio_voice::voice::monitor::delivery::PlaybackBatch,
@@ -38,9 +36,6 @@ struct Block {
     generation: u64,
     _reservation: acacia_audio_core::memory::MemoryReservation,
 }
-}
-
-test_access! {
 
 pub(super) struct PreparedConsumer {
     pub(super) mix_layout: Arc<acacia_audio_mixer::state::prepared_layout::PreparedLayout>,
@@ -55,9 +50,6 @@ pub(super) struct PreparedConsumer {
     wake: super::worker::RenderWake,
     _queues: Arc<acacia_audio_core::memory::MemoryReservation>,
 }
-}
-test_access! {
-
 pub(super) struct RenderProducer {
     #[cfg(any(
         not(target_arch = "wasm32"),
@@ -87,86 +79,83 @@ pub(super) struct RenderProducer {
     _queues: Arc<acacia_audio_core::memory::MemoryReservation>,
     _free_storage: acacia_audio_core::memory::MemoryReservation,
 }
-}
 
 impl RenderProducer {
-    test_access! {
-        pub(super) fn new(
-            mut mixer: MixerEngine,
-            commands: RuntimeReceiver<RuntimeAudioCommand>,
-            reclaims: ReclaimReceiver,
-            control: AudioRuntimeControl,
-            block_frames: usize,
-            max_frames: usize,
-            channels: usize,
-        ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), acacia_audio_core::AudioError> {
-            // Callback capacity must not reduce the resolved producer block size.
-            let max_frames = max_frames.max(block_frames).max(1);
-            let mut storage =
-                storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
-            let mut free = Vec::with_capacity(BLOCKS);
-            for _ in 0..BLOCKS {
-                free.push(storage.block());
-            }
-            let clock = mixer.clock_handle();
-            mixer.prepare_render(
-                acacia_audio_core::RenderLimits::new(max_frames, channels),
-                clock.sample_rate(),
-            )?;
-            let resources = mixer.render_resources()?;
-            let mix_layout = Arc::clone(&resources.mix_layout);
-            mixer.clock = Arc::new(clock.render_clock());
-            let delivery = DeliveryQueue::new(&control.memory)?;
-            mixer.defer_publications(delivery.clone());
-            let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
-            let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
-            let counters = counters::FrameCounters::new(
-                block_frames.clamp(1, max_frames),
-                max_frames,
-                &control.memory,
-            )?;
-            let wake = super::worker::RenderWake::new(&control.memory)?;
-            let consumer = PreparedConsumer {
-                wake: wake.clone(),
-                mix_layout,
-                ready: ready_rx,
-                recycled: recycled_tx,
-                current: None,
-                clock: Arc::clone(&clock),
-                control: control.clone(),
-                counters: counters.clone(),
-                channels,
-                min_frames: block_frames.max(1),
-                _queues: storage.queues.clone(),
-            };
-            let generation = control.current_generation();
-            let producer = Self {
-                #[cfg(any(
-                    not(target_arch = "wasm32"),
-                    all(feature = "web-worklet", target_feature = "atomics")
-                ))]
-                wake,
-                activated: false,
-                mixer,
-                resources,
-                commands,
-                reclaims,
-                control,
-                generation,
-                pending_command: None,
-                ready,
-                recycled,
-                free,
-                clock: Arc::clone(&clock),
-                counters,
-                max_frames,
-                channels,
-                delivery,
-                _queues: storage.queues,
-                _free_storage: storage.free,
-            };
-            Ok((producer, consumer, clock))
+    pub(super) fn new(
+        mut mixer: MixerEngine,
+        commands: RuntimeReceiver<RuntimeAudioCommand>,
+        reclaims: ReclaimReceiver,
+        control: AudioRuntimeControl,
+        block_frames: usize,
+        max_frames: usize,
+        channels: usize,
+    ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), acacia_audio_core::AudioError> {
+        // Callback capacity must not reduce the resolved producer block size.
+        let max_frames = max_frames.max(block_frames).max(1);
+        let mut storage =
+            storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
+        let mut free = Vec::with_capacity(BLOCKS);
+        for _ in 0..BLOCKS {
+            free.push(storage.block());
         }
+        let clock = mixer.clock_handle();
+        mixer.prepare_render(
+            acacia_audio_core::RenderLimits::new(max_frames, channels),
+            clock.sample_rate(),
+        )?;
+        let resources = mixer.render_resources()?;
+        let mix_layout = Arc::clone(&resources.mix_layout);
+        mixer.clock = Arc::new(clock.render_clock());
+        let delivery = DeliveryQueue::new(&control.memory)?;
+        mixer.defer_publications(delivery.clone());
+        let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
+        let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
+        let counters = counters::FrameCounters::new(
+            block_frames.clamp(1, max_frames),
+            max_frames,
+            &control.memory,
+        )?;
+        let wake = super::worker::RenderWake::new(&control.memory)?;
+        let consumer = PreparedConsumer {
+            wake: wake.clone(),
+            mix_layout,
+            ready: ready_rx,
+            recycled: recycled_tx,
+            current: None,
+            clock: Arc::clone(&clock),
+            control: control.clone(),
+            counters: counters.clone(),
+            channels,
+            min_frames: block_frames.max(1),
+            _queues: storage.queues.clone(),
+        };
+        let generation = control.current_generation();
+        let producer = Self {
+            #[cfg(any(
+                not(target_arch = "wasm32"),
+                all(feature = "web-worklet", target_feature = "atomics")
+            ))]
+            wake,
+            activated: false,
+            mixer,
+            resources,
+            commands,
+            reclaims,
+            control,
+            generation,
+            pending_command: None,
+            ready,
+            recycled,
+            free,
+            clock: Arc::clone(&clock),
+            counters,
+            max_frames,
+            channels,
+            delivery,
+            _queues: storage.queues,
+            _free_storage: storage.free,
+        };
+        Ok((producer, consumer, clock))
     }
 
     pub(super) fn activate(&mut self) {
@@ -463,16 +452,13 @@ impl PreparedConsumer {
     pub(super) fn commit(&mut self, frames: usize) -> usize {
         self.consume(None, frames)
     }
-    test_access! {
-
-        /// Copy already rendered PCM. Returns the number of output frames whose
-        /// producer missed its deadline. No DSP, allocation, destruction or locks.
-        pub(super) fn render(&mut self, output: &mut [f32]) -> usize {
-            output.fill(0.0);
-            let frames = output.len() / self.channels;
-            self.request_frames(frames, frames);
-            self.consume(Some(output), frames)
-        }
+    /// Copy already rendered PCM. Returns the number of output frames whose
+    /// producer missed its deadline. No DSP, allocation, destruction or locks.
+    pub(super) fn render(&mut self, output: &mut [f32]) -> usize {
+        output.fill(0.0);
+        let frames = output.len() / self.channels;
+        self.request_frames(frames, frames);
+        self.consume(Some(output), frames)
     }
 
     fn consume(&mut self, mut output: Option<&mut [f32]>, frames: usize) -> usize {

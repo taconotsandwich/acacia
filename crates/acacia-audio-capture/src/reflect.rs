@@ -22,8 +22,6 @@ pub enum Recorded {
         taps: Vec<VoiceTap>,
     },
 }
-test_access! {
-
 #[derive(Debug, Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum Borrowed<'a> {
@@ -35,9 +33,6 @@ pub(super) enum Borrowed<'a> {
         taps: &'a [VoiceTap],
     },
 }
-}
-
-test_access! {
 
 pub(super) fn capture(command: &ReflectCommand) -> Option<Borrowed<'_>> {
     Some(match command {
@@ -49,7 +44,6 @@ pub(super) fn capture(command: &ReflectCommand) -> Option<Borrowed<'_>> {
             taps,
         },
     })
-}
 }
 
 pub(super) fn kind(command: &ReflectCommand) -> &'static str {

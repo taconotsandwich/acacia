@@ -130,93 +130,75 @@ impl AudioDiagnostics {
             stream_measurements: stream.measurements,
         }
     }
-    test_access! {
-
-        pub fn reject_scheduled(&self) {
-            self.inner
-                .scheduled_rejected
-                .fetch_add(1, Ordering::Relaxed);
-        }
+    pub fn reject_scheduled(&self) {
+        self.inner
+            .scheduled_rejected
+            .fetch_add(1, Ordering::Relaxed);
     }
 
-    test_access! {
-
-        pub fn drop_command(&self) {
-            self.inner.commands_dropped.fetch_add(1, Ordering::Relaxed);
-        }
+    pub fn drop_command(&self) {
+        self.inner.commands_dropped.fetch_add(1, Ordering::Relaxed);
     }
 
-    test_access! {
-
-        pub fn record_render_cost(
-            &self,
-            window: u64,
-            elapsed: Duration,
-            frames: usize,
-            sample_rate: u32,
-        ) {
-            let budget = if frames != 0 && sample_rate != 0 {
-                // Normalize each measurement to one second of output before
-                // averaging, so changing callback sizes does not distort load.
-                let normalized =
-                    elapsed.as_nanos().saturating_mul(u128::from(sample_rate)) / frames as u128;
-                Some(Duration::from_nanos(
-                    normalized.min(u128::from(u64::MAX)) as u64
-                ))
-            } else {
-                None
-            };
-            self.inner
-                .render
-                .record_all(window, [Some(elapsed), budget]);
-        }
+    pub fn record_render_cost(
+        &self,
+        window: u64,
+        elapsed: Duration,
+        frames: usize,
+        sample_rate: u32,
+    ) {
+        let budget = if frames != 0 && sample_rate != 0 {
+            // Normalize each measurement to one second of output before
+            // averaging, so changing callback sizes does not distort load.
+            let normalized =
+                elapsed.as_nanos().saturating_mul(u128::from(sample_rate)) / frames as u128;
+            Some(Duration::from_nanos(
+                normalized.min(u128::from(u64::MAX)) as u64
+            ))
+        } else {
+            None
+        };
+        self.inner
+            .render
+            .record_all(window, [Some(elapsed), budget]);
     }
 
-    test_access! {
-
-        pub fn record_stream_cost(
-            &self,
-            window: u64,
-            elapsed: Duration,
-            io: acacia_audio_codec::stream::io::IoCost,
-        ) {
-            self.inner.stream.record_all(
-                window,
-                [
-                    Some(elapsed),
-                    Some(elapsed.saturating_sub(io.elapsed)),
-                    Some(io.elapsed),
-                ],
-            );
-            self.inner
-                .stream_io_calls
-                .fetch_add(io.calls, Ordering::Relaxed);
-            self.inner
-                .stream_io_bytes
-                .fetch_add(io.bytes, Ordering::Relaxed);
-        }
+    pub fn record_stream_cost(
+        &self,
+        window: u64,
+        elapsed: Duration,
+        io: acacia_audio_codec::stream::io::IoCost,
+    ) {
+        self.inner.stream.record_all(
+            window,
+            [
+                Some(elapsed),
+                Some(elapsed.saturating_sub(io.elapsed)),
+                Some(io.elapsed),
+            ],
+        );
+        self.inner
+            .stream_io_calls
+            .fetch_add(io.calls, Ordering::Relaxed);
+        self.inner
+            .stream_io_bytes
+            .fetch_add(io.bytes, Ordering::Relaxed);
     }
 
-    test_access! {
-
-        pub fn record_stream_underrun(&self, frames: u64) {
-            if frames == 0 {
-                return;
-            }
-            self.inner
-                .stream_starvations
-                .fetch_add(1, Ordering::Relaxed);
-            self.inner
-                .stream_underrun_frames
-                .fetch_add(frames, Ordering::Relaxed);
+    pub fn record_stream_underrun(&self, frames: u64) {
+        if frames == 0 {
+            return;
         }
+        self.inner
+            .stream_starvations
+            .fetch_add(1, Ordering::Relaxed);
+        self.inner
+            .stream_underrun_frames
+            .fetch_add(frames, Ordering::Relaxed);
     }
 
-    test_access! {
-
-        pub fn record_reclaim_overflow(&self) {
-            self.inner.reclaim_overflow.fetch_add(1, Ordering::Relaxed);
-        }
+    pub fn record_reclaim_overflow(&self) {
+        self.inner.reclaim_overflow.fetch_add(1, Ordering::Relaxed);
     }
 }
 

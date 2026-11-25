@@ -1,9 +1,6 @@
 use super::modulation::{MAX_MODULATORS, ModulationTarget, ModulatorState};
 use acacia_audio_effects::dsp::DspEffectKind;
-test_access! {
-
 pub type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
-}
 
 pub fn retire_effect<T>(
     modulators: &mut [Option<T>],
@@ -20,17 +17,12 @@ pub fn retire_effect<T>(
         }
     }
 }
-test_access! {
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Target {
     pub(super) slot: usize,
     pub(super) kind: DspEffectKind,
     pub(super) index: usize,
 }
-}
-
-test_access! {
 
 pub(super) fn target(value: ModulationTarget) -> Option<(Target, f32)> {
     match value {
@@ -42,7 +34,6 @@ pub(super) fn target(value: ModulationTarget) -> Option<(Target, f32)> {
         } => Some((Target { slot, kind, index }, amount)),
         _ => None,
     }
-}
 }
 
 pub fn has_target(modulators: &Modulators, slot: usize, kind: DspEffectKind, index: usize) -> bool {

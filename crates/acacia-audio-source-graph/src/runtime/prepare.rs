@@ -13,8 +13,6 @@ pub mod storage;
 
 type ClipFactory<'a> = dyn FnMut(u32, &AudioClip, bool, bool) -> Result<Box<dyn GraphClip>, acacia_audio_core::AudioError>
     + 'a;
-test_access! {
-
 #[derive(Debug)]
 struct PreparedNode {
     id: u32,
@@ -22,12 +20,9 @@ struct PreparedNode {
     inputs: Box<[Option<usize>]>,
     outputs: Box<[usize]>,
 }
-}
-
-test_access! {
 
 #[derive(Debug)]
-pub(crate) struct Program {
+pub struct Program {
     pub(crate) definition: SourceGraphDefinition,
     pub(crate) layout: GraphLayout,
     pub(crate) rate: u32,
@@ -44,7 +39,6 @@ pub(crate) struct Program {
     completion: Option<usize>,
     channels: usize,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl Program {
@@ -211,74 +205,68 @@ impl Program {
             )
         })
     }
-    test_access! {
-
-        pub(crate) fn clips(&self) -> impl Iterator<Item = &AudioClip> {
-            self.clips.values().map(AsRef::as_ref)
-        }
+    pub fn clips(&self) -> impl Iterator<Item = &AudioClip> {
+        self.clips.values().map(AsRef::as_ref)
     }
 
-    test_access! {
-
-        pub(crate) fn instantiate_clips(
-            self: &Arc<Self>,
-            memory: &acacia_audio_core::AudioMemory,
-            clips: &mut ClipFactory<'_>,
-        ) -> Result<Box<GraphRenderer>, acacia_audio_core::AudioError> {
-            let storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                size_of::<GraphRenderer>() as u64,
-            )?;
-            let nodes = DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
-                let node = &self.nodes[index];
-                Ok(Node {
-                    inputs: DspBuffer::copy_from(&node.inputs, memory)?,
-                    outputs: DspBuffer::copy_from(&node.outputs, memory)?,
-                    state: node_state(
-                        node,
-                        self.effects[index].as_ref(),
-                        self.rate,
-                        &self.clips,
-                        &self.input_names,
-                        clips,
-                        memory,
-                    )?,
-                })
-            })?;
-            let order = DspBuffer::copy_from(&self.order, memory)?;
-            let delays = DspBuffer::copy_from(&self.delays, memory)?;
-            let values = DspBuffer::copy_from(&self.values, memory)?;
-            let input_values = DspBuffer::copy_from(&self.input_values, memory)?;
-            let input_signals = DspBuffer::try_from_fn(self.layout.inputs.len(), memory, |index| {
-                Ok(self.layout.inputs[index].signal)
-            })?;
-            let (pending, control) = controls::PendingControls::new(
-                self.options.control_capacity as usize,
-                &self.layout.inputs,
-                memory,
-            )?;
-            Ok(Box::new(GraphRenderer {
-                program: Arc::clone(self),
-                recording_assets: super::GraphAssets::new(self, &nodes, memory)?,
-                id: control.id,
-                nodes,
-                order,
-                delays,
-                values,
-                input_values,
-                input_signals,
-                output: self.output,
-                completion: self.completion,
-                channels: self.channels,
-                rate: self.rate,
-                tail_limit: (f64::from(self.options.tail_seconds) * f64::from(self.rate)).round()
-                    as u64,
-                tail_remaining: None,
-                pending,
-                control: Some(control),
-                _storage: storage,
-            }))
-        }
+    pub fn instantiate_clips(
+        self: &Arc<Self>,
+        memory: &acacia_audio_core::AudioMemory,
+        clips: &mut ClipFactory<'_>,
+    ) -> Result<Box<GraphRenderer>, acacia_audio_core::AudioError> {
+        let storage = memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Dsp,
+            size_of::<GraphRenderer>() as u64,
+        )?;
+        let nodes = DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
+            let node = &self.nodes[index];
+            Ok(Node {
+                inputs: DspBuffer::copy_from(&node.inputs, memory)?,
+                outputs: DspBuffer::copy_from(&node.outputs, memory)?,
+                state: node_state(
+                    node,
+                    self.effects[index].as_ref(),
+                    self.rate,
+                    &self.clips,
+                    &self.input_names,
+                    clips,
+                    memory,
+                )?,
+            })
+        })?;
+        let order = DspBuffer::copy_from(&self.order, memory)?;
+        let delays = DspBuffer::copy_from(&self.delays, memory)?;
+        let values = DspBuffer::copy_from(&self.values, memory)?;
+        let input_values = DspBuffer::copy_from(&self.input_values, memory)?;
+        let input_signals = DspBuffer::try_from_fn(self.layout.inputs.len(), memory, |index| {
+            Ok(self.layout.inputs[index].signal)
+        })?;
+        let (pending, control) = controls::PendingControls::new(
+            self.options.control_capacity as usize,
+            &self.layout.inputs,
+            memory,
+        )?;
+        Ok(Box::new(GraphRenderer {
+            program: Arc::clone(self),
+            recording_assets: super::GraphAssets::new(self, &nodes, memory)?,
+            id: control.id,
+            nodes,
+            order,
+            delays,
+            values,
+            input_values,
+            input_signals,
+            output: self.output,
+            completion: self.completion,
+            channels: self.channels,
+            rate: self.rate,
+            tail_limit: (f64::from(self.options.tail_seconds) * f64::from(self.rate)).round()
+                as u64,
+            tail_remaining: None,
+            pending,
+            control: Some(control),
+            _storage: storage,
+        }))
     }
 }
 

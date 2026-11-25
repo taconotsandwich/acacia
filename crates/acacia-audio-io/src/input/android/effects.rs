@@ -114,37 +114,34 @@ impl Effects {
         }
         effects
     }
-    test_access! {
-
-        pub(super) fn status(&self, env: &mut Env<'_>) -> Status {
-            let states = self.0.each_ref().map(|effect| {
-                effect
-                    .as_ref()
-                    .and_then(|effect| {
-                        call(env, |env| {
-                            env.call_method(
-                                effect.0.as_obj(),
-                                jni::jni_str!("getEnabled"),
-                                jni::jni_sig!("()Z"),
-                                &[],
-                            )?
-                            .z()
-                        })
-                        .ok()
+    pub(super) fn status(&self, env: &mut Env<'_>) -> Status {
+        let states = self.0.each_ref().map(|effect| {
+            effect
+                .as_ref()
+                .and_then(|effect| {
+                    call(env, |env| {
+                        env.call_method(
+                            effect.0.as_obj(),
+                            jni::jni_str!("getEnabled"),
+                            jni::jni_sig!("()Z"),
+                            &[],
+                        )?
+                        .z()
                     })
-                    .map_or(State::Unknown, |enabled| {
-                        if enabled {
-                            State::Enabled
-                        } else {
-                            State::Disabled
-                        }
-                    })
-            });
-            Status {
-                echo_cancellation: states[0],
-                noise_suppression: states[1],
-                automatic_gain_control: states[2],
-            }
+                    .ok()
+                })
+                .map_or(State::Unknown, |enabled| {
+                    if enabled {
+                        State::Enabled
+                    } else {
+                        State::Disabled
+                    }
+                })
+        });
+        Status {
+            echo_cancellation: states[0],
+            noise_suppression: states[1],
+            automatic_gain_control: states[2],
         }
     }
 }

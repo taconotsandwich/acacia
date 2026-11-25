@@ -1,5 +1,5 @@
-test_access! {#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub(super) struct Channel {
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct Channel {
     pub bank: u16,
     pub pending_bank: u16,
     pub program: u8,
@@ -16,7 +16,6 @@ pub(super) struct Channel {
     pub coarse_tune: u8,
     pub rpn: u16,
     pub nrpn_selected: bool,
-}
 }
 
 impl Default for Channel {

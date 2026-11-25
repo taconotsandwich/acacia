@@ -4,17 +4,11 @@ use acacia_audio_codec::stream::buffered::decode_buffered;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_codec::stream::wav::WavDecoder;
 use acacia_audio_core::AudioClipMetadataInternal;
-test_access! {
-
 pub(super) struct Wave {
     pub offset: u32,
     pub clip: AudioClip,
     pub options: MidiSampleOptions,
 }
-}
-test_access! {
-
-
 pub(super) fn count(bytes: &[u8], limits: MidiBankOptions) -> Result<usize, AudioError> {
     let mut count = 0usize;
     for chunk in Chunks::new(bytes) {
@@ -29,7 +23,6 @@ pub(super) fn count(bytes: &[u8], limits: MidiBankOptions) -> Result<usize, Audi
         return Err(invalid("DLS wave pool is empty"));
     }
     Ok(count)
-}
 }
 
 pub(super) fn read_pool(

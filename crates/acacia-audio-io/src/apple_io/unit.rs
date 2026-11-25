@@ -137,29 +137,28 @@ impl Duplex {
         ready.store(true, Ordering::Release);
         Ok(duplex)
     }
-    test_access! {
-
-        pub(super) fn status(&self) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
-            if self.processor == Processor::Remote {
-                return crate::input::ios::processing::status();
-            }
-            let unit = self.unit.as_ref().unwrap();
-            let bypass = unit
-                .get_property::<u32>(
-                    kAUVoiceIOProperty_BypassVoiceProcessing,
-                    Scope::Global,
-                    Element::Input,
-                )
-                .ok();
-            let gain = unit
-                .get_property::<u32>(
-                    kAUVoiceIOProperty_VoiceProcessingEnableAGC,
-                    Scope::Global,
-                    Element::Input,
-                )
-                .ok();
-            crate::input::processing::apple::voice_status(bypass, gain)
+    pub(super) fn status(
+        &self,
+    ) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
+        if self.processor == Processor::Remote {
+            return crate::input::ios::processing::status();
         }
+        let unit = self.unit.as_ref().unwrap();
+        let bypass = unit
+            .get_property::<u32>(
+                kAUVoiceIOProperty_BypassVoiceProcessing,
+                Scope::Global,
+                Element::Input,
+            )
+            .ok();
+        let gain = unit
+            .get_property::<u32>(
+                kAUVoiceIOProperty_VoiceProcessingEnableAGC,
+                Scope::Global,
+                Element::Input,
+            )
+            .ok();
+        crate::input::processing::apple::voice_status(bypass, gain)
     }
 }
 

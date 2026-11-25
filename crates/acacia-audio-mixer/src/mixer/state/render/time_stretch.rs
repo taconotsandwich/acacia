@@ -10,8 +10,6 @@ mod progress;
 pub mod read;
 #[cfg(not(feature = "test-support"))]
 mod read;
-test_access! {
-
 pub(super) fn render(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
@@ -35,7 +33,6 @@ pub(super) fn render(
     );
     voice.time_stretch = Some(processor);
     result
-}
 }
 
 fn render_prepared(

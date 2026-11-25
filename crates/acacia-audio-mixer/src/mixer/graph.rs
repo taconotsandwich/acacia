@@ -217,189 +217,186 @@ impl BusGraph {
             index = parent as usize;
         }
     }
-    test_access! {
-
-        pub(crate) fn process(
-            &mut self,
-            frames: usize,
-            channels: usize,
-            rate: u32,
-            start_sample: u64,
-            mut compensation: Option<&mut LatencyCompensation>,
-        ) {
-            self.profile.begin_if_needed(&self.layout, &self.buses);
-            let samples = frames * channels;
-            for vca in &mut self.vcas {
-                for gain in &mut vca.gains[..frames] {
-                    *gain = vca.fade.advance();
+    pub fn process(
+        &mut self,
+        frames: usize,
+        channels: usize,
+        rate: u32,
+        start_sample: u64,
+        mut compensation: Option<&mut LatencyCompensation>,
+    ) {
+        self.profile.begin_if_needed(&self.layout, &self.buses);
+        let samples = frames * channels;
+        for vca in &mut self.vcas {
+            for gain in &mut vca.gains[..frames] {
+                *gain = vca.fade.advance();
+            }
+        }
+        for position in 0..self.buses.len() {
+            let stopwatch = acacia_audio_effects::cost::Stopwatch::start();
+            let index = self.layout.order[position] as usize;
+            let route = self.layout.routes[index];
+            let paused = self.paused(route.id);
+            if paused {
+                self.buses[index].mix_buffer[..samples].fill(0.0);
+                self.buses[index].observe(samples, channels, rate, start_sample);
+                if let Some(compensation) = compensation.as_deref_mut() {
+                    compensation.record_key(
+                        index,
+                        &self.buses[index].mix_buffer[..samples],
+                        start_sample,
+                    );
+                }
+                self.profile.bus(index, stopwatch.elapsed());
+                continue;
+            }
+            self.scratch.modulation_inputs.prepare(
+                &self.buses[index].modulators,
+                &self.buses,
+                start_sample,
+                frames,
+            );
+            self.scratch.modulation.prepare(
+                &mut self.buses[index].modulators,
+                frames,
+                rate,
+                &self.scratch.modulation_inputs,
+            );
+            let modulates_gain = self.scratch.modulation.has(ModulationTarget::Volume);
+            if let Some(duck) = route.sidechain {
+                let key = self
+                    .layout
+                    .index(duck.key_bus)
+                    .expect("validated sidechain key");
+                let mut previous = self.buses[index].duck_gain;
+                super::ducking::gains(
+                    &self.buses[key].mix_buffer[..samples],
+                    channels,
+                    rate,
+                    duck,
+                    &mut previous,
+                    &mut self.scratch.duck_gains[..frames],
+                );
+                self.buses[index].duck_gain = previous;
+            } else {
+                self.buses[index].duck_gain = 1.0;
+                self.scratch.duck_gains[..frames].fill(1.0);
+            }
+            {
+                let (before, rest) = self.buses.split_at_mut(index);
+                let (bus, after) = rest.split_first_mut().expect("validated bus index");
+                let current_id = bus.id;
+                let current_history = &bus.sidechain_levels;
+                bus.effects.process(
+                    &mut bus.mix_buffer[..samples],
+                    crate::dsp::chain::ProcessBlock {
+                        frames,
+                        channels,
+                        sample_rate: rate,
+                        dsp_sample: start_sample,
+                    },
+                    Some(&bus.meter.effects),
+                    Some(&self.scratch.modulation),
+                    |key| {
+                        if key == current_id {
+                            Some(current_history.input(start_sample))
+                        } else {
+                            before
+                                .iter()
+                                .chain(after.iter())
+                                .find(|bus| bus.id == key)
+                                .map(|bus| bus.sidechain_levels.input(start_sample))
+                        }
+                    },
+                    compensation
+                        .as_deref_mut()
+                        .and_then(|value| value.bus_chain(index, start_sample)),
+                );
+            }
+            self.route_sends(
+                index,
+                samples,
+                channels,
+                start_sample,
+                SendTap::PreFader,
+                compensation.as_deref_mut(),
+            );
+            {
+                let bus = &mut self.buses[index];
+                for (frame_index, frame) in bus.mix_buffer[..samples]
+                    .chunks_exact_mut(channels)
+                    .enumerate()
+                {
+                    let vca_gain = route
+                        .vca
+                        .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
+                    let gain = bus.fade.advance()
+                        * bus
+                            .gain_automation
+                            .value_at(start_sample.saturating_add(frame_index as u64))
+                            .unwrap_or(1.0);
+                    let gain = if modulates_gain {
+                        self.scratch
+                            .modulation
+                            .apply(ModulationTarget::Volume, frame_index, gain)
+                            .max(0.0) as f32
+                    } else {
+                        gain
+                    };
+                    let gain = gain
+                        * bus
+                            .snapshot
+                            .gain_at(start_sample.saturating_add(frame_index as u64))
+                        * vca_gain
+                        * self.scratch.duck_gains[frame_index]
+                        * if bus.muted { 0.0 } else { 1.0 };
+                    for sample in frame {
+                        *sample *= gain;
+                        if !sample.is_finite() {
+                            *sample = 0.0;
+                        }
+                    }
+                }
+                bus.observe(samples, channels, rate, start_sample);
+                if let Some(compensation) = compensation.as_deref_mut() {
+                    compensation.record_key(index, &bus.mix_buffer[..samples], start_sample);
                 }
             }
-            for position in 0..self.buses.len() {
-                let stopwatch = acacia_audio_effects::cost::Stopwatch::start();
-                let index = self.layout.order[position] as usize;
-                let route = self.layout.routes[index];
-                let paused = self.paused(route.id);
-                if paused {
-                    self.buses[index].mix_buffer[..samples].fill(0.0);
-                    self.buses[index].observe(samples, channels, rate, start_sample);
+            self.route_sends(
+                index,
+                samples,
+                channels,
+                start_sample,
+                SendTap::PostFader,
+                compensation.as_deref_mut(),
+            );
+            if let Some(parent) = route.parent {
+                if !self.solo.bus_route(index, parent as usize) {
                     if let Some(compensation) = compensation.as_deref_mut() {
-                        compensation.record_key(
-                            index,
-                            &self.buses[index].mix_buffer[..samples],
-                            start_sample,
-                        );
+                        compensation.skip_bus(index);
                     }
                     self.profile.bus(index, stopwatch.elapsed());
                     continue;
                 }
-                self.scratch.modulation_inputs.prepare(
-                    &self.buses[index].modulators,
-                    &self.buses,
-                    start_sample,
-                    frames,
-                );
-                self.scratch.modulation.prepare(
-                    &mut self.buses[index].modulators,
-                    frames,
-                    rate,
-                    &self.scratch.modulation_inputs,
-                );
-                let modulates_gain = self.scratch.modulation.has(ModulationTarget::Volume);
-                if let Some(duck) = route.sidechain {
-                    let key = self
-                        .layout
-                        .index(duck.key_bus)
-                        .expect("validated sidechain key");
-                    let mut previous = self.buses[index].duck_gain;
-                    super::ducking::gains(
-                        &self.buses[key].mix_buffer[..samples],
+                add_bus(
+                    &mut self.buses,
+                    BusMix {
+                        source: index,
+                        target: parent as usize,
+                        samples,
                         channels,
-                        rate,
-                        duck,
-                        &mut previous,
-                        &mut self.scratch.duck_gains[..frames],
-                    );
-                    self.buses[index].duck_gain = previous;
-                } else {
-                    self.buses[index].duck_gain = 1.0;
-                    self.scratch.duck_gains[..frames].fill(1.0);
-                }
-                {
-                    let (before, rest) = self.buses.split_at_mut(index);
-                    let (bus, after) = rest.split_first_mut().expect("validated bus index");
-                    let current_id = bus.id;
-                    let current_history = &bus.sidechain_levels;
-                    bus.effects.process(
-                        &mut bus.mix_buffer[..samples],
-                        crate::dsp::chain::ProcessBlock {
-                            frames,
-                            channels,
-                            sample_rate: rate,
-                            dsp_sample: start_sample,
-                        },
-                        Some(&bus.meter.effects),
-                        Some(&self.scratch.modulation),
-                        |key| {
-                            if key == current_id {
-                                Some(current_history.input(start_sample))
-                            } else {
-                                before
-                                    .iter()
-                                    .chain(after.iter())
-                                    .find(|bus| bus.id == key)
-                                    .map(|bus| bus.sidechain_levels.input(start_sample))
-                            }
-                        },
-                        compensation
-                            .as_deref_mut()
-                            .and_then(|value| value.bus_chain(index, start_sample)),
-                    );
-                }
-                self.route_sends(
-                    index,
-                    samples,
-                    channels,
-                    start_sample,
-                    SendTap::PreFader,
+                        start_sample,
+                        gain: 1.0,
+                        route: index,
+                        tap: 0,
+                    },
+                    None,
                     compensation.as_deref_mut(),
                 );
-                {
-                    let bus = &mut self.buses[index];
-                    for (frame_index, frame) in bus.mix_buffer[..samples]
-                        .chunks_exact_mut(channels)
-                        .enumerate()
-                    {
-                        let vca_gain = route
-                            .vca
-                            .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
-                        let gain = bus.fade.advance()
-                            * bus
-                                .gain_automation
-                                .value_at(start_sample.saturating_add(frame_index as u64))
-                                .unwrap_or(1.0);
-                        let gain = if modulates_gain {
-                            self.scratch
-                                .modulation
-                                .apply(ModulationTarget::Volume, frame_index, gain)
-                                .max(0.0) as f32
-                        } else {
-                            gain
-                        };
-                        let gain = gain
-                            * bus
-                                .snapshot
-                                .gain_at(start_sample.saturating_add(frame_index as u64))
-                            * vca_gain
-                            * self.scratch.duck_gains[frame_index]
-                            * if bus.muted { 0.0 } else { 1.0 };
-                        for sample in frame {
-                            *sample *= gain;
-                            if !sample.is_finite() {
-                                *sample = 0.0;
-                            }
-                        }
-                    }
-                    bus.observe(samples, channels, rate, start_sample);
-                    if let Some(compensation) = compensation.as_deref_mut() {
-                        compensation.record_key(index, &bus.mix_buffer[..samples], start_sample);
-                    }
-                }
-                self.route_sends(
-                    index,
-                    samples,
-                    channels,
-                    start_sample,
-                    SendTap::PostFader,
-                    compensation.as_deref_mut(),
-                );
-                if let Some(parent) = route.parent {
-                    if !self.solo.bus_route(index, parent as usize) {
-                        if let Some(compensation) = compensation.as_deref_mut() {
-                            compensation.skip_bus(index);
-                        }
-                        self.profile.bus(index, stopwatch.elapsed());
-                        continue;
-                    }
-                    add_bus(
-                        &mut self.buses,
-                        BusMix {
-                            source: index,
-                            target: parent as usize,
-                            samples,
-                            channels,
-                            start_sample,
-                            gain: 1.0,
-                            route: index,
-                            tap: 0,
-                        },
-                        None,
-                        compensation.as_deref_mut(),
-                    );
-                }
-                self.profile.bus(index, stopwatch.elapsed());
             }
-            self.profile.publish(&self.buses);
+            self.profile.bus(index, stopwatch.elapsed());
         }
+        self.profile.publish(&self.buses);
     }
 
     fn route_sends(
@@ -452,48 +449,49 @@ impl BusGraph {
             }
         }
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            self.hdr.reset();
-            self.restore_authored_hdr();
-            for curve in &mut self.send_automation {
-                curve.disable();
+    pub fn reset(&mut self) {
+        self.hdr.reset();
+        self.restore_authored_hdr();
+        for curve in &mut self.send_automation {
+            curve.disable();
+        }
+        self.solo = Default::default();
+        self.layout
+            .routes
+            .copy_from_slice(&self.default_layout.routes);
+        self.layout
+            .sends
+            .copy_from_slice(&self.default_layout.sends);
+        self.layout.order = self.default_layout.order;
+        for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
+            bus.volume = *volume;
+            bus.fade = FadeState::new_instant(*volume);
+            bus.snapshot.disable();
+            bus.gain_automation.disable();
+            bus.muted = false;
+            bus.soloed = false;
+            bus.paused = false;
+            bus.duck_gain = 1.0;
+            bus.sidechain_levels.reset();
+            for modulator in bus.modulators.iter_mut().flatten() {
+                modulator.control(
+                    acacia_audio_voice::voice::modulation::ModulatorAction::Restart {
+                        release: false,
+                    },
+                );
             }
-            self.solo = Default::default();
-            self.layout
-                .routes
-                .copy_from_slice(&self.default_layout.routes);
-            self.layout
-                .sends
-                .copy_from_slice(&self.default_layout.sends);
-            self.layout.order = self.default_layout.order;
-            for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
-                bus.volume = *volume;
-                bus.fade = FadeState::new_instant(*volume);
-                bus.snapshot.disable();
-                bus.gain_automation.disable();
-                bus.muted = false;
-                bus.soloed = false;
-                bus.paused = false;
-                bus.duck_gain = 1.0;
-                bus.sidechain_levels.reset();
-                for modulator in bus.modulators.iter_mut().flatten() {
-                    modulator.control(acacia_audio_voice::voice::modulation::ModulatorAction::Restart { release: false });
-                }
-                bus.effects.reset();
-                bus.effects.disable_automation();
-                bus.effects.bypass.fill(false);
-                bus.meter.reset();
-                for analyzer in bus.analyzers.iter_mut().flatten() {
-                    analyzer.reset();
-                }
-                bus.clear_buffer();
+            bus.effects.reset();
+            bus.effects.disable_automation();
+            bus.effects.bypass.fill(false);
+            bus.meter.reset();
+            for analyzer in bus.analyzers.iter_mut().flatten() {
+                analyzer.reset();
             }
-            for (vca, volume) in self.vcas.iter_mut().zip(&self.vca_defaults) {
-                vca.volume = *volume;
-                vca.fade = FadeState::new_instant(*volume);
-            }
+            bus.clear_buffer();
+        }
+        for (vca, volume) in self.vcas.iter_mut().zip(&self.vca_defaults) {
+            vca.volume = *volume;
+            vca.fade = FadeState::new_instant(*volume);
         }
     }
 }

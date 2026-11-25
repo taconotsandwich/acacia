@@ -13,15 +13,6 @@
     feature(stdarch_wasm_atomic_wait)
 )]
 
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 #[cfg(all(target_os = "android", not(test)))]
 pub mod android;
 #[cfg(target_os = "ios")]

@@ -54,49 +54,46 @@ impl DialogueEvent {
             .chain(self.fallback.as_mut())
             .collect()
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if self.arguments.is_empty() {
-                return Err(AudioError::InvalidEvent(
-                    "arguments: must hold at least one argument".into(),
-                ));
-            }
-            for (index, argument) in self.arguments.iter().enumerate() {
-                if argument.is_empty() || self.arguments[..index].contains(argument) {
-                    return Err(AudioError::InvalidEvent(format!(
-                        "arguments[{index}]: must be nonempty and unique"
-                    )));
-                }
-            }
-            if self.entries.is_empty() && self.fallback.is_none() {
-                return Err(AudioError::InvalidEvent(
-                    "entries: must hold an entry or a fallback".into(),
-                ));
-            }
-            for (index, entry) in self.entries.iter().enumerate() {
-                let invalid = |reason: &str| {
-                    Err(AudioError::InvalidEvent(format!(
-                        "entries[{index}].{reason}"
-                    )))
-                };
-                if entry.path.len() != self.arguments.len() {
-                    return invalid("path: needs one label or wildcard per argument");
-                }
-                if entry.event.is_empty() {
-                    return invalid("event: must not be empty");
-                }
-                if !(entry.weight.is_finite() && entry.weight > 0.0) {
-                    return invalid("weight: must be finite and positive");
-                }
-            }
-            if self.fallback.as_ref().is_some_and(String::is_empty) {
-                return Err(AudioError::InvalidEvent(
-                    "fallback: must not be empty".into(),
-                ));
-            }
-            acacia_audio_core::validation::nested_field("child", self.child.validate())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if self.arguments.is_empty() {
+            return Err(AudioError::InvalidEvent(
+                "arguments: must hold at least one argument".into(),
+            ));
         }
+        for (index, argument) in self.arguments.iter().enumerate() {
+            if argument.is_empty() || self.arguments[..index].contains(argument) {
+                return Err(AudioError::InvalidEvent(format!(
+                    "arguments[{index}]: must be nonempty and unique"
+                )));
+            }
+        }
+        if self.entries.is_empty() && self.fallback.is_none() {
+            return Err(AudioError::InvalidEvent(
+                "entries: must hold an entry or a fallback".into(),
+            ));
+        }
+        for (index, entry) in self.entries.iter().enumerate() {
+            let invalid = |reason: &str| {
+                Err(AudioError::InvalidEvent(format!(
+                    "entries[{index}].{reason}"
+                )))
+            };
+            if entry.path.len() != self.arguments.len() {
+                return invalid("path: needs one label or wildcard per argument");
+            }
+            if entry.event.is_empty() {
+                return invalid("event: must not be empty");
+            }
+            if !(entry.weight.is_finite() && entry.weight > 0.0) {
+                return invalid("weight: must be finite and positive");
+            }
+        }
+        if self.fallback.as_ref().is_some_and(String::is_empty) {
+            return Err(AudioError::InvalidEvent(
+                "fallback: must not be empty".into(),
+            ));
+        }
+        acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
     pub(super) fn validate_parameters(

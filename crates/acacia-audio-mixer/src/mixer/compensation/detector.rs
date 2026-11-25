@@ -2,16 +2,11 @@ use super::*;
 use acacia_audio_effects::DspSidechainInternal;
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::dsp::DspSidechain;
-test_access! {
-
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct KeyHistory {
     pub range: std::ops::Range<u64>,
     pub latency: usize,
 }
-}
-
-test_access! {
 
 pub(crate) struct ChainCompensation<'a> {
     compensation: &'a mut LatencyCompensation,
@@ -19,7 +14,6 @@ pub(crate) struct ChainCompensation<'a> {
     owner: u32,
     epoch: u64,
     start: u64,
-}
 }
 
 impl LatencyCompensation {

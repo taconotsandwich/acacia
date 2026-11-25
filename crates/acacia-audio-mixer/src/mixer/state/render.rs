@@ -66,8 +66,6 @@ fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
         .then_some(voice.seek_ramp.remaining_samples() as usize);
     stop.into_iter().chain(transition).fold(frames, usize::min)
 }
-test_access! {
-
 #[derive(Clone, Copy)]
 struct RenderCallbackShape {
     render_samples: bool,
@@ -80,7 +78,6 @@ struct RenderCallbackShape {
     dsp_sample: u64,
     compensation_tail: usize,
     control_frame: usize,
-}
 }
 
 impl MixerEngine {

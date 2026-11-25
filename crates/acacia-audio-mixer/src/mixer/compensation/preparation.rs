@@ -51,15 +51,12 @@ impl CompensationPreparation {
             .checked_mul(self.buses)?;
         routes.checked_add(history)?.checked_mul(self.channels)
     }
-    test_access! {
-
-        pub(super) fn storage_bytes(self) -> u64 {
-            self.samples().expect("validated preparation") as u64 * size_of::<f32>() as u64
-                + self.line_count() as u64 * size_of::<DelayLine>() as u64
-                + (self.voices + self.buses) as u64 * size_of::<ChainTiming>() as u64
-                + size_of::<LatencyCompensation>() as u64
-                + acacia_audio_core::memory::arc_storage_bytes::<CompensationMeter>() as u64
-        }
+    pub fn storage_bytes(self) -> u64 {
+        self.samples().expect("validated preparation") as u64 * size_of::<f32>() as u64
+            + self.line_count() as u64 * size_of::<DelayLine>() as u64
+            + (self.voices + self.buses) as u64 * size_of::<ChainTiming>() as u64
+            + size_of::<LatencyCompensation>() as u64
+            + acacia_audio_core::memory::arc_storage_bytes::<CompensationMeter>() as u64
     }
 
     pub fn build(
@@ -124,12 +121,9 @@ impl LatencyCompensation {
         }
     }
 }
-test_access! {
-
 fn invalid() -> AudioError {
     AudioError::InvalidParameter {
         name: "latency_compensation",
         reason: "invalid delay buffer dimensions or allocation exceeds 256 MiB",
     }
-}
 }

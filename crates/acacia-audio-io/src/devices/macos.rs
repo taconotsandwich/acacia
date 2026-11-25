@@ -23,50 +23,48 @@ pub(super) struct Notifications {
 }
 
 impl Notifications {
-    test_access! {
-        pub(super) fn new(thread: Thread) -> Result<Self, String> {
-            let active = Arc::new(AtomicBool::new(true));
-            let listening = active.clone();
-            let listener: Listener = RcBlock::new(move |_, _| {
-                if listening.load(Ordering::Acquire) {
-                    thread.unpark();
-                }
-            });
-            let mut owner = Self {
-                listener,
-                active,
-                registered: Vec::with_capacity(3),
-            };
-            for selector in [
-                kAudioHardwarePropertyDevices,
-                kAudioHardwarePropertyDefaultInputDevice,
-                kAudioHardwarePropertyDefaultOutputDevice,
-            ] {
-                let mut address = AudioObjectPropertyAddress {
-                    mSelector: selector,
-                    mScope: kAudioObjectPropertyScopeGlobal,
-                    mElement: kAudioObjectPropertyElementMain,
-                };
-                // SAFETY: the address lives through registration; HAL copies the
-                // block and retains its captured Arc/Thread until removal. No
-                // borrowed application data is used by the callback.
-                let status = unsafe {
-                    AudioObjectAddPropertyListenerBlock(
-                        kAudioObjectSystemObject as u32,
-                        NonNull::from(&mut address),
-                        None,
-                        RcBlock::as_ptr(&owner.listener),
-                    )
-                };
-                if status != 0 {
-                    return Err(format!(
-                        "CoreAudio device notifications failed: OSStatus {status}"
-                    ));
-                }
-                owner.registered.push(address);
+    pub(super) fn new(thread: Thread) -> Result<Self, String> {
+        let active = Arc::new(AtomicBool::new(true));
+        let listening = active.clone();
+        let listener: Listener = RcBlock::new(move |_, _| {
+            if listening.load(Ordering::Acquire) {
+                thread.unpark();
             }
-            Ok(owner)
+        });
+        let mut owner = Self {
+            listener,
+            active,
+            registered: Vec::with_capacity(3),
+        };
+        for selector in [
+            kAudioHardwarePropertyDevices,
+            kAudioHardwarePropertyDefaultInputDevice,
+            kAudioHardwarePropertyDefaultOutputDevice,
+        ] {
+            let mut address = AudioObjectPropertyAddress {
+                mSelector: selector,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain,
+            };
+            // SAFETY: the address lives through registration; HAL copies the
+            // block and retains its captured Arc/Thread until removal. No
+            // borrowed application data is used by the callback.
+            let status = unsafe {
+                AudioObjectAddPropertyListenerBlock(
+                    kAudioObjectSystemObject as u32,
+                    NonNull::from(&mut address),
+                    None,
+                    RcBlock::as_ptr(&owner.listener),
+                )
+            };
+            if status != 0 {
+                return Err(format!(
+                    "CoreAudio device notifications failed: OSStatus {status}"
+                ));
+            }
+            owner.registered.push(address);
         }
+        Ok(owner)
     }
 }
 

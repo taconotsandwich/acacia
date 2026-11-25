@@ -11,19 +11,17 @@ pub(super) struct WorkerControl {
 }
 
 impl WorkerControl {
-    test_access! {
-        pub(super) fn new(memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
-            let reservation = memory.reserve(
-                AudioMemoryCategory::Streams,
-                acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
-            )?;
-            Ok(Arc::new(Self {
-                stopped: AtomicBool::new(false),
-                #[cfg(target_arch = "wasm32")]
-                failed: AtomicBool::new(false),
-                _reservation: reservation,
-            }))
-        }
+    pub(super) fn new(memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let reservation = memory.reserve(
+            AudioMemoryCategory::Streams,
+            acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(Arc::new(Self {
+            stopped: AtomicBool::new(false),
+            #[cfg(target_arch = "wasm32")]
+            failed: AtomicBool::new(false),
+            _reservation: reservation,
+        }))
     }
 }
 

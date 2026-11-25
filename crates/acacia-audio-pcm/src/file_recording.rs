@@ -69,8 +69,6 @@ pub enum AudioFileRecordingEvent {
         status: AudioFileRecordingStatus,
     },
 }
-test_access! {
-
 #[derive(Default)]
 struct Shared {
     stop: AtomicBool,
@@ -78,7 +76,6 @@ struct Shared {
     #[cfg(test)]
     finished: std::sync::Condvar,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
-}
 }
 
 /// An independent input recording. No file IO, allocation or waiting occurs in
@@ -229,14 +226,11 @@ pub fn start(
         },
     ))
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "file_recording",
         reason,
     }
-}
 }
 
 #[cfg(test)]

@@ -1,15 +1,12 @@
 use super::*;
 use crate::dsp::chain::EffectChain;
 use acacia_audio_effects::MAX_EFFECTS;
-test_access! {
-
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ChainTiming {
     pub padding: [usize; MAX_EFFECTS],
     pub keys: [Option<usize>; MAX_EFFECTS],
     pub offsets: [usize; MAX_EFFECTS],
     pub latency: usize,
-}
 }
 
 fn processors(

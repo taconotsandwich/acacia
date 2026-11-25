@@ -11,10 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
 pub struct AudioInputSessionId(pub u64);
-test_access! {
-
 pub(super) type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
-}
 
 pub struct AudioInputSession {
     id: AudioInputSessionId,
@@ -37,27 +34,23 @@ impl std::fmt::Debug for AudioInputSession {
 }
 
 impl AudioInputSession {
-    test_access! {
-        pub(super) fn new(state: SessionState, retired: RetiredMonitors) -> Self {
-            static NEXT: AtomicU64 = AtomicU64::new(1);
-            let id = NEXT
-                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
-                .expect("audio input session identity space exhausted");
-            Self {
-                id: AudioInputSessionId(id),
-                state: Arc::new(Mutex::new(state)),
-                retired,
-            }
+    pub fn new(state: SessionState, retired: RetiredMonitors) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .expect("audio input session identity space exhausted");
+        Self {
+            id: AudioInputSessionId(id),
+            state: Arc::new(Mutex::new(state)),
+            retired,
         }
     }
 
     pub fn id(&self) -> AudioInputSessionId {
         self.id
     }
-    test_access! {
-        pub(super) fn lock(&self) -> MutexGuard<'_, SessionState> {
-            self.state.lock().unwrap_or_else(PoisonError::into_inner)
-        }
+    pub fn lock(&self) -> MutexGuard<'_, SessionState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn stop(&mut self) {
@@ -171,18 +164,15 @@ impl AudioInputSession {
     pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
         self.lock().monitor_drift()
     }
-    test_access! {
-
-        #[cfg(any(test,feature="test-support"))]
-        pub(super) fn with_capture(
-            reader: CaptureReader,
-            format: AudioInputFormat,
-        ) -> Result<Self, AudioError> {
-            Ok(Self::new(
-                SessionState::from_capture(None, reader, format)?,
-                Arc::default(),
-            ))
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn with_capture(
+        reader: CaptureReader,
+        format: AudioInputFormat,
+    ) -> Result<Self, AudioError> {
+        Ok(Self::new(
+            SessionState::from_capture(None, reader, format)?,
+            Arc::default(),
+        ))
     }
 }
 
@@ -233,42 +223,37 @@ impl Drop for AudioInputSession {
             .append(&mut state.retired);
     }
 }
-test_access! {
-
-pub(super) struct SessionState {
+pub struct SessionState {
     pub(super) capture: Option<Capture>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub retired: Vec<StreamingVoiceProducer>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(super) retired: Vec<StreamingVoiceProducer>,
     error: Option<String>,
     lost_pending: bool,
 }
-}
 
 impl SessionState {
-    test_access! {
-        pub(super) fn from_capture(
-            owner: Option<backend::Owner>,
-            reader: CaptureReader,
-            format: AudioInputFormat,
-        ) -> Result<Self, AudioError> {
-            let converter = Converter::between(&format, reader.shared().memory())?;
-            let shared = Arc::clone(reader.shared());
-            Ok(Self {
-                capture: Some(Capture {
-                    _owner: owner,
-                    reader,
-                    shared,
-                    converter,
-                    format,
-                    monitor: None,
-                }),
-                retired: Vec::new(),
-                error: None,
-                lost_pending: false,
-            })
-        }
+    pub fn from_capture(
+        owner: Option<backend::Owner>,
+        reader: CaptureReader,
+        format: AudioInputFormat,
+    ) -> Result<Self, AudioError> {
+        let converter = Converter::between(&format, reader.shared().memory())?;
+        let shared = Arc::clone(reader.shared());
+        Ok(Self {
+            capture: Some(Capture {
+                _owner: owner,
+                reader,
+                shared,
+                converter,
+                format,
+                monitor: None,
+            }),
+            retired: Vec::new(),
+            error: None,
+            lost_pending: false,
+        })
     }
 
     /// Close the device. Frames still in the ring are gone; a monitor voice
@@ -371,17 +356,14 @@ impl SessionState {
             capture.format.device_name = identity.label;
         }
     }
-    test_access! {
-
-        /// Whether a capture closed on a lost device since the last call.
-        pub(super) fn take_lost(&mut self) -> bool {
-            if let Some(capture) = &self.capture {
-                capture.shared.drain_subscriptions();
-            }
-            if self.capture.as_ref().is_some_and(Capture::lost) {
-                self.close_lost();
-            }
-            std::mem::take(&mut self.lost_pending)
+    /// Whether a capture closed on a lost device since the last call.
+    pub fn take_lost(&mut self) -> bool {
+        if let Some(capture) = &self.capture {
+            capture.shared.drain_subscriptions();
         }
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            self.close_lost();
+        }
+        std::mem::take(&mut self.lost_pending)
     }
 }

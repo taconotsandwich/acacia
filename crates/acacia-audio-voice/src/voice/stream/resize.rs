@@ -1,8 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
-test_access! {
-
 #[allow(
     clippy::redundant_allocation,
     reason = "Preallocate the mailbox envelope off the audio thread."
@@ -11,7 +9,6 @@ pub struct PreparedStreamBuffer {
     buffer: Arc<buffer::StreamBuffer>,
     envelope: Box<Arc<buffer::StreamBuffer>>,
     channels: u16,
-}
 }
 
 fn validate_capacity(capacity_frames: usize, channels: u16) -> Result<usize, AudioError> {

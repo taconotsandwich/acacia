@@ -12,14 +12,11 @@ pub struct BeatTracker {
     last_sample: u64,
     dropped: u64,
 }
-test_access! {
-
 #[derive(Clone, Copy)]
 enum Kind {
     Beat,
     Bar,
     Subdivision(Quantization),
-}
 }
 
 struct Cursor {

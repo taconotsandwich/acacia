@@ -1,7 +1,5 @@
 use super::*;
 use acacia_audio_effects::DspSnapshotError;
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<G> {
     options: GranularOptions,
@@ -17,25 +15,22 @@ struct State<G> {
     dropped: u64,
     keyed_off: bool,
 }
-}
 
 impl Granulator {
-    test_access! {
-        fn snapshot(&self) -> State<&[Option<Grain>]> {
-            State {
-                options: self.options,
-                channels: self.channels,
-                rate: self.rate,
-                samples: self.data.len(),
-                grains: &self.grains,
-                position: self.position,
-                seek_target: self.seek_target,
-                seek_left: self.seek_left,
-                spawn_phase: self.spawn_phase,
-                noise: self.noise,
-                dropped: self.dropped,
-                keyed_off: self.keyed_off,
-            }
+    fn snapshot(&self) -> State<&[Option<Grain>]> {
+        State {
+            options: self.options,
+            channels: self.channels,
+            rate: self.rate,
+            samples: self.data.len(),
+            grains: &self.grains,
+            position: self.position,
+            seek_target: self.seek_target,
+            seek_left: self.seek_left,
+            spawn_phase: self.spawn_phase,
+            noise: self.noise,
+            dropped: self.dropped,
+            keyed_off: self.keyed_off,
         }
     }
 

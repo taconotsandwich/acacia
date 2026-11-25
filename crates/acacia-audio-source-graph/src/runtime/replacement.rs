@@ -153,23 +153,20 @@ impl GraphVoice {
     pub fn has_control(&self) -> bool {
         self.control.is_some()
     }
-    test_access! {
-
-        pub fn replace(
-            &mut self,
-            replacement: Box<GraphReplacement>,
-        ) -> Result<(), Box<GraphReplacement>> {
-            if self.replacement.is_some()
-                || replacement.renderer.sample_rate() != self.sample_rate()
-                || replacement.renderer.channels() != self.channels()
-                || replacement.renderer.control.is_some()
-            {
-                replacement.reject();
-                return Err(replacement);
-            }
-            self.replacement = Some(replacement);
-            Ok(())
+    pub fn replace(
+        &mut self,
+        replacement: Box<GraphReplacement>,
+    ) -> Result<(), Box<GraphReplacement>> {
+        if self.replacement.is_some()
+            || replacement.renderer.sample_rate() != self.sample_rate()
+            || replacement.renderer.channels() != self.channels()
+            || replacement.renderer.control.is_some()
+        {
+            replacement.reject();
+            return Err(replacement);
         }
+        self.replacement = Some(replacement);
+        Ok(())
     }
 
     pub fn begin_tail(&mut self) {
@@ -178,46 +175,43 @@ impl GraphVoice {
             replacement.renderer.begin_tail();
         }
     }
-    test_access! {
-
-        pub fn sample(
-            &mut self,
-            sample: u64,
-            playback_rate: f32,
-        ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
-            let Some(replacement) = &mut self.replacement else {
-                return self.current.sample(sample, playback_rate);
-            };
-            if replacement.complete {
-                return self.current.sample(sample, playback_rate);
-            }
-            if !replacement.started {
-                if sample < replacement.at {
-                    let (audio, _, missing) = self.current.sample(sample, playback_rate);
-                    return (audio, false, missing);
-                }
-                std::mem::swap(&mut self.current, &mut replacement.renderer);
-                replacement.started = true;
-                replacement
-                    .status
-                    .value
-                    .store(GraphReplacementState::Active as u8, Ordering::Release);
-            }
-            let weight = replacement.fade.advance();
-            if !replacement.fade.active {
-                replacement.renderer.begin_tail();
-            }
-            let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
-            let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
-            replacement.complete = !replacement.fade.active && old_ended;
-            let audio =
-                std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
-            (
-                audio,
-                replacement.complete && new_ended,
-                old_missing.saturating_add(new_missing),
-            )
+    pub fn sample(
+        &mut self,
+        sample: u64,
+        playback_rate: f32,
+    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+        let Some(replacement) = &mut self.replacement else {
+            return self.current.sample(sample, playback_rate);
+        };
+        if replacement.complete {
+            return self.current.sample(sample, playback_rate);
         }
+        if !replacement.started {
+            if sample < replacement.at {
+                let (audio, _, missing) = self.current.sample(sample, playback_rate);
+                return (audio, false, missing);
+            }
+            std::mem::swap(&mut self.current, &mut replacement.renderer);
+            replacement.started = true;
+            replacement
+                .status
+                .value
+                .store(GraphReplacementState::Active as u8, Ordering::Release);
+        }
+        let weight = replacement.fade.advance();
+        if !replacement.fade.active {
+            replacement.renderer.begin_tail();
+        }
+        let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
+        let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
+        replacement.complete = !replacement.fade.active && old_ended;
+        let audio =
+            std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
+        (
+            audio,
+            replacement.complete && new_ended,
+            old_missing.saturating_add(new_missing),
+        )
     }
 
     pub fn take_retired(&mut self) -> Option<Box<GraphReplacement>> {

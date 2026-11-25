@@ -16,21 +16,19 @@ impl StreamingVoiceSource {
             .as_ref()
             .is_some_and(|reader| reader.signal.generation(reader.request).is_none())
     }
-    test_access! {
-        pub(crate) fn set_restart_prefix(
-            &mut self,
-            prefix: Arc<[f32]>,
-            signal: Arc<RestartSignal>,
-            request: u64,
-        ) {
-            self.restart = Some(Box::new(RestartReader {
-                prefix,
-                cursor: 0,
-                signal,
-                request,
-                synchronized: false,
-            }));
-        }
+    pub fn set_restart_prefix(
+        &mut self,
+        prefix: Arc<[f32]>,
+        signal: Arc<RestartSignal>,
+        request: u64,
+    ) {
+        self.restart = Some(Box::new(RestartReader {
+            prefix,
+            cursor: 0,
+            signal,
+            request,
+            synchronized: false,
+        }));
     }
 
     pub fn restart(&mut self) {

@@ -20,15 +20,12 @@ pub use parameters::PreparedEffect;
 pub mod preparation;
 pub use preparation::{EffectImpulse, EffectPreparation};
 
-test_access! {
-
 #[derive(Clone, Copy)]
-pub(crate) struct ProcessBlock {
+pub struct ProcessBlock {
     pub frames: usize,
     pub channels: usize,
     pub sample_rate: u32,
     pub dsp_sample: u64,
-}
 }
 
 pub struct EffectChain {
@@ -153,12 +150,9 @@ impl EffectChain {
             })
             .fold(0usize, usize::saturating_add)
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            for effect in self.slots.iter_mut().flatten() {
-                effect.processor.reset();
-            }
+    pub(crate) fn reset(&mut self) {
+        for effect in self.slots.iter_mut().flatten() {
+            effect.processor.reset();
         }
     }
 
@@ -185,16 +179,13 @@ impl EffectChain {
             );
         }
     }
-    test_access! {
-
-        pub(crate) fn sync_modulation(
-            &mut self,
-            modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
-        ) {
-            for (slot, effect) in self.slots.iter_mut().enumerate() {
-                if let Some(effect) = effect {
-                    effect.sync_modulation(slot, modulators);
-                }
+    pub fn sync_modulation(
+        &mut self,
+        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
+    ) {
+        for (slot, effect) in self.slots.iter_mut().enumerate() {
+            if let Some(effect) = effect {
+                effect.sync_modulation(slot, modulators);
             }
         }
     }

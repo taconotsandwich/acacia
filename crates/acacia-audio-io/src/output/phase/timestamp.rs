@@ -9,18 +9,16 @@ pub(crate) struct HostTime {
 }
 
 impl HostTime {
-    test_access! {
-        pub(crate) fn new() -> Result<Self, String> {
-            let mut timebase = mach_timebase_info_data_t { numer: 0, denom: 0 };
-            // SAFETY: the kernel fills this owned, properly aligned C structure.
-            if unsafe { mach_timebase_info(&mut timebase) } != 0 || timebase.denom == 0 {
-                return Err("PHASE host timebase is unavailable".into());
-            }
-            Ok(Self {
-                numerator: timebase.numer,
-                denominator: timebase.denom,
-            })
+    pub(crate) fn new() -> Result<Self, String> {
+        let mut timebase = mach_timebase_info_data_t { numer: 0, denom: 0 };
+        // SAFETY: the kernel fills this owned, properly aligned C structure.
+        if unsafe { mach_timebase_info(&mut timebase) } != 0 || timebase.denom == 0 {
+            return Err("PHASE host timebase is unavailable".into());
         }
+        Ok(Self {
+            numerator: timebase.numer,
+            denominator: timebase.denom,
+        })
     }
 
     pub(crate) fn delay(&self, timestamp: &AudioTimeStamp) -> Duration {

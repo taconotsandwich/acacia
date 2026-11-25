@@ -164,32 +164,29 @@ impl Record {
             chunk,
         })
     }
-    test_access! {
-
-        pub(super) fn start(&self, env: &mut Env<'_>) -> Result<(), String> {
-            call(env, |env| {
-                env.call_method(
-                    self.object(),
-                    jni::jni_str!("startRecording"),
-                    jni::jni_sig!("()V"),
-                    &[],
-                )
-                .map(|_| ())
-            })?;
-            let recording = call(env, |env| {
-                env.call_method(
-                    self.object(),
-                    jni::jni_str!("getRecordingState"),
-                    jni::jni_sig!("()I"),
-                    &[],
-                )?
-                .i()
-            })?;
-            if recording != 3 {
-                return Err("Android input did not start recording".into());
-            }
-            Ok(())
+    pub(super) fn start(&self, env: &mut Env<'_>) -> Result<(), String> {
+        call(env, |env| {
+            env.call_method(
+                self.object(),
+                jni::jni_str!("startRecording"),
+                jni::jni_sig!("()V"),
+                &[],
+            )
+            .map(|_| ())
+        })?;
+        let recording = call(env, |env| {
+            env.call_method(
+                self.object(),
+                jni::jni_str!("getRecordingState"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
+            .i()
+        })?;
+        if recording != 3 {
+            return Err("Android input did not start recording".into());
         }
+        Ok(())
     }
 
     pub(super) fn stop(&self, env: &mut Env<'_>) -> Result<(), String> {
@@ -203,11 +200,8 @@ impl Record {
             .map(|_| ())
         })
     }
-    test_access! {
-
-        pub(super) fn status(&self, env: &mut Env<'_>) -> AudioInputProcessingStatus {
-            self.effects.status(env)
-        }
+    pub(super) fn status(&self, env: &mut Env<'_>) -> AudioInputProcessingStatus {
+        self.effects.status(env)
     }
 
     pub(super) fn format(

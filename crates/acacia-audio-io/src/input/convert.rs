@@ -18,9 +18,7 @@ use acacia_audio_pcm::{AudioPcmRead, CaptureBlock};
 use std::collections::VecDeque;
 
 const CHUNK_FRAMES: usize = 256;
-test_access! {
-
-pub(crate) struct Converter {
+pub struct Converter {
     source_rate: u32,
     output_rate: u32,
     input_channels: usize,
@@ -35,137 +33,124 @@ pub(crate) struct Converter {
     stamp_offset: usize,
     _reservation: Option<MemoryReservation>,
 }
-}
 
 impl Converter {
-    test_access! {
-        pub(crate) fn new(
-            source_rate: u32,
-            output_rate: u32,
-            input_channels: u16,
-            output_channels: u16,
-            memory: Option<&AudioMemory>,
-        ) -> Result<Self, AudioError> {
-            Self::validate(source_rate, output_rate, input_channels, output_channels)?;
-            let capacity_frames = resample::streaming_input_frames(
-                CHUNK_FRAMES,
-                1.0,
-                f64::from(source_rate),
-                output_rate,
-            )
-            .saturating_add(CHUNK_FRAMES);
-            if capacity_frames > 65_536 {
-                return Err(AudioError::InvalidParameter {
-                    name: "input conversion",
-                    reason: "sample-rate ratio exceeds conversion capacity",
-                });
-            }
-            let bytes = capacity_frames
-                * (usize::from(input_channels) * size_of::<f32>() + size_of::<CaptureBlock>())
-                + CHUNK_FRAMES * usize::from(output_channels) * size_of::<f32>()
-                + ResampleScratch::storage_bytes()
-                + PreparedResampleHistory::storage_bytes(input_channels);
-            let mut reservation = memory
-                .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
-                .transpose()?;
-            let mut scratch = ResampleScratch::new(&memory.cloned().unwrap_or_default())?;
-            scratch.prepare_rate(f64::from(source_rate) / f64::from(output_rate));
-            Ok(Self {
-                source_rate,
-                output_rate,
-                input_channels: usize::from(input_channels),
-                output_channels: usize::from(output_channels),
-                history: ResampleHistory::new(PreparedResampleHistory::from_admitted(
-                    input_channels,
-                    reservation.as_mut().map(|storage| {
-                        storage.split(PreparedResampleHistory::storage_bytes(input_channels) as u64)
-                    }),
-                )?),
-                scratch,
-                phase: 0.0,
-                staged: Vec::with_capacity(capacity_frames * usize::from(input_channels)),
-                converted: Vec::with_capacity(CHUNK_FRAMES * usize::from(output_channels)),
-                stamps: VecDeque::with_capacity(capacity_frames),
-                stamp_offset: 0,
-                _reservation: reservation,
-            })
+    pub fn new(
+        source_rate: u32,
+        output_rate: u32,
+        input_channels: u16,
+        output_channels: u16,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        Self::validate(source_rate, output_rate, input_channels, output_channels)?;
+        let capacity_frames = resample::streaming_input_frames(
+            CHUNK_FRAMES,
+            1.0,
+            f64::from(source_rate),
+            output_rate,
+        )
+        .saturating_add(CHUNK_FRAMES);
+        if capacity_frames > 65_536 {
+            return Err(AudioError::InvalidParameter {
+                name: "input conversion",
+                reason: "sample-rate ratio exceeds conversion capacity",
+            });
         }
+        let bytes = capacity_frames
+            * (usize::from(input_channels) * size_of::<f32>() + size_of::<CaptureBlock>())
+            + CHUNK_FRAMES * usize::from(output_channels) * size_of::<f32>()
+            + ResampleScratch::storage_bytes()
+            + PreparedResampleHistory::storage_bytes(input_channels);
+        let mut reservation = memory
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
+        let mut scratch = ResampleScratch::new(&memory.cloned().unwrap_or_default())?;
+        scratch.prepare_rate(f64::from(source_rate) / f64::from(output_rate));
+        Ok(Self {
+            source_rate,
+            output_rate,
+            input_channels: usize::from(input_channels),
+            output_channels: usize::from(output_channels),
+            history: ResampleHistory::new(PreparedResampleHistory::from_admitted(
+                input_channels,
+                reservation.as_mut().map(|storage| {
+                    storage.split(PreparedResampleHistory::storage_bytes(input_channels) as u64)
+                }),
+            )?),
+            scratch,
+            phase: 0.0,
+            staged: Vec::with_capacity(capacity_frames * usize::from(input_channels)),
+            converted: Vec::with_capacity(CHUNK_FRAMES * usize::from(output_channels)),
+            stamps: VecDeque::with_capacity(capacity_frames),
+            stamp_offset: 0,
+            _reservation: reservation,
+        })
     }
 
-    test_access! {
-
-        fn validate(
-            source_rate: u32,
-            output_rate: u32,
-            input_channels: u16,
-            output_channels: u16,
-        ) -> Result<(), AudioError> {
-            for (sample_rate, channels) in [
-                (source_rate, input_channels),
-                (output_rate, output_channels),
-            ] {
-                acacia_audio_pcm::validate_format(AudioPcmFormat {
-                    sample_rate,
-                    channels,
-                })?;
-            }
-            Ok(())
+    fn validate(
+        source_rate: u32,
+        output_rate: u32,
+        input_channels: u16,
+        output_channels: u16,
+    ) -> Result<(), AudioError> {
+        for (sample_rate, channels) in [
+            (source_rate, input_channels),
+            (output_rate, output_channels),
+        ] {
+            acacia_audio_pcm::validate_format(AudioPcmFormat {
+                sample_rate,
+                channels,
+            })?;
         }
+        Ok(())
     }
-    test_access! {
-
-
-        /// The converter a capture needs, or `None` when the device already
-        /// delivers the requested format and frames can pass straight through.
-        pub(crate) fn between(
-            format: &AudioInputFormat,
-            memory: Option<&AudioMemory>,
-        ) -> Result<Option<Self>, AudioError> {
-            Self::validate(
-                format.capture_sample_rate,
-                format.sample_rate,
-                format.capture_channels,
-                format.channels,
-            )?;
-            if format.capture_sample_rate == format.sample_rate
-                && format.capture_channels == format.channels
-            {
-                return Ok(None);
-            }
-            Self::new(
-                format.capture_sample_rate,
-                format.sample_rate,
-                format.capture_channels,
-                format.channels,
-                memory,
-            )
-            .map(Some)
+    /// The converter a capture needs, or `None` when the device already
+    /// delivers the requested format and frames can pass straight through.
+    pub fn between(
+        format: &AudioInputFormat,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Option<Self>, AudioError> {
+        Self::validate(
+            format.capture_sample_rate,
+            format.sample_rate,
+            format.capture_channels,
+            format.channels,
+        )?;
+        if format.capture_sample_rate == format.sample_rate
+            && format.capture_channels == format.channels
+        {
+            return Ok(None);
         }
+        Self::new(
+            format.capture_sample_rate,
+            format.sample_rate,
+            format.capture_channels,
+            format.channels,
+            memory,
+        )
+        .map(Some)
     }
 
-    test_access! {
-
-        /// Convert one continuous span, preserving the timestamp of its first
-        /// frame. A gap flushes the old filter tail before starting a new span.
-        pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioPcmRead {
-            let want = out.len() / self.output_channels;
-            let mut result = AudioPcmRead::default();
-            while result.frames < want {
-                let frames = (want - result.frames).min(CHUNK_FRAMES);
-                let start = result.frames * self.output_channels;
-                let end = start + frames * self.output_channels;
-                let read = self.read_chunk(reader, &mut out[start..end], result.frames != 0);
-                if read.frames == 0 {
-                    break;
-                }
-                if result.frames == 0 {
-                    result = read;
-                } else {
-                    result.frames += read.frames;
-                }
+    /// Convert one continuous span, preserving the timestamp of its first
+    /// frame. A gap flushes the old filter tail before starting a new span.
+    pub fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioPcmRead {
+        let want = out.len() / self.output_channels;
+        let mut result = AudioPcmRead::default();
+        while result.frames < want {
+            let frames = (want - result.frames).min(CHUNK_FRAMES);
+            let start = result.frames * self.output_channels;
+            let end = start + frames * self.output_channels;
+            let read = self.read_chunk(reader, &mut out[start..end], result.frames != 0);
+            if read.frames == 0 {
+                break;
             }
-            result
+            if result.frames == 0 {
+                result = read;
+            } else {
+                result.frames += read.frames;
+            }
         }
+        result
     }
 
     fn read_chunk(

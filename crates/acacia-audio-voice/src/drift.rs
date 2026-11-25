@@ -32,54 +32,41 @@ pub struct AudioInputDriftStatus {
     /// queue disturbance can exceed what this configuration can follow.
     pub limited: bool,
 }
-test_access! {
-
 #[derive(Debug)]
 pub struct DriftMeter {
     pub options: AudioInputDriftOptions,
     pub target_frames: u32,
     snapshot: AtomicU64,
 }
-}
 
 impl DriftMeter {
-    test_access! {
-        pub fn new(options: AudioInputDriftOptions, target_frames: u32) -> Self {
-            Self {
-                options,
-                target_frames,
-                snapshot: AtomicU64::new(0),
-            }
+    pub fn new(options: AudioInputDriftOptions, target_frames: u32) -> Self {
+        Self {
+            options,
+            target_frames,
+            snapshot: AtomicU64::new(0),
         }
     }
 
-    test_access! {
-
-        pub fn publish(&self, correction_ppm: f32, buffered_frames: usize) {
-            let buffered = buffered_frames.min(u32::MAX as usize) as u64;
-            self.snapshot.store(
-                (buffered << 32) | u64::from(correction_ppm.to_bits()),
-                Ordering::Release,
-            );
-        }
+    pub fn publish(&self, correction_ppm: f32, buffered_frames: usize) {
+        let buffered = buffered_frames.min(u32::MAX as usize) as u64;
+        self.snapshot.store(
+            (buffered << 32) | u64::from(correction_ppm.to_bits()),
+            Ordering::Release,
+        );
     }
 
-    test_access! {
-
-        pub fn read(&self) -> AudioInputDriftStatus {
-            let snapshot = self.snapshot.load(Ordering::Acquire);
-            let correction_ppm = f32::from_bits(snapshot as u32);
-            AudioInputDriftStatus {
-                correction_ppm,
-                buffered_frames: (snapshot >> 32) as u32,
-                target_frames: self.target_frames,
-                limited: correction_ppm.abs() >= self.options.max_correction_ppm * 0.999,
-            }
+    pub fn read(&self) -> AudioInputDriftStatus {
+        let snapshot = self.snapshot.load(Ordering::Acquire);
+        let correction_ppm = f32::from_bits(snapshot as u32);
+        AudioInputDriftStatus {
+            correction_ppm,
+            buffered_frames: (snapshot >> 32) as u32,
+            target_frames: self.target_frames,
+            limited: correction_ppm.abs() >= self.options.max_correction_ppm * 0.999,
         }
     }
 }
-test_access! {
-
 #[derive(Clone, Default)]
 pub struct DriftController {
     filtered_error: f64,
@@ -87,39 +74,36 @@ pub struct DriftController {
     correction_ppm: f64,
     next_sample: Option<u64>,
 }
-}
 
 impl DriftController {
-    test_access! {
-        pub fn update(
-            &mut self,
-            meter: &DriftMeter,
-            queued: usize,
-            source_rate: u32,
-            frames: usize,
-            output_rate: u32,
-            dsp_sample: u64,
-        ) -> f64 {
-            if self.next_sample.is_some_and(|next| next != dsp_sample) {
-                *self = Self::default();
-            }
-            self.next_sample = Some(dsp_sample.saturating_add(frames as u64));
-            let dt = frames as f64 / f64::from(output_rate);
-            let response = f64::from(meter.options.response_seconds);
-            let limit = f64::from(meter.options.max_correction_ppm);
-            let error = (queued as f64 - f64::from(meter.target_frames)) / f64::from(source_rate);
-            self.filtered_error += dt / (response * 0.25 + dt) * (error - self.filtered_error);
-            let proportional = self.filtered_error * 1_000_000.0 / response;
-            let increment = self.filtered_error * dt * 1_000_000.0 / (response * response);
-            let requested = proportional + self.integral_ppm;
-            if requested.abs() < limit || requested.signum() != increment.signum() {
-                self.integral_ppm = (self.integral_ppm + increment).clamp(-limit, limit);
-            }
-            let desired = (proportional + self.integral_ppm).clamp(-limit, limit);
-            let slew = limit * dt / response;
-            self.correction_ppm += (desired - self.correction_ppm).clamp(-slew, slew);
-            self.correction_ppm
+    pub fn update(
+        &mut self,
+        meter: &DriftMeter,
+        queued: usize,
+        source_rate: u32,
+        frames: usize,
+        output_rate: u32,
+        dsp_sample: u64,
+    ) -> f64 {
+        if self.next_sample.is_some_and(|next| next != dsp_sample) {
+            *self = Self::default();
         }
+        self.next_sample = Some(dsp_sample.saturating_add(frames as u64));
+        let dt = frames as f64 / f64::from(output_rate);
+        let response = f64::from(meter.options.response_seconds);
+        let limit = f64::from(meter.options.max_correction_ppm);
+        let error = (queued as f64 - f64::from(meter.target_frames)) / f64::from(source_rate);
+        self.filtered_error += dt / (response * 0.25 + dt) * (error - self.filtered_error);
+        let proportional = self.filtered_error * 1_000_000.0 / response;
+        let increment = self.filtered_error * dt * 1_000_000.0 / (response * response);
+        let requested = proportional + self.integral_ppm;
+        if requested.abs() < limit || requested.signum() != increment.signum() {
+            self.integral_ppm = (self.integral_ppm + increment).clamp(-limit, limit);
+        }
+        let desired = (proportional + self.integral_ppm).clamp(-limit, limit);
+        let slew = limit * dt / response;
+        self.correction_ppm += (desired - self.correction_ppm).clamp(-slew, slew);
+        self.correction_ppm
     }
 }
 

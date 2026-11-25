@@ -8,20 +8,15 @@ use acacia_audio_mixer::{
     input::processing::AudioInputProcessingState as State,
     input::processing::AudioInputProcessingStatus as Status,
 };
-test_access! {
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Processor {
+pub enum Processor {
     Remote,
     Voice { gain: bool },
 }
-}
-
-test_access! {
 
 /// Some hosts expose bypass but cannot report AGC. Preserve the independently
 /// confirmed controls instead of inventing a value for the unsupported one.
-pub(crate) fn voice_status(bypass: Option<u32>, gain: Option<u32>) -> Status {
+pub fn voice_status(bypass: Option<u32>, gain: Option<u32>) -> Status {
     let processing = match bypass {
         Some(0) => State::Enabled,
         Some(_) => State::Disabled,
@@ -38,35 +33,30 @@ pub(crate) fn voice_status(bypass: Option<u32>, gain: Option<u32>) -> Status {
         },
     }
 }
-}
 
 impl Processor {
-    test_access! {
-        pub(crate) fn status(self, hardware_echo: State) -> Status {
-            match self {
-                Self::Remote => Status {
-                    echo_cancellation: hardware_echo,
-                    noise_suppression: State::Disabled,
-                    automatic_gain_control: State::Disabled,
+    pub fn status(self, hardware_echo: State) -> Status {
+        match self {
+            Self::Remote => Status {
+                echo_cancellation: hardware_echo,
+                noise_suppression: State::Disabled,
+                automatic_gain_control: State::Disabled,
+            },
+            Self::Voice { gain } => Status {
+                echo_cancellation: State::Enabled,
+                noise_suppression: State::Enabled,
+                automatic_gain_control: if gain {
+                    State::Enabled
+                } else {
+                    State::Disabled
                 },
-                Self::Voice { gain } => Status {
-                    echo_cancellation: State::Enabled,
-                    noise_suppression: State::Enabled,
-                    automatic_gain_control: if gain {
-                        State::Enabled
-                    } else {
-                        State::Disabled
-                    },
-                },
-            }
+            },
         }
     }
 }
-test_access! {
-
 /// Ordered native choices. Hard requirements always win; explicit on preferences
 /// win over default off requests. Equal choices use the least processing.
-pub(crate) fn candidates(
+pub fn candidates(
     options: &[Options],
     hardware_echo: State,
     voice_allowed: bool,
@@ -130,13 +120,10 @@ pub(crate) fn candidates(
         .map(|(processor, _)| processor)
         .collect())
 }
-}
-
-test_access! {
 
 /// VoiceProcessingIO needs echo cancellation for required noise suppression or
 /// gain control. Reserve that session-wide requirement before touching hardware.
-pub(crate) fn session_preference(options: &[Options]) -> Result<bool, AudioError> {
+pub fn session_preference(options: &[Options]) -> Result<bool, AudioError> {
     let preference = super::shared_echo_preference(options.iter().copied().map(echo_requirement))?;
     candidates(
         options,
@@ -151,11 +138,8 @@ pub(crate) fn session_preference(options: &[Options]) -> Result<bool, AudioError
     )?;
     Ok(preference)
 }
-}
 
-test_access! {
-
-pub(crate) fn echo_requirement(options: Options) -> Mode {
+pub fn echo_requirement(options: Options) -> Mode {
     if options.echo_cancellation == Mode::RequireDisabled {
         Mode::RequireDisabled
     } else if options.noise_suppression == Mode::Required
@@ -165,7 +149,6 @@ pub(crate) fn echo_requirement(options: Options) -> Mode {
     } else {
         options.echo_cancellation
     }
-}
 }
 
 #[cfg(test)]

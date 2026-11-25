@@ -33,8 +33,6 @@ pub(super) fn advance_virtual_gains(
     scratch.processed.fill(0.0);
     apply_fader(voice, shape, scratch);
 }
-test_access! {
-
 pub(super) fn apply_voice_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
@@ -42,7 +40,10 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
-    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
+    let pan_modulated = has_modulation(
+        voice,
+        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
+    );
     let speaker_output = scratch
         .speaker_output
         .as_ref()
@@ -250,7 +251,6 @@ pub(super) fn apply_voice_gains(
         }
     }
     apply_fader(voice, shape, scratch);
-}
 }
 
 fn pan_at(

@@ -211,8 +211,6 @@ impl Default for AudioConfig {
         }
     }
 }
-test_access! {
-
 fn deserialize_finite_float<'de, D>(deserializer: D) -> Result<f32, D::Error>
 where
     D: Deserializer<'de>,
@@ -230,9 +228,6 @@ where
         )))
     }
 }
-}
-
-test_access! {
 
 /// The editor writes an empty string for a cleared field; it means the
 /// host default, as an absent field does.
@@ -242,7 +237,6 @@ where
 {
     let device = Option::<String>::deserialize(deserializer)?;
     Ok(device.filter(|id| !id.trim().is_empty()))
-}
 }
 
 fn output_row<T: DeserializeOwned + Default>(table: &Table, key: &str) -> Result<T, SettingsError> {

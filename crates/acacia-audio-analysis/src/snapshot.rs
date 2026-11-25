@@ -108,8 +108,6 @@ impl<S: SerializeSeq> Write for SequenceWriter<S> {
         Ok(())
     }
 }
-test_access! {
-
 #[cfg(feature = "analysis")]
 #[derive(Serialize, Deserialize)]
 pub(super) struct WindowState<R = Vec<f32>> {
@@ -120,7 +118,6 @@ pub(super) struct WindowState<R = Vec<f32>> {
     pub phases: R,
     pub sequence: u64,
     pub dsp_sample: u64,
-}
 }
 
 #[cfg(feature = "analysis")]

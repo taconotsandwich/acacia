@@ -188,13 +188,11 @@ pub struct AudioOutputStream {
 fn autoplay_resumed_at_open() -> bool {
     !cfg!(all(target_arch = "wasm32", target_os = "unknown"))
 }
-test_access! {
-
 #[cfg(any(
     any(test, feature = "test-support"),
     all(target_arch = "wasm32", target_os = "unknown")
 ))]
-fn observe_web_output_clock(
+pub fn observe_web_output_clock(
     previous: &mut cpal::StreamInstant,
     current: cpal::StreamInstant,
     resumed: &AtomicBool,
@@ -206,7 +204,6 @@ fn observe_web_output_clock(
     let was_advancing = resumed.swap(advancing, Ordering::AcqRel);
     advancing && !was_advancing
 }
-}
 
 impl std::fmt::Debug for AudioOutputStream {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -215,8 +212,6 @@ impl std::fmt::Debug for AudioOutputStream {
             .finish()
     }
 }
-test_access! {
-
 pub(crate) fn requested_stream_buffer_size(
     requested: u32,
     supported: cpal::SupportedBufferSize,
@@ -231,9 +226,6 @@ pub(crate) fn requested_stream_buffer_size(
         }
     }
 }
-}
-
-test_access! {
 
 fn warm_callback_frames(
     buffer_size: cpal::BufferSize,
@@ -249,13 +241,9 @@ fn warm_callback_frames(
         },
     }
 }
-}
-
-test_access! {
 
 pub(crate) fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
-}
 }
 
 pub fn requires_rebuild(kind: cpal::ErrorKind) -> bool {

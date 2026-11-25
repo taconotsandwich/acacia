@@ -80,24 +80,24 @@ impl MusicSwitchContainer {
             .chain(self.stingers.references_mut())
             .collect()
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
-            for (index, rule) in self.rules.iter().enumerate() {
-                acacia_audio_core::validation::nested_field(&format!("rules[{index}]"), self.validate_rule(rule))?;
-                if self.rules[..index]
-                    .iter()
-                    .any(|other| other.from == rule.from && other.to == rule.to)
-                {
-                    return Err(AudioError::InvalidEvent(format!(
-                        "rules[{index}]: another rule already covers this from and to"
-                    )));
-                }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
+        for (index, rule) in self.rules.iter().enumerate() {
+            acacia_audio_core::validation::nested_field(
+                &format!("rules[{index}]"),
+                self.validate_rule(rule),
+            )?;
+            if self.rules[..index]
+                .iter()
+                .any(|other| other.from == rule.from && other.to == rule.to)
+            {
+                return Err(AudioError::InvalidEvent(format!(
+                    "rules[{index}]: another rule already covers this from and to"
+                )));
             }
-            acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
-            acacia_audio_core::validation::nested_field("child", self.child.validate())
         }
+        acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
+        acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
     fn validate_rule(&self, rule: &MusicTransitionRule) -> Result<(), AudioError> {

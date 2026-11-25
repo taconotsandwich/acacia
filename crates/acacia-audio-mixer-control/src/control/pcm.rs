@@ -71,28 +71,25 @@ impl<H: ControlHost> AudioMixer<H> {
         self.buses[index].pcm[slot] = Some(shared);
         Ok(subscription)
     }
-    test_access! {
-
-        pub(crate) fn reap_pcm(&mut self) {
-            for bus in &mut self.buses {
-                for (slot, entry) in bus.pcm.iter_mut().enumerate() {
-                    if entry
-                        .as_ref()
-                        .is_some_and(|shared| shared.closed() || shared.finished())
+    pub fn reap_pcm(&mut self) {
+        for bus in &mut self.buses {
+            for (slot, entry) in bus.pcm.iter_mut().enumerate() {
+                if entry
+                    .as_ref()
+                    .is_some_and(|shared| shared.closed() || shared.finished())
+                {
+                    if self
+                        .sender
+                        .send(AudioCommand::SetBusAnalyzer {
+                            bus: bus.id,
+                            slot: FIRST_SLOT + slot,
+                            analyzer: None,
+                        })
+                        .is_err()
                     {
-                        if self
-                            .sender
-                            .send(AudioCommand::SetBusAnalyzer {
-                                bus: bus.id,
-                                slot: FIRST_SLOT + slot,
-                                analyzer: None,
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
-                        *entry = None;
+                        return;
                     }
+                    *entry = None;
                 }
             }
         }

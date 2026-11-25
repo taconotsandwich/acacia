@@ -52,28 +52,25 @@ impl TimelineTempo {
             .max(0.0);
         Some(self.offset_seconds + index * line)
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if !(self.bpm.is_finite() && self.bpm > 0.0) {
-                return Err(AudioError::InvalidEvent(format!(
-                    "bpm: {} must be finite and positive",
-                    self.bpm
-                )));
-            }
-            if self.beats_per_bar == 0 || self.beat_unit == 0 {
-                return Err(AudioError::InvalidEvent(
-                    "beats_per_bar: the signature must be nonzero".into(),
-                ));
-            }
-            if !(self.offset_seconds.is_finite() && self.offset_seconds >= 0.0) {
-                return Err(AudioError::InvalidEvent(format!(
-                    "offset_seconds: {} must be finite and non-negative",
-                    self.offset_seconds
-                )));
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if !(self.bpm.is_finite() && self.bpm > 0.0) {
+            return Err(AudioError::InvalidEvent(format!(
+                "bpm: {} must be finite and positive",
+                self.bpm
+            )));
         }
+        if self.beats_per_bar == 0 || self.beat_unit == 0 {
+            return Err(AudioError::InvalidEvent(
+                "beats_per_bar: the signature must be nonzero".into(),
+            ));
+        }
+        if !(self.offset_seconds.is_finite() && self.offset_seconds >= 0.0) {
+            return Err(AudioError::InvalidEvent(format!(
+                "offset_seconds: {} must be finite and non-negative",
+                self.offset_seconds
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -89,23 +86,21 @@ pub struct SegmentCues {
 }
 
 impl SegmentCues {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if !(self.entry_seconds.is_finite() && self.entry_seconds >= 0.0) {
-                return Err(AudioError::InvalidEvent(format!(
-                    "entry_seconds: {} must be finite and non-negative",
-                    self.entry_seconds
-                )));
-            }
-            if self
-                .exit_seconds
-                .is_some_and(|exit| !exit.is_finite() || exit <= self.entry_seconds)
-            {
-                return Err(AudioError::InvalidEvent(
-                    "exit_seconds: must be finite and after the entry cue".into(),
-                ));
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if !(self.entry_seconds.is_finite() && self.entry_seconds >= 0.0) {
+            return Err(AudioError::InvalidEvent(format!(
+                "entry_seconds: {} must be finite and non-negative",
+                self.entry_seconds
+            )));
         }
+        if self
+            .exit_seconds
+            .is_some_and(|exit| !exit.is_finite() || exit <= self.entry_seconds)
+        {
+            return Err(AudioError::InvalidEvent(
+                "exit_seconds: must be finite and after the entry cue".into(),
+            ));
+        }
+        Ok(())
     }
 }

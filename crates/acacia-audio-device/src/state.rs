@@ -38,22 +38,22 @@ pub struct AudioSourceKey {
     pub entity: Entity,
     pub domain: AudioSourceDomain,
 }
-test_access! {
-
 /// Game-side facts about a playing voice that the mixer never reports back.
-pub(crate) struct TrackedVoice {
+pub struct TrackedVoice {
     #[cfg(feature = "convolution")]
     pub(crate) preset_load: preset::loading::PresetLoad,
     pub(crate) reverb_level: f32,
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
     pub(crate) geometry: Option<acacia_audio_spatial::geometry::GeometryVoice>,
-    pub(crate) listener_occlusion:
-        std::sync::Mutex<[Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>; acacia_audio_spatial::spatial::listeners::MAX_LISTENERS]>,
+    pub(crate) listener_occlusion: std::sync::Mutex<
+        [Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>;
+            acacia_audio_spatial::spatial::listeners::MAX_LISTENERS],
+    >,
     pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AmbisonicOptions>>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub named_spatializer: Option<output::objects::NamedSpatializer>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub(crate) named_spatializer: Option<output::objects::NamedSpatializer>,
     pub(crate) mix_channels: u16,
@@ -66,26 +66,27 @@ pub(crate) struct TrackedVoice {
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
     pub(crate) transpose_automation: acacia_audio_clock::clock::automation::AutomationTrack,
-    pub(crate) modulators:
-        [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
-    pub(crate) graph: Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
+    pub(crate) graph:
+        Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
-    pub(crate) automation:
-        [acacia_audio_clock::clock::automation::AutomationTrack; 2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) automation: [acacia_audio_clock::clock::automation::AutomationTrack;
+        2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
-    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
-    pub(crate) effects:
-        [Option<acacia_audio_mixer_control::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
+    pub(crate) effects: [Option<acacia_audio_mixer_control::control::EffectControl>;
+        acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
-}
 }
 
 pub struct AudioState {
@@ -139,11 +140,9 @@ pub struct AudioState {
     #[cfg(not(feature = "test-support"))]
     pub(crate) lanes: AudioLaneStates,
 }
-test_access! {
-
 /// State owned by each audio domain, added in `state/<domain>.rs`.
 #[derive(Default)]
-pub(crate) struct AudioLaneStates {
+pub struct AudioLaneStates {
     pub(crate) spatial: spatial::SpatialState,
     pub(crate) reflect: reflect::ReflectState,
     pub(crate) delivery: delivery::DeliveryState,
@@ -151,7 +150,6 @@ pub(crate) struct AudioLaneStates {
     pub output: output::OutputState,
     #[cfg(not(feature = "test-support"))]
     pub(crate) output: output::OutputState,
-}
 }
 
 impl AudioState {

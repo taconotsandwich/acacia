@@ -26,27 +26,25 @@ impl OutputAccess {
             acacia_audio_mixer::AudioOutputMode::Realtime
         }
     }
-    test_access! {
-        pub(super) fn new(
-            producer: prepared::RenderProducer,
-            consumer: Arc<device::DeviceConsumer>,
-            clock: Arc<DspClock>,
-        ) -> Result<Arc<Self>, acacia_audio_core::AudioError> {
-            let reservation = consumer.memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Streams,
-                acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
-            )?;
-            consumer.begin_suspend();
-            let output = Arc::new(Self {
-                producer: Mutex::new(producer),
-                consumer,
-                clock,
-                manual_requested: AtomicBool::new(true),
-                _reservation: reservation,
-            });
-            drop(output.producer.try_lock());
-            Ok(output)
-        }
+    pub(super) fn new(
+        producer: prepared::RenderProducer,
+        consumer: Arc<device::DeviceConsumer>,
+        clock: Arc<DspClock>,
+    ) -> Result<Arc<Self>, acacia_audio_core::AudioError> {
+        let reservation = consumer.memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Streams,
+            acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        consumer.begin_suspend();
+        let output = Arc::new(Self {
+            producer: Mutex::new(producer),
+            consumer,
+            clock,
+            manual_requested: AtomicBool::new(true),
+            _reservation: reservation,
+        });
+        drop(output.producer.try_lock());
+        Ok(output)
     }
 
     pub(super) fn publish(self: &Arc<Self>, mode: AudioOutputMode) {

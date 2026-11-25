@@ -40,31 +40,29 @@ struct PendingPreset {
 }
 
 impl PresetLoad {
-    test_access! {
-        pub(super) fn new<H: ControlHost>(
-            application: PresetApplication,
-            preset: &AudioPreset,
-            bus: &BusInfo,
-            banks: &AudioBanks<H>,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let assets = PendingAssets::new(preset, banks, memory)?;
-            let storage = memory.reserve(
-                AudioMemoryCategory::Dsp,
-                size_of::<Mutex<PendingPreset>>() as u64,
-            )?;
-            Ok(Self {
-                state: EffectLoadState::Loading,
-                pending: Some(Box::new(Mutex::new(PendingPreset {
-                    application,
-                    assets,
-                    generations: generations(bus),
-                    order: bus.effect_order,
-                }))),
-                storage: Some(storage),
-                error_storage: None,
-            })
-        }
+    pub(super) fn new<H: ControlHost>(
+        application: PresetApplication,
+        preset: &AudioPreset,
+        bus: &BusInfo,
+        banks: &AudioBanks<H>,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let assets = PendingAssets::new(preset, banks, memory)?;
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            size_of::<Mutex<PendingPreset>>() as u64,
+        )?;
+        Ok(Self {
+            state: EffectLoadState::Loading,
+            pending: Some(Box::new(Mutex::new(PendingPreset {
+                application,
+                assets,
+                generations: generations(bus),
+                order: bus.effect_order,
+            }))),
+            storage: Some(storage),
+            error_storage: None,
+        })
     }
 
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {

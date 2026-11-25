@@ -17,18 +17,12 @@ use crate::{
     GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphDefinition,
     SourceGraphNode, SourceGraphNodeKind,
 };
-test_access! {
-
 /// The authored node each runtime node id came from.
 pub(super) type SourceNodes = HashMap<u32, NodeId>;
-}
-
-test_access! {
 
 pub(super) struct LoweredSourceGraph {
     pub(super) definition: SourceGraphDefinition,
     pub(super) source_nodes: SourceNodes,
-}
 }
 
 type LowerResult<T> = Result<T, Box<GraphDiagnostic>>;
@@ -46,8 +40,6 @@ enum NodeEnd {
     /// Index into the graph's output nodes.
     Output(usize),
 }
-test_access! {
-
 /// `graph`'s runtime definition, or everything wrong with it.
 pub(super) fn lower(
     graph: &GraphDocument,
@@ -156,7 +148,6 @@ pub(super) fn lower(
         source_nodes,
     })
 }
-}
 
 /// What a graph with no nodes plays: a source with its gain at nothing, because
 /// the runtime has no silent source of its own.
@@ -210,9 +201,7 @@ fn resolve_table_assets(
         }
     }
 }
-test_access! {
-
-pub(super) fn lower_node(
+pub fn lower_node(
     node: &GraphNode,
     kind: &str,
     context: &mut GraphCompileContext<'_>,
@@ -273,7 +262,6 @@ pub(super) fn lower_node(
         ));
     }
     Ok(lowered)
-}
 }
 
 fn lower_value(
@@ -428,17 +416,14 @@ fn lower_edge<'a>(
     };
     Ok((GraphPin::new(source, from.pin), to.node, to.pin))
 }
-test_access! {
-
 /// The edge kind that joins ports of `data_type`.
-pub(super) fn edge_kind_for(data_type: &str) -> Option<&'static str> {
+pub fn edge_kind_for(data_type: &str) -> Option<&'static str> {
     match data_type {
         Keys::TYPE_AUDIO => Some(Keys::EDGE_AUDIO),
         Keys::TYPE_FLOAT | Keys::TYPE_INTEGER | Keys::TYPE_BOOLEAN => Some(Keys::EDGE_VALUE),
         Keys::TYPE_TRIGGER => Some(Keys::EDGE_TRIGGER),
         _ => None,
     }
-}
 }
 
 fn lower_output(node: &GraphNode, sources: &mut Vec<GraphPin>) -> LowerResult<GraphOutput> {

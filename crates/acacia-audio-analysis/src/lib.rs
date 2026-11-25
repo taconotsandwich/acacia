@@ -6,15 +6,6 @@
 //! and stopped through `acacia-audio-mixer`.
 
 #[cfg(feature = "test-support")]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
-    ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
-#[cfg(feature = "test-support")]
 pub mod analyzer;
 #[cfg(not(feature = "test-support"))]
 mod analyzer;

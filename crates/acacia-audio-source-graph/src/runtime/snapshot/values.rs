@@ -1,7 +1,5 @@
 use super::*;
 use acacia_audio_capture_api::BorrowedSampleBits;
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 pub(in crate::runtime) enum SavedSample<A = Vec<u32>> {
     Audio(A),
@@ -10,18 +8,15 @@ pub(in crate::runtime) enum SavedSample<A = Vec<u32>> {
     Boolean(bool),
     Trigger(bool),
 }
-}
 
 impl<'a> SavedSample<BorrowedSampleBits<'a>> {
-    test_access! {
-        pub(in crate::runtime) fn capture(value: &'a Sample) -> Self {
-            match value {
-                Sample::Audio(value) => Self::Audio(BorrowedSampleBits(value)),
-                Sample::Float(value) => Self::Float(value.to_bits()),
-                Sample::Integer(value) => Self::Integer(*value),
-                Sample::Boolean(value) => Self::Boolean(*value),
-                Sample::Trigger(value) => Self::Trigger(*value),
-            }
+    pub(in crate::runtime) fn capture(value: &'a Sample) -> Self {
+        match value {
+            Sample::Audio(value) => Self::Audio(BorrowedSampleBits(value)),
+            Sample::Float(value) => Self::Float(value.to_bits()),
+            Sample::Integer(value) => Self::Integer(*value),
+            Sample::Boolean(value) => Self::Boolean(*value),
+            Sample::Trigger(value) => Self::Trigger(*value),
         }
     }
 }
@@ -42,10 +37,7 @@ impl SavedSample {
         })
     }
 }
-test_access! {
-
 pub(super) struct Values<'a>(pub(super) &'a [Sample]);
-}
 
 impl Serialize for Values<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

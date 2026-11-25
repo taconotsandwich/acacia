@@ -11,30 +11,27 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{buffer::DspBuffer, vector::DspVec};
 use acacia_audio_source_graph::{GraphSignal, GraphValue};
 use std::sync::Arc;
-test_access! {
-
-pub(crate) struct ReplayContext {
-#[cfg(feature="test-support")]
+pub struct ReplayContext {
+    #[cfg(feature = "test-support")]
     pub analyzers: super::analyzers::AnalyzerReplayRegistry,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) analyzers: super::analyzers::AnalyzerReplayRegistry,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub streams: super::stream::StreamReplayRegistry,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(super) streams: super::stream::StreamReplayRegistry,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub decision_failure: Arc<ReplayFailure>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) decision_failure: Arc<ReplayFailure>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub schedule: acacia_audio_clock::clock::deadline::ReplaySchedule,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) schedule: acacia_audio_clock::clock::deadline::ReplaySchedule,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub graphs: GraphReplayRegistry,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(super) graphs: GraphReplayRegistry,
-}
 }
 
 impl ReplayContext {
@@ -45,16 +42,13 @@ impl ReplayContext {
             || self.decision_failure.failed()
     }
 }
-test_access! {
-
-pub(super) struct GraphReplayRegistry {
-#[cfg(feature="test-support")]
+pub struct GraphReplayRegistry {
+    #[cfg(feature = "test-support")]
     pub memory: acacia_audio_core::AudioMemory,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(super) memory: acacia_audio_core::AudioMemory,
     inputs: DspBuffer<Option<(u64, GraphInputs)>>,
     failed: Arc<ReplayFailure>,
-}
 }
 
 struct GraphInputs {
@@ -62,132 +56,127 @@ struct GraphInputs {
 }
 
 impl GraphReplayRegistry {
-    test_access! {
-        pub(super) fn new(
-            log: &AudioCommandCaptureLog<super::MixerCaptureDocument>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let mut layouts = DspVec::default();
-            let mut register = |graph: &super::RecordedGraph| -> Result<(), AudioError> {
-                let index = match layouts.binary_search_by_key(&graph.id, |(id, _, _)| *id) {
-                    Ok(_) => return Err(super::replay::invalid("duplicate recorded graph identity")),
-                    Err(index) => index,
-                };
-                let insertion = layouts.prepare_insert(index, 1, memory)?;
-                let storage = Storage::admit(&graph.definition, memory)?;
-                graph.validate(log.sample_rate)?;
-                let layout = graph
-                    .definition
-                    .validate(None)
-                    .map_err(AudioError::InvalidGraph)?;
-                insertion.commit(std::iter::once((graph.id, layout, storage)));
-                Ok(())
+    pub fn new(
+        log: &AudioCommandCaptureLog<super::MixerCaptureDocument>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let mut layouts = DspVec::default();
+        let mut register = |graph: &super::RecordedGraph| -> Result<(), AudioError> {
+            let index = match layouts.binary_search_by_key(&graph.id, |(id, _, _)| *id) {
+                Ok(_) => return Err(super::replay::invalid("duplicate recorded graph identity")),
+                Err(index) => index,
             };
-            if let Some(checkpoint) = &log.checkpoint {
-                for voice in checkpoint.voices() {
-                    register_source(&voice.playback.source, &mut register)?;
-                }
+            let insertion = layouts.prepare_insert(index, 1, memory)?;
+            let storage = Storage::admit(&graph.definition, memory)?;
+            graph.validate(log.sample_rate)?;
+            let layout = graph
+                .definition
+                .validate(None)
+                .map_err(AudioError::InvalidGraph)?;
+            insertion.commit(std::iter::once((graph.id, layout, storage)));
+            Ok(())
+        };
+        if let Some(checkpoint) = &log.checkpoint {
+            for voice in checkpoint.voices() {
+                register_source(&voice.playback.source, &mut register)?;
             }
-            for record in &log.commands {
-                if record.disposition != AudioCommandDisposition::Dispatched {
-                    continue;
-                }
-                match &record.command {
-                    RecordedAudioCommand::Playback { playback } => {
-                        register_source(&playback.source, &mut register)?;
-                    }
-                    RecordedAudioCommand::GraphReplacement { replacement } => {
-                        register(&replacement.graph)?
-                    }
-                    RecordedAudioCommand::Group { group } => {
-                        for voice in &group.voices {
-                            register_source(&voice.source, &mut register)?;
-                        }
-                    }
-                    RecordedAudioCommand::Transition { transition } => {
-                        for voice in &transition.voices {
-                            register_source(&voice.playback.source, &mut register)?;
-                        }
-                    }
-                    _ => {}
-                }
+        }
+        for record in &log.commands {
+            if record.disposition != AudioCommandDisposition::Dispatched {
+                continue;
             }
-            let mut identities = DspBuffer::try_from_fn(log.graph_inputs.len(), memory, |index| {
-                let record = &log.graph_inputs[index];
-                validate_record(record, index)?;
-                Ok(record.id)
-            })?;
-            identities.sort_unstable();
-            if identities.windows(2).any(|pair| pair[0] == pair[1]) {
-                return Err(super::replay::invalid(
-                    "duplicate recorded graph input identity",
-                ));
-            }
-            drop(identities);
-            for record in &log.graph_inputs {
-                let Ok(index) = layouts.binary_search_by_key(&record.graph_id, |(id, _, _)| *id) else {
-                    if record.disposition == GraphInputDisposition::Applied {
-                        return Err(super::replay::invalid(
-                            "graph input requires an unrecorded graph",
-                        ));
+            match &record.command {
+                RecordedAudioCommand::Playback { playback } => {
+                    register_source(&playback.source, &mut register)?;
+                }
+                RecordedAudioCommand::GraphReplacement { replacement } => {
+                    register(&replacement.graph)?
+                }
+                RecordedAudioCommand::Group { group } => {
+                    for voice in &group.voices {
+                        register_source(&voice.source, &mut register)?;
                     }
-                    continue;
-                };
-                if layouts[index]
-                    .1
-                    .inputs
-                    .get(record.input)
-                    .map(|pin| pin.signal)
-                    != Some(
-                        record
-                            .value
-                            .map_or(GraphSignal::Trigger, GraphValue::signal),
-                    )
-                {
+                }
+                RecordedAudioCommand::Transition { transition } => {
+                    for voice in &transition.voices {
+                        register_source(&voice.playback.source, &mut register)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut identities = DspBuffer::try_from_fn(log.graph_inputs.len(), memory, |index| {
+            let record = &log.graph_inputs[index];
+            validate_record(record, index)?;
+            Ok(record.id)
+        })?;
+        identities.sort_unstable();
+        if identities.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(super::replay::invalid(
+                "duplicate recorded graph input identity",
+            ));
+        }
+        drop(identities);
+        for record in &log.graph_inputs {
+            let Ok(index) = layouts.binary_search_by_key(&record.graph_id, |(id, _, _)| *id) else {
+                if record.disposition == GraphInputDisposition::Applied {
                     return Err(super::replay::invalid(
-                        "recorded graph input has an invalid pin or type",
+                        "graph input requires an unrecorded graph",
                     ));
                 }
+                continue;
+            };
+            if layouts[index]
+                .1
+                .inputs
+                .get(record.input)
+                .map(|pin| pin.signal)
+                != Some(
+                    record
+                        .value
+                        .map_or(GraphSignal::Trigger, GraphValue::signal),
+                )
+            {
+                return Err(super::replay::invalid(
+                    "recorded graph input has an invalid pin or type",
+                ));
             }
-            let inputs = DspBuffer::try_from_fn(layouts.len(), memory, |index| {
-                let id = layouts[index].0;
-                let mut records = log
-                    .graph_inputs
-                    .iter()
-                    .filter(|record| record.graph_id == id);
-                let mut recorded = DspBuffer::try_from_fn(records.clone().count(), memory, |_| {
-                    Ok(records.next().expect("counted graph inputs").clone())
-                })?;
-                let mut events = recorded.iter().filter_map(|record| record.application);
-                let mut applications = DspBuffer::try_from_fn(events.clone().count(), memory, |_| {
-                    Ok(events.next().expect("counted graph applications"))
-                })?;
-                applications.sort_unstable_by_key(|application| application.order);
-                let mut tick = 0;
-                let mut previous_order = None;
-                for application in applications.iter() {
-                    if previous_order.is_some_and(|order| application.order <= order)
-                        || application.sample_index < tick
-                    {
-                        return Err(super::replay::invalid(
-                            "graph input history is incomplete or unordered",
-                        ));
-                    }
-                    tick = application.sample_index;
-                    previous_order = Some(application.order);
-                }
-                recorded.sort_unstable_by_key(|record| record.id);
-                Ok(Some((
-                    id,
-                    GraphInputs { recorded },
-                )))
-            })?;
-            Ok(Self {
-                memory: memory.clone(),
-                inputs,
-                failed: ReplayFailure::new(memory)?,
-            })
         }
+        let inputs = DspBuffer::try_from_fn(layouts.len(), memory, |index| {
+            let id = layouts[index].0;
+            let mut records = log
+                .graph_inputs
+                .iter()
+                .filter(|record| record.graph_id == id);
+            let mut recorded = DspBuffer::try_from_fn(records.clone().count(), memory, |_| {
+                Ok(records.next().expect("counted graph inputs").clone())
+            })?;
+            let mut events = recorded.iter().filter_map(|record| record.application);
+            let mut applications = DspBuffer::try_from_fn(events.clone().count(), memory, |_| {
+                Ok(events.next().expect("counted graph applications"))
+            })?;
+            applications.sort_unstable_by_key(|application| application.order);
+            let mut tick = 0;
+            let mut previous_order = None;
+            for application in applications.iter() {
+                if previous_order.is_some_and(|order| application.order <= order)
+                    || application.sample_index < tick
+                {
+                    return Err(super::replay::invalid(
+                        "graph input history is incomplete or unordered",
+                    ));
+                }
+                tick = application.sample_index;
+                previous_order = Some(application.order);
+            }
+            recorded.sort_unstable_by_key(|record| record.id);
+            Ok(Some((id, GraphInputs { recorded })))
+        })?;
+        Ok(Self {
+            memory: memory.clone(),
+            inputs,
+            failed: ReplayFailure::new(memory)?,
+        })
     }
 
     pub(super) fn take(&mut self, id: u64) -> Result<ReplayGraphInputs, AudioError> {

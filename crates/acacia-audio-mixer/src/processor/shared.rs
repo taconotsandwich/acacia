@@ -4,15 +4,12 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::{Arc, Mutex, MutexGuard};
-test_access! {
-
-struct Shared<H: ControlHost> {
-#[cfg(feature="test-support")]
+pub struct Shared<H: ControlHost> {
+    #[cfg(feature = "test-support")]
     pub registry: Mutex<AudioProcessorRegistry<H>>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     registry: Mutex<AudioProcessorRegistry<H>>,
     _storage: MemoryReservation,
-}
 }
 
 /// The runtime's processor registrations, shared by playback, buses and scripting.

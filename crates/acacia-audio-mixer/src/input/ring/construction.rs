@@ -123,12 +123,9 @@ fn ring(
     };
     Ok((writer, reader))
 }
-test_access! {
-
 fn storage_error() -> AudioError {
     AudioError::InvalidParameter {
         name: "PCM ring memory",
         reason: "allocation capacity overflows",
     }
-}
 }

@@ -115,36 +115,27 @@ pub struct AudioDeviceInfo {
     /// Sample rate of the device's default configuration, when known.
     pub sample_rate: Option<u32>,
 }
-test_access! {
-
 /// The list shared between the watcher and the game.
 #[derive(Default)]
-pub(crate) struct DeviceCache {
+pub struct DeviceCache {
     devices: Mutex<Arc<[AudioDeviceInfo]>>,
     generation: AtomicU64,
     requested: AtomicU64,
 }
-}
 
 impl DeviceCache {
-    test_access! {
-
-        /// Replace the list. Returns whether it differed from the stored one,
-        /// in which case the generation moved.
-        #[cfg(any(any(test, feature = "test-support"), not(target_arch = "wasm32")))]
-        pub(crate) fn store(&self, devices: Vec<AudioDeviceInfo>) -> bool {
-            self.store_current(None, devices)
-        }
+    /// Replace the list. Returns whether it differed from the stored one,
+    /// in which case the generation moved.
+    #[cfg(any(any(test, feature = "test-support"), not(target_arch = "wasm32")))]
+    pub fn store(&self, devices: Vec<AudioDeviceInfo>) -> bool {
+        self.store_current(None, devices)
     }
-    test_access! {
-
-        #[cfg(any(any(test, feature = "test-support"), target_arch = "wasm32"))]
-        fn begin_refresh(&self) -> u64 {
-            let _stored = self.devices.lock().expect("audio device list");
-            self.requested
-                .fetch_add(1, Ordering::AcqRel)
-                .wrapping_add(1)
-        }
+    #[cfg(any(any(test, feature = "test-support"), target_arch = "wasm32"))]
+    pub fn begin_refresh(&self) -> u64 {
+        let _stored = self.devices.lock().expect("audio device list");
+        self.requested
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1)
     }
 
     fn store_current(&self, request: Option<u64>, devices: Vec<AudioDeviceInfo>) -> bool {
@@ -294,12 +285,9 @@ impl AudioDevices {
         Some(change)
     }
 
-    test_access! {
-
-        #[cfg(any(test, feature = "test-support"))]
-        pub(crate) fn cache(&self) -> &Arc<DeviceCache> {
-            &self.cache
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn cache(&self) -> &Arc<DeviceCache> {
+        &self.cache
     }
 }
 

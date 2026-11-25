@@ -120,16 +120,11 @@ use web as backend;
 pub(crate) const MAX_CHANNELS: u16 = acacia_audio_core::MAX_AUDIO_CHANNELS as u16;
 
 use acacia_audio_mixer::input::DeviceFormat;
-test_access! {
-
 struct Opened {
     owner: backend::Owner,
     reader: CaptureReader,
     device: DeviceFormat,
 }
-}
-
-test_access! {
 
 struct Capture {
     /// Keeps the device stream alive; tests run without one.
@@ -141,7 +136,6 @@ struct Capture {
     converter: Option<Converter>,
     format: AudioInputFormat,
     monitor: Option<Monitor>,
-}
 }
 
 impl Capture {
@@ -259,16 +253,13 @@ impl AudioInput {
             }
         }
     }
-    test_access! {
-
-        /// Whether the permission changed since the last notice.
-        pub(crate) fn take_permission_change(&mut self) -> Option<AudioInputPermission> {
-            self.refresh_permission();
-            (self.permission_state != self.permission_notified).then(|| {
-                self.permission_notified = self.permission_state;
-                self.permission_state
-            })
-        }
+    /// Whether the permission changed since the last notice.
+    pub fn take_permission_change(&mut self) -> Option<AudioInputPermission> {
+        self.refresh_permission();
+        (self.permission_state != self.permission_notified).then(|| {
+            self.permission_notified = self.permission_state;
+            self.permission_state
+        })
     }
 
     /// Open an independent capture. Dropping the returned session closes its
@@ -354,14 +345,11 @@ impl AudioInput {
         self.microphone = Some(microphone);
         self.refresh_permission();
     }
-    test_access! {
-
-        fn track(&mut self, session: &AudioInputSession) {
-            self.sessions
-                .retain(|(_, session)| session.strong_count() > 0);
-            self.sessions
-                .push((session.id(), Arc::downgrade(&session.state)));
-        }
+    pub fn track(&mut self, session: &AudioInputSession) {
+        self.sessions
+            .retain(|(_, session)| session.strong_count() > 0);
+        self.sessions
+            .push((session.id(), Arc::downgrade(&session.state)));
     }
 
     pub fn error(&self) -> Option<&str> {
@@ -416,12 +404,9 @@ impl AudioInput {
             })?;
         Ok(())
     }
-    test_access! {
-
-        #[cfg(any(test,feature="test-support"))]
-        fn permission_host(&mut self) -> &mut Permission {
-            &mut self.permission
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn permission_host(&mut self) -> &mut Permission {
+        &mut self.permission
     }
 
     /// Reap finished monitors and retired producers, report each session

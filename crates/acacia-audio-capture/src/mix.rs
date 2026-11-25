@@ -13,18 +13,12 @@ pub enum Recorded {
         config: Option<HdrConfig>,
     },
 }
-test_access! {
-
 pub(super) type Borrowed<'a> = Recorded;
-}
-
-test_access! {
 
 pub(super) fn capture(command: &MixCommand) -> Option<Borrowed<'_>> {
     Some(match *command {
         MixCommand::SetBusHdr { bus, config } => Recorded::SetBusHdr { bus, config },
     })
-}
 }
 
 pub(super) fn kind(command: &MixCommand) -> &'static str {

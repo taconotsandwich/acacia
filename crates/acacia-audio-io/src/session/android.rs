@@ -34,61 +34,59 @@ impl Drop for Registration {
 }
 
 impl Controller {
-    test_access! {
-        pub(super) fn new(session: Weak<Session>) -> Result<Self, String> {
-            let id = NEXT_ID
-                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
-                    (id < i64::MAX as u64).then_some(id + 1)
-                })
-                .map_err(|_| "Android audio session IDs exhausted")?;
-            let registration = Registration(id);
-            sessions()
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(id, session);
-            let object = with_activity(|env, activity| {
-                Ok(call(env, |env| {
-                    let class = load_class(env, activity, "com.acacia.audio.AudioFocus")?;
-                    // SAFETY: native_state is a static JNI method with the (JI)V signature.
-                    unsafe {
-                        env.register_native_methods(
-                            &class,
-                            &[NativeMethod::from_raw_parts(
-                                jni::jni_str!("nativeState"),
-                                jni::jni_str!("(JI)V"),
-                                native_state as *mut std::ffi::c_void,
-                            )],
-                        )?;
-                    }
-                    let object = env
-                        .call_static_method(
-                            &class,
-                            jni::jni_str!("acquire"),
-                            jni::jni_sig!("(Landroid/content/Context;J)Lcom/acacia/audio/AudioFocus;"),
-                            &[activity.into(), JValue::Long(id as i64)],
-                        )?
-                        .l()?;
-                    match env.new_global_ref(&object) {
-                        Ok(global) => Ok(global),
-                        Err(error) => {
-                            env.exception_clear();
-                            let _ = env.call_method(
-                                &object,
-                                jni::jni_str!("release"),
-                                jni::jni_sig!("(J)V"),
-                                &[JValue::Long(id as i64)],
-                            );
-                            env.exception_clear();
-                            Err(error)
-                        }
-                    }
-                }))
-            })??;
-            Ok(Self {
-                registration,
-                object,
+    pub(super) fn new(session: Weak<Session>) -> Result<Self, String> {
+        let id = NEXT_ID
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
+                (id < i64::MAX as u64).then_some(id + 1)
             })
-        }
+            .map_err(|_| "Android audio session IDs exhausted")?;
+        let registration = Registration(id);
+        sessions()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, session);
+        let object = with_activity(|env, activity| {
+            Ok(call(env, |env| {
+                let class = load_class(env, activity, "com.acacia.audio.AudioFocus")?;
+                // SAFETY: native_state is a static JNI method with the (JI)V signature.
+                unsafe {
+                    env.register_native_methods(
+                        &class,
+                        &[NativeMethod::from_raw_parts(
+                            jni::jni_str!("nativeState"),
+                            jni::jni_str!("(JI)V"),
+                            native_state as *mut std::ffi::c_void,
+                        )],
+                    )?;
+                }
+                let object = env
+                    .call_static_method(
+                        &class,
+                        jni::jni_str!("acquire"),
+                        jni::jni_sig!("(Landroid/content/Context;J)Lcom/acacia/audio/AudioFocus;"),
+                        &[activity.into(), JValue::Long(id as i64)],
+                    )?
+                    .l()?;
+                match env.new_global_ref(&object) {
+                    Ok(global) => Ok(global),
+                    Err(error) => {
+                        env.exception_clear();
+                        let _ = env.call_method(
+                            &object,
+                            jni::jni_str!("release"),
+                            jni::jni_sig!("(J)V"),
+                            &[JValue::Long(id as i64)],
+                        );
+                        env.exception_clear();
+                        Err(error)
+                    }
+                }
+            }))
+        })??;
+        Ok(Self {
+            registration,
+            object,
+        })
     }
 
     pub(super) fn resume(&self, session: &Session) -> Result<(), AudioError> {

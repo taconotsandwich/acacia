@@ -33,14 +33,16 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
         Ok(acacia_audio_mixer::input::processing::AudioInputProcessingCapabilities::default())
     }
 }
-test_access! {
-
 /// A session-wide control must satisfy every capture's hard requirements.
 #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-pub(super) fn shared_echo_preference(
+pub fn shared_echo_preference(
     modes: impl Iterator<Item = AudioInputProcessingMode>,
 ) -> Result<bool, AudioError> {
-use acacia_audio_mixer::{input::processing::AudioInputProcessingMode::Preferred, input::processing::AudioInputProcessingMode::RequireDisabled, input::processing::AudioInputProcessingMode::Required};
+    use acacia_audio_mixer::{
+        input::processing::AudioInputProcessingMode::Preferred,
+        input::processing::AudioInputProcessingMode::RequireDisabled,
+        input::processing::AudioInputProcessingMode::Required,
+    };
     let (mut prefer, mut required, mut forbidden) = (false, false, false);
     for mode in modes {
         prefer |= matches!(mode, Preferred | Required);
@@ -54,5 +56,4 @@ use acacia_audio_mixer::{input::processing::AudioInputProcessingMode::Preferred,
         });
     }
     Ok(prefer && !forbidden)
-}
 }

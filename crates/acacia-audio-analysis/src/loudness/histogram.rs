@@ -1,21 +1,15 @@
 //! Bounded 0.1 LU histograms retain exact power sums for relative gating.
 
-test_access! {
-
 pub(super) const BINS: usize = 1000;
-}
 
 pub(super) const MIN_LUFS: f32 = -70.0;
 pub(super) const BIN_WIDTH_LU: f32 = 0.1;
-test_access! {
-
 pub(super) fn lufs(power: f64) -> f32 {
     if power > 0.0 {
         (-0.691 + 10.0 * power.log10()) as f32
     } else {
         f32::NEG_INFINITY
     }
-}
 }
 
 fn bin_of(power: f64) -> Option<usize> {
@@ -25,15 +19,12 @@ fn bin_of(power: f64) -> Option<usize> {
     }
     Some((((level - f64::from(MIN_LUFS)) * 10.0) as usize).min(BINS - 1))
 }
-test_access! {
-
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Histogram {
     #[serde(with = "crate::snapshot::array")]
     pub(super) counts: [u64; BINS],
     #[serde(with = "crate::snapshot::array")]
     powers: [f64; BINS],
-}
 }
 
 impl Histogram {
@@ -49,15 +40,12 @@ impl Histogram {
             powers: [0.0; BINS],
         }
     }
-    test_access! {
-
-        pub(super) fn push(&mut self, power: f64) {
-            if let Some(bin) = bin_of(power)
-                && self.counts[bin] != u64::MAX
-            {
-                self.counts[bin] += 1;
-                self.powers[bin] += power;
-            }
+    pub(super) fn push(&mut self, power: f64) {
+        if let Some(bin) = bin_of(power)
+            && self.counts[bin] != u64::MAX
+        {
+            self.counts[bin] += 1;
+            self.powers[bin] += power;
         }
     }
 

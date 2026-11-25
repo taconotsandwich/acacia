@@ -17,8 +17,6 @@ use crate::input::shared::{CaptureBuffers, Destination};
 use acacia_audio_core::AudioError;
 use acacia_audio_pcm::AudioTimestampSource;
 use acacia_audio_pcm::CaptureTimestamp;
-test_access! {
-
 pub(super) struct Capture {
     unit: objc2_audio_toolbox::AudioUnit,
     channels: usize,
@@ -30,7 +28,6 @@ pub(super) struct Capture {
     wake: crossbeam_channel::Sender<()>,
     ready: Arc<AtomicBool>,
     buffers: CaptureBuffers,
-}
 }
 
 impl Capture {

@@ -1,8 +1,6 @@
 use super::*;
 use acacia_audio_core::ChannelMixMatrixInternal;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
-test_access! {
-
 pub(super) enum SourceRenderResult {
     Finished,
     Skipped,
@@ -11,9 +9,6 @@ pub(super) enum SourceRenderResult {
         underrun_frames: u64,
     },
 }
-}
-
-test_access! {
 
 pub(super) fn voice_doppler(
     voice: &ActiveVoice,
@@ -36,9 +31,6 @@ pub(super) fn voice_doppler(
         None => 1.0,
     }
 }
-}
-
-test_access! {
 
 pub(super) fn render_source(
     voice: &mut ActiveVoice,
@@ -349,7 +341,6 @@ pub(super) fn render_source(
         underrun_frames,
     }
 }
-}
 
 fn mix_generated_frame(
     source: &[f32],
@@ -405,11 +396,8 @@ fn copy_buffer_frames(
         copied += count;
     }
 }
-test_access! {
-
 pub(super) fn effective_source_rate(clip_sample_rate: u32, playback_rate: f32) -> f64 {
     (f64::from(clip_sample_rate) * f64::from(playback_rate)).clamp(1.0, f64::from(u32::MAX))
-}
 }
 
 fn record_playback_rate_progress(

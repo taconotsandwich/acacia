@@ -15,13 +15,10 @@ pub(super) struct ReplayCapacity {
     pub(super) pcm_frames: usize,
     pub(super) pcm_blocks: usize,
 }
-test_access! {
-
-pub(crate) struct AnalyzerReplayRegistry {
+pub struct AnalyzerReplayRegistry {
     memory: acacia_audio_core::AudioMemory,
     entries: DspVec<ReplayAnalyzer>,
     failed: Arc<acacia_audio_capture_api::ReplayFailure>,
-}
 }
 
 struct ReplayAnalyzer {
@@ -34,116 +31,110 @@ struct ReplayAnalyzer {
 }
 
 impl AnalyzerReplayRegistry {
-    test_access! {
-        pub(crate) fn memory(&self) -> &acacia_audio_core::AudioMemory {
-            &self.memory
-        }
+    pub(crate) fn memory(&self) -> &acacia_audio_core::AudioMemory {
+        &self.memory
     }
-    test_access! {
-
-
-        pub(crate) fn new(
-            commands: &[AudioCommandRecord<crate::MixerCaptureDocument>],
-            observations: Vec<RecordedAnalyzerObservation>,
-            initial: Option<&crate::RecordedMixerState>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let mut entries = DspVec::default();
-            let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
-                recorded.validate()?;
-                let index = match entries
-                    .binary_search_by_key(&recorded.id, |entry: &ReplayAnalyzer| entry.id)
-                {
-                    Ok(_) => return Err(invalid("duplicate recorded analyzer identity")),
-                    Err(index) => index,
-                };
-                entries.try_insert_with(index, memory, || {
-                    let storage = memory.reserve(
-                        acacia_audio_core::AudioMemoryCategory::Dsp,
-                        recorded.definition.cloned_storage_bytes(),
-                    )?;
-                    Ok(ReplayAnalyzer {
-                        id: recorded.id,
-                        definition: recorded.definition.clone(),
-                        trace: None,
-                        reader: None,
-                        prepared: false,
-                        _definition: storage,
-                    })
-                })
-            };
-            if let Some(initial) = initial {
-                for analyzer in initial.analyzers() {
-                    if analyzer.history.is_none() {
-                        return Err(invalid("initial analyzer requires its processing state"));
-                    }
-                    register(analyzer)?;
-                }
-            }
-            for record in commands
-                .iter()
-                .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
+    pub fn new(
+        commands: &[AudioCommandRecord<crate::MixerCaptureDocument>],
+        observations: Vec<RecordedAnalyzerObservation>,
+        initial: Option<&crate::RecordedMixerState>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let mut entries = DspVec::default();
+        let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
+            recorded.validate()?;
+            let index = match entries
+                .binary_search_by_key(&recorded.id, |entry: &ReplayAnalyzer| entry.id)
             {
-                match &record.command {
-                    RecordedAudioCommand::Analyzer { command } => {
-                        if let Some(analyzer) = &command.analyzer {
-                            register(analyzer)?;
-                        }
+                Ok(_) => return Err(invalid("duplicate recorded analyzer identity")),
+                Err(index) => index,
+            };
+            entries.try_insert_with(index, memory, || {
+                let storage = memory.reserve(
+                    acacia_audio_core::AudioMemoryCategory::Dsp,
+                    recorded.definition.cloned_storage_bytes(),
+                )?;
+                Ok(ReplayAnalyzer {
+                    id: recorded.id,
+                    definition: recorded.definition.clone(),
+                    trace: None,
+                    reader: None,
+                    prepared: false,
+                    _definition: storage,
+                })
+            })
+        };
+        if let Some(initial) = initial {
+            for analyzer in initial.analyzers() {
+                if analyzer.history.is_none() {
+                    return Err(invalid("initial analyzer requires its processing state"));
+                }
+                register(analyzer)?;
+            }
+        }
+        for record in commands
+            .iter()
+            .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
+        {
+            match &record.command {
+                RecordedAudioCommand::Analyzer { command } => {
+                    if let Some(analyzer) = &command.analyzer {
+                        register(analyzer)?;
                     }
-                    RecordedAudioCommand::Mixer { command } => {
-                        if let RecordedMixerCommand::SetBusGraph { graph } = command.as_ref() {
-                            for analyzer in graph
-                                .buses
-                                .iter()
-                                .flat_map(|bus| bus.analyzers.iter().flatten())
-                            {
-                                register(analyzer)?;
-                            }
-                        }
-                    }
-                    RecordedAudioCommand::Transition { transition } => {
-                        for analyzer in transition
-                            .voices
+                }
+                RecordedAudioCommand::Mixer { command } => {
+                    if let RecordedMixerCommand::SetBusGraph { graph } = command.as_ref() {
+                        for analyzer in graph
+                            .buses
                             .iter()
-                            .flat_map(|voice| voice.analyzers.iter().flatten())
+                            .flat_map(|bus| bus.analyzers.iter().flatten())
                         {
                             register(analyzer)?;
                         }
                     }
-                    _ => {}
                 }
+                RecordedAudioCommand::Transition { transition } => {
+                    for analyzer in transition
+                        .voices
+                        .iter()
+                        .flat_map(|voice| voice.analyzers.iter().flatten())
+                    {
+                        register(analyzer)?;
+                    }
+                }
+                _ => {}
             }
-            for observation in &observations {
-                let index = entries
-                    .binary_search_by_key(&observation.analyzer, |entry| entry.id)
-                    .map_err(|_| invalid("analyzer observation requires an unrecorded resource"))?;
-                super::event::validate_event(observation.event, &entries[index].definition)?;
-            }
-            let failed = acacia_audio_capture_api::ReplayFailure::new(memory)?;
-            for entry in entries.iter_mut() {
-                let storage = memory.reserve(
-                    acacia_audio_core::AudioMemoryCategory::Dsp,
-                    arc_storage_bytes::<AnalyzerReplay>() as u64,
-                )?;
-                let mut selected = observations
-                    .iter()
-                    .filter(|observation| observation.analyzer == entry.id);
-                let count = selected.clone().count();
-                let observations = DspBuffer::try_from_fn(count, memory, |_| {
-                    Ok(*selected.next().expect("counted analyzer observations"))
-                })?;
-                entry.trace = Some(Arc::new(AnalyzerReplay::new(
-                    observations,
-                    Arc::clone(&failed),
-                    storage,
-                )));
-            }
-            Ok(Self {
-                memory: memory.clone(),
-                entries,
-                failed,
-            })
         }
+        for observation in &observations {
+            let index = entries
+                .binary_search_by_key(&observation.analyzer, |entry| entry.id)
+                .map_err(|_| invalid("analyzer observation requires an unrecorded resource"))?;
+            super::event::validate_event(observation.event, &entries[index].definition)?;
+        }
+        let failed = acacia_audio_capture_api::ReplayFailure::new(memory)?;
+        for entry in entries.iter_mut() {
+            let storage = memory.reserve(
+                acacia_audio_core::AudioMemoryCategory::Dsp,
+                arc_storage_bytes::<AnalyzerReplay>() as u64,
+            )?;
+            let mut selected = observations
+                .iter()
+                .filter(|observation| observation.analyzer == entry.id);
+            let count = selected.clone().count();
+            let observations = DspBuffer::try_from_fn(count, memory, |_| {
+                Ok(*selected.next().expect("counted analyzer observations"))
+            })?;
+            entry.trace = Some(Arc::new(AnalyzerReplay::new(
+                observations,
+                Arc::clone(&failed),
+                storage,
+            )));
+        }
+        Ok(Self {
+            memory: memory.clone(),
+            entries,
+            failed,
+        })
     }
 
     pub(crate) fn failed(&self) -> bool {

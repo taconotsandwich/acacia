@@ -12,10 +12,7 @@ use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_spatial::PreparedReverbZonesInternal;
 use acacia_audio_voice::voice::routing::MAX_VOICE_SENDS;
 use acacia_audio_voice::voice::routing::VoiceSend;
-test_access! {
-
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;
-}
 
 #[derive(Debug)]
 pub struct ReverbSends {

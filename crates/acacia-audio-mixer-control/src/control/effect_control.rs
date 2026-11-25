@@ -22,32 +22,30 @@ impl Deref for EffectParameters {
 }
 
 impl EffectParameters {
-    test_access! {
-        fn new(parameters: &[DspParam], memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
-            let nested: usize = parameters
-                .iter()
-                .map(|param| {
-                    let name = match &param.name {
-                        Cow::Owned(name) => name.len(),
-                        Cow::Borrowed(_) => 0,
-                    };
-                    let data = match &param.kind {
-                        DspParamKind::Data {
-                            default: Cow::Owned(bytes),
-                            ..
-                        } => bytes.len(),
-                        _ => 0,
-                    };
-                    name + data
-                })
-                .sum();
-            let bytes = arc_storage_bytes::<Self>() + std::mem::size_of_val(parameters) + nested;
-            let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
-            Ok(Arc::new(Self {
-                parameters: parameters.into(),
-                _storage: storage,
-            }))
-        }
+    fn new(parameters: &[DspParam], memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let nested: usize = parameters
+            .iter()
+            .map(|param| {
+                let name = match &param.name {
+                    Cow::Owned(name) => name.len(),
+                    Cow::Borrowed(_) => 0,
+                };
+                let data = match &param.kind {
+                    DspParamKind::Data {
+                        default: Cow::Owned(bytes),
+                        ..
+                    } => bytes.len(),
+                    _ => 0,
+                };
+                name + data
+            })
+            .sum();
+        let bytes = arc_storage_bytes::<Self>() + std::mem::size_of_val(parameters) + nested;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        Ok(Arc::new(Self {
+            parameters: parameters.into(),
+            _storage: storage,
+        }))
     }
 }
 
@@ -173,11 +171,8 @@ pub enum EffectLoadState {
     Loading,
     Failed(Cow<'static, str>),
 }
-test_access! {
-
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
-}
 }
 
 #[cfg(test)]

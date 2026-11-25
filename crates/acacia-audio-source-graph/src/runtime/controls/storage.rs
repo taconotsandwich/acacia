@@ -5,22 +5,16 @@ use super::{Event, GraphInputReceipt};
 use crate::GraphInterfacePin;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-test_access! {
-
 #[derive(Debug)]
 pub(super) struct Credits {
     pub(super) available: AtomicUsize,
     _storage: MemoryReservation,
 }
-}
-
-test_access! {
 
 pub(super) struct Storage {
     pub(super) credits: Arc<Credits>,
     pub(super) pending: MemoryReservation,
     pub(super) inputs: MemoryReservation,
-}
 }
 
 impl Storage {

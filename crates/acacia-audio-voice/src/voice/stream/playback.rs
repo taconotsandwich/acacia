@@ -125,15 +125,12 @@ impl StreamingVoiceSource {
         });
     }
 }
-test_access! {
-
 /// Kept with the voice while source processing reads ahead. Metadata contains
 /// the captured generation and source cursor, so delivery never substitutes a
 /// newer decoder cursor for the samples actually being heard.
 pub struct StreamPlaybackRoute {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<DeliveryQueue>,
-}
 }
 
 impl std::fmt::Debug for StreamPlaybackRoute {

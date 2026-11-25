@@ -30,15 +30,12 @@ pub struct ModalMode {
     pub decay: f32,
     pub gain: f32,
 }
-test_access! {
-
 const fn mode(ratio: f32, decay: f32, gain: f32) -> ModalMode {
     ModalMode {
         frequency: ratio,
         decay,
         gain,
     }
-}
 }
 
 /// A preset's modes, with `frequency` a ratio of the fundamental. Each preset's
@@ -81,14 +78,12 @@ pub enum ModalMaterial {
 }
 
 impl ModalMaterial {
-    test_access! {
-        fn preset(self) -> &'static [ModalMode] {
-            match self {
-                Self::Metal => &METAL,
-                Self::Wood => &WOOD,
-                Self::Glass => &GLASS,
-                Self::Stone => &STONE,
-            }
+    pub fn preset(self) -> &'static [ModalMode] {
+        match self {
+            Self::Metal => &METAL,
+            Self::Wood => &WOOD,
+            Self::Glass => &GLASS,
+            Self::Stone => &STONE,
         }
     }
 }
@@ -139,46 +134,37 @@ impl ModalOptions {
         }
         None
     }
-    test_access! {
-
-        fn count(&self) -> usize {
-            if self.modes.is_empty() {
-                self.material.preset().len()
-            } else {
-                self.modes.len()
-            }
+    pub fn count(&self) -> usize {
+        if self.modes.is_empty() {
+            self.material.preset().len()
+        } else {
+            self.modes.len()
         }
     }
 
-    test_access! {
-
-        fn mode(&self, index: usize) -> ModalMode {
-            if self.modes.is_empty() {
-                let preset = self.material.preset()[index];
-                ModalMode {
-                    frequency: preset.frequency * self.fundamental_hz,
-                    ..preset
-                }
-            } else {
-                self.modes[index]
+    pub fn mode(&self, index: usize) -> ModalMode {
+        if self.modes.is_empty() {
+            let preset = self.material.preset()[index];
+            ModalMode {
+                frequency: preset.frequency * self.fundamental_hz,
+                ..preset
             }
+        } else {
+            self.modes[index]
         }
     }
 }
-test_access! {
-
 /// A mode's phasor. Its imaginary part is the mode's sample.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct ModeState {
-#[cfg(feature="test-support")]
+pub struct ModeState {
+    #[cfg(feature = "test-support")]
     pub re: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     re: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub im: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     im: f64,
-}
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -186,11 +172,9 @@ struct Rotation {
     re: f64,
     im: f64,
 }
-test_access! {
-
 /// Everything is sized here, so striking and rendering allocate nothing.
 #[derive(Debug)]
-pub(crate) struct Modal {
+pub struct Modal {
     modes: DspBuffer<ModalMode>,
     rotations: DspBuffer<Rotation>,
     states: DspBuffer<ModeState>,
@@ -199,29 +183,26 @@ pub(crate) struct Modal {
     ringing: bool,
     _storage: MemoryReservation,
 }
-}
 
 impl Modal {
-    test_access! {
-        pub(crate) fn new(
-            options: &ModalOptions,
-            rate: u32,
-            memory: &AudioMemory,
-        ) -> Result<Box<Self>, AudioError> {
-            let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
-            let count = options.count();
-            let mut modal = Box::new(Self {
-                modes: DspBuffer::try_from_fn(count, memory, |index| Ok(options.mode(index)))?,
-                rotations: DspBuffer::filled(count, Rotation::default(), memory)?,
-                states: DspBuffer::filled(count, ModeState::default(), memory)?,
-                rate: f64::from(rate),
-                playback: 1.0,
-                ringing: false,
-                _storage: storage,
-            });
-            modal.tune(1.0);
-            Ok(modal)
-        }
+    pub fn new(
+        options: &ModalOptions,
+        rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
+        let count = options.count();
+        let mut modal = Box::new(Self {
+            modes: DspBuffer::try_from_fn(count, memory, |index| Ok(options.mode(index)))?,
+            rotations: DspBuffer::filled(count, Rotation::default(), memory)?,
+            states: DspBuffer::filled(count, ModeState::default(), memory)?,
+            rate: f64::from(rate),
+            playback: 1.0,
+            ringing: false,
+            _storage: storage,
+        });
+        modal.tune(1.0);
+        Ok(modal)
     }
 
     /// Playback rate moves the modes and their decay together, as it would a
@@ -243,90 +224,71 @@ impl Modal {
             };
         }
     }
-    test_access! {
-
-        /// Adds energy to whatever still rings: a retrigger neither restarts nor
-        /// damps a mode, so strikes sum exactly as their separate renders would.
-        /// Each mode starts from zero, so a strike makes no click of its own.
-        pub(crate) fn strike(&mut self, velocity: f32) {
-            if !velocity.is_finite() || velocity <= 0.0 {
-                return;
-            }
-            let velocity = f64::from(velocity.min(1.0));
-            for (state, mode) in self.states.iter_mut().zip(self.modes.iter()) {
-                state.re += f64::from(mode.gain) * velocity;
-            }
-            self.ringing = true;
+    /// Adds energy to whatever still rings: a retrigger neither restarts nor
+    /// damps a mode, so strikes sum exactly as their separate renders would.
+    /// Each mode starts from zero, so a strike makes no click of its own.
+    pub fn strike(&mut self, velocity: f32) {
+        if !velocity.is_finite() || velocity <= 0.0 {
+            return;
         }
+        let velocity = f64::from(velocity.min(1.0));
+        for (state, mode) in self.states.iter_mut().zip(self.modes.iter()) {
+            state.re += f64::from(mode.gain) * velocity;
+        }
+        self.ringing = true;
     }
 
-    test_access! {
-
-        /// One sample, and whether the bank just fell silent. That fires once per
-        /// ring, however many strikes fed it.
-        pub(crate) fn sample(&mut self, playback_rate: f32) -> (f32, bool) {
-            if !self.ringing {
-                return (0.0, false);
-            }
-            let playback = playback_rate.max(0.0);
-            if playback != self.playback {
-                self.tune(playback);
-            }
-            let (mut value, mut power) = (0.0, 0.0);
-            for (state, rotation) in self.states.iter_mut().zip(self.rotations.iter()) {
-                value += state.im;
-                let next = ModeState {
-                    re: state.re * rotation.re - state.im * rotation.im,
-                    im: state.re * rotation.im + state.im * rotation.re,
-                };
-                let mode_power = next.re * next.re + next.im * next.im;
-                if mode_power < MODE_FLOOR_POWER {
-                    *state = ModeState::default();
-                } else {
-                    *state = next;
-                    power += mode_power;
-                }
-            }
-            let finished = power < SILENT_POWER;
-            if finished {
-                self.states.fill(ModeState::default());
-                self.ringing = false;
-            }
-            (value as f32, finished)
+    /// One sample, and whether the bank just fell silent. That fires once per
+    /// ring, however many strikes fed it.
+    pub fn sample(&mut self, playback_rate: f32) -> (f32, bool) {
+        if !self.ringing {
+            return (0.0, false);
         }
+        let playback = playback_rate.max(0.0);
+        if playback != self.playback {
+            self.tune(playback);
+        }
+        let (mut value, mut power) = (0.0, 0.0);
+        for (state, rotation) in self.states.iter_mut().zip(self.rotations.iter()) {
+            value += state.im;
+            let next = ModeState {
+                re: state.re * rotation.re - state.im * rotation.im,
+                im: state.re * rotation.im + state.im * rotation.re,
+            };
+            let mode_power = next.re * next.re + next.im * next.im;
+            if mode_power < MODE_FLOOR_POWER {
+                *state = ModeState::default();
+            } else {
+                *state = next;
+                power += mode_power;
+            }
+        }
+        let finished = power < SILENT_POWER;
+        if finished {
+            self.states.fill(ModeState::default());
+            self.ringing = false;
+        }
+        (value as f32, finished)
     }
 
-    test_access! {
-
-        pub(crate) fn states(&self) -> &[ModeState] {
-            &self.states
-        }
+    pub fn states(&self) -> &[ModeState] {
+        &self.states
     }
 
-    test_access! {
-
-        pub(crate) fn ringing(&self) -> bool {
-            self.ringing
-        }
+    pub fn ringing(&self) -> bool {
+        self.ringing
     }
 
-    test_access! {
-
-        pub(crate) fn restore(
-            &mut self,
-            states: &[ModeState],
-            ringing: bool,
-        ) -> Result<(), DspSnapshotError> {
-            if states.len() != self.states.len()
-                || states
-                    .iter()
-                    .any(|state| !state.re.is_finite() || !state.im.is_finite())
-            {
-                return Err(DspSnapshotError::InvalidState);
-            }
-            self.states.copy_from_slice(states);
-            self.ringing = ringing;
-            Ok(())
+    pub fn restore(&mut self, states: &[ModeState], ringing: bool) -> Result<(), DspSnapshotError> {
+        if states.len() != self.states.len()
+            || states
+                .iter()
+                .any(|state| !state.re.is_finite() || !state.im.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
         }
+        self.states.copy_from_slice(states);
+        self.ringing = ringing;
+        Ok(())
     }
 }

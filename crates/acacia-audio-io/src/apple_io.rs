@@ -14,10 +14,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::CaptureTimestamp;
-test_access! {
-
 type Output = Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>;
-}
 
 type Error = Box<dyn FnMut(cpal::Error) + Send>;
 type Reply<T> = std::sync::mpsc::SyncSender<Result<T, AudioError>>;
@@ -56,40 +53,38 @@ pub(crate) struct Controller {
 }
 
 impl Controller {
-    test_access! {
-        fn new(session: Weak<Session>) -> Result<Arc<Self>, String> {
-            let (owner, (), requests) = ThreadOwner::spawn_event_service(
-                "acacia-apple-io",
-                move || {
-                    let watch = session.upgrade().ok_or("audio session closed")?.watch();
-                    let events = watch.events.clone();
-                    Ok((
-                        Driver {
-                            session,
-                            ports: Vec::new(),
-                            next: 1,
-                            unit: None,
-                            installed: Vec::new(),
-                            requested: Vec::new(),
-                            failure: Arc::new(AtomicI32::new(0)),
-                            watch,
-                        },
-                        (),
-                        events,
-                    ))
-                },
-                |driver, request| driver.request(request),
-                |driver, _| {
-                    driver.service();
-                    None
-                },
-                std::convert::identity::<String>,
-            )?;
-            Ok(Arc::new(Self {
-                _owner: owner,
-                requests,
-            }))
-        }
+    fn new(session: Weak<Session>) -> Result<Arc<Self>, String> {
+        let (owner, (), requests) = ThreadOwner::spawn_event_service(
+            "acacia-apple-io",
+            move || {
+                let watch = session.upgrade().ok_or("audio session closed")?.watch();
+                let events = watch.events.clone();
+                Ok((
+                    Driver {
+                        session,
+                        ports: Vec::new(),
+                        next: 1,
+                        unit: None,
+                        installed: Vec::new(),
+                        requested: Vec::new(),
+                        failure: Arc::new(AtomicI32::new(0)),
+                        watch,
+                    },
+                    (),
+                    events,
+                ))
+            },
+            |driver, request| driver.request(request),
+            |driver, _| {
+                driver.service();
+                None
+            },
+            std::convert::identity::<String>,
+        )?;
+        Ok(Arc::new(Self {
+            _owner: owner,
+            requests,
+        }))
     }
 
     fn request<T>(&self, create: impl FnOnce(Reply<T>) -> Request) -> Result<T, AudioError> {
@@ -125,23 +120,20 @@ impl Stream {
         )
         .map_err(error)
     }
-    test_access! {
-
-        pub(crate) fn input(
-            session: &Arc<Session>,
-            config: cpal::StreamConfig,
-            processing: Processing,
-            callback: impl FnMut(&[f32], CaptureTimestamp) + Send + 'static,
-            failure: impl FnMut(cpal::Error) + Send + 'static,
-        ) -> Result<Self, AudioError> {
-            Self::open(
-                session,
-                config,
-                Callback::Input(Arc::new(Mutex::new(Box::new(callback)))),
-                Box::new(failure),
-                Some(processing),
-            )
-        }
+    pub(crate) fn input(
+        session: &Arc<Session>,
+        config: cpal::StreamConfig,
+        processing: Processing,
+        callback: impl FnMut(&[f32], CaptureTimestamp) + Send + 'static,
+        failure: impl FnMut(cpal::Error) + Send + 'static,
+    ) -> Result<Self, AudioError> {
+        Self::open(
+            session,
+            config,
+            Callback::Input(Arc::new(Mutex::new(Box::new(callback)))),
+            Box::new(failure),
+            Some(processing),
+        )
     }
 
     fn open(

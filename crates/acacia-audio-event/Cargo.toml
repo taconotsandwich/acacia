@@ -50,7 +50,7 @@ authoring = ["acacia-audio-device/authoring", "acacia-audio-mixer/authoring",
     "acacia-node?/authoring",
 ]
 # The shared graph authoring domain that compiles to `SourceGraphDefinition`.
-graph-authoring = ["acacia-audio-device/graph-authoring", "acacia-audio-mixer/graph-authoring", "acacia-audio-source-graph/graph-authoring", "dep:acacia-graph"]
+graph-authoring = ["acacia-audio-device/graph-authoring", "acacia-audio-mixer/graph-authoring", "acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-mixer/dimension-2d",
     "acacia-audio-spatial/dimension-2d",
     "dep:acacia-node",
@@ -99,7 +99,6 @@ acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
@@ -111,11 +110,8 @@ acacia-node   = { path = "../acacia-node", default-features = false, features = 
 glam.workspace              = true
 serde.workspace             = true
 serde_json.workspace        = true
-postcard.workspace          = true
 hound                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
-rtrb.workspace = true
-realfft.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
@@ -208,6 +204,8 @@ hound.workspace    = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace     = true
 tempfile.workspace = true
+postcard.workspace = true
+rtrb.workspace     = true
 
 [lints]
 workspace = true

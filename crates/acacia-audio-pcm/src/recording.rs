@@ -42,8 +42,6 @@ pub struct AudioRecordingStatus {
     pub finished: bool,
     pub limit_reached: bool,
 }
-test_access! {
-
 #[derive(Default)]
 struct Progress {
     paused: AtomicBool,
@@ -51,7 +49,6 @@ struct Progress {
     dropped_frames: AtomicU64,
     discontinuities: AtomicU64,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
-}
 }
 
 /// An independent bounded take. Capture needs no game-frame pumping and no
@@ -144,8 +141,6 @@ impl Drop for AudioRecording {
         self.stop();
     }
 }
-test_access! {
-
 pub(super) struct Writer {
     producer: rtrb::Producer<f32>,
     channels: usize,
@@ -155,7 +150,6 @@ pub(super) struct Writer {
     written_frames: u64,
     max_frames: u32,
     _ring_reservation: Option<Arc<acacia_audio_core::memory::MemoryReservation>>,
-}
 }
 
 impl Writer {
@@ -220,9 +214,7 @@ impl Writer {
         }
     }
 }
-test_access! {
-
-    pub fn validate(
+pub fn validate(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
     layout: &acacia_audio_core::SpeakerLayout,
@@ -251,7 +243,6 @@ test_access! {
         })?;
     Ok(samples)
 }
-}
 
 pub fn start(
     format: AudioPcmFormat,
@@ -261,8 +252,6 @@ pub fn start(
 ) -> Result<(Tap, AudioRecording), AudioError> {
     start_with_capacity(format, options, layout, options.max_frames as usize, memory)
 }
-test_access! {
-
 pub fn start_with_capacity(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
@@ -327,7 +316,6 @@ pub fn start_with_capacity(
             _ring_reservation: reservations.ring,
         },
     ))
-}
 }
 
 #[cfg(test)]

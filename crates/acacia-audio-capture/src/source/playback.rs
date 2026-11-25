@@ -1,83 +1,81 @@
 use super::*;
 
 impl RecordedPlayback {
-    test_access! {
-        pub(in super::super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-            if self
-                .start
-                .virtualization
-                .volume_threshold_db
-                .is_some_and(|db| !db.is_finite())
-            {
-                return Err(super::super::replay::invalid(
-                    "non-finite virtual threshold",
-                ));
-            }
-            match &self.source {
-                RecordedSource::Midi { sampler } => sampler.validate(rate)?,
-                RecordedSource::Stream { stream, release } => {
-                    stream.validate()?;
-                    if let Some(release) = release {
-                        release.validate()?;
-                    }
-                }
-                RecordedSource::Graph { graph, replacement } => {
-                    graph.validate(rate)?;
-                    if let Some(replacement) = replacement {
-                        replacement.validate(graph, rate)?;
-                    }
-                }
-                RecordedSource::Buffer {
-                    samples,
-                    sample_rate,
-                    channels,
-                    ..
-                } => validate_pcm(samples, *sample_rate, *channels)?,
-                RecordedSource::Oscillator { options } => options.validate(rate)?,
-                RecordedSource::Granular {
-                    samples,
-                    sample_rate,
-                    channels,
-                    options,
-                } => {
-                    validate_samples(samples, *sample_rate, *channels)?;
-                    options.validate()?;
-                    if *channels > 2 {
-                        return Err(super::super::replay::invalid(
-                            "granular source must be mono or stereo",
-                        ));
-                    }
-                }
-            }
-            if let Some(stretch) = &self.start.time_stretch {
-                stretch.validate()?;
-            }
-            if let Some(spatializer) = &self.start.spatializer {
-                spatializer.validate()?;
-            }
-            self.start.effects.validate()?;
-            if let Some(at) = &self.start.start_at {
-                at.validate()?;
-            }
-            if let Some((options, rotation)) = self.start.ambisonic {
-                options.validate()?;
-                acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
-            }
-            if !self.start.volume.is_finite()
-                || !self.start.pan.is_finite()
-                || !self.start.playback_rate.is_finite()
-                || !self.start.fade_in.seconds.is_finite()
-                || self.start.fade_in.seconds < 0.0
-            {
-                return Err(super::super::replay::invalid(
-                    "invalid recorded voice start",
-                ));
-            }
-            for modulator in self.start.modulators.iter().flatten() {
-                modulator.validate()?;
-            }
-            Ok(())
+    pub(in super::super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
+        if self
+            .start
+            .virtualization
+            .volume_threshold_db
+            .is_some_and(|db| !db.is_finite())
+        {
+            return Err(super::super::replay::invalid(
+                "non-finite virtual threshold",
+            ));
         }
+        match &self.source {
+            RecordedSource::Midi { sampler } => sampler.validate(rate)?,
+            RecordedSource::Stream { stream, release } => {
+                stream.validate()?;
+                if let Some(release) = release {
+                    release.validate()?;
+                }
+            }
+            RecordedSource::Graph { graph, replacement } => {
+                graph.validate(rate)?;
+                if let Some(replacement) = replacement {
+                    replacement.validate(graph, rate)?;
+                }
+            }
+            RecordedSource::Buffer {
+                samples,
+                sample_rate,
+                channels,
+                ..
+            } => validate_pcm(samples, *sample_rate, *channels)?,
+            RecordedSource::Oscillator { options } => options.validate(rate)?,
+            RecordedSource::Granular {
+                samples,
+                sample_rate,
+                channels,
+                options,
+            } => {
+                validate_samples(samples, *sample_rate, *channels)?;
+                options.validate()?;
+                if *channels > 2 {
+                    return Err(super::super::replay::invalid(
+                        "granular source must be mono or stereo",
+                    ));
+                }
+            }
+        }
+        if let Some(stretch) = &self.start.time_stretch {
+            stretch.validate()?;
+        }
+        if let Some(spatializer) = &self.start.spatializer {
+            spatializer.validate()?;
+        }
+        self.start.effects.validate()?;
+        if let Some(at) = &self.start.start_at {
+            at.validate()?;
+        }
+        if let Some((options, rotation)) = self.start.ambisonic {
+            options.validate()?;
+            acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
+        }
+        if !self.start.volume.is_finite()
+            || !self.start.pan.is_finite()
+            || !self.start.playback_rate.is_finite()
+            || !self.start.fade_in.seconds.is_finite()
+            || self.start.fade_in.seconds < 0.0
+        {
+            return Err(super::super::replay::invalid(
+                "invalid recorded voice start",
+            ));
+        }
+        for modulator in self.start.modulators.iter().flatten() {
+            modulator.validate()?;
+        }
+        Ok(())
     }
 
     pub(in super::super) fn prepare(

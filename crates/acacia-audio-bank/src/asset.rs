@@ -55,23 +55,20 @@ impl<H: ControlHost> AudioBankAsset<H> {
             Self::SurfaceMaterial(..) => AudioBankAssetKind::SurfaceMaterial,
         }
     }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if self.id().uuid().is_nil() {
-                return Err(super::invalid("bank asset identity must not be nil"));
-            }
-            match self {
-                Self::Clip(_, clip) => acacia_audio_core::validate_clip(clip, clip.sample_rate),
-                Self::Event(_, event) => event.validate(),
-                Self::SourceGraph(_, graph) => graph
-                    .validate_structure()
-                    .map(|_| ())
-                    .map_err(|error| AudioError::InvalidEvent(error.to_string())),
-                Self::Snapshot(_, snapshot) => snapshot.validate(),
-                Self::LanguageVariants(_, document) => document.validate(),
-                Self::SurfaceMaterial(_, material) => material.validate(),
-            }
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if self.id().uuid().is_nil() {
+            return Err(super::invalid("bank asset identity must not be nil"));
+        }
+        match self {
+            Self::Clip(_, clip) => acacia_audio_core::validate_clip(clip, clip.sample_rate),
+            Self::Event(_, event) => event.validate(),
+            Self::SourceGraph(_, graph) => graph
+                .validate_structure()
+                .map(|_| ())
+                .map_err(|error| AudioError::InvalidEvent(error.to_string())),
+            Self::Snapshot(_, snapshot) => snapshot.validate(),
+            Self::LanguageVariants(_, document) => document.validate(),
+            Self::SurfaceMaterial(_, material) => material.validate(),
         }
     }
 
@@ -100,21 +97,18 @@ impl<H: ControlHost> AudioBankAsset<H> {
             .typed()
             .ok_or_else(|| super::invalid("bank asset type does not match"))
     }
-    test_access! {
-
-        pub(super) fn same_version(&self, other: &Self) -> bool {
-            if self.id() != other.id() {
-                return false;
-            }
-            match (self, other) {
-                (Self::Clip(_, left), Self::Clip(_, right)) => same_clip(left, right),
-                (Self::Event(_, left), Self::Event(_, right)) => left == right,
-                (Self::SourceGraph(_, left), Self::SourceGraph(_, right)) => left == right,
-                (Self::Snapshot(_, left), Self::Snapshot(_, right)) => left == right,
-                (Self::LanguageVariants(_, left), Self::LanguageVariants(_, right)) => left == right,
-                (Self::SurfaceMaterial(_, left), Self::SurfaceMaterial(_, right)) => left == right,
-                _ => false,
-            }
+    pub fn same_version(&self, other: &Self) -> bool {
+        if self.id() != other.id() {
+            return false;
+        }
+        match (self, other) {
+            (Self::Clip(_, left), Self::Clip(_, right)) => same_clip(left, right),
+            (Self::Event(_, left), Self::Event(_, right)) => left == right,
+            (Self::SourceGraph(_, left), Self::SourceGraph(_, right)) => left == right,
+            (Self::Snapshot(_, left), Self::Snapshot(_, right)) => left == right,
+            (Self::LanguageVariants(_, left), Self::LanguageVariants(_, right)) => left == right,
+            (Self::SurfaceMaterial(_, left), Self::SurfaceMaterial(_, right)) => left == right,
+            _ => false,
         }
     }
 }

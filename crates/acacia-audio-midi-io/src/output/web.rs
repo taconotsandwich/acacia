@@ -2,8 +2,6 @@ use super::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, closure::Closure};
-test_access! {
-
 pub(super) struct Worker {
     shared: Arc<Shared>,
     window: web_sys::Window,
@@ -11,7 +9,6 @@ pub(super) struct Worker {
     sink: Rc<RefCell<Option<crate::backend::OutputSink>>>,
     _callback: Closure<dyn FnMut()>,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl Worker {

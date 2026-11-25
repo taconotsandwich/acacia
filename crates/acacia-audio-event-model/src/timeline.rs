@@ -27,22 +27,20 @@ pub struct TimelineAction {
 }
 
 impl Region {
-    test_access! {
-        fn validate(&self) -> Result<(), AudioError> {
-            if !(self.start.is_finite() && self.start >= 0.0) {
-                return Err(AudioError::InvalidEvent(format!(
-                    "start: {} must be finite and non-negative",
-                    self.start
-                )));
-            }
-            if !(self.end.is_finite() && self.end > self.start) {
-                return Err(AudioError::InvalidEvent(format!(
-                    "end: {} must be after start {}",
-                    self.end, self.start
-                )));
-            }
-            Ok(())
+    fn validate(&self) -> Result<(), AudioError> {
+        if !(self.start.is_finite() && self.start >= 0.0) {
+            return Err(AudioError::InvalidEvent(format!(
+                "start: {} must be finite and non-negative",
+                self.start
+            )));
         }
+        if !(self.end.is_finite() && self.end > self.start) {
+            return Err(AudioError::InvalidEvent(format!(
+                "end: {} must be after start {}",
+                self.end, self.start
+            )));
+        }
+        Ok(())
     }
 }
 

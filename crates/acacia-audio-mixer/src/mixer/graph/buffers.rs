@@ -5,8 +5,6 @@ use super::{BusGraph, EffectChain, ModulationBlock, RenderLimits, SidechainInput
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-test_access! {
-
 pub(super) struct GraphScratch {
     pub(super) send_buffer: DspBuffer<f32>,
     pub(super) duck_gains: DspBuffer<f32>,
@@ -14,7 +12,6 @@ pub(super) struct GraphScratch {
     pub(super) modulation_inputs: SidechainInputs,
     memory: AudioMemory,
     _modulation_storage: MemoryReservation,
-}
 }
 
 impl std::fmt::Debug for GraphScratch {
@@ -73,9 +70,7 @@ struct BusPreparation {
     history: crate::mixer::sidechain::SidechainHistory,
     effects: EffectChain,
 }
-test_access! {
-
-pub(crate) struct GraphPreparation {
+pub struct GraphPreparation {
     limits: RenderLimits,
     sample_rate: u32,
     scratch: GraphScratch,
@@ -83,50 +78,47 @@ pub(crate) struct GraphPreparation {
     hdr: HopTables,
     vcas: DspBuffer<DspBuffer<f32>>,
 }
-}
 
 impl BusGraph {
-    test_access! {
-        pub(crate) fn prepare_buffers(
-            &self,
-            limits: RenderLimits,
-            sample_rate: u32,
-        ) -> Result<Option<GraphPreparation>, AudioError> {
-            if limits == self.limits && sample_rate == self.sample_rate {
-                return Ok(None);
-            }
-            let memory = &self.scratch.memory;
-            let scratch = GraphScratch::new(limits, memory)?;
-            let buses = DspBuffer::try_from_fn(self.buses.len(), memory, |index| {
-                let mix = DspBuffer::filled(limits.sample_capacity(), 0.0, memory)?;
-                let mut history = crate::mixer::sidechain::SidechainHistory::default();
-                history.prepare(limits.max_frames, limits.out_channels, memory)?;
-                let config = if index == 0 {
-                    &self.preparation.master.effects
-                } else {
-                    &self.preparation.buses[index - 1].effects
-                };
-                let mut effects = EffectChain::from_config(config, limits, sample_rate, memory)?;
-                effects.sync_modulation(&self.buses[index].modulators);
-                Ok(BusPreparation {
-                    mix,
-                    history,
-                    effects,
-                })
-            })?;
-            let hdr = HopTables::new(self.buses.len(), limits, memory)?;
-            let vcas = DspBuffer::try_from_fn(self.vcas.len(), memory, |index| {
-                DspBuffer::filled(limits.max_frames, self.vcas[index].volume, memory)
-            })?;
-            Ok(Some(GraphPreparation {
-                limits,
-                sample_rate,
-                scratch,
-                buses,
-                hdr,
-                vcas,
-            }))
+    pub fn prepare_buffers(
+        &self,
+        limits: RenderLimits,
+        sample_rate: u32,
+    ) -> Result<Option<GraphPreparation>, AudioError> {
+        if limits == self.limits && sample_rate == self.sample_rate {
+            return Ok(None);
         }
+        let memory = &self.scratch.memory;
+        let scratch = GraphScratch::new(limits, memory)?;
+        let buses = DspBuffer::try_from_fn(self.buses.len(), memory, |index| {
+            let mix = DspBuffer::filled(limits.sample_capacity(), 0.0, memory)?;
+            let mut history = crate::mixer::sidechain::SidechainHistory::default();
+            history.prepare(limits.max_frames, limits.out_channels, memory)?;
+            let config = if index == 0 {
+                &self.preparation.master.effects
+            } else {
+                &self.preparation.buses[index - 1].effects
+            };
+            let mut effects = EffectChain::from_config(config, limits, sample_rate, memory)?;
+            effects.sync_modulation(&self.buses[index].modulators);
+            Ok(BusPreparation {
+                mix,
+                history,
+                effects,
+            })
+        })?;
+        let hdr = HopTables::new(self.buses.len(), limits, memory)?;
+        let vcas = DspBuffer::try_from_fn(self.vcas.len(), memory, |index| {
+            DspBuffer::filled(limits.max_frames, self.vcas[index].volume, memory)
+        })?;
+        Ok(Some(GraphPreparation {
+            limits,
+            sample_rate,
+            scratch,
+            buses,
+            hdr,
+            vcas,
+        }))
     }
 
     pub(crate) fn install_buffers(&mut self, prepared: Option<GraphPreparation>) {

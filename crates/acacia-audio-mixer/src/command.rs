@@ -178,43 +178,45 @@ impl AudioCommand {
             monitor.route_delivery(queue);
         }
     }
-    test_access! {
-        pub(crate) fn report_retired(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
-            match self {
-                Self::Mix(command) => return command.report_retired(state, sample),
-                Self::Spatial(command) => return command.report_retired(state, sample),
-                Self::Reflect(command) => return command.report_retired(state, sample),
-                Self::Output(command) => return command.report_retired(state, sample),
-                _ => {}
+    pub fn report_retired(
+        &self,
+        state: acacia_audio_voice::voice::monitor::PlaybackState,
+        sample: u64,
+    ) {
+        match self {
+            Self::Mix(command) => return command.report_retired(state, sample),
+            Self::Spatial(command) => return command.report_retired(state, sample),
+            Self::Reflect(command) => return command.report_retired(state, sample),
+            Self::Output(command) => return command.report_retired(state, sample),
+            _ => {}
+        }
+        if let Self::Captured(captured) = self {
+            captured.receipt.discarded();
+            if let Some(command) = &captured.command {
+                command.report_retired(state, sample);
             }
-            if let Self::Captured(captured) = self {
-                captured.receipt.discarded();
-                if let Some(command) = &captured.command {
-                    command.report_retired(state, sample);
-                }
+        }
+        if let Self::ReplaceSourceGraph { replacement, .. } = self {
+            replacement.reject();
+        }
+        if let Self::TransitionGroup(group) = self {
+            group.report(state, sample);
+        }
+        if let Self::PlayGroup(group) = self {
+            group.start.cancel();
+            for command in group.commands.iter().flatten() {
+                command.report_retired(state, sample);
             }
-            if let Self::ReplaceSourceGraph { replacement, .. } = self {
-                replacement.reject();
-            }
-            if let Self::TransitionGroup(group) = self {
-                group.report(state, sample);
-            }
-            if let Self::PlayGroup(group) = self {
-                group.start.cancel();
-                for command in group.commands.iter().flatten() {
-                    command.report_retired(state, sample);
-                }
-            }
-            if let Self::PlayVoice { start, .. }
-            | Self::PlayStream { start, .. }
-            | Self::PlayGranular { start, .. }
-            | Self::PlayMidi { start, .. }
-            | Self::PlaySourceGraph { start, .. }
-            | Self::PlayOscillator { start, .. } = self
-                && let Some(monitor) = &start.monitor
-            {
-                monitor.update(state, sample);
-            }
+        }
+        if let Self::PlayVoice { start, .. }
+        | Self::PlayStream { start, .. }
+        | Self::PlayGranular { start, .. }
+        | Self::PlayMidi { start, .. }
+        | Self::PlaySourceGraph { start, .. }
+        | Self::PlayOscillator { start, .. } = self
+            && let Some(monitor) = &start.monitor
+        {
+            monitor.update(state, sample);
         }
     }
 }

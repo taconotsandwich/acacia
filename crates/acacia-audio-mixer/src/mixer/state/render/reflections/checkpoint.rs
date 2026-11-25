@@ -131,38 +131,36 @@ impl ReflectionLine {
 }
 
 impl RecordedTap {
-    test_access! {
-        fn prepare(self, max_delay: u32) -> Result<TapState, AudioError> {
-            VoiceTap {
-                id: self.id,
-                listener: self.listener,
-                path: self.path,
-                delay_frames: 0,
-            }
-            .validate()?;
-            let delays = 0.0..=max_delay as f32;
-            if !delays.contains(&self.delay)
-                || !delays.contains(&self.target_delay)
-                || !(0.0..=1.0).contains(&self.level)
-                || (self.target_level != 0.0 && self.target_level != 1.0)
-            {
-                return Err(invalid());
-            }
-            if let Some(occlusion) = &self.occlusion {
-                occlusion.validate()?;
-            }
-            Ok(TapState {
-                id: self.id,
-                listener: self.listener,
-                path: self.path,
-                delay: self.delay,
-                target_delay: self.target_delay,
-                level: self.level,
-                target_level: self.target_level,
-                occlusion: self.occlusion,
-                filter: self.filter.prepare()?,
-            })
+    fn prepare(self, max_delay: u32) -> Result<TapState, AudioError> {
+        VoiceTap {
+            id: self.id,
+            listener: self.listener,
+            path: self.path,
+            delay_frames: 0,
         }
+        .validate()?;
+        let delays = 0.0..=max_delay as f32;
+        if !delays.contains(&self.delay)
+            || !delays.contains(&self.target_delay)
+            || !(0.0..=1.0).contains(&self.level)
+            || (self.target_level != 0.0 && self.target_level != 1.0)
+        {
+            return Err(invalid());
+        }
+        if let Some(occlusion) = &self.occlusion {
+            occlusion.validate()?;
+        }
+        Ok(TapState {
+            id: self.id,
+            listener: self.listener,
+            path: self.path,
+            delay: self.delay,
+            target_delay: self.target_delay,
+            level: self.level,
+            target_level: self.target_level,
+            occlusion: self.occlusion,
+            filter: self.filter.prepare()?,
+        })
     }
 }
 
@@ -207,12 +205,9 @@ impl ReflectionStorage {
         }
     }
 }
-test_access! {
-
 fn invalid() -> AudioError {
     AudioError::InvalidParameter {
         name: "recorded reflections",
         reason: "lines, samples, or taps do not fit the recorded limits",
     }
-}
 }

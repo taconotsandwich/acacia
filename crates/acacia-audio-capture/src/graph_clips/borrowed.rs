@@ -4,12 +4,9 @@ use acacia_audio_source_graph::runtime::GraphRenderer;
 use acacia_audio_source_graph::runtime::clip::{GraphClip, GraphClipSource};
 use serde::{Serializer, ser::SerializeMap, ser::SerializeSeq};
 use std::collections::BTreeMap;
-test_access! {
-
 pub(crate) struct BorrowedClips<'a> {
     clips: &'a BTreeMap<String, Arc<AudioClip>>,
     pub(crate) include_pcm: bool,
-}
 }
 
 impl<'a> BorrowedClips<'a> {
@@ -36,14 +33,11 @@ impl Serialize for BorrowedClips<'_> {
         map.end()
     }
 }
-test_access! {
-
 pub(crate) struct BorrowedClipNodes<'a> {
     renderer: &'a GraphRenderer,
     history: bool,
     count: usize,
     pub(crate) include_pcm: bool,
-}
 }
 
 impl<'a> BorrowedClipNodes<'a> {
@@ -59,32 +53,29 @@ impl<'a> BorrowedClipNodes<'a> {
         }
         Some(result)
     }
-    test_access! {
-
-        fn capture(
-            &self,
-            id: u32,
-            clip: &'a dyn GraphClip,
-        ) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
-            let name = self.renderer.recording_clip_name(id)?;
-            let clip_asset = self.renderer.recording_clip(name)?;
-            if !matches!(clip_asset.data, AudioClipData::Streaming { .. }) {
-                return Some(None);
-            }
-            Some(Some(match clip.source() {
-                GraphClipSource::Buffer(samples) => RecordedGraphClipSource::Buffer {
-                    samples: if self.include_pcm { samples } else { &[] },
-                },
-                GraphClipSource::Stream(stream) => RecordedGraphClipSource::Stream {
-                    stream: if self.history {
-                        stream.recorded_stream()?
-                    } else {
-                        stream.recorded_initial_stream()?
-                    },
-                },
-                GraphClipSource::Unsupported => return None,
-            }))
+    fn capture(
+        &self,
+        id: u32,
+        clip: &'a dyn GraphClip,
+    ) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
+        let name = self.renderer.recording_clip_name(id)?;
+        let clip_asset = self.renderer.recording_clip(name)?;
+        if !matches!(clip_asset.data, AudioClipData::Streaming { .. }) {
+            return Some(None);
         }
+        Some(Some(match clip.source() {
+            GraphClipSource::Buffer(samples) => RecordedGraphClipSource::Buffer {
+                samples: if self.include_pcm { samples } else { &[] },
+            },
+            GraphClipSource::Stream(stream) => RecordedGraphClipSource::Stream {
+                stream: if self.history {
+                    stream.recorded_stream()?
+                } else {
+                    stream.recorded_initial_stream()?
+                },
+            },
+            GraphClipSource::Unsupported => return None,
+        }))
     }
 }
 

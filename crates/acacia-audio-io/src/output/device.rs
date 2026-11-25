@@ -52,14 +52,12 @@ static ACTIVE_OUTPUT: AtomicU64 = AtomicU64::new(0);
 pub(super) fn has_error() -> bool {
     ACTIVE_OUTPUT.load(Ordering::Acquire) & 1 != 0
 }
-test_access! {
-
 /// Serializes ownership between device callbacks during replacement. The
 /// callback only tries the lock. Manual rendering holds it after callbacks
 /// have been suspended; the producer takes it when resizing callback storage.
 /// Activation takes it briefly on the device owner thread to retire the old
 /// callback before the replacement may advance the playback clock.
-pub(super) struct DeviceConsumer {
+pub struct DeviceConsumer {
     consumer: Mutex<Playback>,
     active: AtomicU64,
     route_changed: AtomicU64,
@@ -74,7 +72,6 @@ pub(super) struct DeviceConsumer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) watch: crate::session::Watch,
     _reservation: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 struct Playback {
@@ -94,42 +91,39 @@ impl DeviceConsumer {
     pub(super) fn fail_active_device(&self) {
         self.report_error(self.active.load(Ordering::Acquire) >> 1);
     }
-    test_access! {
-
-        pub(super) fn new(
-            consumer: prepared::PreparedConsumer,
-            format: acacia_audio_pcm::AudioPcmFormat,
-            diagnostics: AudioDiagnostics,
-            session: Arc<crate::session::Session>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Arc<Self>, acacia_audio_core::AudioError> {
-            let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>();
-            let reservation = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Streams,
-                bytes as u64,
-            )?;
-            let cursor = convert::OutputCursor::new(format.channels, memory)?;
-            let result = Arc::new(Self {
-                #[cfg(not(target_arch = "wasm32"))]
-                watch: session.watch(),
-                clock: consumer.clock(),
-                mix_layout: Arc::clone(&consumer.mix_layout),
-                consumer: Mutex::new(Playback { consumer, cursor }),
-                active: AtomicU64::new(0),
-                route_changed: AtomicU64::new(0),
-                manual_suspended: AtomicBool::new(false),
-                device_epoch: AtomicU64::new(session.device_epoch()),
-                session,
-                format,
-                memory: memory.clone(),
-                diagnostics,
-                _reservation: reservation,
-            });
-            // pthread-backed std mutexes allocate their platform state on first use.
-            // Initialize it here rather than in the first output callback.
-            drop(result.consumer.try_lock());
-            Ok(result)
-        }
+    pub(super) fn new(
+        consumer: prepared::PreparedConsumer,
+        format: acacia_audio_pcm::AudioPcmFormat,
+        diagnostics: AudioDiagnostics,
+        session: Arc<crate::session::Session>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Arc<Self>, acacia_audio_core::AudioError> {
+        let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>();
+        let reservation = memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Streams,
+            bytes as u64,
+        )?;
+        let cursor = convert::OutputCursor::new(format.channels, memory)?;
+        let result = Arc::new(Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            watch: session.watch(),
+            clock: consumer.clock(),
+            mix_layout: Arc::clone(&consumer.mix_layout),
+            consumer: Mutex::new(Playback { consumer, cursor }),
+            active: AtomicU64::new(0),
+            route_changed: AtomicU64::new(0),
+            manual_suspended: AtomicBool::new(false),
+            device_epoch: AtomicU64::new(session.device_epoch()),
+            session,
+            format,
+            memory: memory.clone(),
+            diagnostics,
+            _reservation: reservation,
+        });
+        // pthread-backed std mutexes allocate their platform state on first use.
+        // Initialize it here rather than in the first output callback.
+        drop(result.consumer.try_lock());
+        Ok(result)
     }
 
     fn current(&self, port: u64) -> bool {
@@ -234,8 +228,6 @@ impl DeviceConsumer {
         );
     }
 }
-test_access! {
-
 pub(super) struct DeviceStream {
     requested_frames: Option<u32>,
     stream: Option<PlatformStream>,
@@ -244,7 +236,6 @@ pub(super) struct DeviceStream {
     failure: Arc<DeviceFailure>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) source_frames: usize,
-}
 }
 
 impl DeviceStream {
@@ -308,36 +299,34 @@ impl DeviceStream {
             consumer.report_error(self.port);
         }
     }
-    test_access! {
-
-        pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
-            let suspended = consumer.session.suspended();
-            // A replacement browser context must start its clock before the
-            // observer can confirm activation. Prepared PCM remains paused until then.
-            #[cfg(target_arch = "wasm32")]
-            let suspended = suspended && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
-            if self.epoch != consumer.session.device_epoch() || suspended {
-                return Err("audio session changed while opening output".into());
-            }
-            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-            self.stream
-                .as_ref()
-                .ok_or("audio output has been retired")?
-                .play()
-                .map_err(|e| format!("failed to start audio stream: {e}"))?;
-            if self.failure.failed.load(Ordering::Acquire) {
-                return Err("audio stream failed during startup".into());
-            }
-            consumer.activate(self.port, self.epoch);
-            if !consumer.manual_suspended.load(Ordering::Acquire) {
-                ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
-            }
-            if self.failure.failed.load(Ordering::Acquire) {
-                consumer.report_error(self.port);
-                return Err("audio stream failed during activation".into());
-            }
-            Ok(())
+    pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
+        let suspended = consumer.session.suspended();
+        // A replacement browser context must start its clock before the
+        // observer can confirm activation. Prepared PCM remains paused until then.
+        #[cfg(target_arch = "wasm32")]
+        let suspended = suspended
+            && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
+        if self.epoch != consumer.session.device_epoch() || suspended {
+            return Err("audio session changed while opening output".into());
         }
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        self.stream
+            .as_ref()
+            .ok_or("audio output has been retired")?
+            .play()
+            .map_err(|e| format!("failed to start audio stream: {e}"))?;
+        if self.failure.failed.load(Ordering::Acquire) {
+            return Err("audio stream failed during startup".into());
+        }
+        consumer.activate(self.port, self.epoch);
+        if !consumer.manual_suspended.load(Ordering::Acquire) {
+            ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
+        }
+        if self.failure.failed.load(Ordering::Acquire) {
+            consumer.report_error(self.port);
+            return Err("audio stream failed during activation".into());
+        }
+        Ok(())
     }
 }
 

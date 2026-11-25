@@ -10,17 +10,15 @@ pub(super) use crate::android::call;
 pub(super) struct Resource(pub Global<JObject<'static>>);
 
 impl Resource {
-    test_access! {
-        pub(super) fn new(env: &mut Env<'_>, object: JObject<'_>) -> Result<Self, String> {
-            match call(env, |env| env.new_global_ref(&object)) {
-                Ok(global) => Ok(Self(global)),
-                Err(error) => {
-                    let _ = call(env, |env| {
-                        env.call_method(&object, jni::jni_str!("release"), jni::jni_sig!("()V"), &[])
-                            .map(|_| ())
-                    });
-                    Err(error)
-                }
+    pub(super) fn new(env: &mut Env<'_>, object: JObject<'_>) -> Result<Self, String> {
+        match call(env, |env| env.new_global_ref(&object)) {
+            Ok(global) => Ok(Self(global)),
+            Err(error) => {
+                let _ = call(env, |env| {
+                    env.call_method(&object, jni::jni_str!("release"), jni::jni_sig!("()V"), &[])
+                        .map(|_| ())
+                });
+                Err(error)
             }
         }
     }

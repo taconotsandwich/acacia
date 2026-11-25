@@ -1,9 +1,47 @@
-use super::*;
+use acacia_audio_clock::DspClock;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_io::AudioInput;
 use acacia_audio_io::AudioInputSession;
 use acacia_audio_io::input::inspection::AudioInputInternal as _;
 use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
+use acacia_audio_mixer::input::ring::construction::capture_ring;
+use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter};
+use acacia_audio_mixer::input::types::AudioInputFormat;
+use std::sync::Arc;
+
+fn ring(
+    capacity_frames: usize,
+    channels: usize,
+    clock: &Arc<DspClock>,
+) -> (CaptureWriter, CaptureReader) {
+    capture_ring(
+        capacity_frames,
+        channels,
+        clock.sample_rate(),
+        Arc::clone(clock),
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap()
+}
+
+fn format(
+    device_sample_rate: u32,
+    device_channels: u16,
+    sample_rate: u32,
+    channels: u16,
+) -> AudioInputFormat {
+    AudioInputFormat {
+        buffering: Default::default(),
+        device_id: "test:mic".to_string(),
+        device_name: "Test Microphone".to_string(),
+        device_sample_rate,
+        device_channels,
+        capture_sample_rate: device_sample_rate,
+        capture_channels: device_channels,
+        sample_rate,
+        channels,
+    }
+}
 
 #[test]
 fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {

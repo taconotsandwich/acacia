@@ -135,11 +135,9 @@ impl Key<'_> {
             && self.memory.is_same(&block.memory)
     }
 }
-test_access! {
-
 /// Copy the clip's resident block, if it has one, into a new stream's ring and
 /// mark it ready to play. Returns the frame its decoder starts from.
-pub(super) fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> u64 {
+pub fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> u64 {
     // A block starts at the clip's first frame. A graph's restartable stream
     // starts past its own prefix, so it stops here too.
     if open.start_frame != 0 {
@@ -164,7 +162,6 @@ pub(super) fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> 
         producer.prime();
     }
     written as u64
-}
 }
 
 pub trait AudioStreamPrefetchInternal: Sized {

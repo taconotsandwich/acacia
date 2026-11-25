@@ -72,38 +72,36 @@ pub(super) struct Lifecycle {
 }
 
 impl Lifecycle {
-    test_access! {
-        pub(super) fn new(
-            context: &web_sys::AudioContext,
-            stream: &web_sys::MediaStream,
-            port: &web_sys::MessagePort,
-            shared: Arc<CaptureShared>,
-        ) -> Result<Self, String> {
-            let tracks = super::tracks(stream);
-            if tracks.is_empty() {
-                return Err("microphone stream has no audio track".into());
-            }
-            let mut owned = Self {
-                gate: Rc::new(Gate {
-                    context: context.clone(),
-                    tracks: tracks.clone(),
-                    port: port.clone(),
-                    shared,
-                    active: Cell::new(false),
-                    epoch: Cell::new(0),
-                    capture_epoch: Cell::new(0),
-                }),
-                listeners: Vec::new(),
-            };
-            owned.listen(context.as_ref(), "statechange")?;
-            for track in tracks {
-                for event in ["mute", "unmute", "ended"] {
-                    owned.listen(track.as_ref(), event)?;
-                }
-            }
-            owned.gate.sync(false);
-            Ok(owned)
+    pub(super) fn new(
+        context: &web_sys::AudioContext,
+        stream: &web_sys::MediaStream,
+        port: &web_sys::MessagePort,
+        shared: Arc<CaptureShared>,
+    ) -> Result<Self, String> {
+        let tracks = super::tracks(stream);
+        if tracks.is_empty() {
+            return Err("microphone stream has no audio track".into());
         }
+        let mut owned = Self {
+            gate: Rc::new(Gate {
+                context: context.clone(),
+                tracks: tracks.clone(),
+                port: port.clone(),
+                shared,
+                active: Cell::new(false),
+                epoch: Cell::new(0),
+                capture_epoch: Cell::new(0),
+            }),
+            listeners: Vec::new(),
+        };
+        owned.listen(context.as_ref(), "statechange")?;
+        for track in tracks {
+            for event in ["mute", "unmute", "ended"] {
+                owned.listen(track.as_ref(), event)?;
+            }
+        }
+        owned.gate.sync(false);
+        Ok(owned)
     }
 
     fn listen(&mut self, target: &web_sys::EventTarget, event: &'static str) -> Result<(), String> {

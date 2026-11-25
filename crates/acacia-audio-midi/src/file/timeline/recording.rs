@@ -1,8 +1,6 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct RecordedTimeline<T = Vec<MidiFileTrack>> {
     format: MidiFileFormat,
@@ -11,23 +9,17 @@ pub(crate) struct RecordedTimeline<T = Vec<MidiFileTrack>> {
     sequence: u16,
     sample_rate: u32,
 }
-}
-
-test_access! {
 
 pub(crate) type BorrowedTimeline<'a> = RecordedTimeline<&'a [MidiFileTrack]>;
-}
 
 impl<'a> BorrowedTimeline<'a> {
-    test_access! {
-        pub(crate) fn capture(timeline: &'a MidiFileTimeline) -> Self {
-            Self {
-                format: timeline.file.format,
-                division: timeline.file.division,
-                tracks: timeline.file.tracks(),
-                sequence: timeline.sequence,
-                sample_rate: timeline.sample_rate,
-            }
+    pub(crate) fn capture(timeline: &'a MidiFileTimeline) -> Self {
+        Self {
+            format: timeline.file.format,
+            division: timeline.file.division,
+            tracks: timeline.file.tracks(),
+            sequence: timeline.sequence,
+            sample_rate: timeline.sample_rate,
         }
     }
 }

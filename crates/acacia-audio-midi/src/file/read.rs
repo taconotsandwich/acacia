@@ -220,8 +220,6 @@ fn walk_track(
     }
     Err(invalid("track is missing its end-of-track event"))
 }
-test_access! {
-
 enum Event<'a> {
     Channel(&'a [u8]),
     SystemExclusive {
@@ -232,7 +230,6 @@ enum Event<'a> {
         kind: u8,
         data: &'a [u8],
     },
-}
 }
 
 impl Event<'_> {

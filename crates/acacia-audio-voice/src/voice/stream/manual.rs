@@ -3,18 +3,15 @@ use crate::stream::worker::SharedDriver;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use std::sync::Weak;
-test_access! {
-
 /// Only encoded clips can ask a decoder to make synchronous progress. Live
 /// input and externally supplied PCM must never wait for another producer.
 #[derive(Clone)]
-pub(crate) struct DecoderRefill {
+pub struct DecoderRefill {
     driver: Weak<SharedDriver>,
     clock: Arc<DspClock>,
     // A Weak keeps the driver's allocation after its fields have been dropped.
     // Keep that allocation admitted until the final decoder reference goes away.
     _storage: Arc<acacia_audio_core::memory::MemoryReservation>,
-}
 }
 
 impl DecoderRefill {
@@ -52,20 +49,15 @@ impl fmt::Debug for PrimingSignal {
 }
 
 impl PrimingSignal {
-    test_access! {
-        pub(crate) fn new(primed: Arc<AtomicBool>, decoder: Option<DecoderRefill>) -> Self {
-            Self { primed, decoder }
-        }
+    pub fn new(primed: Arc<AtomicBool>, decoder: Option<DecoderRefill>) -> Self {
+        Self { primed, decoder }
     }
 
-    test_access! {
-
-        pub(crate) fn ready(&self) -> bool {
-            if let Some(decoder) = &self.decoder {
-                decoder.refill(|| self.primed.load(Ordering::Acquire));
-            }
-            self.primed.load(Ordering::Acquire)
+    pub fn ready(&self) -> bool {
+        if let Some(decoder) = &self.decoder {
+            decoder.refill(|| self.primed.load(Ordering::Acquire));
         }
+        self.primed.load(Ordering::Acquire)
     }
 }
 

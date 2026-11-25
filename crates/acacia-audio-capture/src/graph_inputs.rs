@@ -9,8 +9,6 @@ pub(super) struct PendingGraphInput {
     receipt: Arc<GraphInputReceipt>,
 }
 
-test_access! {
-
 pub(super) fn snapshot(
     data: &Data,
     status: &mut AudioCommandCaptureStatus,
@@ -28,7 +26,6 @@ pub(super) fn snapshot(
             record
         })
         .collect()
-}
 }
 
 impl GraphInputCapture for CaptureSlot {

@@ -169,21 +169,18 @@ impl GroupStart {
             }
         }
     }
-    test_access! {
-
-        pub fn primed(&self) -> bool {
-            self.readiness.query(|| {
-                self.producers
+    pub fn primed(&self) -> bool {
+        self.readiness.query(|| {
+            self.producers
+                .iter()
+                .flatten()
+                .all(crate::voice::stream::manual::PrimingSignal::ready)
+                && self
+                    .presets
                     .iter()
                     .flatten()
-                    .all(crate::voice::stream::manual::PrimingSignal::ready)
-                    && self
-                        .presets
-                        .iter()
-                        .flatten()
-                        .all(crate::voice::monitor::VoiceMonitor::preset_ready)
-            })
-        }
+                    .all(crate::voice::monitor::VoiceMonitor::preset_ready)
+        })
     }
 
     pub fn replay_readiness(
@@ -196,22 +193,16 @@ impl GroupStart {
             ..Self::new(std::iter::empty(), memory)?
         })
     }
-    test_access! {
-
-        pub fn cancel(&self) {
-            let _ =
-                self.sample
-                    .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire);
-        }
+    pub fn cancel(&self) {
+        let _ =
+            self.sample
+                .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire);
     }
 
-    test_access! {
-
-        pub fn reject(&self) {
-            let _ =
-                self.sample
-                    .compare_exchange(WAITING, REJECTED, Ordering::AcqRel, Ordering::Acquire);
-        }
+    pub fn reject(&self) {
+        let _ =
+            self.sample
+                .compare_exchange(WAITING, REJECTED, Ordering::AcqRel, Ordering::Acquire);
     }
 
     pub fn state(&self) -> GroupStartState {

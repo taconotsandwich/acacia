@@ -54,23 +54,20 @@ pub struct Oscillator {
     noise: u32,
     tables: &'static tables::BandlimitedTables,
 }
-test_access! {
-
 #[derive(Serialize, Deserialize)]
-struct Snapshot {
-#[cfg(feature="test-support")]
+pub struct Snapshot {
+    #[cfg(feature = "test-support")]
     pub options: OscillatorOptions,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     options: OscillatorOptions,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub phase: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     phase: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub noise: u32,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     noise: u32,
-}
 }
 
 impl Oscillator {
@@ -81,99 +78,79 @@ impl Oscillator {
     pub fn options(&self) -> OscillatorOptions {
         self.options
     }
-    test_access! {
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            options: self.options,
+            phase: self.phase,
+            noise: self.noise,
+        }
+    }
 
-        fn snapshot(&self) -> Snapshot {
-            Snapshot {
-                options: self.options,
-                phase: self.phase,
-                noise: self.noise,
+    pub fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+        postcard::experimental::serialized_size(&(*b"OSCL", self.snapshot()))
+            .map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)
+    }
+
+    pub fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+        acacia_audio_effects::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
+    }
+
+    pub fn load_snapshot(
+        &mut self,
+        bytes: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+        let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
+            postcard::take_from_bytes(bytes)
+                .map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)?;
+        if magic != *b"OSCL"
+            || !remaining.is_empty()
+            || saved.options != self.options
+            || Self::validate_phase(saved.phase).is_err()
+            || saved.noise == 0
+        {
+            return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
+        }
+        self.phase = saved.phase;
+        self.noise = saved.noise;
+        Ok(())
+    }
+
+    pub fn reset_phase(&mut self, phase: f64) {
+        if Self::validate_phase(phase).is_ok() {
+            self.phase = phase;
+        }
+    }
+
+    pub fn new(options: OscillatorOptions) -> Self {
+        Self {
+            options,
+            phase: 0.0,
+            noise: options.noise_seed.max(1),
+            tables: tables::BandlimitedTables::shared(),
+        }
+    }
+
+    pub fn set_options(&mut self, options: OscillatorOptions) {
+        if options.noise_seed != self.options.noise_seed {
+            self.noise = options.noise_seed.max(1);
+        }
+        self.options = options;
+    }
+
+    pub fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
+        let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate))
+            .clamp(0.0, 0.499);
+        let value = match self.options.waveform {
+            Waveform::Sawtooth | Waveform::Square | Waveform::Triangle => {
+                self.tables.sample(self.options.waveform, self.phase, step)
             }
-        }
-    }
-
-    test_access! {
-
-        pub fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
-            postcard::experimental::serialized_size(&(*b"OSCL", self.snapshot()))
-                .map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)
-        }
-    }
-
-    test_access! {
-
-        pub fn write_snapshot(
-            &self,
-            output: &mut dyn std::io::Write,
-        ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
-            acacia_audio_effects::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
-        }
-    }
-
-    test_access! {
-
-        pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
-            let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
-                postcard::take_from_bytes(bytes).map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)?;
-            if magic != *b"OSCL"
-                || !remaining.is_empty()
-                || saved.options != self.options
-                || Self::validate_phase(saved.phase).is_err()
-                || saved.noise == 0
-            {
-                return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
-            }
-            self.phase = saved.phase;
-            self.noise = saved.noise;
-            Ok(())
-        }
-    }
-
-    test_access! {
-
-        pub fn reset_phase(&mut self, phase: f64) {
-            if Self::validate_phase(phase).is_ok() {
-                self.phase = phase;
-            }
-        }
-    }
-
-    test_access! {
-
-        pub fn new(options: OscillatorOptions) -> Self {
-            Self {
-                options,
-                phase: 0.0,
-                noise: options.noise_seed.max(1),
-                tables: tables::BandlimitedTables::shared(),
-            }
-        }
-    }
-
-    test_access! {
-
-        pub fn set_options(&mut self, options: OscillatorOptions) {
-            if options.noise_seed != self.options.noise_seed {
-                self.noise = options.noise_seed.max(1);
-            }
-            self.options = options;
-        }
-    }
-
-    test_access! {
-
-        pub fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
-            let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate))
-                .clamp(0.0, 0.499);
-            let value = match self.options.waveform {
-                Waveform::Sawtooth | Waveform::Square | Waveform::Triangle => {
-                    self.tables.sample(self.options.waveform, self.phase, step)
-                }
-                waveform => waveform.sample(self.phase, &mut self.noise),
-            };
-            self.phase = (self.phase + step).fract();
-            (value * 0.5) as f32
-        }
+            waveform => waveform.sample(self.phase, &mut self.noise),
+        };
+        self.phase = (self.phase + step).fract();
+        (value * 0.5) as f32
     }
 }
 

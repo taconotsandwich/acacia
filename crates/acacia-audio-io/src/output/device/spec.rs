@@ -2,22 +2,16 @@ use super::*;
 use acacia_audio_mixer::backend::AudioBackendInternal;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use acacia_audio_mixer::config::AudioConfigInternal;
-test_access! {
-
 pub(in crate::output) enum OutputDevice {
     Native(cpal::Device),
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     Phase(acacia_audio_core::SpeakerLayout),
 }
-}
-
-test_access! {
 
 pub(in crate::output) struct DeviceSpec {
     pub(in crate::output) device: OutputDevice,
     pub(in crate::output) selected: cpal::SupportedStreamConfig,
     pub(in crate::output) format: AudioOutputFormat,
-}
 }
 
 impl DeviceSpec {

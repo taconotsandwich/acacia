@@ -104,16 +104,13 @@ impl DevicePcm {
         }
         missing
     }
-    test_access! {
-
-        #[cfg(any(not(target_os = "android"), any(test, feature = "test-support")))]
-        pub(crate) fn input(&mut self, data: &Data, mut receive: impl FnMut(&[f32], usize)) {
-            if data.sample_format() == SampleFormat::F32 {
-                receive(data.as_slice::<f32>().unwrap(), 0);
-                return;
-            }
-            pcm_dispatch!(data, self, input_typed, receive)
+    #[cfg(any(not(target_os = "android"), any(test, feature = "test-support")))]
+    pub fn input(&mut self, data: &Data, mut receive: impl FnMut(&[f32], usize)) {
+        if data.sample_format() == SampleFormat::F32 {
+            receive(data.as_slice::<f32>().unwrap(), 0);
+            return;
         }
+        pcm_dispatch!(data, self, input_typed, receive)
     }
 
     #[cfg(any(not(target_os = "android"), any(test, feature = "test-support")))]

@@ -34,34 +34,25 @@ pub mod renderer;
 mod renderer;
 
 use renderer::{SecondaryRenderer, SecondaryShared};
-test_access! {
-
 /// Room for a large main device buffer plus the drift between two clocks.
-const CAPACITY_FRAMES: u32 = 16_384;
-}
-
-test_access! {
+pub const CAPACITY_FRAMES: u32 = 16_384;
 
 /// Where a secondary's frames go. Manual output has no device clock to run
 /// a second stream against, so the caller that drives `render_into` reads
 /// these frames too.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum SinkKind {
+pub enum SinkKind {
     Caller,
     Device,
 }
-}
 
-test_access! {
-
-enum Sink {
+pub enum Sink {
     Caller(Box<Mutex<SecondaryRenderer>>),
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     Device {
         _owner: acacia_audio_io::output::ThreadOwner,
     },
     Stopped,
-}
 }
 
 pub struct SecondaryOutput {
@@ -148,70 +139,63 @@ impl AudioState {
         };
         self.open_secondary(mixer, config, sink)
     }
-    test_access! {
-
-        /// Open a secondary the caller reads, whatever the output's mode.
-        #[cfg(any(test,feature="test-support"))]
-        pub(crate) fn open_secondary_reader(
-            &mut self,
-            mixer: &mut AudioMixer,
-            config: &SecondaryOutputConfig,
-        ) -> Result<(), AudioError> {
-            self.open_secondary(mixer, config, SinkKind::Caller)
-        }
+    /// Open a secondary the caller reads, whatever the output's mode.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn open_secondary_reader(
+        &mut self,
+        mixer: &mut AudioMixer,
+        config: &SecondaryOutputConfig,
+    ) -> Result<(), AudioError> {
+        self.open_secondary(mixer, config, SinkKind::Caller)
     }
-    test_access! {
-
-
-        fn open_secondary(
-            &mut self,
-            mixer: &mut AudioMixer,
-            config: &SecondaryOutputConfig,
-            kind: SinkKind,
-        ) -> Result<(), AudioError> {
-            config.validate()?;
-            super::validate_device_request(config.device.as_deref(), config.backend)?;
-            if self.secondary_output(&config.name).is_some() {
-                return Err(AudioError::InvalidParameter {
-                    name: "name",
-                    reason: "a secondary output with this name is already open",
-                });
-            }
-            let bus = mixer
-                .find_bus(&config.bus)
-                .ok_or(AudioError::InvalidParameter {
-                    name: "bus",
-                    reason: "no bus has this name",
-                })?;
-            let subscription = mixer.subscribe_pcm(
-                bus,
-                AudioPcmOptions {
-                    capacity_frames: CAPACITY_FRAMES,
-                },
-            )?;
-            let format = subscription.format();
-            let layout = self.mix_layout().unwrap_or_else(|| {
-                self.runtime_config
-                    .resolved_mix_layout(usize::from(format.channels))
+    pub fn open_secondary(
+        &mut self,
+        mixer: &mut AudioMixer,
+        config: &SecondaryOutputConfig,
+        kind: SinkKind,
+    ) -> Result<(), AudioError> {
+        config.validate()?;
+        super::validate_device_request(config.device.as_deref(), config.backend)?;
+        if self.secondary_output(&config.name).is_some() {
+            return Err(AudioError::InvalidParameter {
+                name: "name",
+                reason: "a secondary output with this name is already open",
             });
-            let shared = Arc::new(SecondaryShared::new(config.volume_db));
-            let renderer = SecondaryRenderer::new(subscription, Arc::clone(&shared), format);
-            let (sink, device) = match kind {
-                SinkKind::Caller => (Sink::Caller(Box::new(Mutex::new(renderer))), None),
-                SinkKind::Device => {
-                    let (sink, device) = open_device(config, renderer, &shared, layout, self.memory())?;
-                    (sink, Some(device))
-                }
-            };
-            self.lanes.output.secondaries.push(SecondaryOutput {
-                config: config.clone(),
-                bus,
-                shared,
-                format: device,
-                sink,
-            });
-            Ok(())
         }
+        let bus = mixer
+            .find_bus(&config.bus)
+            .ok_or(AudioError::InvalidParameter {
+                name: "bus",
+                reason: "no bus has this name",
+            })?;
+        let subscription = mixer.subscribe_pcm(
+            bus,
+            AudioPcmOptions {
+                capacity_frames: CAPACITY_FRAMES,
+            },
+        )?;
+        let format = subscription.format();
+        let layout = self.mix_layout().unwrap_or_else(|| {
+            self.runtime_config
+                .resolved_mix_layout(usize::from(format.channels))
+        });
+        let shared = Arc::new(SecondaryShared::new(config.volume_db));
+        let renderer = SecondaryRenderer::new(subscription, Arc::clone(&shared), format);
+        let (sink, device) = match kind {
+            SinkKind::Caller => (Sink::Caller(Box::new(Mutex::new(renderer))), None),
+            SinkKind::Device => {
+                let (sink, device) = open_device(config, renderer, &shared, layout, self.memory())?;
+                (sink, Some(device))
+            }
+        };
+        self.lanes.output.secondaries.push(SecondaryOutput {
+            config: config.clone(),
+            bus,
+            shared,
+            format: device,
+            sink,
+        });
+        Ok(())
     }
 
     /// Stop and forget the named output. False when none has this name.

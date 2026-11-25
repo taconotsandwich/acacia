@@ -113,6 +113,9 @@ acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", features 
 acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"] }
+acacia-audio-capture = { path = "../acacia-audio-capture", features = ["test-support"] }
+acacia-graph = { path = "../acacia-graph" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -122,6 +125,10 @@ insta.workspace    = true
 hound.workspace    = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace     = true
+tempfile.workspace = true
+postcard.workspace = true
+rtrb.workspace     = true
+realfft.workspace  = true
 
 [lints]
 workspace = true

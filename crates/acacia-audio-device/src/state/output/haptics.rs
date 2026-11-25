@@ -6,12 +6,9 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, BusId};
-test_access! {
-
 /// How long one update keeps a device moving. It outlives a normal frame, so
 /// motion is continuous, and a stalled mix (pause, a lost output) stops by itself.
-const LEASE_SECONDS: f32 = 0.1;
-}
+pub const LEASE_SECONDS: f32 = 0.1;
 
 /// The motors of the devices a bus moves, by input device id. Audio owns no
 /// devices: the host that runs both audio and input hands over the devices'
@@ -42,11 +39,8 @@ pub(crate) struct HapticBuses {
     /// Devices of removed rows, to stop on the next drive.
     stopping: Vec<u32>,
 }
-test_access! {
-
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
-}
 }
 
 fn validate_gain(name: &'static str, gain: f32) -> Result<(), AudioError> {

@@ -360,11 +360,8 @@ fn beats_to_samples(beats: f64, bpm: f64, sample_rate: u32) -> f64 {
 fn samples_to_beats(samples: f64, bpm: f64, sample_rate: u32) -> f64 {
     samples * bpm / (f64::from(sample_rate) * 60.0)
 }
-test_access! {
-
-fn floor_sample(sample: f64) -> u64 {
+pub fn floor_sample(sample: f64) -> u64 {
     sample.floor() as u64
-}
 }
 
 pub trait BeatClockInternal: Sized {

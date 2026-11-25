@@ -26,19 +26,17 @@ impl Default for MidiEnvelope {
 }
 
 impl MidiEnvelope {
-    test_access! {
-        fn validate(self) -> Result<(), AudioError> {
-            if !finite_range(self.attack_seconds, 0.0, 600.0)
-                || !finite_range(self.decay_seconds, 0.0, 600.0)
-                || !finite_range(self.sustain, 0.0, 1.0)
-                || !finite_range(self.release_seconds, 0.0, 600.0)
-                || !finite_range(self.velocity_attack_cents, -32_768.0, 32_768.0)
-                || !finite_range(self.key_decay_cents, -32_768.0, 32_768.0)
-            {
-                return Err(invalid("invalid envelope time, sustain or scaling"));
-            }
-            Ok(())
+    fn validate(self) -> Result<(), AudioError> {
+        if !finite_range(self.attack_seconds, 0.0, 600.0)
+            || !finite_range(self.decay_seconds, 0.0, 600.0)
+            || !finite_range(self.sustain, 0.0, 1.0)
+            || !finite_range(self.release_seconds, 0.0, 600.0)
+            || !finite_range(self.velocity_attack_cents, -32_768.0, 32_768.0)
+            || !finite_range(self.key_decay_cents, -32_768.0, 32_768.0)
+        {
+            return Err(invalid("invalid envelope time, sustain or scaling"));
         }
+        Ok(())
     }
 }
 

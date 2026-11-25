@@ -51,11 +51,8 @@ impl HdrMeter {
         self.reduction_db
             .store(reduction_db.to_bits(), Ordering::Relaxed);
     }
-    test_access! {
-
-        pub(crate) fn reset(&self) {
-            self.publish(None, 0.0);
-        }
+    pub(crate) fn reset(&self) {
+        self.publish(None, 0.0);
     }
 
     pub fn read(&self, bus: BusId) -> Option<BusHdrInspection> {
@@ -174,13 +171,10 @@ fn approach(current: f32, target: f32, seconds: f32, time_constant: f32) -> f32 
 fn reduction_gain(reduction_db: f32) -> f32 {
     10.0_f32.powf(-reduction_db / 20.0)
 }
-test_access! {
-
 /// The value a fade reaches `frames` from now, leaving the fade where it is.
 pub(crate) fn fade_after(fade: &FadeState, frames: usize) -> f32 {
     fade.clone()
         .advance_frames(u32::try_from(frames).unwrap_or(u32::MAX))
-}
 }
 
 fn hop_count(frames: usize) -> usize {
@@ -190,26 +184,20 @@ fn hop_count(frames: usize) -> usize {
 fn hop_end(hop: usize, frames: usize) -> usize {
     ((hop + 1) * HOP_FRAMES).min(frames)
 }
-test_access! {
-
 /// Each hop of a chunk, with the frames from the chunk's start to the hop's end.
 pub(crate) fn hop_ends(frames: usize) -> impl Iterator<Item = (usize, usize)> {
     (0..hop_count(frames)).map(move |hop| (hop, hop_end(hop, frames)))
-}
 }
 
 fn hop_stride(limits: RenderLimits) -> usize {
     hop_count(limits.max_frames) + 1
 }
-test_access! {
-
 /// One row per bus, one column per hop of the largest chunk.
 #[derive(Debug)]
 pub(super) struct HopTables {
     knots: DspBuffer<f32>,
     levels: DspBuffer<f32>,
     stride: usize,
-}
 }
 
 impl HopTables {
@@ -257,21 +245,15 @@ impl HdrWindows {
     pub(super) fn install_tables(&mut self, tables: HopTables) {
         self.tables = tables;
     }
-    test_access! {
-
-        pub(super) fn reset(&mut self) {
-            self.windows.fill(Window::OFF);
-            self.active = false;
-            self.engaged = false;
-        }
+    pub(super) fn reset(&mut self) {
+        self.windows.fill(Window::OFF);
+        self.active = false;
+        self.engaged = false;
     }
 
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn chunk_frames(&self) -> usize {
-            self.frames
-        }
+    #[cfg(feature = "test-support")]
+    pub fn chunk_frames(&self) -> usize {
+        self.frames
     }
 
     /// Whether the pre-pass has work this chunk.
@@ -328,13 +310,10 @@ impl HdrWindows {
         }
     }
 }
-test_access! {
-
 #[derive(Clone, Copy)]
 pub(crate) struct VoiceWindows<'a> {
     windows: &'a HdrWindows,
     routes: &'a [BusRoute],
-}
 }
 
 impl VoiceWindows<'_> {

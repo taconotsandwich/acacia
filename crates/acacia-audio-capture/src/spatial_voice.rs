@@ -84,14 +84,11 @@ impl RecordedSpatialVoice {
         })
     }
 }
-test_access! {
-
 fn invalid() -> AudioError {
     AudioError::InvalidParameter {
         name: "recorded spatial voice",
         reason: "invalid renderer format or listener direction",
     }
-}
 }
 
 #[cfg(test)]

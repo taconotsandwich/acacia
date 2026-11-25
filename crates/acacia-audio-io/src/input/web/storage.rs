@@ -3,9 +3,7 @@ use std::rc::Rc;
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-test_access! {
-
-pub(super) fn reserve(
+pub fn reserve(
     memory: &AudioMemory,
     frames: u32,
     channels: u16,
@@ -28,7 +26,6 @@ pub(super) fn reserve(
     Ok(Rc::new(
         memory.reserve(AudioMemoryCategory::Streams, bytes as u64)?,
     ))
-}
 }
 
 #[cfg(test)]

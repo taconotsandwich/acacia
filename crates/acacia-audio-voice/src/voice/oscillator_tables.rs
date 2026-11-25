@@ -24,11 +24,9 @@ impl std::fmt::Debug for BandlimitedTables {
 }
 
 impl BandlimitedTables {
-    test_access! {
-        pub(super) fn shared() -> &'static Self {
-            static TABLES: OnceLock<BandlimitedTables> = OnceLock::new();
-            TABLES.get_or_init(Self::build)
-        }
+    pub(super) fn shared() -> &'static Self {
+        static TABLES: OnceLock<BandlimitedTables> = OnceLock::new();
+        TABLES.get_or_init(Self::build)
     }
 
     fn build() -> Self {

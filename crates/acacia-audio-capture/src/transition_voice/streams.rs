@@ -6,8 +6,6 @@ pub enum RecordedStreamRoute {
     Source,
     Release,
 }
-test_access! {
-
 pub(super) fn capture(voice: &ActiveVoice) -> Option<[Option<RecordedStreamRoute>; 2]> {
     let mut routes = [None, None];
     for (slot, route) in routes.iter_mut().zip(&voice.time_stretch_routes) {
@@ -31,9 +29,6 @@ pub(super) fn capture(voice: &ActiveVoice) -> Option<[Option<RecordedStreamRoute
     }
     Some(routes)
 }
-}
-test_access! {
-
 pub(super) fn validate(
     routes: [Option<RecordedStreamRoute>; 2],
     source: &super::super::RecordedSource,
@@ -59,7 +54,6 @@ pub(super) fn validate(
         }
     }
     Ok(())
-}
 }
 
 pub(super) fn restore(routes: [Option<RecordedStreamRoute>; 2], voice: &mut ActiveVoice) {

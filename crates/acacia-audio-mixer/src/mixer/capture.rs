@@ -308,9 +308,7 @@ pub fn start(
         },
     ))
 }
-test_access! {
-
-fn pair(
+pub fn pair(
     layout: &acacia_audio_core::SpeakerLayout,
     sample_rate: u32,
     options: &AudioCaptureOptions,
@@ -350,7 +348,6 @@ fn pair(
         },
     ))
 }
-}
 pub fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
     if options.buffer_ms == 0 {
         return Err(AudioError::InvalidParameter {
@@ -367,14 +364,11 @@ pub fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), A
     Ok(())
 }
 
-test_access! {
-
 fn storage_error() -> AudioError {
     AudioError::InvalidParameter {
         name: "buffer_ms",
         reason: "capture storage size overflow",
     }
-}
 }
 /// The writer thread: drain the ring into the file until told to stop or
 /// the tap is gone, then write the header.

@@ -17,16 +17,13 @@ fn field(key: &str, label: &str, field_type: SettingsFieldType) -> SettingsField
         variants: None,
     }
 }
-test_access! {
-
 /// A field a new element leaves out and a blank edit removes. Empty `variants`
 /// is how the schema, which has no flag for it, says so.
-fn optional(field: SettingsFieldDef) -> SettingsFieldDef {
+pub fn optional(field: SettingsFieldDef) -> SettingsFieldDef {
     SettingsFieldDef {
         variants: Some(Vec::new()),
         ..field
     }
-}
 }
 
 fn text(key: &str, label: &str) -> SettingsFieldDef {
@@ -51,9 +48,7 @@ fn records(key: &str, label: &str, fields: Vec<SettingsFieldDef>) -> SettingsFie
         },
     )
 }
-test_access! {
-
-fn sidechain() -> SettingsFieldDef {
+pub fn sidechain() -> SettingsFieldDef {
     field(
         "sidechain",
         "Sidechain",
@@ -67,7 +62,6 @@ fn sidechain() -> SettingsFieldDef {
             ],
         },
     )
-}
 }
 
 fn tap() -> SettingsFieldDef {
@@ -93,12 +87,10 @@ fn dynamics_band() -> Vec<SettingsFieldDef> {
     .map(|key| optional(number(key, key)))
     .collect()
 }
-test_access! {
-
 /// An effect chain. Each kind's values are flat keys named by its descriptors,
 /// which every kind's defaults let a file leave out. Multiband dynamics keeps its
 /// bands in records; `top_mix` is a live control with no key.
-fn effects() -> SettingsFieldDef {
+pub fn effects() -> SettingsFieldDef {
     let mut keys: BTreeSet<&str> = BTreeSet::from([
         "low_crossover_hz",
         "high_crossover_hz",
@@ -128,7 +120,6 @@ fn effects() -> SettingsFieldDef {
     fields.extend(keys.into_iter().map(|key| optional(number(key, key))));
     optional(records("effects", "Effects", fields))
 }
-}
 
 fn release_mode() -> SettingsFieldDef {
     SettingsFieldDef {
@@ -137,10 +128,8 @@ fn release_mode() -> SettingsFieldDef {
         ..field("release_mode", "Release Mode", SettingsFieldType::Enum)
     }
 }
-test_access! {
-
 /// A bus's HDR window, whose every value has a default.
-fn hdr() -> SettingsFieldDef {
+pub fn hdr() -> SettingsFieldDef {
     optional(field(
         "hdr",
         "HDR Window",
@@ -154,7 +143,6 @@ fn hdr() -> SettingsFieldDef {
             ],
         },
     ))
-}
 }
 
 fn list_of(key: &str, label: &str, element: SettingsFieldDef) -> SettingsFieldDef {
@@ -211,15 +199,12 @@ fn binding_target() -> SettingsFieldDef {
         ],
     )
 }
-test_access! {
-
-fn choice(key: &str, label: &str, variants: &[&str]) -> SettingsFieldDef {
+pub fn choice(key: &str, label: &str, variants: &[&str]) -> SettingsFieldDef {
     SettingsFieldDef {
         // The first variant is what a new group starts with: the runtime's default.
         variants: Some(variants.iter().map(|name| name.to_string()).collect()),
         ..field(key, label, SettingsFieldType::Enum)
     }
-}
 }
 
 fn concurrency() -> SettingsFieldDef {

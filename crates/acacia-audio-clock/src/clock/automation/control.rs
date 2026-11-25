@@ -91,14 +91,11 @@ impl AutomationTrack {
         }
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "automation",
         reason,
     }
-}
 }
 
 pub trait AutomationHandleInternal: Sized {

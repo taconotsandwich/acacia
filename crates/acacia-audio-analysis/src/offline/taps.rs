@@ -5,8 +5,6 @@ use crate::{ConstantQAnalyzer, OnsetAnalyzer, SpectrumAnalyzer};
 use crate::{EnvelopeAnalyzer, LoudnessAnalyzer};
 use crate::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 use acacia_audio_core::AudioError;
-test_access! {
-
 pub(super) struct Taps {
     loudness: Option<Box<LoudnessAnalyzer>>,
     envelope: Option<Box<EnvelopeAnalyzer>>,
@@ -16,7 +14,6 @@ pub(super) struct Taps {
     constant_q: Option<Box<ConstantQAnalyzer>>,
     #[cfg(feature = "analysis")]
     onset: Option<Box<OnsetAnalyzer>>,
-}
 }
 
 impl Taps {
@@ -56,26 +53,23 @@ impl Taps {
                 .transpose()?,
         })
     }
-    test_access! {
-
-        pub(super) fn analyze(&mut self, samples: &[f32], channels: usize, rate: u32, start: u64) {
-            if let Some(tap) = &mut self.loudness {
+    pub(super) fn analyze(&mut self, samples: &[f32], channels: usize, rate: u32, start: u64) {
+        if let Some(tap) = &mut self.loudness {
+            tap.analyze(samples, channels, rate, start);
+        }
+        if let Some(tap) = &mut self.envelope {
+            tap.analyze(samples, channels, rate, start);
+        }
+        #[cfg(feature = "analysis")]
+        {
+            if let Some(tap) = &mut self.spectrum {
                 tap.analyze(samples, channels, rate, start);
             }
-            if let Some(tap) = &mut self.envelope {
+            if let Some(tap) = &mut self.constant_q {
                 tap.analyze(samples, channels, rate, start);
             }
-            #[cfg(feature = "analysis")]
-            {
-                if let Some(tap) = &mut self.spectrum {
-                    tap.analyze(samples, channels, rate, start);
-                }
-                if let Some(tap) = &mut self.constant_q {
-                    tap.analyze(samples, channels, rate, start);
-                }
-                if let Some(tap) = &mut self.onset {
-                    tap.analyze(samples, channels, rate, start);
-                }
+            if let Some(tap) = &mut self.onset {
+                tap.analyze(samples, channels, rate, start);
             }
         }
     }

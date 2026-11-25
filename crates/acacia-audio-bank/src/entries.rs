@@ -9,15 +9,12 @@ use super::{
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_event_model::schema::AudioLanguageVariants;
-test_access! {
-
 pub(super) struct Entry {
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub id: AssetId,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(super) id: AssetId,
     _name_storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 pub(super) struct ResidentAsset<H: ControlHost> {

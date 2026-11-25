@@ -50,32 +50,30 @@ impl Default for EventLayer {
 }
 
 impl EventLayer {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            match &self.event {
-                Some(_) if !self.clip.is_empty() => {
-                    return Err(AudioError::InvalidEvent(
-                        "event: a layer plays either a clip or an event".into(),
-                    ));
-                }
-                Some(event) => non_empty("event", event)?,
-                None => non_empty("clip", &self.clip)?,
-            }
-            if !self.volume.is_finite() || self.volume < 0.0 {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        match &self.event {
+            Some(_) if !self.clip.is_empty() => {
                 return Err(AudioError::InvalidEvent(
-                    "volume: must be finite and non-negative".into(),
+                    "event: a layer plays either a clip or an event".into(),
                 ));
             }
-            if !self.playback_rate.is_finite() || !(1.0 / 16.0..=4.0).contains(&self.playback_rate) {
-                return Err(AudioError::InvalidEvent(
-                    "playback_rate: must be between 1/16 and 4".into(),
-                ));
-            }
-            if let Some(crossfade) = &self.crossfade {
-                acacia_audio_core::validation::nested_field("crossfade", crossfade.validate())?;
-            }
-            Ok(())
+            Some(event) => non_empty("event", event)?,
+            None => non_empty("clip", &self.clip)?,
         }
+        if !self.volume.is_finite() || self.volume < 0.0 {
+            return Err(AudioError::InvalidEvent(
+                "volume: must be finite and non-negative".into(),
+            ));
+        }
+        if !self.playback_rate.is_finite() || !(1.0 / 16.0..=4.0).contains(&self.playback_rate) {
+            return Err(AudioError::InvalidEvent(
+                "playback_rate: must be between 1/16 and 4".into(),
+            ));
+        }
+        if let Some(crossfade) = &self.crossfade {
+            acacia_audio_core::validation::nested_field("crossfade", crossfade.validate())?;
+        }
+        Ok(())
     }
 }
 

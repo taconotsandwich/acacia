@@ -135,31 +135,29 @@ impl Default for LoudnessShared {
 }
 
 impl LoudnessShared {
-    test_access! {
-        /// Store one reading and its histogram in one publication. Only the
-        /// render thread calls this.
-        pub(super) fn publish(
-            &self,
-            levels: &[f32; 9],
-            histogram: &[u64; BINS],
-            sample_rate: u32,
-            dsp_sample: u64,
-        ) {
-            let sequence = self.sequence.load(Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(1), Ordering::Relaxed);
-            fence(Ordering::Release);
-            for (slot, level) in self.levels.iter().zip(levels) {
-                slot.store(level.to_bits(), Ordering::Relaxed);
-            }
-            for (slot, count) in self.histogram.iter().zip(histogram) {
-                slot.store(*count, Ordering::Relaxed);
-            }
-            self.sample_rate.store(sample_rate, Ordering::Relaxed);
-            self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(2), Ordering::Release);
+    /// Store one reading and its histogram in one publication. Only the
+    /// render thread calls this.
+    pub fn publish(
+        &self,
+        levels: &[f32; 9],
+        histogram: &[u64; BINS],
+        sample_rate: u32,
+        dsp_sample: u64,
+    ) {
+        let sequence = self.sequence.load(Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        fence(Ordering::Release);
+        for (slot, level) in self.levels.iter().zip(levels) {
+            slot.store(level.to_bits(), Ordering::Relaxed);
         }
+        for (slot, count) in self.histogram.iter().zip(histogram) {
+            slot.store(*count, Ordering::Relaxed);
+        }
+        self.sample_rate.store(sample_rate, Ordering::Relaxed);
+        self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     /// The latest reading; `None` while nothing has been published or

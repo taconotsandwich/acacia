@@ -72,8 +72,6 @@ pub struct MidiInputStatus {
     pub connected: bool,
     pub last_error: Option<String>,
 }
-test_access! {
-
 struct Shared {
     messages: AtomicU64,
     malformed: AtomicU64,
@@ -83,7 +81,6 @@ struct Shared {
     buffered_bytes: AtomicU64,
     closed: AtomicBool,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 pub struct MidiInput {

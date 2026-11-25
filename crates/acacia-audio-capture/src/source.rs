@@ -75,54 +75,49 @@ impl<'a>
         &'a acacia_audio_spatial::PreparedSpatialParams,
     >
 {
-    test_access! {
-        fn capture(start: &'a VoiceStart) -> Option<Self> {
-            let start_at = start
-                .start_at
+    fn capture(start: &'a VoiceStart) -> Option<Self> {
+        let start_at = start.start_at.as_ref().map(RecordedScheduledTime::from);
+        Some(Self {
+            spatializer: match &start.spatializer {
+                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
+                    prepared,
+                )?),
+                None => None,
+            },
+            effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
+            ambisonic: start
+                .ambisonic
                 .as_ref()
-                .map(RecordedScheduledTime::from);
-            Some(Self {
-                spatializer: match &start.spatializer {
-                    Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
-                        prepared,
-                    )?),
-                    None => None,
-                },
-                effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
-                ambisonic: start
-                    .ambisonic
-                    .as_ref()
-                    .map(|prepared| (prepared.options, prepared.source_rotation)),
-                mix_matrix: start.mix_matrix.as_deref(),
-                default_mix_matrix: start.default_mix_matrix.as_deref(),
-                time_stretch: start
-                    .time_stretch
-                    .as_ref()
-                    .map(|prepared| BorrowedTimeStretch::capture(prepared))
-                    .transpose()
-                    .ok()?,
-                ducking: start.ducking,
-                key_off: start.key_off,
-                preset_pending: start.preset_pending,
-                modulators: start.modulators,
-                sends: start.sends,
-                listeners: start.listeners,
-                bus: start.bus,
-                priority: start.priority,
-                protected: start.protected,
-                virtualization: start.virtualization,
-                evicted_voice: start.evicted_voice,
-                start_at,
-                start_frame: start.start_frame,
-                looping: start.looping,
-                loop_region: start.loop_region.clone(),
-                fade_in: start.fade_in,
-                volume: start.volume,
-                playback_rate: start.playback_rate,
-                pan: start.pan,
-                spatial: start.spatial.as_ref(),
-            })
-        }
+                .map(|prepared| (prepared.options, prepared.source_rotation)),
+            mix_matrix: start.mix_matrix.as_deref(),
+            default_mix_matrix: start.default_mix_matrix.as_deref(),
+            time_stretch: start
+                .time_stretch
+                .as_ref()
+                .map(|prepared| BorrowedTimeStretch::capture(prepared))
+                .transpose()
+                .ok()?,
+            ducking: start.ducking,
+            key_off: start.key_off,
+            preset_pending: start.preset_pending,
+            modulators: start.modulators,
+            sends: start.sends,
+            listeners: start.listeners,
+            bus: start.bus,
+            priority: start.priority,
+            protected: start.protected,
+            virtualization: start.virtualization,
+            evicted_voice: start.evicted_voice,
+            start_at,
+            start_frame: start.start_frame,
+            looping: start.looping,
+            loop_region: start.loop_region.clone(),
+            fade_in: start.fade_in,
+            volume: start.volume,
+            playback_rate: start.playback_rate,
+            pan: start.pan,
+            spatial: start.spatial.as_ref(),
+        })
     }
 }
 
@@ -194,35 +189,33 @@ impl RecordedVoiceStart {
 }
 
 impl<'a> BorrowedTimeStretch<'a> {
-    test_access! {
-        pub(super) fn capture(
-            prepared: &'a acacia_audio_voice::voice::time_stretch::PreparedTimeStretch,
-        ) -> Result<Self, acacia_audio_effects::DspSnapshotError> {
-            Ok(Self {
-                options: prepared.options,
-                channels: prepared.channels as u16,
-                sample_rate: prepared.sample_rate,
-                snapshot: prepared
-                    .needs_snapshot()
-                    .then(|| acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::time_stretch(prepared))
-                    .transpose()?,
-            })
-        }
+    pub(super) fn capture(
+        prepared: &'a acacia_audio_voice::voice::time_stretch::PreparedTimeStretch,
+    ) -> Result<Self, acacia_audio_effects::DspSnapshotError> {
+        Ok(Self {
+            options: prepared.options,
+            channels: prepared.channels as u16,
+            sample_rate: prepared.sample_rate,
+            snapshot: prepared
+                .needs_snapshot()
+                .then(|| {
+                    acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::time_stretch(prepared)
+                })
+                .transpose()?,
+        })
     }
 }
 
 impl RecordedTimeStretch {
-    test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            self.options.validate()?;
-            if self.channels == 0
-                || usize::from(self.channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
-                || self.sample_rate == 0
-            {
-                return Err(super::replay::invalid("invalid time-stretch format"));
-            }
-            Ok(())
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        self.options.validate()?;
+        if self.channels == 0
+            || usize::from(self.channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
+            || self.sample_rate == 0
+        {
+            return Err(super::replay::invalid("invalid time-stretch format"));
         }
+        Ok(())
     }
 
     pub(super) fn prepare(
@@ -296,10 +289,8 @@ pub enum RecordedSource<
         options: acacia_audio_voice::voice::granular::GranularOptions,
     },
 }
-test_access! {
-
 #[derive(Serialize)]
-pub(crate) struct BorrowedPlayback<'a> {
+pub struct BorrowedPlayback<'a> {
     pub(super) voice_id: acacia_audio_core::VoiceId,
     pub(super) source: BorrowedSource<'a>,
     pub(super) start: RecordedVoiceStart<
@@ -310,9 +301,6 @@ pub(crate) struct BorrowedPlayback<'a> {
         &'a acacia_audio_spatial::PreparedSpatialParams,
     >,
 }
-}
-
-test_access! {
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -348,104 +336,103 @@ pub(super) enum BorrowedSource<'a> {
         options: acacia_audio_voice::voice::granular::GranularOptions,
     },
 }
-}
 
 impl<'a> BorrowedPlayback<'a> {
-    test_access! {
-        pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
-            let (voice_id, start, source) = match command {
-                AudioCommand::PlayMidi {
-                    voice_id,
-                    sampler,
-                    start,
-                } => (
-                    *voice_id,
-                    start,
-                    BorrowedSource::Midi {
-                        sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+    pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
+        let (voice_id, start, source) = match command {
+            AudioCommand::PlayMidi {
+                voice_id,
+                sampler,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Midi {
+                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(
+                        sampler,
+                    ),
+                },
+            ),
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                release,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Stream {
+                    stream: super::stream::capture_stream(stream)?,
+                    release: match release {
+                        Some(release) => Some(super::stream::capture_stream(release)?),
+                        None => None,
                     },
-                ),
-                AudioCommand::PlayStream {
-                    voice_id,
-                    stream,
-                    release,
-                    start,
-                } => (
-                    *voice_id,
-                    start,
-                    BorrowedSource::Stream {
-                        stream: super::stream::capture_stream(stream)?,
-                        release: match release {
-                            Some(release) => Some(super::stream::capture_stream(release)?),
-                            None => None,
-                        },
-                    },
-                ),
-                AudioCommand::PlaySourceGraph {
-                    voice_id,
-                    graph,
-                    start,
-                } => (
-                    *voice_id,
-                    start,
-                    BorrowedSource::Graph {
-                        graph: super::graph::BorrowedGraph::capture(graph.recording_renderer())?,
-                        replacement: super::graph_replacement::capture(graph)?,
-                    },
-                ),
-                AudioCommand::PlayVoice {
-                    voice_id,
-                    source,
-                    clip_data,
-                    clip_sample_rate,
-                    clip_channels,
-                    start,
-                } => (
-                    *voice_id,
-                    start,
-                    BorrowedSource::Buffer {
-                        source: *source,
-                        samples: clip_data,
-                        sample_rate: *clip_sample_rate,
-                        channels: *clip_channels,
-                    },
-                ),
-                AudioCommand::PlayOscillator {
-                    voice_id,
-                    oscillator,
-                    start,
-                } => (
-                    *voice_id,
-                    start,
-                    BorrowedSource::Oscillator {
-                        options: *oscillator,
-                    },
-                ),
-                AudioCommand::PlayGranular {
-                    voice_id,
-                    granular,
-                    start,
-                } => {
-                    let (samples, sample_rate, channels) = granular.capture_samples();
-                    (
-                        *voice_id,
-                        start,
-                        BorrowedSource::Granular {
-                            samples,
-                            sample_rate,
-                            channels,
-                            options: granular.options(),
-                        },
-                    )
-                }
-                _ => return None,
-            };
-            Some(Self {
+                },
+            ),
+            AudioCommand::PlaySourceGraph {
+                voice_id,
+                graph,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Graph {
+                    graph: super::graph::BorrowedGraph::capture(graph.recording_renderer())?,
+                    replacement: super::graph_replacement::capture(graph)?,
+                },
+            ),
+            AudioCommand::PlayVoice {
                 voice_id,
                 source,
-                start: RecordedVoiceStart::capture(start)?,
-            })
-        }
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Buffer {
+                    source: *source,
+                    samples: clip_data,
+                    sample_rate: *clip_sample_rate,
+                    channels: *clip_channels,
+                },
+            ),
+            AudioCommand::PlayOscillator {
+                voice_id,
+                oscillator,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Oscillator {
+                    options: *oscillator,
+                },
+            ),
+            AudioCommand::PlayGranular {
+                voice_id,
+                granular,
+                start,
+            } => {
+                let (samples, sample_rate, channels) = granular.capture_samples();
+                (
+                    *voice_id,
+                    start,
+                    BorrowedSource::Granular {
+                        samples,
+                        sample_rate,
+                        channels,
+                        options: granular.options(),
+                    },
+                )
+            }
+            _ => return None,
+        };
+        Some(Self {
+            voice_id,
+            source,
+            start: RecordedVoiceStart::capture(start)?,
+        })
     }
 }
 

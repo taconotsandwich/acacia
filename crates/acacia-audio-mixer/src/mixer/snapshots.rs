@@ -16,20 +16,17 @@ pub mod registration;
 #[cfg(not(feature = "test-support"))]
 mod registration;
 use std::sync::Arc;
-test_access! {
-
-struct SnapshotActivation {
-#[cfg(feature="test-support")]
+pub struct SnapshotActivation {
+    #[cfg(feature = "test-support")]
     pub data: Arc<Definition>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     data: Arc<Definition>,
     manual: Option<SnapshotClaim>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
     order: u64,
-}
 }
 
 impl SnapshotActivation {
@@ -38,25 +35,19 @@ impl SnapshotActivation {
             .iter()
             .chain(self.owners.iter().map(|(_, claim)| claim))
     }
-    test_access! {
-
-        fn weight(&self, sample: u64) -> f32 {
-            self.claims()
-                .map(|claim| claim.ramp.weight_at(sample))
-                .fold(0.0, f32::max)
-        }
+    pub fn weight(&self, sample: u64) -> f32 {
+        self.claims()
+            .map(|claim| claim.ramp.weight_at(sample))
+            .fold(0.0, f32::max)
     }
 
     fn audible(&self, sample: u64) -> bool {
         self.claims().any(|claim| claim.audible(sample))
     }
 }
-test_access! {
-
-struct SnapshotClaim {
+pub struct SnapshotClaim {
     held: bool,
     ramp: SnapshotRamp,
-}
 }
 
 impl SnapshotClaim {

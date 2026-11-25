@@ -4,14 +4,11 @@ use acacia_audio_clock::{DspClock, ScheduledTime};
 use acacia_audio_core::AudioError;
 
 use std::sync::Arc;
-test_access! {
-
 #[derive(Clone)]
 pub(super) struct Runtime {
     pub clock: Arc<DspClock>,
     generation: u64,
     control: Option<(acacia_audio_io::runtime_control::AudioRuntimeControl, u64)>,
-}
 }
 
 impl Runtime {

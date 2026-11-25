@@ -12,12 +12,9 @@ pub mod loading;
 #[cfg(feature = "convolution")]
 #[cfg(not(feature = "test-support"))]
 pub(super) mod loading;
-test_access! {
-
 pub(super) struct PresetApplication {
     prepared: PreparedPreset,
     retired_sends: DspBuffer<acacia_audio_clock::AutomationCurve>,
-}
 }
 
 impl<H: ControlHost> AudioMixer<H> {

@@ -2,19 +2,16 @@ use super::*;
 use acacia_audio_mixer::{state::AudioCommandSender, state::command_sink::CommandSink};
 
 impl AudioState {
-    test_access! {
-
-        pub(crate) fn command_sink(&self) -> CommandSink {
-            build_sink(
-                &self.command_tx,
-                &self.diagnostics,
-                self.runtime_control.as_ref(),
-                self.runtime_generation,
-                &self.clock,
-                self.memory(),
-                &self.command_capture,
-            )
-        }
+    pub(crate) fn command_sink(&self) -> CommandSink {
+        build_sink(
+            &self.command_tx,
+            &self.diagnostics,
+            self.runtime_control.as_ref(),
+            self.runtime_generation,
+            &self.clock,
+            self.memory(),
+            &self.command_capture,
+        )
     }
 
     pub(crate) fn render_resources(

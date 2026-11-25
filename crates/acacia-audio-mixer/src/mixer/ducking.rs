@@ -5,8 +5,6 @@ pub(super) fn frame_rms(frame: &[f32]) -> f32 {
     let power: f64 = frame.iter().map(|&sample| f64::from(sample).powi(2)).sum();
     (power / frame.len().max(1) as f64).sqrt() as f32
 }
-test_access! {
-
 pub(super) fn gains(
     key: &[f32],
     channels: usize,
@@ -25,5 +23,4 @@ pub(super) fn gains(
         *previous = target + coefficient * (*previous - target);
         *gain = *previous;
     }
-}
 }

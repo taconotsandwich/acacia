@@ -6,14 +6,11 @@ use crate::snapshot::WindowState;
 use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<O = ConstantQOptions, R = Vec<f32>> {
     options: O,
     sample_rate: u32,
     window: WindowState<R>,
-}
 }
 
 impl ConstantQAnalyzer {
@@ -24,21 +21,19 @@ impl ConstantQAnalyzer {
         };
         options
     }
-    test_access! {
-        fn snapshot(&self) -> State<&ConstantQOptions, &[f32]> {
-            State {
-                options: self.options(),
-                sample_rate: self.shared.sample_rate,
-                window: WindowState {
-                    ring: &self.ring,
-                    head: self.head,
-                    since_hop: self.since_hop,
-                    magnitudes: &self.magnitudes,
-                    phases: &self.phases,
-                    sequence: self.shared.sequence.load(Ordering::Relaxed),
-                    dsp_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
-                },
-            }
+    fn snapshot(&self) -> State<&ConstantQOptions, &[f32]> {
+        State {
+            options: self.options(),
+            sample_rate: self.shared.sample_rate,
+            window: WindowState {
+                ring: &self.ring,
+                head: self.head,
+                since_hop: self.since_hop,
+                magnitudes: &self.magnitudes,
+                phases: &self.phases,
+                sequence: self.shared.sequence.load(Ordering::Relaxed),
+                dsp_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
+            },
         }
     }
 

@@ -4,8 +4,6 @@ use crate::snapshot;
 use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State {
     options: EnvelopeOptions,
@@ -21,25 +19,22 @@ struct State {
     published_sample: u64,
     reset: bool,
 }
-}
 
 impl EnvelopeAnalyzer {
-    test_access! {
-        fn snapshot(&self) -> State {
-            State {
-                options: self.options,
-                sample_rate: self.sample_rate,
-                attack: self.attack,
-                release: self.release,
-                level: self.level,
-                since_hop: self.since_hop,
-                dsp_sample: self.dsp_sample,
-                sequence: self.shared.sequence.load(Ordering::Relaxed),
-                published_level: self.shared.level.load(Ordering::Relaxed),
-                published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
-                published_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
-                reset: self.shared.reset.load(Ordering::Acquire),
-            }
+    fn snapshot(&self) -> State {
+        State {
+            options: self.options,
+            sample_rate: self.sample_rate,
+            attack: self.attack,
+            release: self.release,
+            level: self.level,
+            since_hop: self.since_hop,
+            dsp_sample: self.dsp_sample,
+            sequence: self.shared.sequence.load(Ordering::Relaxed),
+            published_level: self.shared.level.load(Ordering::Relaxed),
+            published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
+            published_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
+            reset: self.shared.reset.load(Ordering::Acquire),
         }
     }
 

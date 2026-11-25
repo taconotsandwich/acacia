@@ -80,8 +80,6 @@ struct VoiceEntry {
     voice: VoiceId,
     taps: Box<[VoiceTap]>,
 }
-test_access! {
-
 #[derive(Debug)]
 struct TapState {
     id: u32,
@@ -93,7 +91,6 @@ struct TapState {
     target_level: f32,
     occlusion: Option<OcclusionParams>,
     filter: OcclusionFilter,
-}
 }
 
 impl TapState {
@@ -151,36 +148,33 @@ impl ReflectionLine {
         self.voice = voice;
         self.seen = 0;
     }
-    test_access! {
-
-        /// Bring the taps in line with `taps`. A tap that stays keeps its state and
-        /// glides, one that left fades out. A line with no sound yet has nothing to
-        /// click on, so its new taps start at full level.
-        fn load(&mut self, taps: &[VoiceTap], max_delay: u32) {
-            for state in self.taps.iter_mut() {
-                state.target_level = 0.0;
-            }
-            let level = if self.written { 0.0 } else { 1.0 };
-            for tap in taps {
-                let target_delay = tap.delay_frames.min(max_delay) as f32;
-                if let Some(state) = self.taps.iter_mut().find(|state| state.id == tap.id) {
-                    state.listener = tap.listener;
-                    state.path = tap.path;
-                    state.target_delay = target_delay;
-                    state.target_level = 1.0;
-                } else if self.taps.len() < self.taps.capacity() {
-                    self.taps.push_reserved(TapState {
-                        id: tap.id,
-                        listener: tap.listener,
-                        path: tap.path,
-                        delay: target_delay,
-                        target_delay,
-                        level,
-                        target_level: 1.0,
-                        occlusion: None,
-                        filter: OcclusionFilter::default(),
-                    });
-                }
+    /// Bring the taps in line with `taps`. A tap that stays keeps its state and
+    /// glides, one that left fades out. A line with no sound yet has nothing to
+    /// click on, so its new taps start at full level.
+    fn load(&mut self, taps: &[VoiceTap], max_delay: u32) {
+        for state in self.taps.iter_mut() {
+            state.target_level = 0.0;
+        }
+        let level = if self.written { 0.0 } else { 1.0 };
+        for tap in taps {
+            let target_delay = tap.delay_frames.min(max_delay) as f32;
+            if let Some(state) = self.taps.iter_mut().find(|state| state.id == tap.id) {
+                state.listener = tap.listener;
+                state.path = tap.path;
+                state.target_delay = target_delay;
+                state.target_level = 1.0;
+            } else if self.taps.len() < self.taps.capacity() {
+                self.taps.push_reserved(TapState {
+                    id: tap.id,
+                    listener: tap.listener,
+                    path: tap.path,
+                    delay: target_delay,
+                    target_delay,
+                    level,
+                    target_level: 1.0,
+                    occlusion: None,
+                    filter: OcclusionFilter::default(),
+                });
             }
         }
     }

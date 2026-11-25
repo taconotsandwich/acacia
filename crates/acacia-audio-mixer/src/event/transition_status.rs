@@ -145,41 +145,35 @@ impl TransitionProgress {
             }
         }
     }
-    test_access! {
-
-        pub(crate) fn cancellation_won(&self) -> bool {
-            let cancelled = self
-                .cancellation
-                .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
-            if cancelled && self.replaying {
-                self.phase
-                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
-            }
-            cancelled
+    pub fn cancellation_won(&self) -> bool {
+        let cancelled = self
+            .cancellation
+            .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
+        if cancelled && self.replaying {
+            self.phase
+                .store(TransitionPhase::Cancelled as u8, Ordering::Release);
         }
+        cancelled
     }
 
     pub fn fade_sample(&self) -> Option<u64> {
         (self.phase.load(Ordering::Acquire) == TransitionPhase::Fading as u8)
             .then(|| self.departure.load(Ordering::Relaxed))
     }
-    test_access! {
-
-        pub(crate) fn commit_fade(&self, departure: u64, destination: u64) -> bool {
-            self.departure.store(departure, Ordering::Relaxed);
-            let committed = self
-                .fade_commit
-                .query(|| self.publish(TransitionPhase::Fading, destination));
-            if self.replaying {
-                if committed {
-                    self.publish(TransitionPhase::Fading, destination);
-                } else {
-                    self.phase
-                        .store(TransitionPhase::Cancelled as u8, Ordering::Release);
-                }
+    pub fn commit_fade(&self, departure: u64, destination: u64) -> bool {
+        self.departure.store(departure, Ordering::Relaxed);
+        let committed = self
+            .fade_commit
+            .query(|| self.publish(TransitionPhase::Fading, destination));
+        if self.replaying {
+            if committed {
+                self.publish(TransitionPhase::Fading, destination);
+            } else {
+                self.phase
+                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
             }
-            committed
         }
+        committed
     }
 
     pub fn replay(

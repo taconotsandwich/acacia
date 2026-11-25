@@ -12,9 +12,11 @@ pub fn register(apply: Apply) {
 pub fn register_event(apply: Apply) {
     let _ = EVENT.set(apply);
 }
-test_access! {
 pub(super) fn apply(world: &mut World, config: &AudioConfig) {
-    if let Some(apply) = DEVICE.get() { apply(world, config); }
-    if let Some(apply) = EVENT.get() { apply(world, config); }
-}
+    if let Some(apply) = DEVICE.get() {
+        apply(world, config);
+    }
+    if let Some(apply) = EVENT.get() {
+        apply(world, config);
+    }
 }

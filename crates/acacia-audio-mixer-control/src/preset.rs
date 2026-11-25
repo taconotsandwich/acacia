@@ -103,12 +103,9 @@ pub fn needs_assets(preset: &AudioPreset) -> bool {
     })
 }
 
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "audio preset",
         reason,
     }
-}
 }

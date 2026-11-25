@@ -5,8 +5,6 @@ use acacia_audio_effects::DspSnapshotError;
 
 use acacia_audio_core::Speaker;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 enum Recipe<S = Vec<Speaker>> {
     Reader {
@@ -19,15 +17,12 @@ enum Recipe<S = Vec<Speaker>> {
         speakers: Option<S>,
     },
 }
-}
 
 #[derive(Serialize, Deserialize)]
 enum WriterState {
     Reader(crate::ring::PcmWriterCheckpoint),
     Recording(recording::Checkpoint),
 }
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<R = Recipe> {
     recipe: R,
@@ -37,7 +32,6 @@ struct State<R = Recipe> {
     reset: bool,
     closed: bool,
     finished: bool,
-}
 }
 
 impl Recipe {
@@ -72,36 +66,34 @@ impl Recipe {
 }
 
 impl Tap {
-    test_access! {
-        fn snapshot(&self) -> Result<State<Recipe<&[Speaker]>>, DspSnapshotError> {
-            let recipe = match self.recording.definition() {
-                RecordedPcmDefinition::Pcm { format, options } => Recipe::Reader {
-                    format: *format,
-                    options: *options,
-                },
-                RecordedPcmDefinition::Recording {
-                    format,
-                    options,
-                    layout,
-                } => Recipe::Recording {
-                    format: *format,
-                    options: *options,
-                    speakers: layout.speakers(),
-                },
-            };
-            Ok(State {
-                recipe,
-                writer: match &self.writer {
-                    Sink::Reader(writer) => WriterState::Reader(writer.pcm_checkpoint()?),
-                    Sink::Recording(writer) => WriterState::Recording(writer.checkpoint()),
-                },
-                next_sample: self.next_sample,
-                source_frames: self.source_frames,
-                reset: self.reset,
-                closed: self.shared.closed(),
-                finished: self.shared.finished(),
-            })
-        }
+    fn snapshot(&self) -> Result<State<Recipe<&[Speaker]>>, DspSnapshotError> {
+        let recipe = match self.recording.definition() {
+            RecordedPcmDefinition::Pcm { format, options } => Recipe::Reader {
+                format: *format,
+                options: *options,
+            },
+            RecordedPcmDefinition::Recording {
+                format,
+                options,
+                layout,
+            } => Recipe::Recording {
+                format: *format,
+                options: *options,
+                speakers: layout.speakers(),
+            },
+        };
+        Ok(State {
+            recipe,
+            writer: match &self.writer {
+                Sink::Reader(writer) => WriterState::Reader(writer.pcm_checkpoint()?),
+                Sink::Recording(writer) => WriterState::Recording(writer.checkpoint()),
+            },
+            next_sample: self.next_sample,
+            source_frames: self.source_frames,
+            reset: self.reset,
+            closed: self.shared.closed(),
+            finished: self.shared.finished(),
+        })
     }
 
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {

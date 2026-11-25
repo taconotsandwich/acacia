@@ -85,15 +85,12 @@ struct Markers {
     started: AtomicBool,
     _ring: std::sync::Arc<acacia_audio_core::memory::MemoryReservation>,
 }
-test_access! {
-
 pub(super) struct PlaybackTimeline {
     position: AtomicU64,
     played: AtomicU64,
     sustaining: AtomicBool,
     offset: AtomicU64,
     markers: Option<Markers>,
-}
 }
 
 impl PlaybackTimeline {

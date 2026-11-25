@@ -29,14 +29,11 @@ fn watched() -> &'static Watched<AudioInputPermission> {
         Watched::start(|| autoreleasepool(|_| system::query()), REREAD)
     })
 }
-test_access! {
-
 #[derive(Debug, Default)]
 pub(in crate::input) struct Permission {
     /// A request went out; while the system still says undetermined, the
     /// prompt is up.
     requested: bool,
-}
 }
 
 impl Permission {

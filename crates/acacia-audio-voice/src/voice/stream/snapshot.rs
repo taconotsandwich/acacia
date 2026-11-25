@@ -1,8 +1,6 @@
 use super::*;
 use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<D> {
     sample_rate: u32,
@@ -15,12 +13,7 @@ struct State<D> {
     input_ended: bool,
     underrun_phase: f64,
 }
-}
-test_access! {
-
-
 pub struct BorrowedStreamSnapshot<'a>(State<&'a [f32]>);
-}
 
 impl BorrowedStreamSnapshot<'_> {
     pub fn size(&self) -> Result<usize, DspSnapshotError> {
@@ -34,24 +27,22 @@ impl BorrowedStreamSnapshot<'_> {
 }
 
 impl StreamingVoiceSource {
-    test_access! {
-        pub fn snapshot(&self) -> BorrowedStreamSnapshot<'_> {
-            BorrowedStreamSnapshot(State {
-                sample_rate: self.ring.sample_rate,
-                channels: self.ring.channels,
-                capacity: self.buffer.capacity_frames,
-                generation: self.generation,
-                consumed: self
-                    .ring
-                    .consumed_frames
-                    .load(Ordering::Acquire)
-                    .to_le_bytes(),
-                decoded: self.resample_input(),
-                read_started: self.read_started,
-                input_ended: self.input_ended,
-                underrun_phase: self.underrun_phase,
-            })
-        }
+    pub fn snapshot(&self) -> BorrowedStreamSnapshot<'_> {
+        BorrowedStreamSnapshot(State {
+            sample_rate: self.ring.sample_rate,
+            channels: self.ring.channels,
+            capacity: self.buffer.capacity_frames,
+            generation: self.generation,
+            consumed: self
+                .ring
+                .consumed_frames
+                .load(Ordering::Acquire)
+                .to_le_bytes(),
+            decoded: self.resample_input(),
+            read_started: self.read_started,
+            input_ended: self.input_ended,
+            underrun_phase: self.underrun_phase,
+        })
     }
 
     pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {

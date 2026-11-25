@@ -11,8 +11,6 @@ const MOMENTARY_BLOCKS: usize = 4;
 /// The relative gate sits this far under the mean of what passed the
 /// absolute one.
 const RELATIVE_GATE_LU: f64 = 10.0;
-test_access! {
-
 /// The readings after one more block, in LUFS.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Readings {
@@ -24,9 +22,6 @@ pub(super) struct Readings {
     pub(super) percentile_10: f32,
     pub(super) percentile_95: f32,
 }
-}
-
-test_access! {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Integrator {
@@ -39,7 +34,6 @@ pub(super) struct Integrator {
     short_term_histogram: Histogram,
     max_momentary: f64,
     max_short_term: f64,
-}
 }
 
 impl Integrator {
@@ -66,40 +60,34 @@ impl Integrator {
             max_short_term: 0.0,
         }
     }
-    test_access! {
-
-        pub(super) fn reset(&mut self) {
-            *self = Self::new();
-        }
+    pub(super) fn reset(&mut self) {
+        *self = Self::new();
     }
 
-    test_access! {
-
-        /// Take the mean K-weighted power of one more 100 ms block.
-        pub(super) fn push(&mut self, power: f64) -> Readings {
-            self.blocks[self.head] = power;
-            self.head = (self.head + 1) % SHORT_TERM_BLOCKS;
-            self.held = (self.held + 1).min(SHORT_TERM_BLOCKS);
-            let momentary = self.window(MOMENTARY_BLOCKS);
-            let short_term = self.window(SHORT_TERM_BLOCKS);
-            if let Some(power) = momentary {
-                self.max_momentary = self.max_momentary.max(power);
-                self.momentary_histogram.push(power);
-            }
-            if let Some(power) = short_term {
-                self.max_short_term = self.max_short_term.max(power);
-                self.short_term_histogram.push(power);
-            }
-            let (percentile_10, percentile_95) = self.short_term_histogram.percentiles();
-            Readings {
-                momentary: momentary.map_or(f32::NEG_INFINITY, lufs),
-                short_term: short_term.map_or(f32::NEG_INFINITY, lufs),
-                integrated: self.momentary_histogram.integrated(RELATIVE_GATE_LU),
-                max_momentary: lufs(self.max_momentary),
-                max_short_term: lufs(self.max_short_term),
-                percentile_10,
-                percentile_95,
-            }
+    /// Take the mean K-weighted power of one more 100 ms block.
+    pub(super) fn push(&mut self, power: f64) -> Readings {
+        self.blocks[self.head] = power;
+        self.head = (self.head + 1) % SHORT_TERM_BLOCKS;
+        self.held = (self.held + 1).min(SHORT_TERM_BLOCKS);
+        let momentary = self.window(MOMENTARY_BLOCKS);
+        let short_term = self.window(SHORT_TERM_BLOCKS);
+        if let Some(power) = momentary {
+            self.max_momentary = self.max_momentary.max(power);
+            self.momentary_histogram.push(power);
+        }
+        if let Some(power) = short_term {
+            self.max_short_term = self.max_short_term.max(power);
+            self.short_term_histogram.push(power);
+        }
+        let (percentile_10, percentile_95) = self.short_term_histogram.percentiles();
+        Readings {
+            momentary: momentary.map_or(f32::NEG_INFINITY, lufs),
+            short_term: short_term.map_or(f32::NEG_INFINITY, lufs),
+            integrated: self.momentary_histogram.integrated(RELATIVE_GATE_LU),
+            max_momentary: lufs(self.max_momentary),
+            max_short_term: lufs(self.max_short_term),
+            percentile_10,
+            percentile_95,
         }
     }
 

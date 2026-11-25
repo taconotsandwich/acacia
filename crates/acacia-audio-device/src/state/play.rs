@@ -397,8 +397,6 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     }
     Ok(())
 }
-test_access! {
-
 pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
     if value.is_finite() && value >= 0.0 {
         Ok(())
@@ -408,7 +406,6 @@ pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<()
             reason: "must be non-negative and finite",
         })
     }
-}
 }
 
 fn validate_positive(value: f32, name: &'static str) -> Result<(), AudioError> {

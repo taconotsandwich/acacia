@@ -1,12 +1,9 @@
 use super::*;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-test_access! {
-
 pub(super) enum OutputPlatform {
     Native,
     Web { device_rate: Option<u32> },
-}
 }
 
 impl OutputPlatform {
@@ -18,16 +15,11 @@ impl OutputPlatform {
         }
     }
 }
-test_access! {
-
 pub(super) struct PreparedRuntime {
     pub(super) access: Arc<OutputAccess>,
     pub(super) commands: RuntimeSender<RuntimeAudioCommand>,
     pub(super) reclaims: ReclaimReceiver,
 }
-}
-
-test_access! {
 
 pub(super) fn prepare(
     platform: OutputPlatform,
@@ -102,5 +94,4 @@ pub(super) fn prepare(
         commands,
         reclaims,
     })
-}
 }

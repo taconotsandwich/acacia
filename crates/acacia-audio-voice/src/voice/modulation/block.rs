@@ -6,14 +6,11 @@ use crate::voice::sidechain::SidechainInputs;
 
 use crate::voice::modulation::MAX_MODULATORS;
 use acacia_audio_effects::DspEffectKind;
-test_access! {
-
 /// Prepared sample-rate control signals, shared by voice inserts and bus chains.
 #[derive(Debug, Default)]
 pub struct ModulationBlock {
     targets: [Option<(ModulationTarget, ModulationCombination)>; MAX_MODULATORS],
     values: Vec<[f32; MAX_MODULATORS]>,
-}
 }
 
 impl ModulationBlock {
@@ -80,13 +77,10 @@ impl ModulationBlock {
             .flatten()
             .any(|(candidate, _)| *candidate == target)
     }
-    test_access! {
-
-        pub fn apply(&self, target: ModulationTarget, frame: usize, base: f32) -> f64 {
-            self.apply_matching(frame, base, |candidate| {
-                (candidate == target).then_some(1.0)
-            })
-        }
+    pub fn apply(&self, target: ModulationTarget, frame: usize, base: f32) -> f64 {
+        self.apply_matching(frame, base, |candidate| {
+            (candidate == target).then_some(1.0)
+        })
     }
 
     pub fn apply_effect(

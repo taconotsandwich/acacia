@@ -181,14 +181,11 @@ fn validate_bounds(bounds: Option<(f32, f32)>, min: f32, max: f32) -> Result<(),
         Ok(())
     }
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "automation points",
         reason,
     }
-}
 }
 
 pub trait AutomationCurveInternal: Sized {

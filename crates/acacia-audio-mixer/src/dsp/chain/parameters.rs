@@ -88,17 +88,18 @@ impl PreparedEffect {
         }
         self.reload = false;
     }
-    test_access! {
-
-        pub(crate) fn replace_automation(&mut self, index: usize, curve: &mut acacia_audio_clock::AutomationCurve) {
-            if let Some(parameter) = self.parameters.get_mut(index) {
-                std::mem::swap(&mut parameter.curve, curve);
-                if parameter.curve.bounds().is_none()
-                    && !parameter.modulated
-                    && let Some(value) = parameter.base
-                {
-                    self.processor.set_param(index, value.into());
-                }
+    pub fn replace_automation(
+        &mut self,
+        index: usize,
+        curve: &mut acacia_audio_clock::AutomationCurve,
+    ) {
+        if let Some(parameter) = self.parameters.get_mut(index) {
+            std::mem::swap(&mut parameter.curve, curve);
+            if parameter.curve.bounds().is_none()
+                && !parameter.modulated
+                && let Some(value) = parameter.base
+            {
+                self.processor.set_param(index, value.into());
             }
         }
     }
@@ -152,66 +153,63 @@ impl PreparedEffect {
         }
         self.processor.set_param(index, value)
     }
-    test_access! {
-
-        pub(crate) fn process(
-            &mut self,
-            buffer: &mut [f32],
-            block: ProcessBlock,
-            modulation: Option<(usize, &ModulationBlock)>,
-            sidechain: Option<acacia_audio_effects::DspSidechain<'_>>,
-        ) {
-            self.processed = true;
-            let ProcessBlock {
-                frames,
-                channels,
-                sample_rate: rate,
-                dsp_sample,
-            } = block;
-            if !self
+    pub fn process(
+        &mut self,
+        buffer: &mut [f32],
+        block: ProcessBlock,
+        modulation: Option<(usize, &ModulationBlock)>,
+        sidechain: Option<acacia_audio_effects::DspSidechain<'_>>,
+    ) {
+        self.processed = true;
+        let ProcessBlock {
+            frames,
+            channels,
+            sample_rate: rate,
+            dsp_sample,
+        } = block;
+        if !self
+            .parameters
+            .iter()
+            .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
+        {
+            self.processor
+                .process(buffer, frames, channels, rate, sidechain);
+            return;
+        }
+        for (frame, samples) in buffer[..frames * channels]
+            .chunks_exact_mut(channels)
+            .enumerate()
+        {
+            for (index, parameter) in self
                 .parameters
                 .iter()
-                .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
-            {
-                self.processor
-                    .process(buffer, frames, channels, rate, sidechain);
-                return;
-            }
-            for (frame, samples) in buffer[..frames * channels]
-                .chunks_exact_mut(channels)
                 .enumerate()
+                .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
             {
-                for (index, parameter) in self
-                    .parameters
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
-                {
-                    let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
-                        continue;
-                    };
-                    let base = parameter
-                        .curve
-                        .value_at(dsp_sample.saturating_add(frame as u64))
-                        .or(parameter.base)
-                        .expect("float automation or modulation");
-                    let value = modulation
-                        .map_or(f64::from(base), |(slot, block)| {
-                            block.apply_effect(slot, self.processor.kind(), index, frame, base)
-                        })
-                        .clamp(f64::from(min), f64::from(max)) as f32;
-                    if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
-                        self.processor.set_param(index, value.into());
-                    }
+                let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
+                    continue;
+                };
+                let base = parameter
+                    .curve
+                    .value_at(dsp_sample.saturating_add(frame as u64))
+                    .or(parameter.base)
+                    .expect("float automation or modulation");
+                let value = modulation
+                    .map_or(f64::from(base), |(slot, block)| {
+                        block.apply_effect(slot, self.processor.kind(), index, frame, base)
+                    })
+                    .clamp(f64::from(min), f64::from(max)) as f32;
+                if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
+                    self.processor.set_param(index, value.into());
                 }
-                self.processor.process(
-                    samples,
-                    1,
-                    channels,
-                    rate,
-                    sidechain.map(|input| input.at(frame)),
-                );
             }
+            self.processor.process(
+                samples,
+                1,
+                channels,
+                rate,
+                sidechain.map(|input| input.at(frame)),
+            );
         }
     }
 

@@ -43,13 +43,10 @@ pub mod delay;
 #[cfg(not(feature = "test-support"))]
 mod delay;
 use delay::{DelayLine, RouteKey};
-test_access! {
-
 pub(crate) struct MixBuffers<'a> {
     pub input: &'a [f32],
     pub output: &'a mut [f32],
     pub gain: f32,
-}
 }
 
 impl MixBuffers<'_> {
@@ -156,15 +153,12 @@ impl LatencyCompensation {
         self.meter.report(LatencyCompensationState::Disabled, 0);
         self.reset();
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            for history in &mut self.key_history {
-                history.range = 0..0;
-            }
-            for line in &mut self.lines {
-                line.reset();
-            }
+    pub(crate) fn reset(&mut self) {
+        for history in &mut self.key_history {
+            history.range = 0..0;
+        }
+        for line in &mut self.lines {
+            line.reset();
         }
     }
 

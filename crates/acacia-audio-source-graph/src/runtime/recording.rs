@@ -5,8 +5,6 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::Arc;
-test_access! {
-
 /// Immutable data retained by a capture with one reference per graph. The
 /// cached stream buffers are collected during preparation, off the callback.
 #[derive(Debug)]
@@ -15,7 +13,6 @@ pub struct GraphAssets {
     pub(crate) buffers: DspBuffer<(u32, Arc<[f32]>)>,
     pub(crate) sample_bytes: Option<usize>,
     _storage: MemoryReservation,
-}
 }
 
 impl GraphAssets {

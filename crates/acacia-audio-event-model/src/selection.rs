@@ -72,32 +72,30 @@ pub struct SelectionState {
 }
 
 impl SelectionState {
-    test_access! {
-        fn prepare(
-            &mut self,
-            mode: SelectionMode,
-            count: usize,
-            memory: &AudioMemory,
-        ) -> Result<(), AudioError> {
-            assert!(count != 0, "validated instrument has at least one clip");
-            let shuffle = if matches!(mode, SelectionMode::Shuffle) && self.shuffle.len() != count {
-                Some(DspBuffer::filled(count, 0, memory)?)
-            } else {
-                None
-            };
-            if self.count != count {
-                self.shuffle = Default::default();
-                self.remaining = 0;
-                self.next = 0;
-                self.last = None;
-                self.count = count;
-            }
-            if let Some(shuffle) = shuffle {
-                self.shuffle = shuffle;
-                self.remaining = 0;
-            }
-            Ok(())
+    fn prepare(
+        &mut self,
+        mode: SelectionMode,
+        count: usize,
+        memory: &AudioMemory,
+    ) -> Result<(), AudioError> {
+        assert!(count != 0, "validated instrument has at least one clip");
+        let shuffle = if matches!(mode, SelectionMode::Shuffle) && self.shuffle.len() != count {
+            Some(DspBuffer::filled(count, 0, memory)?)
+        } else {
+            None
+        };
+        if self.count != count {
+            self.shuffle = Default::default();
+            self.remaining = 0;
+            self.next = 0;
+            self.last = None;
+            self.count = count;
         }
+        if let Some(shuffle) = shuffle {
+            self.shuffle = shuffle;
+            self.remaining = 0;
+        }
+        Ok(())
     }
 
     pub fn choose(&mut self, mode: SelectionMode, count: usize, random: &mut Random) -> usize {

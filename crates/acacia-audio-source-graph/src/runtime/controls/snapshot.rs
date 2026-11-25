@@ -12,10 +12,7 @@ pub(in crate::runtime) struct SavedEvent<V = SavedSample> {
     index: usize,
     value: V,
 }
-test_access! {
-
 pub(in crate::runtime) struct Events<'a>(&'a PendingControls);
-}
 
 impl Serialize for Events<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -33,17 +30,13 @@ impl Serialize for Events<'_> {
 }
 
 impl PendingControls {
-    test_access! {
-        pub(in crate::runtime) fn snapshot(
-            &self,
-        ) -> Result<(u64, u64, Events<'_>), DspSnapshotError> {
-            if self.replay.is_some() || (!self.capture_prepared && self.consumer.slots() != 0) {
-                return Err(DspSnapshotError::Unsupported);
-            }
-            // Capture admission serializes with the producer. Inputs arriving after
-            // prepare_capture are recorded separately; this vector is now stable.
-            Ok((self.tick, self.order, Events(self)))
+    pub(in crate::runtime) fn snapshot(&self) -> Result<(u64, u64, Events<'_>), DspSnapshotError> {
+        if self.replay.is_some() || (!self.capture_prepared && self.consumer.slots() != 0) {
+            return Err(DspSnapshotError::Unsupported);
         }
+        // Capture admission serializes with the producer. Inputs arriving after
+        // prepare_capture are recorded separately; this vector is now stable.
+        Ok((self.tick, self.order, Events(self)))
     }
 
     pub(in crate::runtime) fn restore(

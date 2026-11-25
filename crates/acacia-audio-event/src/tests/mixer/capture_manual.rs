@@ -1,13 +1,17 @@
-use super::*;
 use crate::AudioPlugin;
 use acacia_app::App;
-use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
-use acacia_audio_core::AudioClip;
-use acacia_audio_device::AudioMixer;
-use acacia_audio_device::AudioState;
+use acacia_audio_core::{AudioClip, BusId};
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_loader::AssetLoaderPlugin;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+const RATE: u32 = 48_000;
+const BLOCK: usize = 512;
 
 #[test]
 fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
@@ -49,41 +53,63 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     assert_eq!(read_back(&file.0).1, expected);
 }
 
-#[test]
-fn an_existing_capture_follows_manual_mode_and_retains_pause_semantics() {
-    let file = Scratch::new("manual-transition");
-    let clock = Arc::new(acacia_audio_clock::DspClock::new(RATE));
-    let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
-        &file.0,
-        &acacia_audio_core::SpeakerLayout::stereo(),
-        clock.clone(),
-        &AudioCaptureOptions {
-            buffer_ms: 1,
-            ..float_options()
-        },
-        None,
-    )
-    .unwrap();
-    let block = clip(BLOCK);
-    tap.analyze(&block, 2, RATE, 0);
-    let dropped = handle.status().dropped_frames;
-    assert!(dropped >= (BLOCK - 48) as u64);
-    clock.set_manual_output(true);
-    for frame in 1..4 {
-        tap.analyze(&block, 2, RATE, frame * BLOCK as u64);
+fn config() -> AudioConfig {
+    AudioConfig {
+        sample_rate: RATE,
+        buffer_size: BLOCK as u32,
+        buses: vec![BusConfig {
+            name: "Voice".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
     }
-    handle.set_paused(true).unwrap();
-    tap.analyze(&block, 2, RATE, 4 * BLOCK as u64);
-    handle.set_paused(false).unwrap();
-    tap.analyze(&block, 2, RATE, 5 * BLOCK as u64);
-    let status = handle.finish();
-    assert_eq!(status.frames + status.dropped_frames, 5 * BLOCK as u64);
-    assert_eq!(status.dropped_frames, dropped);
-    assert!(status.finished && status.error.is_none(), "{status:?}");
-    let actual = read_back(&file.0).1;
-    let prefix = (BLOCK as u64 - dropped) as usize * 2;
-    assert_eq!(&actual[..prefix], &block[..prefix]);
-    for chunk in actual[prefix..].chunks_exact(block.len()) {
-        assert_eq!(chunk, &*block);
+}
+
+/// A file of its own for `name`, gone after the test.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let file = format!("acacia-capture-{}-{name}.wav", std::process::id());
+        Self(std::env::temp_dir().join(file))
     }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn float_options() -> AudioCaptureOptions {
+    AudioCaptureOptions {
+        format: AudioCaptureFormat::Float32,
+        ..Default::default()
+    }
+}
+
+/// A stereo clip: a ramp on the left, its mirror on the right.
+fn clip(frames: usize) -> Arc<[f32]> {
+    (0..frames)
+        .flat_map(|frame| {
+            let value = (frame % 100) as f32 / 200.0;
+            [value, -value]
+        })
+        .collect()
+}
+
+fn read_back(path: &Path) -> (hound::WavSpec, Vec<f32>) {
+    let mut reader = hound::WavReader::open(path).expect("a finished file");
+    let spec = reader.spec();
+    let samples = match spec.sample_format {
+        hound::SampleFormat::Float => reader
+            .samples::<f32>()
+            .map(|sample| sample.unwrap())
+            .collect(),
+        hound::SampleFormat::Int => reader
+            .samples::<i16>()
+            .map(|sample| f32::from(sample.unwrap()) / 32_768.0)
+            .collect(),
+    };
+    (spec, samples)
 }

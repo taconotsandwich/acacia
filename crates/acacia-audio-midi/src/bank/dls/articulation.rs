@@ -35,8 +35,6 @@ pub(super) fn read(bytes: &[u8]) -> Result<MidiArticulation, AudioError> {
     result.validate()?;
     Ok(result)
 }
-test_access! {
-
 fn apply(
     art: &mut MidiArticulation,
     source: u16,
@@ -77,7 +75,6 @@ fn apply(
         _ => {}
     }
     Ok(())
-}
 }
 
 fn seconds(scale: i32) -> f32 {

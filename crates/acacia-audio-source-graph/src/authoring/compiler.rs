@@ -36,11 +36,8 @@ impl AudioGraphCompiler {
         self.compile(graph, &mut context)
     }
 }
-test_access! {
-
 /// Takes every reference as it stands.
 pub(super) struct AnyAsset;
-}
 
 impl GraphAssetResolver for AnyAsset {
     fn resolve(
@@ -120,8 +117,6 @@ impl GraphCompiler for AudioGraphCompiler {
         Ok(output)
     }
 }
-test_access! {
-
 /// `error` on the authored node it came from.
 pub(super) fn diagnostic(error: GraphError, source_nodes: &SourceNodes) -> GraphDiagnostic {
     let source = error.node.and_then(|node| source_nodes.get(&node).copied());
@@ -130,7 +125,6 @@ pub(super) fn diagnostic(error: GraphError, source_nodes: &SourceNodes) -> Graph
         Some(node) => diagnostic.with_element(GraphElementId::Node(node)),
         None => diagnostic,
     }
-}
 }
 
 fn failure(message: &str, diagnostic: GraphDiagnostic) -> GraphCompileFailure {

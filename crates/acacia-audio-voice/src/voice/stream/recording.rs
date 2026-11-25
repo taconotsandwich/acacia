@@ -13,32 +13,29 @@ impl StreamingVoiceConsumer {
     pub fn clear_capture_reads(&mut self) {
         self.trace = None;
     }
-    test_access! {
-
-        /// Claims the source, recording the claimed cursor or, in replay,
-        /// restoring the recorded one.
-        pub fn claim(self) -> StreamingVoiceSource {
-            let trace = self.trace.clone();
-            let mut source = self.claim_unrecorded();
-            let Some(trace) = trace else {
-                return source;
-            };
-            if !trace.replaying() {
-                trace.record(Event::Claim {
-                    generation: source.generation,
-                    consumed: source.ring.consumed_frames.load(Ordering::Acquire),
-                });
-            } else if let Some(Event::Claim {
-                generation,
-                consumed,
-            }) = trace.next()
-            {
-                source.recorded_cursor(*generation, *consumed);
-            } else {
-                trace.fail();
-            }
-            source
+    /// Claims the source, recording the claimed cursor or, in replay,
+    /// restoring the recorded one.
+    pub fn claim(self) -> StreamingVoiceSource {
+        let trace = self.trace.clone();
+        let mut source = self.claim_unrecorded();
+        let Some(trace) = trace else {
+            return source;
+        };
+        if !trace.replaying() {
+            trace.record(Event::Claim {
+                generation: source.generation,
+                consumed: source.ring.consumed_frames.load(Ordering::Acquire),
+            });
+        } else if let Some(Event::Claim {
+            generation,
+            consumed,
+        }) = trace.next()
+        {
+            source.recorded_cursor(*generation, *consumed);
+        } else {
+            trace.fail();
         }
+        source
     }
 }
 
@@ -80,59 +77,52 @@ impl StreamingVoiceSource {
         self.generation = generation;
         self.ring.consumed_frames.store(consumed, Ordering::Release);
     }
-    test_access! {
-
-        pub fn is_primed(&self) -> bool {
-            if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
-                return match trace.next() {
-                    Some(Event::Primed { value }) => *value,
-                    _ => {
-                        trace.fail();
-                        false
-                    }
-                };
-            }
-            let value = self.is_primed_inner();
-            if let Some(trace) = &self.trace {
-                trace.record(Event::Primed { value });
-            }
-            value
-        }
-    }
-    test_access! {
-
-
-        pub fn synchronize_resample_generation(&mut self) -> Option<bool> {
-            if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
-                let Some(Event::Synchronize {
-                    changed,
-                    generation,
-                    consumed,
-                }) = trace.next()
-                else {
+    pub fn is_primed(&self) -> bool {
+        if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
+            return match trace.next() {
+                Some(Event::Primed { value }) => *value,
+                _ => {
                     trace.fail();
-                    return None;
-                };
-                let changed = *changed;
-                let (generation, consumed) = (*generation, *consumed);
-                self.recorded_cursor(generation, consumed);
-                if changed == Some(true) {
-                    self.decoded_frames = 0;
-                    self.input_ended = false;
-                    self.underrun_phase = 0.0;
+                    false
                 }
-                return changed;
-            }
-            let changed = self.synchronize_resample_generation_inner();
-            if let Some(trace) = &self.trace {
-                trace.record(Event::Synchronize {
-                    changed,
-                    generation: self.generation,
-                    consumed: self.ring.consumed_frames.load(Ordering::Acquire),
-                });
-            }
-            changed
+            };
         }
+        let value = self.is_primed_inner();
+        if let Some(trace) = &self.trace {
+            trace.record(Event::Primed { value });
+        }
+        value
+    }
+    pub fn synchronize_resample_generation(&mut self) -> Option<bool> {
+        if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
+            let Some(Event::Synchronize {
+                changed,
+                generation,
+                consumed,
+            }) = trace.next()
+            else {
+                trace.fail();
+                return None;
+            };
+            let changed = *changed;
+            let (generation, consumed) = (*generation, *consumed);
+            self.recorded_cursor(generation, consumed);
+            if changed == Some(true) {
+                self.decoded_frames = 0;
+                self.input_ended = false;
+                self.underrun_phase = 0.0;
+            }
+            return changed;
+        }
+        let changed = self.synchronize_resample_generation_inner();
+        if let Some(trace) = &self.trace {
+            trace.record(Event::Synchronize {
+                changed,
+                generation: self.generation,
+                consumed: self.ring.consumed_frames.load(Ordering::Acquire),
+            });
+        }
+        changed
     }
 
     pub fn drift_source_rate(
@@ -177,77 +167,74 @@ impl StreamingVoiceSource {
         }
         result
     }
-    test_access! {
-
-        pub fn pull_resample_input(&mut self, requested: usize) -> StreamingRead {
-            self.read_started = true;
-            if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
-                let Some(Event::Pull {
-                    requested: expected,
-                    received,
-                    status,
-                    changed,
-                    generation,
-                    consumed,
-                    ended,
-                    pcm_bits,
-                }) = trace.next()
-                else {
-                    trace.fail();
-                    return StreamingRead::flushed(true);
-                };
-                if *expected != requested
-                    || pcm_bits.len() > self.decoded.len()
-                    || !pcm_bits
-                        .len()
-                        .is_multiple_of(usize::from(self.ring.channels))
-                {
-                    trace.fail();
-                    return StreamingRead::flushed(true);
-                }
-                for (destination, bits) in self.decoded.iter_mut().zip(pcm_bits) {
-                    *destination = f32::from_bits(*bits);
-                }
-                self.decoded_frames = pcm_bits.len() / usize::from(self.ring.channels);
-                self.input_ended = *ended;
-                self.generation = *generation;
-                self.ring
-                    .consumed_frames
-                    .store(*consumed, Ordering::Release);
-                let status = match status {
-                    Status::Running => StreamingReadStatus::Running,
-                    Status::Flushed => StreamingReadStatus::Flushed,
-                    Status::Ended => StreamingReadStatus::Ended,
-                };
-                if status == StreamingReadStatus::Flushed || *changed {
-                    self.underrun_phase = 0.0;
-                }
-                return StreamingRead {
-                    frames_read: *received,
-                    status,
-                    generation_changed: *changed,
-                };
+    pub fn pull_resample_input(&mut self, requested: usize) -> StreamingRead {
+        self.read_started = true;
+        if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
+            let Some(Event::Pull {
+                requested: expected,
+                received,
+                status,
+                changed,
+                generation,
+                consumed,
+                ended,
+                pcm_bits,
+            }) = trace.next()
+            else {
+                trace.fail();
+                return StreamingRead::flushed(true);
+            };
+            if *expected != requested
+                || pcm_bits.len() > self.decoded.len()
+                || !pcm_bits
+                    .len()
+                    .is_multiple_of(usize::from(self.ring.channels))
+            {
+                trace.fail();
+                return StreamingRead::flushed(true);
             }
-            let result = self.pull_resample_input_inner(requested);
-            if let Some(trace) = &self.trace {
-                let status = match result.status {
-                    StreamingReadStatus::Running => Status::Running,
-                    StreamingReadStatus::Flushed => Status::Flushed,
-                    StreamingReadStatus::Ended => Status::Ended,
-                };
-                trace.record(Event::Pull {
-                    requested,
-                    received: result.frames_read,
-                    status,
-                    changed: result.generation_changed,
-                    generation: self.generation,
-                    consumed: self.ring.consumed_frames.load(Ordering::Acquire),
-                    ended: self.input_ended,
-                    pcm_bits: self.resample_input(),
-                });
+            for (destination, bits) in self.decoded.iter_mut().zip(pcm_bits) {
+                *destination = f32::from_bits(*bits);
             }
-            result
+            self.decoded_frames = pcm_bits.len() / usize::from(self.ring.channels);
+            self.input_ended = *ended;
+            self.generation = *generation;
+            self.ring
+                .consumed_frames
+                .store(*consumed, Ordering::Release);
+            let status = match status {
+                Status::Running => StreamingReadStatus::Running,
+                Status::Flushed => StreamingReadStatus::Flushed,
+                Status::Ended => StreamingReadStatus::Ended,
+            };
+            if status == StreamingReadStatus::Flushed || *changed {
+                self.underrun_phase = 0.0;
+            }
+            return StreamingRead {
+                frames_read: *received,
+                status,
+                generation_changed: *changed,
+            };
         }
+        let result = self.pull_resample_input_inner(requested);
+        if let Some(trace) = &self.trace {
+            let status = match result.status {
+                StreamingReadStatus::Running => Status::Running,
+                StreamingReadStatus::Flushed => Status::Flushed,
+                StreamingReadStatus::Ended => Status::Ended,
+            };
+            trace.record(Event::Pull {
+                requested,
+                received: result.frames_read,
+                status,
+                changed: result.generation_changed,
+                generation: self.generation,
+                consumed: self.ring.consumed_frames.load(Ordering::Acquire),
+                ended: self.input_ended,
+                pcm_bits: self.resample_input(),
+            });
+        }
+        result
     }
 
     pub fn processing_cursor(&self) -> StreamingVoiceCursor {

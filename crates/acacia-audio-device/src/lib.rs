@@ -1,15 +1,6 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
-#[cfg(feature = "test-support")]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
-}
-#[cfg(not(feature = "test-support"))]
-macro_rules! test_access {
- ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
-}
-
 pub type AudioBanks = acacia_audio_bank::AudioBanks<control_host::DeviceHost>;
 pub type AudioBankAsset = acacia_audio_bank::AudioBankAsset<control_host::DeviceHost>;
 pub type AudioBankLease = acacia_audio_bank::AudioBankLease<control_host::DeviceHost>;
@@ -66,3 +57,79 @@ pub use event::{
 pub mod pcm;
 
 pub mod control_host;
+
+#[cfg(test)]
+#[path = "tests/analysis/mod.rs"]
+mod analysis_tests;
+
+#[cfg(test)]
+#[path = "tests/analysis/memory.rs"]
+mod analysis_memory_tests;
+
+#[cfg(all(test, feature = "analysis"))]
+#[path = "tests/analysis/memory_spectral.rs"]
+mod analysis_memory_spectral_tests;
+
+#[cfg(test)]
+#[path = "tests/config/mod.rs"]
+mod config_tests;
+
+#[cfg(test)]
+#[path = "tests/input/mod.rs"]
+mod input_tests;
+
+#[cfg(test)]
+#[path = "tests/midi/sampler.rs"]
+mod midi_sampler_tests;
+
+#[cfg(test)]
+#[path = "tests/automation_memory.rs"]
+mod automation_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/clock/deadline.rs"]
+mod clock_deadline_tests;
+
+#[cfg(test)]
+#[path = "tests/dsp/effect_memory.rs"]
+mod dsp_effect_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/preset_registered.rs"]
+mod preset_registered_tests;
+
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
+#[path = "tests/stream/restart.rs"]
+mod stream_restart_tests;
+
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
+#[path = "tests/stream/prefetch.rs"]
+mod stream_prefetch_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/stream/worker.rs"]
+mod stream_worker_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/stream/worker_memory.rs"]
+mod stream_worker_memory_tests;
+
+#[cfg(test)]
+#[path = "tests/channel_voice.rs"]
+mod channel_voice_tests;
+
+#[cfg(test)]
+#[path = "tests/voice/granular.rs"]
+mod voice_granular_tests;
+
+#[cfg(test)]
+#[path = "tests/voice/modulation.rs"]
+mod voice_modulation_tests;
+
+#[cfg(test)]
+#[path = "tests/voice/monitor.rs"]
+mod voice_monitor_tests;
+
+#[cfg(test)]
+#[path = "tests/voice/oscillator.rs"]
+mod voice_oscillator_tests;

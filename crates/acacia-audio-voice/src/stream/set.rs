@@ -21,12 +21,9 @@ use acacia_audio_codec::stream::source::StreamSource;
 
 use super::storage::PreparedStreamRequest;
 
-test_access! {
-
-pub(crate) struct StreamCounter {
+pub struct StreamCounter {
     value: AtomicUsize,
     _storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl StreamCounter {
@@ -36,41 +33,29 @@ impl StreamCounter {
             _storage: storage,
         })
     }
-    test_access! {
-
-        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
-        pub(crate) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Arc<Self>, AudioError> {
-            Ok(Self::with_storage(memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Streams,
-                acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
-            )?))
-        }
+    #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
+    pub fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Arc<Self>, AudioError> {
+        Ok(Self::with_storage(memory.reserve(
+            acacia_audio_core::AudioMemoryCategory::Streams,
+            acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
+        )?))
     }
-    test_access! {
-
-
-        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
-        pub(crate) fn load(&self, ordering: Ordering) -> usize {
-            self.value.load(ordering)
-        }
+    #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
+    pub fn load(&self, ordering: Ordering) -> usize {
+        self.value.load(ordering)
     }
 }
-test_access! {
-
-pub(crate) struct StreamPermit(Arc<StreamCounter>);
-}
+pub struct StreamPermit(Arc<StreamCounter>);
 
 impl StreamPermit {
-    test_access! {
-        pub(crate) fn acquire(count: &Arc<StreamCounter>, capacity: usize) -> Result<Self, AudioError> {
-            count
-                .value
-                .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                    (count < capacity).then_some(count + 1)
-                })
-                .map_err(|_| AudioError::NoVoiceSlot)?;
-            Ok(Self(Arc::clone(count)))
-        }
+    pub fn acquire(count: &Arc<StreamCounter>, capacity: usize) -> Result<Self, AudioError> {
+        count
+            .value
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+                (count < capacity).then_some(count + 1)
+            })
+            .map_err(|_| AudioError::NoVoiceSlot)?;
+        Ok(Self(Arc::clone(count)))
     }
 }
 
@@ -79,54 +64,51 @@ impl Drop for StreamPermit {
         self.0.value.fetch_sub(1, Ordering::AcqRel);
     }
 }
-test_access! {
-
-pub(crate) struct StreamRequest {
-#[cfg(feature="test-support")]
+pub struct StreamRequest {
+    #[cfg(feature = "test-support")]
     pub restart: Option<Arc<super::restart::RestartSignal>>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) restart: Option<Arc<super::restart::RestartSignal>>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub source: StreamSource,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) source: StreamSource,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub codec: AudioCodec,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) codec: AudioCodec,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub source_rate: u32,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) source_rate: u32,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub start_frame: u64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) start_frame: u64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub looping: bool,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) looping: bool,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub loop_region: Option<std::ops::Range<u64>>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub release: Option<StreamingVoiceProducer>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) release: Option<StreamingVoiceProducer>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub producer: StreamingVoiceProducer,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) producer: StreamingVoiceProducer,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub permit: StreamPermit,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub(crate) permit: StreamPermit,
-}
 }
 
 struct OpenStream {
@@ -137,51 +119,49 @@ struct OpenStream {
 }
 
 impl OpenStream {
-    test_access! {
-        fn open(request: PreparedStreamRequest, diagnostics: &AudioDiagnostics) -> Self {
-            let PreparedStreamRequest {
-                request,
-                input,
-                release_input,
-                decoder,
-                release_decoder,
-            } = request;
-            let release = request.release.map(|producer| {
-                DecodedStream::open(
-                    release_decoder.expect("prepared release decoder"),
-                    request.source_rate,
-                    request
-                        .loop_region
-                        .as_ref()
-                        .expect("outro has a loop region")
-                        .end,
-                    false,
-                    None,
-                    producer,
-                    request.buffers,
-                    release_input.expect("prepared release input"),
-                    diagnostics,
-                )
-            });
-            let restart = request.restart;
-            let mut body = DecodedStream::open(
-                decoder,
+    fn open(request: PreparedStreamRequest, diagnostics: &AudioDiagnostics) -> Self {
+        let PreparedStreamRequest {
+            request,
+            input,
+            release_input,
+            decoder,
+            release_decoder,
+        } = request;
+        let release = request.release.map(|producer| {
+            DecodedStream::open(
+                release_decoder.expect("prepared release decoder"),
                 request.source_rate,
-                request.start_frame,
-                request.looping,
-                request.loop_region,
-                request.producer,
+                request
+                    .loop_region
+                    .as_ref()
+                    .expect("outro has a loop region")
+                    .end,
+                false,
+                None,
+                producer,
                 request.buffers,
-                input,
+                release_input.expect("prepared release input"),
                 diagnostics,
-            );
-            body.set_restart(restart, request.start_frame);
-            Self {
-                decode_frames: request.buffers.decode_frames as usize,
-                body,
-                release,
-                _permit: request.permit,
-            }
+            )
+        });
+        let restart = request.restart;
+        let mut body = DecodedStream::open(
+            decoder,
+            request.source_rate,
+            request.start_frame,
+            request.looping,
+            request.loop_region,
+            request.producer,
+            request.buffers,
+            input,
+            diagnostics,
+        );
+        body.set_restart(restart, request.start_frame);
+        Self {
+            decode_frames: request.buffers.decode_frames as usize,
+            body,
+            release,
+            _permit: request.permit,
         }
     }
 
@@ -207,22 +187,19 @@ impl OpenStream {
             decoded.saturating_add(tail_decoded),
         )
     }
-    test_access! {
-
-        fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
-            if let Some(release) = &mut self.release
-                && !release.ready()
-            {
-                return release.pump(budget, manual);
-            }
-            let decoded = self.body.pump(budget, manual)?;
-            let tail = if let Some(release) = &mut self.release {
-                release.pump(budget.saturating_sub(decoded), manual)?
-            } else {
-                0
-            };
-            Ok(decoded + tail)
+    fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
+        if let Some(release) = &mut self.release
+            && !release.ready()
+        {
+            return release.pump(budget, manual);
         }
+        let decoded = self.body.pump(budget, manual)?;
+        let tail = if let Some(release) = &mut self.release {
+            release.pump(budget.saturating_sub(decoded), manual)?
+        } else {
+            0
+        };
+        Ok(decoded + tail)
     }
 }
 
@@ -238,9 +215,7 @@ fn reserve_entries<T>(count: usize, memory: &AudioMemory) -> Result<MemoryReserv
         })?;
     memory.reserve(AudioMemoryCategory::Streams, bytes as u64)
 }
-test_access! {
-
-pub(crate) struct StreamSet {
+pub struct StreamSet {
     refill_count: u64,
     decoded_frames: u64,
     pending_open_window: u64,
@@ -252,57 +227,51 @@ pub(crate) struct StreamSet {
     next: usize,
     diagnostics: AudioDiagnostics,
 }
-}
 
 impl StreamSet {
-    test_access! {
-        pub(crate) fn new(
-            capacity: usize,
-            diagnostics: AudioDiagnostics,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let capacity = capacity.max(1);
-            let storage = reserve_entries::<Option<OpenStream>>(capacity, memory)?;
-            Ok(Self {
-                refill_count: 0,
-                decoded_frames: 0,
-                pending_open_window: diagnostics.stream_window(),
-                pending_open_cost: Duration::ZERO,
-                pending_open_io: IoCost::default(),
-                slots: (0..capacity).map(|_| None).collect(),
-                _slots_storage: storage,
-                memory: memory.clone(),
-                next: 0,
-                diagnostics,
-            })
-        }
+    pub fn new(
+        capacity: usize,
+        diagnostics: AudioDiagnostics,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let capacity = capacity.max(1);
+        let storage = reserve_entries::<Option<OpenStream>>(capacity, memory)?;
+        Ok(Self {
+            refill_count: 0,
+            decoded_frames: 0,
+            pending_open_window: diagnostics.stream_window(),
+            pending_open_cost: Duration::ZERO,
+            pending_open_io: IoCost::default(),
+            slots: (0..capacity).map(|_| None).collect(),
+            _slots_storage: storage,
+            memory: memory.clone(),
+            next: 0,
+            diagnostics,
+        })
     }
 
-    test_access! {
-
-        pub(crate) fn open(&mut self, request: PreparedStreamRequest) {
-            let window = self.diagnostics.stream_window();
-            self.advance_cost_window(window);
-            let io = IoMeasure::start();
-            let stopwatch = Stopwatch::start();
-            if request.request.producer.consumer_released()
-                && request
-                    .request
-                    .release
-                    .as_ref()
-                    .is_none_or(StreamingVoiceProducer::consumer_released)
-            {
-                return;
-            }
-            let slot = self
-                .slots
-                .iter_mut()
-                .find(|slot| slot.is_none())
-                .expect("a stream permit reserves a slot before enqueueing");
-            *slot = Some(OpenStream::open(request, &self.diagnostics));
-            self.pending_open_cost = self.pending_open_cost.saturating_add(stopwatch.elapsed());
-            self.pending_open_io.add(io.finish());
+    pub fn open(&mut self, request: PreparedStreamRequest) {
+        let window = self.diagnostics.stream_window();
+        self.advance_cost_window(window);
+        let io = IoMeasure::start();
+        let stopwatch = Stopwatch::start();
+        if request.request.producer.consumer_released()
+            && request
+                .request
+                .release
+                .as_ref()
+                .is_none_or(StreamingVoiceProducer::consumer_released)
+        {
+            return;
         }
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.is_none())
+            .expect("a stream permit reserves a slot before enqueueing");
+        *slot = Some(OpenStream::open(request, &self.diagnostics));
+        self.pending_open_cost = self.pending_open_cost.saturating_add(stopwatch.elapsed());
+        self.pending_open_io.add(io.finish());
     }
 
     pub(crate) fn configure_buffers(
@@ -369,11 +338,10 @@ impl StreamSet {
             self.pending_open_window = window;
         }
     }
-    test_access! {
-
-        pub(crate) fn pump(&mut self, budget_frames: usize, manual: bool) -> usize {
-            self.pump_with_clock(budget_frames, manual, Stopwatch::start, |timer| timer.elapsed())
-        }
+    pub fn pump(&mut self, budget_frames: usize, manual: bool) -> usize {
+        self.pump_with_clock(budget_frames, manual, Stopwatch::start, |timer| {
+            timer.elapsed()
+        })
     }
 
     fn pump_with_clock<T>(
@@ -431,18 +399,16 @@ impl StreamSet {
         initial_budget - budget_frames
     }
 
-    test_access! {
-        /// Give each open stream one configured decode quantum, rotating the first
-        /// stream each round. Replacement streams also receive their own budget.
-        pub(crate) fn pump_round(&mut self, manual: bool) -> usize {
-            let budget = self
-                .slots
-                .iter()
-                .flatten()
-                .map(|stream| stream.decode_frames)
-                .sum();
-            self.pump(budget, manual)
-        }
+    /// Give each open stream one configured decode quantum, rotating the first
+    /// stream each round. Replacement streams also receive their own budget.
+    pub fn pump_round(&mut self, manual: bool) -> usize {
+        let budget = self
+            .slots
+            .iter()
+            .flatten()
+            .map(|stream| stream.decode_frames)
+            .sum();
+        self.pump(budget, manual)
     }
 
     pub(crate) fn clear(&mut self) {
@@ -454,11 +420,9 @@ impl StreamSet {
         self.publish_buffer_status();
     }
 
-    test_access! {
-        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
-        pub(crate) fn is_empty(&self) -> bool {
-            self.slots.iter().all(Option::is_none)
-        }
+    #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
+    pub fn is_empty(&self) -> bool {
+        self.slots.iter().all(Option::is_none)
     }
 }
 

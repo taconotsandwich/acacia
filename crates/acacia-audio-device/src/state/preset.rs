@@ -120,12 +120,10 @@ impl AudioState {
             .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
     }
 }
-test_access! {
-
 pub(in crate::state) struct PresetApplication {
     pub(in crate::state) prepared: PreparedPreset,
-    pub(in crate::state) time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
-}
+    pub(in crate::state) time_stretch:
+        Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
 }
 
 impl PresetApplication {

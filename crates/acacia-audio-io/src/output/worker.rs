@@ -53,8 +53,6 @@ pub mod control;
 ))]
 #[cfg(not(feature = "test-support"))]
 mod control;
-test_access! {
-
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct RenderWorker {
     control: Arc<control::WorkerControl>,
@@ -62,48 +60,45 @@ pub(super) struct RenderWorker {
     output: Arc<OutputAccess>,
     wake: RenderWake,
 }
-}
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
-    test_access! {
-        pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-            let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
-                cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
-            })?;
-            output.pump();
-            let wake = output
-                .producer
-                .lock()
-                .expect("new output renderer")
-                .wake
-                .clone();
-            let rendering_wake = wake.clone();
-            let closing = Arc::clone(&control);
-            let rendering = Arc::clone(&output);
-            let thread = std::thread::Builder::new()
-                .name("acacia-audio-render".into())
-                .spawn(move || {
-                    #[cfg(target_os = "macos")]
-                    {
-                        // This worker must replenish short output buffers before
-                        // the device consumes them, including during UI/build load.
-                        if let Err(status) = configure_render_thread() {
-                            eprintln!("audio render worker QoS request failed: {status}");
-                        }
+    pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        })?;
+        output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
+        let rendering_wake = wake.clone();
+        let closing = Arc::clone(&control);
+        let rendering = Arc::clone(&output);
+        let thread = std::thread::Builder::new()
+            .name("acacia-audio-render".into())
+            .spawn(move || {
+                #[cfg(target_os = "macos")]
+                {
+                    // This worker must replenish short output buffers before
+                    // the device consumes them, including during UI/build load.
+                    if let Err(status) = configure_render_thread() {
+                        eprintln!("audio render worker QoS request failed: {status}");
                     }
-                    run(&rendering, &closing, &rendering_wake);
-                })
-                .map_err(|error| {
-                    cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
-                })?;
-            Ok(Self {
-                control,
-                thread: Some(thread),
-                output,
-                wake,
+                }
+                run(&rendering, &closing, &rendering_wake);
             })
-        }
+            .map_err(|error| {
+                cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
+            })?;
+        Ok(Self {
+            control,
+            thread: Some(thread),
+            output,
+            wake,
+        })
     }
 
     pub(super) fn prepare_callback(
@@ -155,8 +150,6 @@ mod shared;
     target_feature = "atomics"
 ))]
 pub(super) use shared::RenderWorker;
-test_access! {
-
 #[cfg(all(
     target_arch = "wasm32",
     not(all(feature = "web-worklet", target_feature = "atomics"))
@@ -166,43 +159,40 @@ pub(super) struct RenderWorker {
     timer: i32,
     pump: Option<wasm_bindgen::closure::Closure<dyn FnMut()>>,
 }
-}
 
 #[cfg(all(
     target_arch = "wasm32",
     not(all(feature = "web-worklet", target_feature = "atomics"))
 ))]
 impl RenderWorker {
-    test_access! {
-        pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-            use wasm_bindgen::{JsCast, closure::Closure};
-            let window = web_sys::window().ok_or_else(|| {
+    pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        use wasm_bindgen::{JsCast, closure::Closure};
+        let window = web_sys::window().ok_or_else(|| {
+            cpal::Error::with_message(
+                cpal::ErrorKind::Other,
+                "audio renderer requires the browser main thread",
+            )
+        })?;
+        output.pump();
+        // The non-threaded WebAudio host and its producer share the main thread.
+        // Its device callback still only consumes prepared PCM.
+        let pump = Closure::<dyn FnMut()>::new(move || output.pump());
+        let timer = window
+            .set_interval_with_callback_and_timeout_and_arguments_0(
+                pump.as_ref().unchecked_ref(),
+                1,
+            )
+            .map_err(|error| {
                 cpal::Error::with_message(
                     cpal::ErrorKind::Other,
-                    "audio renderer requires the browser main thread",
+                    format!("audio render timer: {error:?}"),
                 )
             })?;
-            output.pump();
-            // The non-threaded WebAudio host and its producer share the main thread.
-            // Its device callback still only consumes prepared PCM.
-            let pump = Closure::<dyn FnMut()>::new(move || output.pump());
-            let timer = window
-                .set_interval_with_callback_and_timeout_and_arguments_0(
-                    pump.as_ref().unchecked_ref(),
-                    1,
-                )
-                .map_err(|error| {
-                    cpal::Error::with_message(
-                        cpal::ErrorKind::Other,
-                        format!("audio render timer: {error:?}"),
-                    )
-                })?;
-            Ok(Self {
-                window,
-                timer,
-                pump: Some(pump),
-            })
-        }
+        Ok(Self {
+            window,
+            timer,
+            pump: Some(pump),
+        })
     }
 
     pub(super) fn has_failed(&self) -> bool {

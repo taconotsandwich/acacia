@@ -132,33 +132,24 @@ impl StreamingVoiceSource {
             generation_changed: false,
         }
     }
-    test_access! {
-
-        pub fn resample_input(&self) -> &[f32] {
-            let samples = self.decoded_frames * usize::from(self.ring.channels);
-            &self.decoded[..samples]
-        }
+    pub fn resample_input(&self) -> &[f32] {
+        let samples = self.decoded_frames * usize::from(self.ring.channels);
+        &self.decoded[..samples]
     }
 
-    test_access! {
-
-        pub fn discard_resample_input(&mut self, frames: usize) {
-            let frames = frames.min(self.decoded_frames);
-            let channels = usize::from(self.ring.channels);
-            let discarded_samples = frames * channels;
-            let retained_samples = self.decoded_frames * channels;
-            self.decoded
-                .copy_within(discarded_samples..retained_samples, 0);
-            self.decoded_frames -= frames;
-            self.commit_consumed_frames(frames);
-        }
+    pub fn discard_resample_input(&mut self, frames: usize) {
+        let frames = frames.min(self.decoded_frames);
+        let channels = usize::from(self.ring.channels);
+        let discarded_samples = frames * channels;
+        let retained_samples = self.decoded_frames * channels;
+        self.decoded
+            .copy_within(discarded_samples..retained_samples, 0);
+        self.decoded_frames -= frames;
+        self.commit_consumed_frames(frames);
     }
 
-    test_access! {
-
-        pub fn resample_input_drained(&self) -> bool {
-            self.input_ended && self.decoded_frames == 0
-        }
+    pub fn resample_input_drained(&self) -> bool {
+        self.input_ended && self.decoded_frames == 0
     }
 
     pub fn record_resample_underrun(
@@ -183,29 +174,23 @@ impl StreamingVoiceSource {
             .underrun_frames
             .fetch_add(whole_frames, Ordering::Relaxed);
     }
-    test_access! {
-
-        #[cfg(any(test,feature="test-support"))]
-        pub(crate) fn read_interleaved(
-            &mut self,
-            output: &mut [f32],
-            requested_frames: usize,
-        ) -> StreamingRead {
-            self.read_interleaved_inner(output, requested_frames, false, true, || {})
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn read_interleaved(
+        &mut self,
+        output: &mut [f32],
+        requested_frames: usize,
+    ) -> StreamingRead {
+        self.read_interleaved_inner(output, requested_frames, false, true, || {})
     }
 
-    test_access! {
-
-        #[cfg(any(test,feature="test-support"))]
-        pub(crate) fn read_interleaved_with_test_hook(
-            &mut self,
-            output: &mut [f32],
-            requested_frames: usize,
-            after_first_frame: impl FnOnce(),
-        ) -> StreamingRead {
-            self.read_interleaved_inner(output, requested_frames, false, true, after_first_frame)
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn read_interleaved_with_test_hook(
+        &mut self,
+        output: &mut [f32],
+        requested_frames: usize,
+        after_first_frame: impl FnOnce(),
+    ) -> StreamingRead {
+        self.read_interleaved_inner(output, requested_frames, false, true, after_first_frame)
     }
 
     pub(super) fn read_interleaved_inner(

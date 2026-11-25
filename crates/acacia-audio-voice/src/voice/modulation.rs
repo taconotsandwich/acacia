@@ -304,8 +304,6 @@ impl ModulatorSource {
         }
     }
 }
-test_access! {
-
 #[derive(Debug, Clone, Copy)]
 pub struct ModulatorState {
     sidechain: super::sidechain::SidechainEnvelope,
@@ -316,47 +314,41 @@ pub struct ModulatorState {
     random_value: f32,
     release: Option<(f64, f32)>,
 }
-}
 
 impl ModulatorState {
-    test_access! {
-        pub fn control(&mut self, action: ModulatorAction) {
-            if action.validate(self.definition).is_err() {
-                return;
-            }
-            match action {
-                ModulatorAction::Restart { release } => {
-                    *self = Self::new(self.definition);
-                    if release {
-                        self.key_off();
-                    }
+    pub fn control(&mut self, action: ModulatorAction) {
+        if action.validate(self.definition).is_err() {
+            return;
+        }
+        match action {
+            ModulatorAction::Restart { release } => {
+                *self = Self::new(self.definition);
+                if release {
+                    self.key_off();
                 }
-                ModulatorAction::Release => self.key_off(),
             }
+            ModulatorAction::Release => self.key_off(),
         }
     }
 
-    test_access! {
-
-        pub fn new(definition: Modulator) -> Self {
-            let phase = match definition.source {
-                ModulatorSource::Lfo { phase, .. } => f64::from(phase),
-                _ => 0.0,
-            };
-            let mut random_state = match definition.source {
-                ModulatorSource::Random { seed, .. } => seed,
-                _ => 0,
-            };
-            let random_value = random(&mut random_state);
-            Self {
-                sidechain: Default::default(),
-                definition,
-                seconds: 0.0,
-                phase,
-                random_state,
-                random_value,
-                release: None,
-            }
+    pub fn new(definition: Modulator) -> Self {
+        let phase = match definition.source {
+            ModulatorSource::Lfo { phase, .. } => f64::from(phase),
+            _ => 0.0,
+        };
+        let mut random_state = match definition.source {
+            ModulatorSource::Random { seed, .. } => seed,
+            _ => 0,
+        };
+        let random_value = random(&mut random_state);
+        Self {
+            sidechain: Default::default(),
+            definition,
+            seconds: 0.0,
+            phase,
+            random_state,
+            random_value,
+            release: None,
         }
     }
 
@@ -370,23 +362,17 @@ impl ModulatorState {
             _ => None,
         }
     }
-    test_access! {
-
-        pub fn target(&self) -> ModulationTarget {
-            self.definition.target
-        }
+    pub fn target(&self) -> ModulationTarget {
+        self.definition.target
     }
 
     pub fn combination(&self) -> ModulationCombination {
         self.definition.combination
     }
-    test_access! {
-
-        pub fn key_off(&mut self) {
-            if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. })
-            {
-                self.release = Some((self.seconds, self.value()));
-            }
+    pub fn key_off(&mut self) {
+        if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. })
+        {
+            self.release = Some((self.seconds, self.value()));
         }
     }
 
@@ -453,38 +439,35 @@ impl ModulatorState {
             }
         }
     }
-    test_access! {
-
-        pub fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
-            if let ModulatorSource::Sidechain {
-                attack, release, ..
-            } = self.definition.source
-            {
-                self.sidechain.advance(input, sample_rate, attack, release);
-            }
-            let value = self.value();
-            let seconds = 1.0 / f64::from(sample_rate.max(1));
-            self.seconds += seconds;
-            let frequency = match self.definition.source {
-                ModulatorSource::Lfo { frequency_hz, .. } => frequency_hz,
-                ModulatorSource::Random { rate_hz, .. } => rate_hz,
-                ModulatorSource::Ahdsr { .. } | ModulatorSource::Sidechain { .. } => 0.0,
-            };
-            self.phase += f64::from(frequency) * seconds;
-            // Roundoff from repeated phase increments must not delay an exact
-            // cycle boundary by one output sample (for example 7 Hz at 48 kHz).
-            if self.phase >= 1.0 - 1e-12 {
-                // Jump over unused random values in constant time even for unusually
-                // low output rates. The generator state advances once per cycle.
-                let cycles = (self.phase + 1e-12).floor() as u64;
-                self.phase = (self.phase - cycles as f64).max(0.0);
-                self.random_state = self
-                    .random_state
-                    .wrapping_add(0x9e3779b97f4a7c15u64.wrapping_mul(cycles - 1));
-                self.random_value = random(&mut self.random_state);
-            }
-            value
+    pub fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
+        if let ModulatorSource::Sidechain {
+            attack, release, ..
+        } = self.definition.source
+        {
+            self.sidechain.advance(input, sample_rate, attack, release);
         }
+        let value = self.value();
+        let seconds = 1.0 / f64::from(sample_rate.max(1));
+        self.seconds += seconds;
+        let frequency = match self.definition.source {
+            ModulatorSource::Lfo { frequency_hz, .. } => frequency_hz,
+            ModulatorSource::Random { rate_hz, .. } => rate_hz,
+            ModulatorSource::Ahdsr { .. } | ModulatorSource::Sidechain { .. } => 0.0,
+        };
+        self.phase += f64::from(frequency) * seconds;
+        // Roundoff from repeated phase increments must not delay an exact
+        // cycle boundary by one output sample (for example 7 Hz at 48 kHz).
+        if self.phase >= 1.0 - 1e-12 {
+            // Jump over unused random values in constant time even for unusually
+            // low output rates. The generator state advances once per cycle.
+            let cycles = (self.phase + 1e-12).floor() as u64;
+            self.phase = (self.phase - cycles as f64).max(0.0);
+            self.random_state = self
+                .random_state
+                .wrapping_add(0x9e3779b97f4a7c15u64.wrapping_mul(cycles - 1));
+            self.random_value = random(&mut self.random_state);
+        }
+        value
     }
 }
 

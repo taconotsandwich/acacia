@@ -21,8 +21,6 @@ pub mod configure;
 #[cfg(not(feature = "test-support"))]
 mod configure;
 pub(super) use configure::PreparedStreamPolicy;
-test_access! {
-
 pub(super) struct DecodedStream {
     read_limit: ReadLimit,
     decoded_frames: u64,
@@ -38,7 +36,6 @@ pub(super) struct DecodedStream {
     source_position: u64,
     ended: bool,
     input: DecodeInput,
-}
 }
 
 impl DecodedStream {

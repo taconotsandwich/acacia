@@ -9,49 +9,43 @@ mod state;
 pub(super) use state::SourceMapState;
 
 pub(super) const CAPACITY: usize = 16_384;
-test_access! {
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SourceFrame {
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub start: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub start: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub end: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub end: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub advanced: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub advanced: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub loop_start: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub loop_start: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub loop_end: f64,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub loop_end: f64,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub looping: bool,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub looping: bool,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub stream: Option<StreamFrame>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     pub stream: Option<StreamFrame>,
 }
-}
-
-test_access! {
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StreamFrame {
     pub route: u8,
     pub generation: u64,
     pub consumed: u64,
-}
 }
 
 impl SourceFrame {
@@ -80,22 +74,16 @@ impl SourceFrame {
         }
     }
 }
-test_access! {
-
 #[derive(Clone, Copy, Debug)]
 struct Entry {
     index: u64,
     frame: SourceFrame,
 }
-}
-
-test_access! {
 
 /// Retains native source positions while FFT and sinc lookahead read ahead of
 /// playback. Callers drain processed PCM before pushing more native input.
 pub struct SourceMap {
     frames: DspBuffer<Entry>,
-}
 }
 
 impl SourceMap {
@@ -114,21 +102,15 @@ impl SourceMap {
             )?,
         })
     }
-    test_access! {
-
-        pub fn reset(&mut self) {
-            for entry in &mut self.frames {
-                entry.index = u64::MAX;
-            }
+    pub fn reset(&mut self) {
+        for entry in &mut self.frames {
+            entry.index = u64::MAX;
         }
     }
 
-    test_access! {
-
-        pub fn push(&mut self, index: u64, frame: SourceFrame) {
-            let slot = index as usize % self.frames.len();
-            self.frames[slot] = Entry { index, frame };
-        }
+    pub fn push(&mut self, index: u64, frame: SourceFrame) {
+        let slot = index as usize % self.frames.len();
+        self.frames[slot] = Entry { index, frame };
     }
 
     pub fn get(&self, index: u64) -> SourceFrame {

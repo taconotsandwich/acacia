@@ -5,23 +5,16 @@ use super::RecordedAudioCommand;
 use acacia_audio_capture_api::JsonStorage;
 
 use acacia_audio_core::{AudioError, AudioMemory};
-test_access! {
-
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     Value,
     Group,
     Transition,
     Unavailable,
 }
-}
-test_access! {
-
-
-pub(crate) struct EncodedCommand {
+pub struct EncodedCommand {
     bytes: JsonStorage,
     pub kind: Kind,
-}
 }
 
 impl EncodedCommand {
@@ -49,12 +42,9 @@ impl EncodedCommand {
         let count = bytes.as_slice().len();
         Ok((Self { bytes, kind }, count))
     }
-    test_access! {
-
-        pub(crate) fn decode(&self) -> RecordedAudioCommand {
-            // Only the producer can change these bytes; it serializes this schema.
-            serde_json::from_slice(self.bytes.as_slice())
-                .expect("captured command matches its recorded schema")
-        }
+    pub fn decode(&self) -> RecordedAudioCommand {
+        // Only the producer can change these bytes; it serializes this schema.
+        serde_json::from_slice(self.bytes.as_slice())
+            .expect("captured command matches its recorded schema")
     }
 }

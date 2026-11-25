@@ -7,12 +7,9 @@ use acacia_audio_codec::StreamBufferOptionsInternal;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-test_access! {
-
 pub(crate) struct DecodeInput {
     pub(crate) samples: Vec<f32>,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
-}
 }
 
 impl DecodeInput {
@@ -44,45 +41,40 @@ impl DecodeInput {
         Self::new(samples, producer.memory())
     }
 }
-test_access! {
-
-pub(crate) struct PreparedStreamRequest {
+pub struct PreparedStreamRequest {
     pub(crate) request: StreamRequest,
     pub(crate) input: DecodeInput,
     pub(crate) release_input: Option<DecodeInput>,
     pub(crate) decoder: PreparedDecoder,
     pub(crate) release_decoder: Option<PreparedDecoder>,
 }
-}
 
 impl StreamRequest {
-    test_access! {
-        pub(crate) fn prepare(self) -> Result<PreparedStreamRequest, AudioError> {
-            self.buffers.validate()?;
-            let prepare_decoder = |producer: &StreamingVoiceProducer| {
-                PreparedDecoder::new(
-                    self.codec,
-                    self.source.clone(),
-                    Some((self.source_rate, producer.channels())),
-                    producer.memory(),
-                )
-            };
-            let decoder = prepare_decoder(&self.producer)?;
-            let release_decoder = self.release.as_ref().map(prepare_decoder).transpose()?;
-            let input = DecodeInput::for_stream(self.buffers, &self.producer)?;
-            let release_input = self
-                .release
-                .as_ref()
-                .map(|producer| DecodeInput::for_stream(self.buffers, producer))
-                .transpose()?;
-            Ok(PreparedStreamRequest {
-                request: self,
-                input,
-                release_input,
-                decoder,
-                release_decoder,
-            })
-        }
+    pub fn prepare(self) -> Result<PreparedStreamRequest, AudioError> {
+        self.buffers.validate()?;
+        let prepare_decoder = |producer: &StreamingVoiceProducer| {
+            PreparedDecoder::new(
+                self.codec,
+                self.source.clone(),
+                Some((self.source_rate, producer.channels())),
+                producer.memory(),
+            )
+        };
+        let decoder = prepare_decoder(&self.producer)?;
+        let release_decoder = self.release.as_ref().map(prepare_decoder).transpose()?;
+        let input = DecodeInput::for_stream(self.buffers, &self.producer)?;
+        let release_input = self
+            .release
+            .as_ref()
+            .map(|producer| DecodeInput::for_stream(self.buffers, producer))
+            .transpose()?;
+        Ok(PreparedStreamRequest {
+            request: self,
+            input,
+            release_input,
+            decoder,
+            release_decoder,
+        })
     }
 }
 

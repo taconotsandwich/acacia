@@ -14,12 +14,7 @@ pub enum Recorded<S = RecordedSpatializers> {
         spatializer: Option<Box<S>>,
     },
 }
-test_access! {
-
 pub(super) type Borrowed<'a> = Recorded<BorrowedSpatializers<'a>>;
-}
-
-test_access! {
 
 /// A spatializer that cannot save its state has no recipe, as at voice start.
 pub(super) fn capture(command: &OutputCommand) -> Option<Borrowed<'_>> {
@@ -35,7 +30,6 @@ pub(super) fn capture(command: &OutputCommand) -> Option<Borrowed<'_>> {
             },
         }),
     }
-}
 }
 
 pub(super) fn kind(command: &OutputCommand) -> &'static str {

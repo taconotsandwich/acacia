@@ -69,87 +69,82 @@ fn release(slot: usize) {
     drop(PRODUCERS[slot].control.take());
     PRODUCERS[slot].claimed.store(false, Ordering::Release);
 }
-test_access! {
-
 pub(crate) struct RenderWorker {
     wake: super::RenderWake,
     control: Arc<WorkerControl>,
 }
-}
 
 impl RenderWorker {
-    test_access! {
-        pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-            let preparation_error = |error: acacia_audio_core::AudioError| {
-                cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
-            };
-            let reservation = output
-                .consumer
-                .memory
-                .reserve(
-                    acacia_audio_core::AudioMemoryCategory::Streams,
-                    size_of::<ProducerState>() as u64,
-                )
-                .map_err(preparation_error)?;
-            let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
-            output.pump();
-            let wake = output
-                .producer
-                .lock()
-                .expect("new output renderer")
-                .wake
-                .clone();
-            let Some(slot) = PRODUCERS.iter().position(|slot| {
-                slot.claimed
-                    .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-                    .is_ok()
-            }) else {
+    pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        let preparation_error = |error: acacia_audio_core::AudioError| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        };
+        let reservation = output
+            .consumer
+            .memory
+            .reserve(
+                acacia_audio_core::AudioMemoryCategory::Streams,
+                size_of::<ProducerState>() as u64,
+            )
+            .map_err(preparation_error)?;
+        let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
+        output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
+        let Some(slot) = PRODUCERS.iter().position(|slot| {
+            slot.claimed
+                .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_ok()
+        }) else {
+            return Err(cpal::Error::with_message(
+                cpal::ErrorKind::Other,
+                format!(
+                    "audio producer: {PRODUCER_SLOTS} earlier render workers have not stopped yet"
+                ),
+            ));
+        };
+        PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
+            output,
+            control: Arc::clone(&control),
+            _reservation: reservation,
+        })));
+        PRODUCERS[slot].control.store(Some(Arc::clone(&control)));
+        let worker = match run_audio_producer(
+            &IMPORT_META.with(ImportMeta::url),
+            wasm_bindgen::module(),
+            wasm_bindgen::memory(),
+            wasm_bindgen::exports(),
+            slot,
+        ) {
+            Ok(worker) => worker,
+            Err(error) => {
+                // A synchronous exception means no worker was started.
+                release(slot);
                 return Err(cpal::Error::with_message(
                     cpal::ErrorKind::Other,
-                    format!(
-                        "audio producer: {PRODUCER_SLOTS} earlier render workers have not stopped yet"
-                    ),
+                    format!("audio producer: {error:?}"),
                 ));
-            };
-            PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
-                output,
-                control: Arc::clone(&control),
-                _reservation: reservation,
-            })));
-            PRODUCERS[slot].control.store(Some(Arc::clone(&control)));
-            let worker = match run_audio_producer(
-                &IMPORT_META.with(ImportMeta::url),
-                wasm_bindgen::module(),
-                wasm_bindgen::memory(),
-                wasm_bindgen::exports(),
-                slot,
-            ) {
-                Ok(worker) => worker,
-                Err(error) => {
-                    // A synchronous exception means no worker was started.
-                    release(slot);
-                    return Err(cpal::Error::with_message(
-                        cpal::ErrorKind::Other,
-                        format!("audio producer: {error:?}"),
-                    ));
-                }
-            };
-            let done = worker.done();
-            let closing = control.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                // JS settles this promise only once the worker can no longer enter
-                // WASM. Keep the slot claimed until then.
-                let result = wasm_bindgen_futures::JsFuture::from(done).await;
-                release(slot);
-                if !closing.stopped.load(Ordering::Acquire)
-                    && let Err(error) = result
-                {
-                    closing.failed.store(true, Ordering::Release);
-                    web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
-                }
-            });
-            Ok(Self { wake, control })
-        }
+            }
+        };
+        let done = worker.done();
+        let closing = control.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            // JS settles this promise only once the worker can no longer enter
+            // WASM. Keep the slot claimed until then.
+            let result = wasm_bindgen_futures::JsFuture::from(done).await;
+            release(slot);
+            if !closing.stopped.load(Ordering::Acquire)
+                && let Err(error) = result
+            {
+                closing.failed.store(true, Ordering::Release);
+                web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
+            }
+        });
+        Ok(Self { wake, control })
     }
 
     pub(in crate::output) fn has_failed(&self) -> bool {

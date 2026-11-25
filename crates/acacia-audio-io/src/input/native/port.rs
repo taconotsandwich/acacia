@@ -26,40 +26,38 @@ pub(super) struct CapturePort {
 }
 
 impl CapturePort {
-    test_access! {
-        pub(super) fn new(
-            writer: CaptureWriter,
-            source_channel: Option<u16>,
-            session: Arc<crate::session::Session>,
-            wake: crossbeam_channel::Sender<()>,
-        ) -> Result<Arc<Self>, AudioError> {
-            let shared = writer.shared();
-            // Admit the port and bounded slot array; crossbeam's private channel
-            // bookkeeping is not part of this owned payload calculation.
-            let bytes = size_of::<Self>()
-                + size_of::<[std::sync::atomic::AtomicUsize; 2]>()
-                + 8 * size_of::<(AtomicU64, (u64, cpal::Error))>();
-            let reservation = shared
-                .memory()
-                .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
-                .transpose()?;
-            let (errors, pending_errors) = crossbeam_channel::bounded(8);
-            Ok(Arc::new(Self {
-                shared,
-                format: writer.format(),
-                source_channel,
-                writer: Mutex::new((writer, session.capture_epoch())),
-                device_epoch: AtomicU64::new(session.device_epoch()),
-                session,
-                active: AtomicU64::new(0),
-                route_changed: AtomicU64::new(0),
-                next: AtomicU64::new(1),
-                errors,
-                pending_errors,
-                wake,
-                _reservation: reservation,
-            }))
-        }
+    pub(super) fn new(
+        writer: CaptureWriter,
+        source_channel: Option<u16>,
+        session: Arc<crate::session::Session>,
+        wake: crossbeam_channel::Sender<()>,
+    ) -> Result<Arc<Self>, AudioError> {
+        let shared = writer.shared();
+        // Admit the port and bounded slot array; crossbeam's private channel
+        // bookkeeping is not part of this owned payload calculation.
+        let bytes = size_of::<Self>()
+            + size_of::<[std::sync::atomic::AtomicUsize; 2]>()
+            + 8 * size_of::<(AtomicU64, (u64, cpal::Error))>();
+        let reservation = shared
+            .memory()
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
+        let (errors, pending_errors) = crossbeam_channel::bounded(8);
+        Ok(Arc::new(Self {
+            shared,
+            format: writer.format(),
+            source_channel,
+            writer: Mutex::new((writer, session.capture_epoch())),
+            device_epoch: AtomicU64::new(session.device_epoch()),
+            session,
+            active: AtomicU64::new(0),
+            route_changed: AtomicU64::new(0),
+            next: AtomicU64::new(1),
+            errors,
+            pending_errors,
+            wake,
+            _reservation: reservation,
+        }))
     }
 
     pub(super) fn next_id(&self) -> u64 {

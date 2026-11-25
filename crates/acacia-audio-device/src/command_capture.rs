@@ -71,3 +71,7 @@ pub type RecordedMixerState<
 
 mod control;
 pub use control::{AudioCommandCapture, AudioCommandReplay};
+
+#[cfg(test)]
+#[path = "tests/command_capture.rs"]
+mod command_capture_tests;

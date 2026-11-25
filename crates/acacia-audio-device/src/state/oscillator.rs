@@ -4,8 +4,6 @@ use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
 use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorInternal;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-test_access! {
-
 #[derive(Clone, Copy)]
 pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
@@ -16,8 +14,10 @@ pub(crate) enum StartSource<'a> {
     ),
     Graph(&'a acacia_audio_source_graph::SourceGraph),
     Oscillator(OscillatorOptions),
-    Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
-}
+    Granular(
+        &'a AudioClip,
+        acacia_audio_voice::voice::granular::GranularOptions,
+    ),
 }
 
 impl<'a> StartSource<'a> {
@@ -39,61 +39,59 @@ impl<'a> StartSource<'a> {
                 .expect("prepared graph has an audio output"),
         }
     }
-    test_access! {
-        pub(super) fn validate(
-            self,
-            output_rate: u32,
-            options: &PlayOptions,
-        ) -> Result<(), AudioError> {
-            match self {
-                Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
-                Self::Midi(_, timeline, sampler) => {
-                    sampler.validate_timeline(timeline, output_rate)?;
-                    if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                    {
-                        return Err(AudioError::InvalidParameter {
-                            name: "MIDI sampler",
-                            reason: "use MIDI timeline controls for seek and looping",
-                        });
-                    }
-                    Ok(())
+    pub(super) fn validate(
+        self,
+        output_rate: u32,
+        options: &PlayOptions,
+    ) -> Result<(), AudioError> {
+        match self {
+            Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
+            Self::Midi(_, timeline, sampler) => {
+                sampler.validate_timeline(timeline, output_rate)?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "MIDI sampler",
+                        reason: "use MIDI timeline controls for seek and looping",
+                    });
                 }
-                Self::Graph(graph) => {
-                    if graph.sample_rate() != output_rate
-                        || options.start_seconds != 0.0
-                        || options.looping
-                        || options.loop_region.is_some()
-                    {
-                        return Err(AudioError::InvalidParameter {
-                            name: "graph",
-                            reason: "requires its prepared sample rate and does not support clip seek or looping options",
-                        });
-                    }
-                    Ok(())
+                Ok(())
+            }
+            Self::Graph(graph) => {
+                if graph.sample_rate() != output_rate
+                    || options.start_seconds != 0.0
+                    || options.looping
+                    || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "graph",
+                        reason: "requires its prepared sample rate and does not support clip seek or looping options",
+                    });
                 }
-                Self::Granular(clip, granular) => {
-                    acacia_audio_voice::voice::granular::validate_clip(clip)?;
-                    granular.validate()?;
-                    if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                    {
-                        return Err(acacia_audio_voice::voice::granular::invalid(
-                            "granular",
-                            "use granular looping and seek controls",
-                        ));
-                    }
-                    Ok(())
+                Ok(())
+            }
+            Self::Granular(clip, granular) => {
+                acacia_audio_voice::voice::granular::validate_clip(clip)?;
+                granular.validate()?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(acacia_audio_voice::voice::granular::invalid(
+                        "granular",
+                        "use granular looping and seek controls",
+                    ));
                 }
-                Self::Oscillator(oscillator) => {
-                    oscillator.validate(output_rate)?;
-                    if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                    {
-                        return Err(AudioError::InvalidParameter {
-                            name: "oscillator",
-                            reason: "live oscillators have no clip to seek or loop",
-                        });
-                    }
-                    Ok(())
+                Ok(())
+            }
+            Self::Oscillator(oscillator) => {
+                oscillator.validate(output_rate)?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "oscillator",
+                        reason: "live oscillators have no clip to seek or loop",
+                    });
                 }
+                Ok(())
             }
         }
     }

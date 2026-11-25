@@ -61,31 +61,24 @@ pub struct StreamDriver {
     thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
-test_access! {
-
-pub(crate) struct SharedDriver {
+pub struct SharedDriver {
     clock: Arc<DspClock>,
     stopped: AtomicBool,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub state: Mutex<DriverState>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     state: Mutex<DriverState>,
     storage: Arc<acacia_audio_core::memory::MemoryReservation>,
 }
-}
-test_access! {
-
-
-struct DriverState {
+pub struct DriverState {
     buffers: Option<acacia_audio_codec::stream::buffers::StreamBufferOptions>,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub receiver: Receiver<PreparedStreamRequest>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     receiver: Receiver<PreparedStreamRequest>,
     set: StreamSet,
     reclaim_rx: Arc<dyn ReclaimDrainer>,
     _queue_storage: acacia_audio_core::memory::MemoryReservation,
-}
 }
 
 impl StreamDriver {
@@ -261,25 +254,22 @@ impl StreamDriver {
         state.buffers = Some(options);
         Ok(())
     }
-    test_access! {
-
-        fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
-            let mut request = request.prepare()?;
-            // The receiver is shared with manual rendering and outlives worker
-            // shutdown. Admission must serialize with the final queue drain.
-            let state = self.shared.state.lock().expect("audio stream admission");
-            if self.shared.stopped.load(Ordering::Acquire) {
-                return Err(AudioError::CommandQueueFull);
-            }
-            // Preparation can race a global policy change. Apply the latest policy
-            // before enqueueing; these consumers have not been handed to playback.
-            if let Some(buffers) = state.buffers {
-                request.configure(buffers)?;
-            }
-            self.sender
-                .try_send(request)
-                .map_err(|_| AudioError::CommandQueueFull)
+    pub fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
+        let mut request = request.prepare()?;
+        // The receiver is shared with manual rendering and outlives worker
+        // shutdown. Admission must serialize with the final queue drain.
+        let state = self.shared.state.lock().expect("audio stream admission");
+        if self.shared.stopped.load(Ordering::Acquire) {
+            return Err(AudioError::CommandQueueFull);
         }
+        // Preparation can race a global policy change. Apply the latest policy
+        // before enqueueing; these consumers have not been handed to playback.
+        if let Some(buffers) = state.buffers {
+            request.configure(buffers)?;
+        }
+        self.sender
+            .try_send(request)
+            .map_err(|_| AudioError::CommandQueueFull)
     }
 
     #[cfg(target_arch = "wasm32")]

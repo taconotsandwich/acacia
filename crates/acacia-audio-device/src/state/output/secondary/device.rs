@@ -91,13 +91,10 @@ pub(super) fn open(
     )?;
     Ok((owner, format))
 }
-test_access! {
-
 /// The same split the main stream makes: an xrun or a route change does not
 /// end a stream, and anything else needs a new one. A secondary stops here.
-pub(super) fn stream_error(shared: &SecondaryShared, error: &cpal::Error) {
+pub fn stream_error(shared: &SecondaryShared, error: &cpal::Error) {
     if acacia_audio_io::output::requires_rebuild(error.kind()) {
         shared.report_lost(error.to_string());
     }
-}
 }

@@ -187,17 +187,14 @@ pub fn validate_device_request(
     Ok(())
 }
 
-test_access! {
-
 #[derive(Default)]
-pub(crate) struct OutputState {
+pub struct OutputState {
     haptics: haptics::HapticBuses,
     objects: objects::AudioObjects,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub secondaries: Vec<secondary::SecondaryOutput>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     secondaries: Vec<secondary::SecondaryOutput>,
-}
 }
 
 impl AudioState {

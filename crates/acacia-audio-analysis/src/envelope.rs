@@ -117,23 +117,21 @@ pub struct EnvelopeAnalyzer {
 }
 
 impl EnvelopeOptions {
-    test_access! {
-        pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
-            let options = self;
-            if sample_rate == 0
-                || !options.attack_ms.is_finite()
-                || !(0.0..=60_000.0).contains(&options.attack_ms)
-                || !options.release_ms.is_finite()
-                || !(0.0..=60_000.0).contains(&options.release_ms)
-                || !(1..=65_536).contains(&options.hop_size)
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "envelope",
-                    reason: "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive",
-                });
-            }
-            Ok(())
+    pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
+        let options = self;
+        if sample_rate == 0
+            || !options.attack_ms.is_finite()
+            || !(0.0..=60_000.0).contains(&options.attack_ms)
+            || !options.release_ms.is_finite()
+            || !(0.0..=60_000.0).contains(&options.release_ms)
+            || !(1..=65_536).contains(&options.hop_size)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "envelope",
+                reason: "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive",
+            });
         }
+        Ok(())
     }
 }
 

@@ -198,156 +198,153 @@ impl AudioState {
             },
         ))
     }
-    test_access! {
-
-        /// Play a live stream at its own rate and width; the mixer converts it
-        /// for the bus. The voice is tracked like a clip's, so its state, volume,
-        /// pan, and stop work the same. It ends when the producer finishes and
-        /// has no clip to seek or loop.
-        pub(crate) fn play_stream(
-            &mut self,
-            stream: StreamingVoiceConsumer,
-            play: StreamPlay,
-        ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
-            play.concurrency.validate()?;
-            self.reconcile_voices();
-            let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
-            let format = stream.monitor();
-            validate_render_format(
-                format.sample_rate(),
-                format.channels(),
-                self.clock.sample_rate(),
-            )
-            .inspect_err(|_| self.diagnostics.reject_voice())?;
-            validate_non_negative(play.volume, "volume")?;
-            let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
-            let resample_history = acacia_audio_core::PreparedResampleHistory::new(
-                stream.monitor().channels(),
+    /// Play a live stream at its own rate and width; the mixer converts it
+    /// for the bus. The voice is tracked like a clip's, so its state, volume,
+    /// pan, and stop work the same. It ends when the producer finishes and
+    /// has no clip to seek or loop.
+    pub(crate) fn play_stream(
+        &mut self,
+        stream: StreamingVoiceConsumer,
+        play: StreamPlay,
+    ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+        play.concurrency.validate()?;
+        self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
+        let format = stream.monitor();
+        validate_render_format(
+            format.sample_rate(),
+            format.channels(),
+            self.clock.sample_rate(),
+        )
+        .inspect_err(|_| self.diagnostics.reject_voice())?;
+        validate_non_negative(play.volume, "volume")?;
+        let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
+        let resample_history = acacia_audio_core::PreparedResampleHistory::new(
+            stream.monitor().channels(),
+            &self.memory(),
+        )?;
+        let default_mix_matrix = self.default_mix_matrix(
+            &acacia_audio_core::SpeakerLayout::for_channels(stream.monitor().channels())
+                .expect("validated stream channels"),
+        )?;
+        let voice = VirtualVoice {
+            id: VoiceId(0),
+            position: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            volume: play.volume,
+            playback_rate: 1.0,
+            pan: 0.0,
+            priority: play.priority,
+            protected: play.concurrency.protected,
+            min_distance: 1.0,
+            max_distance: 100.0,
+            attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
+                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
                 &self.memory(),
-            )?;
-            let default_mix_matrix = self.default_mix_matrix(
-                &acacia_audio_core::SpeakerLayout::for_channels(stream.monitor().channels())
-                    .expect("validated stream channels"),
-            )?;
-            let voice = VirtualVoice {
-                id: VoiceId(0),
-                position: Vec3::ZERO,
-                velocity: Vec3::ZERO,
-                volume: play.volume,
-                playback_rate: 1.0,
-                pan: 0.0,
-                priority: play.priority,
-                protected: play.concurrency.protected,
-                min_distance: 1.0,
-                max_distance: 100.0,
-                attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
-                    &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
-                    &self.memory(),
-                )?,
-                state: VoiceState::Playing,
-                bus: play.bus,
-                playback_position: 0,
+            )?,
+            state: VoiceState::Playing,
+            bus: play.bus,
+            playback_position: 0,
+        };
+        let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
+        let allocation = self
+            .voice_pool
+            .allocate_reversible(voice)
+            .inspect_err(|_| {
+                self.diagnostics.reject_voice();
+            })?;
+        let voice_id = allocation.id;
+        let time_stretch_format = (format.sample_rate(), format.channels());
+        let ambisonic_options = ambisonic
+            .as_ref()
+            .map(|value| std::sync::Mutex::new(value.options()));
+        let start = VoiceStart {
+            ambisonic,
+            resample_history,
+            mix_matrix: None,
+            default_mix_matrix: Some(default_mix_matrix),
+            evicted_voice: allocation.evicted_voice(),
+            time_stretch: None,
+            ducking: acacia_audio_mixer::command::DuckingRamp::default(),
+            key_off: false,
+            preset_pending: false,
+            virtualization: Default::default(),
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+            effects: Default::default(),
+            sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+            spatializer: None,
+            listeners: Default::default(),
+            monitor: Some(monitor.clone()),
+            bus: play.bus,
+            priority: play.priority,
+            protected: play.concurrency.protected,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            fade_in: play.fade_in,
+            volume: play.volume,
+            playback_rate: 1.0,
+            pan: 0.0,
+            spatial: None,
+        };
+        let command = AudioCommand::PlayStream {
+            voice_id,
+            stream,
+            release: None,
+            start,
+        };
+        let ducking =
+            match self.send_concurrent_start(voice_id, command, &play.concurrency, play.retiring) {
+                Ok(ducking) => ducking,
+                Err(error) => {
+                    self.voice_pool.rollback(allocation);
+                    return Err(error);
+                }
             };
-            let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
-            let allocation = self
-                .voice_pool
-                .allocate_reversible(voice)
-                .inspect_err(|_| {
-                    self.diagnostics.reject_voice();
-                })?;
-            let voice_id = allocation.id;
-            let time_stretch_format = (format.sample_rate(), format.channels());
-            let ambisonic_options = ambisonic
-                .as_ref()
-                .map(|value| std::sync::Mutex::new(value.options()));
-            let start = VoiceStart {
-                ambisonic,
-                resample_history,
+        self.tracked_voices.commit_growth(storage);
+        self.tracked_voices.insert_reserved(
+            voice_id,
+            TrackedVoice {
+                #[cfg(feature = "convolution")]
+                preset_load: Default::default(),
+                reverb_level: 1.0,
+                position: std::sync::Mutex::new(None),
+                geometry: None,
+                listener_occlusion: Default::default(),
+                ambisonic: ambisonic_options,
+                named_spatializer: None,
+                mix_channels: time_stretch_format.1,
                 mix_matrix: None,
-                default_mix_matrix: Some(default_mix_matrix),
-                evicted_voice: allocation.evicted_voice(),
-                time_stretch: None,
-                ducking: acacia_audio_mixer::command::DuckingRamp::default(),
-                key_off: false,
-                preset_pending: false,
-                virtualization: Default::default(),
+                listeners: std::sync::atomic::AtomicU16::new(
+                    acacia_audio_spatial::spatial::listeners::ListenerSelection::default().bits(),
+                ),
+                ducking_sent: ducking.envelope.target,
+                ducking,
+                transition_source: None,
+                time_stretch: Default::default(),
+                time_stretch_format: Some(time_stretch_format),
+                time_stretch_prepared: false,
+                transpose_automation: Default::default(),
                 modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-                effects: Default::default(),
+                oscillator: None,
+                graph: None,
+                granular: None,
+                midi: None,
+                tape_speed: 1.0,
+                automation: Default::default(),
+                pcm: std::array::from_fn(|_| None),
                 sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-                spatializer: None,
-                listeners: Default::default(),
-                monitor: Some(monitor.clone()),
-                bus: play.bus,
-                priority: play.priority,
-                protected: play.concurrency.protected,
-                start_at: None,
-                start_frame: 0,
+                effect_order: Default::default(),
+                effects: std::array::from_fn(|_| None),
+                monitor: monitor.clone(),
+                clip: None,
                 looping: false,
                 loop_region: None,
-                fade_in: play.fade_in,
-                volume: play.volume,
-                playback_rate: 1.0,
-                pan: 0.0,
-                spatial: None,
-            };
-            let command = AudioCommand::PlayStream {
-                voice_id,
-                stream,
-                release: None,
-                start,
-            };
-            let ducking =
-                match self.send_concurrent_start(voice_id, command, &play.concurrency, play.retiring) {
-                    Ok(ducking) => ducking,
-                    Err(error) => {
-                        self.voice_pool.rollback(allocation);
-                        return Err(error);
-                    }
-                };
-            self.tracked_voices.commit_growth(storage);
-            self.tracked_voices.insert_reserved(
-                voice_id,
-                TrackedVoice {
-                    #[cfg(feature = "convolution")]
-                    preset_load: Default::default(),
-                    reverb_level: 1.0,
-                    position: std::sync::Mutex::new(None),
-                    geometry: None,
-                    listener_occlusion: Default::default(),
-                    ambisonic: ambisonic_options,
-                    named_spatializer: None,
-                    mix_channels: time_stretch_format.1,
-                    mix_matrix: None,
-                    listeners: std::sync::atomic::AtomicU16::new(
-                        acacia_audio_spatial::spatial::listeners::ListenerSelection::default().bits(),
-                    ),
-                    ducking_sent: ducking.envelope.target,
-                    ducking,
-                    transition_source: None,
-                    time_stretch: Default::default(),
-                    time_stretch_format: Some(time_stretch_format),
-                    time_stretch_prepared: false,
-                    transpose_automation: Default::default(),
-                    modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-                    oscillator: None,
-                    graph: None,
-                    granular: None,
-                    midi: None,
-                    tape_speed: 1.0,
-                    automation: Default::default(),
-                    pcm: std::array::from_fn(|_| None),
-                    sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-                    effect_order: Default::default(),
-                    effects: std::array::from_fn(|_| None),
-                    monitor: monitor.clone(),
-                    clip: None,
-                    looping: false,
-                    loop_region: None,
-                },
-            );
-            self.refresh_voice_concurrency();
-            Ok((voice_id, monitor))
-        }
+            },
+        );
+        self.refresh_voice_concurrency();
+        Ok((voice_id, monitor))
     }
 }
 

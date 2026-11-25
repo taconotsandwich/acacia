@@ -10,15 +10,12 @@ pub(super) struct RecordedHistory<M = Vec<u32>> {
     samples: M,
     cursor: usize,
 }
-test_access! {
-
 #[derive(Debug)]
 pub(super) struct History {
     signal: GraphSignal,
     channels: usize,
     samples: DspBuffer<u32>,
     cursor: usize,
-}
 }
 
 impl History {
@@ -98,22 +95,19 @@ impl History {
             GraphSignal::Trigger => Sample::Trigger(words[0] != 0),
         }
     }
-    test_access! {
-
-        pub(super) fn push(&mut self, value: Sample) {
-            let words = &mut self.samples[self.cursor..self.cursor + self.channels];
-            match value {
-                Sample::Audio(frame) => {
-                    for (word, sample) in words.iter_mut().zip(frame) {
-                        *word = sample.to_bits();
-                    }
+    pub(super) fn push(&mut self, value: Sample) {
+        let words = &mut self.samples[self.cursor..self.cursor + self.channels];
+        match value {
+            Sample::Audio(frame) => {
+                for (word, sample) in words.iter_mut().zip(frame) {
+                    *word = sample.to_bits();
                 }
-                Sample::Float(value) => words[0] = value.to_bits(),
-                Sample::Integer(value) => words[0] = value as u32,
-                Sample::Boolean(value) | Sample::Trigger(value) => words[0] = u32::from(value),
             }
-            self.cursor = (self.cursor + self.channels) % self.samples.len();
+            Sample::Float(value) => words[0] = value.to_bits(),
+            Sample::Integer(value) => words[0] = value as u32,
+            Sample::Boolean(value) | Sample::Trigger(value) => words[0] = u32::from(value),
         }
+        self.cursor = (self.cursor + self.channels) % self.samples.len();
     }
 }
 
