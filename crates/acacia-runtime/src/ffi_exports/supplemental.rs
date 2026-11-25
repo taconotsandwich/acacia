@@ -62,6 +62,8 @@ pub(super) fn retain_supplemental_ffi_exports() {
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     retain!(acacia_script_cs::package_ffi::register);
+    #[cfg(feature = "test-fixtures")]
+    retain!(acacia_script_cs::test_fixtures::acacia_test_package_ffi_register);
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]

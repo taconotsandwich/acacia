@@ -38,11 +38,7 @@ pub mod hosting;
 
 pub mod package_ffi;
 
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
+#[cfg(feature = "test-fixtures")]
 pub mod test_fixtures;
 
 #[cfg(all(

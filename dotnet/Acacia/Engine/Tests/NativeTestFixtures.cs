@@ -23,6 +23,15 @@ internal static partial class NativeTestFixtures
     }
 
     /// <summary>
+    /// Register every enabled package's FFI hooks, as an engine host does
+    /// when it builds the scripting plugin. <see cref="NativeFfiFixture"/>
+    /// calls it once after it loads the runtime.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void acacia_test_package_ffi_register();
+
+    /// <summary>
     /// Bake a 10x10 walkable grid tile at the requested tile coordinate and
     /// return a pointer to ATIL-encoded bytes (length in <c>out_len</c>).
     /// The caller must free the buffer with
