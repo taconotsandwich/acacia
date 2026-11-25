@@ -115,9 +115,12 @@ fn animation_and_timeline_project_modules_are_package_split() {
             && !animation_src.contains("selected_timeline_view"),
         "project Timeline module must own Timeline creation, edits, and selection"
     );
+    let timeline_registration_src = include_str!("../../project/timeline/registration.rs");
     assert!(
         lifecycle_src.contains("use super::super::animation::animation_clip_inspector_fields;")
-            && lifecycle_src.contains("use super::super::timeline::timeline_inspector_fields;"),
+            && lifecycle_src.contains("use crate::package::asset_kinds;")
+            && !lifecycle_src.contains("timeline")
+            && timeline_registration_src.contains("inspector_fields: timeline_inspector_fields,"),
         "asset lifecycle must source Animation and Timeline inspector rows from their owning modules"
     );
 }
