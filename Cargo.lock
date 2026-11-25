@@ -1691,6 +1691,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-environment3d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
+ "acacia-shader-groups",
+]
+
+[[package]]
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
@@ -3292,6 +3300,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-environment3d-shader-aot",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",

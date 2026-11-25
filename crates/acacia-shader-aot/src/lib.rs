@@ -35,11 +35,8 @@ mod material_shader;
 mod package;
 mod project;
 mod selection;
-// Share the authored registries without linking gameplay back into their
-// own shader test toolchains.
-#[cfg(feature = "acacia-environment3d")]
-#[path = "../../acacia-environment/src/shader_registry.rs"]
-mod environment_registry;
+// Share the authored registry without linking gameplay back into its own
+// shader test toolchain.
 #[cfg(feature = "acacia-water")]
 #[path = "../../acacia-water/src/shader_registry.rs"]
 mod water_registry;
@@ -79,7 +76,10 @@ pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 /// and declared here, and packed content composes no further engine variants.
 pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     #[cfg(feature = "acacia-environment3d")]
-    ("acacia-environment", environment_registry::VARIANT_SETS),
+    (
+        "acacia-environment",
+        acacia_environment3d_shader_aot::VARIANT_SETS,
+    ),
     #[cfg(feature = "acacia-lighting2d")]
     (
         "acacia-lighting2d",

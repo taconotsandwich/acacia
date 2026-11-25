@@ -170,7 +170,10 @@ acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
 ]
-acacia-environment3d = ["acacia-rendering3d"]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment3d-shader-aot",
+]
 acacia-animation3d = ["acacia-core"]
 acacia-timeline = [
     "acacia-animation3d",
@@ -244,9 +247,10 @@ acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = 
 acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
+acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
-acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }
+acacia-environment = { path = "../acacia-environment", features = ["runtime-render"], optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }

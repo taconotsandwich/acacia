@@ -44,6 +44,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-editor-theme"
         | "acacia-editor-ui"
         | "acacia-engine-packages"
+        | "acacia-environment3d-shader-aot"
         | "acacia-fbx"
         | "acacia-gltf"
         | "acacia-graph"

@@ -80,6 +80,7 @@ _lint-runtime *args:
         -p acacia-engine-identity \
         -p acacia-engine-packages \
         -p acacia-environment \
+        -p acacia-environment3d-shader-aot \
         -p acacia-fbx \
         -p acacia-ffi-abi \
         -p acacia-file-lock \

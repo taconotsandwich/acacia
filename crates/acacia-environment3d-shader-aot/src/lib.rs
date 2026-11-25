@@ -1,4 +1,16 @@
+//! The environment package's shader groups for player bakes, and the sky and
+//! cloud shader registry they draw from.
+
+#![forbid(unsafe_code)]
+
 use acacia_shader::ShaderVariantSet;
+use acacia_shader_groups::ShaderGroup;
+
+pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
+    name: "acacia-environment",
+    requires: &[&["acacia-environment3d"]],
+    sets: VARIANT_SETS,
+}];
 
 const ATMOSPHERE: (&str, &str) = (
     "shaders/sky/atmosphere.wgsl",

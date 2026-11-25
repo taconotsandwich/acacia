@@ -53,7 +53,6 @@ runtime-render = [
     "dep:bytemuck",
     "dep:tracing",
 ]
-shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }

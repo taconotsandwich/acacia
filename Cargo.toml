@@ -33,6 +33,7 @@ members = [
     "crates/acacia-post-shader-aot",
     "crates/acacia-ui-shader-aot",
     "crates/acacia-vfx-shader-aot",
+    "crates/acacia-environment3d-shader-aot",
     "crates/acacia-wgsl-minify",
     "crates/acacia-graph",
     "crates/acacia-graph-view",

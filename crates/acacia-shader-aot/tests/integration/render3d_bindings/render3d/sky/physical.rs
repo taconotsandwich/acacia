@@ -85,7 +85,7 @@ pub(super) fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
         ),
         (
             "acacia-environment",
-            acacia_environment::shader_registry::VARIANT_SETS,
+            acacia_environment3d_shader_aot::VARIANT_SETS,
         ),
     ];
     crate::shared_shader_library::shared_library(&registries, shader_backend(gpu))
