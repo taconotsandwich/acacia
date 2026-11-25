@@ -11,10 +11,13 @@ explicit	breadth.acacia-dylib.hot-reload	acacia-dylib.hot-reload breadth tests	a
 explicit	breadth.acacia-editor-app.lib	Editor application plugin tests	acacia-editor-app	test|-p|acacia-editor-app|--features|import-worker-fixtures|--lib	lib	1800	import-worker	gpu-adapter
 explicit	breadth.acacia-editor-app.viewport	Editor viewport render tests	acacia-editor-app	test|-p|acacia-editor-app|--features|import-worker-fixtures|--test|integration	test:integration	1800	import-worker	gpu-adapter
 explicit	breadth.acacia-editor-ui	Editor UI unit breadth tests	acacia-editor-ui	test|-p|acacia-editor-ui|--lib	lib	1800	import-worker-managed-editor	dotnet-toolchain
+explicit	breadth.acacia-audio-editor	Audio editor unit breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-editor.audio-content	Audio editor audio-content breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--test|integration|--|audio_authoring::audio_delivery::|audio_authoring::audio_event::|audio_authoring::audio_music::	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-audio-editor.audio-mixer	Audio editor audio-mixer breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--test|integration|--|audio_authoring::audio_mixer::	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-audio-editor.audio-spatial	Audio editor audio-spatial breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--test|integration|--|audio_authoring::audio_monitor::|audio_authoring::audio_spatial::|audio_authoring::audio_sync::	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-audio-editor.audio-tools	Audio editor audio-tools breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline|--test|integration|--|audio_authoring::audio_audition::|audio_authoring::audio_graph::|audio_authoring::audio_media::|audio_authoring::audio_qualification::|audio_authoring::audio_remote::|audio_authoring::audio_timeline::	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
+explicit	breadth.acacia-audio-editor.doc	Audio editor doctests	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline|--doc	doc:acacia_audio_editor	1200	none	none
+explicit	breadth.acacia-audio-editor.integration	Audio editor integration breadth tests	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline|--test|integration|--|--skip|audio_authoring::	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-editor-ui.doc	Editor UI doctests	acacia-editor-ui	test|-p|acacia-editor-ui|--doc	doc:acacia_editor_ui	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-editor-ui.integration	Editor UI integration breadth tests	acacia-editor-ui	test|-p|acacia-editor-ui|--test|integration	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-fbx.animation	acacia-fbx.animation breadth tests	acacia-fbx	test|-p|acacia-fbx|--no-default-features|--features|animation|--test|integration|--|no_mesh_feature::	test:integration	600	none	none
@@ -71,7 +74,6 @@ default	-	-	acacia-animation2d-editor	test|-p|acacia-animation2d-editor|--featur
 default	-	-	acacia-animation3d-editor	test|-p|acacia-animation3d-editor|--features|runtime,host,graph	-	600	none	none
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
-default	-	-	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline	-	1200	none	none
 default	-	-	acacia-binary	-	-	300	none	none
 default	-	-	acacia-behavior-editor	test|-p|acacia-behavior-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-bindgen	test|-p|acacia-bindgen|--features|ui	-	600	none	none
