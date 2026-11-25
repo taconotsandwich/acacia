@@ -8,7 +8,6 @@ pub enum CargoFeatureContext {
     Runtime,
     Import,
     Scripting,
-    ScriptingFfi,
     Editor,
     EditorManifest,
     EditorRuntime,
@@ -82,7 +81,6 @@ pub(crate) fn features_of(
         CargoFeatureContext::Runtime => spec.runtime_features,
         CargoFeatureContext::Import => spec.import_features,
         CargoFeatureContext::Scripting => spec.scripting_features,
-        CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_features,
         CargoFeatureContext::Editor => spec.editor_features,
         CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
@@ -118,7 +116,6 @@ fn feature_entries_of(
         CargoFeatureContext::Runtime => spec.runtime_feature_entries,
         CargoFeatureContext::Import => spec.import_feature_entries,
         CargoFeatureContext::Scripting => spec.scripting_feature_entries,
-        CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_feature_entries,
         CargoFeatureContext::Editor => spec.editor_feature_entries,
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
@@ -183,7 +180,6 @@ pub fn generated_default_cargo_features_for_context(
         ),
         CargoFeatureContext::Runtime
         | CargoFeatureContext::Scripting
-        | CargoFeatureContext::ScriptingFfi
         | CargoFeatureContext::Facade => None,
     }
 }
@@ -399,11 +395,7 @@ pub(crate) fn package_requires_for_context(
     context: CargoFeatureContext,
 ) -> &'static [&'static str] {
     match context {
-        CargoFeatureContext::Scripting | CargoFeatureContext::ScriptingFfi
-            if !spec.managed_feature_inherits_requires =>
-        {
-            &[]
-        }
+        CargoFeatureContext::Scripting if !spec.managed_feature_inherits_requires => &[],
         _ => spec.requires,
     }
 }

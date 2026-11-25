@@ -293,15 +293,14 @@ fn detach_controls(plan: &DetachPlan) -> Vec<DispatchControlBatch> {
 }
 
 fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode {
-    #[cfg(feature = "acacia-behavior")]
-    crate::ffi::behavior::remove_owner_instances(
-        world,
-        acacia_behavior::BehaviorOwner::new(
+    for hook in crate::package_hooks::detach_hooks() {
+        hook(
+            world,
             plan.entity,
-            plan.script_type_id.0,
+            plan.script_type_id,
             plan.attachment_identity,
-        ),
-    );
+        );
+    }
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     if plan.remove_native_fields {
         world

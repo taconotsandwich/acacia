@@ -1,0 +1,20 @@
+[package]
+name = "acacia-tilemap3d-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"] }
+
+[dev-dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+
+[lints]
+workspace = true

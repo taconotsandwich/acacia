@@ -1,0 +1,33 @@
+[package]
+name = "acacia-rendering-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-image = { path = "../acacia-image", default-features = false }
+acacia-render = { path = "../acacia-render", default-features = false }
+acacia-binary = { path = "../acacia-binary" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-shader = { path = "../acacia-shader", default-features = false }
+toml = { workspace = true, features = ["parse", "display"] }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[lints]
+workspace = true

@@ -66,7 +66,6 @@ internal static class NativeFfiFixture
         try
         {
             NativeLibraryResolver.SetAcaciaFfiHandle(state.Handle);
-            return state;
         }
         catch (Exception error)
         {
@@ -82,6 +81,20 @@ internal static class NativeFfiFixture
                     $"installing the acacia_ffi resolver handle threw: " +
                     $"{error.GetType().FullName}: {error.Message}"));
         }
+
+        // An engine host registers its packages' FFI hooks when it builds the
+        // scripting plugin. This host loads the runtime without building an
+        // app, so it runs that registration itself. A runtime built without
+        // test fixtures, such as the network profile's, has no such export.
+        if (NativeLibraryProbe.TryGetExport(
+                state.Handle,
+                nameof(NativeTestFixtures.acacia_test_package_ffi_register),
+                out _))
+        {
+            NativeTestFixtures.acacia_test_package_ffi_register();
+        }
+
+        return state;
     }
 
     private static string PlatformLibraryFileName()

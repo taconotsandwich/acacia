@@ -82,18 +82,17 @@ fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
     ));
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 #[test]
-fn material_request_matches_concrete_material_catalog_types() {
-    assert!(catalog_type_matches_request(
+fn material_request_without_registration_matches_nothing() {
+    assert!(!catalog_type_matches_request(
         "acacia.material.unlitmaterial",
         "Material"
     ));
-    assert!(catalog_type_matches_request(
+    assert!(!catalog_type_matches_request(
         "acacia.material.pbrmaterial",
         "Material"
     ));
-    assert!(catalog_type_matches_request(
+    assert!(!catalog_type_matches_request(
         "acacia.material.stylizedmaterial",
         "Material"
     ));
@@ -108,46 +107,6 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
     assert_requestable::<acacia_node::NodeAsset>();
-
-    #[cfg(feature = "acacia-rendering")]
-    {
-        assert_requestable::<acacia_image::Texture>();
-        assert_requestable::<acacia_shader::Shader>();
-    }
-    #[cfg(feature = "acacia-rendering3d")]
-    {
-        assert_requestable::<acacia_mesh::Mesh>();
-        assert_requestable::<acacia_material::DiffusionProfile>();
-        assert_requestable::<acacia_light3d::LightmapData>();
-    }
-    #[cfg(feature = "acacia-rendering2d")]
-    {
-        assert_requestable::<acacia_render2d::Sprite>();
-        assert_requestable::<acacia_render2d::TextureAtlas>();
-    }
-    #[cfg(feature = "acacia-audio")]
-    {
-        assert_requestable::<acacia_audio::AudioClip>();
-        assert_requestable::<acacia_audio::AudioEventDefinition>();
-        assert_requestable::<acacia_audio::SnapshotData>();
-        assert_requestable::<acacia_audio::AudioSurfaceMaterial>();
-        assert_requestable::<acacia_audio::SourceGraphDefinition>();
-        assert_requestable::<acacia_audio::AudioLanguageVariants>();
-    }
-    #[cfg(feature = "acacia-video")]
-    {
-        assert_requestable::<acacia_video::VideoClip>();
-    }
-    #[cfg(feature = "acacia-animation3d")]
-    {
-        assert_requestable::<acacia_animation3d::AnimationClip3D>();
-        assert_requestable::<acacia_animation3d::montage::Montage>();
-        assert_requestable::<acacia_animation3d::MorphTargetData>();
-    }
-    #[cfg(feature = "acacia-animation2d")]
-    {
-        assert_requestable::<acacia_animation2d::SpriteAnimationClip>();
-    }
 }
 
 /// One asset type the managed side may ask for, checked through its const so

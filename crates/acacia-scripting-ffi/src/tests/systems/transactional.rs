@@ -164,6 +164,7 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
 
 #[test]
 fn rejected_nested_world_scope_preserves_outer_commands() {
+    register_test_domain_effects();
     #[derive(Default)]
     struct WorldCommandCount(u32);
     impl acacia_ecs::Resource for WorldCommandCount {}
@@ -172,9 +173,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     let mut outer_world = World::new();
     let target = outer_world.spawn();
     outer_world.insert_resource(WorldCommandCount::default());
-    #[cfg(feature = "acacia-rendering3d")]
     let base_camera = outer_world.spawn();
-    #[cfg(feature = "acacia-rendering3d")]
     let overlay_camera = outer_world.spawn();
     let mut nested_world = World::new();
     let nested_callback_ran = Cell::new(false);
@@ -184,18 +183,14 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
         script_commands::push_world_command(|world| {
             world.resource_mut::<WorldCommandCount>().0 += 1;
         });
-        #[cfg(feature = "acacia-rendering3d")]
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render3dCommand::AddCameraOverlay {
-                entity: base_camera,
-                overlay: overlay_camera,
-            },
-        );
+        crate::domain_commands::push_domain_command(RecordDomainEffect {
+            entity: base_camera,
+            overlay: overlay_camera,
+        });
         let nested_ran = run_script_dispatch_scope(&mut nested_world, |_world| {
             nested_callback_ran.set(true);
         });
         assert!(!nested_ran);
-        #[cfg(feature = "acacia-rendering3d")]
         {
             let queued = crate::domain_commands::take_domain_commands();
             assert_eq!(queued.len(), 1);
@@ -209,12 +204,11 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     assert!(!nested_callback_ran.get());
     assert!(!outer_world.is_alive(target));
     assert_eq!(outer_world.resource::<WorldCommandCount>().0, 1);
-    #[cfg(feature = "acacia-rendering3d")]
     {
         assert_eq!(
             outer_world
-                .resource::<acacia_render3d::CameraOverlayStack>()
-                .overlays(base_camera),
+                .resource::<RecordedDomainEffects>()
+                .effects(base_camera),
             [overlay_camera]
         );
         assert!(crate::domain_commands::take_domain_commands().is_empty());
@@ -224,26 +218,22 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
 
 #[test]
 fn nested_dispatch_effects_follow_the_outer_transaction() {
+    register_test_domain_effects();
     use acacia_scripting_core::script_commands::DeferredWorldScope;
 
     discard_script_commands(&mut World::new());
     for commit in [false, true] {
         let mut world = World::new();
         let target = world.spawn();
-        #[cfg(feature = "acacia-rendering3d")]
         let base = world.spawn();
-        #[cfg(feature = "acacia-rendering3d")]
         let overlay = world.spawn();
         let mut outer = DeferredWorldScope::enter(&mut world);
         assert!(run_script_dispatch_scope(outer.world(), |world| {
             script_commands::push_command(script_commands::CoreCommand::Despawn(target));
-            #[cfg(feature = "acacia-rendering3d")]
-            crate::domain_commands::push_domain_command(
-                crate::domain_commands::Render3dCommand::AddCameraOverlay {
-                    entity: base,
-                    overlay,
-                },
-            );
+            crate::domain_commands::push_domain_command(RecordDomainEffect {
+                entity: base,
+                overlay,
+            });
             assert!(world.is_alive(target));
         }));
         assert!(outer.world().is_alive(target));
@@ -256,11 +246,10 @@ fn nested_dispatch_effects_follow_the_outer_transaction() {
         script_commands::flush_core_commands(&mut world);
         crate::domain_commands::flush_domain_commands(&mut world);
         assert_eq!(world.is_alive(target), !commit);
-        #[cfg(feature = "acacia-rendering3d")]
         {
             let overlays = world
-                .get_resource::<acacia_render3d::CameraOverlayStack>()
-                .map(|stack| stack.overlays(base).to_vec());
+                .get_resource::<RecordedDomainEffects>()
+                .map(|stack| stack.effects(base).to_vec());
             if commit {
                 assert_eq!(overlays, Some(vec![overlay]));
             } else {
@@ -270,13 +259,13 @@ fn nested_dispatch_effects_follow_the_outer_transaction() {
     }
 }
 
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(feature = "dimension-3d")]
 thread_local! {
     static SEALED_TELEPORT: Cell<Option<(Entity, Entity)>> = const { Cell::new(None) };
     static SEALED_TELEPORT_STATUS: Cell<Option<StatusCode>> = const { Cell::new(None) };
 }
 
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(feature = "dimension-3d")]
 fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) {
     let (entity, overlay) = SEALED_TELEPORT.with(Cell::get).unwrap();
     script_commands::push_world_command(World::begin_transform_motion_frame);
@@ -303,14 +292,13 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
             .x,
         10.0
     );
-    crate::domain_commands::push_domain_command(
-        crate::domain_commands::Render3dCommand::AddCameraOverlay { entity, overlay },
-    );
+    crate::domain_commands::push_domain_command(RecordDomainEffect { entity, overlay });
 }
 
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
+    register_test_domain_effects();
     discard_script_commands(&mut World::new());
     reset_counts();
     let mut world = setup_world_with_dispatcher();
@@ -375,8 +363,8 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
     assert!(world_ptr::with_world(|_| ()).is_none());
     assert!(
         world
-            .get_resource::<acacia_render3d::CameraOverlayStack>()
-            .is_none_or(|stack| stack.overlays(entity).is_empty())
+            .get_resource::<RecordedDomainEffects>()
+            .is_none_or(|stack| stack.effects(entity).is_empty())
     );
     discard_script_commands(&mut world);
     acacia_scripting_core::script_fatal::clear();
@@ -415,4 +403,34 @@ fn dispatch_window_panic_releases_a_pending_recursive_clone_root() {
     assert!(script_commands::take_commands().is_empty());
     assert!(take_leaked_reserved_roots().is_empty());
     assert!(!script_commands::is_deferred());
+}
+
+#[derive(Default)]
+struct RecordedDomainEffects(std::collections::HashMap<Entity, Vec<Entity>>);
+
+impl acacia_ecs::Resource for RecordedDomainEffects {}
+
+impl RecordedDomainEffects {
+    fn effects(&self, entity: Entity) -> &[Entity] {
+        self.0.get(&entity).map_or(&[], Vec::as_slice)
+    }
+}
+
+struct RecordDomainEffect {
+    entity: Entity,
+    overlay: Entity,
+}
+
+fn register_test_domain_effects() {
+    crate::domain_commands::register_domain_command::<RecordDomainEffect>(|world, command| {
+        if world.get_resource::<RecordedDomainEffects>().is_none() {
+            world.insert_resource(RecordedDomainEffects::default());
+        }
+        world
+            .resource_mut::<RecordedDomainEffects>()
+            .0
+            .entry(command.entity)
+            .or_default()
+            .push(command.overlay);
+    });
 }

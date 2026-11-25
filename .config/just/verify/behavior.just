@@ -89,7 +89,7 @@ behavior-scheduling-duplicate-advance:
 [private, group("behavior")]
 [metadata("id=behavior.scheduling.native-abi", "timeout=900", "host=per-host", "kind=libtest")]
 behavior-scheduling-native-abi:
-    cargo test --locked -p acacia-scripting-ffi --lib --features acacia-behavior ffi::behavior::tests::clock::native_abi_owns_the_clock_and_queues_feedback -- --exact
+    cargo test --locked -p acacia-behavior-ffi --lib tests::clock::native_abi_owns_the_clock_and_queues_feedback -- --exact
 
 # Behavior scheduling through the script lifecycle
 [private, group("behavior")]
@@ -149,19 +149,19 @@ behavior-native-managed-parallel-regions:
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.owner-cleanup", "timeout=900", "host=per-host", "kind=libtest")]
 behavior-native-managed-owner-cleanup:
-    cargo test --locked -p acacia-scripting-ffi --lib --features acacia-behavior ffi::behavior::tests::owner_cleanup_removes_exact_instances_and_empty_component -- --exact
+    cargo test --locked -p acacia-behavior-ffi --lib tests::owner_cleanup_removes_exact_instances_and_empty_component -- --exact
 
 # Behavior native and managed: stop, pause and cleanup through the ABI
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.abi-contract", "timeout=900", "host=per-host", "kind=libtest")]
 behavior-native-managed-abi-contract:
-    cargo test --locked -p acacia-scripting-ffi --lib --features acacia-behavior ffi::behavior::tests::lifecycle::native_abi_stop_pause_and_cleanup_follow_the_execution_contract -- --exact
+    cargo test --locked -p acacia-behavior-ffi --lib tests::lifecycle::native_abi_stop_pause_and_cleanup_follow_the_execution_contract -- --exact
 
 # Behavior native and managed: task exits across the ABI
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.task-exit", "timeout=900", "host=per-host", "kind=libtest")]
 behavior-native-managed-task-exit:
-    cargo test --locked -p acacia-scripting-ffi --lib --features acacia-behavior ffi::behavior::tests::task_exit_yield_carries_identity_status_and_cause -- --exact
+    cargo test --locked -p acacia-behavior-ffi --lib tests::task_exit_yield_carries_identity_status_and_cause -- --exact
 
 # Behavior authored in the editor runs in a brain
 [private, group("behavior")]

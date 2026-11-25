@@ -1,5 +1,4 @@
-#[cfg(feature = "acacia-input")]
-mod input;
+use crate::package_hooks::data_assets;
 
 use acacia_core::AssetId;
 use acacia_scripting_core::abi::{IdIn, required, slice, utf8};
@@ -8,9 +7,6 @@ use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
 use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
-
-#[cfg(feature = "acacia-input")]
-const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 /// Load a baked `.acaciadata` payload through the C# DataBridge.
 ///
@@ -92,8 +88,7 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
             }
         };
 
-        #[cfg(feature = "acacia-input")]
-        let prepared_input = match input::prepare(world, asset_id, &type_name, payload) {
+        let prepared_packages = match data_assets::prepare(world, asset_id, &type_name, payload) {
             Ok(prepared) => prepared,
             Err(error) => {
                 set_last_error(&error);
@@ -118,8 +113,7 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
             return status;
         }
 
-        #[cfg(feature = "acacia-input")]
-        input::apply(world, prepared_input);
+        data_assets::apply(world, prepared_packages);
 
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
@@ -199,8 +193,7 @@ pub unsafe extern "C" fn acacia_data_evict(
     };
 
     match with_world_mut(|world| {
-        #[cfg(feature = "acacia-input")]
-        let prepared_input = match input::prepare(world, asset_id, "", &[]) {
+        let prepared_packages = match data_assets::prepare(world, asset_id, "", &[]) {
             Ok(prepared) => prepared,
             Err(error) => {
                 set_last_error(&error);
@@ -222,8 +215,7 @@ pub unsafe extern "C" fn acacia_data_evict(
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
         }
-        #[cfg(feature = "acacia-input")]
-        input::apply(world, prepared_input);
+        data_assets::apply(world, prepared_packages);
         let store = world.resource_mut::<DataAssetStore>();
         store.remove(asset_id);
 
@@ -282,8 +274,7 @@ pub unsafe extern "C" fn acacia_data_reload(
             }
         };
 
-        #[cfg(feature = "acacia-input")]
-        let prepared_input = match input::prepare(world, asset_id, &type_name, payload) {
+        let prepared_packages = match data_assets::prepare(world, asset_id, &type_name, payload) {
             Ok(prepared) => prepared,
             Err(error) => {
                 set_last_error(&error);
@@ -307,8 +298,7 @@ pub unsafe extern "C" fn acacia_data_reload(
             return status;
         }
 
-        #[cfg(feature = "acacia-input")]
-        input::apply(world, prepared_input);
+        data_assets::apply(world, prepared_packages);
 
         if let Some(store) = world.get_resource_mut::<DataAssetStore>()
             && let Some(entry) = store.by_id.get_mut(asset_id)

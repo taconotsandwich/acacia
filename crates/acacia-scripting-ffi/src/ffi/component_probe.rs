@@ -47,10 +47,6 @@ macro_rules! gated_component_exists {
     }};
 }
 
-#[path = "component_probe/animation.rs"]
-mod animation;
-#[path = "component_probe/audio.rs"]
-mod audio;
 #[path = "component_probe/core.rs"]
 mod core;
 #[path = "component_probe/enable.rs"]
@@ -58,20 +54,6 @@ mod enable;
 #[path = "component_probe/exports.rs"]
 mod exports;
 pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
-#[path = "component_probe/navigation.rs"]
-mod navigation;
-#[path = "component_probe/packages.rs"]
-mod packages;
-#[path = "component_probe/particles.rs"]
-mod particles;
-#[path = "component_probe/physics2d.rs"]
-mod physics2d;
-#[path = "component_probe/physics3d.rs"]
-mod physics3d;
-#[path = "component_probe/render2d.rs"]
-mod render2d;
-#[path = "component_probe/render3d.rs"]
-mod render3d;
 
 pub use exports::{
     acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
@@ -82,16 +64,12 @@ fn resolve_component(
     entity: acacia_core::Entity,
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
-    core::exists(world, entity, kind)
-        .or_else(|| animation::exists(world, entity, kind))
-        .or_else(|| audio::exists(world, entity, kind))
-        .or_else(|| packages::exists(world, entity, kind))
-        .or_else(|| physics3d::exists(world, entity, kind))
-        .or_else(|| render3d::exists(world, entity, kind))
-        .or_else(|| particles::exists(world, entity, kind))
-        .or_else(|| render2d::exists(world, entity, kind))
-        .or_else(|| physics2d::exists(world, entity, kind))
-        .or_else(|| navigation::exists(world, entity, kind))
+    core::exists(world, entity, kind).or_else(|| {
+        PROBES
+            .callbacks()
+            .into_iter()
+            .find_map(|probe| probe(world, entity, kind))
+    })
 }
 pub fn managed_component_exists(
     world: &acacia_ecs::World,
@@ -153,3 +131,16 @@ pub fn managed_component_at(
 #[cfg(test)]
 #[path = "../tests/ffi/component_probe/mod.rs"]
 mod tests;
+
+pub type ComponentProbe = fn(
+    &acacia_ecs::World,
+    acacia_core::Entity,
+    u32,
+) -> Option<(acacia_core::ComponentTypeId, bool)>;
+
+static PROBES: crate::package_hooks::Registry<ComponentProbe> =
+    crate::package_hooks::Registry::new();
+
+pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
+    PROBES.register::<Owner>(probe);
+}

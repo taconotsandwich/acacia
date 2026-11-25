@@ -15,13 +15,15 @@ use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, write_tile};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod handle;
+mod managed;
 mod streaming;
 mod world;
 
 /// The fixture exports the source declares but the table lists only with the
 /// `test-fixtures` feature.
-const TEST_FIXTURE_EXPORTS: [&str; 4] = [
+const TEST_FIXTURE_EXPORTS: [&str; 5] = [
     "acacia_test_world_install",
+    "acacia_test_world_register_component",
     "acacia_test_world_uninstall",
     "acacia_tiled_nav_bake_test_grid_tile",
     "acacia_tiled_nav_free_test_bytes",

@@ -1,0 +1,20 @@
+[package]
+name = "acacia-compute-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-shader = { path = "../acacia-shader", default-features = false, features = ["compute"] }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[lints]
+workspace = true

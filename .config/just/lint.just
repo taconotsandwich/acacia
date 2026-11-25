@@ -42,7 +42,9 @@ _lint-runtime *args:
         -p acacia-acceptance-native-script-probe \
         -p acacia-acl \
         -p acacia-animation2d \
+        -p acacia-animation2d-ffi \
         -p acacia-animation3d \
+        -p acacia-animation3d-ffi \
         -p acacia-api-desc \
         -p acacia-api-manifest \
         -p acacia-app \
@@ -53,9 +55,11 @@ _lint-runtime *args:
         -p acacia-audio-device \
         -p acacia-audio-dsp \
         -p acacia-audio-event \
+        -p acacia-audio-ffi \
         -p acacia-audio-mixer \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
+        -p acacia-behavior-ffi \
         -p acacia-benchmark-support \
         -p acacia-binary \
         -p acacia-bindgen \
@@ -65,7 +69,10 @@ _lint-runtime *args:
         -p acacia-build \
         -p acacia-chrome-for-testing \
         -p acacia-cloth \
+        -p acacia-cloth-ffi \
         -p acacia-collections \
+        -p acacia-collections-ffi \
+        -p acacia-compute-ffi \
         -p acacia-console \
         -p acacia-core \
         -p acacia-derive \
@@ -80,6 +87,7 @@ _lint-runtime *args:
         -p acacia-engine-identity \
         -p acacia-engine-packages \
         -p acacia-environment \
+        -p acacia-environment3d-ffi \
         -p acacia-fbx \
         -p acacia-ffi-abi \
         -p acacia-file-lock \
@@ -100,6 +108,7 @@ _lint-runtime *args:
         -p acacia-import-support \
         -p acacia-import-test-support \
         -p acacia-input \
+        -p acacia-input-ffi \
         -p acacia-input-core \
         -p acacia-input-macros \
         -p acacia-light2d \
@@ -113,16 +122,23 @@ _lint-runtime *args:
         -p acacia-module-files \
         -p acacia-navigation-core \
         -p acacia-navigation2d \
+        -p acacia-navigation2d-ffi \
         -p acacia-navigation3d \
+        -p acacia-navigation3d-ffi \
         -p acacia-net \
         -p acacia-net-cdylib \
         -p acacia-net-derive \
         -p acacia-node \
         -p acacia-obj \
         -p acacia-paths \
+        -p acacia-particles2d-ffi \
+        -p acacia-particles3d-ffi \
+        -p acacia-persistence-ffi \
         -p acacia-physics2d \
+        -p acacia-physics2d-ffi \
         -p acacia-physics2d-rapier \
         -p acacia-physics3d \
+        -p acacia-physics3d-ffi \
         -p acacia-physics3d-rapier \
         -p acacia-pkg \
         -p acacia-post \
@@ -131,8 +147,12 @@ _lint-runtime *args:
         -p acacia-project \
         -p acacia-reflect \
         -p acacia-render \
+        -p acacia-rendering-ffi \
         -p acacia-render2d \
+        -p acacia-rendering2d-ffi \
+        -p acacia-lighting2d-ffi \
         -p acacia-render3d \
+        -p acacia-rendering3d-ffi \
         -p acacia-rhi \
         -p acacia-rhi-ash \
         -p acacia-rhi-metal \
@@ -154,15 +174,20 @@ _lint-runtime *args:
         -p acacia-target-device-runner \
         -p acacia-terrain \
         -p acacia-terrain-import \
+        -p acacia-terrain2d-ffi \
+        -p acacia-terrain3d-ffi \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
+        -p acacia-tilemap-ffi \
+        -p acacia-tilemap3d-ffi \
         -p acacia-tree \
         -p acacia-tween \
         -p acacia-ufbx \
         -p acacia-ui \
+        -p acacia-ui-ffi \
         -p acacia-ui-api \
         -p acacia-ui-authoring \
         -p acacia-ui-compiler \
@@ -175,6 +200,7 @@ _lint-runtime *args:
         -p acacia-validation \
         -p acacia-vfx \
         -p acacia-video \
+        -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \
@@ -182,8 +208,10 @@ _lint-runtime *args:
         -p acacia-vulkan-host \
         -p acacia-vulkan-video-capabilities \
         -p acacia-water \
+        -p acacia-water-ffi \
         -p acacia-wgsl-minify \
         -p acacia-window \
+        -p acacia-window-ffi \
         -p acacia-winit \
         -p acacia-world-hydrate \
         -p acacia-xatlas \

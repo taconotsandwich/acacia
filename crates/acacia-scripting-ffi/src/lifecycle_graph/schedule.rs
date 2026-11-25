@@ -25,7 +25,6 @@ const PREPARE_UPDATE: &str = "acacia::managed::update::prepare";
 const START_CHECKPOINT: &str = "acacia::managed::update::start-checkpoint";
 const FINISH_UPDATE: &str = "acacia::managed::update::finish";
 const PREPARE_FIXED: &str = "acacia::managed::fixed::prepare";
-#[cfg(feature = "acacia-input")]
 const INPUT_FIXED: &str = "acacia::managed::fixed::input";
 const FINISH_FIXED: &str = "acacia::managed::fixed::finish";
 const PREPARE_LATE: &str = "acacia::managed::late::prepare";
@@ -86,16 +85,17 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     // The input step reads the fixed tick the script clock has just advanced,
     // and runs before the frame's fixed updates are prepared, so a script its
     // handlers destroy or disable is not dispatched on this step.
-    #[cfg(feature = "acacia-input")]
-    for (before, after) in [
-        (
-            acacia_scripting_core::time::SCRIPT_FIXED_TIME_SET,
-            INPUT_FIXED,
-        ),
-        (INPUT_FIXED, PREPARE_FIXED),
-    ] {
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, before, after);
+    if crate::systems::sequential::has_fixed_step_hooks() {
+        for (before, after) in [
+            (
+                acacia_scripting_core::time::SCRIPT_FIXED_TIME_SET,
+                INPUT_FIXED,
+            ),
+            (INPUT_FIXED, PREPARE_FIXED),
+        ] {
+            app.schedule
+                .configure_set_order(Phase::FixedUpdate, before, after);
+        }
     }
     configure_tick_order(
         app,
@@ -227,8 +227,7 @@ fn install_base_nodes(app: &mut App, state: &mut ManagedLifecycleGraphState) {
             .upsert_exclusive_system(phase, key, label, system);
         state.installed.push((phase, key));
     }
-    #[cfg(feature = "acacia-input")]
-    {
+    if crate::systems::sequential::has_fixed_step_hooks() {
         let key = ScheduleNodeKey::new(BASE_NODE_NAMESPACE, 8);
         app.schedule.upsert_exclusive_system(
             Phase::FixedUpdate,

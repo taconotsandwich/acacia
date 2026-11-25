@@ -100,7 +100,7 @@ pub(super) fn non_blank<'a>(text: &'a str, subject: &str) -> Option<&'a str> {
 /// Read a required 16-byte asset id argument, refusing null and the nil id.
 ///
 /// `arg` is the export's parameter name, used in the null-pointer report.
-pub(super) fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetId> {
+pub fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetId> {
     let bytes = match required(asset_id) {
         Ok(bytes) => bytes,
         Err(err) => {
@@ -121,7 +121,7 @@ pub use catalog::{
     acacia_asset_add_catalog, acacia_asset_dependency_count_ref, acacia_asset_dependency_ref,
     acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref,
     acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
-    acacia_asset_type_name_ref, acacia_asset_unload_label,
+    acacia_asset_type_name_ref, acacia_asset_unload_label, register_material_request_matcher,
 };
 
 mod loading;
@@ -141,7 +141,7 @@ pub use handle_ops::{
     acacia_handle_state,
 };
 
-mod loaded;
+pub mod loaded;
 pub use loaded::*;
 
 #[cfg(test)]

@@ -1,39 +1,24 @@
 use std::cell::RefCell;
 
-#[cfg(feature = "acacia-animation3d")]
-#[path = "domain_commands/animation.rs"]
-mod animation;
-#[cfg(feature = "acacia-animation2d")]
-#[path = "domain_commands/animation2d.rs"]
-mod animation2d;
-#[cfg(feature = "acacia-rendering2d")]
-#[path = "domain_commands/render2d.rs"]
-mod render2d;
-#[cfg(feature = "acacia-rendering3d")]
-#[path = "domain_commands/render3d.rs"]
-mod render3d;
-
 #[path = "domain_commands/apply.rs"]
 mod apply;
 mod types;
 
-#[cfg(feature = "acacia-animation2d")]
-pub use types::Animation2dCommand;
-#[cfg(feature = "acacia-animation3d")]
-pub use types::AnimationCommand;
 pub use types::DomainCommand;
-#[cfg(feature = "acacia-rendering2d")]
-pub use types::Render2dCommand;
-#[cfg(feature = "acacia-rendering3d")]
-pub use types::Render3dCommand;
 
 thread_local! {
     static COMMANDS: RefCell<Vec<DomainCommand>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Push a domain command into the buffer.
-pub fn push_domain_command(cmd: impl Into<DomainCommand>) {
-    COMMANDS.with(|c| c.borrow_mut().push(cmd.into()));
+pub fn push_domain_command<T: Send + Sync + 'static>(cmd: T) {
+    types::register();
+    let cmd = apply::erase(cmd);
+    COMMANDS.with(|c| c.borrow_mut().push(cmd));
+}
+
+pub fn register_domain_command<T: Send + Sync + 'static>(apply: fn(&mut acacia_ecs::World, T)) {
+    apply::register(apply);
 }
 
 /// Take all buffered domain commands.
@@ -78,7 +63,7 @@ pub fn flush_domain_commands(world: &mut acacia_ecs::World) {
     apply_domain_commands(world, commands);
 }
 
-#[cfg(all(test, feature = "acacia-rendering3d"))]
+#[cfg(test)]
 #[path = "tests/domain_commands/mod.rs"]
 mod tests;
 

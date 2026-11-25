@@ -75,7 +75,8 @@ tracing-subscriber.workspace = true
 # The scripting FFI's UI exports are driven here over compiled documents: the
 # FFI crate cannot reach the compiler, so these tests live with the UI.
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", features = ["acacia-ui"] }
+acacia-ui-ffi = { path = "../acacia-ui-ffi" }
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
 
 [lints]
 workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "acacia-physics3d-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+
+[lints]
+workspace = true

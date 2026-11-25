@@ -6,4 +6,6 @@ mod api_surface;
 #[cfg(feature = "shader-authoring")]
 mod downlevel_storage_buffers;
 mod example_effects;
+#[cfg(feature = "ffi")]
+mod ffi;
 mod spec;

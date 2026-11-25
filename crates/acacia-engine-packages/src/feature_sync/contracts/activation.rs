@@ -105,8 +105,11 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                         // but still inspect the forwarded feature for edges
                         // outside both the activator and target packages.
                         if let Some(target_packages) = owners.get(actual_crate.as_str()) {
+                            // A domain crate's `ffi` feature is its managed
+                            // bridge, which the target package's scripting
+                            // entries turn on.
                             let target_context = if forwarded_feature == Some("ffi") {
-                                CargoFeatureContext::ScriptingFfi
+                                CargoFeatureContext::Scripting
                             } else {
                                 context.context
                             };

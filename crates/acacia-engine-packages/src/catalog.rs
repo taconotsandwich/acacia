@@ -65,7 +65,6 @@ pub struct EnginePackageSpec {
     pub server_runtime_features: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub scripting_features: &'static [&'static str],
-    pub scripting_ffi_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
     pub editor_runtime_features: &'static [&'static str],
@@ -80,7 +79,6 @@ pub struct EnginePackageSpec {
     pub runtime_feature_entries: &'static [&'static str],
     pub import_feature_entries: &'static [&'static str],
     pub scripting_feature_entries: &'static [&'static str],
-    pub scripting_ffi_feature_entries: &'static [&'static str],
     pub editor_feature_entries: &'static [&'static str],
     pub editor_manifest_feature_entries: &'static [&'static str],
     pub editor_runtime_feature_entries: &'static [&'static str],
@@ -145,8 +143,6 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     scripting_features: Vec<String>,
     #[serde(default)]
-    scripting_ffi_features: Vec<String>,
-    #[serde(default)]
     editor_features: Vec<String>,
     #[serde(default)]
     editor_manifest_features: Vec<String>,
@@ -164,8 +160,6 @@ struct RawEnginePackageSpec {
     import_feature_entries: Vec<String>,
     #[serde(default)]
     scripting_feature_entries: Vec<String>,
-    #[serde(default)]
-    scripting_ffi_feature_entries: Vec<String>,
     #[serde(default)]
     editor_feature_entries: Vec<String>,
     #[serde(default)]
@@ -210,8 +204,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                 let import_features = inherit_features(raw.import_features, &runtime_features);
                 let scripting_features =
                     inherit_features(raw.scripting_features, &runtime_features);
-                let scripting_ffi_features =
-                    inherit_features(raw.scripting_ffi_features, &runtime_features);
                 let editor_features = raw.editor_features;
                 let editor_manifest_features =
                     inherit_features(raw.editor_manifest_features, &editor_features);
@@ -236,7 +228,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
                     import_features: leak_string_slice(import_features),
                     scripting_features: leak_string_slice(scripting_features),
-                    scripting_ffi_features: leak_string_slice(scripting_ffi_features),
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
@@ -246,9 +237,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
                     scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
-                    scripting_ffi_feature_entries: leak_string_slice(
-                        raw.scripting_ffi_feature_entries,
-                    ),
                     editor_feature_entries: leak_string_slice(raw.editor_feature_entries),
                     editor_manifest_feature_entries: leak_string_slice(
                         raw.editor_manifest_feature_entries,
@@ -479,10 +467,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
-        for feature in spec.scripting_ffi_features {
-            feed_hash(&mut hash, feature);
-        }
-        feed_hash(&mut hash, "|");
         for feature in spec.editor_features {
             feed_hash(&mut hash, feature);
         }
@@ -520,10 +504,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.scripting_feature_entries {
-            feed_hash(&mut hash, entry);
-        }
-        feed_hash(&mut hash, "|");
-        for entry in spec.scripting_ffi_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

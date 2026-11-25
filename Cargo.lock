@@ -85,6 +85,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-build",
+ "acacia-compute-ffi",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
@@ -93,6 +94,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-image",
  "acacia-import",
  "acacia-import-cli",
  "acacia-input",
@@ -115,6 +117,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering-ffi",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
@@ -184,6 +187,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "toml",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
@@ -212,6 +233,32 @@ dependencies = [
  "tracing",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-animation3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-physics3d",
+ "acacia-render3d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "criterion",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -524,6 +571,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
@@ -582,6 +641,18 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-behavior-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-behavior",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
 ]
 
 [[package]]
@@ -828,6 +899,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-cloth-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-cloth",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-collections"
 version = "0.1.0"
 dependencies = [
@@ -838,6 +919,27 @@ dependencies = [
  "rand",
  "serde",
  "smallvec",
+]
+
+[[package]]
+name = "acacia-collections-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-collections",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-compute-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-scripting-core",
+ "acacia-shader",
 ]
 
 [[package]]
@@ -1691,6 +1793,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-environment3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-environment",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
@@ -2078,6 +2190,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-input-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-input",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-window",
+ "acacia-window-ffi",
+ "serde",
+ "serde_json",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-input-macros"
 version = "0.1.0"
 dependencies = [
@@ -2212,6 +2345,19 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-lighting2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-light2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
 ]
 
 [[package]]
@@ -2404,6 +2550,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-navigation2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-navigation3d"
 version = "0.1.0"
 dependencies = [
@@ -2421,6 +2581,20 @@ dependencies = [
  "smallvec",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-navigation3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-navigation-core",
+ "acacia-navigation3d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
 ]
 
 [[package]]
@@ -2536,6 +2710,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-particles2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-vfx",
+]
+
+[[package]]
+name = "acacia-particles3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-vfx",
+]
+
+[[package]]
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
@@ -2547,6 +2741,21 @@ dependencies = [
  "thiserror 2.0.21",
  "uuid",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "acacia-persistence-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-storage",
+ "rayon",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2570,6 +2779,17 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-physics2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-physics2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
 ]
 
 [[package]]
@@ -2612,6 +2832,17 @@ dependencies = [
  "serde_json",
  "smallvec",
  "uuid",
+]
+
+[[package]]
+name = "acacia-physics3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-physics3d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
 ]
 
 [[package]]
@@ -2851,6 +3082,71 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-loader",
+ "acacia-render",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-shader",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-rendering2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-rendering-ffi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-rendering3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-light3d",
+ "acacia-line",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-post",
+ "acacia-render",
+ "acacia-render3d",
+ "acacia-rendering-ffi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-shader",
+ "glam 0.34.2",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-rhi"
 version = "0.1.0"
 dependencies = [
@@ -3018,31 +3314,66 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
+ "acacia-animation2d-ffi",
+ "acacia-animation3d",
+ "acacia-animation3d-ffi",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-ffi",
  "acacia-audio-mixer",
  "acacia-behavior",
+ "acacia-behavior-ffi",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-cloth",
+ "acacia-cloth-ffi",
+ "acacia-collections-ffi",
+ "acacia-compute-ffi",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-environment3d-ffi",
  "acacia-graph",
  "acacia-input",
+ "acacia-input-ffi",
+ "acacia-lighting2d-ffi",
  "acacia-loader",
+ "acacia-navigation-core",
+ "acacia-navigation2d-ffi",
+ "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d-ffi",
+ "acacia-particles3d-ffi",
+ "acacia-persistence-ffi",
+ "acacia-physics2d-ffi",
  "acacia-physics3d",
+ "acacia-physics3d-ffi",
+ "acacia-render2d",
+ "acacia-rendering-ffi",
+ "acacia-rendering2d-ffi",
+ "acacia-rendering3d-ffi",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-terrain",
+ "acacia-terrain2d-ffi",
+ "acacia-terrain3d-ffi",
+ "acacia-tilemap",
+ "acacia-tilemap-ffi",
+ "acacia-tilemap3d-ffi",
  "acacia-ui",
  "acacia-ui-compiler",
+ "acacia-ui-ffi",
+ "acacia-vfx",
+ "acacia-video-ffi",
+ "acacia-water-ffi",
  "acacia-window",
+ "acacia-window-ffi",
  "criterion",
  "crossbeam-channel",
  "glam 0.34.2",
@@ -3158,53 +3489,18 @@ dependencies = [
 name = "acacia-scripting-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
- "acacia-animation3d",
  "acacia-app",
- "acacia-audio",
- "acacia-behavior",
  "acacia-benchmark-support",
  "acacia-binary",
- "acacia-cloth",
- "acacia-collections",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
- "acacia-environment",
  "acacia-ffi-abi",
- "acacia-gpu",
- "acacia-image",
- "acacia-input",
- "acacia-light2d",
- "acacia-light3d",
- "acacia-line",
  "acacia-loader",
- "acacia-material",
- "acacia-mesh",
- "acacia-navigation-core",
- "acacia-navigation2d",
- "acacia-navigation3d",
  "acacia-node",
  "acacia-paths",
- "acacia-physics2d",
- "acacia-physics3d",
- "acacia-post",
  "acacia-profiler",
- "acacia-render",
- "acacia-render2d",
- "acacia-render3d",
  "acacia-scripting-core",
- "acacia-shader",
- "acacia-storage",
- "acacia-terrain",
- "acacia-tilemap",
- "acacia-ui",
- "acacia-ui-layout",
- "acacia-ui-paint",
- "acacia-vfx",
- "acacia-video",
- "acacia-water",
- "acacia-window",
  "acacia-zone",
  "criterion",
  "crossbeam-channel",
@@ -3402,6 +3698,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-terrain",
+]
+
+[[package]]
+name = "acacia-terrain3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-terrain",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-test"
 version = "0.1.0"
 dependencies = [
@@ -3525,6 +3844,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-tilemap-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-ffi",
+ "acacia-tilemap",
+]
+
+[[package]]
+name = "acacia-tilemap3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-tilemap",
+]
+
+[[package]]
 name = "acacia-tree"
 version = "0.1.0"
 dependencies = [
@@ -3601,12 +3942,13 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-rendering-ffi",
  "acacia-scripting-core",
- "acacia-scripting-ffi",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-core",
+ "acacia-ui-ffi",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
@@ -3677,6 +4019,22 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "acacia-ui-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-ui",
+ "acacia-window",
+ "uuid",
 ]
 
 [[package]]
@@ -3762,6 +4120,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -3775,6 +4134,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-wgsl-minify",
@@ -3829,6 +4189,18 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-video-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-video",
 ]
 
 [[package]]
@@ -3918,6 +4290,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-water-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-water",
+]
+
+[[package]]
 name = "acacia-wgsl-minify"
 version = "0.1.0"
 
@@ -3930,6 +4312,17 @@ dependencies = [
  "acacia-input",
  "acacia-input-core",
  "raw-window-handle",
+]
+
+[[package]]
+name = "acacia-window-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "acacia-window",
 ]
 
 [[package]]

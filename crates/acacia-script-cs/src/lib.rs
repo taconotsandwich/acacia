@@ -21,8 +21,8 @@ pub use acacia_scripting_core::types::*;
 pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
 
 // --- Domain FFI re-exports ---
-pub use acacia_scripting_ffi::ScriptingPlugin;
 pub use acacia_scripting_ffi::domain_commands;
+pub use acacia_scripting_ffi::package_hooks::reset_administrative_state;
 pub use acacia_scripting_ffi::plugin;
 pub use acacia_scripting_ffi::reconcile_managed_lifecycle_graph;
 pub use acacia_scripting_ffi::systems;
@@ -33,14 +33,55 @@ pub mod ffi {
     pub use acacia_scripting_ffi::ffi::*;
 }
 
-// --- Unified conversions module ---
-// Gated to the packages that actually export conversions: under any other
-// feature set `acacia_scripting_ffi::conversions` is empty and the glob
-// re-export would itself be an unused import.
-#[cfg(any(feature = "acacia-input", feature = "acacia-animation3d"))]
-pub mod conversions {
-    pub use acacia_scripting_ffi::conversions::*;
-}
-
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
+
+pub mod package_ffi;
+
+#[cfg(feature = "test-fixtures")]
+pub mod test_fixtures;
+
+#[cfg(all(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "test-fixtures"
+))]
+use test_fixtures::animation::{
+    acacia_test_animation_begin_script, acacia_test_animation_catalog_unloadable,
+    acacia_test_animation_end_script, acacia_test_animation_load_graph,
+    acacia_test_animation_load_montage, acacia_test_animation_load_pose_clip,
+    acacia_test_animation_load_sprite_clip, acacia_test_animation_step,
+    acacia_test_animation_world_install, acacia_test_animation_world_uninstall,
+    acacia_test_animator3d_attach,
+};
+
+#[cfg(all(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "test-fixtures"
+))]
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "acacia-script-cs",
+    exports: [
+        acacia_test_animation_world_install,
+        acacia_test_animation_world_uninstall,
+        acacia_test_animation_step,
+        acacia_test_animation_begin_script,
+        acacia_test_animation_end_script,
+        acacia_test_animation_catalog_unloadable,
+        acacia_test_animation_load_sprite_clip,
+        acacia_test_animation_load_pose_clip,
+        acacia_test_animation_load_montage,
+        acacia_test_animation_load_graph,
+        acacia_test_animator3d_attach,
+    ],
+}
+
+pub struct ScriptingPlugin;
+
+impl acacia_app::plugin::Plugin for ScriptingPlugin {
+    fn build(&self, app: &mut acacia_app::App) {
+        package_ffi::register();
+        acacia_app::plugin::Plugin::build(&acacia_scripting_ffi::ScriptingPlugin, app);
+    }
+}

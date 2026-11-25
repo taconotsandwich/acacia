@@ -61,14 +61,9 @@ pub(super) fn retain_supplemental_ffi_exports() {
     }
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
-    #[cfg(feature = "acacia-input")]
-    retain_input_test_exports();
-    #[cfg(all(
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d",
-        feature = "test-fixtures"
-    ))]
-    retain_animation_test_exports();
+    retain!(acacia_script_cs::package_ffi::register);
+    #[cfg(feature = "test-fixtures")]
+    retain!(acacia_script_cs::test_fixtures::acacia_test_package_ffi_register);
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -85,26 +80,6 @@ fn retain_script_quarantine_exports() {
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
 }
 
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
-fn retain_animation_test_exports() {
-    use acacia_script_cs::ffi::animation_test_fixtures as fixtures;
-    retain!(fixtures::acacia_test_animation_world_install);
-    retain!(fixtures::acacia_test_animation_world_uninstall);
-    retain!(fixtures::acacia_test_animation_load_sprite_clip);
-    retain!(fixtures::acacia_test_animation_step);
-    retain!(fixtures::acacia_test_animation_begin_script);
-    retain!(fixtures::acacia_test_animation_end_script);
-    retain!(fixtures::acacia_test_animation_load_pose_clip);
-    retain!(fixtures::acacia_test_animation_load_montage);
-    retain!(fixtures::acacia_test_animation_load_graph);
-    retain!(fixtures::acacia_test_animator3d_attach);
-    retain!(fixtures::acacia_test_animation_catalog_unloadable);
-}
-
 #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
 fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_bake_test_grid_tile);
@@ -112,20 +87,6 @@ fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_test_world_install);
     retain!(acacia_navigation_core::ffi::acacia_test_world_register_component);
     retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
-}
-
-#[cfg(feature = "acacia-input")]
-fn retain_input_test_exports() {
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_key_name);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_advance_frame);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_declare_scheme);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_hold_keys);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_install);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_load_actions);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_step_fixed);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_text);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]

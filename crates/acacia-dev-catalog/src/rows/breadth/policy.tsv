@@ -70,6 +70,7 @@ default	-	-	acacia-acceptance	-	-	1200	acceptance-executables	none
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
 default	-	-	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline	-	1200	none	none
+default	-	-	acacia-audio-ffi	test|-p|acacia-audio-ffi|--features|dimension-2d,dimension-3d	-	600	none	none
 default	-	-	acacia-binary	-	-	300	none	none
 default	-	-	acacia-bindgen	test|-p|acacia-bindgen|--features|ui	-	600	none	none
 default	-	-	acacia-build	-	-	600	sibling-import-worker	none
@@ -101,12 +102,12 @@ default	-	-	acacia-render	-	-	1200	none	gpu-adapter
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	-	1200	none	none
-default	-	-	acacia-scripting-ffi	test|-p|acacia-scripting-ffi|--features|acacia-collections,acacia-video	-	1200	none	none
+default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	-	600	none	none
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
-default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
+default	-	-	acacia-vfx	test|-p|acacia-vfx|--features|ffi	-	1200	none	gpu-adapter
 default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3d	-	600	none	none
 variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
 variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none

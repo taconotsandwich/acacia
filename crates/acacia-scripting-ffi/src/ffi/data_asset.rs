@@ -1,7 +1,5 @@
-mod envelope;
+pub mod envelope;
 pub(super) use envelope::extract_type_name;
-#[cfg(feature = "acacia-input")]
-pub(super) use envelope::input_config_from_binary;
 
 mod registry;
 pub use registry::acacia_data_register_type;

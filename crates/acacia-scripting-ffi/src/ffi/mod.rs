@@ -1,77 +1,14 @@
-#[cfg(feature = "acacia-animation3d")]
-pub mod animation;
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
-pub mod animation_test_fixtures;
-#[cfg(feature = "acacia-animation2d")]
-pub mod animator2d;
 pub mod application;
 pub mod asset;
-#[cfg(feature = "acacia-behavior")]
-pub mod behavior;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod camera;
-#[cfg(feature = "acacia-collections")]
-pub mod collections;
-#[cfg(feature = "internal-physics")]
 pub mod collision_events;
 pub mod component_probe;
-#[cfg(feature = "acacia-compute")]
-pub mod compute;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
-#[cfg(feature = "acacia-rendering")]
-pub mod graphics;
-#[cfg(feature = "acacia-input")]
-pub mod input;
 pub mod layer;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod light;
-#[cfg(feature = "acacia-lighting2d")]
-pub mod light2d;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod material;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod mesh;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod mesh_renderer;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation_builder;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation_debug;
 pub mod node;
 pub mod node_asset;
-#[cfg(feature = "internal-particles")]
-pub mod particle_events;
-#[cfg(feature = "internal-particles")]
-pub mod particle_system;
-#[cfg(feature = "acacia-persistence")]
-pub mod persistence;
 pub mod profiler;
-#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-pub mod render_pipeline;
-#[cfg(feature = "acacia-rendering")]
-pub mod screen_capture;
 pub mod script;
-#[cfg(feature = "acacia-rendering2d")]
-pub mod sprite;
-#[cfg(feature = "acacia-rendering")]
-pub mod texture;
-#[cfg(feature = "acacia-ui")]
-pub mod ui;
-#[cfg(feature = "acacia-video")]
-mod video_abi;
-#[cfg(feature = "acacia-video")]
-pub mod video_control;
-#[cfg(feature = "acacia-video")]
-pub mod video_events;
-#[cfg(feature = "internal-window")]
-pub mod window;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod zone;

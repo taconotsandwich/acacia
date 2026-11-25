@@ -1,0 +1,23 @@
+[package]
+name = "acacia-audio-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+dimension-2d = ["acacia-audio/dimension-2d"]
+dimension-3d = ["acacia-audio/dimension-3d"]
+
+[dependencies]
+acacia-audio = { path = "../acacia-audio" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+
+[lints]
+workspace = true
