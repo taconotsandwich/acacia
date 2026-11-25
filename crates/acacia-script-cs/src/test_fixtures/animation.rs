@@ -25,9 +25,9 @@ use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::abi::{IdIn, IdOut, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
+use acacia_scripting_core::glam::{Mat4, Quat, Vec3};
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 use acacia_scripting_core::{FfiEntity, report};
-use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
 
 use acacia_scripting_ffi::domain_commands::flush_domain_commands;
@@ -88,10 +88,13 @@ impl AssetLoader for FixtureClipLoader {
 
 /// Pin a fresh animation app's world on this thread and return the app's
 /// handle, or zero when a world is already pinned here.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_install() -> u64 {
-    crate::register();
+    acacia_animation3d_ffi::register();
     acacia_animation2d_ffi::register();
     let mut app = Box::new(App::new());
     app.add_plugins(MinimalPlugins);
@@ -112,7 +115,10 @@ pub extern "C" fn acacia_test_animation_world_install() -> u64 {
 
 /// Unpin and free an app from [`acacia_test_animation_world_install`]. Returns
 /// `false`, and frees nothing, for any other handle.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
     let removed = FIXTURE_APP.with(|slot| {
@@ -130,7 +136,10 @@ pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
 
 /// Run one frame of the app's systems, `seconds` after the last. Returns
 /// `false` for a handle other than the pinned app's.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool {
     FIXTURE_APP
@@ -149,14 +158,20 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
 
 /// Queue what script calls write until [`acacia_test_animation_end_script`], as
 /// a host does while its scripts run.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_begin_script() {
     enter_deferred();
 }
 
 /// Stop queueing and apply what the script queued.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_end_script() {
     exit_deferred();
@@ -205,7 +220,10 @@ fn load_payload<T: Asset + Serialize>(value: &T, out_id: IdOut<'_>) -> bool {
 /// # Safety
 ///
 /// `type_name_ptr` must point to `type_name_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
     type_name_ptr: *const u8,
@@ -241,7 +259,10 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
 }
 
 /// Load a one-shot forward clip and write its id to `out_id`.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_load_sprite_clip(
     frames: u32,
@@ -259,7 +280,10 @@ pub extern "C" fn acacia_test_animation_load_sprite_clip(
 /// # Safety
 ///
 /// `tag_ptr` must point to `tag_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
     seconds: f32,
@@ -291,7 +315,10 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
 /// # Safety
 ///
 /// `slot_ptr` must point to `slot_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_montage(
     clip_id: IdIn<'_>,
@@ -342,7 +369,10 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
 /// # Safety
 ///
 /// `bytes` must point to `len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_graph(
     bytes: *const u8,
@@ -361,7 +391,10 @@ pub unsafe extern "C" fn acacia_test_animation_load_graph(
 
 /// Give `entity` a pose animator on the graph `graph_id`, with a two-bone
 /// skeleton. The animator meets its graph on the next frame, as a spawned one does.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[cfg_attr(
+    all(windows, target_env = "msvc"),
+    acacia_scripting_core::abi::native_export
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdIn<'_>) -> bool {
     let Some(graph_id) = required_asset_id(graph_id, "graph_id") else {

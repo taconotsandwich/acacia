@@ -327,8 +327,6 @@ pub use registration::register;
 #[cfg(feature = "rendering3d")]
 pub mod blend_shapes;
 pub mod conversions;
-#[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-pub mod test_fixtures;
 #[cfg(feature = "rendering3d")]
 use blend_shapes::{
     acacia_skinned_mesh_renderer_clear_blend_shape_weights,
@@ -342,15 +340,6 @@ use blend_shapes::{
     acacia_skinned_mesh_renderer_set_blend_shape_weight,
     acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
     acacia_skinned_mesh_renderer_set_morph_binding_weight,
-};
-#[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-use test_fixtures::{
-    acacia_test_animation_begin_script, acacia_test_animation_catalog_unloadable,
-    acacia_test_animation_end_script, acacia_test_animation_load_graph,
-    acacia_test_animation_load_montage, acacia_test_animation_load_pose_clip,
-    acacia_test_animation_load_sprite_clip, acacia_test_animation_step,
-    acacia_test_animation_world_install, acacia_test_animation_world_uninstall,
-    acacia_test_animator3d_attach,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -433,28 +422,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator3d_play_state,
         acacia_animator3d_then_state,
         acacia_animator3d_seek_state,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_world_install,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_world_uninstall,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_step,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_begin_script,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_end_script,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_catalog_unloadable,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_load_sprite_clip,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_load_pose_clip,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_load_montage,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animation_load_graph,
-        #[cfg(all(feature = "animation2d", feature = "test-fixtures"))]
-        acacia_test_animator3d_attach,
     ],
 }
 

@@ -9,4 +9,10 @@ pub fn register() {
     acacia_input_ffi::register();
     #[cfg(feature = "acacia-persistence")]
     acacia_persistence_ffi::register();
+    #[cfg(all(
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d",
+        feature = "test-fixtures"
+    ))]
+    crate::retain_domain_ffi_exports();
 }

@@ -236,8 +236,6 @@ dependencies = [
 name = "acacia-animation3d-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
- "acacia-animation2d-ffi",
  "acacia-animation3d",
  "acacia-app",
  "acacia-benchmark-support",
@@ -248,7 +246,6 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-physics3d",
- "acacia-render2d",
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -3122,7 +3119,9 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation2d-ffi",
+ "acacia-animation3d",
  "acacia-animation3d-ffi",
  "acacia-api-desc",
  "acacia-api-manifest",
@@ -3143,6 +3142,7 @@ dependencies = [
  "acacia-node",
  "acacia-persistence-ffi",
  "acacia-physics3d",
+ "acacia-render2d",
  "acacia-rendering3d-ffi",
  "acacia-script-rs",
  "acacia-scripting-build",

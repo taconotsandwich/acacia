@@ -48,6 +48,7 @@ acacia-audio = [
 acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d-ffi",
+    "dep:acacia-animation3d",
 ]
 acacia-cameras = [
     "acacia-core",
@@ -169,7 +170,8 @@ acacia-persistence = [
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d-ffi",
-    "acacia-animation3d-ffi?/animation2d",
+    "dep:acacia-animation2d",
+    "dep:acacia-render2d",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
@@ -184,7 +186,14 @@ acacia-tilemap3d = [
     "acacia-scripting-ffi/acacia-tilemap3d",
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-test-fixtures = ["acacia-scripting-ffi/test-fixtures", "acacia-animation3d-ffi?/test-fixtures"]
+test-fixtures = [
+    "acacia-scripting-ffi/test-fixtures",
+    "dep:acacia-core",
+    "dep:acacia-binary",
+    "acacia-binary/authoring",
+    "dep:acacia-loader",
+    "acacia-loader/authoring",
+]
 # What this crate's own tests and benches need from the package crates its
 # package features link. Off in shipped builds, and kept apart from
 # `test-fixtures`, which the managed engine test build turns on.
@@ -202,12 +211,18 @@ test-support = [
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
