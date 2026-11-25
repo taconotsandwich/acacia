@@ -59,7 +59,7 @@ impl Harness {
             acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         engine.clock = audio.clock_handle();
         let clip = AudioClip::buffered(
             Arc::from(samples),

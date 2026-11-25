@@ -12,11 +12,14 @@ macro_rules! test_access {
 
 pub mod backend;
 pub mod command;
+pub mod components;
 pub mod config;
 pub mod dsp;
 pub mod event;
 pub mod graph_runtime;
 pub mod mixer;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub mod node_descriptors;
 pub mod preset;
 pub mod processor;
 pub mod processor_snapshot;

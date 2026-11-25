@@ -23,7 +23,7 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
         .play(&clip, &acacia_audio::PlayOptions::default())
         .unwrap();
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
     enter_world(&mut world, |_| {
         for target_kind in [0, 1] {

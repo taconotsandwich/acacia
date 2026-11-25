@@ -43,7 +43,7 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
         mixer: &mut mixer,
@@ -93,7 +93,7 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
 
     let (tx, fresh_rx) = crossbeam_channel::bounded(1);
     let mut fresh = AudioState::new(tx, &config);
-    let mut fresh_mixer = AudioMixer::new(&fresh, &config).unwrap();
+    let mut fresh_mixer = AudioMixer::new(fresh.mixer_parts(), &config).unwrap();
     let mut fresh_context = AudioLiveContext {
         audio: &mut fresh,
         mixer: &mut fresh_mixer,
@@ -120,7 +120,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_custom_effect(BusId(0), |_, _, _| {
             Box::new(crate::test_effect::TypedEffect::new())
@@ -244,7 +244,7 @@ mod tcp {
         let config = AudioConfig::default();
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut context = AudioLiveContext {
             audio: &mut audio,
             mixer: &mut mixer,
@@ -306,7 +306,7 @@ mod tcp {
         let config = AudioConfig::default();
         let (tx, rx) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut context = AudioLiveContext {
             audio: &mut audio,
             mixer: &mut mixer,
@@ -338,7 +338,7 @@ mod tcp {
         let config = AudioConfig::default();
         let (tx, _rx) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut context = AudioLiveContext {
             audio: &mut audio,
             mixer: &mut mixer,
@@ -432,7 +432,7 @@ fn live_update_capture_edits_reach_the_host_of_a_game_that_keeps_captures() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut captures = Captures::default();
     let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
     let mut context = AudioLiveContext {
@@ -466,7 +466,7 @@ fn live_update_capture_edits_are_refused_where_no_one_keeps_captures() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,

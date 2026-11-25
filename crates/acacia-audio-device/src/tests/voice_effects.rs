@@ -304,7 +304,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
 #[cfg(feature = "convolution")]
 #[test]
 fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure() {
-    use crate::mixer::control::EffectLoadState;
+    use acacia_audio_mixer_control::control::EffectLoadState;
     let mut h = Harness::with_layout(1, SpeakerLayout::stereo());
     let voice = h.play(&[1.0], false);
     h.drain();

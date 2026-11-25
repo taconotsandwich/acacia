@@ -10,7 +10,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let config = acacia_audio_mixer::config::AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let audio = acacia_audio_device::AudioState::new(tx, &config);
-    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clock = audio.clock_handle();
     let (mut writer, reader) = ring(16, 1, &clock);
     let mut session =

@@ -10,17 +10,17 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::state::CachedVoiceUpdate;
-use acacia_audio_device::{AudioSourceComponent, AudioSourceSettings};
 use acacia_audio_device::{
     AudioSourceDomain, AudioSourceKey, AudioState, state::AudioSourceVelocityCache,
     state::velocity_from_delta,
 };
 use acacia_audio_mixer::command::AudioCommand;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::components::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::components::AudioSource3D;
+use acacia_audio_mixer::components::{AudioSourceComponent, AudioSourceSettings};
 
 #[derive(Default)]
 pub(super) struct AudioCleanupScratch {

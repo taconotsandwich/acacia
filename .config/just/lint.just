@@ -55,6 +55,7 @@ _lint-runtime *args:
         -p acacia-audio-event-model \
         -p acacia-audio-bank \
         -p acacia-audio-midi-io \
+        -p acacia-audio-mixer-control \
         -p acacia-audio-device \
         -p acacia-audio-dsp \
         -p acacia-audio-effects \

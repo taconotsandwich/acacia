@@ -34,7 +34,10 @@ pub fn read<T>(
     }
 }
 
-fn read_bus<T>(bus: u32, read: impl FnOnce(&crate::BusInfo) -> T) -> Option<T> {
+fn read_bus<T>(
+    bus: u32,
+    read: impl FnOnce(&acacia_audio_mixer_control::control::BusInfo) -> T,
+) -> Option<T> {
     match read_resource_optional::<AudioMixer, _>(|mixer| mixer.bus(BusId(bus)).map(read)) {
         Some(Some(Some(value))) => Some(value),
         Some(Some(None)) => {

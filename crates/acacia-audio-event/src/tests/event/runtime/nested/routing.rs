@@ -9,7 +9,6 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
-use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
@@ -21,6 +20,7 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn harness() -> Harness {
     let config = AudioConfig {

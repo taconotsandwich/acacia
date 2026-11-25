@@ -85,7 +85,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     };
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&state, &config).unwrap();
+    let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let clip = acacia_audio_core::AudioClip::buffered(
         std::sync::Arc::from([1.0; 8]),
         48000,

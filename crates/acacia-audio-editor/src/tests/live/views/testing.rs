@@ -240,7 +240,7 @@ pub fn inspection() -> AudioInspection {
     let config = AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let state = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&state, &config).unwrap();
+    let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     AudioInspection::capture(&state, &mixer, None, None)
 }
 

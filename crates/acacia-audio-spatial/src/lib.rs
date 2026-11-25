@@ -18,8 +18,8 @@ pub use reverb_zone::{
     ReverbZoneId,
 };
 pub use schema::{
-    AudioDiffractionSettings, AudioPortal, AudioReflectSettings, AudioRoom, AudioSurface,
-    AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
+    AudioDiffractionSettings, AudioListener2D, AudioListener3D, AudioPortal, AudioReflectSettings,
+    AudioRoom, AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
 };
 pub use spatial::PreparedAttenuation;
 #[cfg(feature = "hrtf")]

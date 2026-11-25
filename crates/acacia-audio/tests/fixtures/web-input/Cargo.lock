@@ -54,6 +54,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-midi-io",
  "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
  "acacia-audio-pcm",
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
@@ -180,6 +181,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-midi-io",
  "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-source-graph",
@@ -240,6 +242,7 @@ dependencies = [
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
  "acacia-audio-pcm",
  "acacia-audio-source-graph",
  "acacia-audio-spatial",
@@ -383,6 +386,28 @@ dependencies = [
  "rtrb",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-mixer-control"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-mixer",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-ecs",
+ "acacia-loader",
+ "crossbeam-channel",
+ "serde",
 ]
 
 [[package]]

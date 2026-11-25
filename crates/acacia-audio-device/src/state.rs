@@ -80,7 +80,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
     pub(crate) effects:
-        [Option<crate::mixer::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
+        [Option<acacia_audio_mixer_control::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,
     pub(crate) looping: bool,
@@ -99,7 +99,7 @@ pub struct AudioState {
     #[cfg(feature = "convolution")]
     pending_voice_impulses: std::collections::BTreeMap<
         (u32, usize),
-        crate::mixer::control::impulse_response::PendingImpulse,
+        acacia_audio_mixer_control::control::impulse_response::PendingImpulse,
     >,
     spatializers: spatializers::Spatializers,
     #[cfg(feature = "test-support")]
@@ -313,6 +313,21 @@ impl AudioState {
     /// an `AudioState` directly, outside `AudioPlugin`.
     pub fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
+    }
+
+    /// The memory, render resources, processors, banks, clock and command
+    /// sink a mixer control is built from.
+    pub fn mixer_parts(
+        &self,
+    ) -> acacia_audio_mixer_control::control::MixerParts<'_, crate::control_host::DeviceHost> {
+        acacia_audio_mixer_control::control::MixerParts {
+            memory: self.memory(),
+            resources: self.render_resources(),
+            processors: &self.processors,
+            banks: &self.banks,
+            clock: self.clock_handle(),
+            sender: self.command_sink(),
+        }
     }
 }
 

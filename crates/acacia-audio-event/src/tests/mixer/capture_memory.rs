@@ -150,7 +150,7 @@ fn capture_io_and_queue_failures_release_prepared_budgets() {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender.clone(), &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let memory = audio.memory();
     let before = memory.usage(None).reserved_bytes;
     let invalid = FilePath::new("missing-parent");

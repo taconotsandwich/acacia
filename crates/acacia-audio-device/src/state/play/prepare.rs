@@ -44,7 +44,7 @@ impl AudioState {
     pub(super) fn prepare_source(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
     ) -> Result<PreparedVoice, AudioError> {
         self.prepare_source_mode(source, options, key_off, false)
@@ -53,7 +53,7 @@ impl AudioState {
     pub(super) fn prepare_source_mode(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         replacement: bool,
     ) -> Result<PreparedVoice, AudioError> {
@@ -246,9 +246,12 @@ impl AudioState {
         let (preset, pending_preset) = if options
             .preset
             .as_ref()
-            .is_some_and(crate::preset::needs_assets)
+            .is_some_and(acacia_audio_mixer_control::preset::needs_assets)
         {
-            (crate::preset::PreparedPreset::default(), Some(preset))
+            (
+                acacia_audio_mixer_control::preset::PreparedPreset::default(),
+                Some(preset),
+            )
         } else {
             (preset, None)
         };

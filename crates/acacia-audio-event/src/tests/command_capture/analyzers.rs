@@ -64,7 +64,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
         virtual_voices: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer
         .start_envelope(

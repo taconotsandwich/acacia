@@ -99,7 +99,7 @@ fn refused_automation_edits_keep_the_live_handle_and_cancel_reclaims_off_thread(
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;

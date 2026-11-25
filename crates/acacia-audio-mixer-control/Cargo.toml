@@ -1,0 +1,48 @@
+[package]
+name    = "acacia-audio-mixer-control"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+benchmarks = []
+# Internal access for cross-crate integration tests only.
+test-support = ["acacia-audio-mixer/test-support", "acacia-audio-effects/test-support"]
+# Bus captures to WAV files.
+wav = ["acacia-audio-mixer/wav"]
+# Convolution reverbs and the impulse responses they load.
+convolution = ["acacia-audio-mixer/convolution", "acacia-audio-effects/convolution"]
+# Spectrum, constant-Q and onset taps on buses.
+analysis = ["acacia-audio-analysis/analysis", "acacia-audio-mixer/analysis"]
+
+[dependencies]
+acacia-audio-analysis = { path = "../acacia-audio-analysis" }
+acacia-audio-bank = { path = "../acacia-audio-bank" }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-pcm = { path = "../acacia-audio-pcm" }
+acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-audio-voice = { path = "../acacia-audio-voice" }
+acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+serde.workspace             = true
+crossbeam-channel.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-core = { path = "../acacia-core" }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
+acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
+
+[lints]
+workspace = true
+
+[[example]]
+name = "custom_effect_meter"
+required-features = ["benchmarks", "test-support"]

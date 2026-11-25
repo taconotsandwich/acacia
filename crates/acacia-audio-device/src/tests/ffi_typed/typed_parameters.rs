@@ -35,7 +35,7 @@ const BLANK: FfiAudioDspParam = FfiAudioDspParam {
     bool_default: 0,
 };
 
-use crate::test_effect::TypedEffect;
+use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
 fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_untouched() {
@@ -43,7 +43,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
         let config = AudioConfig::default();
         let (sender, _receiver) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let effect = if on_voice {
             let clip =
                 AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);

@@ -1,7 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
-use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -12,6 +11,7 @@ use acacia_audio_mixer::{
     config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
     config::SidechainConfig, config::VcaConfig,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -301,7 +301,7 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let config = config(vec![bus("A"), bus("B")]);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&state, &config).unwrap();
+    let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
     assert!(mixer.set_bus_volume(BusId(1), 0.25, Fade::NONE).is_err());
     assert!(

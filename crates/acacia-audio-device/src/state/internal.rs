@@ -3,7 +3,6 @@ use super::AudioState;
 use super::output::OutputRequest;
 use super::output::secondary::SecondaryOutput;
 use super::source_pose::SourcePose;
-use crate::inspection::AudioVoiceInspection;
 use crate::processor::AudioProcessors;
 use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_clock::{DspClock, Fade};
@@ -15,6 +14,7 @@ use acacia_audio_mixer::backend::AudioBackend;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
+use acacia_audio_mixer_control::inspection::AudioVoiceInspection;
 use acacia_audio_source_graph::GraphValue;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::reverb_zone::ReverbZone;
@@ -71,7 +71,7 @@ pub trait AudioStateInternal: Sized {
     fn play_event_voice(
         &mut self,
         clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError>;
@@ -226,7 +226,10 @@ pub trait AudioStateInternal: Sized {
     /// preparation or submission restores all game-side voice allocations.
     fn play_event_group(
         &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<
@@ -248,7 +251,10 @@ pub trait AudioStateInternal: Sized {
     fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -341,7 +347,7 @@ impl AudioStateInternal for AudioState {
     fn play_event_voice(
         &mut self,
         clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
@@ -542,7 +548,10 @@ impl AudioStateInternal for AudioState {
 
     fn play_event_group(
         &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<
@@ -567,7 +576,10 @@ impl AudioStateInternal for AudioState {
     fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,

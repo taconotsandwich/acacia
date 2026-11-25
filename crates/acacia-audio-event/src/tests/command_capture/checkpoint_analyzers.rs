@@ -60,7 +60,7 @@ fn install(run: &Run) -> AudioMixer {
         virtual_voices: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer
         .start_envelope(
             BusId(0),

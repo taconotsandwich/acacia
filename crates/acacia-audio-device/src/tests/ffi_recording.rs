@@ -20,7 +20,7 @@ fn setup(config: AudioConfig) -> (acacia_ecs::World, crossbeam_channel::Receiver
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(ManagedSubscriptions::default());
     (world, receiver)
 }

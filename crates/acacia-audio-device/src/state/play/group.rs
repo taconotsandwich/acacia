@@ -11,7 +11,10 @@ impl AudioState {
     /// preparation or submission restores all game-side voice allocations.
     pub(crate) fn play_event_group(
         &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<

@@ -1,6 +1,6 @@
 use crate::AudioState;
-use crate::inspection::{AudioVoiceInspection, effect_snapshot};
 use acacia_audio_clock::{EffectHandle, EffectTarget};
+use acacia_audio_mixer_control::inspection::{AudioVoiceInspection, effect_snapshot};
 
 use acacia_audio_spatial::ListenerSelectionInternal;
 

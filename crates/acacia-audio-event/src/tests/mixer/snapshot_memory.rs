@@ -65,7 +65,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = acacia_audio_device::AudioState::new(sender, &config);
-    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = crate::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     mixer
@@ -140,7 +140,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
     let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = acacia_audio_device::AudioState::new(sender, &config);
-    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_effect(
             acacia_audio_core::BusId(0),
@@ -201,7 +201,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
     let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = acacia_audio_device::AudioState::new(sender, &config);
-    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = crate::MixerEngine::new_from_config(&config);
     let handle = mixer
         .add_effect(

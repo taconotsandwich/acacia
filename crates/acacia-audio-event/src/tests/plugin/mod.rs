@@ -1,10 +1,11 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
-use acacia_audio_device::{AudioListener3D, AudioState};
-use acacia_audio_device::{AudioSource3D, AudioSourceSettings};
+use acacia_audio_device::AudioState;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
+use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;

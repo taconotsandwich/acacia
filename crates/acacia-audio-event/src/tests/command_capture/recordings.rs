@@ -95,7 +95,7 @@ fn command_capture_replays_bus_and_voice_recordings_pauses_limits_layout_and_sto
         ..Default::default()
     };
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = start(&mut run, 200);
     let bus = mixer

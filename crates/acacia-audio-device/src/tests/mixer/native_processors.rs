@@ -4,7 +4,7 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_benchmark_support::audio_processor_fixture as fixture;
 use std::sync::atomic::Ordering;
 
-fn stereo(h: &mut Harness) -> [f32; 8] {
+fn stereo(h: &mut Harness<DeviceHost>) -> [f32; 8] {
     h.drain();
     let mut output = [0.0; 8];
     h.engine.render(&mut output, 4, 2, 1_000);
@@ -14,7 +14,7 @@ fn stereo(h: &mut Harness) -> [f32; 8] {
 
 #[test]
 fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
-    let mut h = Harness::with_layout(acacia_audio_core::SpeakerLayout::stereo());
+    let (mut h, _audio) = harness(SpeakerLayout::stereo());
     let baseline = stereo(&mut h);
     assert!(baseline.iter().any(|sample| *sample != 0.0));
     for _ in 0..16 {
@@ -68,7 +68,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
 
 #[test]
 fn native_creation_errors_do_not_install_bus_or_voice_slots() {
-    let mut h = Harness::with_layout(acacia_audio_core::SpeakerLayout::stereo());
+    let (mut h, mut audio) = harness(SpeakerLayout::stereo());
     let counts = Arc::new(fixture::Counters::default());
     let factory = fixture::factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
@@ -84,8 +84,7 @@ fn native_creation_errors_do_not_install_bus_or_voice_slots() {
     assert!(h.mixer.add_native_effect(MASTER, &factory).is_err());
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-    let voice = h
-        ._audio
+    let voice = audio
         .play(
             &clip,
             &PlayOptions {
@@ -94,20 +93,20 @@ fn native_creation_errors_do_not_install_bus_or_voice_slots() {
             },
         )
         .unwrap();
-    assert!(h._audio.add_native_effect(voice, &factory).is_err());
-    assert_eq!(h._audio.effect_count(voice).unwrap(), 0);
+    assert!(audio.add_native_effect(voice, &factory).is_err());
+    assert_eq!(audio.effect_count(voice).unwrap(), 0);
     assert_eq!(factory.live_instances(), 0);
     assert_eq!(counts.created.load(Ordering::Relaxed), 2);
     assert_eq!(counts.destroyed.load(Ordering::Relaxed), 2);
     counts.create_fails.store(false, Ordering::Relaxed);
-    let effect = h._audio.add_native_effect(voice, &factory).unwrap();
-    h._audio.set_effect_param(effect, 0, 2.0).unwrap();
+    let effect = audio.add_native_effect(voice, &factory).unwrap();
+    audio.set_effect_param(effect, 0, 2.0).unwrap();
     let operations = measure_memory_operations(|| {
         stereo(&mut h);
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
-    h._audio.remove_effect(effect).unwrap();
+    audio.remove_effect(effect).unwrap();
     let operations = measure_memory_operations(|| {
         stereo(&mut h);
     });

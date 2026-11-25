@@ -111,7 +111,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut renderer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let old = graph(&audio.memory(), 0.125);
     let new = graph(&audio.memory(), 0.5);
@@ -180,7 +180,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut renderer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     let old = graph(&memory, 0.125);

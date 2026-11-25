@@ -171,7 +171,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
         buffer_size: 16,
         ..Default::default()
     };
-    let mut control = AudioMixer::new(&h.audio, &config).unwrap();
+    let mut control = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     control.set_latency_compensation(16).unwrap();
     h.audio
         .play(

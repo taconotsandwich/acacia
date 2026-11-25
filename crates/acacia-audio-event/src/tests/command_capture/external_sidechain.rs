@@ -78,7 +78,7 @@ fn setup_latencies(
         config.buses.reverse();
     }
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let mut program = None;
     for (bus, gain) in [(BusId(41), 0.4), (BusId(9), key_gain)] {
         let samples: Vec<_> = (0..4096)

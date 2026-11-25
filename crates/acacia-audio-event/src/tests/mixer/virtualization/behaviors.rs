@@ -24,7 +24,7 @@ impl std::borrow::Borrow<PlayOptions> for WithVirtual {
     }
 }
 
-impl acacia_audio_device::preset::PlayPresetOptions for WithVirtual {
+impl acacia_audio_mixer_control::preset::PlayPresetOptions for WithVirtual {
     fn virtualization(&self) -> VirtualSettings {
         self.1
     }

@@ -15,7 +15,7 @@ pub(super) struct PreparedEventVoiceOptions {
     _storage: MemoryReservation,
 }
 
-impl acacia_audio_device::preset::PlayPresetOptions for PreparedEventVoiceOptions {
+impl acacia_audio_mixer_control::preset::PlayPresetOptions for PreparedEventVoiceOptions {
     fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         Some(&self.parameters)
     }

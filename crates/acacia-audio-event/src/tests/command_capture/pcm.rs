@@ -101,7 +101,7 @@ fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement(
         virtual_voices: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (voice, mut voice_pcm) = voice(&mut run, 11);
     let mut bus_pcm = mixer
@@ -383,7 +383,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
             virtual_voices: 4,
             ..Default::default()
         };
-        let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let (_, mut voice) = voice(&mut run, 11);
         let mut bus = mixer
             .subscribe_pcm(

@@ -28,7 +28,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
         virtual_voices: 4,
         ..Default::default()
     };
-    let mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let first = run.audio.play(&clip(), &positioned(200)).unwrap();
     let second = run.audio.play(&clip(), &positioned(100)).unwrap();
@@ -84,7 +84,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
         virtual_voices: 4,
         ..Default::default()
     };
-    let mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let top = run.audio.play(&clip(), &positioned(200)).unwrap();
     let named = PlayOptions {

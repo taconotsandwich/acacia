@@ -18,7 +18,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let mut engine = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&state, &config).unwrap();
+    let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let clock = Arc::new(DspClock::new(config.sample_rate));
     app.add_resource(state);
     app.add_resource(mixer);

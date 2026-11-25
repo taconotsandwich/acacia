@@ -233,7 +233,7 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         };
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let clip = AudioClip::buffered(Arc::from([1.0; 8]), 1_000, 2, 4, 0.004);
         let voice = audio
             .play(

@@ -48,7 +48,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let config = AudioConfig::default();
     let state = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&state, &config).unwrap();
+    let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer
         .start_spectrum(BusId(0), &SpectrumOptions::default())
         .unwrap();

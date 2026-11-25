@@ -49,7 +49,7 @@ impl Harness {
         };
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());

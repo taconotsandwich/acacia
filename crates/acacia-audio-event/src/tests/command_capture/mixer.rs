@@ -73,7 +73,7 @@ fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog 
 fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and_routing() {
     let config = config();
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer.set_latency_compensation(31).unwrap();
     play(&mut run);
@@ -157,7 +157,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         release_ms: 0.0,
     });
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     let voice = play(&mut run);
@@ -302,7 +302,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     run.audio
         .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     run.audio
         .add_reverb_zone(ReverbZone {

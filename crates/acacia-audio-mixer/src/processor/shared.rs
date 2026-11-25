@@ -36,6 +36,19 @@ impl<H: ControlHost> AudioProcessors<H> {
         })))
     }
 
+    /// The registry in `slot`, prepared on first use.
+    pub fn get_or_prepare<'a>(
+        slot: &'a std::sync::OnceLock<Self>,
+        memory: &AudioMemory,
+    ) -> Result<&'a Self, AudioError> {
+        if slot.get().is_none() {
+            // Prepare before publishing. Concurrent callers may prepare a second
+            // owner, which is released if another caller initialized first.
+            let _ = slot.set(Self::new(memory)?);
+        }
+        Ok(slot.get().expect("processor registry initialized"))
+    }
+
     pub fn dsp(
         &self,
         name: &str,

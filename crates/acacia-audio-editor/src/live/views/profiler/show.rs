@@ -7,7 +7,7 @@ use acacia_audio::{
     AudioBusInspection, AudioDiagnosticsSnapshot, AudioEffectInspection, AudioInspection,
     AudioVoiceInspection,
 };
-use acacia_audio_device::mixer::control::EffectLoadState;
+use acacia_audio_mixer_control::control::EffectLoadState;
 
 /// The most rows of a list.
 pub const MAX_ROWS: usize = 32;

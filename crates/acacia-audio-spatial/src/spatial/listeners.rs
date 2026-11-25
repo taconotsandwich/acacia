@@ -4,6 +4,9 @@ use acacia_audio_core::AudioError;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub mod descriptors;
+
 pub const MAX_LISTENERS: usize = 8;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

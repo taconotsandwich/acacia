@@ -8,7 +8,7 @@ fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
     let config = AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let processors = audio.processors().unwrap().clone();
     let mut registry = processors.lock();
     // SAFETY: this test fixture follows the processor SDK contract.

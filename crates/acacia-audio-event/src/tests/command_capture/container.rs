@@ -47,7 +47,7 @@ impl Session {
             ..Default::default()
         };
         let run = Run::configured(config.clone());
-        let mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let beat = BeatClock::new(run.mixer.clock_handle());
         let events = AudioEvents::new(&run.audio, 32, 7).unwrap();
         Self {

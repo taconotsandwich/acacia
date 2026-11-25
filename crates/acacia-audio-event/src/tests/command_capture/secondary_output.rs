@@ -14,7 +14,7 @@ fn a_secondary_output_leaves_command_capture_complete() {
         virtual_voices: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .open_secondary_reader(

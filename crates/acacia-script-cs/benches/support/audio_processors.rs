@@ -74,7 +74,7 @@ pub(crate) fn dsp(
     };
     let (sender, receiver) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clip = AudioClip::buffered(
         Arc::from([0.25; 16]),
         config.sample_rate,

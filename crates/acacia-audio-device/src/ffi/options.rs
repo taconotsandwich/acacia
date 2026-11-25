@@ -1,4 +1,4 @@
-use crate::AudioSourceSettings;
+use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::ffi::options::resolve_fade;
 use acacia_audio_mixer::state::options::PlayOptions;
 

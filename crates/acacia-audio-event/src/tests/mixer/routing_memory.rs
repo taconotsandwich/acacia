@@ -115,7 +115,7 @@ fn refused_routing_candidates_do_not_publish_or_change_the_control_mirror() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
     let memory = state.memory();
-    let mut mixer = AudioMixer::new(&state, &config).unwrap();
+    let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     assert!(matches!(

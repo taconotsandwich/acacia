@@ -15,7 +15,7 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use super::*;
 use crate::live_update::AudioLiveEdit;
 use acacia_audio_clock::SendTap;
-use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn level(flags: ParameterFlags) -> ParameterDefinition {

@@ -10,7 +10,7 @@ fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(ManagedSubscriptions::default());
     (world, receiver)
 }

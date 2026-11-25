@@ -33,7 +33,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     let start = || acacia_audio_mixer_start_onset(0, 1024, 256, 1.5, 200.0, 50.0, -60.0, 8);
     let mut event = NO_EVENT;
     enter_world(&mut world, |scope| {

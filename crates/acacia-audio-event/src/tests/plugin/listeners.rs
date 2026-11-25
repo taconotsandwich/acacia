@@ -1,10 +1,10 @@
 use super::*;
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioListener2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioListener3D;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::AudioListener2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;

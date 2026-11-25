@@ -26,7 +26,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clip = AudioClip::buffered(vec![0.25; 128].into(), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
     let effect = audio
@@ -139,7 +139,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(64);
     let audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
     let mut definition = AudioEventDefinition {
         listeners: None,
@@ -224,7 +224,7 @@ fn inspection_encoding_rejects_oversized_snapshots_and_nonfinite_meter_data() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut snapshot = AudioInspection::capture(&audio, &mixer, None, None);
     snapshot.buses[0].meter.peak[0] = f32::INFINITY;
     assert!(snapshot.to_json().is_err());
@@ -238,7 +238,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut graph = SourceGraphDefinition::default();
     graph
         .node(

@@ -373,7 +373,7 @@ fn a_full_voice_table_makes_room_when_a_voice_has_gone() {
 fn inspection_and_live_edits_read_and_set_the_settings() {
     let mut scene = Scene::new(settings(1), 0.0);
     let voice = scene.play(&clip(), SOURCE, true);
-    let mut mixer = AudioMixer::new(&scene.run.audio, &config()).unwrap();
+    let mut mixer = AudioMixer::new(scene.run.audio.mixer_parts(), &config()).unwrap();
     let before = AudioInspection::capture(&scene.run.audio, &mixer, None, None);
     assert!(before.reflect.is_none());
     scene.update();

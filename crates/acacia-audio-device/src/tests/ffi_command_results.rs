@@ -43,7 +43,7 @@ impl Run {
         };
         let (tx, rx) = crossbeam_channel::bounded(32);
         let audio = AudioState::new(tx, &config);
-        let control = AudioMixer::new(&audio, &config).unwrap();
+        let control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut mixer = MixerEngine::new_from_config(&config);
         mixer.clock = audio.clock_handle();
         Self {

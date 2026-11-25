@@ -1,6 +1,6 @@
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_loader::{Handle, HandleState};
 
 use super::tick::EventTick;

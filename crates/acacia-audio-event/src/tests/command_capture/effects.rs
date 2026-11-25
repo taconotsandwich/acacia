@@ -38,7 +38,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
         ..Default::default()
     };
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -330,7 +330,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         ..Default::default()
     };
     let mut run = Run::configured(config.clone());
-    let mut buses = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut buses = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = run.audio.play(&clip(), &looping()).unwrap();
     let effect = run

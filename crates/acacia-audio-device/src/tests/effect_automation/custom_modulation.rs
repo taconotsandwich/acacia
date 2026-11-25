@@ -6,7 +6,7 @@ use acacia_audio_voice::{
     voice::modulation::ModulatorHandle, voice::preset::AudioPreset,
 };
 
-use crate::test_effect::TypedEffect;
+use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 fn custom(bus: bool) -> Harness {
     let mut h = Harness::gain(bus);

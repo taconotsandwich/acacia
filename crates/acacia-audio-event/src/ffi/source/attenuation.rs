@@ -1,6 +1,7 @@
 use super::core::AudioSourceFfiDomain;
+use acacia_audio_device::AudioState;
 use acacia_audio_device::ffi::source_data::source_data;
-use acacia_audio_device::{AudioSourceComponent, AudioState};
+use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
     spatial::PreparedAttenuation, spatial::attenuation::Attenuation,
     spatial::attenuation::AttenuationModel,

@@ -20,7 +20,7 @@ pub fn voice_world() -> (World, Receiver<AudioCommand>) {
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
     let config = AudioConfig::default();
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     (world, rx)
 }
@@ -34,7 +34,7 @@ pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Audi
 
 pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     let clock = world.resource::<AudioState>().clock_handle();
     world.insert_resource(AudioClock(clock));

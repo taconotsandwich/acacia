@@ -1,9 +1,12 @@
-use super::*;
 use crate::*;
+#[cfg(feature = "convolution")]
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::event::snapshot::SnapshotData;
+#[cfg(feature = "convolution")]
+use acacia_audio_mixer_control::control::EffectLoadState;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{
@@ -44,7 +47,7 @@ impl Harness {
         };
         let (tx, queue) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(tx, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let dry = mixer.find_bus("dry").unwrap();
         let wet = mixer.find_bus("wet").unwrap();
         let mut engine = MixerEngine::new_from_config(&config);

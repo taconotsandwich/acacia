@@ -9,6 +9,7 @@ use acacia_audio_clock::{
 };
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
 use std::ops::RangeInclusive;
 
 impl AudioState {
@@ -81,7 +82,7 @@ impl AudioState {
                 reason: "effect handle is stale or belongs to another target",
             })?;
             control.automation_bounds(index)?;
-            return Ok(&control.automation[index]);
+            return Ok(&control.automation()[index]);
         }
         let tracked = self.tracked(target.voice()?)?;
         if matches!(target, ClockAutomationTarget::VoiceTransposition(_)) {
@@ -142,7 +143,7 @@ impl AudioState {
             tracked.effects[effect.slot]
                 .as_mut()
                 .expect("validated effect")
-                .automation[index] = track;
+                .automation_mut()[index] = track;
         } else {
             let slot = handle
                 .target()

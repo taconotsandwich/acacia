@@ -207,7 +207,8 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             };
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let mut audio = acacia_audio_device::AudioState::new(sender.clone(), &config);
-            let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+            let mut mixer =
+                acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             let clip = AudioClip::buffered(Arc::from([0.25; 8]), 48_000, 1, 8, 8.0 / 48_000.0);
             let voice = voice_tap.then(|| audio.play(&clip, &Default::default()).unwrap());
             let _voice_command = receiver.try_recv().ok();

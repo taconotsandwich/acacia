@@ -48,7 +48,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
     for warmup in [17, 129, 331] {
         let config = config();
         let mut run = Run::configured(config.clone());
-        let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer.set_latency_compensation(73).unwrap();
         mixer
             .set_send(BusId(41), BusId(9), 0.31, SendTap::PostFader)
@@ -146,7 +146,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
     ] {
         let config = config();
         let mut run = Run::configured(config.clone());
-        let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let format = if state == LatencyCompensationState::FormatMismatch {
             SpeakerLayout::mono()
         } else {
@@ -221,7 +221,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
 fn command_capture_checkpoint_omits_unused_compensation_memory() {
     let config = config();
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(20000).unwrap();
     run.render(37);
     let capture = run
@@ -241,7 +241,7 @@ fn command_capture_checkpoint_omits_unused_compensation_memory() {
 fn command_capture_checkpoint_rejects_oversized_delay_history_without_disturbing_playback() {
     let config = config();
     let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(20000).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {

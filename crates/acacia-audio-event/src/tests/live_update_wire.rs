@@ -224,7 +224,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let responses: Vec<_> = [
         AudioLiveOutcome::Snapshot {
             snapshot: Box::new(AudioInspection::capture(&audio, &mixer, None, None)),

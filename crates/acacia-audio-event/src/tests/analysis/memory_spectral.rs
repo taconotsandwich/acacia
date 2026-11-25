@@ -146,7 +146,7 @@ fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_l
         let (sender, receiver) = crossbeam_channel::bounded(1);
         let state = AudioState::new(sender.clone(), &config);
         let memory = state.memory();
-        let mut mixer = AudioMixer::new(&state, &config).unwrap();
+        let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         let baseline = memory.usage(None).reserved_bytes;
         start(&mut mixer, constant_q).unwrap();
         let old = receiver.try_recv().unwrap();

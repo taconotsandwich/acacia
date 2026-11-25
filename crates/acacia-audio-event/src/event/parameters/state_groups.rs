@@ -1,5 +1,5 @@
-use acacia_audio_device::mixer::control::internal::AudioMixerInternal as _;
 use acacia_audio_event_model::schema::state_group::AudioStateGroupInternal as _;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::{Handle, HandleState};

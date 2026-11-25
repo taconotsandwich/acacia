@@ -6,8 +6,8 @@ use acacia_audio::{
     AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection,
     DspEffectConfig, EffectHandle, EffectTarget, VoiceId,
 };
-use acacia_audio_device::mixer::control::EffectLoadState;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
+use acacia_audio_mixer_control::control::EffectLoadState;
 
 use super::console::MixSource;
 

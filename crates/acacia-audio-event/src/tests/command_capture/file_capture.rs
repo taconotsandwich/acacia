@@ -103,7 +103,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
                 ..Default::default()
             };
             let mut run = Run::configured(config.clone());
-            let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+            let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
             let capture = run.audio.capture_commands(Default::default()).unwrap();
             mixer
                 .start_capture(
@@ -419,7 +419,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             ..Default::default()
         };
         let mut run = Run::configured(config.clone());
-        let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer
             .start_capture(
                 BusId(0),

@@ -33,7 +33,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         };
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &config);
-        let mut control = AudioMixer::new(&audio, &config).unwrap();
+        let mut control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         let samples: Vec<f32> = (0..8)
             .flat_map(|_| (0..channels).map(|c| (c + 1) as f32 / 128.0))
@@ -125,7 +125,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
         buffer_size: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&h.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     let options = AudioRecordingOptions { max_frames: 8 };
     let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
     let bus_take = mixer.start_recording(BusId(0), options).unwrap();

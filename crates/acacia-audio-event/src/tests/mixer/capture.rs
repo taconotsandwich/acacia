@@ -40,7 +40,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             };
             let (sender, receiver) = crossbeam_channel::bounded(4);
             let audio = AudioState::new(sender, &config);
-            let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+            let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             mixer
                 .start_capture(
                     BusId(0),
@@ -110,7 +110,10 @@ fn controls() -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(sender, &config);
-    (AudioMixer::new(&audio, &config).unwrap(), receiver)
+    (
+        AudioMixer::new(audio.mixer_parts(), &config).unwrap(),
+        receiver,
+    )
 }
 
 fn take_analyzer(

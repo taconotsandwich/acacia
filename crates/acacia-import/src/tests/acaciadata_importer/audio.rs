@@ -328,7 +328,7 @@ fn converted_event_fixture_plays_its_clip() {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut beat = BeatClock::new(audio.clock_handle());
     let mut events = AudioEvents::new(&audio, 8, 7).unwrap();
     let id = events.create(Arc::new(definition)).unwrap();
@@ -392,7 +392,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
     };
     let (sender, receiver) = crossbeam_channel::bounded(config.command_queue_capacity);
     let audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     mixer.register_snapshot(&snapshot).unwrap();
     mixer
         .activate_snapshot("managed-processor-snapshot", Default::default())

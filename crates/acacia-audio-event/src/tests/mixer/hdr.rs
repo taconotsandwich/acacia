@@ -426,7 +426,7 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
     }))
     .unwrap();
     let mut mix = Mix::new();
-    let mut mixer = AudioMixer::new(&mix.audio, &AudioConfig::default()).unwrap();
+    let mut mixer = AudioMixer::new(mix.audio.mixer_parts(), &AudioConfig::default()).unwrap();
     while mix.receiver.try_recv().is_ok() {}
     let result = edit.apply(&mut crate::live_update::AudioLiveContext {
         audio: &mut mix.audio,

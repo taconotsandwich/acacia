@@ -91,7 +91,7 @@ fn compensation_rejected_control_replacement_keeps_the_previous_meter_and_budget
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     mixer.set_latency_compensation(8).unwrap();

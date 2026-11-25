@@ -1,7 +1,5 @@
 use super::PresetApplication;
 use crate::AudioState;
-use crate::mixer::control::EffectLoadState;
-use crate::preset::assets::PendingAssets;
 use crate::state::TrackedVoice;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
@@ -9,6 +7,8 @@ use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory,
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::EffectOrder;
+use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::preset::assets::PendingAssets;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 use std::sync::Mutex;
@@ -76,7 +76,8 @@ impl PresetLoad {
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
         self.pending = None;
         self.storage = None;
-        (self.state, self.error_storage) = crate::preset::assets::failure(error, memory);
+        (self.state, self.error_storage) =
+            acacia_audio_mixer_control::preset::assets::failure(error, memory);
     }
 }
 

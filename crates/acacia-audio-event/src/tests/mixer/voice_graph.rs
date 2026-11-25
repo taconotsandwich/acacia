@@ -71,7 +71,7 @@ impl Mix {
             &config,
         )
         .unwrap();
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         Self {
             audio,
             mixer,

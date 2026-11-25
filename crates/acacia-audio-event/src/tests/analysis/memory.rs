@@ -77,7 +77,7 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             let config = AudioConfig::default();
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let state = AudioState::new(sender.clone(), &config);
-            let mut mixer = AudioMixer::new(&state, &config).unwrap();
+            let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
             let memory = state.memory();
             let baseline = memory.usage(None).reserved_bytes;
             memory

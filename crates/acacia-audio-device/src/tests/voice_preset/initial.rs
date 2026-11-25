@@ -1,4 +1,3 @@
-use crate::mixer::control::EffectLoadState;
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
@@ -9,6 +8,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
     state::options::PlayOptions,
 };
+use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::{
     voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::preset::AudioPreset,
 };

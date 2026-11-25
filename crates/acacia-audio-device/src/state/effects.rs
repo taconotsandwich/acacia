@@ -1,6 +1,4 @@
 use super::{AudioState, TrackedVoice};
-use crate::mixer::control::EffectControl;
-use crate::mixer::control::effect_control::EffectControlInternal as _;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
@@ -14,6 +12,8 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
+use acacia_audio_mixer_control::control::EffectControl;
+use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 impl AudioState {

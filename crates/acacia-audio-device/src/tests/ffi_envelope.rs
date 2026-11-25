@@ -11,7 +11,7 @@ fn envelope_controls_and_readings_cross_the_abi() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     let mut out = FfiAudioEnvelopeSnapshot {
         level: -1.0,
         sample_rate: 7,

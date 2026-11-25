@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_core::BusId;
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
-use acacia_audio_device::AudioSourceSettings;
 use acacia_audio_device::AudioState;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::components::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::components::AudioSource3D;
+use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use acacia_core::AssetId;
 use acacia_loader::Handle;

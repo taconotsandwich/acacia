@@ -109,7 +109,7 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     let mut registry = AudioProcessorRegistry::default();
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
@@ -213,7 +213,7 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
     world.insert_resource(audio);

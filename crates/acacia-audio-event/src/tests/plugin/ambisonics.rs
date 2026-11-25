@@ -49,8 +49,10 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     let (mut app, entity, _) = scene();
     app.world
         .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
-    app.world
-        .add_component(entity, acacia_audio_device::AudioSource2D::default());
+    app.world.add_component(
+        entity,
+        acacia_audio_mixer::components::AudioSource2D::default(),
+    );
     app.world.add_component(
         entity,
         acacia_ecs::GlobalTransform2D {

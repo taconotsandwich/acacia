@@ -10,7 +10,7 @@ benchmarks = []
 # the design notes (ServerPlugins exclusion list).
 default = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-device/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support", "acacia-audio-mixer-control/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -106,6 +106,7 @@ acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-audio-bank = { path = "../acacia-audio-bank" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-graph = { path = "../acacia-graph", optional = true }

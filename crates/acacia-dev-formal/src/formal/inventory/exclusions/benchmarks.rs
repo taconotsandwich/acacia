@@ -44,11 +44,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-core benchmark `resampling` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-audio-device",
+        package: "acacia-audio-mixer-control",
         target: "custom_effect_meter",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-device example `custom_effect_meter` is excluded from libtest correctness evidence because the benchmark registry owns its custom-effect timing and meter counter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-mixer-control example `custom_effect_meter` is excluded from libtest correctness evidence because the benchmark registry owns its custom-effect timing and meter counter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-io",

@@ -1,4 +1,4 @@
-use crate::AudioSourceSettings;
+use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 use acacia_scripting_core::FfiAudioSource;
 

@@ -1,0 +1,59 @@
+//! The systems that keep the device's mixer control current.
+
+use crate::AudioMixer;
+use crate::state::AudioState;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
+
+#[cfg(feature = "convolution")]
+pub fn audio_impulse_response_update(
+    mut mixer: acacia_ecs::ResMut<'_, AudioMixer>,
+    mut state: acacia_ecs::ResMut<'_, AudioState>,
+    assets: acacia_ecs::Res<'_, acacia_loader::AssetServer>,
+) {
+    let resolve = |path: &str| {
+        if let Ok(id) = path.parse::<acacia_core::AssetId>() {
+            return Ok(assets.load(id));
+        }
+        assets
+            .load_key(path)
+            .map_err(|error| acacia_audio_core::AudioError::Decode(error.to_string()))
+    };
+    mixer.update_impulse_responses(resolve);
+    state.update_impulse_responses(resolve);
+}
+
+pub fn audio_pcm_update(
+    mixer: Option<acacia_ecs::ResMut<'_, AudioMixer>>,
+    state: Option<acacia_ecs::ResMut<'_, AudioState>>,
+) {
+    if let Some(mut mixer) = mixer {
+        AudioMixerInternal::reap_pcm(&mut *mixer);
+    }
+    if let Some(mut state) = state {
+        state.reap_pcm();
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/mixer/compensation.rs"]
+mod compensation_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/device_effects.rs"]
+mod effect_tests;
+
+#[cfg(all(test, feature = "convolution"))]
+#[path = "tests/mixer/impulse_layout.rs"]
+mod impulse_layout_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/latency.rs"]
+mod latency_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/modulation.rs"]
+mod modulation_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/preset.rs"]
+mod preset_tests;

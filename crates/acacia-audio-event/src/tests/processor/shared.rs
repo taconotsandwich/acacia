@@ -45,7 +45,7 @@ fn runtime_registry_is_shared_with_buses_and_unregister_preserves_an_instance() 
     let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(8);
     let mut audio = acacia_audio_device::AudioState::new(sender, &config);
-    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let processors = audio.processors().unwrap().clone();
     let memory = audio.memory();
     let counts = Arc::new(test_fixture::Counters::default());
@@ -93,7 +93,7 @@ fn preconfigured_registry_is_preserved_and_a_different_registry_is_rejected() {
     .unwrap();
     audio.bind_processors(&processors).unwrap();
     audio.bind_processors(&processors).unwrap();
-    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+    let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let different = AudioProcessors::new(&memory).unwrap();
     assert!(audio.bind_processors(&different).is_err());
     assert_eq!(mixer.processors().lock().find("existing"), Some(id));
@@ -147,7 +147,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         let config = acacia_audio_mixer::config::AudioConfig::default();
         let (sender, _receiver) = crossbeam_channel::bounded(16);
         let mut audio = acacia_audio_device::AudioState::new(sender, &config);
-        let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
+        let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let clip = acacia_audio_core::AudioClip::buffered(
             Arc::from([0.0; 8]),
             48_000,

@@ -13,9 +13,8 @@ ignored = ["acacia-audio-plugin-api"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
-benchmarks = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support", "acacia-audio-midi-io/test-support"]
+test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support", "acacia-audio-midi-io/test-support", "acacia-audio-mixer-control/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -31,11 +30,11 @@ test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test
 # any graph containing acacia-runtime picks them up from the runtime's own
 # `default` through feature unification.
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-capture/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-io/wav", "acacia-audio-bank/wav"]
-convolution = ["acacia-audio-mixer/convolution", "acacia-audio-effects/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-event-model/convolution"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-capture/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-io/wav", "acacia-audio-bank/wav", "acacia-audio-mixer-control/wav"]
+convolution = ["acacia-audio-mixer/convolution", "acacia-audio-effects/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-event-model/convolution", "acacia-audio-mixer-control/convolution"]
 # Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
 # the crate the convolution reverb already uses.
-analysis = ["acacia-audio-analysis/analysis", "acacia-audio-capture/analysis", "acacia-audio-mixer/analysis", ]
+analysis = ["acacia-audio-analysis/analysis", "acacia-audio-capture/analysis", "acacia-audio-mixer/analysis", "acacia-audio-mixer-control/analysis"]
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
 opus = ["acacia-audio-codec/opus"]
@@ -50,25 +49,17 @@ physics-2d = ["acacia-audio-mixer/physics-2d", "acacia-audio-spatial/physics-2d"
 physics-3d = ["acacia-audio-mixer/physics-3d", "acacia-audio-spatial/physics-3d", "dimension-3d"]
 authoring = ["acacia-audio-mixer/authoring",
     "acacia-audio-spatial/authoring",
-    "acacia-api-desc?/authoring",
     "acacia-binary/authoring",
-    "acacia-node?/authoring",
 ]
 # The shared graph authoring domain that compiles to `SourceGraphDefinition`.
 graph-authoring = ["acacia-audio-mixer/graph-authoring", "acacia-audio-source-graph/graph-authoring", ]
 dimension-2d = ["acacia-audio-mixer/dimension-2d",
     "acacia-audio-spatial/dimension-2d",
-    "dep:acacia-api-desc",
-    "dep:acacia-node",
     "acacia-ecs/dimension-2d",
-    "acacia-node/dimension-2d",
 ]
 dimension-3d = ["acacia-audio-mixer/dimension-3d",
     "acacia-audio-spatial/dimension-3d",
-    "dep:acacia-api-desc",
-    "dep:acacia-node",
     "acacia-ecs/dimension-3d",
-    "acacia-node/dimension-3d",
 ]
 # The audio domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-audio package so the
@@ -109,6 +100,7 @@ acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-capture = { path = "../acacia-audio-capture" }
 acacia-audio-io = { path = "../acacia-audio-io" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
@@ -118,12 +110,10 @@ acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
-acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-node   = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace              = true
 serde.workspace             = true
@@ -142,6 +132,7 @@ web-sys = { workspace = true, features = ["Window"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 libc.workspace = true
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", features = ["test-support"] }
 acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
@@ -150,7 +141,6 @@ acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 insta.workspace    = true
 hound.workspace    = true
 toml = { workspace = true, features = ["parse"] }
@@ -163,6 +153,3 @@ workspace = true
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
-[[example]]
-name = "custom_effect_meter"
-required-features = ["benchmarks", "test-support"]

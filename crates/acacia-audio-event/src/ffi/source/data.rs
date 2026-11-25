@@ -1,9 +1,9 @@
 use super::core::AudioSourceFfiDomain;
-use acacia_audio_device::AudioSourceComponent;
 use acacia_audio_device::{
     ffi::source_data::apply_source_data, ffi::source_data::source_cone,
     ffi::source_data::source_data, ffi::source_data::source_time_stretch,
 };
+use acacia_audio_mixer::components::AudioSourceComponent;
 
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};

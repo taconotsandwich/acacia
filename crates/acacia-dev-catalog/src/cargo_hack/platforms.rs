@@ -109,6 +109,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-audio-event-model"
         | "acacia-audio-bank"
         | "acacia-audio-midi-io"
+        | "acacia-audio-mixer-control"
         | "acacia-audio-device"
         | "acacia-audio-event"
         | "acacia-audio-plugin-api"

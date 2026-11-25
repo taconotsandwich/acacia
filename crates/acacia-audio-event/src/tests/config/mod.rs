@@ -370,7 +370,7 @@ fn a_retired_id_is_not_handed_to_a_bus_without_an_explicit_id() {
     let config = retired_bus_config();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let state = acacia_audio_device::AudioState::new(sender, &config);
-    let mixer = acacia_audio_device::AudioMixer::new(&state, &config).unwrap();
+    let mixer = acacia_audio_device::AudioMixer::new(state.mixer_parts(), &config).unwrap();
 
     assert_eq!(mixer.find_bus("Master"), Some(acacia_audio_core::BusId(0)));
     assert_eq!(mixer.find_bus("Music"), Some(acacia_audio_core::BusId(2)));

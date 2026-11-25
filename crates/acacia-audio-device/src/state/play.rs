@@ -83,7 +83,7 @@ impl AudioState {
     fn play_source_with_gate(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
@@ -458,7 +458,7 @@ impl AudioState {
     pub(crate) fn play_event_voice(
         &mut self,
         clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {

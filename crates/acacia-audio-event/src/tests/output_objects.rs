@@ -65,7 +65,7 @@ impl Engine {
         audio.set_default_spatializer(default).unwrap();
         let mut mixer = MixerEngine::new_from_config(&config);
         mixer.clock = audio.clock_handle();
-        let control = AudioMixer::new(&audio, &config).unwrap();
+        let control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         Self {
             audio,
             mixer,

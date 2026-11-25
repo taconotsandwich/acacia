@@ -70,7 +70,7 @@ impl Runtime {
         let config = AudioConfig::default();
         let (sender, commands) = crossbeam_channel::bounded(1024);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let beat = BeatClock::new(audio.clock_handle());
         let events = AudioEvents::new(&audio, 512, seed).unwrap();
         Self {

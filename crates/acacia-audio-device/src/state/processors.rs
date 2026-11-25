@@ -5,16 +5,7 @@ use acacia_audio_mixer::processor::shared::AudioProcessorsInternal;
 
 impl AudioState {
     pub fn processors(&self) -> Result<&AudioProcessors, AudioError> {
-        if self.processors.get().is_none() {
-            // Prepare before publishing. Concurrent callers may prepare a second
-            // owner, which is released if another caller initialized first.
-            let processors = AudioProcessors::new(&self.memory())?;
-            let _ = self.processors.set(processors);
-        }
-        Ok(self
-            .processors
-            .get()
-            .expect("processor registry initialized"))
+        AudioProcessors::get_or_prepare(&self.processors, &self.memory())
     }
 }
 

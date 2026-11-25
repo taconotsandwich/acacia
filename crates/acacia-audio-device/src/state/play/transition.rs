@@ -13,7 +13,10 @@ impl AudioState {
     fn prepare_transition(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -245,7 +248,10 @@ impl AudioState {
     pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,

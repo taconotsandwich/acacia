@@ -1,12 +1,13 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, VoiceId};
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
-use acacia_audio_device::{AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::components::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::components::AudioSource3D;
+use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_ecs::Active;
 use acacia_scripting_core::StatusCode;

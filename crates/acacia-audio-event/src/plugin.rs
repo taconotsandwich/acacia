@@ -28,25 +28,29 @@ use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::{AudioListener2D, AudioSource2D};
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::{AudioListener3D, AudioSource3D};
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::{
-    register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
-};
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::{
-    register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
-};
 use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_audio_io::output::OutputLifetime;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::components::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::AudioListener2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::AudioListener3D;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -365,7 +369,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         #[cfg(feature = "convolution")]
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::mixer::control::audio_impulse_response_update,
+            acacia_audio_device::mixer::audio_impulse_response_update,
         );
         app.add_system(
             acacia_ecs::Phase::LateUpdate,
@@ -378,7 +382,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::mixer::control::pcm::audio_pcm_update,
+            acacia_audio_device::mixer::audio_pcm_update,
         );
         #[cfg(feature = "ffi")]
         if app
@@ -451,7 +455,7 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
                 .bind_processors(&processors)
                 .expect("shared audio processor registry");
         }
-        AudioMixer::new(&state, config).expect("validated audio mixer controls")
+        AudioMixer::new(state.mixer_parts(), config).expect("validated audio mixer controls")
     };
     world.insert_resource(mixer.processors().clone());
     world.insert_resource(mixer);

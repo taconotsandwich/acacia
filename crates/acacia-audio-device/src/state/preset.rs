@@ -11,11 +11,11 @@ pub mod loading;
 #[cfg(feature = "convolution")]
 #[cfg(not(feature = "test-support"))]
 pub(super) mod loading;
-use crate::preset::PreparedPreset;
-#[cfg(feature = "convolution")]
-use crate::preset::needs_assets;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::preset::PreparedPreset;
+#[cfg(feature = "convolution")]
+use acacia_audio_mixer_control::preset::needs_assets;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
 impl AudioState {
@@ -114,10 +114,10 @@ impl AudioState {
     pub fn preset_load_state(
         &self,
         voice: VoiceId,
-    ) -> Option<&crate::mixer::control::EffectLoadState> {
+    ) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
         self.tracked_voices
             .get(&voice)
-            .map(|_| &crate::mixer::control::EffectLoadState::Ready)
+            .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
     }
 }
 test_access! {

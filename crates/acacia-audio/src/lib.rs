@@ -133,25 +133,13 @@ pub use acacia_audio_core::clip::Waveform;
 pub use acacia_audio_device::AudioBankAsset;
 pub use acacia_audio_device::AudioBankLease;
 pub use acacia_audio_device::AudioBanks;
-pub use acacia_audio_device::AudioBusInspection;
-pub use acacia_audio_device::AudioEffectInspection;
-pub use acacia_audio_device::AudioEffectParameterInspection;
-pub use acacia_audio_device::AudioListener2D;
-pub use acacia_audio_device::AudioListener3D;
 pub use acacia_audio_device::AudioMixer;
 pub use acacia_audio_device::AudioNotice;
 pub use acacia_audio_device::AudioPlayable;
-pub use acacia_audio_device::AudioSource2D;
-pub use acacia_audio_device::AudioSource3D;
-pub use acacia_audio_device::AudioSourceComponent;
 pub use acacia_audio_device::AudioSourceDomain;
 pub use acacia_audio_device::AudioSourceKey;
-pub use acacia_audio_device::AudioSourceSettings;
 pub use acacia_audio_device::AudioSourceTracking;
 pub use acacia_audio_device::AudioState;
-pub use acacia_audio_device::AudioVcaInspection;
-pub use acacia_audio_device::AudioVoiceInspection;
-pub use acacia_audio_device::BusInfo;
 pub use acacia_audio_device::ConcurrencyDecision;
 pub use acacia_audio_device::ConcurrencyDecisionKind;
 pub use acacia_audio_device::ConcurrencyDiagnostics;
@@ -159,8 +147,6 @@ pub use acacia_audio_device::ConcurrencyPlayback;
 pub use acacia_audio_device::ConcurrencyReason;
 pub use acacia_audio_device::ConcurrencyScope;
 pub use acacia_audio_device::HapticMotors;
-pub use acacia_audio_device::Sidechain;
-pub use acacia_audio_device::VcaInfo;
 pub use acacia_audio_device::command_capture::AudioCommandCapture;
 pub use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 pub use acacia_audio_device::command_capture::AudioCommandRecord;
@@ -365,6 +351,10 @@ pub use acacia_audio_mixer::buffering::AudioStreamBuffering;
 pub use acacia_audio_mixer::channels::soundfield::PreparedAmbisonic;
 pub use acacia_audio_mixer::command::AudioCommand;
 pub use acacia_audio_mixer::command::VoiceStart;
+pub use acacia_audio_mixer::components::AudioSource2D;
+pub use acacia_audio_mixer::components::AudioSource3D;
+pub use acacia_audio_mixer::components::AudioSourceComponent;
+pub use acacia_audio_mixer::components::AudioSourceSettings;
 pub use acacia_audio_mixer::config::AudioConfig;
 pub use acacia_audio_mixer::config::BusConfig;
 pub use acacia_audio_mixer::event::TransitionLatePolicy;
@@ -417,6 +407,14 @@ pub use acacia_audio_mixer::schema::output::AudioObjectConfig;
 pub use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 pub use acacia_audio_mixer::state::options::Placement;
 pub use acacia_audio_mixer::state::options::PlayOptions;
+pub use acacia_audio_mixer_control::control::BusInfo;
+pub use acacia_audio_mixer_control::control::Sidechain;
+pub use acacia_audio_mixer_control::control::VcaInfo;
+pub use acacia_audio_mixer_control::inspection::AudioBusInspection;
+pub use acacia_audio_mixer_control::inspection::AudioEffectInspection;
+pub use acacia_audio_mixer_control::inspection::AudioEffectParameterInspection;
+pub use acacia_audio_mixer_control::inspection::AudioVcaInspection;
+pub use acacia_audio_mixer_control::inspection::AudioVoiceInspection;
 #[cfg(feature = "wav")]
 pub use acacia_audio_pcm::AudioCaptureFormat;
 pub use acacia_audio_pcm::AudioPcmRead;
@@ -460,6 +458,8 @@ pub use acacia_audio_source_graph::SourceGraphOptions;
 pub use acacia_audio_source_graph::WindOptions;
 pub use acacia_audio_spatial::AmbisonicOptions;
 pub use acacia_audio_spatial::AmbisonicSpace;
+pub use acacia_audio_spatial::AudioListener2D;
+pub use acacia_audio_spatial::AudioListener3D;
 pub use acacia_audio_spatial::PreparedSpatialParams;
 pub use acacia_audio_spatial::SpatialParams;
 pub use acacia_audio_spatial::geometry::GeometryDimension;
@@ -557,17 +557,7 @@ pub use acacia_audio_spatial::spatial::panning::constant_power_pan;
 pub mod ffi;
 pub use acacia_audio_codec::stream;
 pub use acacia_audio_device::mixer;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub use acacia_audio_device::node_descriptors;
 pub use acacia_audio_device::processor;
-#[cfg(feature = "dimension-2d")]
-pub use acacia_audio_device::register_audio_listener2d_descriptor;
-#[cfg(feature = "dimension-3d")]
-pub use acacia_audio_device::register_audio_listener3d_descriptor;
-#[cfg(feature = "dimension-2d")]
-pub use acacia_audio_device::register_audio_source2d_descriptor;
-#[cfg(feature = "dimension-3d")]
-pub use acacia_audio_device::register_audio_source3d_descriptor;
 pub use acacia_audio_device::state;
 pub use acacia_audio_event::inspection;
 pub use acacia_audio_event::live_update;
@@ -583,8 +573,16 @@ pub use acacia_audio_io::probe_default_audio_output_device;
 #[cfg(all(not(test), target_os = "android"))]
 pub use acacia_audio_io::set_android_activity;
 pub use acacia_audio_midi_io as midi;
+#[cfg(feature = "dimension-2d")]
+pub use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+pub use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
 pub use acacia_audio_source_graph as source_graph;
 pub use acacia_audio_spatial::spatial;
+#[cfg(feature = "dimension-2d")]
+pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
 pub use acacia_audio_voice::voice::stream::streaming_voice;
 pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 

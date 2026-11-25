@@ -17,6 +17,7 @@ use acacia_audio_mixer::{
     mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
     state::options::PlayOptions,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator,
@@ -57,7 +58,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
         &requested,
     )
     .unwrap();
-    let mut mixer = AudioMixer::new(&audio, &requested).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &requested).unwrap();
     mixer.set_latency_compensation(8).unwrap();
     let clip = AudioClip::buffered(std::sync::Arc::from([0.25; 32]), 1_000, 1, 32, 0.032);
     for _ in 0..3 {
@@ -119,8 +120,11 @@ impl Harness {
         };
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
-        mixer.resources.limits = RenderLimits::new(4, layout.channels());
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
+        assert_eq!(
+            mixer.render_resources().limits,
+            RenderLimits::new(4, layout.channels())
+        );
         let mut engine = MixerEngine::new_from_config(&config);
         engine
             .prepare_render(RenderLimits::new(4, layout.channels()), 1_000)
@@ -348,7 +352,7 @@ fn compensation_rejects_unbounded_memory_and_preserves_status_on_queue_failure()
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     assert!(mixer.set_latency_compensation(u32::MAX).is_err());
     assert!(receiver.is_empty());
     mixer.set_latency_compensation(8).unwrap();
@@ -510,7 +514,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use acacia_benchmark_support::audio_processor_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
     let mut h = Harness::with_layout(SpeakerLayout::stereo());
-    h.mixer.resources.limits = RenderLimits::new(4, 2);
+    assert_eq!(h.mixer.render_resources().limits, RenderLimits::new(4, 2));
     h.engine
         .prepare_render(RenderLimits::new(4, 2), 1_000)
         .unwrap();

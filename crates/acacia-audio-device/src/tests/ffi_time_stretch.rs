@@ -162,7 +162,7 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
 
 #[test]
 fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
-    let source = crate::AudioSourceSettings {
+    let source = acacia_audio_mixer::components::AudioSourceSettings {
         time_stretch: TimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,

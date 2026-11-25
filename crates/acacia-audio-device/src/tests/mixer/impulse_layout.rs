@@ -1,9 +1,21 @@
-use super::*;
+use crate::{AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
+use acacia_audio_effects::dsp::{DspEffect, DspEffectConfig};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
+use acacia_core::AssetId;
+use acacia_loader::Handle;
 use std::sync::Arc;
+
+fn convolution() -> DspEffectConfig {
+    DspEffectConfig::ConvolutionReverb {
+        ir: "room".into(),
+        mix: 1.0,
+        gain_db: 0.0,
+    }
+}
 
 fn impulse(layout: &SpeakerLayout) -> AudioClip {
     let channels = layout.channels();
@@ -108,7 +120,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
             };
             let (sender, receiver) = crossbeam_channel::bounded(8);
             let mut audio = AudioState::new(sender, &config);
-            let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+            let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             let voice = audio
                 .play(
                     &AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0),

@@ -16,7 +16,10 @@ fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCo
     };
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(sender, &config);
-    (AudioMixer::new(&audio, &config).unwrap(), receiver)
+    (
+        AudioMixer::new(audio.mixer_parts(), &config).unwrap(),
+        receiver,
+    )
 }
 
 #[test]
