@@ -181,6 +181,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-shader"
         | "acacia-storage"
         | "acacia-terrain"
+        | "acacia-terrain2d-ffi"
         | "acacia-test"
         | "acacia-test-derive"
         | "acacia-test-host"

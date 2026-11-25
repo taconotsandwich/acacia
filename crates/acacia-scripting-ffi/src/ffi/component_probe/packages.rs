@@ -89,21 +89,6 @@ pub(super) fn register() {
             _ => None,
         });
     }
-    #[cfg(feature = "acacia-terrain2d")]
-    {
-        struct Kind80;
-        super::register_component_probe::<Kind80>(|world, entity, kind| match kind {
-            80 => gated_component_exists!(
-                80,
-                feature = "acacia-terrain2d",
-                acacia_terrain::terrain2d::Terrain2D,
-                world
-                    .get_component::<acacia_terrain::terrain2d::Terrain2D>(entity)
-                    .is_some()
-            ),
-            _ => None,
-        });
-    }
     #[cfg(feature = "acacia-environment3d")]
     {
         struct Kind83;

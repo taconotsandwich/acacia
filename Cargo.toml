@@ -188,6 +188,7 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-editor",
     "crates/acacia-terrain-import",
+    "crates/acacia-terrain2d-ffi",
     "crates/acacia-video",
     "crates/acacia-video-ffi",
     "crates/acacia-video-fixtures",

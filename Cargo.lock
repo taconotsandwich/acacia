@@ -3314,6 +3314,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-terrain",
+ "acacia-terrain2d-ffi",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
@@ -3654,6 +3655,16 @@ dependencies = [
  "glam 0.34.2",
  "image",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-terrain2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-ffi",
+ "acacia-terrain",
 ]
 
 [[package]]
