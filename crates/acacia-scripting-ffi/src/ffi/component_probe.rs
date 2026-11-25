@@ -60,8 +60,6 @@ mod packages;
 mod physics2d;
 #[path = "component_probe/physics3d.rs"]
 mod physics3d;
-#[path = "component_probe/tilemap.rs"]
-mod tilemap;
 
 pub use exports::{
     acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
@@ -162,7 +160,5 @@ fn register_package_probes() {
         register_component_probe::<Physics3d>(physics3d::exists);
         struct Physics2d;
         register_component_probe::<Physics2d>(physics2d::exists);
-        struct Tilemap;
-        register_component_probe::<Tilemap>(tilemap::exists);
     });
 }

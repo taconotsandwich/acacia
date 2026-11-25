@@ -39,7 +39,6 @@ acacia-physics2d = [
     "dep:acacia-physics2d",
     "internal-physics",
     "dimension-2d",
-    "acacia-tilemap?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -74,11 +73,7 @@ acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
-acacia-tilemap = [
-    "dimension-2d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap2d",
-]
+acacia-tilemap = []
 acacia-compute = ["acacia-rendering"]
 acacia-post = [
     "acacia-rendering",

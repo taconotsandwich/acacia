@@ -45,6 +45,7 @@ acacia-physics2d = [
     "dimension-2d",
     "acacia-audio?/physics-2d",
     "acacia-terrain?/physics-2d",
+    "acacia-tilemap?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
@@ -147,7 +148,9 @@ acacia-graph = [
 ]
 acacia-tilemap = [
     "dimension-2d",
-    "acacia-scripting-ffi/acacia-tilemap",
+    "dep:acacia-tilemap-ffi",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -215,6 +218,8 @@ acacia-water = [
 acacia-tilemap3d = [
     "dimension-3d",
     "acacia-scripting-ffi/acacia-tilemap3d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap?/tilemap3d",
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = [
@@ -278,6 +283,8 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain2d-ffi = { path = "../acacia-terrain2d-ffi", default-features = false, optional = true }
 acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

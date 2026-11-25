@@ -14,12 +14,9 @@ fn tilemap_managed_server_features_are_data_only() {
     );
     assert_eq!(
         cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, "acacia-tilemap"),
-        ["dimension-2d", "acacia-scripting-ffi/acacia-tilemap"]
-    );
-    assert_eq!(
-        cargo_feature_entries(ACACIA_SCRIPTING_FFI_CARGO_TOML, "acacia-tilemap"),
         [
             "dimension-2d",
+            "dep:acacia-tilemap-ffi",
             "dep:acacia-tilemap",
             "acacia-tilemap/tilemap2d",
         ]
@@ -28,20 +25,25 @@ fn tilemap_managed_server_features_are_data_only() {
     let tilemap_ffi = cargo_feature_entries(ACACIA_TILEMAP_CARGO_TOML, "ffi");
     assert!(!tilemap_ffi.iter().any(|i| i == "render"));
 
-    let scripting_ffi_manifest =
-        toml::from_str::<toml::Value>(ACACIA_SCRIPTING_FFI_CARGO_TOML).unwrap();
-    let scripting_tilemap_dependency = scripting_ffi_manifest
-        .get("dependencies")
-        .and_then(toml::Value::as_table)
-        .and_then(|dependencies| dependencies.get("acacia-tilemap"))
-        .and_then(toml::Value::as_table)
-        .unwrap();
-    assert_eq!(
-        scripting_tilemap_dependency
-            .get("default-features")
-            .and_then(toml::Value::as_bool),
-        Some(false)
-    );
+    for manifest in [
+        ACACIA_SCRIPTING_CARGO_TOML,
+        ACACIA_SCRIPTING_FFI_CARGO_TOML,
+        ACACIA_TILEMAP_FFI_CARGO_TOML,
+    ] {
+        let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
+        let tilemap_dependency = manifest
+            .get("dependencies")
+            .and_then(toml::Value::as_table)
+            .and_then(|dependencies| dependencies.get("acacia-tilemap"))
+            .and_then(toml::Value::as_table)
+            .unwrap();
+        assert_eq!(
+            tilemap_dependency
+                .get("default-features")
+                .and_then(toml::Value::as_bool),
+            Some(false)
+        );
+    }
 
     let client_tilemap = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-tilemap");
     assert!(client_tilemap.iter().any(|i| i == "acacia-rendering2d"));

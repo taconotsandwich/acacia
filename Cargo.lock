@@ -3316,6 +3316,8 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain2d-ffi",
  "acacia-terrain3d-ffi",
+ "acacia-tilemap",
+ "acacia-tilemap-ffi",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
@@ -3801,6 +3803,17 @@ dependencies = [
  "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-script-rs",
+]
+
+[[package]]
+name = "acacia-tilemap-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-ffi",
+ "acacia-tilemap",
 ]
 
 [[package]]

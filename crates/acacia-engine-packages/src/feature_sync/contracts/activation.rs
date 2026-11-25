@@ -105,27 +105,37 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                         // but still inspect the forwarded feature for edges
                         // outside both the activator and target packages.
                         if let Some(target_packages) = owners.get(actual_crate.as_str()) {
-                            let target_context = if forwarded_feature == Some("ffi") {
-                                CargoFeatureContext::ScriptingFfi
+                            // A domain crate's `ffi` feature is its managed
+                            // bridge, which the target package's scripting
+                            // and scripting FFI entries turn on.
+                            let target_contexts = if forwarded_feature == Some("ffi") {
+                                &[
+                                    CargoFeatureContext::ScriptingFfi,
+                                    CargoFeatureContext::Scripting,
+                                ][..]
                             } else {
-                                context.context
+                                std::slice::from_ref(&context.context)
                             };
                             for target_package in target_packages {
                                 entry_allowed.insert(*target_package);
-                                entry_allowed.extend(package_dependency_closure_for_context(
-                                    target_package,
-                                    target_context,
-                                ));
-                                for baseline in crate::generated_cargo_feature_entries_for_package(
-                                    target_context,
-                                    target_package,
-                                ) {
-                                    if let Some((target, Some(feature), false)) =
-                                        activated_crate_target(&baseline, package_ids)
-                                        && (target == crate_name || target == actual_crate)
-                                        && Some(feature) != forwarded_feature
+                                for &target_context in target_contexts {
+                                    entry_allowed.extend(package_dependency_closure_for_context(
+                                        target_package,
+                                        target_context,
+                                    ));
+                                    for baseline in
+                                        crate::generated_cargo_feature_entries_for_package(
+                                            target_context,
+                                            target_package,
+                                        )
                                     {
-                                        baseline_features.insert(feature.to_owned());
+                                        if let Some((target, Some(feature), false)) =
+                                            activated_crate_target(&baseline, package_ids)
+                                            && (target == crate_name || target == actual_crate)
+                                            && Some(feature) != forwarded_feature
+                                        {
+                                            baseline_features.insert(feature.to_owned());
+                                        }
                                     }
                                 }
                             }
