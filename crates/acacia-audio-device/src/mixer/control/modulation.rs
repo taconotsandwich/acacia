@@ -28,12 +28,12 @@ impl AudioMixer {
     }
 
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Bus(bus) = handle.owner() else {
+        let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());
         };
-        validate_slot(handle.slot())?;
+        validate_slot(handle.slot)?;
         let index = self.bus_index(bus)?;
-        handle.resolve(self.buses[index].modulators[handle.slot()])
+        handle.resolve(self.buses[index].modulators[handle.slot])
     }
 
     /// Install or clear a sample-rate bus modulator. Supports gain, insert
@@ -83,10 +83,10 @@ impl AudioMixer {
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
         self.modulator(handle)?;
-        let ModulatorOwner::Bus(bus) = handle.owner() else {
+        let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.set_modulator(bus, handle.slot(), None).map(|_| ())
+        self.set_modulator(bus, handle.slot, None).map(|_| ())
     }
 
     /// Reset phase, seed and sidechain history, preserving the installation.
@@ -105,12 +105,12 @@ impl AudioMixer {
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Bus(bus) = handle.owner() else {
+        let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());
         };
         self.sender.send(AudioCommand::ControlBusModulator {
             bus,
-            slot: handle.slot(),
+            slot: handle.slot,
             action,
         })
     }

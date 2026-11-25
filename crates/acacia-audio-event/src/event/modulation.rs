@@ -32,23 +32,23 @@ impl AudioEvents {
     }
 
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        validate_slot(handle.slot())?;
+        validate_slot(handle.slot)?;
         let instance = self
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(invalid_handle)?;
-        handle.resolve(instance.modulators[handle.slot()])
+        handle.resolve(instance.modulators[handle.slot])
     }
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
         self.modulator(handle)?;
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.set_modulator(event, handle.slot(), None).map(|_| ())
+        self.set_modulator(event, handle.slot, None).map(|_| ())
     }
 
     /// Restart this slot on current voices, preserving source transport and the
@@ -70,10 +70,10 @@ impl AudioEvents {
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.voice_instance_mut(event)?.modulators[handle.slot()]
+        self.voice_instance_mut(event)?.modulators[handle.slot]
             .as_mut()
             .expect("validated modulator")
             .request(action);

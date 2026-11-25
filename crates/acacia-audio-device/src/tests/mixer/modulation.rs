@@ -277,7 +277,7 @@ fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
         release: 0.004,
     });
     let handle = h.install(0, definition);
-    assert_eq!(handle.owner(), ModulatorOwner::Bus(BusId(1)));
+    assert_eq!(handle.owner, ModulatorOwner::Bus(BusId(1)));
     close_samples(h.samples::<2>(), [0.0, 0.25]);
     h.mixer.release_modulator(handle).unwrap();
     close_samples(h.samples::<2>(), [0.5, 0.375]);

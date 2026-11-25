@@ -23,7 +23,7 @@ pulseaudio = ["cpal/pulseaudio"]
 physics-2d = ["acacia-audio-spatial/physics-2d", "dimension-2d"]
 physics-3d = ["acacia-audio-spatial/physics-3d", "dimension-3d"]
 authoring = ["acacia-audio-spatial/authoring", "acacia-app/authoring", "acacia-binary/authoring"]
-graph-authoring = ["dep:acacia-graph", "acacia-audio-source-graph/graph-authoring"]
+graph-authoring = ["acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-spatial/dimension-2d", "acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-audio-spatial/dimension-3d", "acacia-ecs/dimension-3d"]
 ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-spatial/ffi", "acacia-audio-voice/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
@@ -44,7 +44,6 @@ acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
@@ -57,9 +56,7 @@ serde_json = { workspace = true }
 postcard = { workspace = true }
 bitflags = { workspace = true }
 crossbeam-channel = { workspace = true }
-crossbeam-utils = { workspace = true }
 rtrb = { workspace = true }
-realfft = { workspace = true }
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal = { workspace = true }

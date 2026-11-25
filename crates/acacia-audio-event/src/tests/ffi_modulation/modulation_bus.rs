@@ -61,7 +61,7 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
                 .modulator_handle(BusId(0), 3)
                 .unwrap()
                 .unwrap()
-                .owner()
+                .owner
         });
         assert_eq!(owner, ModulatorOwner::Bus(BusId(0)));
         assert_eq!(acacia_audio_modulator_release(Some(&first)), StatusCode::Ok);

@@ -103,7 +103,6 @@ acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
-acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -204,7 +203,6 @@ acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"]
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-capture = { path = "../acacia-audio-capture", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
-acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

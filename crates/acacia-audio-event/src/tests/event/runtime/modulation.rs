@@ -22,7 +22,7 @@ fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release
     let id = h.events.create(Arc::new(event(vec![gain(0.5)]))).unwrap();
     let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
     assert_eq!(
-        first.owner(),
+        first.owner,
         acacia_audio_voice::voice::modulation::ModulatorOwner::Event(id)
     );
     assert!(h.audio.modulator(first).is_err());

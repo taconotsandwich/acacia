@@ -39,19 +39,19 @@ impl AudioState {
 
     /// Read the accepted definition, rejecting replaced or retired handles.
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Voice(voice) = handle.owner() else {
+        let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
         };
-        validate_slot(handle.slot())?;
-        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot()])
+        validate_slot(handle.slot)?;
+        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot])
     }
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
         self.modulator(handle)?;
-        let ModulatorOwner::Voice(voice) = handle.owner() else {
+        let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.set_modulator(voice, handle.slot(), None).map(|_| ())
+        self.set_modulator(voice, handle.slot, None).map(|_| ())
     }
 
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
@@ -102,12 +102,12 @@ impl AudioStateInternal for AudioState {
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Voice(voice_id) = handle.owner() else {
+        let ModulatorOwner::Voice(voice_id) = handle.owner else {
             return Err(invalid_handle());
         };
         self.send_control(AudioCommand::ControlVoiceModulator {
             voice_id,
-            slot: handle.slot(),
+            slot: handle.slot,
             action,
         })
     }

@@ -128,7 +128,7 @@ pub extern "C" fn acacia_audio_modulator_get(
         Ok(handle) => handle,
         Err(error) => return error,
     };
-    let result = match handle.owner() {
+    let result = match handle.owner {
         ModulatorOwner::Voice(_) => read(|audio| audio.modulator(handle)),
         ModulatorOwner::Event(_) => super::event::read(|events| events.modulator(handle)),
         ModulatorOwner::Bus(_) => {
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_audio_modulator_remove(
         Ok(handle) => handle,
         Err(error) => return error,
     };
-    match handle.owner() {
+    match handle.owner {
         ModulatorOwner::Voice(_) => change(|audio| audio.remove_modulator(handle)),
         ModulatorOwner::Event(_) => super::event::change(|events| events.remove_modulator(handle)),
         ModulatorOwner::Bus(_) => {
@@ -165,7 +165,7 @@ fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode
         Ok(handle) => handle,
         Err(error) => return error,
     };
-    match handle.owner() {
+    match handle.owner {
         ModulatorOwner::Bus(_) => acacia_audio_device::ffi::mixer::change(|mixer| {
             if release {
                 mixer.release_modulator(handle)

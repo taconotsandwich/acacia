@@ -43,16 +43,6 @@ pub struct ModulatorHandle {
     pub slot: usize,
 }
 
-impl ModulatorHandle {
-    pub fn owner(self) -> ModulatorOwner {
-        self.owner
-    }
-
-    pub fn slot(self) -> usize {
-        self.slot
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ModulatorSlot {
     id: u64,

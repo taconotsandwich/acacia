@@ -51,7 +51,7 @@ fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
         assert_eq!(
-            h.mixer.modulator_handle(BusId(0), handle.slot()).unwrap(),
+            h.mixer.modulator_handle(BusId(0), handle.slot).unwrap(),
             None
         );
         [
@@ -61,7 +61,7 @@ fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
         ]
     } else {
         assert_eq!(
-            h.audio.modulator_handle(h.voice, handle.slot()).unwrap(),
+            h.audio.modulator_handle(h.voice, handle.slot).unwrap(),
             None
         );
         [
