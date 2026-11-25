@@ -85,6 +85,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-build",
+ "acacia-compute-ffi",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
@@ -121,7 +122,6 @@ dependencies = [
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
- "acacia-scripting-ffi",
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
@@ -907,6 +907,17 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-compute-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-scripting-core",
+ "acacia-shader",
 ]
 
 [[package]]
@@ -3210,6 +3221,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-collections-ffi",
+ "acacia-compute-ffi",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",

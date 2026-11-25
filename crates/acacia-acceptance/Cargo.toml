@@ -166,8 +166,7 @@ acacia-compute = [
     "acacia-editor-runtime?/editor-package-acacia-compute",
     "acacia-import?/acacia-compute",
     "acacia?/acacia-compute",
-    "dep:acacia-scripting-ffi",
-    "acacia-scripting-ffi/acacia-compute",
+    "dep:acacia-compute-ffi",
 ]
 acacia-window = [
     "acacia-rendering",
@@ -486,7 +485,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, optional = true }
+acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }

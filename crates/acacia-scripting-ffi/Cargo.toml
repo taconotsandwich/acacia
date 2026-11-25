@@ -123,11 +123,7 @@ acacia-tilemap = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap2d",
 ]
-acacia-compute = [
-    "acacia-rendering",
-    "acacia-gpu/compute",
-    "acacia-shader/compute",
-]
+acacia-compute = ["acacia-rendering"]
 acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",

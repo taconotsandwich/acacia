@@ -2,8 +2,6 @@ pub mod application;
 pub mod asset;
 pub mod collision_events;
 pub mod component_probe;
-#[cfg(feature = "acacia-compute")]
-pub mod compute;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;

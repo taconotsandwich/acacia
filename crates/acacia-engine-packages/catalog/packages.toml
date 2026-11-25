@@ -123,18 +123,18 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering"]
-crates = []
+crates = ["acacia-compute-ffi"]
 runtime_features = ["acacia-compute"]
 editor_features = ["editor-package-acacia-compute"]
 runtime_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "acacia-shader/compute", "acacia-script-cs?/acacia-compute"]
-scripting_feature_entries = ["acacia-scripting-ffi/acacia-compute"]
-scripting_ffi_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "acacia-shader/compute"]
+scripting_feature_entries = ["dep:acacia-compute-ffi"]
+scripting_ffi_feature_entries = []
 editor_feature_entries = ["acacia-import/acacia-compute", "acacia-editor-manifest?/editor-package-acacia-compute"]
 editor_runtime_feature_entries = ["acacia-gpu/compute", "acacia-runtime/acacia-compute", "acacia-editor?/editor-package-acacia-compute", "acacia-editor-manifest?/editor-package-acacia-compute", "acacia-editor-host?/editor-package-acacia-compute"]
 facade_features = ["acacia-compute"]
 facade_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "acacia-shader/compute"]
 editor_host_feature_entries = ["acacia-shader/compute", "acacia-editor-manifest?/editor-package-acacia-compute"]
-acceptance_feature_entries = ["dep:acacia-scripting-ffi", "acacia-scripting-ffi/acacia-compute"]
+acceptance_feature_entries = ["dep:acacia-compute-ffi"]
 
 [[packages]]
 id = "acacia-window"

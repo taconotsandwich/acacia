@@ -70,6 +70,7 @@ _lint-runtime *args:
         -p acacia-cloth \
         -p acacia-collections \
         -p acacia-collections-ffi \
+        -p acacia-compute-ffi \
         -p acacia-console \
         -p acacia-core \
         -p acacia-derive \

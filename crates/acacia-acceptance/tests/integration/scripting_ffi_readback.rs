@@ -1,6 +1,10 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use acacia_compute_ffi::{
+    acacia_compute_buffer_create, acacia_compute_buffer_set_data, acacia_readback_get_data,
+    acacia_readback_poll, acacia_readback_release, acacia_readback_request_buffer,
+};
 use acacia_ecs::World;
 use acacia_gpu::compute_buffer::ComputeBufferRegistry;
 use acacia_gpu::compute_shader::ComputeShaderRegistry;
@@ -24,10 +28,6 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_ffi::ffi::compute::{
-    acacia_compute_buffer_create, acacia_compute_buffer_set_data, acacia_readback_get_data,
-    acacia_readback_poll, acacia_readback_release, acacia_readback_request_buffer,
-};
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 

@@ -17,6 +17,8 @@ pub fn register() {
     acacia_input_ffi::register();
     #[cfg(feature = "acacia-collections")]
     acacia_collections_ffi::register();
+    #[cfg(feature = "acacia-compute")]
+    acacia_compute_ffi::register();
     #[cfg(feature = "acacia-ui")]
     acacia_ui_ffi::register();
     #[cfg(feature = "acacia-persistence")]

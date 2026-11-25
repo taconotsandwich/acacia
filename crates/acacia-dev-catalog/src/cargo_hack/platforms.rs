@@ -107,6 +107,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-cloth"
         | "acacia-collections"
         | "acacia-collections-ffi"
+        | "acacia-compute-ffi"
         | "acacia-console"
         | "acacia-core"
         | "acacia-derive"
