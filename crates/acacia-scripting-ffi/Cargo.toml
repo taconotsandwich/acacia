@@ -39,9 +39,6 @@ dimension-3d = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui",
-    "dep:acacia-ui-layout",
-    "dep:acacia-ui-paint",
 ]
 internal-physics = []
 acacia-physics2d = [
@@ -200,8 +197,6 @@ acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
-acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
-acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "script-spawn"] }
 acacia-paths = { path = "../acacia-paths" }

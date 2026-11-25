@@ -6,6 +6,13 @@ use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 mod mount;
 mod text_renderer;
 
+#[derive(acacia_ecs::Component)]
+struct TestCameraTarget;
+
+fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {
+    world.get_component::<TestCameraTarget>(target).is_some()
+}
+
 fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui::UICanvas>("UICanvas");
@@ -78,21 +85,18 @@ fn canvas_get_null_ptr() {
 }
 
 #[test]
-#[cfg(feature = "acacia-rendering3d")]
 fn canvas_add_get_set_round_trips_target_camera() {
     let mut world = setup();
-    world.register_component::<acacia_render3d::Camera3D>("Camera3D");
+    world.register_component::<TestCameraTarget>("TestCameraTarget");
     // A canvas target camera is only valid once a render backend has registered
-    // its target validator, the way `acacia_render3d`'s plugin does at startup.
+    // its target validator, the way a renderer does at startup.
     let mut camera_providers = acacia_render::CameraViewportProviders::new();
-    camera_providers.register_target_validator(acacia_render3d::is_camera3d_target);
+    camera_providers.register_target_validator(is_test_camera_target);
     world.insert_resource(camera_providers);
     enter_world(&mut world, |scope| {
         let canvas_entity = scope.with_mut(|world| world.spawn());
         let camera_entity = scope.with_mut(|world| world.spawn());
-        scope.with_mut(|world| {
-            world.add_component(camera_entity, acacia_render3d::Camera3D::default())
-        });
+        scope.with_mut(|world| world.add_component(camera_entity, TestCameraTarget));
 
         let mut data = default_ffi_canvas();
         data.document_id = [3; 16];

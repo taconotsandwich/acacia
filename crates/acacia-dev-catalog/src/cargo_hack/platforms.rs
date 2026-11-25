@@ -182,6 +182,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-tree"
         | "acacia-tween"
         | "acacia-ui"
+        | "acacia-ui-ffi"
         | "acacia-ui-api"
         | "acacia-ui-controls"
         | "acacia-ui-core"

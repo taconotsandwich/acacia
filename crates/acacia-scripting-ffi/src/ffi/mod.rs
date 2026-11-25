@@ -22,8 +22,6 @@ pub mod particle_events;
 pub mod particle_system;
 pub mod profiler;
 pub mod script;
-#[cfg(feature = "acacia-ui")]
-pub mod ui;
 #[cfg(feature = "acacia-video")]
 mod video_abi;
 #[cfg(feature = "acacia-video")]

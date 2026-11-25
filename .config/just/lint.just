@@ -173,6 +173,7 @@ _lint-runtime *args:
         -p acacia-tween \
         -p acacia-ufbx \
         -p acacia-ui \
+        -p acacia-ui-ffi \
         -p acacia-ui-api \
         -p acacia-ui-authoring \
         -p acacia-ui-compiler \

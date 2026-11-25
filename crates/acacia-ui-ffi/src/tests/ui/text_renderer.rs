@@ -140,11 +140,12 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
 
 #[test]
 fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
-    use crate::ffi::component_probe::acacia_component_exists;
     use acacia_scripting_core::script_commands::{
         DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
     };
+    use acacia_scripting_ffi::ffi::component_probe::acacia_component_exists;
     let mut world = setup();
+    crate::register();
     world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
     let entity = FfiEntity::from(world.spawn());
     acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |scope| {

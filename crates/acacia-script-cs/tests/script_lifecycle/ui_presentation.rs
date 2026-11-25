@@ -30,7 +30,7 @@ button { width: 160px; height: 20px; }
 </body></html>"#;
 
 pub(super) fn retain_exports() {
-    use acacia_script_cs::ffi::ui;
+    use acacia_ui_ffi as ui;
     std::hint::black_box(
         ui::acacia_ui_presentation_execute
             as unsafe extern "C" fn(

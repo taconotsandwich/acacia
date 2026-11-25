@@ -14,32 +14,6 @@ pub(super) fn register() {
             _ => None,
         });
     }
-    #[cfg(feature = "acacia-ui")]
-    {
-        struct Kind20;
-        super::register_component_probe::<Kind20>(|world, entity, kind| match kind {
-            20 => gated_component_exists!(
-                20,
-                feature = "acacia-ui",
-                acacia_ui::UICanvas,
-                world.get_component::<acacia_ui::UICanvas>(entity).is_some()
-            ),
-            _ => None,
-        });
-    }
-    #[cfg(feature = "acacia-ui")]
-    {
-        struct Kind65;
-        super::register_component_probe::<Kind65>(|world, entity, kind| match kind {
-            65 => gated_component_exists!(
-                65,
-                feature = "acacia-ui",
-                acacia_ui::TextRenderer,
-                crate::ffi::ui::text_renderer_exists(world, entity)
-            ),
-            _ => None,
-        });
-    }
     #[cfg(feature = "acacia-environment3d")]
     {
         struct Kind73;

@@ -18,14 +18,14 @@ acacia-input = [
     "dep:acacia-input-ffi",
     "dep:acacia-input",
 ]
-dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
-dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
+dimension-2d = ["acacia-scripting-ffi/dimension-2d", "acacia-ui-ffi?/dimension-2d"]
+dimension-3d = ["acacia-scripting-ffi/dimension-3d", "acacia-ui-ffi?/dimension-3d"]
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "acacia-scripting-ffi/acacia-ui",
     "dep:acacia-ui",
     "dep:acacia-ui-compiler",
+    "dep:acacia-ui-ffi",
 ]
 internal-physics = ["acacia-scripting-ffi/internal-physics"]
 acacia-physics2d = [
@@ -222,6 +222,7 @@ acacia-animation2d = { path = "../acacia-animation2d", default-features = false,
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
+acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

@@ -3233,6 +3233,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-ui",
  "acacia-ui-compiler",
+ "acacia-ui-ffi",
  "acacia-window",
  "criterion",
  "crossbeam-channel",
@@ -3380,8 +3381,6 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
- "acacia-ui-layout",
- "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
  "acacia-water",
@@ -3784,11 +3783,11 @@ dependencies = [
  "acacia-render",
  "acacia-rendering-ffi",
  "acacia-scripting-core",
- "acacia-scripting-ffi",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-core",
+ "acacia-ui-ffi",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
@@ -3803,6 +3802,22 @@ dependencies = [
  "taffy",
  "tracing",
  "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-ui-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-ui",
+ "acacia-window",
  "uuid",
 ]
 

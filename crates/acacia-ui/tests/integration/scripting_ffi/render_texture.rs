@@ -1,7 +1,5 @@
 use super::*;
-use acacia_scripting_ffi::ffi::ui::{
-    acacia_ui_element_render_texture_set, acacia_ui_element_texture_set,
-};
+use acacia_ui_ffi::{acacia_ui_element_render_texture_set, acacia_ui_element_texture_set};
 
 /// [`setup`] with a render texture to show, returning its handle bits.
 fn texture_world() -> (World, u64) {

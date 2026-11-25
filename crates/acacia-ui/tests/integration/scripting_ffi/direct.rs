@@ -1,10 +1,10 @@
 use super::*;
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_ffi::ffi::ui::{
+use acacia_ui_api::*;
+use acacia_ui_ffi::{
     acacia_ui_presentation_canvas_alive, acacia_ui_presentation_execute,
     acacia_ui_presentation_result_release,
 };
-use acacia_ui_api::*;
 
 fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> {
     let mut writer = writer;
