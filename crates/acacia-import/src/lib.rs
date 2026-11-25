@@ -4,10 +4,6 @@ pub(crate) mod action_cache;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
 mod evaluation;
-#[cfg(all(feature = "acacia-import-fbx", any(test, feature = "import-worker")))]
-mod fbx_importer;
-#[cfg(all(feature = "acacia-import-gltf", any(test, feature = "import-worker")))]
-mod gltf_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/integration_tests/mod.rs"]
 mod integration_tests;
@@ -16,8 +12,6 @@ mod managed_importer;
 mod morph_bindings;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
-#[cfg(all(feature = "acacia-import-obj", any(test, feature = "import-worker")))]
-mod obj_importer;
 mod pipeline;
 pub mod plugin;
 mod project_catalog;

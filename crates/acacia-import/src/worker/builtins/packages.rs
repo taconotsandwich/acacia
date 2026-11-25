@@ -241,9 +241,7 @@ fn register_gltf_importer(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_IMPORT_GLTF) {
-        registry.register_builtin(crate::gltf_importer::GltfImporter::new(package_enabled(
-            PACKAGE_ANIMATION,
-        )));
+        acacia_gltf::register(registry, package_enabled(PACKAGE_ANIMATION));
     }
 }
 
@@ -253,9 +251,7 @@ fn register_fbx_importer(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_IMPORT_FBX) {
-        registry.register_builtin(crate::fbx_importer::FbxImporter::new(package_enabled(
-            PACKAGE_ANIMATION,
-        )));
+        acacia_fbx::register(registry, package_enabled(PACKAGE_ANIMATION));
     }
 }
 
@@ -265,7 +261,7 @@ fn register_obj_importer(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
-        registry.register_builtin(crate::obj_importer::ObjImporter);
+        acacia_obj::register(registry);
     }
 }
 

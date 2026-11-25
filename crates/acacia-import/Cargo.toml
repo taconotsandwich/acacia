@@ -138,24 +138,17 @@ acacia-window = ["acacia-rendering"]
 acacia-import-gltf = [
     "acacia-rendering3d",
     "dep:acacia-gltf",
-    "dep:acacia-model-import",
     "acacia-gltf/mesh",
-    "acacia-import-core/model-textures",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
     "dep:acacia-fbx",
-    "dep:acacia-model-import",
     "acacia-fbx/mesh",
-    "dep:acacia-mesh",
-    "acacia-import-core/model-textures",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "dep:acacia-obj",
-    "dep:acacia-model-import",
     "acacia-obj/mesh",
-    "acacia-import-core/model-textures",
 ]
 acacia-import-aseprite = [
     "acacia-rendering2d",
@@ -239,9 +232,6 @@ acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
-acacia-model-import = { path = "../acacia-model-import", optional = true }
-# The mesh an FBX import writes, which the FBX tests load back.
-acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }

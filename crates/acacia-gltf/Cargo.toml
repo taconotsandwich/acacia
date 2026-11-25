@@ -18,6 +18,7 @@ animation = ["acacia-model-import/animation", "dep:acacia-animation3d"]
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-import-core = { path = "../acacia-import-core", default-features = false, features = ["model-textures"] }
 # The format carries point and spot lights, and its import package requires
 # 3D rendering, which converts their power.
 acacia-model-import = { path = "../acacia-model-import", features = ["lights"] }
@@ -32,10 +33,12 @@ acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
+acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 tempfile = { workspace = true }
+image.workspace = true
 
 [lints]
 workspace = true

@@ -10,7 +10,10 @@
 
 mod frontend;
 mod gltf_importer;
+mod importer;
 mod local_inputs;
+
+pub use importer::register;
 
 pub use gltf_importer::{
     GLTF_IMPORTER_ANIMATED_ALGORITHM, GLTF_IMPORTER_STATIC_ALGORITHM, GltfImporter,

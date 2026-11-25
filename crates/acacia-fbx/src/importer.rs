@@ -2,47 +2,47 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
+use acacia_import_core::ImporterRegistry;
 
-/// Importer for glTF and GLB files.
+/// Importer for FBX files.
 ///
-/// Delegates to [`acacia_gltf::GltfImporter`], injecting an
-/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) so
-/// embedded textures are compressed through the same ATEX pipeline standalone
-/// image files get, keyed to the exact import target.
+/// Delegates to [`crate::FbxImporter`], which extracts meshes, skeletons,
+/// skins, animation clips, and materials into typed import outputs. An
+/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) is
+/// injected so embedded textures are compressed through the same ATEX pipeline
+/// standalone image files get, keyed to the exact import target.
 #[derive(Debug, Clone, Copy)]
-pub struct GltfImporter {
+struct FbxImporter {
     animation_enabled: bool,
 }
 
-impl GltfImporter {
-    pub const fn new(animation_enabled: bool) -> Self {
+impl FbxImporter {
+    const fn new(animation_enabled: bool) -> Self {
         Self { animation_enabled }
     }
 
     const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
-        acacia_gltf::model_import_capabilities(
-            self.animation_enabled && cfg!(feature = "acacia-animation3d"),
-        )
+        crate::model_import_capabilities(self.animation_enabled && cfg!(feature = "animation"))
     }
 }
 
-impl Default for GltfImporter {
+impl Default for FbxImporter {
     fn default() -> Self {
         Self::new(true)
     }
 }
 
-impl Importer for GltfImporter {
+impl Importer for FbxImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
-            "gltf",
-            if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
-                acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
+            "fbx",
+            if self.animation_enabled && cfg!(feature = "animation") {
+                crate::FBX_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
+                crate::FBX_IMPORTER_STATIC_ALGORITHM
             },
-            "acacia-import-gltf",
-            ["gltf", "glb"],
+            "acacia-import-fbx",
+            ["fbx"],
             ImportStage::Aggregate,
         )
     }
@@ -54,11 +54,7 @@ impl Importer for GltfImporter {
     ) -> Result<ImportResult, AssetRegistryError> {
         let encoder =
             acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
-        acacia_gltf::GltfImporter.import_with_encoder_and_animation(
-            ctx,
-            &encoder,
-            self.animation_enabled,
-        )
+        crate::FbxImporter.import_with_encoder_and_animation(ctx, &encoder, self.animation_enabled)
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
@@ -77,15 +73,19 @@ impl Importer for GltfImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_gltf::GltfImporter
+        Ok(crate::FbxImporter
             .analyze_with_animation(
                 request,
-                self.animation_enabled && cfg!(feature = "acacia-animation3d"),
+                self.animation_enabled && cfg!(feature = "animation"),
             )?
             .with_action_variant(self.metadata().algorithm_version)?)
     }
 }
 
+pub fn register(registry: &mut impl ImporterRegistry, animation_enabled: bool) {
+    registry.register_builtin(FbxImporter::new(animation_enabled));
+}
+
 #[cfg(test)]
-#[path = "tests/gltf_importer/mod.rs"]
+#[path = "tests/importer/mod.rs"]
 mod tests;

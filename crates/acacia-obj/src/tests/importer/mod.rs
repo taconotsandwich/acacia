@@ -1,9 +1,14 @@
 use super::*;
+#[cfg(feature = "mesh")]
 use acacia_core::AssetId;
+#[cfg(feature = "mesh")]
 use image::{ExtendedColorType, ImageEncoder};
+#[cfg(feature = "mesh")]
 use std::fs;
+#[cfg(feature = "mesh")]
 use std::path::PathBuf;
 
+#[cfg(feature = "mesh")]
 fn make_temp_dir() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("acacia-obj-test-{}", AssetId::new()));
     fs::create_dir_all(&dir).expect("create temp dir");
@@ -12,6 +17,7 @@ fn make_temp_dir() -> PathBuf {
 
 /// A varied 4x4 RGBA PNG so BC7 exercises a real block rather than the
 /// single-colour fast path.
+#[cfg(feature = "mesh")]
 fn tiny_png() -> Vec<u8> {
     let mut pixels = Vec::with_capacity(4 * 4 * 4);
     for y in 0u32..4 {
@@ -26,6 +32,7 @@ fn tiny_png() -> Vec<u8> {
     buf
 }
 
+#[cfg(feature = "mesh")]
 const CUBE_OBJ: &str = "mtllib cube.mtl\n\
 o CubeObject\n\
 v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\n\
@@ -34,6 +41,7 @@ usemtl RedMaterial\n\
 f 1/1 2/2 3/3 4/4\nf 5/1 6/2 7/3 8/4\nf 1/1 2/2 6/3 5/4\n\
 f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
 
+#[cfg(feature = "mesh")]
 const CUBE_MTL: &str = "newmtl RedMaterial\nKd 0.8 0.1 0.1\nmap_Kd diffuse.png\n";
 
 #[test]
@@ -44,6 +52,7 @@ fn extensions_include_obj() {
 
 /// The `.mtl`'s diffuse map is compressed to an ATEX container through the
 /// injected encoder, mirroring the glTF wrapper's embedded-texture path.
+#[cfg(feature = "mesh")]
 #[test]
 fn obj_texture_is_compressed_to_atex_through_wrapper() {
     use acacia_loader::{AssetLoader, LoadContext};

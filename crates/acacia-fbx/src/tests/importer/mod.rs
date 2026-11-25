@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
+#[cfg(feature = "mesh")]
 use acacia_loader::{AssetLoader, AssetServer, HandleState, LoadContext};
 use std::fs;
 use std::path::Path;
@@ -18,6 +19,7 @@ fn make_temp_dir(name: &str) -> std::path::PathBuf {
 // with indices 0,1,2. `AdjustTransforms` leaves geometry in object space, so
 // the vertex positions round-trip unchanged. Replaces the older hand-rolled
 // binary fixture, which ufbx parsed to an empty document.
+#[cfg(feature = "mesh")]
 const TRIANGLE_FBX: &str = r#"; FBX 7.4.0 project file
 ; Hand-authored ASCII fixture: a single-triangle mesh.
 FBXHeaderExtension:  {
@@ -57,6 +59,7 @@ Connections:  {
 }
 "#;
 
+#[cfg(feature = "mesh")]
 #[test]
 fn direct_import_emits_loadable_canonical_mesh() {
     let asset_dir = make_temp_dir("direct-assets");
@@ -124,12 +127,12 @@ fn disabled_animation_package_suppresses_animation_outputs() {
 
     assert_eq!(
         FbxImporter::new(false).metadata().algorithm_version,
-        acacia_fbx::FBX_IMPORTER_STATIC_ALGORITHM
+        crate::FBX_IMPORTER_STATIC_ALGORITHM
     );
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(feature = "animation")]
     assert_eq!(
         FbxImporter::new(true).metadata().algorithm_version,
-        acacia_fbx::FBX_IMPORTER_ANIMATED_ALGORITHM
+        crate::FBX_IMPORTER_ANIMATED_ALGORITHM
     );
 
     assert!(result.outputs.iter().all(|output| !matches!(

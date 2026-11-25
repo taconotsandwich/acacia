@@ -141,12 +141,12 @@ fn disabled_animation_package_suppresses_animation_outputs() {
 
     assert_eq!(
         GltfImporter::new(false).metadata().algorithm_version,
-        acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
+        crate::GLTF_IMPORTER_STATIC_ALGORITHM
     );
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(feature = "animation")]
     assert_eq!(
         GltfImporter::new(true).metadata().algorithm_version,
-        acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
+        crate::GLTF_IMPORTER_ANIMATED_ALGORITHM
     );
 
     assert!(result.outputs.iter().all(|output| !matches!(
@@ -162,6 +162,7 @@ fn disabled_animation_package_suppresses_animation_outputs() {
 }
 
 /// A tiny 4x4 RGBA PNG for embedding as a glTF texture.
+#[cfg(feature = "mesh")]
 fn tiny_png() -> Vec<u8> {
     use image::{ExtendedColorType, ImageEncoder};
     let mut pixels = Vec::with_capacity(4 * 4 * 4);
@@ -179,6 +180,7 @@ fn tiny_png() -> Vec<u8> {
 
 /// Build a GLB: one textured triangle whose base-color slot references an
 /// embedded PNG stored in a buffer view.
+#[cfg(feature = "mesh")]
 fn build_textured_glb(png: &[u8]) -> Vec<u8> {
     let mut bin: Vec<u8> = Vec::new();
     for idx in [0u16, 1, 2] {
@@ -248,6 +250,7 @@ fn build_textured_glb(png: &[u8]) -> Vec<u8> {
     glb
 }
 
+#[cfg(feature = "mesh")]
 #[test]
 fn embedded_texture_is_compressed_to_atex_through_wrapper() {
     use acacia_loader::{AssetLoader, LoadContext};
