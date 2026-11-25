@@ -4,8 +4,6 @@
 use super::*;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::state::output::objects::AudioStateInternal as _;
-use acacia_audio_device::state::output::secondary::AudioStateInternal as _;
 use acacia_audio_device::state::output::validate_device_request;
 use acacia_audio_mixer::backend::AudioBackend;
 use acacia_ecs::{Command, Commands, ResMut, World};

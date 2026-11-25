@@ -4,7 +4,7 @@
 //! used leaves the last good settings in force and says why, and a live edit
 //! holds until the document next changes.
 
-use acacia_audio_device::state::reflect::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
 use acacia_app::App;

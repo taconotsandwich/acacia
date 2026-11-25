@@ -79,24 +79,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError>;
-
-    fn install_modulator(
-        &mut self,
-        voice: VoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-        initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<ModulatorHandle>, AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn control_modulator(
+impl AudioState {
+    pub(crate) fn control_modulator(
         &mut self,
         handle: ModulatorHandle,
         action: ModulatorAction,
@@ -112,7 +96,7 @@ impl AudioStateInternal for AudioState {
         })
     }
 
-    fn install_modulator(
+    pub(crate) fn install_modulator(
         &mut self,
         voice: VoiceId,
         slot: usize,

@@ -8,7 +8,7 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use super::layer_seek::{begin, level};
 use super::*;
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 fn replace(

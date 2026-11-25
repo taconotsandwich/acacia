@@ -186,7 +186,6 @@ fn killing_a_stream_hands_it_back_only_through_the_reclaimer() {
 #[cfg(feature = "wav")]
 mod streamed {
     use super::*;
-    use acacia_audio_device::state::mix::AudioStateInternal as _;
     use std::path::PathBuf;
 
     const STREAM_FRAMES: u64 = 48_000;

@@ -191,14 +191,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])>;
-
-    fn set_reflection_settings_issue(&mut self, issue: Option<String>);
-}
-
-impl AudioStateInternal for AudioState {
-    fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])> {
+impl AudioState {
+    pub(crate) fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])> {
         self.lanes
             .reflect
             .published
@@ -206,21 +200,15 @@ impl AudioStateInternal for AudioState {
             .map(|(voice, taps)| (*voice, &**taps))
     }
 
-    fn set_reflection_settings_issue(&mut self, issue: Option<String>) {
+    pub(crate) fn set_reflection_settings_issue(&mut self, issue: Option<String>) {
         self.lanes.reflect.document_issue = issue;
     }
 }
 
-pub trait AudioStateBoundary2Internal: Sized {
+impl AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     /// Takes effect on the next room update.
-    fn set_voice_emitters(&mut self, emitters: HashMap<VoiceId, VoiceEmitter>);
-}
-
-impl AudioStateBoundary2Internal for AudioState {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    /// Takes effect on the next room update.
-    fn set_voice_emitters(&mut self, emitters: HashMap<VoiceId, VoiceEmitter>) {
+    pub(crate) fn set_voice_emitters(&mut self, emitters: HashMap<VoiceId, VoiceEmitter>) {
         self.lanes.reflect.emitters = emitters;
     }
 }

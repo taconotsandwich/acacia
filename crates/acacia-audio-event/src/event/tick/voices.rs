@@ -6,7 +6,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::state::play::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 
 /// The controls this tick applied to the live voices of an event. New voices
 /// start from the same values.

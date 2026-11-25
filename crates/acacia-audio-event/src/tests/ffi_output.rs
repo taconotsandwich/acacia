@@ -1,4 +1,4 @@
-use acacia_audio_device::state::output::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::ptr::{null, null_mut};
 
 use acacia_ecs::Phase;

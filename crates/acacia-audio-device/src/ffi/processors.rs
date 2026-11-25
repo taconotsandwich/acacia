@@ -1,5 +1,4 @@
 use super::status_from_audio_error;
-use crate::state::processors::AudioStateInternal as _;
 use crate::{
     AudioMixer, AudioState, processor::AudioProcessorRegistry, processor::AudioProcessors,
 };

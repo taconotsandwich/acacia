@@ -1,4 +1,4 @@
-use acacia_audio_device::state::command_sink::AudioStateInternal as _;
+use acacia_audio_clock::ports::ScheduleHost as _;
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc, Weak,

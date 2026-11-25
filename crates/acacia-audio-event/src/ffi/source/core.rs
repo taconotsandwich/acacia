@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_device::AudioSource3D;
-use acacia_audio_device::state::source_pose::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use acacia_audio_device::{AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_mixer::state::options::Placement;

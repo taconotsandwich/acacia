@@ -14,41 +14,18 @@ use acacia_audio_spatial::spatial::rooms::reflections::ReflectionScene;
 use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
 use acacia_audio_spatial::{reverb_zone::ReverbZone, spatial::listeners::ListenerSelection};
 
-impl AudioState {}
-
-pub trait AudioStateInternal: Sized {
-    fn set_room_issues(&mut self, issues: Vec<String>);
-
-    /// Make the reverb zones owned by rooms match `desired`, one per room
-    /// entity. A rejected zone is reported and tried again next update.
-    fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>);
-
-    /// Publish each live voice's routes when they change. With no rooms, no
-    /// emitters, and nothing published this returns at once, so a scene with
-    /// none of them sends no commands. A full queue leaves the old value and
-    /// retries next update.
-    fn update_room_paths(&mut self, graph: &RoomGraph);
-
-    /// Hand the mixer what each voice adds beside its direct path: the walls of
-    /// the room it shares with its listeners, and the other positions of its
-    /// emitter. With reflections off, no emitters, and nothing published no
-    /// command leaves here, so this costs a scene nothing.
-    fn update_room_reflections(
-        &mut self,
-        graph: &RoomGraph,
-        rooms: &[ReflectiveRoom],
-        issues: &mut Vec<String>,
-    );
-}
-
-impl AudioStateInternal for AudioState {
-    fn set_room_issues(&mut self, issues: Vec<String>) {
+impl AudioState {
+    pub(crate) fn set_room_issues(&mut self, issues: Vec<String>) {
         self.lanes.spatial.issues = issues;
     }
 
     /// Make the reverb zones owned by rooms match `desired`, one per room
     /// entity. A rejected zone is reported and tried again next update.
-    fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>) {
+    pub(crate) fn sync_room_zones(
+        &mut self,
+        desired: &[(Entity, ReverbZone)],
+        issues: &mut Vec<String>,
+    ) {
         let mut zones = std::mem::take(&mut self.lanes.spatial.zones);
         zones.retain(|entity, id| {
             let wanted = desired.iter().any(|(owner, _)| owner == entity);
@@ -82,7 +59,7 @@ impl AudioStateInternal for AudioState {
     /// emitters, and nothing published this returns at once, so a scene with
     /// none of them sends no commands. A full queue leaves the old value and
     /// retries next update.
-    fn update_room_paths(&mut self, graph: &RoomGraph) {
+    pub(crate) fn update_room_paths(&mut self, graph: &RoomGraph) {
         if graph.is_empty() && self.lanes.spatial.paths.is_empty() && !self.has_voice_emitters() {
             return;
         }
@@ -127,7 +104,7 @@ impl AudioStateInternal for AudioState {
     /// the room it shares with its listeners, and the other positions of its
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
-    fn update_room_reflections(
+    pub(crate) fn update_room_reflections(
         &mut self,
         graph: &RoomGraph,
         rooms: &[ReflectiveRoom],

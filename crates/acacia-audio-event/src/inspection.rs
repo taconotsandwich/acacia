@@ -3,7 +3,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_device::mixer::control::inspection::AudioMixerInternal as _;
 use acacia_audio_device::processor::AudioProcessors;
-use acacia_audio_device::state::inspection::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioBusInspection, AudioVcaInspection, AudioVoiceInspection};
 use acacia_audio_io::input::inspection::AudioInputInternal as _;
 use acacia_audio_mixer::{

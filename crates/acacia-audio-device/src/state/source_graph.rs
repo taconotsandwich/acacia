@@ -74,34 +74,16 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn check_graph_replacement(&mut self, voice: VoiceId, identity: u64) -> Result<(), AudioError>;
-
-    fn replace_graph_edit(
+impl AudioState {
+    pub(crate) fn check_graph_replacement(
         &mut self,
         voice: VoiceId,
-        identity: Option<u64>,
-        graph: &acacia_audio_source_graph::SourceGraph,
-        at: u64,
-        fade: acacia_audio_clock::Fade,
-    ) -> Result<(), AudioError>;
-
-    fn send_graph_edit(
-        &mut self,
-        voice: VoiceId,
-        graph_id: u64,
-        name: &str,
-        value: Option<GraphValue>,
-        at: u64,
-    ) -> Result<(), AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn check_graph_replacement(&mut self, voice: VoiceId, identity: u64) -> Result<(), AudioError> {
+        identity: u64,
+    ) -> Result<(), AudioError> {
         self.graph_control(voice)?.can_replace(Some(identity))
     }
 
-    fn replace_graph_edit(
+    pub(crate) fn replace_graph_edit(
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
@@ -155,7 +137,7 @@ impl AudioStateInternal for AudioState {
         Ok(())
     }
 
-    fn send_graph_edit(
+    pub(crate) fn send_graph_edit(
         &mut self,
         voice: VoiceId,
         graph_id: u64,

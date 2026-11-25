@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_device::state::output::objects::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::schema::output::AudioObjectConfig;
 use acacia_audio_mixer::state::options::PlayOptions;

@@ -1,5 +1,4 @@
-use acacia_audio_device::state::AudioStateInternal as _;
-use acacia_audio_device::state::output::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_io::output::RecoveredOutput;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};

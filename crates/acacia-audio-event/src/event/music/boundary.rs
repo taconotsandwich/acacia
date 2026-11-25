@@ -5,7 +5,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::state::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::{stinger::MusicSync, tempo::TimelineTempo};
 
 /// The next line of the event's own grid, as a plain sample that never touches

@@ -6,29 +6,10 @@ use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use std::sync::Arc;
 
-impl AudioState {}
-
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     /// Prepare every layer before submitting a single render command. Failed
     /// preparation or submission restores all game-side voice allocations.
-    fn play_event_group(
-        &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
-        key_off: bool,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_voice::voice::group::GroupStart>,
-        ),
-        AudioError,
-    >;
-}
-
-impl AudioStateInternal for AudioState {
-    /// Prepare every layer before submitting a single render command. Failed
-    /// preparation or submission restores all game-side voice allocations.
-    fn play_event_group(
+    pub(crate) fn play_event_group(
         &mut self,
         layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
         key_off: bool,

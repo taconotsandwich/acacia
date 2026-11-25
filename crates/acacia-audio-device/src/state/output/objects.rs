@@ -232,12 +232,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn service_audio_objects(&mut self);
-}
-
-impl AudioStateInternal for AudioState {
-    fn service_audio_objects(&mut self) {
+impl AudioState {
+    pub(crate) fn service_audio_objects(&mut self) {
         let idle = {
             let objects = &self.lanes.output.objects;
             objects.routing.is_none() && objects.folded.is_empty()

@@ -18,12 +18,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError> {
+impl AudioState {
+    pub(crate) fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError> {
         let _ = self.processors.set(processors.clone());
         if self
             .processors

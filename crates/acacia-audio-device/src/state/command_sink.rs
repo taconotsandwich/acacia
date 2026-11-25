@@ -33,7 +33,7 @@ impl acacia_audio_clock::ports::ScheduleHost for AudioState {
         Arc::<CommandSink>::clone(&self.deadline_sink)
     }
     fn schedule_generation(&self) -> u64 {
-        AudioStateInternal::schedule_generation(self)
+        self.runtime_generation
     }
 }
 impl acacia_audio_midi_io::MidiHost for AudioState {
@@ -41,7 +41,7 @@ impl acacia_audio_midi_io::MidiHost for AudioState {
         AudioState::memory(self)
     }
     fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
-        super::AudioStateInternal::runtime_lifecycle(self)
+        AudioState::runtime_lifecycle(self)
     }
 }
 
@@ -103,14 +103,4 @@ pub(super) fn send_uncaptured(
         generation,
         command,
     )
-}
-
-pub trait AudioStateInternal: Sized {
-    fn schedule_generation(&self) -> u64;
-}
-
-impl AudioStateInternal for AudioState {
-    fn schedule_generation(&self) -> u64 {
-        self.runtime_generation
-    }
 }

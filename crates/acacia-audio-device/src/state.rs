@@ -366,6 +366,8 @@ mod granular;
 
 pub mod inspection;
 
+pub mod internal;
+
 #[cfg(feature = "test-support")]
 pub mod listeners;
 
@@ -475,48 +477,13 @@ pub mod spatializers;
 #[cfg(not(feature = "test-support"))]
 mod spatializers;
 
-pub trait AudioStateInternal: Sized {
-    fn drain_reclaims(&self) -> usize;
-
-    #[allow(clippy::too_many_arguments)]
-    fn from_runtime(
-        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
-        clock: Arc<DspClock>,
-        diagnostics: AudioDiagnostics,
-        reclaim_rx: ReclaimReceiver,
-        runtime_control: AudioRuntimeControl,
-        runtime_generation: u64,
-        runtime_config_frozen: bool,
-        config: &AudioConfig,
-    ) -> Result<Self, acacia_audio_core::AudioError>;
-
-    #[allow(clippy::too_many_arguments)]
-    fn replace_runtime(
-        &mut self,
-        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
-        clock: Arc<DspClock>,
-        diagnostics: AudioDiagnostics,
-        reclaim_rx: ReclaimReceiver,
-        runtime_control: AudioRuntimeControl,
-        runtime_generation: u64,
-        runtime_config_frozen: bool,
-        config: &AudioConfig,
-    );
-
-    fn runtime_config(&self) -> &AudioConfig;
-
-    fn runtime_config_is_frozen(&self) -> bool;
-
-    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn drain_reclaims(&self) -> usize {
+impl AudioState {
+    pub(crate) fn drain_reclaims(&self) -> usize {
         drain_reclaims(&self.reclaim_rx)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_runtime(
+    pub(crate) fn from_runtime(
         command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
@@ -539,7 +506,7 @@ impl AudioStateInternal for AudioState {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn replace_runtime(
+    pub(crate) fn replace_runtime(
         &mut self,
         command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
@@ -591,15 +558,15 @@ impl AudioStateInternal for AudioState {
         self.deadline_sink = Arc::new(self.command_sink());
     }
 
-    fn runtime_config(&self) -> &AudioConfig {
+    pub(crate) fn runtime_config(&self) -> &AudioConfig {
         &self.runtime_config
     }
 
-    fn runtime_config_is_frozen(&self) -> bool {
+    pub(crate) fn runtime_config_is_frozen(&self) -> bool {
         self.runtime_config_frozen
     }
 
-    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+    pub(crate) fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
         self.runtime_control
             .clone()
             .map(|control| (control, self.runtime_generation))
@@ -611,14 +578,9 @@ pub use source_velocity::{AudioSourceVelocityCache, velocity_from_delta};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use source_velocity::{AudioSourceVelocityCacheAccessInternal, CachedVoiceUpdate};
 
-pub trait AudioStateWebInternal: Sized {
+impl AudioState {
     #[cfg(target_arch = "wasm32")]
-    fn pump_streams(&mut self);
-}
-
-impl AudioStateWebInternal for AudioState {
-    #[cfg(target_arch = "wasm32")]
-    fn pump_streams(&mut self) {
+    pub(crate) fn pump_streams(&mut self) {
         if let Some(streams) = &mut self.streams {
             streams.pump();
         }

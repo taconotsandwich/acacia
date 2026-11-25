@@ -4,9 +4,7 @@
 
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_device::state::AudioStateInternal as _;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::state::spatial::rooms::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;

@@ -353,7 +353,7 @@ impl AudioState {
 
 impl MonitorHost for AudioState {
     fn runtime_config(&self) -> &AudioConfig {
-        super::AudioStateInternal::runtime_config(self)
+        AudioState::runtime_config(self)
     }
 
     fn output_format(&self) -> Option<&AudioOutputFormat> {

@@ -89,18 +89,11 @@ impl AudioState {
 #[path = "../../tests/output_soundfield_playback.rs"]
 pub(crate) mod tests;
 
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
     /// runtime keeps the config it first opened with, and the cap only shapes the
     /// decoders built from now on, so it can follow the settings that replace it.
-    fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder);
-}
-
-impl AudioStateInternal for AudioState {
-    /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
-    /// runtime keeps the config it first opened with, and the cap only shapes the
-    /// decoders built from now on, so it can follow the settings that replace it.
-    fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder) {
+    pub(crate) fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder) {
         self.runtime_config.ambisonic_order = cap;
     }
 }

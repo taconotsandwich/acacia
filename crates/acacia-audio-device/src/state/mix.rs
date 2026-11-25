@@ -1,5 +1,4 @@
 use crate::AudioState;
-use crate::state::AudioStateInternal as _;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::MixCommand;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
@@ -25,19 +24,10 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     /// Reopen the streams whose voices went virtual under Play from Beginning.
     /// A seek that cannot run now keeps its request for the next update.
-    fn service_virtual_rewinds(&mut self);
-
-    /// What each live voice last put into the mix, in voice order.
-    fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)>;
-}
-
-impl AudioStateInternal for AudioState {
-    /// Reopen the streams whose voices went virtual under Play from Beginning.
-    /// A seek that cannot run now keeps its request for the next update.
-    fn service_virtual_rewinds(&mut self) {
+    pub(crate) fn service_virtual_rewinds(&mut self) {
         loop {
             let requested = self
                 .tracked_voices
@@ -54,7 +44,7 @@ impl AudioStateInternal for AudioState {
     }
 
     /// What each live voice last put into the mix, in voice order.
-    fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)> {
+    pub(crate) fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)> {
         let mut voices: Vec<_> = self
             .voice_pool
             .virtual_voices

@@ -1,5 +1,5 @@
 use acacia_audio_clock::BeatClock;
-use acacia_audio_device::state::reflect::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;

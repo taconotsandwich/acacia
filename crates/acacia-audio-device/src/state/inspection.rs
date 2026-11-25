@@ -4,14 +4,8 @@ use acacia_audio_clock::{EffectHandle, EffectTarget};
 
 use acacia_audio_spatial::ListenerSelectionInternal;
 
-impl AudioState {}
-
-pub trait AudioStateInternal: Sized {
-    fn inspect_voices(&self) -> Vec<AudioVoiceInspection>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn inspect_voices(&self) -> Vec<AudioVoiceInspection> {
+impl AudioState {
+    pub(crate) fn inspect_voices(&self) -> Vec<AudioVoiceInspection> {
         let mut voices: Vec<_> = self
             .voice_pool
             .virtual_voices

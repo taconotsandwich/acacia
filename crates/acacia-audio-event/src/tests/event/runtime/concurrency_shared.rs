@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::state::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;

@@ -454,24 +454,8 @@ fn placement_details(placement: Option<Placement>) -> (Option<Vec3>, Option<Audi
 #[path = "../tests/state_play.rs"]
 pub(crate) mod tests;
 
-pub trait AudioStateInternal: Sized {
-    fn play_event_voice(
-        &mut self,
-        clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
-        key_off: bool,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError>;
-
-    fn set_event_ducking(
-        &self,
-        voice_id: VoiceId,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<(), AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn play_event_voice(
+impl AudioState {
+    pub(crate) fn play_event_voice(
         &mut self,
         clip: &AudioClip,
         options: &impl crate::preset::PlayPresetOptions,
@@ -481,7 +465,7 @@ impl AudioStateInternal for AudioState {
         self.play_source_with_gate(StartSource::Clip(clip), options, key_off, ducking)
     }
 
-    fn set_event_ducking(
+    pub(crate) fn set_event_ducking(
         &self,
         voice_id: VoiceId,
         ducking: acacia_audio_mixer::command::DuckingRamp,

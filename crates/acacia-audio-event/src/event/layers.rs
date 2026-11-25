@@ -5,7 +5,7 @@ use super::{AudioEvents, EventInstance};
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::state::play::group::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_event_model::{EventLayer, Instrument};
 use acacia_audio_mixer::event::automation::AutomationTarget;

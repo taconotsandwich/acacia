@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioConfig;

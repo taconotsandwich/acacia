@@ -1,4 +1,4 @@
-use acacia_audio_device::state::geometry::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::collections::HashMap;
 
 use super::spatial::SurfaceMaterials;

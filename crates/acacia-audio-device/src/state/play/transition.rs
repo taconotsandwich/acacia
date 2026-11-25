@@ -157,37 +157,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn cancel_event_group(
-        &mut self,
-        old: impl Iterator<Item = VoiceId> + Clone,
-        replacements: impl Iterator<Item = VoiceId> + Clone,
-        progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
-    ) -> Result<bool, AudioError>;
-
-    #[allow(clippy::too_many_arguments)]
-    fn transition_event_group(
-        &mut self,
-        old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
-        key_off: bool,
-        paused: bool,
-        fade: Fade,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
-        overlap: bool,
-        bridge_frames: Option<u64>,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
-        ),
-        AudioError,
-    >;
-}
-
-impl AudioStateInternal for AudioState {
-    fn cancel_event_group(
+impl AudioState {
+    pub(crate) fn cancel_event_group(
         &mut self,
         old: impl Iterator<Item = VoiceId> + Clone,
         replacements: impl Iterator<Item = VoiceId> + Clone,
@@ -271,7 +242,7 @@ impl AudioStateInternal for AudioState {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn transition_event_group(
+    pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
         layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],

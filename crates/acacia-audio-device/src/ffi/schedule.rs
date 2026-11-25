@@ -1,5 +1,5 @@
-use crate::state::command_sink::AudioStateInternal as _;
 use acacia_audio_clock::clock::deadline::BeatClockSchedulingInternal;
+use acacia_audio_clock::ports::ScheduleHost as _;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 

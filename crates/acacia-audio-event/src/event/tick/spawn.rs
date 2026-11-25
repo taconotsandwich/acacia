@@ -1,5 +1,5 @@
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_device::state::play::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::HandleState;

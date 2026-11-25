@@ -4,7 +4,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_device::state::play::group::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;

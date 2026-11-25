@@ -164,22 +164,11 @@ pub mod transmission_tests;
 #[cfg(not(feature = "test-support"))]
 mod transmission_tests;
 
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     /// Run the rays due this update. `query` gives the loss along a ray, `None`
     /// inside for a clear ray and `None` outside when the world is unavailable.
     #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-    fn update_geometry_transmission(
-        &mut self,
-        delta_seconds: f32,
-        query: impl FnMut(GeometryRay) -> Option<Option<OcclusionParams>>,
-    );
-}
-
-impl AudioStateInternal for AudioState {
-    /// Run the rays due this update. `query` gives the loss along a ray, `None`
-    /// inside for a clear ray and `None` outside when the world is unavailable.
-    #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-    fn update_geometry_transmission(
+    pub(crate) fn update_geometry_transmission(
         &mut self,
         delta_seconds: f32,
         mut query: impl FnMut(GeometryRay) -> Option<Option<OcclusionParams>>,

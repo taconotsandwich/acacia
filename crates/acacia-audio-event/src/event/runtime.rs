@@ -7,7 +7,7 @@ use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::event::notices::Notices;
-use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::selection::{Random, Selections};

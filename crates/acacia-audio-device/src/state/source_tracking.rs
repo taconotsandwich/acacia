@@ -115,9 +115,6 @@ impl std::ops::Index<&AudioSourceKey> for AudioSourceTracking {
     }
 }
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-impl AudioState {}
-
 #[cfg(test)]
 #[path = "../tests/state/source_tracking.rs"]
 pub(crate) mod tests;
@@ -160,14 +157,9 @@ impl AudioSourceTrackingBoundary2Internal for AudioSourceTracking {
     }
 }
 
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool;
-}
-
-impl AudioStateInternal for AudioState {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool {
+    pub(crate) fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool {
         let mut index = 0;
         while let Some(voice) = self
             .tracked_audio_sources

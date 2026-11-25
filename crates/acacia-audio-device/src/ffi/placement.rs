@@ -1,5 +1,3 @@
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::state::source_pose::AudioStateInternal as _;
 use acacia_audio_core::ffi::value;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 

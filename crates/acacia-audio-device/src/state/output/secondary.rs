@@ -2,7 +2,6 @@
 //! never reaches into the main stream, so a secondary that fails or falls
 //! behind costs the main output nothing.
 
-use crate::state::output::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use std::sync::{Arc, Mutex};
 
@@ -350,20 +349,13 @@ fn open_device(
     )))
 }
 
-pub trait AudioStateInternal: Sized {
-    fn secondary_outputs(&self) -> &[SecondaryOutput];
-
-    /// Apply device losses the stream threads reported. Runs each frame.
-    fn service_secondary_outputs(&mut self);
-}
-
-impl AudioStateInternal for AudioState {
-    fn secondary_outputs(&self) -> &[SecondaryOutput] {
+impl AudioState {
+    pub(crate) fn secondary_outputs(&self) -> &[SecondaryOutput] {
         &self.lanes.output.secondaries
     }
 
     /// Apply device losses the stream threads reported. Runs each frame.
-    fn service_secondary_outputs(&mut self) {
+    pub(crate) fn service_secondary_outputs(&mut self) {
         for output in &mut self.lanes.output.secondaries {
             output.service();
         }

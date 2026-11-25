@@ -1,6 +1,5 @@
 use super::AudioState;
 use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlanError, Victims};
-use crate::state::play::AudioStateInternal as _;
 use acacia_audio_core::{AudioError, ConcurrencyOptions, VoiceId};
 use acacia_audio_mixer::event::ducking::DuckingState;
 use acacia_audio_mixer::{command::AudioCommand, event::concurrency::ConcurrencySettings};
@@ -283,11 +282,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateConcurrencyInternal {
-    fn concurrency_internal(&self) -> &crate::event::concurrency::SharedConcurrency;
-}
-impl AudioStateConcurrencyInternal for super::AudioState {
-    fn concurrency_internal(&self) -> &crate::event::concurrency::SharedConcurrency {
+impl AudioState {
+    pub(crate) fn concurrency_internal(&self) -> &crate::event::concurrency::SharedConcurrency {
         &self.concurrency
     }
 }

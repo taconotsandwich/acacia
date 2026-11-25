@@ -12,7 +12,7 @@ use glam::Vec3;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
-use acacia_audio_device::state::output::objects::AudioStateInternal;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::{
     config::AudioConfig, state::options::Placement, state::options::PlayOptions,
 };

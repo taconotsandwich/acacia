@@ -4,7 +4,7 @@
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_device::state::play::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_loader::HandleState;
 

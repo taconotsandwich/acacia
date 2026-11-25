@@ -8,7 +8,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
 use acacia_audio_event_model::{EventTransition, Instrument};

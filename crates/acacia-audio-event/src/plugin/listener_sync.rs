@@ -1,5 +1,5 @@
 use acacia_app::{App, Time};
-use acacia_audio_device::state::command_sink::AudioStateInternal as _;
+use acacia_audio_clock::ports::ScheduleHost as _;
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::GlobalTransform2D;
