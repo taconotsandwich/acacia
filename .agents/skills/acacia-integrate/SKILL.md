@@ -1,6 +1,6 @@
 ---
 name: acacia-integrate
-description: Brings finished lanes onto main in the Acacia repository - rebase, diff and trailer audit, lockfile refresh, covering CI runs on the merged result, worktree cleanup, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
+description: Brings finished lanes onto main in the Acacia repository - diff and trailer audit, a no-fast-forward merge, lockfile refresh, covering CI runs on the merged result, worktree cleanup, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
 ---
 
 # Integrating lanes
@@ -23,8 +23,7 @@ Give every lane agent:
 
 When a lane reports done:
 
-1. **Rebase** the lane onto current `main`.
-2. **Audit the diff** against `main`:
+1. **Audit the diff** against `main`:
 
    ```bash
    git diff main...<lane> -- '*Cargo.toml' | grep -nE '^\+\s*\[(patch|replace)'
@@ -36,7 +35,7 @@ When a lane reports done:
      lane. Don't merge it and fix it after.
    - Cross-crate `test_access!` goes back too: tests move with the code
      they test.
-3. **Audit the trailers:** every commit has only
+2. **Audit the trailers:** every commit has only
    `Assisted-by: <tool>; model=<provider>/<model>` lines, with a real model.
 
    ```bash
@@ -46,11 +45,18 @@ When a lane reports done:
    No `Co-Authored-By`, no session links, no `model=unknown` or
    `unreported`. Fix them with a message-only rewrite of the lane before
    merging.
-4. **Lockfiles:** if the lane or the rebase touched any manifest or
-   lockfile, run `just deps lockfiles` on the result.
+3. **Merge** the lane as it is, without rebasing it, in a worktree
+   detached at `main`:
+
+   ```bash
+   git merge --no-ff -m "Merge branch '<lane>'" <lane>
+   ```
+
+4. **Lockfiles:** if the lane touched any manifest or lockfile, run
+   `just deps lockfiles` on the merge.
 5. **Covering run:** run the acacia-verify skill's `covering.sh` on the
-   rebased lane. It must pass before the merge.
-6. **Merge** onto `main`.
+   merge. It must pass before `main` moves.
+6. **Move `main`** to the merge: `git merge --ff-only <merge>` on `main`.
 
 ## 3. Keep history clean
 
