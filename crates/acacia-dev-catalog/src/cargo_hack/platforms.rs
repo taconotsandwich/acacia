@@ -154,6 +154,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-particles3d-ffi"
         | "acacia-persistence-ffi"
         | "acacia-physics2d"
+        | "acacia-physics2d-ffi"
         | "acacia-physics2d-rapier"
         | "acacia-physics3d"
         | "acacia-physics3d-ffi"

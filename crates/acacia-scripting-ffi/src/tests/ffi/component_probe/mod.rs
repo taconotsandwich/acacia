@@ -1,30 +1,16 @@
-#[cfg(any(
-    feature = "dimension-2d",
-    feature = "dimension-3d",
-    feature = "acacia-physics2d"
-))]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::*;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 use acacia_ecs::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
-#[cfg(any(
-    feature = "dimension-2d",
-    feature = "dimension-3d",
-    feature = "acacia-physics2d"
-))]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::World;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const COMPONENT_CATEGORY: u32 = 0;
-#[cfg(feature = "acacia-physics2d")]
-const COLLIDER_2D_CATEGORY: u32 = 1;
 #[cfg(feature = "dimension-3d")]
 const TRANSFORM_3D_KIND: u32 = 33;
-#[cfg(feature = "acacia-physics2d")]
-const RIGIDBODY_2D_KIND: u32 = 35;
-#[cfg(feature = "acacia-physics2d")]
-const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 const TRANSFORM_2D_KIND: u32 = 53;
 #[cfg(feature = "dimension-3d")]
@@ -143,33 +129,6 @@ fn a_zone_is_a_managed_component() {
     assert_eq!(
         managed_component_at(&world, zone, COMPONENT_CATEGORY, 1),
         Some(ZONE_3D_KIND)
-    );
-}
-
-#[cfg(feature = "acacia-physics2d")]
-#[test]
-fn generated_probe_exposes_2d_physics_components_and_categories() {
-    let mut world = World::new();
-    world.register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
-    world.register_component::<acacia_physics2d::Collider2D>("Collider2D");
-
-    let body = world.spawn();
-    world.add_component(body, acacia_physics2d::Rigidbody2D::default());
-
-    let collider = world.spawn();
-    world.add_component(collider, acacia_physics2d::Collider2D::circle(1.0));
-
-    assert_eq!(
-        managed_component_exists(&world, body, RIGIDBODY_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, collider, CIRCLE_COLLIDER_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_first(&world, collider, COLLIDER_2D_CATEGORY),
-        Some(CIRCLE_COLLIDER_2D_KIND)
     );
 }
 

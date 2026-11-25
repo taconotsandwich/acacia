@@ -41,7 +41,7 @@ acacia-ui = [
 internal-physics = ["acacia-scripting-ffi/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-physics2d",
+    "dep:acacia-physics2d-ffi",
     "dimension-2d",
     "acacia-audio?/physics-2d",
     "acacia-terrain?/physics-2d",
@@ -293,6 +293,7 @@ acacia-cloth-ffi = { path = "../acacia-cloth-ffi", default-features = false, opt
 acacia-environment3d-ffi = { path = "../acacia-environment3d-ffi", default-features = false, optional = true }
 acacia-water-ffi = { path = "../acacia-water-ffi", default-features = false, optional = true }
 acacia-physics3d-ffi = { path = "../acacia-physics3d-ffi", default-features = false, optional = true }
+acacia-physics2d-ffi = { path = "../acacia-physics2d-ffi", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

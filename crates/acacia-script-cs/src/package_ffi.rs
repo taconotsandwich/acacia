@@ -57,6 +57,8 @@ pub fn register() {
     acacia_water_ffi::register();
     #[cfg(feature = "acacia-physics3d")]
     acacia_physics3d_ffi::register();
+    #[cfg(feature = "acacia-physics2d")]
+    acacia_physics2d_ffi::register();
     #[cfg(all(
         feature = "acacia-animation2d",
         feature = "acacia-animation3d",

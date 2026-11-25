@@ -2782,6 +2782,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-physics2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-physics2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+]
+
+[[package]]
 name = "acacia-physics2d-rapier"
 version = "0.1.0"
 dependencies = [
@@ -3338,6 +3349,7 @@ dependencies = [
  "acacia-particles2d-ffi",
  "acacia-particles3d-ffi",
  "acacia-persistence-ffi",
+ "acacia-physics2d-ffi",
  "acacia-physics3d",
  "acacia-physics3d-ffi",
  "acacia-render2d",
@@ -3489,7 +3501,6 @@ dependencies = [
  "acacia-material",
  "acacia-node",
  "acacia-paths",
- "acacia-physics2d",
  "acacia-post",
  "acacia-profiler",
  "acacia-render3d",

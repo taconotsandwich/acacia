@@ -54,8 +54,6 @@ mod enable;
 #[path = "component_probe/exports.rs"]
 mod exports;
 pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
-#[path = "component_probe/physics2d.rs"]
-mod physics2d;
 
 pub use exports::{
     acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
@@ -66,7 +64,6 @@ fn resolve_component(
     entity: acacia_core::Entity,
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
-    register_package_probes();
     core::exists(world, entity, kind).or_else(|| {
         PROBES
             .callbacks()
@@ -146,12 +143,4 @@ static PROBES: crate::package_hooks::Registry<ComponentProbe> =
 
 pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
     PROBES.register::<Owner>(probe);
-}
-
-fn register_package_probes() {
-    static REGISTER: std::sync::Once = std::sync::Once::new();
-    REGISTER.call_once(|| {
-        struct Physics2d;
-        register_component_probe::<Physics2d>(physics2d::exists);
-    });
 }
