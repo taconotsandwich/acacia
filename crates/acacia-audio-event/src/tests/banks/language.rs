@@ -9,8 +9,9 @@ use acacia_loader::{
 };
 
 use crate::AudioPlugin;
+use acacia_audio_bank::AudioBankAssetKind;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioClip;
-use acacia_audio_device::AudioBankAssetKind;
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsLoader};
 
 fn variants() -> AudioLanguageVariants {

@@ -31,6 +31,7 @@ name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
@@ -61,6 +62,22 @@ dependencies = [
  "crossbeam-channel",
  "postcard",
  "realfft",
+ "serde",
+]
+
+[[package]]
+name = "acacia-audio-bank"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-core",
+ "acacia-loader",
  "serde",
 ]
 
@@ -136,6 +153,7 @@ name = "acacia-audio-device"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
@@ -199,6 +217,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",

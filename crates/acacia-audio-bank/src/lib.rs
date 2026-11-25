@@ -1,3 +1,25 @@
+//! Internal building block of `acacia-audio`; not a stable API.
+//! Games use the `acacia-audio` facade.
+//!
+//! Audio banks: the control thread's registry of loaded clips, events,
+//! graphs, snapshots, language documents and surface materials, their
+//! residency leases and the sample budget they are charged to.
+
+#[cfg(feature = "test-support")]
+macro_rules! test_access {
+ ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* pub $kind $($rest)*};
+}
+#[cfg(not(feature = "test-support"))]
+macro_rules! test_access {
+ ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
+}
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
+
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::AudioSampleMemory;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
@@ -5,6 +27,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
+use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioClip, AudioError};
 
 #[cfg(feature = "test-support")]
@@ -13,7 +36,7 @@ pub mod asset;
 #[cfg(not(feature = "test-support"))]
 mod asset;
 
-pub mod dependencies;
+mod dependencies;
 
 #[cfg(feature = "test-support")]
 pub mod entries;
@@ -21,7 +44,8 @@ pub mod entries;
 #[cfg(not(feature = "test-support"))]
 mod entries;
 
-pub mod inspection;
+mod inspection;
+pub use inspection::AudioBankAssetInspection;
 
 #[cfg(feature = "test-support")]
 pub mod language;
@@ -77,9 +101,9 @@ struct Bank {
 test_access! {
 
 #[derive(Default)]
-struct Registry {
+struct Registry<H: ControlHost> {
     banks: Table<AudioBankId, Bank>,
-    assets: Table<[u8; 16], entries::ResidentAsset>,
+    assets: Table<[u8; 16], entries::ResidentAsset<H>>,
     memory: acacia_audio_core::AudioMemory,
     usage: u64,
     language: Option<String>,
@@ -90,19 +114,10 @@ struct Registry {
 /// event asset resolver. Unloading a bank releases its references; voices and
 /// externally held clips remain valid and remain charged to the sample budget.
 #[derive(Clone, Default)]
-pub struct AudioBanks(Arc<Mutex<Registry>>);
+pub struct AudioBanks<H: ControlHost>(Arc<Mutex<Registry<H>>>);
 
-impl AudioBanks {
-    test_access! {
-        pub(crate) fn new(memory: acacia_audio_core::AudioMemory) -> Self {
-            Self(Arc::new(Mutex::new(Registry {
-                memory,
-                ..Default::default()
-            })))
-        }
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Registry> {
+impl<H: ControlHost> AudioBanks<H> {
+    fn lock(&self) -> MutexGuard<'_, Registry<H>> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -211,18 +226,90 @@ impl AudioBanks {
     pub fn memory(&self) -> acacia_audio_core::AudioMemory {
         self.lock().memory.clone()
     }
-    test_access! {
+}
 
-        pub(crate) fn admit<'a>(
-            &self,
-            clips: impl IntoIterator<Item = &'a AudioClip>,
-        ) -> Result<(), AudioError> {
-            self.lock().memory.admit(clips)
-        }
+/// What the device and event crates call on a registry they own: building
+/// one on their memory, charging the clips they play, and the leases,
+/// language switch and inspection their state and plugin keep.
+pub trait AudioBanksInternal<H: ControlHost>: Sized {
+    fn new(memory: acacia_audio_core::AudioMemory) -> Self;
+
+    fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError>;
+
+    fn entry(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError>;
+
+    /// Select `language` if every resident document's asset in it is resident,
+    /// and retain the banks holding them. On failure the selection stands. The
+    /// caller drops the leases it held for the old language only after this
+    /// returns, outside this lock, because dropping a lease takes the lock.
+    fn switch_language(
+        &self,
+        language: &str,
+    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError>;
+
+    fn retain_references<'a>(
+        &self,
+        references: impl IntoIterator<Item = &'a str>,
+        inherited: &[Arc<AudioBankLease<H>>],
+    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError>;
+
+    /// Language documents are left out of the asset list: `inspect_language`
+    /// lists them, and `AudioBankInfo::asset_count` counts them with the rest.
+    fn inspect(&self) -> (Vec<AudioBankInfo>, Vec<AudioBankAssetInspection>);
+
+    fn inspect_language(&self) -> (Option<String>, Vec<AudioBankAssetInspection>);
+}
+
+impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
+    fn new(memory: acacia_audio_core::AudioMemory) -> Self {
+        Self(Arc::new(Mutex::new(Registry {
+            memory,
+            ..Default::default()
+        })))
+    }
+
+    fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError> {
+        self.lock().memory.admit(clips)
+    }
+
+    fn entry(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
+        self.lookup(id, name)
+    }
+
+    fn switch_language(
+        &self,
+        language: &str,
+    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError> {
+        self.switch(language)
+    }
+
+    fn retain_references<'a>(
+        &self,
+        references: impl IntoIterator<Item = &'a str>,
+        inherited: &[Arc<AudioBankLease<H>>],
+    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError> {
+        self.retain_locked(&mut self.lock(), references, inherited)
+    }
+
+    fn inspect(&self) -> (Vec<AudioBankInfo>, Vec<AudioBankAssetInspection>) {
+        let registry = self.lock();
+        let banks = registry
+            .banks
+            .iter()
+            .map(|(&id, bank)| bank.info(id))
+            .collect();
+        let assets = registry.assets_where(|kind| kind != AudioBankAssetKind::LanguageVariants);
+        (banks, assets)
+    }
+
+    fn inspect_language(&self) -> (Option<String>, Vec<AudioBankAssetInspection>) {
+        let registry = self.lock();
+        let documents = registry.assets_where(|kind| kind == AudioBankAssetKind::LanguageVariants);
+        (registry.language.clone(), documents)
     }
 }
 
-impl Registry {
+impl<H: ControlHost> Registry<H> {
     fn bank(&self, id: AudioBankId) -> Result<&Bank, AudioError> {
         self.banks.get(&id).ok_or_else(|| invalid("unknown bank"))
     }
@@ -282,14 +369,12 @@ fn validate_name(name: &str) -> Result<(), AudioError> {
 }
 }
 
-test_access! {
-
-pub(crate) fn invalid(reason: &'static str) -> AudioError {
+/// The error every bank refusal reports, for the FFI's own bank refusals.
+pub fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "audio bank",
         reason,
     }
-}
 }
 
 #[cfg(test)]

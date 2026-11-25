@@ -6,6 +6,8 @@ use crate::state::play::group::AudioStateInternal as _;
 use crate::state::play::transition::AudioStateInternal as _;
 use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_voice::voice::pool::VoicePoolInternal;

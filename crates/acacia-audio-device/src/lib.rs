@@ -10,10 +10,9 @@ macro_rules! test_access {
  ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
 }
 
-pub use bank::{
-    AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBankInfo, AudioBankLease,
-    AudioBankLoadOptions, AudioBanks, MAX_AUDIO_BANK_ASSETS, MAX_AUDIO_BANKS,
-};
+pub type AudioBanks = acacia_audio_bank::AudioBanks<control_host::DeviceHost>;
+pub type AudioBankAsset = acacia_audio_bank::AudioBankAsset<control_host::DeviceHost>;
+pub type AudioBankLease = acacia_audio_bank::AudioBankLease<control_host::DeviceHost>;
 
 pub mod components;
 pub mod event;
@@ -22,8 +21,8 @@ pub mod event;
 pub mod ffi;
 pub mod inspection;
 pub use inspection::{
-    AudioBankAssetInspection, AudioBusInspection, AudioEffectInspection,
-    AudioEffectParameterInspection, AudioVcaInspection, AudioVoiceInspection, effect_snapshot,
+    AudioBusInspection, AudioEffectInspection, AudioEffectParameterInspection, AudioVcaInspection,
+    AudioVoiceInspection, effect_snapshot,
 };
 pub mod command_capture;
 
@@ -103,8 +102,6 @@ pub use event::{
     AudioNotice, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics,
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope, concurrency, ducking, notices,
 };
-
-pub mod bank;
 
 pub mod pcm;
 

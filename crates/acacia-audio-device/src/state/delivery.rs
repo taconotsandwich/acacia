@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetchInternal;
 use std::sync::Arc;
 

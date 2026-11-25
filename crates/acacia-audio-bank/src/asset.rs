@@ -3,10 +3,11 @@ use std::sync::Arc;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{Handle, UntypedHandle};
 
-use crate::SourceGraphDefinition;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 use acacia_audio_event_model::{AudioEventDefinition, schema::AudioLanguageVariants};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_source_graph::definition::SourceGraphDefinition;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -23,16 +24,16 @@ pub enum AudioBankAssetKind {
 /// An immutable loaded asset version. Its original identity is retained so
 /// imported definitions keep their ordinary asset references inside a bank.
 #[derive(Clone, Debug)]
-pub enum AudioBankAsset {
+pub enum AudioBankAsset<H: ControlHost> {
     Clip(AssetId, Arc<AudioClip>),
     Event(AssetId, Arc<AudioEventDefinition>),
-    SourceGraph(AssetId, Arc<SourceGraphDefinition>),
+    SourceGraph(AssetId, Arc<SourceGraphDefinition<H>>),
     Snapshot(AssetId, Arc<SnapshotData>),
     LanguageVariants(AssetId, Arc<AudioLanguageVariants>),
     SurfaceMaterial(AssetId, Arc<AudioSurfaceMaterial>),
 }
 
-impl AudioBankAsset {
+impl<H: ControlHost> AudioBankAsset<H> {
     pub fn id(&self) -> AssetId {
         match self {
             Self::Clip(id, _)
@@ -161,7 +162,7 @@ fn same_clip(left: &AudioClip, right: &AudioClip) -> bool {
 
 macro_rules! loaded_asset {
     ($asset:ty, $variant:ident) => {
-        impl TryFrom<&Handle<$asset>> for AudioBankAsset {
+        impl<H: ControlHost> TryFrom<&Handle<$asset>> for AudioBankAsset<H> {
             type Error = AudioError;
 
             fn try_from(handle: &Handle<$asset>) -> Result<Self, Self::Error> {
@@ -178,12 +179,12 @@ macro_rules! loaded_asset {
 
 loaded_asset!(AudioClip, Clip);
 loaded_asset!(AudioEventDefinition, Event);
-loaded_asset!(SourceGraphDefinition, SourceGraph);
+loaded_asset!(SourceGraphDefinition<H>, SourceGraph);
 loaded_asset!(SnapshotData, Snapshot);
 loaded_asset!(AudioLanguageVariants, LanguageVariants);
 loaded_asset!(AudioSurfaceMaterial, SurfaceMaterial);
 
-impl TryFrom<&UntypedHandle> for AudioBankAsset {
+impl<H: ControlHost> TryFrom<&UntypedHandle> for AudioBankAsset<H> {
     type Error = AudioError;
 
     fn try_from(handle: &UntypedHandle) -> Result<Self, Self::Error> {
@@ -193,7 +194,7 @@ impl TryFrom<&UntypedHandle> for AudioBankAsset {
         if let Some(handle) = handle.typed::<AudioEventDefinition>() {
             return Self::try_from(&handle);
         }
-        if let Some(handle) = handle.typed::<SourceGraphDefinition>() {
+        if let Some(handle) = handle.typed::<SourceGraphDefinition<H>>() {
             return Self::try_from(&handle);
         }
         if let Some(handle) = handle.typed::<SnapshotData>() {

@@ -7,7 +7,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_ids::alloc_handle;
 
 use super::{read, value};
-use crate::{AudioBankId, AudioBankLease};
+use crate::AudioBankLease;
+use acacia_audio_bank::AudioBankId;
 
 static LEASES: OnceLock<Mutex<BTreeMap<u64, AudioBankLease>>> = OnceLock::new();
 const MAX_LEASES: usize = 4096;

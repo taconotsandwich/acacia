@@ -1,4 +1,4 @@
-use acacia_audio_device::bank::dependencies::AudioBanksInternal as _;
+use acacia_audio_bank::AudioBanksInternal as _;
 use std::sync::Arc;
 
 use acacia_audio_core::AudioError;

@@ -1,7 +1,7 @@
 //! Surface materials named by scene components, read from a bank or loaded on
 //! first use.
 
-use acacia_audio_device::bank::dependencies::AudioBanksInternal as _;
+use acacia_audio_bank::AudioBanksInternal as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 

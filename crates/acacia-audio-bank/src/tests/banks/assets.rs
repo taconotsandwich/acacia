@@ -1,11 +1,6 @@
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
-use crate::bank::dependencies::AudioBanksInternal as _;
-use crate::bank::inspection::AudioBanksInternal as _;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
@@ -93,99 +88,6 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
         32
     );
     assert_eq!(banks.memory().samples().pcm_bytes, 128);
-}
-
-#[test]
-fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples() {
-    let config = AudioConfig::default();
-    let (tx, rx) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(tx, &config);
-    let banks = audio.banks().clone();
-    let bank = banks.create("group").unwrap();
-    let source = loaded(clip(16));
-    let mut definition = SourceGraphDefinition::default();
-    definition
-        .node(
-            1,
-            SourceGraphNodeKind::Clip {
-                clip: source.id().to_string(),
-                channels: 1,
-                looping: false,
-                autoplay: true,
-            },
-        )
-        .output("audio", GraphPin::new(1, "audio"));
-    let graph = loaded(definition);
-    let snapshot = loaded(SnapshotData {
-        name: "snapshot".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -6.0)],
-        effect_params: vec![],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    });
-    banks
-        .insert(bank, "tone", AudioBankAsset::try_from(&source).unwrap())
-        .unwrap();
-    banks
-        .insert(bank, "graph", AudioBankAsset::try_from(&graph).unwrap())
-        .unwrap();
-    banks
-        .insert(
-            bank,
-            "snapshot",
-            AudioBankAsset::try_from(&snapshot).unwrap(),
-        )
-        .unwrap();
-    assert_eq!(banks.info(bank).unwrap().asset_count, 3);
-    assert_eq!(
-        banks.asset_kind(bank, "snapshot").unwrap(),
-        AudioBankAssetKind::Snapshot
-    );
-    assert_eq!(
-        banks
-            .asset::<SourceGraphDefinition>(bank, "graph")
-            .unwrap()
-            .id(),
-        graph.id()
-    );
-    let retained = banks.asset::<SnapshotData>(bank, "snapshot").unwrap();
-    assert!(Arc::ptr_eq(
-        &retained.get().unwrap(),
-        &snapshot.get().unwrap()
-    ));
-    let exported_graph = banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap();
-    assert!(Arc::ptr_eq(
-        &exported_graph.get().unwrap(),
-        &graph.get().unwrap()
-    ));
-    drop(exported_graph);
-    let graph = banks
-        .asset::<SourceGraphDefinition>(bank, "graph")
-        .unwrap()
-        .get()
-        .unwrap()
-        .prepare(
-            &acacia_audio_core::AudioMemory::default(),
-            None,
-            48_000,
-            SourceGraphOptions::default(),
-            |reference| banks.resolve::<AudioClip>(reference)?.ok()?.get(),
-        )
-        .unwrap();
-    drop(source);
-    drop(snapshot);
-    banks.unload(bank).unwrap();
-    assert_eq!(retained.get().unwrap().name, "snapshot");
-    audio.play(&graph, &PlayOptions::default()).unwrap();
-    let mut engine = MixerEngine::new_from_config(&config);
-    while let Ok(command) = rx.try_recv() {
-        engine.apply_command(command).unwrap();
-    }
-    let mut output = [0.0; 16];
-    engine.render(&mut output, 8, 2, 48_000);
-    assert!(output.iter().any(|sample| *sample > 0.0));
-    assert_eq!(banks.memory().samples().pcm_bytes, 64);
 }
 
 fn surface(occlusion: f32) -> acacia_audio_spatial::schema::AudioSurfaceMaterial {

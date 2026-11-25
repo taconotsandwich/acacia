@@ -8,6 +8,8 @@ use acacia_audio_core::{
 };
 use std::sync::Arc;
 
+type AudioBanks = crate::AudioBanks<acacia_audio_source_graph::MixerHost>;
+
 fn wave() -> Arc<[u8]> {
     let mut bytes = b"RIFF".to_vec();
     bytes.extend(0u32.to_le_bytes());

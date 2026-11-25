@@ -1,5 +1,6 @@
 use super::*;
 pub(crate) use crate::state::output::objects::NamedSpatializer;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;

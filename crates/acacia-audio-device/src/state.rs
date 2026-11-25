@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::state::AudioCommandSender;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;

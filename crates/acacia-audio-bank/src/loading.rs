@@ -21,7 +21,7 @@ pub struct AudioBankLoadOptions {
     pub max_frames: u64,
 }
 
-impl AudioBanks {
+impl<H: ControlHost> AudioBanks<H> {
     /// Decode synchronously on the calling control thread using the existing
     /// codec implementations. The reservation covers decode staging and both
     /// PCM allocations during conversion into shared storage. Errors leave the
@@ -63,7 +63,7 @@ impl AudioBanks {
     }
 }
 
-impl Registry {
+impl<H: ControlHost> Registry<H> {
     fn load_clip(
         &mut self,
         id: AudioBankId,

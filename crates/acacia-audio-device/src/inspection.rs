@@ -12,15 +12,6 @@ use acacia_audio_voice::voice::routing::VoiceSend;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AudioBankAssetInspection {
-    pub bank: crate::AudioBankId,
-    pub id: acacia_core::AssetId,
-    pub name: String,
-    pub kind: crate::AudioBankAssetKind,
-    pub reference: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioVoiceInspection {
     pub id: VoiceId,
     pub bus: BusId,

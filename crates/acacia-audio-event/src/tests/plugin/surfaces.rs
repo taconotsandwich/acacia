@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
-use acacia_audio_device::{AudioBankId, AudioBanks};
+use acacia_audio_bank::AudioBankId;
+use acacia_audio_device::AudioBanks;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 

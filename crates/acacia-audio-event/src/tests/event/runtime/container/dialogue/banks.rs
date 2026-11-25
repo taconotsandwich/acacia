@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_bank::AudioBankId;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_device::AudioBankId;
 use acacia_audio_device::AudioBanks;
-use acacia_audio_device::bank::dependencies::AudioBanksInternal as _;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 

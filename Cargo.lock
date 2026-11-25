@@ -303,6 +303,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
@@ -357,6 +358,24 @@ dependencies = [
  "hound",
  "postcard",
  "realfft",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-audio-bank"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-loader",
  "serde",
  "tempfile",
 ]
@@ -451,6 +470,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
@@ -566,6 +586,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-analysis",
+ "acacia-audio-bank",
  "acacia-audio-capture",
  "acacia-audio-capture-api",
  "acacia-audio-clock",

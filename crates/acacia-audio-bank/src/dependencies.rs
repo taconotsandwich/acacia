@@ -1,3 +1,4 @@
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use acacia_audio_core::memory::{
 };
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
 
-impl AudioBankAsset {
+impl<H: ControlHost> AudioBankAsset<H> {
     pub(super) fn references(&self) -> impl Iterator<Item = &str> {
         let event = match self {
             Self::Event(_, event) => Some(event),
@@ -24,15 +25,15 @@ impl AudioBankAsset {
     }
 }
 
-impl AudioBanks {
+impl<H: ControlHost> AudioBanks<H> {
     /// A language document depends on what it means in the registry's language,
     /// not on every language it can mean.
     pub(super) fn retain_locked<'a>(
         &self,
-        registry: &mut Registry,
+        registry: &mut Registry<H>,
         references: impl IntoIterator<Item = &'a str>,
-        inherited: &[Arc<AudioBankLease>],
-    ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError> {
+        inherited: &[Arc<AudioBankLease<H>>],
+    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError> {
         let memory = registry.memory.clone();
         let mut pending = DspVec::default();
         enqueue(registry, &mut pending, references)?;
@@ -108,7 +109,7 @@ impl AudioBanks {
                 memory
                     .reserve(
                         AudioMemoryCategory::Dsp,
-                        arc_storage_bytes::<AudioBankLease>() as u64,
+                        arc_storage_bytes::<AudioBankLease<H>>() as u64,
                     )
                     .map(Some)
             }
@@ -138,8 +139,8 @@ impl AudioBanks {
     }
 }
 
-fn enqueue<'a>(
-    registry: &Registry,
+fn enqueue<'a, H: ControlHost>(
+    registry: &Registry<H>,
     pending: &mut DspVec<(acacia_core::AssetId, Option<super::AudioBankId>)>,
     references: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), AudioError> {
@@ -154,23 +155,5 @@ fn enqueue<'a>(
 }
 
 #[cfg(test)]
-#[path = "../tests/banks/dependency_memory.rs"]
+#[path = "tests/banks/dependency_memory.rs"]
 pub(crate) mod tests;
-
-pub trait AudioBanksInternal: Sized {
-    fn retain_references<'a>(
-        &self,
-        references: impl IntoIterator<Item = &'a str>,
-        inherited: &[Arc<AudioBankLease>],
-    ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError>;
-}
-
-impl AudioBanksInternal for AudioBanks {
-    fn retain_references<'a>(
-        &self,
-        references: impl IntoIterator<Item = &'a str>,
-        inherited: &[Arc<AudioBankLease>],
-    ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError> {
-        self.retain_locked(&mut self.lock(), references, inherited)
-    }
-}

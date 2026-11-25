@@ -5,7 +5,9 @@ use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioBankInfo, FfiAudioSampleMemory, StatusCode};
 
 use super::status_from_audio_error;
-use crate::{AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioBanks, AudioState};
+use crate::{AudioBankAsset, AudioBanks, AudioState};
+use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_bank::{AudioBankId, AudioBankLoadOptions};
 use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
 
@@ -129,7 +131,9 @@ pub unsafe extern "C" fn acacia_audio_bank_list(
     let listed = read(|banks| {
         let list: Vec<u64> = banks.list().iter().map(|bank| bank.id.0).collect();
         if !ids.is_empty() && !abi::copy_exact(ids, &list).is_complete() {
-            return Err(crate::bank::invalid("bank list capacity is too small"));
+            return Err(acacia_audio_bank::invalid(
+                "bank list capacity is too small",
+            ));
         }
         Ok(list.len() as u32)
     });
@@ -186,7 +190,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset(
         read(|banks| {
             let asset = banks.entry(AudioBankId(id), name)?;
             if asset.kind() as u8 != kind {
-                return Err(crate::bank::invalid("bank asset type does not match"));
+                return Err(acacia_audio_bank::invalid("bank asset type does not match"));
             }
             Ok(asset.handle())
         })
