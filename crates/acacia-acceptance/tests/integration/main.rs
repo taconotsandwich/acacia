@@ -1,7 +1,9 @@
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
 
-#[cfg(feature = "acacia-editor")]
+// The inspection providers the package editors link; acceptance depends on
+// the package editors on unix only.
+#[cfg(all(unix, feature = "acacia-editor"))]
 mod inspection;
 
 // The package editors driven through a live editor host, with the import
@@ -21,7 +23,7 @@ mod package_windows;
 mod rig;
 
 // The route registry with the package routes the editor app links.
-#[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
+#[cfg(all(unix, feature = "acacia-graph", feature = "acacia-animation3d"))]
 mod route_registry;
 
 // The checked-in Gherkin corpus against the scenario harness.
