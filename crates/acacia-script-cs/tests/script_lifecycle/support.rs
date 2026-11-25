@@ -386,7 +386,11 @@ fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDisp
     }
 }
 
+/// Give `world` the managed dispatcher and script storage. These worlds run
+/// scripts without `ScriptingPlugin`, so this registers the enabled packages'
+/// component probes, hooks and asset handlers as its `build` does.
 fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
+    acacia_script_cs::package_ffi::register();
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedScriptStore::new());
