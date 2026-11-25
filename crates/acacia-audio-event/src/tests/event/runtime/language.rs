@@ -10,8 +10,8 @@ use acacia_audio_device::AudioBankAssetKind;
 use acacia_audio_device::AudioBankId;
 use acacia_audio_device::AudioBankLoadOptions;
 use acacia_audio_device::AudioBanks;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 
 const FRAMES: usize = 4_800;
 const ENGLISH: f32 = 0.5;

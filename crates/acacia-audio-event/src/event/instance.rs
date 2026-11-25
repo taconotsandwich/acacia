@@ -1,13 +1,13 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::definition::AudioEventDefinitionInternal as _;
+use acacia_audio_event_model::definition::AudioEventDefinitionInternal as _;
 use std::sync::Arc;
 
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::event::parameter_value::ParameterValue;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::parameter_value::ParameterValue;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;

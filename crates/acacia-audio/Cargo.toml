@@ -9,7 +9,7 @@ default = []
 test-support = ["acacia-audio-analysis/test-support", "acacia-audio-event/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support"]
 vorbis = ["acacia-audio-codec/vorbis", "acacia-audio-event/vorbis"]
 wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-event/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav"]
-convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution"]
+convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-event-model/convolution"]
 analysis = ["acacia-audio-analysis/analysis", "acacia-audio-event/analysis"]
 flac = ["acacia-audio-codec/flac", "acacia-audio-event/flac"]
 mp3 = ["acacia-audio-codec/mp3", "acacia-audio-event/mp3"]
@@ -45,6 +45,7 @@ acacia-audio-capture = { path = "../acacia-audio-capture" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-io = { path = "../acacia-audio-io" }
+acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-audio-event = { path = "../acacia-audio-event" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true, features = ["std", "managed"] }

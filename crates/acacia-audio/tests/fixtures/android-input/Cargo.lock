@@ -39,6 +39,7 @@ dependencies = [
  "acacia-audio-device",
  "acacia-audio-effects",
  "acacia-audio-event",
+ "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-mixer",
@@ -153,6 +154,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-effects",
+ "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-mixer",
@@ -214,6 +216,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-effects",
+ "acacia-audio-event-model",
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-mixer",
@@ -242,6 +245,23 @@ dependencies = [
  "web-sys",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "acacia-audio-event-model"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-midi",
+ "acacia-audio-mixer",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-loader",
+ "serde",
 ]
 
 [[package]]

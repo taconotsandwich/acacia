@@ -2,11 +2,11 @@ use super::AudioEvents;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::{
     dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue,
 };
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
@@ -69,7 +69,7 @@ impl AudioEvents {
             .filter(|instance| !instance.is_released())
             .map(|instance| instance.effects.as_ref())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })
     }
 

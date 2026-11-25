@@ -5,9 +5,9 @@ use acacia_loader::Handle;
 use super::{
     AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name,
 };
-use crate::AudioLanguageVariants;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::table::Table;
+use acacia_audio_event_model::schema::AudioLanguageVariants;
 test_access! {
 
 pub(super) struct Entry {

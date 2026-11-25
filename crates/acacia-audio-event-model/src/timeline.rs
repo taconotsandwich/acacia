@@ -118,5 +118,5 @@ impl Timeline {
 }
 
 #[cfg(test)]
-#[path = "../tests/event/timeline/mod.rs"]
+#[path = "tests/timeline/mod.rs"]
 pub(crate) mod tests;

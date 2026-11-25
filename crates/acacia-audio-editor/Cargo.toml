@@ -29,6 +29,7 @@ acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-device = { path = "../acacia-audio-device" }
+acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = [
     "analysis",

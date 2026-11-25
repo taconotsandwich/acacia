@@ -1,8 +1,8 @@
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::Instrument;
 use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;

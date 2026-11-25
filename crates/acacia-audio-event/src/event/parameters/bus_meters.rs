@@ -1,8 +1,8 @@
 use crate::event::globals::GlobalTable;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::event::parameter_value::{invalid, normalize};
 use acacia_audio_effects::dsp::gain_to_db;
+use acacia_audio_event_model::parameter_value::{invalid, normalize};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::{
     event::bus_meters::AudioBusMeter, event::bus_meters::AudioBusMeterInspection,

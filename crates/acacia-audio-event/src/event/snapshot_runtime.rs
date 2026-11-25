@@ -8,7 +8,7 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 pub(super) struct SnapshotState {
@@ -50,10 +50,10 @@ impl AudioEvents {
             .instance(id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })?;
         if !matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
-            return Err(acacia_audio_device::event::parameter_value::invalid(
+            return Err(acacia_audio_event_model::parameter_value::invalid(
                 "event is not a snapshot instrument",
             ));
         }
@@ -72,19 +72,19 @@ impl AudioEvents {
         fade: Fade,
     ) -> Result<(), AudioError> {
         if !(0.0..=1.0).contains(&intensity) {
-            return Err(acacia_audio_device::event::parameter_value::invalid(
+            return Err(acacia_audio_event_model::parameter_value::invalid(
                 "snapshot intensity must be finite and in 0..=1",
             ));
         }
         fade.validate()?;
         let instance = self.instance_mut(id)?;
         if !matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
-            return Err(acacia_audio_device::event::parameter_value::invalid(
+            return Err(acacia_audio_event_model::parameter_value::invalid(
                 "event is not a snapshot instrument",
             ));
         }
         if instance.state == EventState::Stopping {
-            return Err(acacia_audio_device::event::parameter_value::invalid(
+            return Err(acacia_audio_event_model::parameter_value::invalid(
                 "snapshot is stopping",
             ));
         }

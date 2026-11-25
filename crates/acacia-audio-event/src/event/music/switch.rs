@@ -5,7 +5,7 @@
 //! render them.
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_device::event::music_switch::MusicSwitchContainerInternal as _;
+use acacia_audio_event_model::music_switch::MusicSwitchContainerInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::{Handle, HandleState};
@@ -22,8 +22,8 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::{
-    AudioEventDefinition, Instrument, event::music_switch::MusicSwitchContainer,
+use acacia_audio_event_model::{
+    AudioEventDefinition, Instrument, music_switch::MusicSwitchContainer,
 };
 use acacia_audio_mixer::event::parameter::ParameterKind;
 

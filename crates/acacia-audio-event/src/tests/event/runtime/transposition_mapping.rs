@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
@@ -254,7 +254,7 @@ fn layered_starts_and_transition_replacements_use_current_parameter_mapping() {
 fn pitch_mapping_rejects_instruments_without_audio() {
     let data = mapped(
         Instrument::Command {
-            command: acacia_audio_device::EventCommand::StartEvent {
+            command: acacia_audio_event_model::EventCommand::StartEvent {
                 event: "child".into(),
                 parameters: Default::default(),
             },

@@ -3,8 +3,8 @@
 
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterFlags;

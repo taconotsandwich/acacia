@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-audio-device/src/event/../tests/event/definition/mod.rs
+source: crates/acacia-audio-event-model/src/tests/definition/mod.rs
 expression: round_tripped
 ---
 AudioEventDefinition {

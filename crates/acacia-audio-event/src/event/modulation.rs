@@ -26,7 +26,7 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })?;
         Ok(instance.modulators[slot].map(|value| value.handle(ModulatorOwner::Event(event), slot)))
     }
@@ -95,9 +95,7 @@ impl AudioEvents {
                 .instance(event)
                 .filter(|instance| !instance.is_released())
                 .ok_or_else(|| {
-                    acacia_audio_device::event::parameter_value::invalid(
-                        "unknown or released event",
-                    )
+                    acacia_audio_event_model::parameter_value::invalid("unknown or released event")
                 })?;
             modulator.validate_custom_target(|slot| {
                 instance

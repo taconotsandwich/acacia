@@ -1,7 +1,7 @@
 use glam::{Quat, Vec3};
 
 use super::*;
-use acacia_audio_device::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 use acacia_audio_mixer::{
     backend::AudioBackend, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
     schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,

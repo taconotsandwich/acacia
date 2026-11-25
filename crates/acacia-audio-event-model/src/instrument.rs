@@ -352,7 +352,7 @@ fn validate_entries(field: &str, entries: &[String]) -> Result<(), AudioError> {
 }
 
 #[cfg(test)]
-#[path = "../tests/event/instrument/mod.rs"]
+#[path = "tests/instrument/mod.rs"]
 pub(crate) mod tests;
 
 pub trait InstrumentInternal: Sized {

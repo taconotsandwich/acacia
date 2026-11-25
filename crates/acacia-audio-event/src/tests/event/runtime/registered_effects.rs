@@ -22,12 +22,12 @@ use crate::ffi::event::acacia_audio_event_set_effect_param_data;
 #[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_effect_param_int;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
 #[cfg(feature = "ffi")]
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;

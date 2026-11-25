@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_device::event::parameter_value::normalize;
+use acacia_audio_event_model::parameter_value::normalize;
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind,

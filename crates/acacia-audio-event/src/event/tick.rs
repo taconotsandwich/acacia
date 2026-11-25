@@ -10,8 +10,8 @@ use super::{AudioEvents, EventInstance};
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
-use acacia_audio_device::{AudioEventDefinition, Instrument, event::sequence::SequenceMode};
 use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, sequence::SequenceMode};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 mod dialogue;

@@ -4,9 +4,9 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::event::stinger::MusicSync;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 fn chain_event(clip: &str, next: &str) -> AudioEventDefinition {

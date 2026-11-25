@@ -7,9 +7,9 @@ use acacia_core::AssetId;
 use super::{
     AudioBankAsset, AudioBankId, AudioBankLease, AudioBanks, Registry, invalid, validate_name,
 };
-use crate::AudioLanguageVariants;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::buffer::DspBuffer;
+use acacia_audio_event_model::schema::AudioLanguageVariants;
 
 impl AudioBankAsset {
     /// What this asset means in `language`, when it is a language document.

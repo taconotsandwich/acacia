@@ -10,7 +10,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::event::parameter_value::invalid;
+use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
 

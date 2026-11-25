@@ -3,10 +3,10 @@ use acacia_audio_clock::Fade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{
-    AudioEventDefinition, AudioMixer, AudioNotice, AudioState, Instrument, Marker, SelectionMode,
-    StealingMode,
+use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{
+    AudioEventDefinition, Instrument, Marker, SelectionMode, StealingMode,
 };
 
 use acacia_audio_clock::Quantization;

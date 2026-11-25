@@ -1,4 +1,4 @@
-use acacia_audio_device::event::command::EventCommandInternal as _;
+use acacia_audio_event_model::command::EventCommandInternal as _;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -6,7 +6,7 @@ use acacia_loader::{Handle, HandleState};
 
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_event_model::AudioEventDefinition;
 
 const MAX_PENDING_ACTIONS: usize = 4096;
 

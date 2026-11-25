@@ -5,7 +5,7 @@ use acacia_audio::{
     AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags,
     ParameterKind, SelectionMode, TransitionPhase,
 };
-use acacia_audio_device::{event::sequence::SequenceMode, event::sequence::SequenceSettings};
+use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_editor_rs::CurveEditor;
 
 use super::super::fields::{holds_voices, plays_own_clips, refusal};

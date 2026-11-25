@@ -2,8 +2,8 @@
 //! on the curve is one journaled write, as the curve controls ask.
 
 use acacia_audio::{AudioEventDefinition, EventLayer, Instrument};
-use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
 use acacia_audio_effects::CurveShape;
+use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurvePoint, UiAction};
 

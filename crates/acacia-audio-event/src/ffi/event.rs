@@ -4,7 +4,7 @@ use crate::event::EventInstance;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::assets::loaded_asset;

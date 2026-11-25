@@ -3,7 +3,7 @@
 //! beside the music, not under it, so neither one ends the other.
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 
 use acacia_loader::{Handle, HandleState};
@@ -16,8 +16,8 @@ use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_device::{
-    AudioEventDefinition, Instrument, event::stinger::MusicSync, event::stinger::Stinger,
+use acacia_audio_event_model::{
+    AudioEventDefinition, Instrument, stinger::MusicSync, stinger::Stinger,
 };
 
 /// What a trigger posted on an event has done so far.

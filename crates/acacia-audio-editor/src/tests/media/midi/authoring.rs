@@ -1,7 +1,7 @@
 //! What a document can say and how its fields read, with nothing playing.
 
 use acacia_audio::MidiSampleLoop;
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 
 use super::super::Keyboard;
 use super::super::panel::parse_edit;

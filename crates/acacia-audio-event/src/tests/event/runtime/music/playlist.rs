@@ -2,14 +2,13 @@ use super::*;
 use crate::event::music::PlaylistRun;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Region;
-use acacia_audio_device::StealingMode;
-use acacia_audio_device::event::selection::Random;
-use acacia_audio_device::{
-    SelectionMode, event::playlist::MusicPlaylist, event::playlist::PlaylistItem,
-    event::tempo::SegmentCues,
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Region;
+use acacia_audio_event_model::StealingMode;
+use acacia_audio_event_model::selection::Random;
+use acacia_audio_event_model::{
+    SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, tempo::SegmentCues,
 };
 
 #[path = "playlist_control.rs"]

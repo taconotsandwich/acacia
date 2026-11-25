@@ -1,16 +1,16 @@
-use crate::event::automation::AutomationTargetEventInternal;
-use crate::event::command::EventCommandInternal as _;
-use crate::event::instrument::InstrumentInternal as _;
-use crate::event::transition::TransitionDestinationInternal as _;
+use crate::automation::AutomationTargetEventInternal;
+use crate::command::EventCommandInternal as _;
+use crate::instrument::InstrumentInternal as _;
+use crate::transition::TransitionDestinationInternal as _;
 use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::event::instrument::{EventLayer, Instrument};
-use crate::event::timeline::Timeline;
-use crate::event::transition::EventTransition;
+use crate::instrument::{EventLayer, Instrument};
+use crate::timeline::Timeline;
+use crate::transition::EventTransition;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::validation::nested_field;
@@ -373,7 +373,7 @@ impl AssetLoader for AudioEventLoader {
 }
 
 #[cfg(test)]
-#[path = "../tests/event/definition/mod.rs"]
+#[path = "tests/definition/mod.rs"]
 pub(crate) mod tests;
 
 pub trait AudioEventDefinitionInternal: Sized {

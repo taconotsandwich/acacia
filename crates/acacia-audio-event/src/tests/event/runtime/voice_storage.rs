@@ -2,11 +2,11 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::EventTransition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::TransitionDestination;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::EventTransition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;
 

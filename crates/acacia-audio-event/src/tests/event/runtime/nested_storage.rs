@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -144,10 +144,12 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     let mut data = definition(Instrument::Programmer {
         name: "pending".into(),
     });
-    data.timeline.markers.push(acacia_audio_device::Marker {
-        name: "retained".into(),
-        position_seconds: 0.0,
-    });
+    data.timeline
+        .markers
+        .push(acacia_audio_event_model::Marker {
+            name: "retained".into(),
+            position_seconds: 0.0,
+        });
     child.set_loaded(data);
     h.definitions.insert("child".into(), child);
     let parents: Vec<_> = (0..3)

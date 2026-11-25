@@ -15,7 +15,7 @@ use acacia_audio::{
     AudioSurfaceMaterial, AudioSurfaceMaterialLoader, BeatClock, DspEffectConfig, Instrument,
     Quantization, SnapshotData,
 };
-use acacia_audio_device::event::definition::AudioEventLoader;
+use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_core::{Asset, AssetId};

@@ -23,8 +23,9 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::{AudioEventDefinition, AudioState};
+use acacia_audio_device::AudioState;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor,

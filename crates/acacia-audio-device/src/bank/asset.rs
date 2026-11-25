@@ -3,8 +3,9 @@ use std::sync::Arc;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{Handle, UntypedHandle};
 
-use crate::{AudioEventDefinition, AudioLanguageVariants, SourceGraphDefinition};
+use crate::SourceGraphDefinition;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
+use acacia_audio_event_model::{AudioEventDefinition, schema::AudioLanguageVariants};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 

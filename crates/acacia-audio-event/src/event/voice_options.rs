@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId};
-use acacia_audio_device::EventLayer;
+use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 

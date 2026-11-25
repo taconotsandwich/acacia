@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio_device::{
+use acacia_audio_event_model::{
     schema::AudioConversionProfile, schema::AudioConversionProfileLoader, schema::AudioStateGroup,
     schema::AudioStateGroupLoader, schema::AudioSurfaceMaterialLoader,
 };
@@ -10,7 +10,7 @@ use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, HandleState, Lo
 
 use crate::AudioPlugin;
 use acacia_audio_clock::Fade;
-use acacia_audio_device::{schema::AudioConversionSettings, schema::AudioStateEntry};
+use acacia_audio_event_model::{schema::AudioConversionSettings, schema::AudioStateEntry};
 use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
 
 fn state_group() -> AudioStateGroup {

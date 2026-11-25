@@ -5,8 +5,9 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{AudioEventDefinition, AudioMixer, AudioState, Instrument, StealingMode};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{

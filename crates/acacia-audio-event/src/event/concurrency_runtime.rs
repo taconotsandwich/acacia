@@ -2,11 +2,11 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::StealingMode;
 use acacia_audio_device::{
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope,
     event::concurrency::{DecisionCause, Member, MemberSource, PlanError, Rejection, Victims},
 };
+use acacia_audio_event_model::StealingMode;
 use std::sync::Arc;
 
 impl AudioEvents {

@@ -2,11 +2,10 @@
 //! Everything here parses, serializes, and validates so editors can author it.
 
 pub use crate::{
-    event::ChildOptions, event::DIALOGUE_WILDCARD, event::DialogueEntry, event::DialogueEvent,
-    event::LayerCrossfade, event::MusicPlaylist, event::MusicRuleMatch,
-    event::MusicSwitchContainer, event::MusicSync, event::MusicTransitionRule, event::PlaylistItem,
-    event::SegmentCues, event::SequenceMode, event::SequenceSettings, event::Stinger,
-    event::StingerTable, event::SwitchCase, event::SwitchContainer, event::TimelineTempo,
+    ChildOptions, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent, LayerCrossfade, MusicPlaylist,
+    MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule, PlaylistItem,
+    SegmentCues, SequenceMode, SequenceSettings, Stinger, StingerTable, SwitchCase,
+    SwitchContainer, TimelineTempo,
 };
 
 pub use conversion::{

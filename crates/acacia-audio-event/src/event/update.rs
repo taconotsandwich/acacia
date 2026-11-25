@@ -22,7 +22,7 @@ impl AudioEvents {
         mut resolve_event: impl FnMut(
             &str,
         ) -> Result<
-            Handle<acacia_audio_device::AudioEventDefinition>,
+            Handle<acacia_audio_event_model::AudioEventDefinition>,
             AudioError,
         >,
         mut resolve_snapshot: impl FnMut(

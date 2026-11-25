@@ -10,7 +10,7 @@ use acacia_audio::{
     AudioEvents, AudioPlugin, AudioState, EventInstance, EventState, Fade, Instrument,
     ParameterFlags, Quantization,
 };
-use acacia_audio_device::event::dialogue::DialogueEvent;
+use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_script_rs::editor::AssetId;
 

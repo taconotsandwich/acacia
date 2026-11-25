@@ -104,5 +104,5 @@ impl AudioEventDefinition {
 }
 
 #[cfg(test)]
-#[path = "../tests/event/child_overrides.rs"]
+#[path = "tests/child_overrides.rs"]
 pub(crate) mod tests;

@@ -38,7 +38,7 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })?;
         Ok(instance
             .sends

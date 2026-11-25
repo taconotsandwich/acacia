@@ -2,9 +2,9 @@
 //! standard import of it, and the notes the runtime's sampler reports while the
 //! window plays it. How those notes sound is proved beside the rig.
 
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 use acacia_audio_editor::document::parse_document;
 use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 
 use super::bound;
 use crate::audio_documents::Documents;

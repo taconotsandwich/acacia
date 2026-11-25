@@ -3,11 +3,11 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_device::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::SelectionMode;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 
 const LOW: f32 = 0.25;
 const HIGH: f32 = 0.125;

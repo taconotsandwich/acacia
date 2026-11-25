@@ -1,9 +1,9 @@
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_device::schema::AudioStateEntry;
-use acacia_audio_device::schema::AudioStateGroup;
-use acacia_audio_device::schema::AudioStateTransition;
+use acacia_audio_event_model::schema::AudioStateEntry;
+use acacia_audio_event_model::schema::AudioStateGroup;
+use acacia_audio_event_model::schema::AudioStateTransition;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::state::options::PlayOptions;

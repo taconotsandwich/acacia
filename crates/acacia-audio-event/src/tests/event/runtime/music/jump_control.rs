@@ -2,10 +2,10 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Region;
-use acacia_audio_device::event::stinger::MusicSync;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Region;
+use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 /// A source that hands over at bar 1 with its destination held, past the point

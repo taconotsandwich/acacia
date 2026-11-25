@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_device::EventTransition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::TransitionDestination;
+use acacia_audio_event_model::EventTransition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -60,7 +60,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let bytes =
-        (2 * size_of::<acacia_audio_device::event::parameter_value::ParameterValue>() + 1) as u64;
+        (2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() + 1) as u64;
     let next = h.events.next_id;
     for category in [Some(AudioMemoryCategory::Dsp), None] {
         let retained = memory.usage(category).reserved_bytes;

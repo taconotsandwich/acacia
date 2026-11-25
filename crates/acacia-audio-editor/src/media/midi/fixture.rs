@@ -1,4 +1,4 @@
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::path::PathBuf;
 
 use acacia_audio::{MidiInstrument, MidiSampleLoop};

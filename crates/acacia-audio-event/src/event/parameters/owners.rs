@@ -5,7 +5,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
-use acacia_audio_device::event::parameter_value::{ParameterValue, invalid};
+use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use serde::{Deserialize, Serialize};
 

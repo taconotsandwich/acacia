@@ -2,7 +2,7 @@ use super::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::EventLayer;
+use acacia_audio_event_model::EventLayer;
 
 impl AudioEvents {
     pub(super) fn update_layered(

@@ -1,5 +1,5 @@
 use acacia_audio_device::mixer::control::snapshots::AudioMixerInternal as _;
-use acacia_audio_device::state_group::AudioStateGroupInternal as _;
+use acacia_audio_event_model::schema::state_group::AudioStateGroupInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::{Handle, HandleState};
@@ -10,8 +10,9 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_device::{AudioMixer, schema::AudioStateGroup};
+use acacia_audio_device::AudioMixer;
+use acacia_audio_event_model::parameter_value::invalid;
+use acacia_audio_event_model::schema::AudioStateGroup;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 /// One registered group as the inspector sees it.

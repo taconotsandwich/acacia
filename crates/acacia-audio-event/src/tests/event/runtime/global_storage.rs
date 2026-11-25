@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -66,7 +66,7 @@ fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {
         .unwrap();
     h.events.release(first).unwrap();
     let instance_bytes =
-        2 * size_of::<acacia_audio_device::event::parameter_value::ParameterValue>() as u64;
+        2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() as u64;
     assert_eq!(memory.usage(None).reserved_bytes, retained - instance_bytes);
     memory
         .set_limit(

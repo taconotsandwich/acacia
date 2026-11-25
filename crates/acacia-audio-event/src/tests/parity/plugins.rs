@@ -3,7 +3,7 @@
 //! the game drives, and an impact the game strikes on a collision.
 
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use std::f64::consts::TAU;
 

@@ -1,8 +1,8 @@
 use super::*;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_device::schema::SequenceMode;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::SelectionMode;
+use acacia_audio_event_model::schema::SequenceMode;
 
 #[test]
 fn event_entries_play_in_order_after_the_clips() {

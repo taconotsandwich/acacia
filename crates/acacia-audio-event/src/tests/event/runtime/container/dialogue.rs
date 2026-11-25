@@ -3,13 +3,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::dialogue::DialogueEventInternal as _;
-use acacia_audio_device::event::selection::Random;
-use acacia_audio_device::{
-    event::dialogue::DIALOGUE_WILDCARD as WILD, event::dialogue::DialogueEntry,
-    event::dialogue::DialogueEvent,
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::dialogue::DialogueEventInternal as _;
+use acacia_audio_event_model::selection::Random;
+use acacia_audio_event_model::{
+    dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent,
 };
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;

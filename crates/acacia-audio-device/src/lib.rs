@@ -17,19 +17,7 @@ pub use bank::{
 
 pub mod components;
 pub mod event;
-pub mod schema;
 
-pub use schema::{
-    AudioConversionProfile, AudioConversionProfileLoader, AudioConversionSettings,
-    AudioConversionTarget, AudioLanguageVariant, AudioLanguageVariants,
-    AudioLanguageVariantsLoader, AudioReflectSettingsLoader, AudioStateEntry, AudioStateGroup,
-    AudioStateGroupLoader, AudioStateTransition, AudioSurfaceMaterialLoader, CONVERSION_TARGETS,
-    ChildOptions, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent, LayerCrossfade,
-    MidiSamplerDocument, MidiSamplerDocumentLoader, MusicPlaylist, MusicRuleMatch,
-    MusicSwitchContainer, MusicSync, MusicTransitionRule, PlaylistItem, SegmentCues, SequenceMode,
-    SequenceSettings, Stinger, StingerTable, SwitchCase, SwitchContainer, TimelineTempo,
-    conversion, loaders, localization, midi_sampler, state_group,
-};
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod inspection;
@@ -112,13 +100,8 @@ pub use mixer::control::custom_effect_workload;
 pub(crate) mod reverb_zone_render_tests;
 
 pub use event::{
-    AudioEventDefinition, AudioEventLoader, AudioNotice, ConcurrencyDecision,
-    ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyPlayback, ConcurrencyReason,
-    ConcurrencyScope, EventCommand, EventLayer, EventTransition, Instrument, MAX_EVENT_NESTING,
-    Marker, Region, SelectionMode, StealingMode, Timeline, TimelineAction, TransitionCondition,
-    TransitionDestination, automation, child_options, command, concurrency, definition, dialogue,
-    ducking, instrument, layer_crossfade, music_switch, notices, parameter_value, playlist,
-    reference, selection, sequence, stinger, switch, tempo, time_stretch, timeline, transition,
+    AudioNotice, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics,
+    ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope, concurrency, ducking, notices,
 };
 
 pub mod bank;

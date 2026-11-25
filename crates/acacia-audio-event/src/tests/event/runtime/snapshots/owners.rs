@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::BusId;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 
 fn weights(output: &[f32], weight: impl Fn(usize) -> f32) {
     for (frame, samples) in output.as_chunks::<2>().0.iter().enumerate() {

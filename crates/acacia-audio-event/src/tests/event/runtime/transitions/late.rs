@@ -1,7 +1,7 @@
 use super::super::{layer_seek::level, layer_stream_seek::delay_replacement};
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 
 #[test]

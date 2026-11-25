@@ -5,10 +5,9 @@ use std::cell::RefCell;
 
 use super::*;
 use crate::{
-    event::DialogueEntry, event::DialogueEvent, event::MusicPlaylist, event::MusicRuleMatch,
-    event::MusicSwitchContainer, event::MusicSync, event::MusicTransitionRule, event::PlaylistItem,
-    event::SelectionMode, event::StealingMode, event::Stinger, event::StingerTable,
-    event::SwitchCase, event::SwitchContainer, event::Timeline,
+    DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync,
+    MusicTransitionRule, PlaylistItem, SelectionMode, StealingMode, Stinger, StingerTable,
+    SwitchCase, SwitchContainer, Timeline,
 };
 use acacia_audio_clock::Fade;
 use acacia_audio_mixer::{

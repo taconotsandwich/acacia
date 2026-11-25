@@ -8,9 +8,9 @@ use acacia_audio::{
     AudioBusBindings, AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument,
     ParameterKind,
 };
-use acacia_audio_device::{
-    event::dialogue::DIALOGUE_WILDCARD, event::music_switch::MusicRuleMatch,
-    event::stinger::StingerTable, event::switch::SwitchCase,
+use acacia_audio_event_model::{
+    dialogue::DIALOGUE_WILDCARD, music_switch::MusicRuleMatch, stinger::StingerTable,
+    switch::SwitchCase,
 };
 
 use crate::document::FieldEdit;

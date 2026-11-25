@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::Region;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::Region;
 
 fn loop_definition() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single {

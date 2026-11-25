@@ -1,0 +1,32 @@
+[package]
+name    = "acacia-audio-event-model"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+# Internal access for cross-crate integration tests only.
+test-support = []
+# Convolution reverb impulse responses as event asset references.
+convolution = ["acacia-audio-effects/convolution"]
+
+[dependencies]
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-midi = { path = "../acacia-audio-midi" }
+acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-audio-voice = { path = "../acacia-audio-voice" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core   = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace    = true
+
+[lints]
+workspace = true

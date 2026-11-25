@@ -1,7 +1,7 @@
 //! The sampler document's panel: its routing, its sampler options, and one
 //! instrument and one of its regions at a time.
 
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::str::FromStr;
 
 use acacia_audio::{MidiInstrument, MidiRegion};

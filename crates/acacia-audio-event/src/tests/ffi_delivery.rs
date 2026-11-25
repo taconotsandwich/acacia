@@ -5,9 +5,8 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 use acacia_audio_core::AudioClip;
-use acacia_audio_device::{
-    AudioBankAsset, AudioState, schema::AudioLanguageVariant, schema::AudioLanguageVariants,
-};
+use acacia_audio_device::{AudioBankAsset, AudioState};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 
 fn set(language: &[u8]) -> StatusCode {
     // SAFETY: `language` is a live slice of `len` readable bytes.

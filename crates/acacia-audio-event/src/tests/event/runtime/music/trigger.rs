@@ -6,15 +6,14 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::EventTransition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::TransitionDestination;
-use acacia_audio_device::{
-    SelectionMode, event::playlist::MusicPlaylist, event::playlist::PlaylistItem,
-    event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
-    event::tempo::SegmentCues, event::tempo::TimelineTempo,
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventTransition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::TransitionDestination;
+use acacia_audio_event_model::{
+    SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::MusicSync,
+    stinger::Stinger, stinger::StingerTable, tempo::SegmentCues, tempo::TimelineTempo,
 };
 use acacia_audio_mixer::event::TransitionLatePolicy;
 

@@ -134,5 +134,5 @@ impl SelectionState {
 }
 
 #[cfg(test)]
-#[path = "../tests/event/selection.rs"]
+#[path = "tests/selection.rs"]
 pub(crate) mod tests;

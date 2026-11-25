@@ -33,7 +33,6 @@ use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::event::definition::AudioEventLoader;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_device::{AudioListener2D, AudioSource2D};
 #[cfg(feature = "dimension-3d")]
@@ -46,6 +45,7 @@ use acacia_audio_device::{
 use acacia_audio_device::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
+use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_audio_io::output::OutputLifetime;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::config::AudioConfig;
@@ -195,12 +195,12 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         server.register_loader(AudioEventLoader);
         server.register_loader(acacia_audio_device::source_graph::SourceGraphLoader);
         server.register_loader(AudioSnapshotLoader);
-        server.register_loader(acacia_audio_device::schema::AudioStateGroupLoader);
-        server.register_loader(acacia_audio_device::schema::AudioSurfaceMaterialLoader);
-        server.register_loader(acacia_audio_device::schema::AudioConversionProfileLoader);
-        server.register_loader(acacia_audio_device::schema::AudioLanguageVariantsLoader);
-        server.register_loader(acacia_audio_device::schema::AudioReflectSettingsLoader);
-        server.register_loader(acacia_audio_device::schema::MidiSamplerDocumentLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioStateGroupLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioSurfaceMaterialLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioConversionProfileLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioLanguageVariantsLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioReflectSettingsLoader);
+        server.register_loader(acacia_audio_event_model::schema::MidiSamplerDocumentLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]

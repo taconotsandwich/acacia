@@ -1,8 +1,8 @@
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_device::event::time_stretch::validate;
+use acacia_audio_event_model::parameter_value::invalid;
+use acacia_audio_event_model::time_stretch::validate;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 
 impl EventInstance {

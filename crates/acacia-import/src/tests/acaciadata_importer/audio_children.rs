@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ImporterSettings, hash_file};
 use acacia_audio::AudioEventDefinition;
-use acacia_audio_device::event::definition::AudioEventLoader;
+use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_loader::{AssetLoader, LoadContext};
 
 use super::*;

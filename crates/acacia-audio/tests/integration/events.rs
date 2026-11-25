@@ -1,7 +1,7 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::ffi::*;
 use acacia_audio::*;
-use acacia_audio_device::Timeline;
+use acacia_audio_event_model::Timeline;
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind,

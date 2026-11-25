@@ -2,8 +2,9 @@ use super::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::{AudioNotice, Instrument};
+use acacia_audio_device::AudioNotice;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 mod layered;
 
 impl AudioEvents {

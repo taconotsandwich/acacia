@@ -1,9 +1,8 @@
 //! A rule's row, read and written back.
 
 use acacia_audio::{Fade, FadeShape};
-use acacia_audio_device::{
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicTransitionRule,
-    event::stinger::MusicSync,
+use acacia_audio_event_model::{
+    music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync,
 };
 
 use super::super::super::matrix::rows::{parse_rules, rules_text};

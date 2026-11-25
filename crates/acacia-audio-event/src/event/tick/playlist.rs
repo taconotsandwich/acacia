@@ -3,7 +3,7 @@
 //! the two meet on a sample whatever blocks render them.
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::HandleState;
@@ -20,9 +20,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::{
-    AudioEventDefinition, event::playlist::MusicPlaylist, event::stinger::MusicSync,
-};
+use acacia_audio_event_model::{AudioEventDefinition, playlist::MusicPlaylist, stinger::MusicSync};
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
 /// rarely meets a stop already sent, long enough for a stream to get ready.

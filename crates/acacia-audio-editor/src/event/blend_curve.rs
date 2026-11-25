@@ -3,8 +3,8 @@
 //! runtime reads, and the line is the gain it plays.
 
 use acacia_audio::AudioEventDefinition;
-use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
 use acacia_audio_effects::CurveShape;
+use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
 use crate::document::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis};

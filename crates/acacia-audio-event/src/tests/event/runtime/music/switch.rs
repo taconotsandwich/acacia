@@ -4,13 +4,13 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::schema::SwitchCase;
-use acacia_audio_device::{
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
-    event::music_switch::MusicTransitionRule, event::stinger::MusicSync, event::tempo::SegmentCues,
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::schema::SwitchCase;
+use acacia_audio_event_model::{
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
+    music_switch::MusicTransitionRule, stinger::MusicSync, tempo::SegmentCues,
 };
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;

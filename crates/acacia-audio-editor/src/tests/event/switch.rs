@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_audio::{Fade, FadeShape, Instrument, ParameterKind};
-use acacia_audio_device::{
-    event::child_options::ChildOptions, event::switch::SwitchCase, event::switch::SwitchContainer,
+use acacia_audio_event_model::{
+    child_options::ChildOptions, switch::SwitchCase, switch::SwitchContainer,
 };
 
 use super::super::instrument_edit::{KIND_SWITCH, apply_click as kind_click, instrument_kind};

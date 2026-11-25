@@ -1,5 +1,5 @@
 use super::{AudioEventDefinition, Timeline};
-use crate::event::instrument::InstrumentInternal as _;
+use crate::instrument::InstrumentInternal as _;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;

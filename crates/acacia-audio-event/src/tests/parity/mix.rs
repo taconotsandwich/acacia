@@ -2,9 +2,9 @@
 //! loud events moving it and every event under it following.
 
 use super::*;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::schema::hdr::HdrConfig;
 use acacia_audio_mixer::schema::hdr::HdrReleaseMode;

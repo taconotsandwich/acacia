@@ -3,7 +3,7 @@ use acacia_core::Asset;
 
 use super::*;
 use acacia_audio_core::AudioCodec;
-use acacia_audio_device::{
+use acacia_audio_event_model::{
     schema::AudioConversionProfile, schema::AudioConversionSettings, schema::AudioConversionTarget,
     schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition,
     schema::CONVERSION_TARGETS,

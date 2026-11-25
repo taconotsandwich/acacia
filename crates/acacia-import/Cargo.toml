@@ -80,6 +80,7 @@ acacia-audio = [
     "dep:acacia-audio-source-graph",
     "dep:acacia-audio-mixer",
     "dep:acacia-audio-device",
+    "dep:acacia-audio-event-model",
     "dep:flacenc",
     "dep:hound",
     "dep:ogg",
@@ -222,6 +223,7 @@ acacia-tilemap3d = [
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
 acacia-audio-device = { path = "../acacia-audio-device", optional = true }
+acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-core = { path = "../acacia-audio-core", optional = true }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }

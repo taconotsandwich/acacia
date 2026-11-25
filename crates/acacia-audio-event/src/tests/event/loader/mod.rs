@@ -1,4 +1,4 @@
-use acacia_audio_device::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 use acacia_app::App;

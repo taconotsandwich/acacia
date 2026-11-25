@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_spatial::reverb_zone::ReverbZoneBounds;
@@ -11,8 +11,9 @@ use acacia_loader::AssetLoaderPlugin;
 use super::*;
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, BusId, VoiceId};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{AudioBankAsset, Instrument, StealingMode};
+use acacia_audio_device::AudioBankAsset;
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{Instrument, StealingMode};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
 };

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_device::Marker;
+use acacia_audio_event_model::Marker;
 
 fn walks_agree(mut definition: AudioEventDefinition, expected: &[&str]) {
     assert_eq!(

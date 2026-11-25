@@ -2,7 +2,7 @@ use super::transition_runtime::PendingTransition;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_device::EventLayer;
+use acacia_audio_event_model::EventLayer;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
@@ -24,7 +24,7 @@ impl PreparedLayer {
                     .checked_add(acacia_audio_core::memory::arc_storage_bytes::<Self>())
                     .filter(|bytes| *bytes <= isize::MAX as usize)
                     .ok_or_else(|| {
-                        acacia_audio_device::event::parameter_value::invalid(
+                        acacia_audio_event_model::parameter_value::invalid(
                             "transition instrument storage exceeds the addressable range",
                         )
                     })?;

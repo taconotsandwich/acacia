@@ -14,7 +14,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_device::event::sequence::SequenceSettings;
+use acacia_audio_event_model::sequence::SequenceSettings;
 
 impl EventInstance {
     /// When the entry due next starts. Before the event's start, the timeline has

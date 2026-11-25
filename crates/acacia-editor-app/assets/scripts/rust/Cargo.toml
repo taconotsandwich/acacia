@@ -46,7 +46,7 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 [dev-dependencies]
-acacia-audio-device = { path = "../../../../acacia-audio-device" }
+acacia-audio-event-model = { path = "../../../../acacia-audio-event-model" }
 acacia-audio-mixer = { path = "../../../../acacia-audio-mixer" }
 acacia-benchmark-support = { path = "../../../../acacia-benchmark-support" }
 acacia-tilemap-editor = { path = "../../../../acacia-tilemap-editor" }

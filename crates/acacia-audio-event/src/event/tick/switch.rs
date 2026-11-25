@@ -3,8 +3,8 @@ use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::event::switch::SwitchContainer;
-use acacia_audio_device::event::switch::SwitchContainerInternal as _;
+use acacia_audio_event_model::switch::SwitchContainer;
+use acacia_audio_event_model::switch::SwitchContainerInternal as _;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 impl AudioEvents {

@@ -3,16 +3,15 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::EventCommand;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_device::schema::SwitchCase;
-use acacia_audio_device::schema::SwitchContainer;
-use acacia_audio_device::{
-    event::dialogue::DialogueEntry, event::dialogue::DialogueEvent,
-    event::music_switch::MusicSwitchContainer, event::playlist::MusicPlaylist,
-    event::playlist::PlaylistItem,
+use acacia_audio_event_model::EventCommand;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::SelectionMode;
+use acacia_audio_event_model::schema::SwitchCase;
+use acacia_audio_event_model::schema::SwitchContainer;
+use acacia_audio_event_model::{
+    dialogue::DialogueEntry, dialogue::DialogueEvent, music_switch::MusicSwitchContainer,
+    playlist::MusicPlaylist, playlist::PlaylistItem,
 };
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;

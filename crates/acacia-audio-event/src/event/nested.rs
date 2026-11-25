@@ -1,5 +1,5 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -10,8 +10,8 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_device::{AudioEventDefinition, Instrument};
+use acacia_audio_event_model::parameter_value::invalid;
+use acacia_audio_event_model::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::state::options::Placement;
 
 mod layers;
@@ -178,7 +178,7 @@ impl AudioEvents {
         &self,
         id: AudioEventId,
         index: u32,
-    ) -> Option<&acacia_audio_device::Marker> {
+    ) -> Option<&acacia_audio_event_model::Marker> {
         self.instance(id)
             .filter(|instance| !instance.released)
             .map(|instance| instance.definition.as_ref())

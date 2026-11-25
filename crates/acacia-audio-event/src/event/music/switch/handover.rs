@@ -2,8 +2,8 @@
 //! that sample and waits for it, and the stops go once it is certain to sound.
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::event::music_switch::MusicSwitchContainerInternal as _;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::music_switch::MusicSwitchContainerInternal as _;
 use acacia_loader::Handle;
 
 use super::SwitchTick;
@@ -16,7 +16,7 @@ use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::event::stinger::MusicSync;
+use acacia_audio_event_model::stinger::MusicSync;
 
 pub(super) struct Handover {
     /// Position in `rules` of the rule it follows.

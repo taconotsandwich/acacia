@@ -2,8 +2,8 @@ use super::*;
 use acacia_binary::to_value;
 use acacia_core::AssetId;
 
-use crate::event::instrument::SelectionMode;
-use crate::event::timeline::{Marker, Region};
+use crate::instrument::SelectionMode;
+use crate::timeline::{Marker, Region};
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::ParameterKind};
 
@@ -251,8 +251,8 @@ fn zero_max_instances_is_rejected() {
 
 #[test]
 fn asset_reference_walks_agree_on_every_instrument() {
-    use crate::event::timeline::TimelineAction;
-    use crate::{event::EventCommand, event::EventTransition, event::TransitionDestination};
+    use crate::timeline::TimelineAction;
+    use crate::{EventCommand, EventTransition, TransitionDestination};
     use acacia_audio_clock::Fade;
     use acacia_audio_clock::Quantization;
     use acacia_audio_mixer::event::TransitionLatePolicy;

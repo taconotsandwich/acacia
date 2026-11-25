@@ -267,7 +267,7 @@ fn the_closure_of_a_surface_material_retains_its_bank() {
 
 #[test]
 fn a_language_document_reaches_a_surface_material_in_its_closure() {
-    use crate::{AudioLanguageVariant, AudioLanguageVariants};
+    use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
     use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();

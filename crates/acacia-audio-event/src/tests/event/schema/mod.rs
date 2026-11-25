@@ -1,14 +1,13 @@
-use acacia_audio_device::{
-    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode,
-    Timeline, TransitionDestination, event::child_options::ChildOptions,
-    event::dialogue::DIALOGUE_WILDCARD, event::dialogue::DialogueEntry,
-    event::dialogue::DialogueEvent, event::layer_crossfade::LayerCrossfade,
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
-    event::music_switch::MusicTransitionRule, event::playlist::MusicPlaylist,
-    event::playlist::PlaylistItem, event::stinger::MusicSync, event::stinger::Stinger,
-    event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
-};
 use acacia_audio_effects::CurveShape;
+use acacia_audio_event_model::{
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode,
+    Timeline, TransitionDestination, child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD,
+    dialogue::DialogueEntry, dialogue::DialogueEvent, layer_crossfade::LayerCrossfade,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
+    music_switch::MusicTransitionRule, playlist::MusicPlaylist, playlist::PlaylistItem,
+    stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
+    switch::SwitchContainer,
+};
 
 use acacia_audio_mixer::{
     event::TransitionLatePolicy, event::parameter::ParameterDefinition,

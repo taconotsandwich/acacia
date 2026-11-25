@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 
 fn playing(
     capacity: usize,

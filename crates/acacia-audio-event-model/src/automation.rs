@@ -71,7 +71,7 @@ impl AutomationTargetEventInternal for AutomationTarget {
     }
 }
 #[cfg(test)]
-#[path = "../tests/event/automation/mod.rs"]
+#[path = "tests/automation/mod.rs"]
 pub(crate) mod tests;
 
 use acacia_audio_core::error::AudioError;

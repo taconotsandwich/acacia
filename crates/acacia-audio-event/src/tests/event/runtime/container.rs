@@ -2,8 +2,8 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
 
 #[path = "container/blend.rs"]
 mod blend;

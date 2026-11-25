@@ -17,13 +17,13 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::Instrument;
-#[cfg(feature = "ffi")]
-use acacia_audio_device::Marker;
-use acacia_audio_device::StealingMode;
 use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+#[cfg(feature = "ffi")]
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
