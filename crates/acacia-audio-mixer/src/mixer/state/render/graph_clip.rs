@@ -28,7 +28,7 @@ impl MixerGraphClip {
             sample_rate: u32,
             looping: bool,
             autoplay: bool,
-            streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+            streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<Box<Self>, AudioError> {
             Self::with_source(clip, sample_rate, looping, autoplay, memory, || {
@@ -40,10 +40,10 @@ impl MixerGraphClip {
                             reason: "missing stream worker",
                         })?;
                         match streams.open(clip, looping)? {
-                            crate::stream::restart::GraphStream::Buffered(data) => {
+                            acacia_audio_voice::stream::restart::GraphStream::Buffered(data) => {
                                 VoiceSampleSource::Buffer(data)
                             }
-                            crate::stream::restart::GraphStream::Streaming(stream) => {
+                            acacia_audio_voice::stream::restart::GraphStream::Streaming(stream) => {
                                 VoiceSampleSource::Stream(stream)
                             }
                         }
@@ -205,7 +205,7 @@ impl crate::source_graph::runtime::clip::GraphClip for MixerGraphClip {
 
     fn visit_stream_mut(
         &mut self,
-        visit: &mut dyn FnMut(&mut crate::voice::stream::StreamingVoiceSource) -> bool,
+        visit: &mut dyn FnMut(&mut acacia_audio_voice::voice::stream::StreamingVoiceSource) -> bool,
     ) -> bool {
         match &mut self.voice.sample_source {
             VoiceSampleSource::Stream(stream) => visit(stream),
@@ -236,7 +236,7 @@ impl crate::SourceGraph {
     test_access! {
         pub(crate) fn instantiate(
             &self,
-            streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+            streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<Box<crate::source_graph::runtime::GraphRenderer>, AudioError> {
             self.0

@@ -4,10 +4,10 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::state::play::AudioStateInternal as _;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
 use acacia_audio_mixer::{
     event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
 };
+use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 #[path = "behavior_streams.rs"]

@@ -13,16 +13,16 @@ use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionProgress;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::preset::AudioPreset;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_mixer::{
     command::{VoiceTransition, transition::TransitionBridge},
     mixer::state::ActiveVoice,
-    voice::group::GroupStart,
 };
+use acacia_audio_voice::voice::group::GroupStart;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -32,7 +32,7 @@ pub(super) fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
     ActiveVoice::from_prepared(
         AudioCommand::PlayVoice {
             voice_id: VoiceId(id),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![value; 1024].into(),
             clip_sample_rate: 48000,
             clip_channels: 1,
@@ -61,7 +61,7 @@ pub(super) fn waiting(
     let start = Arc::new(
         GroupStart::new(
             vec![
-                acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                     Arc::clone(&ready),
                     None,
                 ),
@@ -261,7 +261,7 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     let instrument = Arc::new(
         GroupStart::new(
             vec![
-                acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                     Arc::clone(&instrument_ready),
                     None,
                 ),
@@ -451,7 +451,7 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(
         recorded(&log).voices[0].state,
-        acacia_audio_mixer::voice::source::VoiceState::Paused
+        acacia_audio_voice::voice::source::VoiceState::Paused
     );
     assert!(recorded(&log).voices[0].playback.start.key_off);
     assert_eq!(replay(log, &[23, 111]), run.samples);

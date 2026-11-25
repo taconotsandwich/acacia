@@ -3,17 +3,17 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioCodec;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
 
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioEventId;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use super::layer_seek::{begin, layered, level};
 use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 
 pub(super) fn delay_replacement(
     h: &mut Harness,
@@ -26,7 +26,7 @@ pub(super) fn delay_replacement(
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let signal = stream.priming_signal();
     let gate = Arc::new(
-        acacia_audio_mixer::voice::group::GroupStart::new(
+        acacia_audio_voice::voice::group::GroupStart::new(
             vec![signal.clone()],
             &acacia_audio_core::AudioMemory::default(),
         )
@@ -34,7 +34,7 @@ pub(super) fn delay_replacement(
     );
     if let Some(bridge) = group.bridge.as_mut().filter(|bridge| bridge.slot == member) {
         bridge.start = Arc::new(
-            acacia_audio_mixer::voice::group::GroupStart::new(
+            acacia_audio_voice::voice::group::GroupStart::new(
                 vec![signal],
                 &acacia_audio_core::AudioMemory::default(),
             )

@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_mixer::{
-    input::drift::AudioInputDriftStatus, input::processing::AudioInputProcessingStatus,
-    input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
-    input::types::AudioInputPosition,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics,
+    input::types::AudioInputFormat, input::types::AudioInputPosition,
 };
 use acacia_audio_pcm::AudioPcmRead;
+use acacia_audio_voice::drift::AudioInputDriftStatus;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(

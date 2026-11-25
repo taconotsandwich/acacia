@@ -3,10 +3,10 @@
 
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::event::reference::MAX_EVENT_NESTING;
-use acacia_audio_mixer::event::AudioEventId;
 
 fn nested(name: &str, event: &str) -> AudioEventDefinition {
     let mut event = definition(Instrument::Nested {

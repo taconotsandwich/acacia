@@ -112,7 +112,7 @@ fn component_cleanup_frees_voices() {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
-        let voice = acacia_audio_mixer::voice::scoring::VirtualVoice {
+        let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
             id: VoiceId(0),
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
@@ -124,7 +124,7 @@ fn component_cleanup_frees_voices() {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
-            state: acacia_audio_mixer::voice::source::VoiceState::Playing,
+            state: acacia_audio_voice::voice::source::VoiceState::Playing,
             bus: acacia_audio_core::BusId(1),
             playback_position: 0,
         };

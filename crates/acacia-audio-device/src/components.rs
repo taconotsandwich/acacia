@@ -16,7 +16,7 @@ pub struct AudioSourceSettings {
     pub playback_rate: f32,
     /// Initial processing settings for new voices. Live voices keep their
     /// own tempo, transposition and prepared quality.
-    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,

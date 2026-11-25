@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use crate::OscillatorOptions;
 use crate::source_graph::*;
 use acacia_audio_core::AudioClip;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 fn oscillator() -> SourceGraphDefinition {
     let mut graph = SourceGraphDefinition::default();

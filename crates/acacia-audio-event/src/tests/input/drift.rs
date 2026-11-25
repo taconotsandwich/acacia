@@ -5,8 +5,8 @@ use acacia_audio_device::AudioInput;
 use acacia_audio_device::AudioInputMonitorOptions;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::AudioInputSession;
-use acacia_audio_mixer::input::drift::AudioInputDriftOptions;
-use acacia_audio_mixer::input::drift::{DriftController, DriftMeter};
+use acacia_audio_voice::drift::AudioInputDriftOptions;
+use acacia_audio_voice::drift::{DriftController, DriftMeter};
 
 #[test]
 fn independent_clocks_stay_bounded_for_ten_minutes() {

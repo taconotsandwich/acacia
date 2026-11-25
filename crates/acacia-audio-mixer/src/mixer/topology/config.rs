@@ -2,7 +2,7 @@ use super::*;
 
 use crate::config::{AudioConfig, SidechainConfig};
 
-use crate::dsp::chain::MAX_EFFECTS;
+use acacia_audio_effects::MAX_EFFECTS;
 
 impl GraphLayout {}
 

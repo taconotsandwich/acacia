@@ -6,8 +6,8 @@ test_access! {
 
 pub(super) struct RenderScratch {
     pub(super) speaker_output: Option<acacia_audio_spatial::spatial::speaker_output::SpeakerOutput>,
-    pub(super) sidechain_inputs: crate::voice::sidechain::SidechainInputs,
-    pub(super) effect_modulation: crate::voice::modulation::block::ModulationBlock,
+    pub(super) sidechain_inputs: acacia_audio_voice::voice::sidechain::SidechainInputs,
+    pub(super) effect_modulation: acacia_audio_voice::voice::modulation::block::ModulationBlock,
     pub(super) resample: acacia_audio_core::resample::ResampleScratch,
 #[cfg(feature="test-support")]
     pub decoded: Vec<f32>,
@@ -93,7 +93,7 @@ impl Shape {
                 .checked_mul(2)
                 .ok_or_else(overflow)?,
             bytes::<[f32; reverb_zones::MAX_ROUTE_SENDS]>(self.frames)?,
-            bytes::<[f32; crate::MAX_MODULATORS]>(self.frames)?
+            bytes::<[f32; acacia_audio_voice::voice::modulation::MAX_MODULATORS]>(self.frames)?
                 .checked_mul(2)
                 .ok_or_else(overflow)?,
             acacia_audio_core::resample::ResampleScratch::storage_bytes() as u64,
@@ -132,9 +132,9 @@ impl RenderScratch {
             let shape = Shape::new(limits)?;
             let reservation = memory.reserve(AudioMemoryCategory::Dsp, shape.bytes()?)?;
             let resample = acacia_audio_core::resample::ResampleScratch::new(memory)?;
-            let mut sidechain_inputs = crate::voice::sidechain::SidechainInputs::default();
+            let mut sidechain_inputs = acacia_audio_voice::voice::sidechain::SidechainInputs::default();
             sidechain_inputs.reserve(shape.frames);
-            let mut effect_modulation = crate::voice::modulation::block::ModulationBlock::default();
+            let mut effect_modulation = acacia_audio_voice::voice::modulation::block::ModulationBlock::default();
             effect_modulation.reserve(shape.frames);
             Ok(Self {
                 speaker_output: None,

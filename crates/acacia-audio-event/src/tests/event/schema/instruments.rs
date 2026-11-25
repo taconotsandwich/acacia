@@ -462,6 +462,6 @@ fn containers_keep_nested_rules_on_presets_and_quality() {
 
     let mut definition = surface_event(Instrument::Switch(switch()));
     definition.time_stretch.quality =
-        acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality;
+        acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality;
     assert_invalid(definition.validate(), "leaf events");
 }

@@ -2,8 +2,8 @@ use super::*;
 
 use crate::mixer::reclaim::{Reclaim, Reclaimer};
 
-use crate::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
 use acacia_audio_clock::FadeShape;
+use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
 
 /// Gain ramp on either side of a seek. Two milliseconds keeps the jump
 /// inaudible on sustained material and costs less latency than one small
@@ -111,7 +111,7 @@ impl ActiveVoice {
     }
     pub(super) fn install_time_stretch(
         &mut self,
-        prepared: &mut Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        prepared: &mut Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     ) {
         if self.time_stretch.is_none()
             && let Some(mut next) = prepared.take()

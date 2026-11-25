@@ -11,7 +11,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::VoiceState;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;

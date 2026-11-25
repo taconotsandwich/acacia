@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_audio_effects::DspSnapshotError;
 
-use crate::voice::stream::StreamingVoiceSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 
 test_access! {
 pub(crate) enum GraphClipSource<'a> {

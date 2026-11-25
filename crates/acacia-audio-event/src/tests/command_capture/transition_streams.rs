@@ -6,9 +6,9 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_device::command_capture::RecordedSource;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_mixer::{
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
     voice::stream::streaming_voice_with_latency,
 };
@@ -21,13 +21,13 @@ use super::{
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::event::transition_status::TransitionProgress;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_mixer::{
     command::VoiceTransition,
     mixer::state::{ActiveVoice, VoiceSampleSource},
-    voice::group::GroupStart,
 };
+use acacia_audio_voice::voice::group::GroupStart;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use std::sync::Arc;
 
 pub(super) fn transition(
@@ -196,7 +196,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
             loop_region: Some(100..200),
             playback_rate: 1.2,
             time_stretch: stretched.then(|| {
-                acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+                acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
                     TimeStretchOptions {
                         tempo: 0.8,
                         transpose_semitones: 2.0,

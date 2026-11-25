@@ -10,7 +10,7 @@ pub struct RuntimeControlInner {
     render: Arc<std::sync::Mutex<Option<acacia_audio_mixer::mixer::control::RenderResources>>>,
     output: Arc<std::sync::Mutex<std::sync::Weak<crate::output::OutputAccess>>>,
     #[cfg(not(target_arch = "wasm32"))]
-    streams: Arc<std::sync::Mutex<Option<Arc<acacia_audio_mixer::stream::worker::StreamDriver>>>>,
+    streams: Arc<std::sync::Mutex<Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>>>,
 }
 
 #[derive(Clone)]
@@ -46,7 +46,7 @@ impl AudioRuntimeControl {
         reclaim_rx: ReclaimReceiver,
         clock: Arc<acacia_audio_clock::DspClock>,
         limits: acacia_audio_core::RenderLimits,
-    ) -> Result<Arc<acacia_audio_mixer::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
+    ) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
     {
         let mut streams = self
             .streams
@@ -55,7 +55,7 @@ impl AudioRuntimeControl {
         if let Some(driver) = streams.as_ref() {
             return Ok(Arc::clone(driver));
         }
-        let driver = acacia_audio_mixer::stream::worker::StreamDriver::new(
+        let driver = acacia_audio_voice::stream::worker::StreamDriver::new(
             capacity,
             diagnostics,
             reclaim_rx,

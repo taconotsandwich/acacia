@@ -34,7 +34,7 @@ impl AudioState {
     }
 
     pub fn voice_listeners(&self, voice: VoiceId) -> Result<ListenerSelection, AudioError> {
-        if self.voice_state(voice) == acacia_audio_mixer::voice::source::VoiceState::Inactive {
+        if self.voice_state(voice) == acacia_audio_voice::voice::source::VoiceState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(ListenerSelection::from_bits(

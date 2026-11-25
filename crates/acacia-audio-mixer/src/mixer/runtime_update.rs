@@ -1,6 +1,7 @@
 use acacia_audio_clock::transport::{Mailbox, RuntimeReceiver};
 
-use crate::{PlaybackState, mixer::graph::BusGraph, state::RuntimeAudioCommand};
+use crate::{mixer::graph::BusGraph, state::RuntimeAudioCommand};
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 #[derive(Debug)]
 pub struct RuntimeUpdate {

@@ -114,7 +114,7 @@ use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -11,7 +11,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;
 use std::sync::Arc;
 
-fn music_app() -> (App, acacia_audio_mixer::event::AudioEventId) {
+fn music_app() -> (App, acacia_audio_core::AudioEventId) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioConfig::default());

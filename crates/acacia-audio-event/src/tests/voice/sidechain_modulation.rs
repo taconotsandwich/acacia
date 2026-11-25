@@ -6,6 +6,8 @@ use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
+};
+use acacia_audio_voice::{
     voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
     voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
     voice::routing::VoiceSend,
@@ -338,7 +340,7 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
 
 #[test]
 fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
-    let mut state = acacia_audio_mixer::voice::modulation::ModulatorState::new(Modulator::volume(
+    let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(Modulator::volume(
         source(false),
     ));
     for (input, expected) in [

@@ -103,12 +103,12 @@ fn invalid_event_text(error: AudioError) -> String {
 fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     let mut event = footstep_event();
     event.modulators.push(
-        acacia_audio_mixer::voice::modulation::Modulator::effect_parameter(
+        acacia_audio_voice::voice::modulation::Modulator::effect_parameter(
             0,
             acacia_audio_effects::dsp::DspEffectKind::Custom,
             0,
             1.0,
-            acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+            acacia_audio_voice::voice::modulation::ModulatorSource::Random {
                 min: 1.0,
                 max: 1.0,
                 rate_hz: 0.0,

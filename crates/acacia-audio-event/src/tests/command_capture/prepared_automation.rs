@@ -18,10 +18,10 @@ use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::routing::VoiceSend;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 fn curve(first: f32, last: f32) -> AutomationCurve {
     AutomationCurve::new(
@@ -293,7 +293,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.pan_automation = curve(-0.8, 0.2);
     voice.transpose_automation = curve(-4.0, 7.0);
     voice.time_stretch = Some(
-        acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+        acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
             TimeStretchOptions {
                 quality: TimeStretchQuality::LowLatency,
                 ..Default::default()

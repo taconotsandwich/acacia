@@ -1,7 +1,7 @@
 use super::gains::apply_voice_gains;
 use super::*;
 use crate::mixer::compensation::LatencyCompensation;
-use crate::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 use crate::mixer::graph::hdr::VoiceWindows;
 
@@ -87,9 +87,9 @@ impl MixerEngine {
             {
                 voice.report(
                     if voice.state == VoiceState::Paused {
-                        crate::PlaybackState::Paused
+                        acacia_audio_voice::voice::monitor::PlaybackState::Paused
                     } else {
-                        crate::PlaybackState::Scheduled
+                        acacia_audio_voice::voice::monitor::PlaybackState::Scheduled
                     },
                     dispatch_sample,
                 );
@@ -102,15 +102,22 @@ impl MixerEngine {
                     .position(|bus| bus.id == voice.bus)
                     .unwrap_or(0);
                 if paused[bus_index] {
-                    voice.report(crate::PlaybackState::Paused, dispatch_sample);
+                    voice.report(
+                        acacia_audio_voice::voice::monitor::PlaybackState::Paused,
+                        dispatch_sample,
+                    );
                     clear_contribution(voice);
                     continue;
                 }
                 let state = match voice.state {
-                    VoiceState::Paused => crate::PlaybackState::Paused,
-                    VoiceState::Stopping => crate::PlaybackState::Stopping,
-                    _ if voice.physical_slot.is_none() => crate::PlaybackState::Virtualized,
-                    _ => crate::PlaybackState::Playing,
+                    VoiceState::Paused => acacia_audio_voice::voice::monitor::PlaybackState::Paused,
+                    VoiceState::Stopping => {
+                        acacia_audio_voice::voice::monitor::PlaybackState::Stopping
+                    }
+                    _ if voice.physical_slot.is_none() => {
+                        acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
+                    }
+                    _ => acacia_audio_voice::voice::monitor::PlaybackState::Playing,
                 };
                 voice.report(state, dispatch_sample);
                 let spatial_state = voice
@@ -204,9 +211,9 @@ impl MixerEngine {
                 let voice = slot.take().expect("rendered slot still contains its voice");
                 voice.report(
                     if voice.state == VoiceState::Stopping || voice.transition_out {
-                        crate::PlaybackState::Stopped
+                        acacia_audio_voice::voice::monitor::PlaybackState::Stopped
                     } else {
-                        crate::PlaybackState::Finished
+                        acacia_audio_voice::voice::monitor::PlaybackState::Finished
                     },
                     dispatch_sample.saturating_add(frame as u64),
                 );
@@ -345,12 +352,9 @@ fn render_voice_to_scratch(
     };
     let result = if voice.tape.active
         || voice.tape.current != 1.0
-        || voice
-            .modulators
-            .iter()
-            .flatten()
-            .any(|m| m.target() == crate::ModulationTarget::PlaybackRate)
-    {
+        || voice.modulators.iter().flatten().any(|m| {
+            m.target() == acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate
+        }) {
         playback_rate::render_playback_rate_source(
             voice,
             source_shape,
@@ -467,7 +471,7 @@ fn process_voice(
             voice
                 .monitor
                 .as_ref()
-                .map(crate::VoiceMonitor::effect_meters),
+                .map(acacia_audio_voice::voice::monitor::VoiceMonitor::effect_meters),
             Some(&scratch.effect_modulation),
             |key| {
                 context

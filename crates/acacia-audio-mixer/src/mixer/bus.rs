@@ -34,9 +34,9 @@ pub struct Bus {
     #[cfg(not(feature = "test-support"))]
     pub(crate) snapshot: super::snapshot_ramp::SnapshotMix,
     #[cfg(feature = "test-support")]
-    pub modulators: crate::voice::effect_modulation::Modulators,
+    pub modulators: acacia_audio_voice::voice::effect_modulation::Modulators,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) modulators: crate::voice::effect_modulation::Modulators,
+    pub(crate) modulators: acacia_audio_voice::voice::effect_modulation::Modulators,
     #[cfg(feature = "test-support")]
     pub effects: EffectChain,
     #[cfg(not(feature = "test-support"))]
@@ -81,7 +81,7 @@ impl Bus {
             fade: FadeState::new_instant(1.0),
             gain_automation: Default::default(),
             snapshot: Default::default(),
-            modulators: [None; crate::MAX_MODULATORS],
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
             effects: EffectChain::default(),
             analyzers: empty_slots(),
             meter,
@@ -128,6 +128,16 @@ impl Bus {
     /// Zero-fill the mix buffer.
     pub fn clear_buffer(&mut self) {
         self.mix_buffer.fill(0.0);
+    }
+}
+
+impl acacia_audio_voice::voice::sidechain::SidechainBus for Bus {
+    fn id(&self) -> BusId {
+        self.id
+    }
+
+    fn sidechain_level(&self, sample: u64) -> f32 {
+        self.sidechain_levels.delayed(sample)
     }
 }
 

@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use serde::{Serialize, Serializer, ser::SerializeSeq};
 
-use crate::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 
 use acacia_audio_effects::DspEffect;
 use acacia_audio_effects::DspSnapshotError;
@@ -36,9 +36,9 @@ enum Source<'a> {
     Analyzer(&'a dyn acacia_audio_analysis::AudioAnalyzer),
     TimeStretch(&'a PreparedTimeStretch),
     Spatializer(&'a dyn acacia_audio_spatial::HrtfSpatializer),
-    Oscillator(&'a crate::voice::oscillator::Oscillator),
-    Granular(&'a crate::voice::granular::Granulator),
-    Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
+    Oscillator(&'a acacia_audio_voice::voice::oscillator::Oscillator),
+    Granular(&'a acacia_audio_voice::voice::granular::Granulator),
+    Stream(acacia_audio_voice::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
     Graph(&'a crate::source_graph::runtime::GraphRenderer),
     GraphClip(&'a dyn crate::source_graph::runtime::clip::GraphClip),
 }
@@ -101,7 +101,7 @@ impl<'a> BorrowedSnapshot<'a> {
     test_access! {
 
         pub(crate) fn stream(
-            processor: &'a crate::voice::stream::StreamingVoiceSource,
+            processor: &'a acacia_audio_voice::voice::stream::StreamingVoiceSource,
         ) -> Result<Self, DspSnapshotError> {
             let state = processor.snapshot();
             let size = state.size()?;
@@ -113,7 +113,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn oscillator(
-        processor: &'a crate::voice::oscillator::Oscillator,
+        processor: &'a acacia_audio_voice::voice::oscillator::Oscillator,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Oscillator(processor),
@@ -122,7 +122,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn granular(
-        processor: &'a crate::voice::granular::Granulator,
+        processor: &'a acacia_audio_voice::voice::granular::Granulator,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Granular(processor),

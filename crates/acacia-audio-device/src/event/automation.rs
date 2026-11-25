@@ -1,5 +1,5 @@
 use super::Instrument;
-use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::{event::automation::AutomationTarget, event::automation::MASTER_BUS};
 
 pub(crate) trait AutomationTargetEventInternal {

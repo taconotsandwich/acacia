@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
+use acacia_audio_effects::validate_processor_name;
 use std::ops::Deref;
 test_access! {
 
@@ -56,7 +57,7 @@ unsafe fn name<'a>(pointer: *const u8, length: u32) -> Result<&'a str, AudioErro
     let bytes = unsafe { std::slice::from_raw_parts(pointer, length as usize) };
     let name =
         std::str::from_utf8(bytes).map_err(|_| invalid("audio plugin names must be UTF-8"))?;
-    validate_name(name)?;
+    validate_processor_name(name)?;
     Ok(name)
 }
 

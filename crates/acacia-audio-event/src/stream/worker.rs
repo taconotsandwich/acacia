@@ -11,23 +11,23 @@ mod tests;
 mod memory_tests;
 
 #[cfg(test)]
-use acacia_audio_mixer::stream::set::{StreamCounter, StreamPermit, StreamSet};
+use acacia_audio_voice::stream::set::{StreamCounter, StreamPermit, StreamSet};
 
 #[cfg(test)]
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::stream::set::StreamRequest;
+use acacia_audio_voice::stream::set::StreamRequest;
 
 #[cfg(test)]
 #[cfg(feature = "wav")]
 use acacia_audio_codec::stream::source::StreamSource;
 #[cfg(test)]
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(test)]
 use acacia_audio_core::AudioError;
 #[cfg(test)]
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::voice::stream::buffer::streaming_voice_with_capacity;
+use acacia_audio_voice::voice::stream::buffer::streaming_voice_with_capacity;
 
 #[cfg(test)]
 #[cfg(feature = "wav")]
@@ -40,7 +40,7 @@ use acacia_audio_codec::StreamBufferOptionsInternal;
 use crossbeam_channel::Sender;
 
 #[cfg(test)]
-use acacia_audio_mixer::stream::worker::storage::WorkerStorage;
+use acacia_audio_voice::stream::worker::storage::WorkerStorage;
 #[cfg(test)]
 #[cfg(feature = "wav")]
 use crossbeam_channel::Receiver;

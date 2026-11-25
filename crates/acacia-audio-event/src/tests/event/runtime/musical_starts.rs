@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::Marker;
 use acacia_audio_device::SelectionMode;
-use acacia_audio_mixer::event::AudioEventId;
 
 fn level(output: &[f32], amplitude: f32) {
     let expected = amplitude * std::f32::consts::FRAC_1_SQRT_2;

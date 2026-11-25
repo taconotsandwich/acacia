@@ -15,10 +15,10 @@ pub mod storage;
 #[cfg(not(feature = "test-support"))]
 mod storage;
 use super::AudioEventDefinition;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
     ConcurrencyScope,

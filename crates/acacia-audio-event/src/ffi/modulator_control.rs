@@ -10,7 +10,7 @@ use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_device::ffi::modulation;
-use acacia_audio_mixer::voice::modulation::ModulatorOwner;
+use acacia_audio_voice::voice::modulation::ModulatorOwner;
 
 fn missing_resource(status: StatusCode) -> StatusCode {
     set_last_error("AudioState resource or world not found");

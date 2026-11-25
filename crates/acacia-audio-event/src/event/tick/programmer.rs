@@ -4,8 +4,8 @@ use std::sync::Arc;
 use super::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_mixer::event::AudioEventId;
 
 impl AudioEvents {
     pub(super) fn update_programmer(

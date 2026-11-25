@@ -3,7 +3,7 @@ use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{instance, mutate, read, value};
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

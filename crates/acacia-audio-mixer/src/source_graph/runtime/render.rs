@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 impl GraphRenderer {
     pub(crate) fn is_pristine(&self) -> bool {
@@ -133,7 +133,7 @@ fn execute(
         NodeState::Constant(value) => (*value).into(),
         NodeState::Oscillator { source, options } => {
             if trigger(1) {
-                *source = crate::voice::oscillator::Oscillator::new(*options);
+                *source = acacia_audio_voice::voice::oscillator::Oscillator::new(*options);
             }
             let mut current = *options;
             current.frequency = f64::from(float(0, options.frequency as f32).max(0.0));

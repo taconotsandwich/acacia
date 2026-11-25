@@ -8,9 +8,9 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::voice::modulation::LfoWaveform;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::LfoWaveform;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
 
 #[path = "modulation/retrigger.rs"]
 mod retrigger;
@@ -23,7 +23,7 @@ fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release
     let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
     assert_eq!(
         first.owner(),
-        acacia_audio_mixer::voice::modulation::ModulatorOwner::Event(id)
+        acacia_audio_voice::voice::modulation::ModulatorOwner::Event(id)
     );
     assert!(h.audio.modulator(first).is_err());
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -90,7 +90,7 @@ fn identical_event_modulator_replacement_restarts_phase_after_queue_retry() {
 
 fn gain(value: f32) -> Modulator {
     Modulator::volume(
-        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+        acacia_audio_voice::voice::modulation::ModulatorSource::Random {
             min: value,
             max: value,
             rate_hz: 0.0,
@@ -101,7 +101,7 @@ fn gain(value: f32) -> Modulator {
 
 fn envelope(attack: f32, release: f32) -> Modulator {
     Modulator::volume(
-        acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr {
+        acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
             attack,
             hold: 0.0,
             decay: 0.0,
@@ -148,7 +148,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
             invert: true,
         }),
     ]);
-    definition.sends = vec![acacia_audio_mixer::voice::routing::VoiceSend {
+    definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
         bus: acacia_audio_core::BusId(42),
         level: 0.5,
         tap: acacia_audio_clock::SendTap::PreFader,
@@ -303,7 +303,7 @@ fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
     let mut h = Harness::new(8);
     h.clip("tone", 48_000);
     let lfo = Modulator::volume(
-        acacia_audio_mixer::voice::modulation::ModulatorSource::Lfo {
+        acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
             waveform: LfoWaveform::Saw,
             frequency_hz: 1000.0,
             phase: 0.0,

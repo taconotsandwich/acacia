@@ -1,12 +1,12 @@
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
-use crate::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceTransition};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeInternal;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 #[cfg(feature = "test-support")]
 pub mod bridge;
 #[cfg(not(feature = "test-support"))]

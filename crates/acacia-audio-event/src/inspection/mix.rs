@@ -7,8 +7,8 @@ use crate::AudioEvents;
 use acacia_audio_analysis::LoudnessSnapshot;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::voice::monitor::VoiceContribution;
 use acacia_audio_spatial::spatial::paths::VoicePath;
+use acacia_audio_voice::voice::monitor::VoiceContribution;
 
 /// The most bands a [`SpectrumInspection`] carries, so that a bus's reading
 /// stays small however long its window is.

@@ -10,7 +10,7 @@ use acacia_audio_core::RenderLimits;
 
 use super::topology::GraphLayout;
 
-use crate::ModulationTarget;
+use acacia_audio_voice::voice::modulation::ModulationTarget;
 
 use crate::config::{AudioConfig, db_to_linear};
 use acacia_audio_clock::SendTap;
@@ -19,9 +19,9 @@ use crate::dsp::chain::EffectChain;
 
 use acacia_audio_capture_api::FadeState;
 
-use crate::voice::modulation::block::ModulationBlock;
+use acacia_audio_voice::voice::modulation::block::ModulationBlock;
 
-use crate::voice::sidechain::SidechainInputs;
+use acacia_audio_voice::voice::sidechain::SidechainInputs;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -501,7 +501,7 @@ impl BusGraph {
                 bus.duck_gain = 1.0;
                 bus.sidechain_levels.reset();
                 for modulator in bus.modulators.iter_mut().flatten() {
-                    modulator.control(crate::ModulatorAction::Restart { release: false });
+                    modulator.control(acacia_audio_voice::voice::modulation::ModulatorAction::Restart { release: false });
                 }
                 bus.effects.reset();
                 bus.effects.disable_automation();

@@ -7,7 +7,6 @@ use acacia_audio_dsp::NativeDspFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
 use acacia_audio_dsp::processor::NativeDspFactory;
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
-use acacia_audio_dsp::processor::validate_name;
 use acacia_audio_plugin_api as sdk;
 use acacia_dylib::{DynamicLibrary, format_error_chain};
 use manifest::{Entry, MAX_PROCESSORS, Manifest};

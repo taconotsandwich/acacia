@@ -8,7 +8,7 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::{EffectOrder, MAX_EFFECTS};
-use acacia_audio_mixer::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 use std::sync::Mutex;
 
@@ -37,7 +37,7 @@ struct PendingPreset {
     assets: PendingAssets,
     generations: [Option<u64>; MAX_EFFECTS],
     order: EffectOrder,
-    time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
 }
 
 impl PresetLoad {

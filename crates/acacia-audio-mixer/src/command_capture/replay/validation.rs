@@ -145,11 +145,11 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::StreamReplacement { replacement } => replacement.validate()?,
         AudioCommand::ControlBusModulator { slot, .. }
         | AudioCommand::ControlVoiceModulator { slot, .. } => {
-            crate::voice::modulation::control::validate_slot(*slot)?;
+            acacia_audio_voice::voice::modulation::control::validate_slot(*slot)?;
         }
         AudioCommand::MoveEffect { slot, position, .. }
-            if *slot >= crate::dsp::chain::MAX_EFFECTS
-                || *position >= crate::dsp::chain::MAX_EFFECTS =>
+            if *slot >= acacia_audio_effects::MAX_EFFECTS
+                || *position >= acacia_audio_effects::MAX_EFFECTS =>
         {
             return Err(invalid("effect slot is out of range"));
         }
@@ -158,14 +158,14 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         | AudioCommand::SetVoiceEffectBypass { slot, .. }
         | AudioCommand::SetBusEffectParam { slot, .. }
         | AudioCommand::SetBusEffectBypass { slot, .. }
-            if *slot >= crate::dsp::chain::MAX_EFFECTS =>
+            if *slot >= acacia_audio_effects::MAX_EFFECTS =>
         {
             return Err(invalid("effect slot is out of range"));
         }
         AudioCommand::SetBusModulator {
             slot, modulator, ..
         } => {
-            if *slot >= crate::MAX_MODULATORS {
+            if *slot >= acacia_audio_voice::voice::modulation::MAX_MODULATORS {
                 return Err(invalid("modulator slot is out of range"));
             }
             if let Some(modulator) = modulator {

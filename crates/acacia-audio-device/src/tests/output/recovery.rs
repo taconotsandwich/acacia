@@ -129,14 +129,14 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         None,
     )
     .unwrap();
-    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     resources
         .commands
         .try_send(RuntimeAudioCommand {
             generation,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+                source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.0; 96_000].into(),
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
@@ -183,7 +183,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     });
     assert_eq!(
         monitor.read().state,
-        acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+        acacia_audio_voice::voice::monitor::PlaybackState::Playing
     );
     assert_eq!(control.current_generation(), generation);
     let owner_stopped = Arc::downgrade(&owner.consumer);

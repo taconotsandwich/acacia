@@ -181,7 +181,7 @@ fn read_line<'a>(
                     >= preparation.voices * VOICE_ROUTES
                         + preparation.buses
                         + preparation.send_slots
-                        + preparation.voices * crate::dsp::chain::MAX_EFFECTS)
+                        + preparation.voices * acacia_audio_effects::MAX_EFFECTS)
             && line.key.owner as usize >= preparation.buses)
         || !line.samples.len().is_multiple_of(preparation.channels)
         || !line.cursor.is_multiple_of(preparation.channels)

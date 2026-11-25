@@ -2,15 +2,16 @@ use crate::command::VoiceTransitionStorageInternal;
 use crate::command::transition::ActiveVoiceInternal;
 use crate::mixer::state::MixerEngineInternal;
 use crate::mixer::state::delivery::MixerDeliveryInternal;
-use crate::voice::monitor::VoiceMonitorInternal;
-use crate::voice::monitor::delivery::DeliveryQueue;
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::{
+    monitor::delivery::{DeliveryQueue, PlaybackBatch},
+    monitor::{PlaybackState, VoiceMonitor, VoiceStatus},
+    source::VoiceSource,
+};
 use std::sync::Arc;
-
-#[path = "delivery/memory.rs"]
-mod memory;
 
 #[test]
 fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consumption() {
@@ -47,7 +48,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
     mixer.advance_clock(16);
     mixer.drain_reclaims();
-    let mut batch = crate::voice::monitor::delivery::PlaybackBatch::default();
+    let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
     assert_eq!(monitor.read().state, PlaybackState::Pending);
     assert_eq!(monitor.position_seconds(), 0.0);
@@ -98,7 +99,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     )
     .unwrap();
     assert!(voice.marker_writer.is_some());
-    let start = Arc::new(crate::voice::group::GroupStart::new([], &memory).unwrap());
+    let start = Arc::new(acacia_audio_voice::voice::group::GroupStart::new([], &memory).unwrap());
     mixer
         .apply_command(AudioCommand::TransitionGroup(Box::new(
             crate::command::VoiceTransition {
@@ -130,7 +131,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
     mixer.advance_clock(16);
     mixer.drain_reclaims();
-    let mut batch = crate::voice::monitor::delivery::PlaybackBatch::default();
+    let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
     assert!(monitor.poll_marker().is_none());
     batch.consume(0, 16);
@@ -159,7 +160,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     monitor.route_delivery(delivery.clone());
     monitor.update(PlaybackState::Playing, 128);
     monitor.record_progress(
-        crate::voice::monitor::RenderProgress {
+        acacia_audio_voice::voice::monitor::RenderProgress {
             start: 0.0,
             end: 128.0 / 48_000.0,
             step: 1.0 / 48_000.0,
@@ -182,29 +183,4 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     delivery.set_consumed(512);
     assert!(public.poll_marker().is_none());
     assert_eq!(public.read().state, PlaybackState::Stopped);
-}
-
-#[test]
-fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
-    let delivery = DeliveryQueue::default();
-    delivery.prepare(1, 0).unwrap();
-    delivery.set_consumed(32);
-    for _ in 0..1024 {
-        let mut monitor = VoiceMonitor::default();
-        let public = monitor.clone();
-        monitor.route_delivery(delivery.clone());
-        monitor.update(PlaybackState::Playing, 1024);
-        monitor.update(PlaybackState::Paused, 1024);
-        monitor.update(PlaybackState::Playing, 1024);
-        assert_eq!(delivery.0.publications.lock().unwrap().len(), 1);
-        monitor.update(PlaybackState::Stopped, 1024);
-        assert_eq!(
-            public.read(),
-            VoiceStatus {
-                state: PlaybackState::Stopped,
-                dsp_sample: 32
-            }
-        );
-        assert!(delivery.0.publications.lock().unwrap().is_empty());
-    }
 }

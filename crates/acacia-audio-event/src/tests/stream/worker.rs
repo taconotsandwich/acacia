@@ -3,9 +3,9 @@ use acacia_audio_device::state::AudioRuntimeControl;
 use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamDriver;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::stream::worker::StreamOpen;
+use acacia_audio_voice::stream::worker::StreamOpen;
 
 #[cfg(feature = "wav")]
 use acacia_audio_codec::StreamBufferOptionsInternal;
@@ -240,7 +240,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
     )
     .unwrap();
     let (producer, consumer) =
-        acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
         buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {

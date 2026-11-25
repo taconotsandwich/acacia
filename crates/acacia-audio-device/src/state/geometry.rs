@@ -1,6 +1,6 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::{command::AudioCommand, voice::source::VoiceState};
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use acacia_audio_spatial::ListenerSelectionInternal;
@@ -13,6 +13,7 @@ use acacia_audio_spatial::{
 use acacia_audio_spatial::{
     geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection,
 };
+use acacia_audio_voice::voice::source::VoiceState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use std::sync::atomic::Ordering;

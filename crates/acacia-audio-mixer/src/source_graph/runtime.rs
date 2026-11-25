@@ -119,12 +119,12 @@ enum NodeState {
     Input(usize),
     Constant(GraphValue),
     Oscillator {
-        source: crate::voice::oscillator::Oscillator,
-        options: crate::OscillatorOptions,
+        source: acacia_audio_voice::voice::oscillator::Oscillator,
+        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     Clip(Box<dyn clip::GraphClip>),
     Granular {
-        source: Box<crate::voice::granular::Granulator>,
+        source: Box<acacia_audio_voice::voice::granular::Granulator>,
         playing: bool,
     },
     Effect {

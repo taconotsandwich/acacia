@@ -4,12 +4,12 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::command_capture::RecordedPreparedVoice;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::voice::modulation::LfoWaveform;
-use acacia_audio_mixer::voice::modulation::MAX_MODULATORS;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::modulation::LfoWaveform;
+use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::*;
 use acacia_audio_mixer::command_capture::{
@@ -17,11 +17,11 @@ use acacia_audio_mixer::command_capture::{
     transition_voice::BorrowedPreparedVoice,
 };
 use acacia_audio_mixer::dsp::chain::EffectChain;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_mixer::{
     command_capture::analyzers::replay::AnalyzerReplayRegistry,
     command_capture::stream::replay::StreamReplayRegistry,
 };
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 pub(super) fn context(run: &Run) -> ReplayContext {
     let capture = run
@@ -89,7 +89,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
     run.audio
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(77),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: samples.into(),
             clip_sample_rate: 44100,
             clip_channels: channels,
@@ -116,7 +116,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 )
                 .unwrap(),
                 time_stretch: stretch.then(|| {
-                    acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+                    acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
                         TimeStretchOptions {
                             tempo: 0.73,
                             transpose_semitones: 3.7,

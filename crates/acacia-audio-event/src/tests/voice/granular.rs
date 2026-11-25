@@ -2,9 +2,9 @@ use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_mixer::{
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::{
     voice::granular::GrainEnvelope, voice::granular::GranularOptions, voice::granular::Granulator,
 };
 

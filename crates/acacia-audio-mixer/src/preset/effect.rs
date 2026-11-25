@@ -1,14 +1,12 @@
 use crate::dsp::chain::PreparedEffect;
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 use crate::processor::shared::DspLookup;
-use acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES;
-use acacia_audio_effects::dsp::MAX_DSP_PARAMETERS;
 
-use crate::EffectDefinition;
-use crate::EffectPreset;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::DspParam;
 use acacia_audio_effects::DspValue;
+use acacia_audio_voice::voice::preset::EffectDefinition;
+use acacia_audio_voice::voice::preset::EffectPreset;
 
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_effects::DspEffectConfigInternal;
@@ -46,51 +44,6 @@ impl PresetParameters {
     }
 }
 
-impl EffectPreset {
-    pub fn validate(&self) -> Result<(), AudioError> {
-        if self.parameters.len() > MAX_DSP_PARAMETERS {
-            return Err(invalid("at most 64 parameter edits are supported"));
-        }
-        for (index, value) in &self.parameters {
-            if *index >= MAX_DSP_PARAMETERS {
-                return Err(invalid("parameter index must be below 64"));
-            }
-            match value {
-                DspValue::Float(value) if !value.is_finite() => {
-                    return Err(invalid("float parameters must be finite"));
-                }
-                DspValue::Data(value) if value.len() > MAX_DSP_DATA_BYTES => {
-                    return Err(invalid("parameter data exceeds the supported byte limit"));
-                }
-                _ => {}
-            }
-        }
-        match &self.effect {
-            EffectDefinition::BuiltIn(config) => {
-                config.with_parameters(|values| {
-                    if values.iter().any(|value| !value.is_finite()) {
-                        return Err(invalid("configured parameters must be finite"));
-                    }
-                    Ok(())
-                })?;
-                self.validate_parameters(config.kind().params())
-            }
-            EffectDefinition::Registered { processor } => {
-                acacia_audio_dsp::processor::validate_name(processor)
-            }
-        }
-    }
-
-    fn validate_parameters(&self, parameters: &[DspParam]) -> Result<(), AudioError> {
-        for (index, value) in &self.parameters {
-            parameters
-                .get(*index)
-                .ok_or_else(|| invalid("unknown preset parameter"))?
-                .clamp(value.borrowed())?;
-        }
-        Ok(())
-    }
-}
 test_access! {
 
 fn invalid(reason: &'static str) -> AudioError {

@@ -150,7 +150,7 @@ impl AudioMixer {
 pub trait AudioMixerInternal: Sized {
     fn acquire_snapshot_event(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
         start_at: acacia_audio_clock::ScheduledTime,
         intensity: f32,
@@ -159,7 +159,7 @@ pub trait AudioMixerInternal: Sized {
 
     fn release_snapshot_event(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         name: &str,
         sample: u64,
         fade: Fade,
@@ -167,7 +167,7 @@ pub trait AudioMixerInternal: Sized {
 
     fn set_snapshot_event_intensity(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         name: &str,
         sample: u64,
         intensity: f32,
@@ -178,7 +178,7 @@ pub trait AudioMixerInternal: Sized {
 impl AudioMixerInternal for AudioMixer {
     fn acquire_snapshot_event(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
         start_at: acacia_audio_clock::ScheduledTime,
         intensity: f32,
@@ -193,7 +193,7 @@ impl AudioMixerInternal for AudioMixer {
 
     fn release_snapshot_event(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         name: &str,
         sample: u64,
         fade: Fade,
@@ -205,7 +205,7 @@ impl AudioMixerInternal for AudioMixer {
 
     fn set_snapshot_event_intensity(
         &mut self,
-        owner: acacia_audio_mixer::event::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         name: &str,
         sample: u64,
         intensity: f32,

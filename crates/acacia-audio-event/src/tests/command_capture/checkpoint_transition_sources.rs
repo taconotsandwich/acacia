@@ -6,7 +6,7 @@ use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use super::*;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;

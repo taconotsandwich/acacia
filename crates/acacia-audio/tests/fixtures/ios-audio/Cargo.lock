@@ -43,6 +43,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-ffi-abi",
 ]
 
@@ -122,6 +123,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -193,6 +195,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -254,6 +257,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -304,6 +308,23 @@ dependencies = [
  "acacia-ecs",
  "glam",
  "postcard",
+ "serde",
+]
+
+[[package]]
+name = "acacia-audio-voice"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "crossbeam-channel",
+ "glam",
+ "postcard",
+ "rtrb",
  "serde",
 ]
 

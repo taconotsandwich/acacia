@@ -6,10 +6,8 @@ use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioCli
 use acacia_audio_device::AudioState;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::monitor::PlaybackState,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 

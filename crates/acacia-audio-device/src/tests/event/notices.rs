@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_mixer::event::AudioEventId;
 
 fn decision() -> crate::ConcurrencyDecision {
     crate::ConcurrencyDecision {

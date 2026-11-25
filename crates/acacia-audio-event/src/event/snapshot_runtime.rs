@@ -7,8 +7,9 @@ use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::Instrument;
-use acacia_audio_mixer::{event::AudioEventId, event::snapshot::SnapshotData};
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 pub(super) struct SnapshotState {
     pending: Option<Handle<SnapshotData>>,

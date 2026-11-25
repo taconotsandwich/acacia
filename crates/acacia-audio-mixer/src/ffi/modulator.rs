@@ -1,8 +1,8 @@
-use crate::AudioEventId;
-use crate::ModulatorHandle;
-use crate::ModulatorOwner;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::modulation::ModulatorHandle;
+use acacia_audio_voice::voice::modulation::ModulatorOwner;
 use acacia_scripting_core::{
     FfiAudioModulatorHandle, StatusCode,
     abi::{self, In},
@@ -39,7 +39,9 @@ pub fn encode(handle: Option<ModulatorHandle>) -> FfiAudioModulatorHandle {
 /// range or owned by an unknown kind.
 pub fn resolve(handle: In<'_, FfiAudioModulatorHandle>) -> Result<ModulatorHandle, StatusCode> {
     let handle = abi::required(handle).map_err(|err| report("handle", err))?;
-    if handle.id == 0 || usize::from(handle.slot) >= crate::MAX_MODULATORS {
+    if handle.id == 0
+        || usize::from(handle.slot) >= acacia_audio_voice::voice::modulation::MAX_MODULATORS
+    {
         return Err(invalid("invalid modulator handle"));
     }
     Ok(ModulatorHandle {

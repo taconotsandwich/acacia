@@ -3,10 +3,12 @@ use acacia_audio_device::AudioState;
 use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+};
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::modulation::LfoWaveform,
     voice::modulation::ModulationCombination, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
@@ -89,7 +91,7 @@ fn engine(
         }
         Source::Granular => AudioCommand::PlayGranular {
             voice_id,
-            granular: acacia_audio_mixer::voice::granular::Granulator::new(
+            granular: acacia_audio_voice::voice::granular::Granulator::new(
                 &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
                 GranularOptions {
                     grain_seconds: 0.02,

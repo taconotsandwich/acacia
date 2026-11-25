@@ -6,10 +6,9 @@ use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarge
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::PlaybackState,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
 };
 use std::sync::Arc;
 

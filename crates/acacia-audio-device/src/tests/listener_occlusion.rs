@@ -12,12 +12,12 @@ use acacia_audio_spatial::{
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_voice::{
+    voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions,
+};
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 

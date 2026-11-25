@@ -3,11 +3,11 @@
 use crate::AudioCommand;
 use crate::AudioConfig;
 use crate::MixerEngine;
-use crate::VoiceSource;
 use crate::VoiceStart;
 use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::Spatializer;
+use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use glam::Vec3;
 use std::sync::Arc;

@@ -1,7 +1,7 @@
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
     voice::modulation::Modulator, voice::modulation::ModulatorOwner,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset,
 };

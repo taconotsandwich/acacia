@@ -206,7 +206,7 @@ fn buffered_play_command(
 ) -> acacia_audio_mixer::command::AudioCommand {
     acacia_audio_mixer::command::AudioCommand::PlayVoice {
         voice_id,
-        source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+        source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
         clip_data: samples,
         clip_sample_rate: 48_000,
         clip_channels: 1,
@@ -373,13 +373,13 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     let (old_sender, mut receiver) = runtime_channel(1);
     let samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
     let weak = std::sync::Arc::downgrade(&samples);
-    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     old_sender
         .try_send(RuntimeAudioCommand {
             generation: active,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+                source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
@@ -426,7 +426,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     assert!(weak.upgrade().is_none());
     assert_eq!(
         monitor.read().state,
-        acacia_audio_mixer::voice::monitor::PlaybackState::Stopped
+        acacia_audio_voice::voice::monitor::PlaybackState::Stopped
     );
 }
 

@@ -13,9 +13,9 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
         .unwrap();
     let ready = Arc::new(AtomicBool::new(false));
     let gate = Arc::new(
-        acacia_audio_mixer::voice::group::GroupStart::new(
+        acacia_audio_voice::voice::group::GroupStart::new(
             vec![
-                acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                     Arc::clone(&ready),
                     None,
                 ),

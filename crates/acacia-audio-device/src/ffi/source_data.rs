@@ -16,13 +16,13 @@ pub fn source_cone(
 pub fn source_time_stretch(
     data: FfiAudioSource,
 ) -> Result<
-    acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     acacia_audio_core::AudioError,
 > {
-    let options = acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+    let options = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
         tempo: data.tempo,
         transpose_semitones: data.transpose_semitones,
-        quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::try_from(
+        quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
             data.time_stretch_quality,
         )?,
     };

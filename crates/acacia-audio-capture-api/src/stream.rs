@@ -1,6 +1,16 @@
 use acacia_audio_core::{AudioError, VoiceId};
 use serde::{Deserialize, Serialize};
 
+pub trait StreamTrace: std::fmt::Debug + Send + Sync + std::panic::RefUnwindSafe {
+    fn id(&self) -> u64;
+    fn replaying(&self) -> bool;
+    fn record(&self, event: RecordedStreamEvent<&[f32]>);
+    fn next(&self) -> Option<&RecordedStreamEvent>;
+    fn fail(&self);
+}
+
+pub type StreamTraceHandle = std::sync::Arc<dyn StreamTrace>;
+
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "command replay",

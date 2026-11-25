@@ -15,12 +15,12 @@ use acacia_audio_mixer::mixer::{
     snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp},
 };
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::modulation::LfoWaveform;
-use acacia_audio_mixer::voice::modulation::ModulationCombination;
-use acacia_audio_mixer::voice::modulation::ModulationTarget;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::modulation::ModulatorState;
+use acacia_audio_voice::voice::modulation::LfoWaveform;
+use acacia_audio_voice::voice::modulation::ModulationCombination;
+use acacia_audio_voice::voice::modulation::ModulationTarget;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::ModulatorState;
 
 fn graph() -> Box<BusGraph> {
     let config = AudioConfig {

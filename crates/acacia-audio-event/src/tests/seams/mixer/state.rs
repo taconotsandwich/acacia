@@ -20,7 +20,7 @@ use acacia_audio_mixer::config::AudioConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;
 #[cfg(test)]
-use acacia_audio_mixer::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(test)]
 use std::sync::Arc;

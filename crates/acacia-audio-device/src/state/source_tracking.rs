@@ -7,7 +7,7 @@ test_access! {
 type Entry = (AudioSourceKey, DspVec<VoiceId>);
 }
 
-const MAX_STARTS: usize = acacia_audio_mixer::command::MAX_GROUP_VOICES + 1;
+const MAX_STARTS: usize = acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1;
 
 #[derive(Default)]
 pub struct AudioSourceTracking(Table<AudioSourceKey, DspVec<VoiceId>>);

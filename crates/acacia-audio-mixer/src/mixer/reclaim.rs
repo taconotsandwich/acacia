@@ -52,7 +52,7 @@ impl ReclaimReceiver {
     }
 }
 
-use crate::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 use super::state::ActiveVoice;
 
@@ -74,8 +74,8 @@ pub(crate) enum Reclaim {
     CommandTimeline(Arc<acacia_audio_capture_api::Timeline>),
     ReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),
-    TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
-    TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),
+    TimeStretch(Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>),
+    TimeStretchRoutes([Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2]),
     Voice(ActiveVoice),
     Command(AudioCommand),
     Spatial(PreparedSpatialParams),
@@ -83,14 +83,14 @@ pub(crate) enum Reclaim {
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
         effects: crate::dsp::chain::EffectChain,
-        send_automation: [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+        send_automation: [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
     Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),
-    StreamSource(crate::voice::stream::StreamingVoiceSource),
+    StreamSource(acacia_audio_voice::voice::stream::StreamingVoiceSource),
     RuntimeUpdate(Box<crate::mixer::runtime_update::RuntimeUpdate>),
 }
 }
@@ -268,7 +268,7 @@ pub fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
     drained
 }
 
-impl crate::stream::reclaim::ReclaimDrainer for ReclaimReceiver {
+impl acacia_audio_voice::stream::reclaim::ReclaimDrainer for ReclaimReceiver {
     fn drain(&self) -> usize {
         drain_reclaims(self)
     }

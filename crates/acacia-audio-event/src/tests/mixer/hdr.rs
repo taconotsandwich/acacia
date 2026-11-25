@@ -8,8 +8,9 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, state::options::PlayOptions, voice::oscillator::OscillatorOptions,
+    schema::hdr::HdrReleaseMode, state::options::PlayOptions,
 };
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
 const WINDOW: HdrConfig = HdrConfig {

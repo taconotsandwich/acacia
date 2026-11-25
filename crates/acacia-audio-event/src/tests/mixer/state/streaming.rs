@@ -1,5 +1,5 @@
-use acacia_audio_mixer::voice::stream::StreamingReadStatus;
-use acacia_audio_mixer::{voice::stream::streaming_voice, voice::stream::StreamingVoiceProducer};
+use acacia_audio_voice::voice::stream::StreamingReadStatus;
+use acacia_audio_voice::{voice::stream::streaming_voice, voice::stream::StreamingVoiceProducer};
 use realfft::num_traits::Signed;
 
 fn apply_streaming_test_voice(
@@ -161,7 +161,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
 #[test]
 fn a_streaming_voice_monitor_shares_the_ring_without_its_own_sample_storage() {
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
-    use acacia_audio_mixer::voice::stream::StreamingVoiceMonitor;
+    use acacia_audio_voice::voice::stream::StreamingVoiceMonitor;
 
     let (producer, consumer) = streaming_voice(48_000, 2).expect("valid stream");
     let sample_bytes = producer.allocated_sample_bytes() + consumer.allocated_sample_bytes();
@@ -262,7 +262,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     let mut buffer_mixer = MixerEngine::new_from_config(&AudioConfig::default());
     buffer_mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(54),
-        source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+        source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
         clip_data: Arc::from(samples),
         clip_sample_rate: SOURCE_RATE,
         clip_channels: 1,

@@ -3,8 +3,8 @@ use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::source_graph::playback::SourceGraphInternal;
 use acacia_audio_mixer::source_graph::runtime::GraphRendererControlInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
-use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
-use acacia_audio_mixer::voice::source::VoiceSource;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 
 impl AudioState {
@@ -41,7 +41,7 @@ impl AudioState {
         if let StartSource::Granular(clip, options) = source {
             return Ok(AudioCommand::PlayGranular {
                 voice_id,
-                granular: acacia_audio_mixer::voice::granular::Granulator::new(
+                granular: acacia_audio_voice::voice::granular::Granulator::new(
                     clip,
                     options,
                     &self.memory(),
@@ -71,7 +71,7 @@ impl AudioState {
                 encoded,
             } => {
                 use acacia_audio_codec::stream::source::StreamSource;
-                use acacia_audio_mixer::stream::worker::StreamOpen;
+                use acacia_audio_voice::stream::worker::StreamOpen;
                 let driver = self.stream_driver()?;
                 let source = match encoded {
                     Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
@@ -120,7 +120,7 @@ impl AudioState {
             let memory = self.memory();
             let context = driver
                 .as_deref()
-                .map(|driver| acacia_audio_mixer::stream::restart::GraphStreamContext {
+                .map(|driver| acacia_audio_voice::stream::restart::GraphStreamContext {
                     driver,
                     memory: &memory,
                     buffers: self.stream_buffers(),
@@ -136,8 +136,8 @@ impl AudioState {
 
     fn stream_driver(
         &mut self,
-    ) -> Result<Arc<acacia_audio_mixer::stream::worker::StreamDriver>, AudioError> {
-        use acacia_audio_mixer::stream::worker::StreamDriver;
+    ) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, AudioError> {
+        use acacia_audio_voice::stream::worker::StreamDriver;
         if self.streams.is_none() {
             let capacity = self.runtime_config.max_stream_voices as usize;
             let limits = self.render_resources().map_or_else(

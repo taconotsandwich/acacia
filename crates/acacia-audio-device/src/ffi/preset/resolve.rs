@@ -5,7 +5,7 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset,
     voice::routing::VoiceSend,
 };
@@ -73,7 +73,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
     // SAFETY: the caller's contract covers the processor name.
     let name = unsafe { text(effect.processor, effect.processor_length, 256)? };
     if kind == DspEffectKind::Custom {
-        acacia_audio_dsp::processor::validate_name(name)?;
+        acacia_audio_effects::validate_processor_name(name)?;
     } else {
         if !name.is_empty() {
             return Err(invalid("only custom presets accept a processor name"));
@@ -142,7 +142,7 @@ impl<'a> PresetInput<'a> {
             let modulators = unsafe { slice(raw.modulators, raw.modulator_count, 8)? };
             let mut bytes = effects.len() * size_of::<EffectPreset>()
                 + sends.len() * size_of::<VoiceSend>()
-                + modulators.len() * size_of::<Option<acacia_audio_mixer::voice::modulation::Modulator>>();
+                + modulators.len() * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
             for effect in effects {
                 // SAFETY: the caller's contract covers each effect's nested arrays.
                 bytes += unsafe { validate_effect(effect)? };

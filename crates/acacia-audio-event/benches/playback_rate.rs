@@ -2,8 +2,8 @@ use std::{hint::black_box, sync::Arc};
 
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig,
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::source::VoiceSource,
 };

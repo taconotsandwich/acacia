@@ -1,11 +1,11 @@
-use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_spatial::PreparedSpatialParams;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
-use crate::voice::source::VoiceSource;
-use crate::voice::stream::StreamingVoiceConsumer;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_voice::voice::source::VoiceSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "test-support")]
@@ -38,16 +38,18 @@ pub struct VoiceStart {
     pub resample_history: acacia_audio_core::PreparedResampleHistory,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     pub default_mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
-    pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    pub time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     pub ducking: DuckingRamp,
     pub key_off: bool,
     pub preset_pending: bool,
-    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
-    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub monitor: Option<crate::VoiceMonitor>,
+    pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
@@ -96,9 +98,9 @@ impl Default for VoiceStart {
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             preset_pending: false,
-            modulators: [None; crate::MAX_MODULATORS],
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
             effects: Default::default(),
-            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
+            sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
             monitor: None,
             spatializer: None,
             listeners: Default::default(),
@@ -120,8 +122,6 @@ impl Default for VoiceStart {
     }
 }
 
-pub const MAX_GROUP_VOICES: usize = 16;
-
 /// Prepared starts owned by one event. Constructed by the event runtime.
 #[derive(Debug)]
 pub struct VoiceGroup {
@@ -130,9 +130,9 @@ pub struct VoiceGroup {
     #[cfg(not(feature = "test-support"))]
     pub(crate) commands: Box<[Option<AudioCommand>]>,
     #[cfg(feature = "test-support")]
-    pub start: Arc<crate::voice::group::GroupStart>,
+    pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) start: Arc<crate::voice::group::GroupStart>,
+    pub(crate) start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     #[cfg(feature = "test-support")]
     pub _storage: acacia_audio_core::memory::MemoryReservation,
     #[cfg(not(feature = "test-support"))]
@@ -145,7 +145,10 @@ pub mod storage;
 mod storage;
 
 impl AudioCommand {
-    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+    pub(crate) fn route_delivery(
+        &mut self,
+        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
+    ) {
         match self {
             Self::Mix(command) => return command.route_delivery(queue),
             Self::Spatial(command) => return command.route_delivery(queue),
@@ -185,7 +188,7 @@ impl AudioCommand {
         }
     }
     test_access! {
-        pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        pub(crate) fn report_retired(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
             match self {
                 Self::Mix(command) => return command.report_retired(state, sample),
                 Self::Spatial(command) => return command.report_retired(state, sample),
@@ -241,8 +244,8 @@ pub enum AudioCommand {
     UpdateMusicalDeadlines(acacia_audio_clock::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
         voice_id: VoiceId,
-        options: crate::TimeStretchOptions,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
@@ -277,12 +280,12 @@ pub enum AudioCommand {
     },
     PlayGranular {
         voice_id: VoiceId,
-        granular: Box<crate::voice::granular::Granulator>,
+        granular: Box<acacia_audio_voice::voice::granular::Granulator>,
         start: VoiceStart,
     },
     SetGranular {
         voice_id: VoiceId,
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
     },
     SeekGranular {
         voice_id: VoiceId,
@@ -291,12 +294,12 @@ pub enum AudioCommand {
     },
     PlayOscillator {
         voice_id: VoiceId,
-        oscillator: crate::OscillatorOptions,
+        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
         start: VoiceStart,
     },
     SetOscillator {
         voice_id: VoiceId,
-        oscillator: crate::OscillatorOptions,
+        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     ResetOscillatorPhase {
         voice_id: VoiceId,
@@ -356,29 +359,29 @@ pub enum AudioCommand {
     SetAutomation {
         target: acacia_audio_clock::ClockAutomationTarget,
         curve: acacia_audio_clock::AutomationCurve,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetBusModulator {
         bus: BusId,
         slot: usize,
-        modulator: Option<crate::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
     },
     ControlBusModulator {
         bus: BusId,
         slot: usize,
-        action: crate::ModulatorAction,
+        action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        modulator: Option<crate::Modulator>,
-        initial_control: Option<crate::ModulatorAction>,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     ControlVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        action: crate::ModulatorAction,
+        action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,
@@ -439,15 +442,17 @@ pub enum AudioCommand {
         mix: crate::mixer::snapshot_ramp::SnapshotMix,
     },
     SetVoicePreset {
-        time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
-        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+        time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
+        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         voice_id: VoiceId,
         effects: crate::dsp::chain::EffectChain,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     SetVoiceSend {
         voice_id: VoiceId,
-        send: crate::VoiceSend,
+        send: acacia_audio_voice::voice::routing::VoiceSend,
     },
     SetReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     SetVoiceReverbLevel {
@@ -489,8 +494,10 @@ pub enum AudioCommand {
     SetBusPreset {
         bus: BusId,
         effects: crate::dsp::chain::EffectChain,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         retired_sends:
             acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },
@@ -603,14 +610,14 @@ mod tests;
 pub trait VoiceGroupInternal {
     fn from_parts(
         commands: Box<[Option<AudioCommand>]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         _storage: acacia_audio_core::memory::MemoryReservation,
     ) -> Self;
 }
 impl VoiceGroupInternal for VoiceGroup {
     fn from_parts(
         commands: Box<[Option<AudioCommand>]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         _storage: acacia_audio_core::memory::MemoryReservation,
     ) -> Self {
         Self {

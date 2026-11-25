@@ -5,8 +5,8 @@ use acacia_audio_core::{AudioError, AudioMemoryCategory, clip::AudioClip, clip::
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, source_graph::GraphPin,
     source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::granular::GranularOptions,
 };
+use acacia_audio_voice::voice::granular::GranularOptions;
 use std::sync::Arc;
 
 #[path = "banks/assets.rs"]

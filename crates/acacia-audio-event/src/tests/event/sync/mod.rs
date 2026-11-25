@@ -3,13 +3,14 @@ use acacia_audio_clock::Fade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::Timeline;
 use acacia_audio_device::{AudioEventDefinition, AudioMixer, AudioState, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::AudioEventId, event::automation::Automation,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation,
     event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{

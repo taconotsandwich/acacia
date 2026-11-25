@@ -118,10 +118,10 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(
         settings.time_stretch,
-        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+        acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
         }
     );
     assert_eq!(settings.pan, -0.5);
@@ -161,7 +161,7 @@ where
     assert_eq!(settings.playback_rate, 1.0);
     assert_eq!(
         settings.time_stretch,
-        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions::default()
+        acacia_audio_voice::voice::time_stretch::TimeStretchOptions::default()
     );
     assert_eq!(
         settings.listeners,

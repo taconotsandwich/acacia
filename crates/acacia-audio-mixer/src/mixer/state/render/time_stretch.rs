@@ -1,6 +1,6 @@
 use super::source::{SourceRenderResult, effective_source_rate, voice_doppler};
 use super::*;
-use crate::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 
 #[cfg(feature = "test-support")]
 pub mod progress;
@@ -94,7 +94,7 @@ fn render_prepared(
             && rate == f64::from(shape.sample_rate)
             && voice.resample_phase == 0.0
         {
-            (frames - frame).min(crate::voice::time_stretch::processor::PCM_CAPACITY)
+            (frames - frame).min(acacia_audio_voice::voice::time_stretch::processor::PCM_CAPACITY)
         } else {
             1
         };

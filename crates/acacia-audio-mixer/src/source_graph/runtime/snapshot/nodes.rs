@@ -1,17 +1,17 @@
 use super::*;
 use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
 use crate::source_graph::modal::ModeState;
-use crate::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 #[derive(Serialize, Deserialize)]
 pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
     Stateless,
     Oscillator {
-        options: crate::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
         history: usize,
     },
     Granular {
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
         playing: bool,
         history: usize,
     },

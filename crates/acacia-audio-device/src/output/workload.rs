@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use crate::{AudioOutputFormat, state::AudioRuntimeControl};
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, state::AudioCommandSender,
-    voice::source::VoiceSource,
 };
+use acacia_audio_voice::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use acacia_audio_voice::voice::source::VoiceSource;
 
 #[cfg(feature = "benchmarks")]
 pub struct DeviceCycle {
@@ -71,7 +71,7 @@ fn check_device_cycles(
                 .expect("open the default device on its owner thread");
         let samples: Arc<[f32]> = vec![0.0; 96_000].into();
         let weak = Arc::downgrade(&samples);
-        let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
+        let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
         let submitted = resources.clock.current_samples();
         acacia_audio_mixer::state::command_sink::send_uncaptured(
             &AudioCommandSender::Runtime(resources.commands.clone()),
@@ -94,13 +94,13 @@ fn check_device_cycles(
         crate::workloads::wait::wait_until("output did not consume the play command", None, || {
             ((resources.clock.current_samples() != 0)
                 && (monitor.read().state
-                    == acacia_audio_mixer::voice::monitor::PlaybackState::Playing))
+                    == acacia_audio_voice::voice::monitor::PlaybackState::Playing))
                 .then_some(())
         });
         assert!(resources.clock.current_samples() > 0);
         assert_eq!(
             monitor.read().state,
-            acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+            acacia_audio_voice::voice::monitor::PlaybackState::Playing
         );
         let latency = monitor.read().dsp_sample.saturating_sub(submitted);
         drop(owner);

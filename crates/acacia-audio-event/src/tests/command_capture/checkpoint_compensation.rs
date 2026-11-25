@@ -14,8 +14,8 @@ use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
-use acacia_audio_mixer::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::preset::AudioPreset;
 
 fn config() -> AudioConfig {
     AudioConfig {

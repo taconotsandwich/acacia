@@ -4,7 +4,7 @@ use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
-use acacia_audio_mixer::stream::restart::GraphStreamContext;
+use acacia_audio_voice::stream::restart::GraphStreamContext;
 
 #[test]
 fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks() {
@@ -72,5 +72,5 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     driver.shutdown();
 }
 
-use acacia_audio_mixer::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamDriver;
 use std::sync::Arc;

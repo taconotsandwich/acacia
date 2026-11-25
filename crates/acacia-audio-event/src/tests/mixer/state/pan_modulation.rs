@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
     voice::modulation::Modulator, voice::modulation::ModulatorSource,
 };

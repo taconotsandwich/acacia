@@ -6,10 +6,10 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
-use acacia_audio_mixer::voice::source::VoiceSource;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "mode.rs"]

@@ -1,15 +1,16 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::definition::AudioEventDefinitionInternal as _;
-use acacia_audio_mixer::event::AudioEventId;
 use std::sync::Arc;
 
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::ParameterValue;
+use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
-use acacia_audio_mixer::{state::options::Placement, voice::monitor::VoiceMonitor};
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -23,16 +24,16 @@ pub enum EventState {
 
 pub(super) struct EventVoice {
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
-    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
     /// Index into the layers of a layered instrument, when this voice plays one.
     pub layer: Option<u8>,
-    pub sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
-        acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
-    pub modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
@@ -50,24 +51,24 @@ pub struct EventInstance {
         acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
     pub(super) listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
-    pub(super) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub(super) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
     pub(super) last_transition:
         Option<acacia_audio_mixer::event::transition_status::TransitionObservation>,
     pub(super) transition_matches: acacia_audio_core::memory::buffer::DspBuffer<bool>,
-    pub(super) layer_start: Option<Arc<acacia_audio_mixer::voice::group::GroupStart>>,
+    pub(super) layer_start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
     pub(super) music: super::music::MusicState,
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: acacia_audio_core::memory::buffer::DspBuffer<super::effects::EventEffect>,
-    pub(super) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
-        acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
-    pub(super) modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    pub(super) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(super) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
     pub(super) parameters: acacia_audio_core::memory::buffer::DspBuffer<ParameterValue>,
@@ -169,7 +170,7 @@ impl EventInstance {
                     .modulators
                     .get(slot)
                     .copied()
-                    .map(acacia_audio_mixer::voice::modulation::control::ModulatorSlot::new)
+                    .map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)
             }),
             parameters,
             definition,

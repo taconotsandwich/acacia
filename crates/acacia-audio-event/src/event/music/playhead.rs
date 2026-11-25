@@ -1,7 +1,7 @@
 use crate::event::EventInstance;
 use crate::event::instance::EventVoice;
 use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_mixer::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor};
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor};
 
 /// A playing segment's position and the output sample it holds there, so any
 /// later clip position converts to the sample the segment reaches it on.

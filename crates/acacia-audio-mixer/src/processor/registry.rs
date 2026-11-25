@@ -7,7 +7,7 @@ use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_dsp::processor::NativeDspFactory;
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_dsp::processor::invalid;
-use acacia_audio_dsp::processor::validate_name;
+use acacia_audio_effects::validate_processor_name;
 use acacia_audio_plugin_api as sdk;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -156,7 +156,7 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
     }
 
     pub(super) fn reserve_id(&self, name: &str) -> Result<AudioProcessorId, AudioError> {
-        validate_name(name)?;
+        validate_processor_name(name)?;
         if self.find(name).is_some() {
             return Err(invalid("processor name is already registered"));
         }

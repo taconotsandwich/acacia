@@ -1,14 +1,14 @@
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::{
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::{
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice,
     voice::stream::streaming_voice_with_latency,
 };
 
 use super::*;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumer;
-use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
+use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 
 const STREAM: VoiceId = VoiceId(9_000);
 
@@ -23,9 +23,9 @@ fn play_stream(
     settings: VirtualBehavior,
 ) -> (
     StreamingVoiceProducer,
-    acacia_audio_mixer::voice::monitor::VoiceMonitor,
+    acacia_audio_voice::voice::monitor::VoiceMonitor,
 ) {
-    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::new(
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
         &[],
         48_000,
         0.0,

@@ -21,12 +21,12 @@ use acacia_audio_spatial::spatial::speaker_output::SpeakerOutput;
 
 use crate::spatial::voice::SpatialVoiceState;
 
-use crate::ModulationTarget;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_spatial::ListenerState;
 use acacia_audio_spatial::OcclusionParams;
+use acacia_audio_voice::voice::modulation::ModulationTarget;
 
 #[cfg(feature = "test-support")]
 pub mod checkpoint;
@@ -476,7 +476,7 @@ impl ReflectionPass<'_> {
             let base = f64::from(volume_fade.advance())
                 * f64::from(voice.gain_automation.value_at(sample).unwrap_or(1.0));
             let volume = if volume_modulated {
-                crate::voice::modulation::evaluate(
+                acacia_audio_voice::voice::modulation::evaluate(
                     &mut modulators,
                     ModulationTarget::Volume,
                     base,

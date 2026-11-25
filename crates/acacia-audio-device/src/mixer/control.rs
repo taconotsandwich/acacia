@@ -4,10 +4,10 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, BusId, VcaId};
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::{DspEffect, DspEffectKind};
 use acacia_audio_mixer::config::db_to_linear;
-use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 use acacia_audio_mixer::mixer::graph::meter::{BusMeter, BusMeterSnapshot};
@@ -38,8 +38,8 @@ pub struct BusInfo {
     pub soloed: bool,
     pub paused: bool,
     snapshot_mix: acacia_audio_mixer::mixer::snapshot_ramp::SnapshotMix,
-    modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     #[cfg(feature = "convolution")]
@@ -174,7 +174,7 @@ impl AudioMixer {
                 soloed: false,
                 paused: false,
                 snapshot_mix: Default::default(),
-                modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+                modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
                 effect_order: acacia_audio_mixer::dsp::chain::EffectOrder::from_count(
                     effects.len(),
                 ),

@@ -9,7 +9,7 @@ use acacia_audio_mixer::source_graph::GraphSignal;
 use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::source_graph::SourceGraph;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;

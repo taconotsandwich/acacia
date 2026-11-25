@@ -91,7 +91,7 @@ impl<'a> BorrowedGraph<'a> {
             matches!(
                 &node.kind,
                 crate::SourceGraphNodeKind::Effect { effect, .. }
-                    if matches!(effect.effect, crate::EffectDefinition::Registered { .. })
+                    if matches!(effect.effect, acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. })
             )
         }) {
             return None;
@@ -142,7 +142,7 @@ impl RecordedGraph {
                 matches!(
                     &node.kind,
                     crate::SourceGraphNodeKind::Effect { effect, .. }
-                        if matches!(effect.effect, crate::EffectDefinition::Registered { .. })
+                        if matches!(effect.effect, acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. })
                 )
             }) {
                 return Err(super::replay::invalid(

@@ -18,13 +18,13 @@ use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::{
     AudioEventDefinition, EventTransition, Instrument, TransitionDestination,
     event::stinger::MusicSync,
 };
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.

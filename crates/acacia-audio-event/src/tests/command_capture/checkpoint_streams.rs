@@ -3,16 +3,16 @@ use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedSource;
 use acacia_audio_mixer::command_capture::RecordedStreamRoute;
-use acacia_audio_mixer::input::drift::AudioInputDriftOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_mixer::{
+use acacia_audio_voice::drift::AudioInputDriftOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::{
     voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
 
 use super::streams::{finish, pcm, start};
 use super::*;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 #[test]
 fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_end_state() {
@@ -176,7 +176,7 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
 fn command_capture_checkpoint_records_existing_drift_correction() {
     let mut run = Run::new();
     let (mut producer, consumer) =
-        acacia_audio_mixer::voice::stream::buffer::streaming_voice_with_drift(
+        acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
             24000,
             1,
             40,
@@ -326,7 +326,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                     looping: true,
                     loop_region: Some(100..2000),
                     time_stretch: Some(
-                        acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+                        acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
                             TimeStretchOptions {
                                 tempo: 0.713,
                                 transpose_semitones: 2.317,

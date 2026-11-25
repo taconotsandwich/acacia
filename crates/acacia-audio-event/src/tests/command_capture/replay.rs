@@ -17,10 +17,12 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+};
+use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
     voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
-use acacia_audio_spatial::AmbisonicOptions;
 
 #[cfg(feature = "analysis")]
 #[path = "analyzers.rs"]
@@ -524,7 +526,7 @@ fn command_capture_replay_does_not_repair_a_start_rejected_by_the_original_mixer
     run.audio
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(0),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.25; 16 * 64].into(),
             clip_sample_rate: 48000,
             clip_channels: 16,

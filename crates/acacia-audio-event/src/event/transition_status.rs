@@ -1,6 +1,6 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_mixer::event::transition_status::TransitionStatus;
 
 impl AudioEvents {

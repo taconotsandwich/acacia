@@ -1,22 +1,22 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::Marker;
 use acacia_audio_device::TransitionDestination;
 use acacia_audio_device::state::play::transition::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
-use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 fn near(value: f32, expected: f32) {
     assert!((value - expected).abs() < 1e-6, "{value} != {expected}");
@@ -404,7 +404,7 @@ fn departing_unprimed_layers_never_start_after_the_destination() {
     };
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let gate = Arc::new(
-        acacia_audio_mixer::voice::group::GroupStart::new(
+        acacia_audio_voice::voice::group::GroupStart::new(
             vec![stream.priming_signal()],
             &acacia_audio_core::AudioMemory::default(),
         )

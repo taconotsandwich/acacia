@@ -4,13 +4,13 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 
 use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
 use acacia_audio_mixer::{
-    config::AudioConfig, event::AudioEventId, source_graph::GraphPin,
-    source_graph::SourceGraphOptions,
+    config::AudioConfig, source_graph::GraphPin, source_graph::SourceGraphOptions,
 };
 
 #[test]

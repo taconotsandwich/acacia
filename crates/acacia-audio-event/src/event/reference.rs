@@ -6,9 +6,10 @@ use std::sync::Arc;
 use super::{AudioEvents, EventInstance};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterFlags};
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 /// Refuse to nest an event under itself.
 pub(super) fn refuse_cycle(

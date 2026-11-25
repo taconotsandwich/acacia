@@ -95,7 +95,7 @@ impl AudioCommandReplay {
             if !rejected {
                 validation::command(&record.command, config.sample_rate)?;
             } else if let RecordedAudioCommand::Transition { transition } = &record.command
-                && transition.old.len() > crate::command::MAX_GROUP_VOICES + 1
+                && transition.old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1
             {
                 return Err(invalid("invalid rejected transition source count"));
             }

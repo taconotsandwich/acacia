@@ -8,7 +8,7 @@ use std::{
 
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioCodec;
-use acacia_audio_mixer::stream::worker::{StreamDriver, StreamOpen};
+use acacia_audio_voice::stream::worker::{StreamDriver, StreamOpen};
 
 pub const FORMATS: [(u32, u16); 3] = [(48_000, 2), (96_000, 8), (192_000, 8)];
 
@@ -112,7 +112,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         long_clip.is_file() && steady_clip.is_file(),
         "codec fixtures are not prepared"
     );
-    let diagnostics = acacia_audio_mixer::stream::diagnostics::AudioDiagnostics::default();
+    let diagnostics = acacia_audio_voice::stream::diagnostics::AudioDiagnostics::default();
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
         2,
         &acacia_audio_core::AudioMemory::default(),

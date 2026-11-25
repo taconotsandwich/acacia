@@ -142,9 +142,8 @@ fn restarting_the_process_generation_keeps_its_memory_owner_and_limits() {
 fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
     use acacia_audio_core::VoiceId;
     use acacia_audio_mixer::state::RuntimeAudioCommand;
-    use acacia_audio_mixer::{
-        command::AudioCommand, command::VoiceStart, voice::source::VoiceSource,
-    };
+    use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
+    use acacia_audio_voice::voice::source::VoiceSource;
     let config = config();
     let memory = AudioMemory::default();
     let mut process = None;

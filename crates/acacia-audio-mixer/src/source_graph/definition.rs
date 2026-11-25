@@ -21,7 +21,7 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
         value: GraphValue,
     },
     Oscillator {
-        options: crate::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     Clip {
         clip: String,
@@ -33,7 +33,7 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
     },
     Granular {
         clip: String,
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
         #[serde(default = "enabled")]
         autoplay: bool,
     },

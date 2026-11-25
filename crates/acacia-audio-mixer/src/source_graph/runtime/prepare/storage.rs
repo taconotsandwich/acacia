@@ -1,7 +1,7 @@
 use crate::source_graph::definition::SourceGraphDefinition as ControlDefinition;
 use crate::source_graph::definition::SourceGraphNodeKind;
-use crate::voice::preset::EffectDefinitionInternal;
 use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::collections::BTreeSet;
@@ -96,8 +96,10 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
         K::Granular { .. } => 5,
         K::Effect { effect, .. } => {
             1 + match &effect.effect {
-                crate::EffectDefinition::BuiltIn(config) => config.kind().params().len() as u64,
-                crate::EffectDefinition::Registered { .. } => {
+                acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) => {
+                    config.kind().params().len() as u64
+                }
+                acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. } => {
                     acacia_audio_effects::dsp::MAX_DSP_PARAMETERS as u64
                 }
             }
@@ -156,7 +158,7 @@ impl Storage {
                 }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let crate::EffectDefinition::BuiltIn(
+                    if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                         acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &effect.effect
                     {

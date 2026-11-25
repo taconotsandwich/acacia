@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::source::VoiceSource;
-use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_spatial::PreparedSpatialParams as SpatialParams;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::source::VoiceSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 
 #[derive(Debug, PartialEq, Eq)]
 struct RenderScratchStats {

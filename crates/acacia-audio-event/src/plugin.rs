@@ -51,7 +51,7 @@ use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 mod geometry;

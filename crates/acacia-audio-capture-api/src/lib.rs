@@ -19,7 +19,8 @@ pub use document::{AudioCommandCaptureLog, AudioCommandRecord, CaptureDocument};
 pub use json::JsonStorage;
 pub use stream::{
     CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation,
-    RecordedStreamReadStatus, RecordedStreamReplacement, StreamingVoiceCursor,
+    RecordedStreamReadStatus, RecordedStreamReplacement, StreamTrace, StreamTraceHandle,
+    StreamingVoiceCursor,
 };
 pub use timeline::{AudioRecordedRenderBlock, Timeline};
 pub use types::{

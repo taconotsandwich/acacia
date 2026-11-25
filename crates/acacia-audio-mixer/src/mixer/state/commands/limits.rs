@@ -1,7 +1,7 @@
 use super::*;
 use crate::source_graph::runtime::replacement::GraphVoiceInternal;
-use crate::voice::modulation::ModulatorInternal;
 use acacia_audio_core::PreparedResampleHistoryInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 #[cfg(feature = "test-support")]
 pub mod processing;
@@ -82,8 +82,8 @@ impl MixerEngine {
         if let AudioCommand::TransitionGroup(group) = command {
             return group.rate != self.output_sample_rate
                 || group.voices.is_empty()
-                || group.voices.len() > crate::command::MAX_GROUP_VOICES + 1
-                || group.old.len() > crate::command::MAX_GROUP_VOICES + 1
+                || group.voices.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1
+                || group.old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1
                 || group.voices.iter().any(|voice| {
                     voice.as_ref().is_none_or(|voice| {
                         voice.ambisonic.as_ref().is_some_and(|value| {
@@ -113,7 +113,7 @@ impl MixerEngine {
         }
         if let AudioCommand::PlayGroup(group) = command {
             return group.commands.is_empty()
-                || group.commands.len() > crate::command::MAX_GROUP_VOICES
+                || group.commands.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
                 || group.commands.iter().any(|command| match command {
                     Some(
                         command @ (AudioCommand::PlayVoice { .. }

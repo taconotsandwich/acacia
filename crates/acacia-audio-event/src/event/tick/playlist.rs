@@ -18,11 +18,11 @@ use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::{
     AudioEventDefinition, event::playlist::MusicPlaylist, event::stinger::MusicSync,
 };
-use acacia_audio_mixer::event::AudioEventId;
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
 /// rarely meets a stop already sent, long enough for a stream to get ready.

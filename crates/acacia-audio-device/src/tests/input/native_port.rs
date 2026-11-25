@@ -107,7 +107,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
         .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 4096 })
         .unwrap();
     let (producer, monitor) =
-        acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
     port.shared.install_monitor(producer);
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
@@ -334,7 +334,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
         })
         .unwrap();
     let (producer, consumer) =
-        acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
     port.shared.install_monitor(producer);
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());

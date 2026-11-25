@@ -88,7 +88,7 @@ impl AudioMixer {
             .install(slot, mirror.is_some());
         if let Some(previous) = &self.buses[index].effects[slot] {
             let kind = previous.kind;
-            acacia_audio_mixer::voice::effect_modulation::retire_effect(
+            acacia_audio_voice::voice::effect_modulation::retire_effect(
                 &mut self.buses[index].modulators,
                 slot,
                 kind,

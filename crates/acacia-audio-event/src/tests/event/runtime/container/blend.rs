@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::EventLayer;
 use acacia_audio_device::EventTransition;
@@ -13,7 +14,6 @@ use acacia_audio_device::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_device::schema::SequenceMode;
 use acacia_audio_device::schema::SequenceSettings;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;

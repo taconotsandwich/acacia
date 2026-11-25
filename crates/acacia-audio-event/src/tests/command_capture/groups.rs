@@ -8,8 +8,8 @@ use acacia_audio_device::state::play::group::AudioStateInternal as _;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::group::GroupStart;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::group::GroupStart;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -32,7 +32,7 @@ pub(super) fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
     let gate = Arc::new(
         GroupStart::new(
             vec![
-                acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                     Arc::clone(&ready),
                     None,
                 ),

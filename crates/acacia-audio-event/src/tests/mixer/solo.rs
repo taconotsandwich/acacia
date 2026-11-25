@@ -10,7 +10,7 @@ use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::voice::source::VoiceSource;
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
     engine
@@ -115,7 +115,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
         engine
             .apply_command(AudioCommand::SetVoiceSend {
                 voice_id: VoiceId(id),
-                send: acacia_audio_mixer::voice::routing::VoiceSend {
+                send: acacia_audio_voice::voice::routing::VoiceSend {
                     bus: BusId(3),
                     level: 0.5,
                     tap: SendTap::PostFader,
@@ -131,7 +131,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     engine
         .apply_command(AudioCommand::SetVoiceSend {
             voice_id: VoiceId(2),
-            send: acacia_audio_mixer::voice::routing::VoiceSend {
+            send: acacia_audio_voice::voice::routing::VoiceSend {
                 bus: BusId(3),
                 level: 0.0,
                 tap: SendTap::PostFader,

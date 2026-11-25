@@ -1,7 +1,7 @@
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
 use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 use super::*;
 

@@ -13,8 +13,8 @@ use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind, source_graph::GraphPin, source_graph::GraphSignal,
     source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::monitor::PlaybackState,
 };
+use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::sync::Arc;
 
 use crate::*;

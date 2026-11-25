@@ -6,16 +6,16 @@ use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::source::VoiceSource;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 use acacia_audio_spatial::spatial::panning::compute_pan_angle;
 use acacia_audio_spatial::spatial::panning::constant_power_pan;
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::source::VoiceSource;
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -553,7 +553,7 @@ fn play_voice_command_snapshot() {
             ducking: acacia_audio_mixer::command::DuckingRamp::default(),
             key_off: false,
             preset_pending: false,
-            modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
             effects: Default::default(),
             sends: Default::default(),
             spatializer: None,

@@ -1,8 +1,8 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::state::AudioCommandSender;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -18,10 +18,10 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use acacia_audio_mixer::mixer::runtime_update::RuntimeMailbox;
-use acacia_audio_mixer::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
-use acacia_audio_mixer::voice::pool::VoicePool;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::PreparedSpatialParams;
+use acacia_audio_voice::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use acacia_audio_voice::voice::pool::VoicePool;
 
 pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
@@ -64,26 +64,26 @@ pub(crate) struct TrackedVoice {
     pub(crate) listeners: std::sync::atomic::AtomicU16,
     pub(crate) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,
-    pub(crate) transition_source: Option<acacia_audio_mixer::voice::scoring::VirtualVoice>,
-    pub(crate) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub(crate) transition_source: Option<acacia_audio_voice::voice::scoring::VirtualVoice>,
+    pub(crate) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
     pub(crate) transpose_automation: acacia_audio_clock::clock::automation::AutomationTrack,
     pub(crate) modulators:
-        [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
-    pub(crate) oscillator: Option<acacia_audio_mixer::voice::oscillator::OscillatorOptions>,
+        [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
     pub(crate) graph: Option<acacia_audio_mixer::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
     pub(crate) automation:
-        [acacia_audio_clock::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [acacia_audio_clock::clock::automation::AutomationTrack; 2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
-    pub(crate) monitor: acacia_audio_mixer::voice::monitor::VoiceMonitor,
-    pub(crate) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
+    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
     pub(crate) effects:
-        [Option<crate::mixer::control::EffectControl>; acacia_audio_mixer::dsp::chain::MAX_EFFECTS],
+        [Option<crate::mixer::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,
     pub(crate) looping: bool,
@@ -128,7 +128,7 @@ pub struct AudioState {
     runtime_generation: u64,
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
-    streams: Option<Arc<acacia_audio_mixer::stream::worker::StreamDriver>>,
+    streams: Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>,
     output: Option<crate::output::AudioOutputFormat>,
     /// A device asked for and not yet applied: `Some(None)` is the host
     /// default.

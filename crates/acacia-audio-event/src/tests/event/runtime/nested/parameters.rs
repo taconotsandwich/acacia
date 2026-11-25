@@ -4,9 +4,9 @@ use crate::ffi::event::acacia_audio_event_get_inherit_parameters;
 #[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_inherit_parameters;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;

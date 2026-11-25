@@ -5,8 +5,8 @@ use crate::{
     AudioCommand, TransitionLatePolicy,
     command::{TransitionBridge, VoiceTransition},
     event::transition_status::TransitionProgress,
-    voice::group::GroupStart,
 };
+use acacia_audio_voice::voice::group::GroupStart;
 
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId};
@@ -187,9 +187,9 @@ impl RecordedTransition {
             if self.sample_rate != rate
                 || self.voices.is_empty()
                 || self.voices.len()
-                    > crate::command::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
+                    > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
                 || self.old.len()
-                    > crate::command::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
+                    > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
             {
                 return Err(super::replay::invalid("invalid recorded transition shape"));
             }

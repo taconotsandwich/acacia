@@ -4,10 +4,10 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::monitor::VoiceStatus;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::VoiceStatus;
 
 fn impulse_clip(frames: usize) -> AudioClip {
     let mut samples = vec![0.0; frames];

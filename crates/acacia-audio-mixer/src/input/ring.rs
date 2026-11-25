@@ -7,8 +7,8 @@ use acacia_audio_pcm::{
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_clock::DspClock;
+use acacia_audio_voice::{drift::AudioInputDriftStatus, voice::stream::StreamingVoiceProducer};
 
 use super::{AudioInputDiagnostics, AudioInputPosition};
 #[cfg(feature = "test-support")]
@@ -210,7 +210,7 @@ impl CaptureShared {
                 .finish();
         }
     }
-    pub fn monitor_drift(&self) -> Option<super::AudioInputDriftStatus> {
+    pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
         self.monitor
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

@@ -9,7 +9,10 @@ use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
-    state::options::PlayOptions, voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
+    state::options::PlayOptions,
+};
+use acacia_audio_voice::{
+    voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
     voice::modulation::ModulationCombination, voice::modulation::Modulator,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
     voice::modulation::ModulatorSource,

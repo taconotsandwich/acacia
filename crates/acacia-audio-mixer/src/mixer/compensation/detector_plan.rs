@@ -1,5 +1,6 @@
 use super::*;
-use crate::dsp::chain::{EffectChain, MAX_EFFECTS};
+use crate::dsp::chain::EffectChain;
+use acacia_audio_effects::MAX_EFFECTS;
 test_access! {
 
 #[derive(Debug, Clone, Copy, Default)]

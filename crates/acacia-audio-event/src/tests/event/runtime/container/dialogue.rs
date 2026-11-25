@@ -2,6 +2,7 @@
 
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::dialogue::DialogueEventInternal as _;
@@ -12,7 +13,6 @@ use acacia_audio_device::{
 };
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;

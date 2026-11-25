@@ -1,9 +1,9 @@
-use crate::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceStart};
 use acacia_audio_clock::FadeInternal;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use crate::mixer::reclaim::Reclaim;
 

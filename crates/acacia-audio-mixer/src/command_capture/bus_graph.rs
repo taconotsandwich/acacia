@@ -1,13 +1,13 @@
 use super::{RecordedAnalyzer, RecordedEffectChain, RecordedFade, RecordedSnapshotMix};
+use crate::AudioConfig;
 use crate::config::{BusSend, SidechainDuck};
-use crate::{AudioConfig, MAX_MODULATORS};
 use acacia_audio_clock::AutomationPoint;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::RenderLimits;
 use serde::{Deserialize, Serialize};
 
-pub use crate::voice::modulation::RecordedModulator;
+use acacia_audio_voice::voice::modulation::{MAX_MODULATORS, RecordedModulator};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedSidechainHistory<L = Vec<f32>> {

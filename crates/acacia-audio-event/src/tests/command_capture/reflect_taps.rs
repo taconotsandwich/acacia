@@ -2,7 +2,6 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
@@ -10,6 +9,7 @@ use acacia_audio_spatial::{
     spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend,
     spatial::listeners::ListenerSelection,
 };
+use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;

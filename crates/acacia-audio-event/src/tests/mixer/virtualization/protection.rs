@@ -1,12 +1,13 @@
 use super::*;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::ConcurrencyOptions;
+use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
-use acacia_audio_mixer::{command::VoiceStart, voice::source::VoiceSource};
 use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
+use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn protected_tone(h: &mut Harness) -> VoiceId {
     h.audio

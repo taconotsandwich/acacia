@@ -19,8 +19,8 @@ use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_mixer::event::AudioEventId;
 
 /// Where the destination starts: after the bridge, when there is one.
 pub(super) fn destination_start(request: &PendingTransition, rate: u32) -> ScheduledTime {

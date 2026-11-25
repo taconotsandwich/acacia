@@ -4,7 +4,8 @@ use acacia_audio_device::AudioNotice;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
+use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_loader::AssetLoaderPlugin;
 
 fn app() -> App {
@@ -127,7 +128,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     let state = app.world.resource::<AudioState>();
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
@@ -186,7 +187,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         assert_eq!(clock.current_samples(), manual_start + 1000);
         assert_eq!(
             monitor.read().state,
-            acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+            acacia_audio_voice::voice::monitor::PlaybackState::Playing
         );
         assert!(
             (monitor.played_seconds() - clock.current_samples() as f64 / 48_000.0).abs() < 1e-9

@@ -1,7 +1,7 @@
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -12,10 +12,10 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::voice::scoring::VirtualVoice;
-use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
 use acacia_audio_spatial::SpatialParams;
+use acacia_audio_voice::voice::scoring::VirtualVoice;
+use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(feature = "test-support")]
 pub mod command;
@@ -223,7 +223,7 @@ impl AudioState {
             if state.is_terminal() {
                 return VoiceState::Inactive;
             }
-            if state == acacia_audio_mixer::voice::monitor::PlaybackState::Virtualized
+            if state == acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
                 && self
                     .find_voice(voice_id)
                     .is_some_and(|voice| voice.state == VoiceState::Playing)

@@ -85,9 +85,7 @@ pub use prepared::RecordedPreparedCommand;
 pub mod bus_graph;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod bus_graph;
-pub use bus_graph::{
-    RecordedBus, RecordedBusGraph, RecordedModulator, RecordedSidechainHistory, RecordedVca,
-};
+pub use bus_graph::{RecordedBus, RecordedBusGraph, RecordedSidechainHistory, RecordedVca};
 #[cfg(feature = "test-support")]
 pub mod mixer;
 #[cfg(not(feature = "test-support"))]
@@ -260,7 +258,7 @@ impl Drop for AudioCommandCapture {
 
 struct PendingRecord {
     transition: Option<transition::TransitionObserver>,
-    group: Option<Arc<crate::voice::group::GroupStart>>,
+    group: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     sequence: u64,
     sample: u64,
     command: commands::EncodedCommand,

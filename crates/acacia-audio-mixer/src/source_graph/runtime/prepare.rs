@@ -5,9 +5,9 @@ use acacia_audio_clock::ports::ControlHost;
 use super::super::{GraphLayout, SourceGraphOptions};
 use super::clip::GraphClip;
 use super::*;
-use crate::voice::granular::engine::GranulatorInternal;
 use acacia_audio_core::GraphErrorInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 #[cfg(feature = "test-support")]
 pub mod storage;
@@ -304,7 +304,7 @@ fn node_state(
         Kind::Input { name, .. } => NodeState::Input(inputs[name]),
         Kind::Constant { value } => NodeState::Constant(*value),
         Kind::Oscillator { options } => NodeState::Oscillator {
-            source: crate::voice::oscillator::Oscillator::new(*options),
+            source: acacia_audio_voice::voice::oscillator::Oscillator::new(*options),
             options: *options,
         },
         Kind::Clip {
@@ -325,11 +325,15 @@ fn node_state(
             options,
             autoplay,
         } => NodeState::Granular {
-            source: crate::voice::granular::Granulator::new(&clips[clip], *options, memory)
-                .map_err(|error| match error {
-                    acacia_audio_core::AudioError::MemoryBudget { .. } => error,
-                    _ => fail(error.to_string()),
-                })?,
+            source: acacia_audio_voice::voice::granular::Granulator::new(
+                &clips[clip],
+                *options,
+                memory,
+            )
+            .map_err(|error| match error {
+                acacia_audio_core::AudioError::MemoryBudget { .. } => error,
+                _ => fail(error.to_string()),
+            })?,
             playing: *autoplay,
         },
         Kind::Effect { effect, channels } => {
@@ -350,7 +354,7 @@ fn node_state(
                 ));
             }
             #[cfg(feature = "convolution")]
-            if let crate::EffectDefinition::BuiltIn(
+            if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                 config @ acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
             ) = &effect.effect
             {

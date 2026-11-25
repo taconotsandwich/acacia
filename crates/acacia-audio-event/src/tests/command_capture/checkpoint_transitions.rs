@@ -4,9 +4,10 @@ use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedTransition;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
+use acacia_audio_mixer::command::transition::TransitionBridge;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::{command::transition::TransitionBridge, voice::group::GroupStart};
+use acacia_audio_voice::voice::group::GroupStart;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -90,7 +91,7 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
         let gate = Arc::new(
             GroupStart::new(
                 vec![
-                    acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                    acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                         Arc::clone(&bridge_ready),
                         None,
                     ),

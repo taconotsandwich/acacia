@@ -2,11 +2,11 @@ use super::*;
 use crate::output::prepared::tests::{bridge, play};
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, voice::monitor::PlaybackState,
-    voice::monitor::VoiceMonitor, voice::source::VoiceSource,
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::{
+    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource,
 };
 
 #[test]
@@ -244,11 +244,11 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
 fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     let (mut producer, mut consumer, sender, control) = bridge(37);
     let monitor = VoiceMonitor::default();
-    let stretch = acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
-        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+    let stretch = acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
+        acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
             tempo: 4.0,
             transpose_semitones: 24.0,
-            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
         },
         1,
         192_000,

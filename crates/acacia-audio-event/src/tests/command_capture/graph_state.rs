@@ -2,7 +2,7 @@
 use acacia_audio_core::AudioCodec;
 use acacia_audio_core::clip::AudioClip;
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
@@ -17,8 +17,8 @@ use acacia_audio_mixer::source_graph::GraphSignal;
 use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::source_graph::SourceGraph;
 use acacia_audio_mixer::source_graph::SourceGraphOptions;
-use acacia_audio_mixer::voice::granular::GranularOptions;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 use super::*;
 use acacia_audio_mixer::source_graph::runtime::GraphRenderer;

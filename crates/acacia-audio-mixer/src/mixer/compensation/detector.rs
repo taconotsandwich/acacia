@@ -1,6 +1,6 @@
 use super::*;
-use crate::dsp::chain::MAX_EFFECTS;
 use acacia_audio_effects::DspSidechainInternal;
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::dsp::DspSidechain;
 test_access! {
 

@@ -1,7 +1,7 @@
 use super::Instrument;
 use super::parameter_value::invalid;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 

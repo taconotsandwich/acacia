@@ -292,7 +292,7 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
 
 #[test]
 fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
-    use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
+    use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
     use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -382,8 +382,8 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-    let (_producer, consumer) = acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
-    let (_release_producer, release) = acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
+    let (_producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
+    let (_release_producer, release) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
     let curve_memory = acacia_audio_core::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     // An outro stream without a loop region to leave is rejected.

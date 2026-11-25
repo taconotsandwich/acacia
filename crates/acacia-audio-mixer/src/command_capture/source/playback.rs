@@ -181,7 +181,7 @@ impl RecordedPlayback {
             } => {
                 validate_samples(&samples, sample_rate, channels)?;
                 let clip = pcm::prepare(samples, sample_rate, channels, &context.graphs.memory)?;
-                let granular = crate::voice::granular::Granulator::new(
+                let granular = acacia_audio_voice::voice::granular::Granulator::new(
                     &clip,
                     options,
                     &context.graphs.memory,

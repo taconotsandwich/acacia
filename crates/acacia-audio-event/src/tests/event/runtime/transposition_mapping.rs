@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinition {
     let mut data = definition(instrument);

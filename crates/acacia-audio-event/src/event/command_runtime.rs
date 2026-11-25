@@ -8,9 +8,10 @@ use acacia_loader::HandleState;
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::event::parameter_value::{ParameterValue, invalid};
 use acacia_audio_device::{AudioEventDefinition, EventCommand};
-use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterFlags};
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 impl AudioEvents {
     pub(super) fn update_command_instrument(

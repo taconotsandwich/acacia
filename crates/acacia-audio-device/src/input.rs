@@ -8,13 +8,13 @@ use acacia_audio_core::AudioInputPermission;
 use acacia_audio_mixer::input::AudioInputOptionsInternal;
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal;
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureShared};
-use acacia_audio_mixer::voice::stream::StreamingVoiceProducer;
-use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingCapabilities, input::types::AudioInputFormat,
     input::types::AudioInputOptions,
 };
 use acacia_audio_pcm::AudioPcmRead;
+use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
+use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_ecs::{EventWriter, ResMut};
 use convert::Converter;
 use monitor::Monitor;

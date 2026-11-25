@@ -14,7 +14,10 @@ pub(super) fn advance_virtual_gains(
     shape: RenderCallbackShape,
     scratch: &mut RenderScratch,
 ) {
-    let pan_modulated = has_modulation(voice, crate::ModulationTarget::Pan);
+    let pan_modulated = has_modulation(
+        voice,
+        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
+    );
     voice.fade.advance_frames(shape.frames as u32);
     voice.seek_ramp.advance_frames(shape.frames as u32);
     for frame in 0..shape.frames {
@@ -39,7 +42,7 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
-    let pan_modulated = has_modulation(voice, crate::ModulationTarget::Pan);
+    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
     let speaker_output = scratch
         .speaker_output
         .as_ref()
@@ -253,9 +256,9 @@ pub(super) fn apply_voice_gains(
 fn pan_at(
     curve: &acacia_audio_clock::AutomationCurve,
     base: f32,
-    modulators: Option<&mut crate::voice::effect_modulation::Modulators>,
+    modulators: Option<&mut acacia_audio_voice::voice::effect_modulation::Modulators>,
     shape: RenderCallbackShape,
-    inputs: &crate::voice::sidechain::SidechainInputs,
+    inputs: &acacia_audio_voice::voice::sidechain::SidechainInputs,
     frame: usize,
 ) -> f32 {
     let base = curve
@@ -264,9 +267,9 @@ fn pan_at(
     let Some(modulators) = modulators else {
         return base.clamp(-1.0, 1.0);
     };
-    crate::voice::modulation::evaluate(
+    acacia_audio_voice::voice::modulation::evaluate(
         modulators,
-        crate::ModulationTarget::Pan,
+        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
         f64::from(base),
         shape.sample_rate,
         inputs,
@@ -285,7 +288,10 @@ fn pan_balance_gains(pan: f32) -> (f32, f32) {
 }
 
 fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
-    let volume_modulated = has_modulation(voice, crate::ModulationTarget::Volume);
+    let volume_modulated = has_modulation(
+        voice,
+        acacia_audio_voice::voice::modulation::ModulationTarget::Volume,
+    );
     scratch.pre_fader.extend_from_slice(&scratch.processed);
     for (index, frame) in scratch
         .processed
@@ -300,9 +306,9 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
                     .unwrap_or(1.0),
             );
         let volume = if volume_modulated {
-            crate::voice::modulation::evaluate(
+            acacia_audio_voice::voice::modulation::evaluate(
                 &mut voice.modulators,
-                crate::ModulationTarget::Volume,
+                acacia_audio_voice::voice::modulation::ModulationTarget::Volume,
                 base,
                 shape.sample_rate,
                 &scratch.sidechain_inputs,
@@ -325,7 +331,10 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
     }
 }
 
-fn has_modulation(voice: &ActiveVoice, target: crate::ModulationTarget) -> bool {
+fn has_modulation(
+    voice: &ActiveVoice,
+    target: acacia_audio_voice::voice::modulation::ModulationTarget,
+) -> bool {
     voice
         .modulators
         .iter()

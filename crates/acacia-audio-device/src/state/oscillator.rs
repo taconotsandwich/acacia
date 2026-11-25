@@ -1,10 +1,9 @@
 use super::AudioState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
-use acacia_audio_mixer::voice::oscillator::OscillatorInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, state::options::PlayOptions, voice::oscillator::OscillatorOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_voice::voice::oscillator::OscillatorInternal;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 test_access! {
 
 #[derive(Clone, Copy)]
@@ -17,7 +16,7 @@ pub(crate) enum StartSource<'a> {
     ),
     Graph(&'a acacia_audio_mixer::source_graph::SourceGraph),
     Oscillator(OscillatorOptions),
-    Granular(&'a AudioClip, acacia_audio_mixer::voice::granular::GranularOptions),
+    Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
 }
 }
 
@@ -74,11 +73,11 @@ impl<'a> StartSource<'a> {
                     Ok(())
                 }
                 Self::Granular(clip, granular) => {
-                    acacia_audio_mixer::voice::granular::validate_clip(clip)?;
+                    acacia_audio_voice::voice::granular::validate_clip(clip)?;
                     granular.validate()?;
                     if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
                     {
-                        return Err(acacia_audio_mixer::voice::granular::invalid(
+                        return Err(acacia_audio_voice::voice::granular::invalid(
                             "granular",
                             "use granular looping and seek controls",
                         ));
@@ -172,7 +171,7 @@ impl AudioState {
         voice_id: VoiceId,
         phase: f64,
     ) -> Result<(), AudioError> {
-        acacia_audio_mixer::voice::oscillator::Oscillator::validate_phase(phase)?;
+        acacia_audio_voice::voice::oscillator::Oscillator::validate_phase(phase)?;
         self.oscillator(voice_id)?;
         self.send_control(AudioCommand::ResetOscillatorPhase { voice_id, phase })
     }

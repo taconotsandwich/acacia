@@ -5,10 +5,11 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
 use acacia_audio_mixer::{mixer::capture::AudioCaptureOptions, mixer::capture::AudioCaptureStatus};
 use acacia_audio_pcm::AudioCaptureFormat;
+use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;

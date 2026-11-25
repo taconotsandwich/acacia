@@ -4,19 +4,20 @@ use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_mixer::stream::restart::GraphStream;
-use acacia_audio_mixer::stream::restart::GraphStreamContext;
-use acacia_audio_mixer::stream::restart::RestartSignal;
 use acacia_audio_mixer::{
     config::AudioConfig, source_graph::GraphPin, source_graph::GraphReplacementState,
     source_graph::SourceGraphOptions, state::options::PlayOptions,
 };
+use acacia_audio_voice::stream::restart::GraphStream;
+use acacia_audio_voice::stream::restart::GraphStreamContext;
+use acacia_audio_voice::stream::restart::RestartSignal;
 
 #[path = "manual.rs"]
 mod manual;
 use acacia_audio_core::AudioCodec;
+use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
-use acacia_audio_mixer::{mixer::reclaim::reclaim_channel, stream::diagnostics::AudioDiagnostics};
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[test]
 fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
@@ -296,7 +297,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
 
 #[test]
 fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() {
-    use acacia_audio_mixer::voice::stream::{StreamingReadStatus, streaming_voice_with_latency};
+    use acacia_audio_voice::voice::stream::{StreamingReadStatus, streaming_voice_with_latency};
     let (mut producer, consumer) = streaming_voice_with_latency(1000, 1, 100).unwrap();
     let mut source = consumer.claim();
     let signal = RestartSignal::new(&acacia_audio_core::AudioMemory::default()).unwrap();
@@ -532,5 +533,5 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
 
 use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 use acacia_audio_codec::stream::source::StreamSource;
-use acacia_audio_mixer::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamDriver;
 use std::sync::Arc;

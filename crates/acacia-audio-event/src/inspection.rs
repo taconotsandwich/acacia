@@ -18,10 +18,9 @@ use crate::AudioEvents;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
 use acacia_audio_device::{AudioBankInfo, AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspParam;
-use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, stream::diagnostics::AudioDiagnosticsSnapshot,
-};
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsSnapshot;
 
 mod delivery;
 pub use delivery::DeliveryInspection;
@@ -113,10 +112,10 @@ pub struct AudioEventsInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEventInspection {
-    pub id: acacia_audio_mixer::event::AudioEventId,
+    pub id: acacia_audio_core::AudioEventId,
     pub name: String,
     pub asset_reference: Option<String>,
-    pub parent: Option<acacia_audio_mixer::event::AudioEventId>,
+    pub parent: Option<acacia_audio_core::AudioEventId>,
     pub bus: String,
     pub state: crate::EventState,
     pub volume: f32,

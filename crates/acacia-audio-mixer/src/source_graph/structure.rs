@@ -20,7 +20,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 let SourceGraphNodeKind::Effect { effect, .. } = &node.kind else {
                     return Ok(node.kind.input_pins_with(&[]));
                 };
-                if let crate::EffectDefinition::BuiltIn(config) = &effect.effect {
+                if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) = &effect.effect {
                     return Ok(node.kind.input_pins_with(config.kind().params()));
                 }
                 let mut pins = node.kind.input_pins_with(&[]);

@@ -11,7 +11,7 @@ use acacia_scripting_core::{
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
 static MONITORS: OnceLock<Mutex<HashMap<u64, VoiceMonitor>>> = OnceLock::new();
 

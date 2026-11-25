@@ -1,11 +1,11 @@
-use acacia_audio_mixer::stream::prefetch::AudioStreamPrefetchInternal;
+use acacia_audio_voice::stream::prefetch::AudioStreamPrefetchInternal;
 use std::sync::Arc;
 
 use super::AudioState;
 use crate::AudioBankLease;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioClip, AudioError};
-use acacia_audio_mixer::stream::prefetch::AudioStreamPrefetch;
+use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
 
 #[derive(Default)]
 pub(crate) struct DeliveryState {

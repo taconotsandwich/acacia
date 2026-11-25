@@ -1,9 +1,9 @@
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
 use super::play::validate_non_negative;
@@ -12,16 +12,16 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::state::validate_render_format;
-use acacia_audio_mixer::voice::monitor::{PlaybackState, VoiceMonitor};
-use acacia_audio_mixer::voice::scoring::VirtualVoice;
-use acacia_audio_mixer::voice::source::VoiceState;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumer;
-use acacia_audio_mixer::voice::stream::StreamingVoiceProducer;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{
     AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState,
     AudioPcmStreamPlaybackState,
 };
+use acacia_audio_voice::voice::monitor::{PlaybackState, VoiceMonitor};
+use acacia_audio_voice::voice::scoring::VirtualVoice;
+use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
+use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
 test_access! {
 
 /// How a live stream starts.
@@ -202,7 +202,7 @@ impl AudioState {
                     .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
             },
         )?;
-        let (producer, consumer) = acacia_audio_mixer::voice::stream::streaming_voice_with_drift(
+        let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
             options.channels,
             options.latency_ms,
@@ -303,9 +303,9 @@ impl AudioState {
                 key_off: false,
                 preset_pending: false,
                 virtualization: Default::default(),
-                modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+                modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
                 effects: Default::default(),
-                sends: [None; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+                sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
                 spatializer: None,
                 listeners: Default::default(),
                 monitor: Some(monitor.clone()),
@@ -360,7 +360,7 @@ impl AudioState {
                     time_stretch_format: Some(time_stretch_format),
                     time_stretch_prepared: false,
                     transpose_automation: Default::default(),
-                    modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+                    modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
                     oscillator: None,
                     graph: None,
                     granular: None,
@@ -368,7 +368,7 @@ impl AudioState {
                     tape_speed: 1.0,
                     automation: Default::default(),
                     pcm: std::array::from_fn(|_| None),
-                    sends: [None; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+                    sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
                     effect_order: Default::default(),
                     effects: std::array::from_fn(|_| None),
                     monitor: monitor.clone(),

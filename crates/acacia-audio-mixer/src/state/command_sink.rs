@@ -4,8 +4,8 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use crate::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_clock::DspClock;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[derive(Clone)]
 pub struct CommandSink {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 
 impl MixerEngine {
     /// Install the prepared processor when tempo processing is first enabled,
@@ -7,7 +7,7 @@ impl MixerEngine {
     pub(super) fn set_voice_time_stretch(
         &mut self,
         voice_id: VoiceId,
-        options: crate::TimeStretchOptions,
+        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
         mut prepared: Option<Box<PreparedTimeStretch>>,
     ) {
         if let Some(voice) = self.voice_mut(&voice_id) {

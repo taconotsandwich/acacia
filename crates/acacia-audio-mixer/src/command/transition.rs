@@ -15,9 +15,9 @@ pub struct VoiceTransition {
     #[cfg(not(feature = "test-support"))]
     pub(crate) old: Box<[VoiceId]>,
     #[cfg(feature = "test-support")]
-    pub start: Arc<crate::voice::group::GroupStart>,
+    pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) start: Arc<crate::voice::group::GroupStart>,
+    pub(crate) start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     #[cfg(feature = "test-support")]
     pub progress: Arc<crate::event::transition_status::TransitionProgress>,
     #[cfg(not(feature = "test-support"))]
@@ -68,7 +68,7 @@ pub struct VoiceTransition {
 pub struct TransitionBridge {
     pub slot: usize,
     pub voice: VoiceId,
-    pub start: Arc<crate::voice::group::GroupStart>,
+    pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     pub remaining: u64,
     pub last_sample: Option<u64>,
     pub running: bool,
@@ -100,12 +100,16 @@ impl VoiceTransition {
         }
     }
 
-    pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+    pub(crate) fn report(
+        &self,
+        state: acacia_audio_voice::voice::monitor::PlaybackState,
+        sample: u64,
+    ) {
         if state.is_terminal() {
             if let Some(bridge) = &self.bridge {
                 bridge.start.cancel();
             }
-            if state == crate::PlaybackState::Rejected {
+            if state == acacia_audio_voice::voice::monitor::PlaybackState::Rejected {
                 self.start.reject();
             } else {
                 self.start.cancel();
@@ -116,7 +120,10 @@ impl VoiceTransition {
         }
     }
 
-    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+    pub(crate) fn route_delivery(
+        &mut self,
+        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
+    ) {
         for voice in self.voices.iter_mut().flatten() {
             if let Some(monitor) = &mut voice.monitor {
                 monitor.route_voice_delivery(queue.clone(), &mut voice.marker_writer);
@@ -190,9 +197,9 @@ impl ActiveVoiceInternal for ActiveVoice {
                 start,
             } => Self::new(
                 voice_id,
-                VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
-                    oscillator,
-                )),
+                VoiceSampleSource::Oscillator(
+                    acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator),
+                ),
                 rate,
                 1,
                 start,
@@ -256,7 +263,7 @@ pub trait VoiceTransitionInternal {
     fn from_parts(
         voices: Box<[Option<ActiveVoice>]>,
         old: Box<[VoiceId]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         progress: Arc<crate::event::transition_status::TransitionProgress>,
         at: u64,
         fade_at: Option<u64>,
@@ -274,7 +281,7 @@ impl VoiceTransitionInternal for VoiceTransition {
     fn from_parts(
         voices: Box<[Option<ActiveVoice>]>,
         old: Box<[VoiceId]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         progress: Arc<crate::event::transition_status::TransitionProgress>,
         at: u64,
         fade_at: Option<u64>,

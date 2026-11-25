@@ -31,10 +31,10 @@ use acacia_audio_effects::dsp::DspValue;
 #[cfg(feature = "ffi")]
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
-use acacia_audio_mixer::voice::modulation::ModulationTarget;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
+use acacia_audio_voice::voice::modulation::ModulationTarget;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::{borrow::Cow, sync::atomic::Ordering};

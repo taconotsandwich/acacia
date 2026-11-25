@@ -1,8 +1,9 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::{command::AudioCommand, voice::modulation::ModulatorAction};
+use acacia_audio_voice::voice::modulation::ModulatorAction;
 
 #[test]
 fn modulator_ffi_controls_preserve_identity_and_queue_order() {

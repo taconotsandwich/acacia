@@ -5,18 +5,18 @@ use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_device::command_capture::AudioCommandCapture;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::input::drift::AudioInputDriftOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_mixer::{
+use acacia_audio_voice::drift::AudioInputDriftOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
     voice::stream::streaming_voice_with_latency,
 };
 
 use super::*;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 pub(super) fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
     let channels = stream.monitor().channels();
@@ -137,7 +137,7 @@ fn command_capture_replays_a_rejected_outro_stream_start() {
 
 #[test]
 fn command_capture_replays_grouped_streams_after_both_producers_are_ready() {
-    use acacia_audio_mixer::voice::group::GroupStart;
+    use acacia_audio_voice::voice::group::GroupStart;
     use std::sync::Arc;
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -177,7 +177,7 @@ fn command_capture_replays_input_clock_drift_without_a_live_capture_device() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (mut producer, consumer) =
-        acacia_audio_mixer::voice::stream::buffer::streaming_voice_with_drift(
+        acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
             24000,
             1,
             40,
@@ -216,7 +216,7 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
         panic!()
     };
     start.time_stretch = Some(
-        acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+        acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
             TimeStretchOptions {
                 tempo: 0.8,
                 transpose_semitones: 2.0,

@@ -1,8 +1,8 @@
 use super::*;
 use crate::AudioCommand;
 use crate::dsp::chain::EffectChainInternal;
-use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_effects::PreparedDspValueInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 #[path = "bus_preset.rs"]
 #[cfg(feature = "test-support")]
@@ -62,12 +62,12 @@ impl MixerEngine {
                     if let Some(monitor) = &voice.monitor {
                         monitor.set_preset_ready(true);
                     }
-                    voice.modulators =
-                        modulators.map(|m| m.map(crate::voice::modulation::ModulatorState::new));
+                    voice.modulators = modulators
+                        .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
                     if voice.key_off {
                         voice.key_off();
                     }
-                    let automation = crate::voice::routing::remap_send_values(
+                    let automation = acacia_audio_voice::voice::routing::remap_send_values(
                         &voice.sends,
                         &sends,
                         &mut voice.send_automation,
@@ -102,7 +102,7 @@ impl MixerEngine {
                 let retired = if let Some(bus) = self
                     .graph
                     .find_bus_mut(bus)
-                    .filter(|_| slot < crate::dsp::chain::MAX_EFFECTS)
+                    .filter(|_| slot < acacia_audio_effects::MAX_EFFECTS)
                 {
                     bus.effects.bypass[slot] = bypass;
                     bus.meter.effects[slot].reset();
@@ -126,7 +126,7 @@ impl MixerEngine {
             } => {
                 let retired = if let Some(voice) = self
                     .voice_mut(&voice_id)
-                    .filter(|_| slot < crate::dsp::chain::MAX_EFFECTS)
+                    .filter(|_| slot < acacia_audio_effects::MAX_EFFECTS)
                 {
                     voice.effects.bypass[slot] = bypass;
                     voice

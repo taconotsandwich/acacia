@@ -43,7 +43,9 @@ impl GraphScratch {
             .ok_or_else(invalid)?;
         let modulation_bytes = limits
             .max_frames
-            .checked_mul(size_of::<[f32; crate::MAX_MODULATORS]>())
+            .checked_mul(size_of::<
+                [f32; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+            >())
             .and_then(|bytes| bytes.checked_mul(2))
             .filter(|bytes| *bytes <= isize::MAX as usize)
             .ok_or_else(invalid)?;

@@ -1,6 +1,6 @@
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
-use crate::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
 use acacia_audio_clock::FadeInternal;
@@ -62,7 +62,7 @@ impl ActiveVoice {
             key_off: false,
             modulators: start
                 .modulators
-                .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
+                .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new)),
             pcm: std::array::from_fn(|_| None),
             sends: start.sends,
             send_automation: Default::default(),
@@ -75,7 +75,7 @@ impl ActiveVoice {
             marker_writer: start
                 .monitor
                 .as_ref()
-                .and_then(crate::VoiceMonitor::take_marker_writer),
+                .and_then(acacia_audio_voice::voice::monitor::VoiceMonitor::take_marker_writer),
             monitor: start.monitor,
             id,
             sample_source,

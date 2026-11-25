@@ -24,8 +24,6 @@ pub mod schema;
 pub mod source_graph;
 pub mod spatial;
 pub mod state;
-pub mod stream;
-pub mod voice;
 
 pub use command::AudioCommand;
 pub use command::VoiceStart;
@@ -34,7 +32,6 @@ pub use command_capture::RecordedBusGraph;
 pub use command_capture::RecordedMixerCommand;
 pub use command_capture::RecordedMixerState;
 pub use command_capture::RecordedMixerVoice;
-pub use command_capture::RecordedModulator;
 pub use command_capture::RecordedSidechainHistory;
 pub use command_capture::RecordedSpatialListener;
 pub use command_capture::RecordedSpatialVoice;
@@ -87,25 +84,6 @@ pub use source_graph::SourceGraphNode;
 pub use source_graph::SourceGraphNodeKind;
 pub use source_graph::SourceGraphOptions;
 pub use source_graph::WindOptions;
-pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
-pub use voice::preset::{AudioPreset, EffectDefinition, EffectPreset};
-pub use voice::routing::VoiceSend;
-pub use voice::time_stretch::{TimeStretchOptions, TimeStretchQuality};
-pub use voice::{
-    granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
-    modulation::{
-        LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
-        ModulatorAction, ModulatorHandle, ModulatorOwner, ModulatorSource,
-    },
-    oscillator::OscillatorOptions,
-    pool::VoicePool,
-    scoring::VirtualVoice,
-    source::{VoiceSource, VoiceState},
-    stream::{
-        STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceMonitor,
-        StreamingVoiceProducer, streaming_voice, streaming_voice_with_latency,
-    },
-};
 
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
@@ -117,13 +95,13 @@ pub use state::options::{Placement, PlayOptions};
 mod output_mode;
 pub use backend::{AudioBackend, AudioBackendInfo};
 pub use event::{
-    ActiveSnapshot, AudioBusBindings, AudioEventId, AudioSnapshotLoader, Automation,
-    AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
-    ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS,
-    ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy,
-    VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings,
-    bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status,
-    validate_group, validate_name, virtual_behavior,
+    ActiveSnapshot, AudioBusBindings, AudioSnapshotLoader, Automation, AutomationTarget,
+    BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking, ConcurrencyRule,
+    ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS, ParameterDefinition,
+    ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy, VirtualBehavior,
+    VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings, bus_meters,
+    concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group,
+    validate_name, virtual_behavior,
 };
 pub use mixer::BusCpuCost;
 pub use output_mode::AudioOutputMode;
@@ -131,7 +109,6 @@ pub use processor::{
     AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind,
     AudioProcessorRegistry, AudioProcessors,
 };
-pub use stream::diagnostics::AudioDiagnosticsSnapshot;
 pub mod input;
 pub use event::transition_status::TransitionPhase;
 pub mod channels;
@@ -157,3 +134,15 @@ mod analyzer_tests;
 pub use event::bus_meters::{AudioBusMeter, AudioBusMeterInspection};
 
 pub use event::snapshot;
+
+#[cfg(test)]
+#[path = "tests/voice/group_storage.rs"]
+mod voice_group_storage_tests;
+
+#[cfg(test)]
+#[path = "tests/voice/delivery.rs"]
+mod voice_delivery_tests;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/stream/set.rs"]
+mod stream_set_tests;

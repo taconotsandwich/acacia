@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
 ) -> i32 {
     event::read(|events| {
         let marker = events
-            .marker(acacia_audio_mixer::event::AudioEventId(id), marker)
+            .marker(acacia_audio_core::AudioEventId(id), marker)
             .ok_or_else(|| acacia_audio_core::AudioError::InvalidEvent("unknown marker".into()))?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.

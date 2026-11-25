@@ -14,11 +14,11 @@ use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_device::{
     AudioEventDefinition, Instrument, event::stinger::MusicSync, event::stinger::Stinger,
 };
-use acacia_audio_mixer::event::AudioEventId;
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

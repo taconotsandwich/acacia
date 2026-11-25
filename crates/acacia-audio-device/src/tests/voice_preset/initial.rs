@@ -9,8 +9,10 @@ use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
-    state::options::PlayOptions, voice::monitor::PlaybackState, voice::monitor::VoiceMonitor,
-    voice::preset::AudioPreset,
+    state::options::PlayOptions,
+};
+use acacia_audio_voice::{
+    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::preset::AudioPreset,
 };
 use acacia_loader::Handle;
 

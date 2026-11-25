@@ -53,7 +53,7 @@ mod transposition;
 pub mod voice_pass;
 #[cfg(not(feature = "test-support"))]
 mod voice_pass;
-use crate::voice::stream::StreamingReadStatus;
+use acacia_audio_voice::voice::stream::StreamingReadStatus;
 
 use acacia_audio_core::resample;
 use resample::{ResampleSpec, convert_source_format_into, streaming_input_frames};

@@ -19,9 +19,9 @@ fn monitored_ramp(
     mixer: &mut MixerEngine,
     clip: &Arc<[f32]>,
     start_at: Option<u64>,
-) -> acacia_audio_mixer::voice::monitor::VoiceMonitor {
+) -> acacia_audio_voice::voice::monitor::VoiceMonitor {
     let monitor =
-        acacia_audio_mixer::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+        acacia_audio_voice::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     play_ramp(
         mixer,
         clip,
@@ -49,7 +49,7 @@ fn a_scheduled_stop_cuts_the_voice_on_its_sample_inside_a_block() {
     assert!(output[44..].iter().all(|sample| *sample == 0.0));
     assert!(mixer.active_voices.is_empty());
     let status = monitor.read();
-    assert_eq!(status.state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopped);
+    assert_eq!(status.state, acacia_audio_voice::voice::monitor::PlaybackState::Stopped);
     assert_eq!(status.dsp_sample, 300);
     assert_eq!(mixer.drain_reclaims(), 1);
 }
@@ -72,7 +72,7 @@ fn a_scheduled_fade_out_starts_on_its_sample() {
     assert!(output[140..].iter().all(|sample| *sample == 0.0));
     assert!(mixer.active_voices.is_empty());
     let status = monitor.read();
-    assert_eq!(status.state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopped);
+    assert_eq!(status.state, acacia_audio_voice::voice::monitor::PlaybackState::Stopped);
     assert_eq!(status.dsp_sample, 396);
 }
 
@@ -89,12 +89,12 @@ fn a_stop_already_due_applies_at_once() {
     let voice = mixer.active_voices.get(&VoiceId(1)).unwrap();
     assert_eq!(voice.state, VoiceState::Stopping);
     let status = monitor.read();
-    assert_eq!(status.state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopping);
+    assert_eq!(status.state, acacia_audio_voice::voice::monitor::PlaybackState::Stopping);
     assert_eq!(status.dsp_sample, 256);
 
     stop_at(&mut mixer, 256, Fade::NONE);
     assert!(mixer.active_voices.is_empty());
-    assert_eq!(monitor.read().state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, acacia_audio_voice::voice::monitor::PlaybackState::Stopped);
 }
 
 #[test]
@@ -102,12 +102,12 @@ fn a_stop_at_or_before_a_scheduled_start_cancels_the_voice() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
-    assert_eq!(monitor.read().state, acacia_audio_mixer::voice::monitor::PlaybackState::Scheduled);
+    assert_eq!(monitor.read().state, acacia_audio_voice::voice::monitor::PlaybackState::Scheduled);
 
     stop_at(&mut mixer, 1_000, Fade::linear(0.5));
 
     assert!(mixer.scheduled_voices.is_empty());
-    assert_eq!(monitor.read().state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, acacia_audio_voice::voice::monitor::PlaybackState::Stopped);
     assert_eq!(mixer.drain_reclaims(), 1);
     mixer.advance_clock(1_000);
     let output = render_mono(&mut mixer, 64);
@@ -122,7 +122,7 @@ fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
 
     stop_at(&mut mixer, 1_010, Fade::NONE);
-    assert_eq!(monitor.read().state, acacia_audio_mixer::voice::monitor::PlaybackState::Scheduled);
+    assert_eq!(monitor.read().state, acacia_audio_voice::voice::monitor::PlaybackState::Scheduled);
     mixer.advance_clock(992);
     let output = render_mono(&mut mixer, 64);
 
@@ -133,7 +133,7 @@ fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
     assert!(output[18..].iter().all(|sample| *sample == 0.0));
     assert!(mixer.active_voices.is_empty());
     let status = monitor.read();
-    assert_eq!(status.state, acacia_audio_mixer::voice::monitor::PlaybackState::Stopped);
+    assert_eq!(status.state, acacia_audio_voice::voice::monitor::PlaybackState::Stopped);
     assert_eq!(status.dsp_sample, 1_010);
 }
 

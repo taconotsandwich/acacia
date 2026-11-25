@@ -1,8 +1,8 @@
 use crate::AudioOwnerId;
 use crate::ffi::event::{change, mutate, read};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 

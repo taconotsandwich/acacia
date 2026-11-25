@@ -89,7 +89,7 @@ impl AudioState {
             return Ok(&tracked.transpose_automation);
         }
         Ok(&tracked.automation[target.voice_slot(|bus, tap| {
-            acacia_audio_mixer::voice::routing::send_slot(&tracked.sends, bus, tap)
+            acacia_audio_voice::voice::routing::send_slot(&tracked.sends, bus, tap)
         })?])
     }
 
@@ -147,7 +147,7 @@ impl AudioState {
             let slot = handle
                 .target()
                 .voice_slot(|bus, tap| {
-                    acacia_audio_mixer::voice::routing::send_slot(&tracked.sends, bus, tap)
+                    acacia_audio_voice::voice::routing::send_slot(&tracked.sends, bus, tap)
                 })
                 .expect("validated target");
             tracked.automation[slot] = track;

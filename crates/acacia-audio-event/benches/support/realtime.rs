@@ -7,10 +7,10 @@ use acacia_audio_mixer::mixer::{
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
 };
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::stream::worker::StreamDriver;
-use acacia_audio_mixer::stream::worker::StreamOpen;
-use acacia_audio_mixer::voice::{fade::Fade, source::VoiceSource};
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamOpen;
+use acacia_audio_voice::voice::{fade::Fade, source::VoiceSource};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -193,7 +193,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                     )
                     .unwrap()
                 }),
-                monitor: Some(acacia_audio_mixer::voice::monitor::VoiceMonitor::default()),
+                monitor: Some(acacia_audio_voice::voice::monitor::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,
                 volume: 0.01,
@@ -344,7 +344,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
 }
 
 fn wait_for_buffers(
-    monitors: &[acacia_audio_mixer::voice::stream::StreamingVoiceMonitor],
+    monitors: &[acacia_audio_voice::voice::stream::StreamingVoiceMonitor],
     frames: usize,
 ) {
     for _ in 0..10_000_000 {

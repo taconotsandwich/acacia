@@ -292,7 +292,7 @@ fn validate_kind<H: ControlHost>(id: u32, kind: &SourceGraphNodeKind<H>) -> Resu
             .validate()
             .map_err(|error| GraphError::new(Some(id), Some("options"), error.to_string()))?,
         Kind::Effect { effect, .. } => {
-            if matches!(&effect.effect, crate::EffectDefinition::BuiltIn(config) if config.sidechain().is_some())
+            if matches!(&effect.effect, acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) if config.sidechain().is_some())
             {
                 return Err(fail(
                     "effect.sidechain",

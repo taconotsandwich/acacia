@@ -22,7 +22,8 @@ use crate::{
 use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::ffi::options::resolve_fade;
-use acacia_audio_mixer::{input::drift::AudioInputDriftOptions, input::types::AudioInputOptions};
+use acacia_audio_mixer::input::types::AudioInputOptions;
+use acacia_audio_voice::drift::AudioInputDriftOptions;
 
 const WITH_STATE: &str = "AudioInput or AudioState resource or world not found";
 

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]

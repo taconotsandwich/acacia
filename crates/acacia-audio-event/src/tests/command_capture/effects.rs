@@ -11,10 +11,10 @@ use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::command_capture::RecordedPreparedCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
-use acacia_audio_mixer::{
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
 

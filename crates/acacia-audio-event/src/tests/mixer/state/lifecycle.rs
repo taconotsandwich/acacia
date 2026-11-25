@@ -9,7 +9,7 @@ fn apply_speed_of_sound_updates_field() {
 
 #[test]
 fn play_scheduled_queues_and_dispatches() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -47,7 +47,7 @@ fn play_scheduled_queues_and_dispatches() {
 
 #[test]
 fn play_scheduled_dispatches_by_dsp_sample() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -88,7 +88,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
 
 #[test]
 fn play_scheduled_dispatches_during_render() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -118,7 +118,7 @@ fn play_scheduled_dispatches_during_render() {
 
 #[test]
 fn render_dispatches_all_due_scheduled_voices() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -152,7 +152,7 @@ fn render_dispatches_all_due_scheduled_voices() {
 
 #[test]
 fn render_chunks_callbacks_larger_than_prepared_buffers() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig {
         buffer_size: 8,
@@ -193,7 +193,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
 
 #[test]
 fn render_matches_non_stereo_callback_sample_count() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig {
         buffer_size: 4,
@@ -232,7 +232,7 @@ fn render_matches_non_stereo_callback_sample_count() {
 
 #[test]
 fn non_stereo_fade_advances_once_per_frame() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -268,7 +268,7 @@ fn non_stereo_fade_advances_once_per_frame() {
 
 #[test]
 fn warmed_render_reuses_scratch_capacity() {
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -326,7 +326,7 @@ fn warmed_render_reuses_scratch_capacity() {
 #[test]
 fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
-    use acacia_audio_mixer::voice::source::VoiceSource;
+    use acacia_audio_voice::voice::source::VoiceSource;
 
     const FRAMES: usize = 4;
     const CHANNELS: usize = 1;

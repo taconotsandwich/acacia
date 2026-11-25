@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_mixer::voice::modulation::control::{
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
+use acacia_audio_voice::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
 };
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
@@ -57,7 +57,7 @@ impl AudioMixer {
                     })
                     .map(|effect| &effect.parameters[..])
             })?;
-            if let acacia_audio_mixer::voice::modulation::ModulationTarget::SendLevel {
+            if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel {
                 bus: target,
                 ..
             } = modulator.target

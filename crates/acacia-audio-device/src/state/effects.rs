@@ -5,16 +5,16 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 impl AudioState {
     fn effect_voice(&self, voice: VoiceId) -> Option<&TrackedVoice> {
@@ -294,7 +294,7 @@ impl AudioState {
             .expect("validated voice");
         tracked.effect_order.install(slot, control.is_some());
         if let Some(previous) = &tracked.effects[slot] {
-            acacia_audio_mixer::voice::effect_modulation::retire_effect(
+            acacia_audio_voice::voice::effect_modulation::retire_effect(
                 &mut tracked.modulators,
                 slot,
                 previous.kind,

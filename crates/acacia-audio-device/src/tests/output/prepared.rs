@@ -3,11 +3,11 @@ use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, voice::monitor::PlaybackState,
-    voice::monitor::VoiceMonitor, voice::source::VoiceSource,
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::{
+    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
@@ -241,7 +241,7 @@ fn producer_starvation_keeps_device_time_and_resumes_from_the_unplayed_source() 
 fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let (mut producer, mut consumer, sender, control) = bridge(64);
     let (mut source, stream) =
-        acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&[0.25; 2048]);
     sender
@@ -287,7 +287,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
 fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
     let (mut source, stream) =
-        acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&(1..=64).map(|n| n as f32).collect::<Vec<_>>());
     sender
@@ -371,7 +371,7 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
 fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
     let (mut source, stream) =
-        acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&[0.25; 8]);
     source.finish();
@@ -401,7 +401,7 @@ fn a_discarded_resampled_tail_still_retires_its_natural_stream_end() {
     for discard_tail in [false, true] {
         let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 480);
         let (mut source, stream) =
-            acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 500)
+            acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 500)
                 .unwrap();
         let observed = stream.monitor();
         assert_eq!(source.write_interleaved(&vec![0.25; 12_384]), 12_384);

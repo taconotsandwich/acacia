@@ -7,11 +7,11 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::event::transition::TransitionDestinationInternal as _;
 use acacia_audio_device::state::play::transition::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_device::{EventTransition, Instrument};
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_loader::{Handle, HandleState};
 use std::sync::Arc;
@@ -25,7 +25,7 @@ pub(super) struct PendingTransition {
     pub fade: Fade,
     pub late_policy: TransitionLatePolicy,
     pub at: Option<ScheduledTime>,
-    pub start: Option<Arc<acacia_audio_mixer::voice::group::GroupStart>>,
+    pub start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     pub old: acacia_audio_core::memory::vector::DspVec<EventVoice>,
     pub instrument: Option<Arc<PreparedLayer>>,
     pub bridge_seconds: Option<f64>,

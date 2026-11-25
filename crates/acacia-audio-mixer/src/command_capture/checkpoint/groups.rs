@@ -2,8 +2,8 @@ use super::queue::CapturedQueue;
 
 use super::*;
 
-use crate::voice::group::GroupStart;
 use acacia_audio_capture_api::RecordedGroupGate;
+use acacia_audio_voice::voice::group::GroupStart;
 
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};

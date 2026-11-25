@@ -25,9 +25,9 @@ struct SnapshotActivation {
     data: Arc<Definition>,
     manual: Option<SnapshotClaim>,
 #[cfg(feature="test-support")]
-    pub owners: DspVec<(crate::AudioEventId, SnapshotClaim)>,
+    pub owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
 #[cfg(not(feature="test-support"))]
-    owners: DspVec<(crate::AudioEventId, SnapshotClaim)>,
+    owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
     order: u64,
 }
 }
@@ -141,7 +141,7 @@ impl Snapshots {
     pub fn release(
         &mut self,
         name: &str,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         sample: u64,
         rate: u32,
         fade: Fade,
@@ -160,7 +160,7 @@ impl Snapshots {
     pub fn set_intensity(
         &mut self,
         name: &str,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         sample: u64,
         rate: u32,
         intensity: f32,

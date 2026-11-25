@@ -5,7 +5,7 @@ use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::source_graph::GraphSignal;
 use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
+use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
 
 use super::*;
 use acacia_audio_device::processor::AudioProcessors;

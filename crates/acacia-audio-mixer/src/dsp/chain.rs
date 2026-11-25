@@ -1,7 +1,7 @@
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 
-use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::{MAX_EFFECTS, dsp::DspEffect};
 
 use acacia_audio_core::RenderLimits;
 
@@ -20,7 +20,6 @@ pub use parameters::PreparedEffect;
 pub mod preparation;
 pub use preparation::{EffectImpulse, EffectPreparation};
 
-pub const MAX_EFFECTS: usize = 8;
 test_access! {
 
 #[derive(Clone, Copy)]
@@ -96,7 +95,7 @@ impl EffectChain {
         buffer: &mut [f32],
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
-        modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
+        modulation: Option<&acacia_audio_voice::voice::modulation::block::ModulationBlock>,
         sidechains: impl Fn(acacia_audio_core::BusId) -> Option<acacia_audio_effects::DspSidechain<'a>>,
         mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
@@ -151,7 +150,7 @@ impl EffectChain {
 
     pub(crate) fn tail_frames(
         &self,
-        modulators: &crate::voice::effect_modulation::Modulators,
+        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
     ) -> usize {
         self.slots
             .iter()
@@ -184,12 +183,12 @@ impl EffectChain {
         &self,
         slot: usize,
         next: Option<&PreparedEffect>,
-        modulators: &mut crate::voice::effect_modulation::Modulators,
+        modulators: &mut acacia_audio_voice::voice::effect_modulation::Modulators,
     ) {
         if let Some(previous) = &self.slots[slot]
             && next.is_none_or(|next| !next.preserves_identity_of(previous))
         {
-            crate::voice::effect_modulation::retire_effect(
+            acacia_audio_voice::voice::effect_modulation::retire_effect(
                 modulators,
                 slot,
                 previous.processor.kind(),
@@ -201,7 +200,7 @@ impl EffectChain {
 
         pub(crate) fn sync_modulation(
             &mut self,
-            modulators: &crate::voice::effect_modulation::Modulators,
+            modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
         ) {
             for (slot, effect) in self.slots.iter_mut().enumerate() {
                 if let Some(effect) = effect {

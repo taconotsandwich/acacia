@@ -3,6 +3,7 @@ use crate::event::TriggerStatus;
 use crate::live_update::AudioLiveEdit;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioEventDefinition;
@@ -15,7 +16,6 @@ use acacia_audio_device::{
     event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
     event::tempo::SegmentCues, event::tempo::TimelineTempo,
 };
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 
 const BEAT: usize = 24_000;

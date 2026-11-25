@@ -9,9 +9,9 @@ use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::event::parameter_value::invalid;
 use acacia_audio_device::{AudioEventDefinition, Instrument};
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::state::options::Placement;
 
 mod layers;

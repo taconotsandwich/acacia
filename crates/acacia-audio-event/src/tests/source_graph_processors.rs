@@ -9,12 +9,12 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::source_graph::GraphSignal;
 use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::GranularOptions;
 
 use super::*;
 #[cfg(feature = "convolution")]
 use acacia_audio_core::SpeakerLayoutInternal;
-use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 #[test]
 fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
@@ -438,7 +438,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
-    let mut expected = acacia_audio_mixer::voice::granular::Granulator::new(
+    let mut expected = acacia_audio_voice::voice::granular::Granulator::new(
         &data,
         granular,
         &acacia_audio_core::AudioMemory::default(),

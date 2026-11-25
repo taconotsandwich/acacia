@@ -4,7 +4,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_mixer::{voice::oscillator::Oscillator, voice::oscillator::OscillatorOptions};
+use acacia_audio_voice::{voice::oscillator::Oscillator, voice::oscillator::OscillatorOptions};
 
 #[test]
 fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {

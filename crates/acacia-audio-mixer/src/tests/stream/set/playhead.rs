@@ -1,9 +1,9 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
-use crate::voice::monitor::VoiceMonitorInternal;
 use crate::{AudioCommand, AudioConfig, VoiceStart};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 const RATE: u32 = 1_000;
 const FRAMES: usize = 4_096;
@@ -77,7 +77,7 @@ fn play(
     count: &Arc<StreamCounter>,
     start: u64,
     region: Option<std::ops::Range<u64>>,
-    monitor: Option<crate::VoiceMonitor>,
+    monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
 ) {
     let (stream, release) = open(set, count, start, region.is_some(), region.clone(), 1);
     engine
@@ -138,7 +138,7 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let mut engine = engine();
-    let monitor = crate::VoiceMonitor::from_cues(
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::from_cues(
         &[
             acacia_audio_core::AudioCue {
                 frame: 2000,
@@ -183,14 +183,14 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     assert!((monitor.position_seconds() - 2.062).abs() < 1e-9);
     assert_eq!(
         monitor.poll_marker(),
-        Some(crate::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
             index: 0,
             dsp_sample: 66
         })
     );
     assert_eq!(
         monitor.poll_marker(),
-        Some(crate::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
             index: 1,
             dsp_sample: 76
         })

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::EventCommand;
@@ -8,7 +9,6 @@ use acacia_audio_device::Instrument;
 use acacia_audio_device::Marker;
 use acacia_audio_device::Region;
 use acacia_audio_device::TimelineAction;
-use acacia_audio_mixer::event::AudioEventId;
 
 fn looping() -> AudioEventDefinition {
     let mut data = definition(Instrument::Layered {

@@ -315,6 +315,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -434,6 +435,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -556,6 +558,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -625,6 +628,7 @@ dependencies = [
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -697,6 +701,27 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-voice"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "hound",
+ "postcard",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -6,10 +6,10 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-analysis/test-support", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-analysis/test-support", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support"]
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-pcm/wav", "acacia-audio-core/wav"]
-convolution = ["acacia-audio-effects/convolution"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-pcm/wav", "acacia-audio-core/wav", "acacia-audio-voice/wav"]
+convolution = ["acacia-audio-effects/convolution", "acacia-audio-voice/convolution"]
 analysis = ["acacia-audio-analysis/analysis"]
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
@@ -38,6 +38,7 @@ acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
 acacia-audio-midi = { path = "../acacia-audio-midi" }
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
 acacia-audio-pcm = { path = "../acacia-audio-pcm" }
+acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
@@ -76,6 +77,7 @@ cpal = { workspace = true, features = ["wasm-bindgen"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-audio-voice = { path = "../acacia-audio-voice", features = ["test-support"] }
 criterion.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

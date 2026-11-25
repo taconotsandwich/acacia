@@ -6,9 +6,9 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::command_capture::RecordedGroupCheckpoint;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::voice::group::GroupStart;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
-use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+use acacia_audio_voice::voice::group::GroupStart;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -159,7 +159,7 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
         let gate = Arc::new(
             GroupStart::new(
                 vec![
-                    acacia_audio_mixer::voice::stream::manual::PrimingSignal::new(
+                    acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
                         Arc::clone(&signal),
                         None,
                     ),

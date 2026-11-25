@@ -1,5 +1,5 @@
 use crate::mixer::topology::preset::GraphLayoutPresetInternal;
-use crate::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
 
@@ -19,11 +19,11 @@ impl MixerEngine {
         };
         let mut previous = [None; MAX_CONFIG_SENDS + MAX_DYNAMIC_SENDS];
         previous[..self.graph.layout.sends.len()].copy_from_slice(&self.graph.layout.sends);
-        let mut desired = [crate::VoiceSend {
+        let mut desired = [acacia_audio_voice::voice::routing::VoiceSend {
             bus: acacia_audio_core::BusId(0),
             level: 0.0,
             tap: acacia_audio_clock::SendTap::PreFader,
-        }; crate::voice::routing::MAX_VOICE_SENDS];
+        }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in sends.iter().flatten() {
             desired[count] = *send;
@@ -43,8 +43,8 @@ impl MixerEngine {
                 }
             }
             if let Some(target) = self.graph.find_bus_mut(bus) {
-                target.modulators =
-                    modulators.map(|m| m.map(crate::voice::modulation::ModulatorState::new));
+                target.modulators = modulators
+                    .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
                 std::mem::swap(&mut target.effects, &mut effects);
                 target.effects.sync_modulation(&target.modulators);
                 for meter in &target.meter.effects {

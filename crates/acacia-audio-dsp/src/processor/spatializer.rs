@@ -1,6 +1,7 @@
-use super::{invalid, native::Instance, native::Registration, validate_name};
+use super::{invalid, native::Instance, native::Registration};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_effects::validate_processor_name;
 use acacia_audio_plugin_api as sdk;
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use std::sync::{Arc, atomic::Ordering};
@@ -147,7 +148,7 @@ impl NativeSpatializerFactoryInternal for NativeSpatializerFactory {
         owner: Option<Arc<dyn Send + Sync>>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
-        validate_name(name)?;
+        validate_processor_name(name)?;
         Registration::validate(&descriptor.processor)?;
         if descriptor.set_direction.is_none() {
             return Err(invalid("spatializer direction callback is required"));

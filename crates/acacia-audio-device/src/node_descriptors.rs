@@ -138,13 +138,13 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "TimeStretchQuality".into(),
             Value::String(
                 match value.time_stretch.quality {
-                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency => {
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency => {
                         "LowLatency"
                     }
-                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::Balanced => {
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced => {
                         "Balanced"
                     }
-                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality => {
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality => {
                         "HighQuality"
                     }
                 }
@@ -254,11 +254,11 @@ fn listener_selection(
 fn time_stretch_field(
     component: &str,
     table: &Table,
-) -> Result<acacia_audio_mixer::voice::time_stretch::TimeStretchOptions, NodeError> {
+) -> Result<acacia_audio_voice::voice::time_stretch::TimeStretchOptions, NodeError> {
     let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
-        "LowLatency" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
-        "Balanced" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::Balanced,
-        "HighQuality" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality,
+        "LowLatency" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+        "Balanced" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced,
+        "HighQuality" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality,
         other => {
             return Err(component_error(
                 component,
@@ -266,7 +266,7 @@ fn time_stretch_field(
             ));
         }
     };
-    let options = acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+    let options = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
         tempo: f32_field(component, table, "Tempo", 1.0)?,
         transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
         quality,

@@ -3,9 +3,9 @@ use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlanE
 use crate::state::play::AudioStateInternal as _;
 use acacia_audio_core::{AudioError, ConcurrencyOptions, VoiceId};
 use acacia_audio_mixer::event::ducking::DuckingState;
-use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::{command::AudioCommand, event::concurrency::ConcurrencySettings};
 use acacia_audio_spatial::ListenerSelectionInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 pub(super) enum ConcurrencyControl {
     Stop(VoiceId),

@@ -11,7 +11,7 @@ mod switch;
 mod trigger;
 
 use super::{EventInstance, EventState};
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
 
 pub(super) use boundary::{local_boundary, music_boundary};
 pub(super) use cursor::{HeldSegment, PlaylistRun};

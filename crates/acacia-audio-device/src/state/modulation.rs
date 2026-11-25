@@ -1,13 +1,14 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_mixer::voice::modulation::control::{
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
+use acacia_audio_voice::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
 };
-use acacia_audio_mixer::{
-    command::AudioCommand, voice::modulation::Modulator, voice::modulation::ModulatorAction,
+use acacia_audio_voice::{
+    voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
 

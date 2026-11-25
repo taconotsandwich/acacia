@@ -4,8 +4,8 @@ use acacia_audio_device::AudioState;
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
     voice::modulation::ModulationTarget, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::preset::AudioPreset,

@@ -8,7 +8,7 @@ use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 
 fn key(index: u32) -> AudioSourceKey {
     AudioSourceKey {

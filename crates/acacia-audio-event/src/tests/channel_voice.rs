@@ -11,10 +11,12 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, source_graph::GraphPin,
     source_graph::SourceGraphOptions, state::options::PlayOptions,
+};
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
+use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
     voice::source::VoiceState, voice::time_stretch::TimeStretchOptions,
 };
-use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use crossbeam_channel::Receiver;
 
 #[path = "channel_defaults.rs"]
@@ -473,7 +475,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let (_producer, consumer) =
-        acacia_audio_mixer::voice::stream::streaming_voice(48_000, 2).unwrap();
+        acacia_audio_voice::voice::stream::streaming_voice(48_000, 2).unwrap();
     assert!(matches!(
         audio.play_stream(
             consumer,

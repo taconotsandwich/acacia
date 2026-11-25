@@ -3,11 +3,11 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_mixer::voice::time_stretch::{mapping::SourceFrame, processor::InputFrame};
+use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::voice::time_stretch::{mapping::SourceFrame, processor::InputFrame};
 
 fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
     let mut processor = PreparedTimeStretch::new(
@@ -46,7 +46,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
     run.audio
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(17),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: samples.into(),
             clip_sample_rate: 48000,
             clip_channels: 2,

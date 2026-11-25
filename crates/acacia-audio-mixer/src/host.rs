@@ -12,5 +12,5 @@ pub trait GraphTag {
 }
 
 impl<H> GraphTag for H {
-    type Effect = crate::EffectPreset;
+    type Effect = acacia_audio_voice::voice::preset::EffectPreset;
 }

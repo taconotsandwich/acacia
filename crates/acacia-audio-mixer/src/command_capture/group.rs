@@ -38,7 +38,7 @@ impl<'a> BorrowedGroup<'a> {
             let AudioCommand::PlayGroup(group) = command else {
                 return None;
             };
-            if group.commands.is_empty() || group.commands.len() > crate::command::MAX_GROUP_VOICES {
+            if group.commands.is_empty() || group.commands.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
                 return None;
             }
             for command in &group.commands {
@@ -55,11 +55,11 @@ impl<'a> BorrowedGroup<'a> {
 impl RecordedVoiceGroup {
     test_access! {
         pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-            if self.voices.is_empty() || self.voices.len() > crate::command::MAX_GROUP_VOICES {
+            if self.voices.is_empty() || self.voices.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
                 return Err(super::replay::invalid("invalid recorded voice group size"));
             }
             // Check the gate without allocating producers or touching mixer state.
-            crate::voice::group::GroupStart::validate_gate(self.gate)?;
+            acacia_audio_voice::voice::group::GroupStart::validate_gate(self.gate)?;
             for voice in &self.voices {
                 voice.validate(rate)?;
             }
@@ -83,7 +83,7 @@ impl RecordedVoiceGroup {
         Ok(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands: commands.into_boxed_slice(),
             _storage: storage,
-            start: Arc::new(crate::voice::group::GroupStart::replay(
+            start: Arc::new(acacia_audio_voice::voice::group::GroupStart::replay(
                 self.gate,
                 &context.graphs.memory,
             )?),

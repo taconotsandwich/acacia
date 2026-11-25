@@ -1,6 +1,5 @@
 pub mod concurrency;
 pub mod ducking;
-mod id;
 mod late;
 pub mod snapshot;
 pub mod transition_status;
@@ -10,7 +9,6 @@ pub use concurrency::{
     validate_name,
 };
 pub use ducking::{ConcurrencyDucking, DuckingMode};
-pub use id::AudioEventId;
 pub use late::TransitionLatePolicy;
 pub use snapshot::{
     ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,

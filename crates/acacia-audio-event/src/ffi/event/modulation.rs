@@ -1,7 +1,7 @@
 use super::{change, read};
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::ffi::value;
 use acacia_audio_device::ffi::modulation;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 

@@ -11,9 +11,9 @@ use acacia_audio_mixer::event::ducking::DuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn options() -> PlayOptions {
     PlayOptions {

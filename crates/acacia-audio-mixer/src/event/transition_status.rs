@@ -1,6 +1,6 @@
 use super::TransitionLatePolicy;
 
-use crate::voice::group::GroupStart;
+use acacia_audio_voice::voice::group::GroupStart;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -134,7 +134,7 @@ impl TransitionProgress {
     pub fn try_cancel(&self) -> bool {
         if !matches!(
             self.start.state(),
-            crate::voice::group::GroupStartState::Waiting
+            acacia_audio_voice::voice::group::GroupStartState::Waiting
         ) {
             return false;
         }
@@ -228,12 +228,16 @@ impl TransitionProgress {
         };
         let sample = self.sample.load(Ordering::Relaxed);
         match self.start.state() {
-            crate::voice::group::GroupStartState::Started(sample) => {
+            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => {
                 (TransitionPhase::Started, sample)
             }
-            crate::voice::group::GroupStartState::Cancelled => (TransitionPhase::Cancelled, sample),
-            crate::voice::group::GroupStartState::Rejected => (TransitionPhase::Rejected, sample),
-            crate::voice::group::GroupStartState::Waiting => (phase, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Cancelled => {
+                (TransitionPhase::Cancelled, sample)
+            }
+            acacia_audio_voice::voice::group::GroupStartState::Rejected => {
+                (TransitionPhase::Rejected, sample)
+            }
+            acacia_audio_voice::voice::group::GroupStartState::Waiting => (phase, sample),
         }
     }
 }

@@ -9,8 +9,8 @@ use acacia_audio_mixer::config::SidechainConfig;
 use acacia_audio_mixer::mixer::BusCpuCost;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::voice::routing::VoiceSend;
-use acacia_audio_mixer::voice::source::VoiceSource;
+use acacia_audio_voice::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::source::VoiceSource;
 use std::time::Duration;
 
 fn voice(engine: &mut MixerEngine, id: u32, bus: u32) {

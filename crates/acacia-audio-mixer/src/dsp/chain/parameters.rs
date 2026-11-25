@@ -1,8 +1,8 @@
 use super::*;
 
-use crate::voice::effect_modulation::Modulators;
+use acacia_audio_voice::voice::effect_modulation::Modulators;
 
-use crate::voice::modulation::block::ModulationBlock;
+use acacia_audio_voice::voice::modulation::block::ModulationBlock;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -126,7 +126,7 @@ impl PreparedEffect {
     pub(crate) fn sync_modulation(&mut self, slot: usize, modulators: &Modulators) {
         for (index, parameter) in self.parameters.iter_mut().enumerate() {
             let modulated = parameter.base.is_some()
-                && crate::voice::effect_modulation::has_target(
+                && acacia_audio_voice::voice::effect_modulation::has_target(
                     modulators,
                     slot,
                     self.processor.kind(),
@@ -241,7 +241,7 @@ impl PreparedEffect {
                 continue;
             };
             let base = parameter.base.expect("float automation or modulation");
-            let (low, high) = crate::voice::effect_modulation::bounds(
+            let (low, high) = acacia_audio_voice::voice::effect_modulation::bounds(
                 modulators,
                 slot,
                 self.processor.kind(),

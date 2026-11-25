@@ -1,14 +1,14 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::state::modulation::AudioStateInternal as _;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_mixer::voice::modulation::control::{
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
+use acacia_audio_voice::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
 };
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
@@ -121,7 +121,7 @@ impl super::EventInstance {
         for value in self.modulators.iter_mut().flatten() {
             if matches!(
                 value.definition.source,
-                acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr { .. }
+                acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr { .. }
             ) {
                 value.request(ModulatorAction::Release);
             }
@@ -131,7 +131,7 @@ impl super::EventInstance {
 
 pub(super) fn sync_modulators(
     voice: &mut super::instance::EventVoice,
-    desired: &[Option<ModulatorSlot>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    desired: &[Option<ModulatorSlot>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     audio: &mut acacia_audio_device::AudioState,
 ) -> Result<(), AudioError> {
     for (slot, &desired) in desired.iter().enumerate() {

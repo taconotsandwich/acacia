@@ -4,8 +4,8 @@ use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::command::transition::VoiceTransitionInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use std::sync::Arc;
 
 impl AudioState {
@@ -60,7 +60,7 @@ impl AudioState {
             _ => None,
         });
         let start = Arc::new(
-            acacia_audio_mixer::voice::group::GroupStart::new(signals, &self.memory())?
+            acacia_audio_voice::voice::group::GroupStart::new(signals, &self.memory())?
                 .with_presets(
                     prepared
                         .iter()
@@ -111,7 +111,7 @@ impl AudioState {
                     slot,
                     voice: voices[slot].as_ref().expect("prepared instrument").id,
                     start: Arc::new(
-                        acacia_audio_mixer::voice::group::GroupStart::new(
+                        acacia_audio_voice::voice::group::GroupStart::new(
                             instrument_signals,
                             &self.memory(),
                         )?
@@ -290,8 +290,8 @@ impl AudioStateInternal for AudioState {
         AudioError,
     > {
         if layers.is_empty()
-            || layers.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES + 1
-            || old.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES
+            || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1
+            || old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
         {
             return Err(AudioError::InvalidEvent(
                 "a transition needs one to sixteen layers and at most one transition instrument"

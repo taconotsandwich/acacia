@@ -7,9 +7,9 @@ use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
 #[cfg(test)]
-use acacia_audio_mixer::voice::preset::EffectDefinition;
+use acacia_audio_voice::voice::preset::EffectDefinition;
 #[cfg(test)]
-use acacia_audio_mixer::voice::preset::EffectPreset;
+use acacia_audio_voice::voice::preset::EffectPreset;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::borrow::Cow;
@@ -136,7 +136,7 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
 
 #[test]
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
-    let authored = acacia_audio_mixer::voice::preset::AudioPreset {
+    let authored = acacia_audio_voice::voice::preset::AudioPreset {
         effects: vec![
             acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
@@ -149,7 +149,7 @@ fn named_and_builtin_presets_round_trip_all_parameter_types() {
         ..Default::default()
     };
     let encoded = serde_json::to_vec(&authored).unwrap();
-    let decoded: acacia_audio_mixer::voice::preset::AudioPreset =
+    let decoded: acacia_audio_voice::voice::preset::AudioPreset =
         serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, authored);
     for effect in decoded.effects {

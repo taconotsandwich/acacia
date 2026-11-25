@@ -1,6 +1,6 @@
-use crate::dsp::chain::MAX_EFFECTS;
 use acacia_audio_core::MAX_AUDIO_CHANNELS;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::EffectMeter;
 use std::sync::atomic::{AtomicU32, Ordering};
 

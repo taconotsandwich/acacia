@@ -4,14 +4,14 @@ use acacia_audio_spatial::reverb_zone::runtime::ZoneMix;
 
 use acacia_audio_capture_api::FadeState;
 
-use crate::VoiceSend;
-use crate::voice::routing::MAX_VOICE_SENDS;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_spatial::PreparedReverbZonesInternal;
+use acacia_audio_voice::voice::routing::MAX_VOICE_SENDS;
+use acacia_audio_voice::voice::routing::VoiceSend;
 test_access! {
 
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;

@@ -179,10 +179,10 @@ pub fn resolve_play_options(
             resolved.bus = acacia_audio_core::BusId(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
-            resolved.time_stretch = acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+            resolved.time_stretch = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
                 tempo: data.tempo,
                 transpose_semitones: data.transpose_semitones,
-                quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::try_from(
+                quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
                     data.time_stretch_quality,
                 )?,
             };
@@ -228,10 +228,10 @@ pub fn resolve_play_options(
         resolved.listeners = super::listeners::selection(ffi.listener_mask, ffi.listener_blend)?;
     }
     if ffi.flags & PLAY_OPT_TIME_STRETCH != 0 {
-        resolved.time_stretch = acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+        resolved.time_stretch = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
             tempo: ffi.tempo,
             transpose_semitones: ffi.transpose_semitones,
-            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::try_from(
+            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
                 ffi.time_stretch_quality,
             )?,
         };

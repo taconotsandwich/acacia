@@ -6,7 +6,7 @@ use crate::state::play::transition::AudioStateInternal as _;
 use crate::state::source_pose::AudioStateInternal as _;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn setup() -> (
     AudioState,
@@ -173,7 +173,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                 .map(drop),
             _ => {
                 let (_producer, consumer) =
-                    acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 10)
+                    acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10)
                         .unwrap();
                 state
                     .play_stream(
@@ -227,11 +227,11 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     assert_eq!(state.tracked_voices.len(), 2);
     assert_eq!(
         state.voice_state(first),
-        acacia_audio_mixer::voice::source::VoiceState::Playing
+        acacia_audio_voice::voice::source::VoiceState::Playing
     );
     assert_eq!(
         state.voice_state(second),
-        acacia_audio_mixer::voice::source::VoiceState::Playing
+        acacia_audio_voice::voice::source::VoiceState::Playing
     );
     assert_eq!(memory.usage(None).reserved_bytes, before);
 
@@ -306,7 +306,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
         for &id in &old {
             assert_eq!(
                 state.voice_state(id),
-                acacia_audio_mixer::voice::source::VoiceState::Playing
+                acacia_audio_voice::voice::source::VoiceState::Playing
             );
         }
         assert_eq!(memory.usage(None).reserved_bytes, before);
@@ -400,7 +400,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
         for &id in &old {
             assert_eq!(
                 state.voice_state(id),
-                acacia_audio_mixer::voice::source::VoiceState::Playing
+                acacia_audio_voice::voice::source::VoiceState::Playing
             );
         }
         assert_eq!(memory.usage(None).reserved_bytes, before);

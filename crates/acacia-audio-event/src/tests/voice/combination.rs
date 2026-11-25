@@ -6,8 +6,8 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn point(value: f32) -> [AutomationPoint; 1] {
     [AutomationPoint {

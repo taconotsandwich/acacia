@@ -1,6 +1,6 @@
-use crate::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
-use crate::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 
 use super::effects::{BorrowedEffect, BorrowedEffectChain};
 use super::{RecordedEffect, RecordedEffectChain, RecordedTimeStretch};
@@ -17,7 +17,10 @@ pub enum RecordedPreparedCommand<
     P = Vec<acacia_audio_clock::AutomationPoint>,
     T = RecordedTimeStretch,
     M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
-    R = Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
+    R = Box<
+        [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    >,
 > {
     ReplaceMidi {
         voice_id: VoiceId,
@@ -32,20 +35,22 @@ pub enum RecordedPreparedCommand<
     SetBusPreset {
         bus: acacia_audio_core::BusId,
         effects: C,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         modulators: R,
         send_capacity: usize,
     },
     SetVoicePreset {
         voice_id: VoiceId,
         effects: C,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         modulators: R,
         time_stretch: Option<T>,
     },
     SetVoiceTimeStretch {
         voice_id: VoiceId,
-        options: crate::TimeStretchOptions,
+        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
         prepared: Option<T>,
     },
     SetAutomation {
@@ -56,8 +61,8 @@ pub enum RecordedPreparedCommand<
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        modulator: Option<crate::Modulator>,
-        initial_control: Option<crate::ModulatorAction>,
+        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
         prepared: Option<T>,
     },
 }
@@ -68,14 +73,15 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     &'a [acacia_audio_clock::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
     acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
-    &'a [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    &'a [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
 >;
 
 impl<'a> BorrowedPrepared<'a> {
     test_access! {
         pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
             let stretch =
-                |prepared: &'a Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>| {
+                |prepared: &'a Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>| {
                     prepared
                         .as_deref()
                         .map(super::source::BorrowedTimeStretch::capture)
@@ -187,7 +193,7 @@ impl RecordedPreparedCommand {
                     None
                 }
                 Self::SetEffect { slot, effect, .. } => {
-                    if *slot >= crate::dsp::chain::MAX_EFFECTS {
+                    if *slot >= acacia_audio_effects::MAX_EFFECTS {
                         return Err(super::replay::invalid("effect slot is out of range"));
                     }
                     if let Some(effect) = effect {
@@ -248,7 +254,7 @@ impl RecordedPreparedCommand {
                 } => {
                     target.validate_points(points)?;
                     if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } = target
-                        && (effect.slot >= crate::dsp::chain::MAX_EFFECTS
+                        && (effect.slot >= acacia_audio_effects::MAX_EFFECTS
                             || *index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS)
                     {
                         return Err(super::replay::invalid(
@@ -264,7 +270,7 @@ impl RecordedPreparedCommand {
                     prepared,
                     ..
                 } => {
-                    crate::voice::modulation::control::validate_slot(*slot)?;
+                    acacia_audio_voice::voice::modulation::control::validate_slot(*slot)?;
                     if let Some(modulator) = modulator {
                         modulator.validate()?;
                         if let Some(action) = initial_control {

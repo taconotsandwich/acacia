@@ -35,7 +35,7 @@ pub struct AudioEventDefinition {
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]
-    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub concurrency: Vec<String>,
     #[serde(default)]
@@ -52,11 +52,11 @@ pub struct AudioEventDefinition {
     #[serde(default)]
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub modulators: Vec<acacia_audio_mixer::voice::modulation::Modulator>,
+    pub modulators: Vec<acacia_audio_voice::voice::modulation::Modulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sends: Vec<acacia_audio_mixer::voice::routing::VoiceSend>,
+    pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<acacia_audio_mixer::voice::preset::EffectPreset>,
+    pub effects: Vec<acacia_audio_voice::voice::preset::EffectPreset>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -141,7 +141,7 @@ macro_rules! walk_asset_references {
                     .$iter()
                     .filter_map(|effect| match & $($mutable)? effect.effect {
                         #[cfg(feature = "convolution")]
-                        acacia_audio_mixer::voice::preset::EffectDefinition::BuiltIn(
+                        acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                             acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                         ) => Some($reference(ir)),
                         _ => None,
@@ -242,14 +242,14 @@ impl AudioEventDefinition {
                 .validate_parameter_references(&self.parameters),
         )?;
         self.validate_automation()?;
-        if self.modulators.len() > acacia_audio_mixer::voice::modulation::MAX_MODULATORS {
+        if self.modulators.len() > acacia_audio_voice::voice::modulation::MAX_MODULATORS {
             return Err(AudioError::InvalidEvent(
                 "modulators: at most eight slots are supported".into(),
             ));
         }
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
-            if let acacia_audio_mixer::voice::modulation::ModulationTarget::EffectParameter {
+            if let acacia_audio_voice::voice::modulation::ModulationTarget::EffectParameter {
                 slot,
                 kind: acacia_audio_effects::dsp::DspEffectKind::Custom,
                 ..
@@ -264,7 +264,7 @@ impl AudioEventDefinition {
             }
         }
         self.initial_sends()?;
-        if self.effects.len() > acacia_audio_mixer::dsp::chain::MAX_EFFECTS {
+        if self.effects.len() > acacia_audio_effects::MAX_EFFECTS {
             return Err(AudioError::InvalidEvent(
                 "effects: at most eight slots are supported".into(),
             ));
@@ -380,8 +380,8 @@ pub trait AudioEventDefinitionInternal: Sized {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
-            acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     >;
 }
@@ -390,11 +390,11 @@ impl AudioEventDefinitionInternal for AudioEventDefinition {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
-            acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     > {
-        use acacia_audio_mixer::voice::routing::{MAX_VOICE_SENDS, update_send};
+        use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
         if self.sends.len() > MAX_VOICE_SENDS {
             return Err(AudioError::InvalidEvent(
                 "sends: at most eight routes are supported".into(),

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::EventLayer;
@@ -9,10 +10,9 @@ use acacia_audio_device::Region;
 use acacia_audio_device::TransitionDestination;
 use acacia_audio_device::event::stinger::MusicSync;
 use acacia_audio_device::event::tempo::SegmentCues;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 const PAN: f32 = std::f32::consts::FRAC_1_SQRT_2;
 

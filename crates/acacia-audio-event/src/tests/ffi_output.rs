@@ -86,7 +86,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         .resource::<AudioState>()
         .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
             voice_id: acacia_audio_core::VoiceId(1),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.5; 512].into(),
             clip_sample_rate: 48_000,
             clip_channels: 1,

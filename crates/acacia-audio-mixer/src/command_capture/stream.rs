@@ -1,9 +1,10 @@
-use crate::{AudioCommand, StreamingVoiceConsumer};
+use crate::AudioCommand;
 use acacia_audio_capture_api::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
-    RecordedStreamReplacement,
+    RecordedStreamReplacement, StreamTrace, StreamTraceHandle,
 };
 use acacia_audio_core::AudioError;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use std::sync::{
     Arc,
     atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -64,7 +65,7 @@ pub(super) fn prepare_replacement(
 test_access! {
 
 #[derive(Debug, Clone)]
-pub(crate) struct StreamTrace {
+pub(crate) struct MixerStreamTrace {
     pub(crate) id: u64,
     capture: Option<Arc<InputCaptureBuffer>>,
     replay: Option<Arc<StreamReplay>>,
@@ -77,32 +78,39 @@ struct StreamReplay {
     cursor: AtomicUsize,
     failed: Arc<acacia_audio_capture_api::ReplayFailure>,
     _storage: acacia_audio_core::memory::MemoryReservation,
+    _trace_storage: acacia_audio_core::memory::MemoryReservation,
     _pcm: acacia_audio_core::memory::MemoryReservation,
 }
 
-impl StreamTrace {
+impl MixerStreamTrace {
     test_access! {
-        pub(crate) fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
+        pub(crate) fn capture(buffer: &Arc<InputCaptureBuffer>) -> StreamTraceHandle {
             static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
-            Self {
+            Arc::new(Self {
                 id: NEXT_STREAM.fetch_add(1, Ordering::Relaxed),
                 capture: Some(Arc::clone(buffer)),
                 replay: None,
-            }
+            })
         }
     }
+}
 
-    pub(crate) fn record(&self, event: RecordedStreamEvent<&[f32]>) {
+impl StreamTrace for MixerStreamTrace {
+    fn id(&self) -> u64 {
+        self.id
+    }
+
+    fn replaying(&self) -> bool {
+        self.replay.is_some()
+    }
+
+    fn record(&self, event: RecordedStreamEvent<&[f32]>) {
         if let Some(buffer) = &self.capture {
             buffer.record_stream(self.id, event);
         }
     }
 
-    pub(crate) fn is_replay(&self) -> bool {
-        self.replay.is_some()
-    }
-
-    pub(crate) fn next(&self) -> Option<&RecordedStreamEvent> {
+    fn next(&self) -> Option<&RecordedStreamEvent> {
         let replay = self.replay.as_ref()?;
         let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
         let event = replay.events.get(cursor);
@@ -112,7 +120,7 @@ impl StreamTrace {
         event
     }
 
-    pub(crate) fn fail(&self) {
+    fn fail(&self) {
         if let Some(replay) = &self.replay {
             replay.failed.mark_failed();
         }
@@ -135,9 +143,9 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         | AudioCommand::ReplaceStream {
             stream, release, ..
         } => {
-            stream.capture_reads(StreamTrace::capture(buffer));
+            stream.capture_reads(MixerStreamTrace::capture(buffer));
             if let Some(release) = release {
-                release.capture_reads(StreamTrace::capture(buffer));
+                release.capture_reads(MixerStreamTrace::capture(buffer));
             }
         }
         AudioCommand::PlayGroup(group) => {
@@ -148,7 +156,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         AudioCommand::TransitionGroup(group) => {
             for voice in group.voices.iter_mut().flatten() {
                 visit_voice_streams(voice, |stream| {
-                    stream.capture_reads(StreamTrace::capture(buffer));
+                    stream.capture_reads(MixerStreamTrace::capture(buffer));
                     true
                 });
             }
@@ -197,7 +205,7 @@ pub(super) fn detach(command: &mut AudioCommand) {
 
 pub(super) fn visit_voice_streams(
     voice: &mut crate::mixer::state::ActiveVoice,
-    mut visit: impl FnMut(&mut crate::voice::stream::StreamingVoiceSource) -> bool,
+    mut visit: impl FnMut(&mut acacia_audio_voice::voice::stream::StreamingVoiceSource) -> bool,
 ) -> bool {
     use crate::mixer::state::{VoiceSampleSource, playhead::SeekTarget};
     if let VoiceSampleSource::Stream(stream) = &mut voice.sample_source
@@ -241,7 +249,7 @@ fn trace_graph(
     for (_, clip) in renderer.recording_clips_mut() {
         clip.visit_stream_mut(&mut |stream| {
             if let Some(buffer) = buffer {
-                stream.capture_reads(StreamTrace::capture(buffer));
+                stream.capture_reads(MixerStreamTrace::capture(buffer));
             } else {
                 stream.clear_capture_reads();
             }

@@ -3,9 +3,9 @@ use acacia_audio_midi::sampler::SamplerInternal;
 
 use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
-use crate::VoiceSend;
 use acacia_audio_clock::{SendTap, clock::deadline::RecordedScheduledTime};
 use acacia_audio_spatial::MAX_REVERB_BUSES;
+use acacia_audio_voice::voice::routing::VoiceSend;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPendingStop {

@@ -4,11 +4,11 @@ use acacia_audio_clock::DspClock;
 #[cfg(test)]
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamDriver;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 
 #[cfg(feature = "wav")]
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;

@@ -5,9 +5,8 @@ use crate::AudioPlugin;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioClock;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, voice::source::VoiceSource,
-};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_voice::voice::source::VoiceSource;
 
 #[cfg(feature = "wav")]
 #[path = "offline/streams.rs"]

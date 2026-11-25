@@ -10,13 +10,15 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
-    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::source::VoiceSource,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::{
+    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::source::VoiceSource,
+};
 use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;

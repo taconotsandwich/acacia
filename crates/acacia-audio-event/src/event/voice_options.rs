@@ -5,7 +5,7 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_device::EventLayer;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::preset::EffectDefinitionInternal;
+use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
     options: PlayOptions,
@@ -48,7 +48,7 @@ pub(super) struct EventVoiceOptions {
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,
-    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub seconds: f64,
     pub at: acacia_audio_clock::ScheduledTime,
     pub fade: Fade,
@@ -77,7 +77,7 @@ impl EventVoiceOptions {
             for (index, value) in effect.values.iter().enumerate() {
                 parameters.push((index, value.borrowed().into_owned()));
             }
-            effects.push(acacia_audio_mixer::voice::preset::EffectPreset {
+            effects.push(acacia_audio_voice::voice::preset::EffectPreset {
                 effect: definition.effect.clone(),
                 parameters,
                 bypass: effect.bypass,
@@ -115,7 +115,7 @@ impl EventVoiceOptions {
             listeners: instance.effective_listeners(),
             concurrency: Default::default(),
             time_stretch,
-            preset: Some(acacia_audio_mixer::voice::preset::AudioPreset {
+            preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
                 effects,
                 sends,
                 modulators: instance
@@ -169,11 +169,11 @@ impl EventVoiceOptions {
 
 fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioError> {
     let mut bytes = instance.effects.len()
-        * size_of::<acacia_audio_mixer::voice::preset::EffectPreset>()
+        * size_of::<acacia_audio_voice::voice::preset::EffectPreset>()
         + instance.sends.iter().flatten().count()
-            * size_of::<acacia_audio_mixer::voice::routing::VoiceSend>()
-        + acacia_audio_mixer::voice::modulation::MAX_MODULATORS
-            * size_of::<Option<acacia_audio_mixer::voice::modulation::Modulator>>()
+            * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
+        + acacia_audio_voice::voice::modulation::MAX_MODULATORS
+            * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>()
         + instance
             .definition
             .spatializer

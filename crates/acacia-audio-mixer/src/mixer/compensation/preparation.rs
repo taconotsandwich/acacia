@@ -43,7 +43,7 @@ impl CompensationPreparation {
         self.voices * VOICE_ROUTES
             + self.buses
             + self.send_slots
-            + (self.voices + self.buses) * crate::dsp::chain::MAX_EFFECTS
+            + (self.voices + self.buses) * acacia_audio_effects::MAX_EFFECTS
     }
 
     pub(super) fn samples(self) -> Option<usize> {

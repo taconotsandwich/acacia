@@ -1,4 +1,3 @@
-use crate::voice::monitor::VoiceMonitorInternal;
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
@@ -10,6 +9,10 @@ use acacia_audio_spatial::ListenerState;
 use acacia_audio_spatial::PanningSpatializer;
 use acacia_audio_spatial::PreparedSpatializers;
 use acacia_audio_spatial::SpatialParams;
+use acacia_audio_voice::voice::{
+    monitor::{PlaybackState, VoiceMonitor, VoiceMonitorInternal},
+    source::VoiceSource,
+};
 use glam::Vec3;
 use std::sync::Arc;
 

@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::VoiceState;
 
 use super::status_from_audio_error;
 

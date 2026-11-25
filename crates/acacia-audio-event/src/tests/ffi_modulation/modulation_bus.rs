@@ -3,9 +3,8 @@ use crate::ffi::modulator_control::acacia_audio_bus_get_modulator;
 use crate::ffi::modulator_control::acacia_audio_bus_set_modulator;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_mixer::{
-    command::AudioCommand, voice::modulation::ModulatorAction, voice::modulation::ModulatorOwner,
-};
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_voice::{voice::modulation::ModulatorAction, voice::modulation::ModulatorOwner};
 
 /// Install `input` in `slot` of `bus`, returning the status and the handle
 /// written.

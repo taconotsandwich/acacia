@@ -1,7 +1,7 @@
 use crate::RecordedGraph;
 use crate::source_graph::runtime::replacement::GraphVoiceInternal;
-use crate::voice::granular::engine::GranulatorInternal;
-use crate::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, VoiceStart};
@@ -15,7 +15,7 @@ mod pcm;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedTimeStretch<S = Vec<u8>> {
-    pub options: crate::TimeStretchOptions,
+    pub options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub channels: u16,
     pub sample_rate: u32,
     pub snapshot: Option<S>,
@@ -40,8 +40,10 @@ pub struct RecordedVoiceStart<
     pub ducking: crate::command::DuckingRamp,
     pub key_off: bool,
     pub preset_pending: bool,
-    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
-    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub bus: acacia_audio_core::BusId,
     pub priority: u8,
@@ -193,7 +195,7 @@ impl RecordedVoiceStart {
 impl<'a> BorrowedTimeStretch<'a> {
     test_access! {
         pub(super) fn capture(
-            prepared: &'a crate::voice::time_stretch::PreparedTimeStretch,
+            prepared: &'a acacia_audio_voice::voice::time_stretch::PreparedTimeStretch,
         ) -> Result<Self, acacia_audio_effects::DspSnapshotError> {
             Ok(Self {
                 options: prepared.options,
@@ -225,9 +227,9 @@ impl RecordedTimeStretch {
     pub(super) fn prepare(
         self,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
+    ) -> Result<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>, AudioError> {
         self.validate()?;
-        let mut prepared = crate::voice::time_stretch::PreparedTimeStretch::new(
+        let mut prepared = acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
             self.options,
             usize::from(self.channels),
             self.sample_rate,
@@ -270,19 +272,19 @@ pub enum RecordedSource<GraphDefinition = crate::SourceGraphDefinition> {
             Option<super::RecordedGraphReplacementState<Box<RecordedGraph<GraphDefinition>>>>,
     },
     Buffer {
-        source: crate::voice::source::VoiceSource,
+        source: acacia_audio_voice::voice::source::VoiceSource,
         samples: Vec<f32>,
         sample_rate: u32,
         channels: u16,
     },
     Oscillator {
-        options: crate::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     Granular {
         samples: Vec<f32>,
         sample_rate: u32,
         channels: u16,
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
     },
 }
 test_access! {
@@ -322,19 +324,19 @@ pub(super) enum BorrowedSource<'a> {
         replacement: Option<super::graph_replacement::BorrowedReplacementState<'a>>,
     },
     Buffer {
-        source: crate::voice::source::VoiceSource,
+        source: acacia_audio_voice::voice::source::VoiceSource,
         samples: &'a [f32],
         sample_rate: u32,
         channels: u16,
     },
     Oscillator {
-        options: crate::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     Granular {
         samples: &'a [f32],
         sample_rate: u32,
         channels: u16,
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
     },
 }
 }

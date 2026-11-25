@@ -3,10 +3,10 @@ use crate::ffi::types::FfiAudioEffectParameter;
 use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspValue;
-use acacia_audio_mixer::voice::preset::AudioPreset;
-use acacia_audio_mixer::voice::preset::EffectDefinition;
-use acacia_audio_mixer::voice::preset::EffectPreset;
-use acacia_audio_mixer::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::preset::EffectDefinition;
+use acacia_audio_voice::voice::preset::EffectPreset;
+use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 /// Checks and copies `raw` with `memory`.
@@ -316,8 +316,8 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
             pre_fader: 0,
         },
     ];
-    let modulation = acacia_audio_mixer::voice::modulation::Modulator::volume(
-        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+    let modulation = acacia_audio_voice::voice::modulation::Modulator::volume(
+        acacia_audio_voice::voice::modulation::ModulatorSource::Random {
             min: 0.25,
             max: 0.75,
             rate_hz: 2.0,

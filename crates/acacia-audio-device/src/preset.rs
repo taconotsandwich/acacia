@@ -1,10 +1,11 @@
 use crate::mixer::control::EffectControl;
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_effects::MAX_EFFECTS;
+use acacia_audio_mixer::dsp::chain::EffectChain;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::dsp::chain::{EffectChain, MAX_EFFECTS};
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::routing::{MAX_VOICE_SENDS, update_send};
-use acacia_audio_mixer::{
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
+use acacia_audio_voice::{
     voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 
@@ -31,7 +32,7 @@ pub(crate) mod assets;
 test_access! {
 
 pub(crate) struct PreparedPreset {
-    pub modulators: [Option<Modulator>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    pub modulators: [Option<Modulator>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub chain: EffectChain,
     pub controls: [Option<EffectControl>; MAX_EFFECTS],
     pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
@@ -41,7 +42,7 @@ pub(crate) struct PreparedPreset {
 impl Default for PreparedPreset {
     fn default() -> Self {
         Self {
-            modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
             chain: EffectChain::default(),
             controls: std::array::from_fn(|_| None),
             sends: [None; MAX_VOICE_SENDS],
@@ -55,7 +56,7 @@ impl PreparedPreset {
             preset: &AudioPreset,
             mut prepare_effect: impl FnMut(
                 usize,
-                &acacia_audio_mixer::voice::preset::EffectPreset,
+                &acacia_audio_voice::voice::preset::EffectPreset,
             ) -> Result<acacia_audio_mixer::dsp::chain::PreparedEffect, AudioError>,
             memory: &AudioMemory,
             mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,
@@ -63,7 +64,7 @@ impl PreparedPreset {
         ) -> Result<Self, AudioError> {
             if preset.effects.len() > MAX_EFFECTS
                 || preset.sends.len() > MAX_VOICE_SENDS
-                || preset.modulators.len() > acacia_audio_mixer::voice::modulation::MAX_MODULATORS
+                || preset.modulators.len() > acacia_audio_voice::voice::modulation::MAX_MODULATORS
             {
                 return Err(invalid(
                     "at most eight effects, eight sends and eight modulators are supported",

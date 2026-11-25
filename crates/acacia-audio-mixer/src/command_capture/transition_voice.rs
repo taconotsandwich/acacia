@@ -4,12 +4,10 @@ use super::{
     source::{BorrowedPlayback, BorrowedSource},
 };
 use crate::command::transition::ActiveVoiceInternal;
-use crate::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
-use crate::{
-    mixer::state::{ActiveVoice, VoiceSampleSource},
-    voice::source::VoiceState,
-};
+use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
+use acacia_audio_voice::voice::source::VoiceState;
 
 use acacia_audio_capture_api::RecordedFade;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
@@ -47,11 +45,12 @@ pub struct RecordedPreparedVoice<
     pub gain_automation: A,
     pub pan_automation: A,
     pub transpose_automation: A,
-    pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
+    pub send_automation: [A; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub analyzers: [Option<D>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     pub resample_phase_bits: u64,
     pub resample_history_bits: H,
-    pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::RecordedModulator>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
 }
 test_access! {
 
@@ -115,7 +114,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 }
                 VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {
                     BorrowedSource::Buffer {
-                        source: crate::voice::source::VoiceSource::Buffer,
+                        source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                         samples,
                         sample_rate: voice.clip_sample_rate,
                         channels: voice.clip_channels,
@@ -426,7 +425,7 @@ impl RecordedPreparedVoice {
                 .restore_recorded(&self.resample_history_bits, voice.clip_channels)?;
             for (slot, recorded) in voice.modulators.iter_mut().zip(self.modulators) {
                 *slot = recorded
-                    .map(super::RecordedModulator::prepare)
+                    .map(acacia_audio_voice::voice::modulation::RecordedModulator::prepare)
                     .transpose()?;
             }
             for (slot, analyzer) in voice.pcm.iter_mut().zip(self.analyzers) {

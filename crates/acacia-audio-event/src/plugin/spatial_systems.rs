@@ -285,7 +285,7 @@ pub(super) fn audio_source_cleanup(
                 .virtual_voices
                 .iter()
                 .filter(|voice| {
-                    voice.state != acacia_audio_mixer::voice::source::VoiceState::Inactive
+                    voice.state != acacia_audio_voice::voice::source::VoiceState::Inactive
                 })
                 .map(|voice| voice.id),
         );

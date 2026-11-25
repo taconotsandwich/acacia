@@ -2,7 +2,7 @@ use crate::AudioMixer;
 use crate::inspection::{AudioBusInspection, effect_snapshot};
 use acacia_audio_clock::{EffectHandle, EffectTarget};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
-use acacia_audio_mixer::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::routing::VoiceSend;
 
 impl AudioMixer {}
 

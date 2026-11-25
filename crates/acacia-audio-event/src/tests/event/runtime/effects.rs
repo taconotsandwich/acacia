@@ -4,9 +4,9 @@ use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::voice::modulation::LfoWaveform;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::LfoWaveform;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
 
 fn event() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single {

@@ -7,7 +7,7 @@ test_access! {
 
 pub(in crate::command_capture) struct StreamReplayRegistry {
     memory: acacia_audio_core::AudioMemory,
-    traces: DspBuffer<(Option<RecordedStream>, StreamTrace)>,
+    traces: DspBuffer<(Option<RecordedStream>, Arc<MixerStreamTrace>)>,
     failed: Arc<acacia_audio_capture_api::ReplayFailure>,
 }
 }
@@ -93,6 +93,10 @@ impl StreamReplayRegistry {
                     acacia_audio_core::AudioMemoryCategory::Dsp,
                     arc_storage_bytes::<StreamReplay>() as u64,
                 )?;
+                let trace_storage = memory.reserve(
+                    acacia_audio_core::AudioMemoryCategory::Dsp,
+                    arc_storage_bytes::<MixerStreamTrace>() as u64,
+                )?;
                 let mut selected = observations
                     .iter()
                     .filter(|observation| observation.stream == id);
@@ -132,7 +136,7 @@ impl StreamReplayRegistry {
                 })?;
                 Ok((
                     Some(format),
-                    StreamTrace {
+                    Arc::new(MixerStreamTrace {
                         id,
                         capture: None,
                         replay: Some(Arc::new(StreamReplay {
@@ -140,9 +144,10 @@ impl StreamReplayRegistry {
                             cursor: AtomicUsize::new(0),
                             failed: Arc::clone(&failed),
                             _storage: storage,
+                            _trace_storage: trace_storage,
                             _pcm: pcm,
                         })),
-                    },
+                    }),
                 ))
             })?;
             Ok(Self {
@@ -178,7 +183,7 @@ impl StreamReplayRegistry {
                 "stream recipe changed its format",
             ));
         }
-        let (_, mut consumer) = crate::voice::stream::streaming_voice_with_capacity(
+        let (_, mut consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_capacity(
             recorded.sample_rate,
             recorded.channels,
             recorded.capacity_frames,

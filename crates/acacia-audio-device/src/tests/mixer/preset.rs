@@ -10,8 +10,8 @@ use acacia_audio_core::{
     AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip,
 };
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };

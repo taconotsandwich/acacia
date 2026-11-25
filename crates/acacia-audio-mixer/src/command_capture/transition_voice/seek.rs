@@ -4,7 +4,7 @@ use acacia_audio_capture_api::RecordedStream;
 
 use crate::mixer::state::playhead::{PendingSeek, SeekTarget, StreamReplacement};
 
-use crate::voice::stream::StreamingVoiceSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]

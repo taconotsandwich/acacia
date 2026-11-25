@@ -5,9 +5,9 @@ use crate::mixer::control::impulse_response::PendingImpulse;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
-use acacia_audio_mixer::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 test_access! {
 

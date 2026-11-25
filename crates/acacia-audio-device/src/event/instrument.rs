@@ -212,7 +212,8 @@ impl Instrument {
                 super::reference::validate_overrides(parameters)
             }
             Self::Layered { layers } => {
-                if layers.is_empty() || layers.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES
+                if layers.is_empty()
+                    || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
                 {
                     return Err(AudioError::InvalidEvent(
                         "layers: must contain one to sixteen clips".into(),

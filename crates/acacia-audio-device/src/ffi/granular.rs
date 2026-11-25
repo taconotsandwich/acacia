@@ -11,9 +11,8 @@ use super::{FfiAudioPlayOptions, status_from_audio_error};
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{
-    state::options::Placement, voice::granular::GrainEnvelope, voice::granular::GranularOptions,
-};
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_voice::{voice::granular::GrainEnvelope, voice::granular::GranularOptions};
 test_access! {
 
 /// The grain configuration a script passed as `arg`, refused when null or

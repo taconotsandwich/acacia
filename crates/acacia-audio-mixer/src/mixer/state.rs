@@ -1,5 +1,4 @@
-use crate::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_spatial::PreparedReverbZonesInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::DspClock;
@@ -10,7 +9,7 @@ use crate::config::AudioConfig;
 
 use crate::mixer::bus::Bus;
 
-use crate::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 use crate::mixer::graph::BusGraph;
 
@@ -24,9 +23,9 @@ use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
 use acacia_audio_capture_api::FadeState;
 
-use crate::voice::source::VoiceState;
-use crate::voice::stream::StreamingVoiceSource;
 use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 #[cfg(feature = "test-support")]
 pub mod checkpoint;
 #[cfg(not(feature = "test-support"))]
@@ -73,16 +72,18 @@ pub struct ActiveVoice {
     #[cfg(not(feature = "test-support"))]
     pub(crate) physical_slot: Option<usize>,
     #[cfg(feature = "test-support")]
-    pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    pub time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
-    pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],
+    pub(crate) time_stretch:
+        Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
+    pub(crate) time_stretch_routes:
+        [Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2],
     pub(crate) preset_pending: bool,
-    pub(crate) group_start: Option<Arc<crate::voice::group::GroupStart>>,
+    pub(crate) group_start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     pub(crate) effect_tail: usize,
     pub(crate) key_off: bool,
-    pub(crate) modulators:
-        [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
+    pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::ModulatorState>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     #[cfg(feature = "test-support")]
     pub pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>;
         acacia_audio_pcm::MAX_SUBSCRIPTIONS],
@@ -91,14 +92,16 @@ pub struct ActiveVoice {
         acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "test-support")]
     pub send_automation:
-        [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+        [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     #[cfg(not(feature = "test-support"))]
     pub(crate) send_automation:
-        [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+        [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     #[cfg(feature = "test-support")]
-    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     #[cfg(not(feature = "test-support"))]
-    pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     #[cfg(feature = "test-support")]
     pub effects: crate::dsp::chain::EffectChain,
     #[cfg(not(feature = "test-support"))]
@@ -111,8 +114,8 @@ pub struct ActiveVoice {
     pub(crate) compensation_tail: usize,
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub monitor: Option<crate::VoiceMonitor>,
-    pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
+    pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
+    pub(crate) marker_writer: Option<acacia_audio_voice::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
     pub sample_source: VoiceSampleSource,
     pub release_source: Option<StreamingVoiceSource>,
@@ -196,10 +199,14 @@ impl ActiveVoice {
             usize::from(self.clip_channels)
         }
     }
-    pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+    pub(crate) fn report(
+        &self,
+        state: acacia_audio_voice::voice::monitor::PlaybackState,
+        sample: u64,
+    ) {
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
-                if state == crate::PlaybackState::Rejected {
+                if state == acacia_audio_voice::voice::monitor::PlaybackState::Rejected {
                     group.reject();
                 } else {
                     group.cancel();
@@ -218,9 +225,9 @@ impl ActiveVoice {
 #[derive(Debug)]
 pub enum VoiceSampleSource {
     Midi(Box<acacia_audio_midi::sampler::Sampler>),
-    Oscillator(crate::voice::oscillator::Oscillator),
+    Oscillator(acacia_audio_voice::voice::oscillator::Oscillator),
     Graph(Box<crate::source_graph::runtime::replacement::GraphVoice>),
-    Granular(Box<crate::voice::granular::Granulator>),
+    Granular(Box<acacia_audio_voice::voice::granular::Granulator>),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),
 }
@@ -268,7 +275,7 @@ pub struct MixerEngine {
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,
     default_speed_of_sound: f32,
-    delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
+    delivery: Option<acacia_audio_voice::voice::monitor::delivery::DeliveryQueue>,
 }
 
 #[cfg(feature = "test-support")]
@@ -411,7 +418,7 @@ impl MixerEngine {
         };
         let graph = self.graph.prepare_buffers(limits, sample_rate)?;
         self.render_scratch.prepare(limits)?;
-        crate::voice::oscillator::Oscillator::prepare();
+        acacia_audio_voice::voice::oscillator::Oscillator::prepare();
         self.mix_layout = mix_layout;
         if let Some(spatial_voices) = spatial_voices {
             self.spatial_voices = spatial_voices;
@@ -426,7 +433,7 @@ impl MixerEngine {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn diagnostics(&self) -> crate::AudioDiagnosticsSnapshot {
+    pub fn diagnostics(&self) -> acacia_audio_voice::stream::diagnostics::AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }
 
@@ -481,7 +488,10 @@ pub trait MixerEngineInternal: Sized {
 
     fn can_accept_command(&mut self) -> bool;
 
-    fn defer_publications(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue);
+    fn defer_publications(
+        &mut self,
+        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
+    );
 
     fn new_realtime(
         config: &AudioConfig,
@@ -500,120 +510,4 @@ pub trait MixerEngineInternal: Sized {
     fn reset_runtime_generation(&mut self);
 }
 
-impl MixerEngineInternal for MixerEngine {
-    fn apply_runtime_update(
-        &mut self,
-        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<
-            crate::state::RuntimeAudioCommand,
-        >,
-        mut update: Box<crate::mixer::runtime_update::RuntimeUpdate>,
-        generation: u64,
-    ) {
-        if update.generation == generation {
-            let next = update
-                .receiver
-                .take()
-                .expect("runtime update owns a receiver");
-            update.receiver = Some(std::mem::replace(receiver, next));
-            let graph = update.graph.take().expect("runtime update owns its graph");
-            self.apply_command(crate::AudioCommand::SetBusGraph { graph })
-                .expect("runtime update admission reserves two reclaims");
-        }
-        self.reclaimer.defer(Reclaim::RuntimeUpdate(update));
-    }
-
-    fn can_accept_command(&mut self) -> bool {
-        self.reclaimer.prepare_command()
-    }
-
-    fn defer_publications(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
-        self.delivery = Some(queue);
-    }
-
-    fn new_realtime(
-        config: &AudioConfig,
-        diagnostics: AudioDiagnostics,
-        reclaim_tx: ReclaimSender,
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
-        Self::build(config, diagnostics, reclaim_tx, None, memory)
-    }
-
-    #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
-    fn reclaim_command(
-        &mut self,
-        mut command: crate::AudioCommand,
-    ) -> Result<(), crate::AudioCommand> {
-        if !self.can_accept_command() || self.prepare_delivery_command(&command).is_err() {
-            return Err(command);
-        }
-        if let Some(queue) = &self.delivery {
-            command.route_delivery(queue.clone());
-        }
-        command.report_retired(crate::PlaybackState::Stopped, self.clock.current_samples());
-        self.reclaimer.defer(Reclaim::Command(command));
-        Ok(())
-    }
-
-    fn render_resources(
-        &self,
-    ) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError> {
-        Ok(crate::mixer::control::RenderResources {
-            physical_voices: self.spatial_voices.len(),
-            meters: super::graph::prepared_meters::PreparedMeters::new(
-                self.graph
-                    .buses
-                    .iter()
-                    .map(|bus| Ok(Arc::clone(&bus.meter))),
-                self.render_scratch.memory(),
-            )?,
-            limits: self.render_limits,
-            mix_layout: Arc::clone(&self.mix_layout),
-            sample_rate: self.output_sample_rate,
-        })
-    }
-
-    fn reset_runtime_generation(&mut self) {
-        self.reclaimer.retry_pending();
-        let reclaimer = &mut self.reclaimer;
-        let sample = self.clock.current_samples();
-        self.active_voices.drain(|voice| {
-            voice.report(crate::PlaybackState::Stopped, sample);
-            reclaimer.defer(Reclaim::Voice(voice));
-        });
-        self.scheduled_voices.drain(|scheduled| {
-            scheduled
-                .voice
-                .report(crate::PlaybackState::Stopped, sample);
-            reclaimer.defer(Reclaim::Voice(scheduled.voice));
-        });
-        for slot in &mut self.transitions {
-            if let Some(group) = slot.take() {
-                group.report(crate::PlaybackState::Stopped, sample);
-                reclaimer.defer(Reclaim::Command(crate::AudioCommand::TransitionGroup(
-                    group,
-                )));
-            }
-        }
-        if let Some(delivery) = &self.delivery {
-            delivery.retire(sample);
-        }
-        if let Some(storage) = self.reflections.take() {
-            reclaimer.defer(Reclaim::Command(crate::AudioCommand::Reflect(
-                crate::command::ReflectCommand::Prepare { storage },
-            )));
-        }
-        self.master_volume = 1.0;
-        self.speed_of_sound = self.default_speed_of_sound;
-        self.listeners = ListenerSet::default();
-        self.reverb_zones.clear();
-        self.clock.set_paused(false);
-        self.graph.reset();
-        if let Some(compensation) = &mut self.compensation {
-            compensation.disable();
-        }
-        for spatial in &mut self.spatial_voices {
-            spatial.reset();
-        }
-    }
-}
+mod engine_internal;

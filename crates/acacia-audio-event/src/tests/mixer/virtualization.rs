@@ -7,12 +7,12 @@ use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, ds
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
+use acacia_audio_voice::{
     voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
     voice::oscillator::OscillatorOptions, voice::source::VoiceState,
 };
-use acacia_audio_pcm::push::AudioPcmStreamOptions;
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
 #[path = "virtualization/eviction.rs"]
@@ -309,14 +309,14 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
 #[test]
 fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     let mut h = Harness::new(1, 4);
-    let delivery = acacia_audio_mixer::voice::monitor::delivery::DeliveryQueue::default();
+    let delivery = acacia_audio_voice::voice::monitor::delivery::DeliveryQueue::default();
     h.mixer.defer_publications(delivery.clone());
     let low = h.tone(1);
     let high = h.tone(255);
     let monitor = h.audio.voice_monitor(low).unwrap();
     h.render(8);
     assert_eq!(monitor.read().state, PlaybackState::Pending);
-    let mut batch = acacia_audio_mixer::voice::monitor::delivery::batch::PlaybackBatch::default();
+    let mut batch = acacia_audio_voice::voice::monitor::delivery::batch::PlaybackBatch::default();
     delivery.take(&mut batch);
     batch.consume(0, 8);
     batch.finish();

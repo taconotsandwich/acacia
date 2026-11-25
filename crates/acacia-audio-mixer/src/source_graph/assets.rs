@@ -38,7 +38,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             }
             #[cfg(feature = "convolution")]
             SourceGraphNodeKind::Effect { effect, .. } => {
-                if let crate::EffectDefinition::BuiltIn(
+                if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                     acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
                 ) = &effect.effect
                 {
@@ -59,7 +59,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip),
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let crate::EffectDefinition::BuiltIn(
+                    if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                         acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &mut effect.effect
                     {
@@ -103,7 +103,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 | SourceGraphNodeKind::Granular { clip, .. } => Some(("clip", clip)),
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
-                    crate::EffectDefinition::BuiltIn(
+                    acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
                         acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) => Some(("effect.ir", ir)),
                     _ => None,
@@ -134,7 +134,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                     ));
                 }
                 SourceGraphNodeKind::Granular { .. } => {
-                    crate::voice::granular::validate_clip(&clip)
+                    acacia_audio_voice::voice::granular::validate_clip(&clip)
                         .map_err(|error| fail(pin, error.to_string()))?;
                 }
                 #[cfg(feature = "convolution")]

@@ -2,11 +2,11 @@
 //! playlist first ticks, so moving through the tree never allocates.
 
 use acacia_audio_clock::ScheduledTime;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_device::event::selection::Random;
 use acacia_audio_device::{SelectionMode, event::playlist::PlaylistItem};
-use acacia_audio_mixer::event::AudioEventId;
 
 /// A segment started ahead of the boundary it takes over on.
 #[derive(Clone)]

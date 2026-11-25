@@ -13,9 +13,8 @@ use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    config::AudioConfig, state::options::PlayOptions, voice::time_stretch::TimeStretchOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;

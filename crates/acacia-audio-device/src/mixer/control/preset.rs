@@ -3,7 +3,7 @@ use crate::preset::PreparedPreset;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_mixer::mixer::topology::preset::GraphLayoutPresetInternal;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 #[cfg(feature = "convolution")]
 #[cfg(feature = "test-support")]
@@ -29,7 +29,7 @@ impl AudioMixer {
     pub fn apply_preset(
         &mut self,
         bus: BusId,
-        preset: &acacia_audio_mixer::voice::preset::AudioPreset,
+        preset: &acacia_audio_voice::voice::preset::AudioPreset,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = PreparedPreset::new(
@@ -49,7 +49,7 @@ impl AudioMixer {
             &self.memory,
             |modulator| {
                 modulator.validate_bus()?;
-                if let acacia_audio_mixer::voice::modulation::ModulationTarget::SendLevel {
+                if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel {
                     bus: target,
                     ..
                 } = modulator.target
@@ -121,11 +121,11 @@ impl AudioMixer {
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = &mut application.prepared;
-        let mut sends = [acacia_audio_mixer::voice::routing::VoiceSend {
+        let mut sends = [acacia_audio_voice::voice::routing::VoiceSend {
             bus: BusId(0),
             level: 0.0,
             tap: acacia_audio_clock::SendTap::PreFader,
-        }; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS];
+        }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in prepared.sends.iter().flatten() {
             sends[count] = *send;
@@ -196,7 +196,7 @@ impl AudioMixer {
         target.effect_order = order;
         target.modulators = prepared
             .modulators
-            .map(|m| m.map(acacia_audio_mixer::voice::modulation::control::ModulatorSlot::new));
+            .map(|m| m.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new));
         Ok(())
     }
 

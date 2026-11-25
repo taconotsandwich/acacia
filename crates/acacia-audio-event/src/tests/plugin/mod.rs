@@ -4,8 +4,8 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::{AudioListener3D, AudioState};
 use acacia_audio_device::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
@@ -113,7 +113,7 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
         .resource::<AudioState>()
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
-            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+            source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![1.0; 16].into(),
             clip_sample_rate: 48_000,
             clip_channels: 2,
@@ -150,7 +150,7 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
             .resource::<AudioState>()
             .try_send(AudioCommand::PlayVoice {
                 voice_id,
-                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
+                source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: Arc::from([0.25]),
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
@@ -401,7 +401,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![tracked_voice]);
 
-        let voice = acacia_audio_mixer::voice::scoring::VirtualVoice {
+        let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
             id: tracked_voice,
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
@@ -413,7 +413,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
-            state: acacia_audio_mixer::voice::source::VoiceState::Playing,
+            state: acacia_audio_voice::voice::source::VoiceState::Playing,
             bus: acacia_audio_core::BusId(1),
             playback_position: 0,
         };

@@ -11,7 +11,8 @@ use super::{FfiAudioPlayOptions, status_from_audio_error};
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{state::options::Placement, voice::oscillator::OscillatorOptions};
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 test_access! {
 
 fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<OscillatorOptions, StatusCode> {

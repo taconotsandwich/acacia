@@ -8,7 +8,7 @@ use acacia_audio_device::Instrument;
 use acacia_audio_device::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn authored(layered: bool) -> AudioEventDefinition {
     let mut data = with_transition(layered);

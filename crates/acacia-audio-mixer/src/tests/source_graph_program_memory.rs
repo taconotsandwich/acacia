@@ -157,7 +157,7 @@ fn program_budget_covers_effect_recipes_pins_and_impulse_references() {
     ));
     let mut graph = definition(1);
     for id in 1..512 {
-        let effect = crate::EffectPreset {
+        let effect = acacia_audio_voice::voice::preset::EffectPreset {
             effect: acacia_audio_effects::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
             parameters: vec![(0, 0.5.into()); 64],
             bypass: false,

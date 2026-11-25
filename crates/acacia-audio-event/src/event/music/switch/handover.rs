@@ -14,9 +14,9 @@ use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::event::stinger::MusicSync;
-use acacia_audio_mixer::event::AudioEventId;
 
 pub(super) struct Handover {
     /// Position in `rules` of the rule it follows.
