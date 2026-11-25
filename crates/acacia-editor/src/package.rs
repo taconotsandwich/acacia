@@ -39,17 +39,19 @@ pub struct AssetKindProvider {
     /// The inspector rows of the asset at `registry_path`, empty when the
     /// asset is not of this kind.
     pub inspector_fields: fn(&Path, &str) -> Vec<InspectorField>,
-    /// Journal one field edit of a claimed asset: `(service, state, document,
-    /// asset_id, field_key, value)`.
-    pub set_field: fn(
-        &ProjectImportService,
-        &mut EditorState,
-        AssetDocument,
-        &str,
-        &str,
-        &str,
-    ) -> Result<AssetFilesystemOperation, EditorProjectError>,
+    pub set_field: SetAssetField,
 }
+
+/// Journal one field edit of a claimed asset: `(service, state, document,
+/// asset_id, field_key, value)`.
+pub type SetAssetField = fn(
+    &ProjectImportService,
+    &mut EditorState,
+    AssetDocument,
+    &str,
+    &str,
+    &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError>;
 
 #[linkme::distributed_slice]
 pub static ASSET_KINDS: [AssetKindProvider];
