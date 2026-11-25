@@ -5,8 +5,6 @@ mod apply;
 mod types;
 
 pub use types::DomainCommand;
-#[cfg(feature = "acacia-rendering2d")]
-pub use types::Render2dCommand;
 
 thread_local! {
     static COMMANDS: RefCell<Vec<DomainCommand>> = const { RefCell::new(Vec::new()) };

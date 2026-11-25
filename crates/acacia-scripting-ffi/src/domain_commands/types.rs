@@ -1,17 +1,9 @@
-#[cfg(feature = "acacia-rendering2d")]
-mod render2d;
-
-#[cfg(feature = "acacia-rendering2d")]
-pub use render2d::Render2dCommand;
-
 pub(super) fn register() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
     REGISTER.call_once(|| {
         crate::domain_commands::register_domain_command::<DomainCommand>(|world, command| {
             command.apply(world);
         });
-        #[cfg(feature = "acacia-rendering2d")]
-        render2d::register();
     });
 }
 

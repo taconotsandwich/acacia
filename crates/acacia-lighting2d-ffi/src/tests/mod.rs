@@ -11,6 +11,7 @@ use super::*;
 mod buffers;
 
 fn setup_world() -> World {
+    crate::register();
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
@@ -204,6 +205,47 @@ fn light2d_set_rejects_invalid_ffi_values() {
     .expect("no world is bound");
 }
 
+#[test]
+fn deferred_light2d_write_flushes_through_package_registry() {
+    let _ = acacia_scripting_ffi::domain_commands::take_domain_commands();
+    acacia_scripting_core::script_commands::end_script_overlay();
+    acacia_scripting_core::script_commands::exit_deferred();
+
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let entity_id = acacia_core::Entity::from(entity);
+        let light = FfiLight2D {
+            light_type: FfiLightType2D::POINT,
+            color_r: 0.25,
+            color_g: 0.5,
+            color_b: 0.75,
+            intensity: 3.0,
+            radius: 4.0,
+            falloff: 2.0,
+            direction_x: 0.0,
+            direction_y: 0.0,
+        };
+
+        acacia_scripting_core::script_commands::enter_deferred();
+        acacia_scripting_core::script_commands::begin_script_overlay();
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::Ok);
+        acacia_scripting_core::script_commands::end_script_overlay();
+        acacia_scripting_core::script_commands::exit_deferred();
+
+        scope.with_mut(|world| {
+            assert!(world.get_component::<PointLight2D>(entity_id).is_none());
+            acacia_scripting_ffi::domain_commands::flush_domain_commands(world);
+            let applied = world
+                .get_component::<PointLight2D>(entity_id)
+                .expect("deferred package command must write the light");
+            assert_eq!(applied.intensity, light.intensity);
+            assert_eq!(applied.radius, light.radius);
+        });
+    })
+    .expect("no world is bound");
+}
+
 // --- Error paths ---
 
 #[test]
@@ -243,6 +285,7 @@ fn light2d_get_no_component() {
 
 #[test]
 fn light2d_get_no_world() {
+    crate::register();
     let status = acacia_light2d_get(FfiEntity(1), Out::from(&mut blank_light2d()));
     assert_eq!(status, StatusCode::InternalError);
 }

@@ -215,8 +215,8 @@ pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
         acacia_scripting_core::script_commands::overlay_record_light2d(e, ffi_light);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetLight2D {
+        acacia_scripting_ffi::domain_commands::push_domain_command(
+            crate::commands::Lighting2dCommand::SetLight2D {
                 entity: e,
                 data: ffi_light,
             },

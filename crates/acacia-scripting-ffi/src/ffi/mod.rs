@@ -12,8 +12,6 @@ pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
 pub mod layer;
-#[cfg(feature = "acacia-lighting2d")]
-pub mod light2d;
 #[cfg(feature = "internal-navigation")]
 pub mod navigation;
 #[cfg(feature = "internal-navigation")]

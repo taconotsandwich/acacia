@@ -2282,6 +2282,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-lighting2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-light2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-line"
 version = "0.1.0"
 dependencies = [
@@ -3179,6 +3192,7 @@ dependencies = [
  "acacia-graph",
  "acacia-input",
  "acacia-input-ffi",
+ "acacia-lighting2d-ffi",
  "acacia-loader",
  "acacia-net",
  "acacia-node",
@@ -3325,7 +3339,6 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
- "acacia-light2d",
  "acacia-light3d",
  "acacia-loader",
  "acacia-material",
@@ -3339,7 +3352,6 @@ dependencies = [
  "acacia-post",
  "acacia-profiler",
  "acacia-render",
- "acacia-render2d",
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-shader",

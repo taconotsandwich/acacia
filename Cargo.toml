@@ -171,6 +171,7 @@ members = [
     "crates/acacia-tilemap",
     "crates/acacia-tilemap-editor",
     "crates/acacia-light2d",
+    "crates/acacia-lighting2d-ffi",
     "crates/acacia-collections",
     "crates/acacia-navigation-core",
     "crates/acacia-navigation2d",

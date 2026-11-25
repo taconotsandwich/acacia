@@ -105,8 +105,8 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
             e,
             new_shape.clone(),
         );
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetShadowCaster2D {
+        acacia_scripting_ffi::domain_commands::push_domain_command(
+            crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,
                 shape: new_shape,
             },
@@ -147,8 +147,8 @@ pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(e, Vec::new());
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetShadowCaster2D {
+        acacia_scripting_ffi::domain_commands::push_domain_command(
+            crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,
                 shape: Vec::new(),
             },
