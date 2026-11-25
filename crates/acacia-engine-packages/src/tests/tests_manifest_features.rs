@@ -223,6 +223,10 @@ fn editor_app_features_follow_catalog_dependencies() {
 
 #[test]
 fn editor_runtime_features_forward_catalog_runtime_features() {
+    let manifest = toml::from_str::<toml::Value>(ACACIA_EDITOR_RUNTIME_CARGO_TOML).unwrap();
+    let runtime_features = manifest["dependencies"]["acacia-runtime"]["features"]
+        .as_array()
+        .unwrap();
     for spec in catalog() {
         for editor_feature in spec.editor_runtime_features {
             let entries = cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
@@ -244,8 +248,9 @@ fn editor_runtime_features_forward_catalog_runtime_features() {
                 assert!(
                     entries
                         .iter()
-                        .any(|entry| entry == &format!("acacia-runtime/{runtime_feature}")),
-                    "acacia-editor-runtime feature {editor_feature} must forward runtime feature {runtime_feature}"
+                        .any(|entry| entry == &format!("acacia-runtime/{runtime_feature}"))
+                        || runtime_features.iter().any(|feature| feature.as_str() == Some(runtime_feature)),
+                    "acacia-editor-runtime feature {editor_feature} must enable runtime feature {runtime_feature} through its edge or unconditional runtime dependency"
                 );
             }
         }

@@ -3,6 +3,9 @@ use std::{
     sync::OnceLock,
 };
 
+mod editor_crates;
+use editor_crates::validate_editor_crates;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
     Required,
@@ -57,6 +60,8 @@ pub struct EnginePackageSpec {
     /// linked into the editor app with the package's editor feature and run
     /// for projects that enable the package.
     pub editor_crates: &'static [&'static str],
+    /// The editor crates whose runtime half the play child links.
+    pub editor_runtime_crates: &'static [&'static str],
     pub bundle_artifacts: &'static [BundleArtifact],
     pub runtime_features: &'static [&'static str],
     /// Runtime features used by a dedicated-server build. This is explicit
@@ -136,6 +141,8 @@ struct RawEnginePackageSpec {
     crates: Vec<String>,
     #[serde(default)]
     editor_crates: Vec<String>,
+    #[serde(default)]
+    editor_runtime_crates: Vec<String>,
     #[serde(default)]
     bundle_artifacts: Vec<String>,
     #[serde(default)]
@@ -238,6 +245,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     managed_feature_inherits_requires: raw.managed_feature_inherits_requires,
                     crates: leak_string_slice(raw.crates),
                     editor_crates: leak_string_slice(raw.editor_crates),
+                    editor_runtime_crates: leak_string_slice(raw.editor_runtime_crates),
                     bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
                     runtime_features: leak_string_slice(runtime_features),
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
@@ -347,25 +355,6 @@ fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
         }
         validate_editor_crates(package);
     }
-}
-
-/// An editor crate is one of the package's own crates, and links into the
-/// editor app through the package's editor feature, so the package needs one.
-fn validate_editor_crates(package: &RawEnginePackageSpec) {
-    for editor_crate in &package.editor_crates {
-        assert!(
-            package.crates.contains(editor_crate),
-            "engine package {} lists editor crate {} that is not among its crates",
-            package.id,
-            editor_crate
-        );
-    }
-    assert!(
-        package.editor_crates.is_empty()
-            || !(package.editor_features.is_empty() && package.editor_app_features.is_empty()),
-        "engine package {} has editor crates but no editor feature to link them with",
-        package.id
-    );
 }
 
 fn leak_string(value: String) -> &'static str {
@@ -518,6 +507,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         feed_hash(&mut hash, "|");
         for editor_crate in spec.editor_crates {
             feed_hash(&mut hash, editor_crate);
+        }
+        feed_hash(&mut hash, "|");
+        for runtime_crate in spec.editor_runtime_crates {
+            feed_hash(&mut hash, runtime_crate);
         }
         feed_hash(&mut hash, "|");
         for feature in spec.facade_features {

@@ -400,6 +400,12 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
                 .map(|editor_crate| format!("dep:{editor_crate}")),
         );
     }
+    if context == CargoFeatureContext::PlayChild {
+        for runtime_crate in spec.editor_runtime_crates {
+            entries.push(format!("dep:{runtime_crate}"));
+            entries.push(format!("{runtime_crate}/runtime"));
+        }
+    }
     dedupe_preserving_order(entries)
 }
 

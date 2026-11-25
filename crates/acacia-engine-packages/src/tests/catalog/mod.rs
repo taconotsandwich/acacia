@@ -35,6 +35,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         managed_feature_inherits_requires: true,
         crates: &[],
         editor_crates: &[],
+        editor_runtime_crates: &[],
         bundle_artifacts: &[],
         runtime_features: &[],
         server_runtime_features: &[],
@@ -152,6 +153,17 @@ fn catalog_hash_includes_editor_crates() {
     );
 }
 
+#[test]
+fn catalog_hash_includes_editor_runtime_crates() {
+    let original = facade_probe_spec();
+    let mut changed = original;
+    changed.editor_runtime_crates = &["acacia-probe-editor"];
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+}
+
 fn raw_package(fields: &str) -> RawEnginePackageSpec {
     toml::from_str(&format!(
         "id = \"acacia-probe\"\ndisplay_name = \"Probe\"\ndescription = \"\"\nkind = \"optional\"\ndomain = \"feature\"\n{fields}"
@@ -167,6 +179,10 @@ fn editor_crates_are_the_packages_own_and_need_an_editor_feature() {
     validate_editor_crates(&raw_package("crates = [\"acacia-probe\"]"));
 
     for (fields, reason) in [
+        (
+            "crates = [\"acacia-probe-editor\"]\neditor_runtime_crates = [\"acacia-probe-editor\"]",
+            "not among its editor crates",
+        ),
         (
             "crates = [\"acacia-probe\"]\neditor_crates = [\"acacia-probe-editor\"]\neditor_features = [\"editor-package-acacia-probe\"]",
             "not among its crates",
@@ -208,7 +224,10 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
         )
         .is_empty()
     );
-    let links = crate::editor_crate_links::editor_crate_links_for(&[spec]);
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::EditorApp,
+    );
     assert!(
         links.ends_with(
             "#[cfg(feature = \"editor-package-acacia-probe\")]\nextern crate acacia_probe_editor;\n"
@@ -223,7 +242,8 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
 
 #[test]
 fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
-    let links = crate::editor_crate_links::editor_crate_links_source();
+    let links =
+        crate::editor_crate_links::editor_crate_links_source(crate::CargoFeatureContext::EditorApp);
     let crates: Vec<_> = links
         .lines()
         .filter_map(|line| line.strip_prefix("extern crate "))
@@ -232,6 +252,31 @@ fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
     sorted.sort_unstable();
     assert!(!crates.is_empty());
     assert_eq!(crates, sorted);
+}
+
+#[test]
+fn editor_runtime_crates_link_into_the_play_child_with_their_runtime_half() {
+    let mut spec = facade_probe_spec();
+    spec.editor_runtime_features = &["editor-package-acacia-probe-runtime"];
+    spec.editor_crates = &["acacia-probe-editor", "acacia-probe-shell"];
+    spec.editor_runtime_crates = &["acacia-probe-editor"];
+    assert_eq!(
+        crate::features::generated_cargo_feature_entries_for_spec(
+            crate::CargoFeatureContext::PlayChild,
+            &spec
+        ),
+        ["dep:acacia-probe-editor", "acacia-probe-editor/runtime"]
+    );
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::PlayChild,
+    );
+    assert!(links.ends_with("#[cfg(feature = \"editor-package-acacia-probe-runtime\")]\nextern crate acacia_probe_editor;\n"), "{links}");
+    assert!(!links.contains("acacia_probe_shell"), "{links}");
+    let package = raw_package(
+        "crates = [\"acacia-probe-editor\"]\neditor_crates = [\"acacia-probe-editor\"]\neditor_runtime_crates = [\"acacia-probe-editor\"]\neditor_features = [\"editor-package-acacia-probe\"]",
+    );
+    validate_editor_crates(&package);
 }
 
 #[test]

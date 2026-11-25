@@ -182,7 +182,7 @@ pub fn engine_package_sync_reports(
         .map(|context| engine_package_sync_report(root, *context, write))
         .collect::<Result<Vec<_>, _>>()?;
     reports.extend(crate::managed_sources::sync_reports(root, write)?);
-    reports.push(crate::editor_crate_links::sync_report(root, write)?);
+    reports.extend(crate::editor_crate_links::sync_reports(root, write)?);
     Ok(reports)
 }
 
