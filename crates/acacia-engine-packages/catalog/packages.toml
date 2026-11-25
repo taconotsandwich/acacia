@@ -385,7 +385,7 @@ domain = "feature"
 server_runtime_features = ["internal-server-terrain2d"]
 requires = ["acacia-rendering2d"]
 managed_feature_inherits_requires = false
-crates = ["acacia-terrain", "acacia-terrain-editor"]
+crates = ["acacia-terrain", "acacia-terrain-editor", "acacia-terrain2d-shader-aot"]
 editor_crates = ["acacia-terrain-editor"]
 runtime_features = ["acacia-terrain2d"]
 editor_features = ["editor-package-acacia-terrain2d"]
@@ -399,7 +399,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain2d", "acacia-edi
 facade_features = ["acacia-terrain2d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-2d"]
 editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-terrain2d", "dep:acacia-terrain", "acacia-terrain/render-2d", "acacia-editor-manifest?/editor-package-acacia-terrain2d"]
-shader_aot_feature_entries = ["dep:acacia-terrain", "acacia-terrain/render-2d"]
+shader_aot_feature_entries = ["dep:acacia-terrain", "acacia-terrain/render-2d", "dep:acacia-terrain2d-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-terrain", "acacia-terrain/terrain2d"]
 
 [[packages]]
