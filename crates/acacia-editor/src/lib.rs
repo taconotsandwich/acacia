@@ -28,6 +28,7 @@ pub mod material_fields;
 pub mod montage_authoring;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod motion_database_authoring;
+pub mod package;
 pub mod panels;
 pub mod play;
 #[cfg(all(

@@ -71,21 +71,22 @@ pub fn scrub_timeline(
     render: &crate::render_coordinator::RenderCoordinator,
     action: acacia_editor_protocol::routes::TimelineScrubAction,
 ) -> EditorHostResponse {
-    #[cfg(feature = "editor-package-acacia-timeline")]
     let ended = matches!(
         action,
         acacia_editor_protocol::routes::TimelineScrubAction::End
     );
     let update = render.scrub_timeline(session, action);
     let mut response = update.response;
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    if ended {
-        session.stop_timeline_preview();
-    }
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    if let Some(time) = update.playhead {
-        session.scrub_timeline(time);
-        response.refresh_hints.push("Inspector".to_owned());
+    if let Some(preview) =
+        acacia_editor::package::scene_preview(crate::render_coordinator::TIMELINE_PACKAGE)
+    {
+        if ended {
+            (preview.stop)(session);
+        }
+        if let Some(time) = update.playhead {
+            (preview.scrub)(session, time);
+            response.refresh_hints.push("Inspector".to_owned());
+        }
     }
     for error in update.restore_errors {
         session.push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor"));

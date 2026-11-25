@@ -121,16 +121,6 @@ impl EditorSession {
                     Vec::new(),
                 );
             }
-            #[cfg(not(feature = "editor-package-acacia-timeline"))]
-            AssetCreation::Timeline => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include acacia-timeline.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
-
             #[cfg(not(feature = "editor-package-acacia-tweening"))]
             AssetCreation::Tween => {
                 return EditorCommandResult::failed(
@@ -177,9 +167,16 @@ impl EditorSession {
                 let (result, path) = self.create_sprite_clip(&name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            #[cfg(feature = "editor-package-acacia-timeline")]
             AssetCreation::Timeline => {
-                let (result, path) = self.create_timeline(&name, 5.0);
+                let Some(kind) = crate::package::new_asset("timeline") else {
+                    return EditorCommandResult::failed(
+                        "This editor build does not include acacia-timeline.",
+                        "assets",
+                        super::EditorCommandErrorKind::State,
+                        Vec::new(),
+                    );
+                };
+                let (result, path) = (kind.create)(self, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
         };

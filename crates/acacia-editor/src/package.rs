@@ -1,0 +1,111 @@
+//! The seams an engine package's editor code registers into, so core editor
+//! code reaches it without naming the package. Each seam is a linkme slice:
+//! an entry exists only in binaries that link the package's code, and every
+//! lookup walks the entries sorted by package, so link order never shows.
+
+use std::path::Path;
+
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_import::ProjectImportService;
+use acacia_node::NodeFile;
+
+use crate::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError};
+use crate::session::{EditorCommandResult, EditorSession};
+use crate::state::{EditorPanelSnapshot, EditorState, EditorStateError, InspectorField};
+
+/// What a package reads from files the session does not own, written into
+/// the snapshot after the core facts.
+pub trait FileFact: Send {
+    fn fill(self: Box<Self>, snapshot: &mut EditorPanelSnapshot);
+}
+
+pub struct FileFactsProvider {
+    pub package: &'static str,
+    /// The fact as the files are now, or `None` when the package has none.
+    pub read: fn(&EditorSession) -> Option<Box<dyn FileFact>>,
+    /// The fact `snapshot` shows, so a test build can rebuild a snapshot
+    /// without touching the disk.
+    pub of: fn(&EditorPanelSnapshot) -> Option<Box<dyn FileFact>>,
+}
+
+#[linkme::distributed_slice]
+pub static FILE_FACTS: [FileFactsProvider];
+
+/// An asset kind a package owns, picked by the `type` header of its
+/// `.acaciadata` source.
+pub struct AssetKindProvider {
+    pub package: &'static str,
+    pub claims: fn(&str) -> bool,
+    /// The inspector rows of the asset at `registry_path`, empty when the
+    /// asset is not of this kind.
+    pub inspector_fields: fn(&Path, &str) -> Vec<InspectorField>,
+    /// Journal one field edit of a claimed asset: `(service, state, document,
+    /// asset_id, field_key, value)`.
+    pub set_field: fn(
+        &ProjectImportService,
+        &mut EditorState,
+        AssetDocument,
+        &str,
+        &str,
+        &str,
+    ) -> Result<AssetFilesystemOperation, EditorProjectError>,
+}
+
+#[linkme::distributed_slice]
+pub static ASSET_KINDS: [AssetKindProvider];
+
+/// A kind of asset a package can create, from the asset browser and from the
+/// kind's create route.
+pub struct NewAssetProvider {
+    pub package: &'static str,
+    pub kind: &'static str,
+    /// Create an asset named `name`; returns the result and the new path.
+    pub create: fn(&mut EditorSession, &str) -> (EditorCommandResult, Option<String>),
+    pub create_route: fn(&mut EditorSession, &EditorHostRequest) -> EditorHostResponse,
+}
+
+#[linkme::distributed_slice]
+pub static NEW_ASSETS: [NewAssetProvider];
+
+/// A preview that shows a package's subject on the world at a time, without
+/// writing its source.
+pub struct ScenePreviewProvider {
+    pub package: &'static str,
+    /// The authoring scene with the subject evaluated at `time`.
+    pub scene_at: fn(&EditorSession, f32) -> Result<NodeFile, EditorStateError>,
+    /// Move the preview to `time`, opening it when it is not open.
+    pub scrub: fn(&mut EditorSession, f32),
+    pub stop: fn(&mut EditorSession),
+    /// The time the open preview shows.
+    pub time: fn(&EditorSession) -> Option<f32>,
+}
+
+#[linkme::distributed_slice]
+pub static SCENE_PREVIEWS: [ScenePreviewProvider];
+
+fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
+    let mut sorted: Vec<&'static T> = entries.iter().collect();
+    sorted.sort_by_key(|entry| package(entry));
+    sorted
+}
+
+pub(crate) fn file_facts() -> Vec<&'static FileFactsProvider> {
+    by_package(&FILE_FACTS, |provider| provider.package)
+}
+
+pub(crate) fn asset_kinds() -> Vec<&'static AssetKindProvider> {
+    by_package(&ASSET_KINDS, |provider| provider.package)
+}
+
+pub(crate) fn new_asset(kind: &str) -> Option<&'static NewAssetProvider> {
+    by_package(&NEW_ASSETS, |provider| provider.package)
+        .into_iter()
+        .find(|provider| provider.kind == kind)
+}
+
+/// `package`'s scene preview, when this build links one.
+pub fn scene_preview(package: &str) -> Option<&'static ScenePreviewProvider> {
+    SCENE_PREVIEWS
+        .iter()
+        .find(|provider| provider.package == package)
+}

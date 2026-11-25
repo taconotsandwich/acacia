@@ -1,9 +1,7 @@
 use super::EditorSession;
+use crate::package::{FileFact, file_facts};
 use crate::presentation::GameViewSize;
-#[cfg(any(
-    feature = "editor-package-acacia-timeline",
-    feature = "editor-package-acacia-tweening"
-))]
+#[cfg(feature = "editor-package-acacia-tweening")]
 use crate::state::TimelinePanelView;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::state::{AnimationPanelView, ClipSourceView, SkeletonInspectionView};
@@ -13,20 +11,17 @@ use crate::{
 };
 
 /// What the snapshot shows from files the session does not own: another
-/// window can rewrite the recents, and any editor the selected timeline or
-/// animation clip or the player settings. A clip is an asset, so the import
-/// watcher reports its edits; the recents and the player settings are
-/// checked by [`EditorSession::reread_recent_projects`] and
-/// [`EditorSession::reread_player_settings`].
+/// window can rewrite the recents, and any editor the selected tween or
+/// animation clip, a package's file facts, or the player settings. A clip is
+/// an asset, so the import watcher reports its edits; the recents and the
+/// player settings are checked by [`EditorSession::reread_recent_projects`]
+/// and [`EditorSession::reread_player_settings`].
 pub(super) struct FileFacts {
     #[cfg(feature = "editor-package-acacia-tweening")]
     tween_preview_fields: Vec<crate::state::InspectorField>,
     recent_projects: Vec<RecentProjectEntry>,
     player_window_size: (u32, u32),
-    #[cfg(any(
-        feature = "editor-package-acacia-timeline",
-        feature = "editor-package-acacia-tweening"
-    ))]
+    #[cfg(feature = "editor-package-acacia-tweening")]
     timeline_panel: Option<TimelinePanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     animation_panel: Option<AnimationPanelView>,
@@ -36,19 +31,16 @@ pub(super) struct FileFacts {
     skeleton_inspection: Option<SkeletonInspectionView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     inspector_skeleton_inspection: Option<SkeletonInspectionView>,
+    /// The packages' facts, in package order.
+    packages: Vec<Box<dyn FileFact>>,
 }
 
 impl FileFacts {
     /// Read the files as they are now.
     pub(super) fn read(session: &EditorSession) -> Self {
-        #[cfg(any(
-            feature = "editor-package-acacia-timeline",
-            feature = "editor-package-acacia-tweening"
-        ))]
-        let timeline_panel = selected_timeline_panel(session);
         #[cfg(feature = "editor-package-acacia-tweening")]
         let (timeline_panel, tween_preview_fields) = {
-            let mut timeline_panel = timeline_panel;
+            let mut timeline_panel = crate::project::selected_tween_view(&session.workspace.state);
             let fields = timeline_panel
                 .as_mut()
                 .filter(|view| view.is_tween)
@@ -84,13 +76,10 @@ impl FileFacts {
             recent_projects: session.recent_projects.clone(),
             player_window_size: session.workspace.player_window_size(),
             // The Timeline and Animation panels bind against different
-            // selected `.acaciadata` types. Parse them here (the session can
-            // reach project source files) so the panel sinks read strict
-            // context data straight off the snapshot.
-            #[cfg(any(
-                feature = "editor-package-acacia-timeline",
-                feature = "editor-package-acacia-tweening"
-            ))]
+            // selected asset types. Parse them here (the session can reach
+            // project source files) so the panel sinks read strict context
+            // data straight off the snapshot.
+            #[cfg(feature = "editor-package-acacia-tweening")]
             timeline_panel,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: crate::project::selected_animation_view(&session.workspace.state),
@@ -100,6 +89,10 @@ impl FileFacts {
             skeleton_inspection,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             inspector_skeleton_inspection,
+            packages: file_facts()
+                .into_iter()
+                .filter_map(|provider| (provider.read)(session))
+                .collect(),
         }
     }
 
@@ -116,11 +109,8 @@ impl FileFacts {
                 .collect(),
             recent_projects: snapshot.recent_projects.clone(),
             player_window_size: snapshot.player_window_size,
-            #[cfg(any(
-                feature = "editor-package-acacia-timeline",
-                feature = "editor-package-acacia-tweening"
-            ))]
-            timeline_panel: snapshot.timeline_panel.clone(),
+            #[cfg(feature = "editor-package-acacia-tweening")]
+            timeline_panel: snapshot.timeline_panel.clone().filter(|view| view.is_tween),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: snapshot.animation_panel.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -129,6 +119,10 @@ impl FileFacts {
             skeleton_inspection: snapshot.skeleton_inspection.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             inspector_skeleton_inspection: snapshot.inspector_skeleton_inspection.clone(),
+            packages: file_facts()
+                .into_iter()
+                .filter_map(|provider| (provider.of)(snapshot))
+                .collect(),
         }
     }
 
@@ -153,10 +147,7 @@ impl FileFacts {
                 section.fields.extend(self.tween_preview_fields);
             }
         }
-        #[cfg(any(
-            feature = "editor-package-acacia-timeline",
-            feature = "editor-package-acacia-tweening"
-        ))]
+        #[cfg(feature = "editor-package-acacia-tweening")]
         {
             snapshot.timeline_panel = self.timeline_panel;
         }
@@ -166,6 +157,12 @@ impl FileFacts {
             snapshot.clip_source = self.clip_source;
             snapshot.skeleton_inspection = self.skeleton_inspection;
             snapshot.inspector_skeleton_inspection = self.inspector_skeleton_inspection;
+        }
+        // A package's fact goes on top of the core ones. The tween and the
+        // package views of the Timeline panel exclude each other by asset
+        // type, so this order shows in no snapshot.
+        for fact in self.packages {
+            fact.fill(snapshot);
         }
     }
 }
@@ -230,19 +227,4 @@ impl EditorSession {
     pub fn snapshot_from_published_files(&self) -> EditorPanelSnapshot {
         self.build_snapshot(FileFacts::of(&self.snapshots.read().snapshot))
     }
-}
-
-#[cfg(any(
-    feature = "editor-package-acacia-timeline",
-    feature = "editor-package-acacia-tweening"
-))]
-fn selected_timeline_panel(session: &EditorSession) -> Option<TimelinePanelView> {
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    if let Some(tween) = crate::project::selected_tween_view(&session.workspace.state) {
-        return Some(tween);
-    }
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    return crate::project::selected_timeline_view(&session.workspace.state);
-    #[cfg(not(feature = "editor-package-acacia-timeline"))]
-    None
 }

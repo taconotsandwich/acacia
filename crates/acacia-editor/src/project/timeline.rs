@@ -32,6 +32,9 @@ mod fields;
 #[path = "timeline/keys.rs"]
 mod keys;
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/registration.rs"]
+mod registration;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/sampling.rs"]
 mod sampling;
 #[cfg(feature = "editor-package-acacia-timeline")]

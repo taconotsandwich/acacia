@@ -7,11 +7,8 @@ use super::asset_field_edit::{
     DataFieldEdit, data_type_schema, edit_data_document, not_editable_data_asset,
     set_project_material_field_journaled,
 };
-#[cfg(feature = "editor-package-acacia-timeline")]
-use super::is_timeline_type;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use super::timeline::set_project_timeline_field_journaled;
 use super::{AssetFilesystemOperation, EditorProjectError};
+use crate::package::asset_kinds;
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
 ///
@@ -39,16 +36,17 @@ pub fn set_project_asset_field_journaled(
 
     let document = AssetDocument::open(state, asset_id)?;
 
-    // A `.acaciadata` carries a `type` header that selects its editor: a timeline
-    // routes to the timeline field path, a harvested data type to the data path.
-    // Materials, other files, and data files with no known schema fall through
-    // to the material path, which produces the appropriate not-editable error.
+    // A `.acaciadata` carries a `type` header that selects its editor: a kind a
+    // package claims routes to that package's field path, a harvested data
+    // type to the data path. Materials, other files, and data files with no
+    // known schema fall through to the material path, which produces the
+    // appropriate not-editable error.
     if let Some(type_header) = document.type_header() {
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        if is_timeline_type(&type_header) {
-            return set_project_timeline_field_journaled(
-                service, state, document, asset_id, field_key, value,
-            );
+        if let Some(kind) = asset_kinds()
+            .into_iter()
+            .find(|kind| (kind.claims)(&type_header))
+        {
+            return (kind.set_field)(service, state, document, asset_id, field_key, value);
         }
         if !is_material_type(&type_header) {
             let Some(schema) = data_type_schema(&document.project_dir, &type_header) else {

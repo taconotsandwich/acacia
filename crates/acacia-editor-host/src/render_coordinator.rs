@@ -50,7 +50,7 @@ mod timeline;
 #[cfg(any(test, feature = "benchmarks"))]
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 mod workload_access;
-pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
+pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
 #[cfg(feature = "editor-package-acacia-tweening")]
 mod tween;
 
@@ -391,8 +391,7 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    fn preview_timeline_world(&self, world: &NodeFile) -> bool {
+    fn preview_world(&self, world: &NodeFile) -> bool {
         let mut state = self.state_mut();
         let viewport_loaded = state.viewport.reload_world(world).is_ok();
         if viewport_loaded {
@@ -509,8 +508,7 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    fn render_timeline_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
+    fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
         let mut state = self.state_mut();
         state.viewport.reload_world(world)?;
         state.timeline_scrub.begin();

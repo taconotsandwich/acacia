@@ -41,6 +41,7 @@ mod component_editors;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/css_assets.rs"]
 mod css_assets;
+mod edit_context;
 #[path = "session/extensions.rs"]
 mod extensions;
 #[path = "session/file_facts.rs"]
@@ -102,6 +103,7 @@ pub use animation::{
     AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
     InspectedSprite,
 };
+pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]
 use graphs::GraphDomain;

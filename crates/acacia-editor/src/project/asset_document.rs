@@ -21,7 +21,7 @@ use super::{
 
 /// The source of one asset, with the import write lease held until its edited
 /// bytes are on disk.
-pub(super) struct AssetDocument {
+pub struct AssetDocument {
     pub(super) project_dir: PathBuf,
     write: ProjectImportWrite,
     before_generation_sha256: acacia_asset::Sha256Digest,

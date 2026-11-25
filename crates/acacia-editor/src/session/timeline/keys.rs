@@ -1,5 +1,5 @@
 use crate::presentation::timeline::{TimelinePoint, TimelineSelection, editable_track};
-use crate::project::{self, CurveKeyEdit, EditorProjectError, TimelineFieldTarget};
+use crate::project::{self, CurveKeyEdit, TimelineFieldTarget};
 use crate::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::{TimelineFieldView, TimelinePanelView};
 
@@ -120,10 +120,11 @@ impl EditorSession {
             return timeline_edit_rejected("Select a clip to edit its keys.");
         }
         let mut selected = None;
-        let outcome = self.project_import_service().and_then(|service| {
+        let mut cx = self.edit_context();
+        let outcome = cx.project(|service, state| {
             let (operation, index) = project::timeline_edit_key(
-                &service,
-                &mut self.workspace.state,
+                service,
+                state,
                 &view.asset_id,
                 &selection.track,
                 &selection.clip,
@@ -132,7 +133,7 @@ impl EditorSession {
             selected = Some(index);
             Ok(operation)
         });
-        let result = self.commit_timeline_edit(outcome, prefix);
+        let result = cx.commit(outcome, "timeline", prefix);
         if let Some(index) = selected {
             self.select_timeline_key(index);
         }
@@ -209,17 +210,11 @@ impl EditorSession {
         if scope != "marker" && row != "track.locked" && !editable_track(view, &selection.track) {
             return timeline_edit_rejected("Unlock the track to edit it.");
         }
-        let outcome = self.project_import_service().and_then(|service| {
-            project::timeline_set_field(
-                &service,
-                &mut self.workspace.state,
-                &view.asset_id,
-                &target,
-                key,
-                value,
-            )
+        let mut cx = self.edit_context();
+        let outcome = cx.project(|service, state| {
+            project::timeline_set_field(service, state, &view.asset_id, &target, key, value)
         });
-        self.commit_timeline_edit(outcome, "Edit timeline field failed")
+        cx.commit(outcome, "timeline", "Edit timeline field failed")
     }
 
     /// Set a field to the choice after the one it holds.
@@ -314,18 +309,18 @@ impl EditorSession {
             ),
             TimelinePoint::Marker { id } => {
                 let target = TimelineFieldTarget::Marker { id };
-                let outcome: Result<_, EditorProjectError> =
-                    self.project_import_service().and_then(|service| {
-                        project::timeline_set_field(
-                            &service,
-                            &mut self.workspace.state,
-                            &edit.asset,
-                            &target,
-                            "time",
-                            &edit.time.to_string(),
-                        )
-                    });
-                self.commit_timeline_edit(outcome, "Move timeline marker failed")
+                let mut cx = self.edit_context();
+                let outcome = cx.project(|service, state| {
+                    project::timeline_set_field(
+                        service,
+                        state,
+                        &edit.asset,
+                        &target,
+                        "time",
+                        &edit.time.to_string(),
+                    )
+                });
+                cx.commit(outcome, "timeline", "Move timeline marker failed")
             }
         }
     }

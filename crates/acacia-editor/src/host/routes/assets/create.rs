@@ -6,8 +6,30 @@ use crate::host::optional_color_arg;
 ))]
 use crate::host::request_number;
 use crate::host::{command_response, string_arg};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::package::{NEW_ASSETS, NewAssetProvider};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::session::EditorCommandResult;
 use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
+
+/// A timeline from the asset browser, or from its create route.
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[linkme::distributed_slice(NEW_ASSETS)]
+static NEW_TIMELINE: NewAssetProvider = NewAssetProvider {
+    package: "acacia-timeline",
+    kind: "timeline",
+    create: create_timeline,
+    create_route: EditorSession::assets_create_timeline_route,
+};
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn create_timeline(
+    session: &mut EditorSession,
+    name: &str,
+) -> (EditorCommandResult, Option<String>) {
+    session.create_timeline(name, 5.0)
+}
 
 impl EditorSession {
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -76,10 +98,7 @@ impl EditorSession {
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn assets_create_timeline_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn assets_create_timeline_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,

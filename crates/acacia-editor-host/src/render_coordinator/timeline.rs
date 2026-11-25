@@ -1,10 +1,13 @@
+use acacia_editor::package::scene_preview;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostResponse, routes::TimelineScrubAction};
 
 use super::{RenderCoordinator, TimelineScrubState};
-use crate::live_response::live_error_response;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use crate::{frame_diagnostics::encode_frame, live_response::live_success_response};
+use crate::frame_diagnostics::encode_frame;
+use crate::live_response::{live_error_response, live_success_response};
+
+/// The package whose scene preview the timeline scrub drives.
+pub const TIMELINE_PACKAGE: &str = "acacia-timeline";
 
 pub struct TimelineScrubUpdate {
     pub response: EditorHostResponse,
@@ -18,10 +21,6 @@ pub struct TimelineScrubEnd {
 }
 
 impl TimelineScrubState {
-    #[cfg(any(
-        feature = "editor-package-acacia-timeline",
-        feature = "editor-package-acacia-tweening"
-    ))]
     pub fn begin(&mut self) {
         self.active = true;
     }
@@ -43,8 +42,9 @@ impl RenderCoordinator {
         if self.timeline_scrub_active() {
             // The preview holds the viewport until it ends. Whatever changed is
             // evaluated at the time it shows.
-            #[cfg(feature = "editor-package-acacia-timeline")]
-            if let Some(time) = session.timeline_preview_time() {
+            if let Some(time) =
+                scene_preview(TIMELINE_PACKAGE).and_then(|preview| (preview.time)(session))
+            {
                 self.preview_timeline_at(session, time);
             }
             return Ok(());
@@ -64,19 +64,19 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
     pub fn preview_timeline_at(&self, session: &EditorSession, time: f32) {
         if session.play_session_state().is_active() {
             return;
         }
-        if let Ok(scene) = session.preview_timeline_scene(time) {
+        if let Some(preview) = scene_preview(TIMELINE_PACKAGE)
+            && let Ok(scene) = (preview.scene_at)(session, time)
+        {
             // Pointer-move previews remain best effort; ending the scrub reports
             // any failure to restore the authoritative authored scene.
-            self.preview_timeline_world(&scene);
+            self.preview_world(&scene);
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
     pub fn finish_timeline_scrub(&self, session: &EditorSession) -> TimelineScrubEnd {
         let was_scrubbing = self.state_mut().timeline_scrub.end();
         let restore_error = if was_scrubbing {
@@ -90,12 +90,20 @@ impl RenderCoordinator {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
     pub fn scrub_timeline(
         &self,
         session: &EditorSession,
         action: TimelineScrubAction,
     ) -> TimelineScrubUpdate {
+        let Some(preview) = scene_preview(TIMELINE_PACKAGE) else {
+            return TimelineScrubUpdate {
+                response: live_error_response(
+                    "Timeline scrub preview is unavailable: acacia-timeline is not enabled.",
+                ),
+                playhead: None,
+                restore_errors: Vec::new(),
+            };
+        };
         let mut update = TimelineScrubUpdate {
             response: live_success_response(serde_json::Value::Null),
             playhead: None,
@@ -135,11 +143,10 @@ impl RenderCoordinator {
         };
         update.playhead = Some(time);
         let capture = (|| {
-            let scene = session
-                .preview_timeline_scene(time)
+            let scene = (preview.scene_at)(session, time)
                 .map_err(|err| format!("TimelineScrub preview failed: {err}"))?;
             let (bytes, width, height) = self
-                .render_timeline_frame(&scene)
+                .render_preview_frame(&scene)
                 .map_err(|err| format!("TimelineScrub reload failed: {err}"))?;
             let mut frame = encode_frame(&bytes, width, height)
                 .map_err(|err| format!("TimelineScrub encode failed: {err}"))?;
@@ -157,21 +164,6 @@ impl RenderCoordinator {
             }
         };
         update
-    }
-
-    #[cfg(not(feature = "editor-package-acacia-timeline"))]
-    pub fn scrub_timeline(
-        &self,
-        _session: &EditorSession,
-        _action: TimelineScrubAction,
-    ) -> TimelineScrubUpdate {
-        TimelineScrubUpdate {
-            response: live_error_response(
-                "Timeline scrub preview is unavailable: acacia-timeline is not enabled.",
-            ),
-            playhead: None,
-            restore_errors: Vec::new(),
-        }
     }
 }
 
