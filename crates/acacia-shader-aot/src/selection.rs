@@ -4,21 +4,13 @@ use crate::CrateRegistry;
 
 /// The shader groups of every package. Temporary: one line per package's
 /// shader crate until player bakes select the groups another way.
-const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[UNMOVED_SHADER_GROUPS];
+const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
+    acacia_rendering_shader_aot::SHADER_GROUPS,
+    UNMOVED_SHADER_GROUPS,
+];
 
 /// The groups whose package has no shader crate yet.
 const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
-    ShaderGroup {
-        name: "acacia-render/shared",
-        requires: &["acacia-rendering"],
-        sets: acacia_render::shader_registry::SHARED_VARIANT_SETS,
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    ShaderGroup {
-        name: "acacia-render/render3d",
-        requires: &["acacia-rendering3d"],
-        sets: acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
-    },
     #[cfg(feature = "acacia-rendering3d")]
     ShaderGroup {
         name: "acacia-render3d",

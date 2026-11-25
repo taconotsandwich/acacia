@@ -100,6 +100,7 @@ acacia-rendering = [
     "dep:acacia-render",
     "dep:acacia-shader",
     "dep:acacia-shader-groups",
+    "dep:acacia-rendering-shader-aot",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-window = ["acacia-rendering"]
@@ -226,6 +227,9 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, feature
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"], optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
+
+# Each package's shader groups, each turned on by its package.
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 
 # The crates only `render-tests` turns on.
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"], optional = true }

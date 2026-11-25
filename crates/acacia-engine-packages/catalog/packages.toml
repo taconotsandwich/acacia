@@ -96,7 +96,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-core"]
-crates = ["acacia-render", "acacia-gpu", "acacia-shader", "acacia-shader-groups", "acacia-gizmos", "acacia-gpu-test-support"]
+crates = ["acacia-render", "acacia-gpu", "acacia-shader", "acacia-shader-groups", "acacia-gizmos", "acacia-gpu-test-support", "acacia-rendering-shader-aot"]
 runtime_features = ["acacia-rendering"]
 editor_features = ["editor-package-acacia-rendering"]
 runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader", "acacia-script-cs?/acacia-rendering"]
@@ -112,7 +112,7 @@ editor_host_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acaci
 build_feature_entries = ["dep:acacia-render", "dep:acacia-shader"]
 test_runner_feature_entries = ["dep:acacia-gpu-test-support"]
 cli_feature_entries = ["dep:acacia-gpu-test-support"]
-shader_aot_feature_entries = ["dep:acacia-gpu", "dep:acacia-render", "dep:acacia-shader", "dep:acacia-shader-groups"]
+shader_aot_feature_entries = ["dep:acacia-gpu", "dep:acacia-render", "dep:acacia-shader", "dep:acacia-shader-groups", "dep:acacia-rendering-shader-aot"]
 acceptance_feature_entries = ["dep:acacia-gpu", "dep:acacia-render"]
 
 [[packages]]
