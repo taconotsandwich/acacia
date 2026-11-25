@@ -10,7 +10,7 @@ use acacia_scripting_core::ffi::camera_2d::{
 use acacia_scripting_core::types::{FfiCamera2D, FfiVec2};
 use glam::Vec2;
 
-pub(super) fn install_projection_adapters() {
+pub(crate) fn install_projection_adapters() {
     install_camera2d_access_adapter(camera2d_read, camera2d_write);
     install_camera2d_projection_adapters(camera2d_screen_to_world, camera2d_world_to_screen);
     install_camera2d_fit_zoom_adapter(camera2d_fit_zoom);
@@ -166,5 +166,5 @@ fn camera2d_fit_zoom(
 }
 
 #[cfg(test)]
-#[path = "../tests/plugin/camera2d.rs"]
+#[path = "tests/camera2d.rs"]
 mod tests;

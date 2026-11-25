@@ -134,8 +134,8 @@ acacia-rendering = [
 ]
 acacia-rendering2d = [
     "acacia-rendering",
-    "acacia-scripting-ffi/acacia-rendering2d",
-    "acacia-rendering-ffi?/rendering2d",
+    "dep:acacia-rendering2d-ffi",
+    "dimension-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -211,6 +211,7 @@ test-support = [
 
 [dependencies]
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
+acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features = false, optional = true }
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }

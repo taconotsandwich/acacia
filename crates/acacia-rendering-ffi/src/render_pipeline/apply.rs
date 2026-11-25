@@ -66,8 +66,6 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
         for message in &built.dropped {
             tracing::error!("render pipeline config: {message}");
         }
-        #[cfg(feature = "rendering2d")]
-        acacia_render2d::apply_sort_settings(world, &config);
         for apply in prepared {
             apply(world);
         }

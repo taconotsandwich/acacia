@@ -6,6 +6,8 @@ use acacia_scripting_core::script_commands::{
 
 #[test]
 fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_world() {
+    crate::register();
+
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
@@ -49,7 +51,10 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
     use acacia_scripting_core::ffi::camera_2d::acacia_camera2d_fit_zoom;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::types::FfiEntity;
-    install_projection_adapters();
+    crate::register();
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_scripting_ffi::ScriptingPlugin);
+
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let entity = world.spawn();

@@ -2942,12 +2942,28 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-render",
- "acacia-render2d",
  "acacia-scripting-core",
  "serde",
  "serde_json",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-rendering2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-rendering-ffi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "uuid",
 ]
 
 [[package]]
@@ -3170,6 +3186,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-render2d",
  "acacia-rendering-ffi",
+ "acacia-rendering2d-ffi",
  "acacia-rendering3d-ffi",
  "acacia-script-rs",
  "acacia-scripting-build",

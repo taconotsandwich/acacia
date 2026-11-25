@@ -28,8 +28,6 @@ pub mod particle_events;
 pub mod particle_system;
 pub mod profiler;
 pub mod script;
-#[cfg(feature = "acacia-rendering2d")]
-pub mod sprite;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;
 #[cfg(feature = "acacia-video")]

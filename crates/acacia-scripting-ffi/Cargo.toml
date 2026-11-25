@@ -148,11 +148,7 @@ acacia-rendering = [
     "dep:acacia-render",
     "dep:acacia-shader",
 ]
-acacia-rendering2d = [
-    "acacia-rendering",
-    "dep:acacia-render2d",
-    "dimension-2d",
-]
+acacia-rendering2d = ["acacia-rendering"]
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
@@ -164,7 +160,9 @@ acacia-rendering3d = [
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
+    "dimension-2d",
     "dep:acacia-light2d",
+    "dep:acacia-render2d",
     "acacia-render2d/lighting-2d",
 ]
 acacia-terrain3d = [

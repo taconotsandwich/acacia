@@ -24,10 +24,12 @@ pub struct SystemHooks {
 }
 
 pub type DetachHook = fn(&mut World, Entity, ScriptTypeId, u64);
+pub type PluginBuildHook = fn();
 
 static SCHEDULE: Registry<ScheduleHooks> = Registry::new();
 static SYSTEMS: Registry<SystemHooks> = Registry::new();
 static DETACH: Registry<DetachHook> = Registry::new();
+static PLUGIN_BUILD: Registry<PluginBuildHook> = Registry::new();
 static ADMINISTRATIVE_RESETS: AdministrativeResets = AdministrativeResets::new();
 
 pub(crate) struct AdministrativeResets(Registry<fn() -> Result<(), String>>);
@@ -66,6 +68,10 @@ pub fn register_detach_hook<Owner: 'static>(hook: DetachHook) {
     DETACH.register::<Owner>(hook);
 }
 
+pub fn register_plugin_build_hook<Owner: 'static>(hook: PluginBuildHook) {
+    PLUGIN_BUILD.register::<Owner>(hook);
+}
+
 pub(crate) fn schedule_hooks() -> Vec<ScheduleHooks> {
     SCHEDULE.callbacks()
 }
@@ -76,4 +82,8 @@ pub(crate) fn system_hooks() -> Vec<SystemHooks> {
 
 pub(crate) fn detach_hooks() -> Vec<DetachHook> {
     DETACH.callbacks()
+}
+
+pub(crate) fn plugin_build_hooks() -> Vec<PluginBuildHook> {
+    PLUGIN_BUILD.callbacks()
 }

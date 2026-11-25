@@ -163,6 +163,7 @@ members = [
     "crates/acacia-api-desc",
     "crates/acacia-api-manifest",
     "crates/acacia-render2d",
+    "crates/acacia-rendering2d-ffi",
     "crates/acacia-animation2d",
     "crates/acacia-animation2d-ffi",
     "crates/acacia-physics2d",

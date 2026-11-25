@@ -1,7 +1,7 @@
 #[cfg(any(
     feature = "dimension-2d",
     feature = "dimension-3d",
-    all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
+    feature = "acacia-physics2d",
     feature = "acacia-particles3d"
 ))]
 use super::*;
@@ -12,14 +12,14 @@ use acacia_ecs::LocalTransform3D;
 #[cfg(any(
     feature = "dimension-2d",
     feature = "dimension-3d",
-    all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
+    feature = "acacia-physics2d",
     feature = "acacia-particles3d"
 ))]
 use acacia_ecs::World;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const COMPONENT_CATEGORY: u32 = 0;
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
+#[cfg(feature = "acacia-physics2d")]
 const COLLIDER_2D_CATEGORY: u32 = 1;
 #[cfg(feature = "acacia-particles3d")]
 const RENDERER_3D_CATEGORY: u32 = 7;
@@ -32,11 +32,9 @@ const GPU_PARTICLE_EMITTER_KIND: u32 = 66;
 const PARTICLE_SYSTEM_3D_CATEGORY: u32 = 9;
 #[cfg(feature = "dimension-3d")]
 const TRANSFORM_3D_KIND: u32 = 33;
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
-const CAMERA_2D_KIND: u32 = 34;
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
+#[cfg(feature = "acacia-physics2d")]
 const RIGIDBODY_2D_KIND: u32 = 35;
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
+#[cfg(feature = "acacia-physics2d")]
 const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 const TRANSFORM_2D_KIND: u32 = 53;
@@ -159,16 +157,12 @@ fn a_zone_is_a_managed_component() {
     );
 }
 
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
+#[cfg(feature = "acacia-physics2d")]
 #[test]
-fn generated_probe_exposes_2d_components_and_categories() {
+fn generated_probe_exposes_2d_physics_components_and_categories() {
     let mut world = World::new();
-    world.register_component::<acacia_render2d::Camera2D>("Camera2D");
     world.register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
     world.register_component::<acacia_physics2d::Collider2D>("Collider2D");
-
-    let camera = world.spawn();
-    world.add_component(camera, acacia_render2d::Camera2D::default());
 
     let body = world.spawn();
     world.add_component(body, acacia_physics2d::Rigidbody2D::default());
@@ -176,10 +170,6 @@ fn generated_probe_exposes_2d_components_and_categories() {
     let collider = world.spawn();
     world.add_component(collider, acacia_physics2d::Collider2D::circle(1.0));
 
-    assert_eq!(
-        managed_component_exists(&world, camera, CAMERA_2D_KIND),
-        Some(true)
-    );
     assert_eq!(
         managed_component_exists(&world, body, RIGIDBODY_2D_KIND),
         Some(true)

@@ -3,9 +3,6 @@ use acacia_app::plugin::Plugin;
 use acacia_ecs::layers::RenderLayerNames;
 use acacia_ecs::schedule::SchedulePanicCleanup;
 
-#[cfg(feature = "acacia-rendering2d")]
-#[path = "plugin/camera2d.rs"]
-mod camera2d;
 #[path = "plugin/schedule.rs"]
 mod schedule;
 
@@ -35,8 +32,9 @@ pub struct ScriptingPlugin;
 
 impl Plugin for ScriptingPlugin {
     fn build(&self, app: &mut App) {
-        #[cfg(feature = "acacia-rendering2d")]
-        camera2d::install_projection_adapters();
+        for hook in crate::package_hooks::plugin_build_hooks() {
+            hook();
+        }
 
         app.add_resource(ScriptDispatcher::new());
         app.add_resource(ScriptDispatchScope::new(
