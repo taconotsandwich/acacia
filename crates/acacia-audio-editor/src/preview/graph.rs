@@ -157,7 +157,10 @@ impl AuditionEngine {
             .definition
             .prepare(
                 &state.memory(),
-                state.processors().ok(),
+                state
+                    .processors()
+                    .ok()
+                    .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
                 state.clock_handle().sample_rate(),
                 SourceGraphOptions::default(),
                 |key| clips.get(key).cloned(),
