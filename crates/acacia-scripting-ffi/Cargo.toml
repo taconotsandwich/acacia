@@ -16,7 +16,7 @@ acacia-terrain2d = [
     "acacia-terrain/ffi",
 ]
 acacia-core = []
-internal-window = ["dep:acacia-window"]
+internal-window = []
 acacia-input = ["acacia-core"]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
@@ -105,10 +105,7 @@ acacia-cloth = [
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
 ]
-acacia-window = [
-    "acacia-rendering",
-    "internal-window",
-]
+acacia-window = ["acacia-rendering"]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
@@ -199,7 +196,6 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
-acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }

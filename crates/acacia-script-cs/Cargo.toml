@@ -100,8 +100,8 @@ acacia-cloth = [
 ]
 acacia-window = [
     "acacia-rendering",
-    "acacia-scripting-ffi/acacia-window",
     "dep:acacia-window",
+    "dep:acacia-window-ffi",
     "acacia-input-ffi?/window",
 ]
 acacia-http = [
@@ -224,6 +224,7 @@ acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
 acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
 acacia-video-ffi = { path = "../acacia-video-ffi", default-features = false, optional = true }
+acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }

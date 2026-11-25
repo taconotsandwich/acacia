@@ -197,6 +197,7 @@ _lint-runtime *args:
         -p acacia-water \
         -p acacia-wgsl-minify \
         -p acacia-window \
+        -p acacia-window-ffi \
         -p acacia-winit \
         -p acacia-world-hydrate \
         -p acacia-xatlas \

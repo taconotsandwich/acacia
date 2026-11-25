@@ -20,7 +20,5 @@ pub mod particle_events;
 pub mod particle_system;
 pub mod profiler;
 pub mod script;
-#[cfg(feature = "internal-window")]
-pub mod window;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod zone;

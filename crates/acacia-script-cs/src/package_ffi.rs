@@ -21,6 +21,8 @@ pub fn register() {
     acacia_compute_ffi::register();
     #[cfg(feature = "acacia-video")]
     acacia_video_ffi::register();
+    #[cfg(feature = "acacia-window")]
+    acacia_window_ffi::register();
     #[cfg(feature = "acacia-ui")]
     acacia_ui_ffi::register();
     #[cfg(feature = "acacia-persistence")]

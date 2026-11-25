@@ -101,7 +101,7 @@ fn settle(world: &mut World) {
     }
     #[cfg(feature = "window")]
     {
-        acacia_scripting_ffi::ffi::window::ensure_window_resources(world);
+        acacia_window_ffi::ensure_window_resources(world);
         let primary = world.resource::<acacia_window::Windows>().primary;
         acacia_window::claim_text_input(world, primary, acacia_window::TextInputOwner::Game, claim);
     }

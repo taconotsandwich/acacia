@@ -189,6 +189,7 @@ members = [
     "crates/acacia-video-vulkan",
     "crates/acacia-video-ffmpeg",
     "crates/acacia-video-videotoolbox",
+    "crates/acacia-window-ffi",
     "crates/acacia-http",
     "crates/acacia-http-cdylib",
     "crates/acacia-net",
