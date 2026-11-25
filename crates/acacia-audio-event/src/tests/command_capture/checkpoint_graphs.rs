@@ -8,20 +8,20 @@ use acacia_audio_device::command_capture::RecordedSource;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::source_graph::SourceGraph;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::SourceGraph;
+use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 #[cfg(feature = "wav")]
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use super::*;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoice;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 pub(super) fn source(
@@ -222,7 +222,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
                         },
                     )
                     .map(|clip| {
-                        clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
+                        clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>
                     })
                 },
             )
@@ -312,9 +312,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
                         ))
                     },
                 )
-                .map(|clip| {
-                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
-                })
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
             },
         )
         .unwrap();

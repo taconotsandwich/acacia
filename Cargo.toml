@@ -68,6 +68,7 @@ members = [
     "crates/acacia-audio-analysis",
     "crates/acacia-audio-pcm",
     "crates/acacia-audio-voice",
+    "crates/acacia-audio-source-graph",
     "crates/acacia-audio-midi",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-device",

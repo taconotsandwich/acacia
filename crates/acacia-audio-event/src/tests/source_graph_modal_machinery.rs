@@ -5,21 +5,26 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::source_graph::GraphReplacementState;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::SourceGraph;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphReplacementState;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::SourceGraph;
+use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
-use acacia_audio_mixer::source_graph::MAX_MODAL_MODES;
+use acacia_audio_source_graph::MAX_MODAL_MODES;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn striking_and_rendering_allocate_nothing() {
     let graph = struck_at_start(authored(&AUTHORED));
     let graph = prepared(&graph, 0.1);
-    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &graph,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
             renderer.sample(frame, if frame < 2_400 { 1.0 } else { 1.5 });
@@ -120,7 +125,12 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
         .connect(pin(2, "out"), pin(1, "strike"))
         .output("audio", pin(1, "audio"));
     let source = prepared(&definition, 0.05);
-    let mut original = source.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut original = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &source,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     for frame in 0..3_711 {
         original.sample(frame, 0.791);
     }
@@ -133,7 +143,12 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
-    let mut restored = source.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut restored = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &source,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for frame in 3_711..12_000 {
         if frame == 10_000 {
@@ -154,11 +169,14 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     trailing.push(0);
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
-            source
-                .instantiate(None, &AudioMemory::default())
-                .unwrap()
-                .load_snapshot(invalid)
-                .is_err()
+            acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                &source,
+                None,
+                &AudioMemory::default()
+            )
+            .unwrap()
+            .load_snapshot(invalid)
+            .is_err()
         );
     }
 }
@@ -215,7 +233,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let kind = SourceGraphNodeKind::Modal {
         options: ModalOptions::default(),
     };
-    let names = |pins: Vec<acacia_audio_mixer::source_graph::GraphNodePin>| {
+    let names = |pins: Vec<acacia_audio_source_graph::GraphNodePin>| {
         pins.into_iter()
             .map(|pin| (pin.name, pin.signal, pin.required))
             .collect::<Vec<_>>()

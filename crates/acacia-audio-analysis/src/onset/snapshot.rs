@@ -20,7 +20,7 @@ type BorrowedState<'a> = State<&'a OnsetOptions, snapshot::BorrowedAnalyzerSnaps
 
 impl OnsetAnalyzer {
     fn options(&self) -> &OnsetOptions {
-        let RecordedAnalyzerDefinition::Onset { options, .. } =
+        let RecordedAnalysisDefinition::Onset { options, .. } =
             self.detector.recording.definition()
         else {
             unreachable!("onset recipe");

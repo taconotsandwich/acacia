@@ -228,7 +228,7 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     use acacia_audio_device::{
         source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
     };
-    use acacia_audio_mixer::source_graph::GraphPin;
+    use acacia_audio_source_graph::GraphPin;
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(
@@ -253,14 +253,15 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     assert!(matches!(
-        graph.instantiate(None, &memory),
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
-    let mut renderer = graph.instantiate(None, &memory).unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &memory).unwrap();
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let operations = measure_memory_operations(|| {
         for sample in 0..64 {

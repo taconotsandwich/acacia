@@ -1,10 +1,10 @@
 //! The domain's descriptors against the runtime they describe.
 
 use super::*;
-use acacia_audio_mixer::source_graph::GraphNodePin;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::authoring::AudioGraphSchema;
-use acacia_audio_mixer::source_graph::authoring::lower::lower_node;
+use acacia_audio_source_graph::GraphNodePin;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::authoring::AudioGraphSchema;
+use acacia_audio_source_graph::authoring::lower::lower_node;
 use acacia_graph::{GraphDocument as Doc, PortFlags};
 
 /// A node of every kind, connected to nothing, on a graph that is otherwise

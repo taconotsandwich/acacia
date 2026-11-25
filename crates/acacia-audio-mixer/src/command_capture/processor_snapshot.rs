@@ -8,22 +8,6 @@ use acacia_audio_effects::DspEffect;
 use acacia_audio_effects::DspSnapshotError;
 test_access! {
 
-
-
-pub(crate) struct BorrowedSampleBits<'a>(pub(crate) &'a [f32]);
-}
-
-impl Serialize for BorrowedSampleBits<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
-        for sample in self.0 {
-            sequence.serialize_element(&sample.to_bits())?;
-        }
-        sequence.end()
-    }
-}
-test_access! {
-
 pub(crate) struct BorrowedSnapshot<'a> {
     source: Source<'a>,
     size: usize,
@@ -39,8 +23,7 @@ enum Source<'a> {
     Oscillator(&'a acacia_audio_voice::voice::oscillator::Oscillator),
     Granular(&'a acacia_audio_voice::voice::granular::Granulator),
     Stream(acacia_audio_voice::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
-    Graph(&'a crate::source_graph::runtime::GraphRenderer),
-    GraphClip(&'a dyn crate::source_graph::runtime::clip::GraphClip),
+    Graph(&'a acacia_audio_source_graph::runtime::GraphRenderer),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
@@ -59,7 +42,6 @@ impl<'a> BorrowedSnapshot<'a> {
             Source::Granular(processor) => processor.write_snapshot(output),
             Source::Stream(state) => state.write(output),
             Source::Graph(processor) => processor.write_snapshot(output),
-            Source::GraphClip(processor) => processor.write_snapshot(output),
         }
     }
 
@@ -81,7 +63,7 @@ impl<'a> BorrowedSnapshot<'a> {
     test_access! {
 
         pub(crate) fn graph(
-            processor: &'a crate::source_graph::runtime::GraphRenderer,
+            processor: &'a acacia_audio_source_graph::runtime::GraphRenderer,
         ) -> Result<Self, DspSnapshotError> {
             Ok(Self {
                 source: Source::Graph(processor),
@@ -90,14 +72,6 @@ impl<'a> BorrowedSnapshot<'a> {
         }
     }
 
-    pub(crate) fn graph_clip(
-        processor: &'a dyn crate::source_graph::runtime::clip::GraphClip,
-    ) -> Result<Self, DspSnapshotError> {
-        Ok(Self {
-            source: Source::GraphClip(processor),
-            size: processor.snapshot_size()?,
-        })
-    }
     test_access! {
 
         pub(crate) fn stream(

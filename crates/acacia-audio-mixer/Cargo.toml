@@ -6,10 +6,10 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-analysis/test-support", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-analysis/test-support", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support"]
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-pcm/wav", "acacia-audio-core/wav", "acacia-audio-voice/wav"]
-convolution = ["acacia-audio-effects/convolution", "acacia-audio-voice/convolution"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "acacia-audio-pcm/wav", "acacia-audio-core/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav"]
+convolution = ["acacia-audio-effects/convolution", "acacia-audio-voice/convolution", "acacia-audio-source-graph/convolution"]
 analysis = ["acacia-audio-analysis/analysis"]
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
@@ -23,7 +23,7 @@ pulseaudio = ["cpal/pulseaudio"]
 physics-2d = ["acacia-audio-spatial/physics-2d", "dimension-2d"]
 physics-3d = ["acacia-audio-spatial/physics-3d", "dimension-3d"]
 authoring = ["acacia-audio-spatial/authoring", "acacia-app/authoring", "acacia-binary/authoring"]
-graph-authoring = ["dep:acacia-graph"]
+graph-authoring = ["dep:acacia-graph", "acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-spatial/dimension-2d", "acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-audio-spatial/dimension-3d", "acacia-ecs/dimension-3d"]
 ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-spatial/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
@@ -39,6 +39,7 @@ acacia-audio-midi = { path = "../acacia-audio-midi" }
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
 acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
+acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }

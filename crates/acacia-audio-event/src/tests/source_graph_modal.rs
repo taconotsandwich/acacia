@@ -6,15 +6,12 @@ use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, source_graph::GraphPin, source_graph::GraphSignal,
-    source_graph::GraphValue, source_graph::SourceGraph, source_graph::SourceGraphOptions,
-    state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_source_graph::{
+    GraphPin, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions,
 };
 
-use acacia_audio_mixer::source_graph::modal::{
-    Modal, ModalMaterial, ModalMode, ModalOptions, ModeState,
-};
+use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
 use realfft::RealFftPlanner;
 use std::f64::consts::PI;
 
@@ -124,7 +121,12 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
 
 fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
-    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &graph,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     (0..frames)
         .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
         .collect()
@@ -396,7 +398,12 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
     let mut graph = struck_at_start(one_mode(440.0, decay, gain));
     graph.output("finished", pin(1, "finished"));
     let graph = prepared(&graph, 0.0);
-    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &graph,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     let ended = (0..24_000u64)
         .find(|frame| renderer.sample(*frame, 1.0).1)
         .expect("the graph did not finish");
@@ -448,7 +455,12 @@ fn strikes_are_ignored_while_draining_and_the_ring_carries_on() {
         .connect(pin(2, "out"), pin(1, "strike"))
         .output("audio", pin(1, "audio"));
     let graph = prepared(&graph, 0.5);
-    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &graph,
+        None,
+        &AudioMemory::default(),
+    )
+    .unwrap();
     for frame in 0..4_800 {
         renderer.sample(frame, 1.0);
     }

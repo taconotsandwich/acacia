@@ -63,10 +63,7 @@ impl<H: ControlHost> AudioProcessorsInternal for AudioProcessors<H> {
     }
 }
 
-pub trait DspLookup {
-    fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError>;
-}
-impl<H: ControlHost> DspLookup for AudioProcessors<H> {
+impl<H: ControlHost> acacia_audio_source_graph::DspLookup for AudioProcessors<H> {
     fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
         self.dsp(name)
     }

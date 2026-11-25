@@ -431,16 +431,18 @@ impl StreamSet {
         initial_budget - budget_frames
     }
 
-    /// Give each open stream one configured decode quantum, rotating the first
-    /// stream each round. Replacement streams also receive their own budget.
-    pub(crate) fn pump_round(&mut self, manual: bool) -> usize {
-        let budget = self
-            .slots
-            .iter()
-            .flatten()
-            .map(|stream| stream.decode_frames)
-            .sum();
-        self.pump(budget, manual)
+    test_access! {
+        /// Give each open stream one configured decode quantum, rotating the first
+        /// stream each round. Replacement streams also receive their own budget.
+        pub(crate) fn pump_round(&mut self, manual: bool) -> usize {
+            let budget = self
+                .slots
+                .iter()
+                .flatten()
+                .map(|stream| stream.decode_frames)
+                .sum();
+            self.pump(budget, manual)
+        }
     }
 
     pub(crate) fn clear(&mut self) {
@@ -452,9 +454,11 @@ impl StreamSet {
         self.publish_buffer_status();
     }
 
-    #[cfg(all(test, feature = "wav"))]
-    pub(crate) fn is_empty(&self) -> bool {
-        self.slots.iter().all(Option::is_none)
+    test_access! {
+        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
+        pub(crate) fn is_empty(&self) -> bool {
+            self.slots.iter().all(Option::is_none)
+        }
     }
 }
 

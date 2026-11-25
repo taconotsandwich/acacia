@@ -7,10 +7,10 @@ use acacia_audio_mixer::command_capture::RecordedGraphClipSource;
 use acacia_audio_voice::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
 
 use super::*;
-use acacia_audio_mixer::source_graph::runtime::GraphRenderer;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphReplacementInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
+use acacia_audio_source_graph::runtime::GraphRenderer;
+use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
 use std::sync::Arc;
 
 fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
@@ -53,9 +53,7 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
                         ))
                     },
                 )
-                .map(|clip| {
-                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
-                })
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
             },
         )
         .unwrap();

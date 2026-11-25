@@ -2,10 +2,7 @@
 //! from the runtime's own validation, so the runtime's messages reach authors.
 
 use super::*;
-use acacia_audio_mixer::{
-    source_graph::MAX_GRAPH_CONNECTIONS, source_graph::MAX_GRAPH_DELAY_SAMPLES,
-    source_graph::MAX_GRAPH_NODES,
-};
+use acacia_audio_source_graph::{MAX_GRAPH_CONNECTIONS, MAX_GRAPH_DELAY_SAMPLES, MAX_GRAPH_NODES};
 
 fn delay_of_audio(doc: &mut Document, frames: u64) -> usize {
     let delay = doc.node(

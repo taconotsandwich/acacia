@@ -7,8 +7,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_effects::{
     dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue,
 };
-use acacia_audio_mixer::preset::effect::EffectPresetInternal;
-use acacia_audio_mixer::preset::effect::PresetParameters;
+use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 pub(super) struct EventEffect {
@@ -35,7 +34,9 @@ pub(super) fn prepare(
     let mut schemas: [Option<PresetParameters>; acacia_audio_effects::MAX_EFFECTS] =
         std::array::from_fn(|_| None);
     for (slot, effect) in definition.effects.iter().enumerate() {
-        schemas[slot] = Some(effect.resolve_parameters(Some(processors))?);
+        schemas[slot] = Some(effect.resolve_parameters(Some(
+            processors as &dyn acacia_audio_source_graph::DspLookup,
+        ))?);
     }
     for modulator in &definition.modulators {
         modulator.validate_custom_target(|slot| {

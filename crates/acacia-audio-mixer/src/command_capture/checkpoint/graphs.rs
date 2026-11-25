@@ -3,8 +3,8 @@ use super::*;
 use crate::mixer::state::VoiceSampleSource;
 
 use crate::RecordedSource;
-use crate::source_graph::runtime::GraphRenderer;
 use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_source_graph::runtime::GraphRenderer;
 
 pub(super) fn prepare(mixer: &mut MixerEngine) {
     for voice in mixer.checkpoint_voices_mut() {
@@ -39,7 +39,7 @@ pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), D
     for renderer in renderers(mixer) {
         let length = renderer.snapshot_size()?;
         output
-            .write_all(&renderer.id.to_le_bytes())
+            .write_all(&renderer.id().to_le_bytes())
             .and_then(|()| output.write_all(&(length as u64).to_le_bytes()))
             .map_err(|_| DspSnapshotError::WriteFailed)?;
         if renderer.write_snapshot(output)? != length {

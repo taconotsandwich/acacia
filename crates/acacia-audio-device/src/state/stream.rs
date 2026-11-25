@@ -9,9 +9,9 @@ use glam::Vec3;
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
+use acacia_audio_core::validate_render_format;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::state::validate_render_format;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{
     AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState,

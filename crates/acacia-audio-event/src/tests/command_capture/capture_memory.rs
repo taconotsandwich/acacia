@@ -4,8 +4,7 @@ use acacia_audio_core::AudioMemoryCategory::Recording;
 use acacia_audio_device::command_capture::RecordedSource;
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::command_capture::GraphInputDisposition;
-use acacia_audio_mixer::command_capture::RecordedGraphInput;
+use acacia_audio_source_graph::{GraphInputCapture, GraphInputDisposition, RecordedGraphInput};
 
 fn options() -> AudioCommandCaptureOptions {
     AudioCommandCaptureOptions {
@@ -157,7 +156,9 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     memory.set_limit(Some(Recording), retained).unwrap();
     capture
         .slot
-        .submit_graph_input(record.clone(), |receipt| {
+        .submit_graph_input(record.clone(), &mut |receipt: Option<
+            std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
+        >| {
             assert!(receipt.is_none());
             Ok(())
         })
@@ -168,7 +169,9 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     let mut queued = None;
     capture
         .slot
-        .submit_graph_input(record.clone(), |receipt| {
+        .submit_graph_input(record.clone(), &mut |receipt: Option<
+            std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
+        >| {
             queued = receipt;
             Ok(())
         })
@@ -179,7 +182,11 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     assert!(
         capture
             .slot
-            .submit_graph_input(record, |_| { Err(AudioError::CommandQueueFull) })
+            .submit_graph_input(record, &mut |_: Option<
+                std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
+            >| {
+                Err(AudioError::CommandQueueFull)
+            },)
             .is_err()
     );
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);

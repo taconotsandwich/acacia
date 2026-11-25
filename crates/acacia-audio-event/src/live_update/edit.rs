@@ -10,7 +10,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
-use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_source_graph::GraphValue;
 
 mod delivery;
 mod mix;
@@ -28,7 +28,7 @@ pub enum AudioLiveEdit {
         voice: VoiceId,
         graph_id: u64,
         definition: Box<acacia_audio_device::source_graph::SourceGraphDefinition>,
-        options: acacia_audio_mixer::source_graph::SourceGraphOptions,
+        options: acacia_audio_source_graph::SourceGraphOptions,
         at: u64,
         fade: Fade,
     },
@@ -259,7 +259,9 @@ impl AudioLiveEdit {
                 context.audio.check_graph_replacement(*voice, *graph_id)?;
                 let graph = definition.prepare(
                     &context.audio.memory(),
-                    context.processors,
+                    context
+                        .processors
+                        .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
                     context.audio.clock_handle().sample_rate(),
                     *options,
                     |key| {

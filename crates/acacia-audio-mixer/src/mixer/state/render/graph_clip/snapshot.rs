@@ -1,5 +1,6 @@
 use super::*;
-use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
+use crate::command_capture::processor_snapshot::BorrowedSnapshot;
+use acacia_audio_capture_api::BorrowedSampleBits;
 use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
 test_access! {

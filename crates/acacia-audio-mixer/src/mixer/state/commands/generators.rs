@@ -1,7 +1,7 @@
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 impl MixerEngine {
@@ -73,7 +73,7 @@ impl MixerEngine {
                 let result = match self.voice_mut(&voice_id) {
                     Some(voice) => {
                         if voice.key_off {
-                            replacement.renderer.begin_tail();
+                            replacement.begin_tail();
                         }
                         match &mut voice.sample_source {
                             VoiceSampleSource::Graph(graph) => graph.replace(replacement),

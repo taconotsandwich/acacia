@@ -16,12 +16,11 @@ pub mod command_capture;
 pub mod config;
 pub mod dsp;
 pub mod event;
-pub mod host;
+pub mod graph_runtime;
 pub mod mixer;
 pub mod preset;
 pub mod processor;
 pub mod schema;
-pub mod source_graph;
 pub mod spatial;
 pub mod state;
 
@@ -43,12 +42,11 @@ pub use command_capture::{
     RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
     RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
 };
-pub use command_capture::{
-    GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,
-    RecordedGraphClip, RecordedGraphClipSource, RecordedGraphInput, RecordedGraphReplacement,
-    RecordedGraphReplacementState, RecordedGroupCheckpoint,
-};
 pub use command_capture::{RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition};
+pub use command_capture::{
+    RecordedGraph, RecordedGraphAsset, RecordedGraphClip, RecordedGraphClipSource,
+    RecordedGraphReplacement, RecordedGraphReplacementState, RecordedGroupCheckpoint,
+};
 pub use command_capture::{
     RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
     RecordedStreamRoute, RecordedTransition, RecordedTransitionBridge,
@@ -62,29 +60,6 @@ pub use mixer::compensation::{
     CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
 };
 pub use mixer::graph::meter::BusMeterSnapshot;
-pub use source_graph::GraphComposition;
-pub use source_graph::GraphConnection;
-pub use source_graph::GraphInterfacePin;
-pub use source_graph::GraphLayout;
-pub use source_graph::GraphMath;
-pub use source_graph::GraphNodeLayout;
-pub use source_graph::GraphOutput;
-pub use source_graph::GraphPin;
-pub use source_graph::GraphPreset;
-pub use source_graph::GraphReplacementState;
-pub use source_graph::GraphSignal;
-pub use source_graph::GraphValue;
-pub use source_graph::MAX_MODAL_MODES;
-pub use source_graph::ModalMaterial;
-pub use source_graph::ModalMode;
-pub use source_graph::ModalOptions;
-pub use source_graph::SourceGraph;
-pub use source_graph::SourceGraphDefinition;
-pub use source_graph::SourceGraphNode;
-pub use source_graph::SourceGraphNodeKind;
-pub use source_graph::SourceGraphOptions;
-pub use source_graph::WindOptions;
-
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
 pub use schema::{

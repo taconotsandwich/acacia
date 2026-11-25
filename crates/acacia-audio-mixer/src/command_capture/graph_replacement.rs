@@ -1,14 +1,12 @@
-use crate::source_graph::runtime::replacement::GraphReplacementInternal;
 use acacia_audio_clock::FadeInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
 
 use super::{RecordedFade, RecordedGraph, graph::BorrowedGraph};
 
-use crate::GraphReplacementState;
-use crate::source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::Ordering;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraphReplacementState<G = Box<RecordedGraph>> {
@@ -31,12 +29,12 @@ pub(super) fn capture(voice: &GraphVoice) -> Option<Option<BorrowedReplacementSt
         return None;
     }
     Some(Some(RecordedGraphReplacementState {
-        graph: BorrowedGraph::checkpoint(&replacement.renderer)?,
-        at: replacement.at,
-        requested_fade: replacement.requested_fade,
-        fade: RecordedFade::capture(&replacement.fade)?,
-        started: replacement.started,
-        complete: replacement.complete,
+        graph: BorrowedGraph::checkpoint(replacement.renderer())?,
+        at: replacement.at(),
+        requested_fade: replacement.requested_fade(),
+        fade: RecordedFade::capture(replacement.fade())?,
+        started: replacement.started(),
+        complete: replacement.complete(),
     }))
 }
 }
@@ -93,17 +91,7 @@ impl RecordedGraphReplacementState {
             self.at,
             self.requested_fade,
         )?;
-        replacement.status.value.store(
-            if self.started {
-                GraphReplacementState::Active as u8
-            } else {
-                GraphReplacementState::Pending as u8
-            },
-            Ordering::Release,
-        );
-        replacement.fade = self.fade.prepare();
-        replacement.started = self.started;
-        replacement.complete = self.complete;
+        replacement.restore_history(self.fade.prepare(), self.started, self.complete);
         if !replacement.has_valid_history() {
             return Err(super::replay::invalid(
                 "graph replacement completion disagrees with its tail",

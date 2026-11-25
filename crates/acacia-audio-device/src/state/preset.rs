@@ -22,7 +22,7 @@ impl AudioState {
     pub(super) fn prepare_voice_preset(
         &self,
         preset: &AudioPreset,
-        parameters: Option<&[acacia_audio_mixer::preset::effect::PresetParameters]>,
+        parameters: Option<&[acacia_audio_source_graph::PresetParameters]>,
     ) -> Result<PreparedPreset, AudioError> {
         let (limits, rate) = self.effect_format();
         PreparedPreset::new(

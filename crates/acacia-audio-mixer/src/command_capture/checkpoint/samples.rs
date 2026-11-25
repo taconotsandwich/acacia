@@ -16,8 +16,8 @@ enum Data {
         replacement: Option<acacia_audio_midi::MidiSampleBank>,
     },
     Graph {
-        current: Arc<crate::source_graph::runtime::GraphAssets>,
-        replacement: Option<Arc<crate::source_graph::runtime::GraphAssets>>,
+        current: Arc<acacia_audio_source_graph::runtime::GraphAssets>,
+        replacement: Option<Arc<acacia_audio_source_graph::runtime::GraphAssets>>,
     },
 }
 }
@@ -49,7 +49,7 @@ impl Samples {
                 graph
                     .recording_renderers()
                     .try_fold(0usize, |bytes, renderer| {
-                        bytes.checked_add(renderer.recording_assets.sample_bytes?)
+                        bytes.checked_add(renderer.recording_assets().sample_bytes()?)
                     })?
             } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
                 let current = sampler.capture_bank();
@@ -80,10 +80,12 @@ impl Samples {
         pub(crate) fn capture(&self, voice: &ActiveVoice) -> bool {
             let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
                 Data::Graph {
-                    current: Arc::clone(&graph.recording_renderer().recording_assets),
+                    current: Arc::clone(graph.recording_renderer().recording_assets()),
                     replacement: graph
                         .recording_replacement()
-                        .map(|replacement| Arc::clone(&replacement.renderer.recording_assets)),
+                        .map(|replacement| {
+                            Arc::clone(replacement.recording_renderer().recording_assets())
+                        }),
                 }
             } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
                 Data::Midi {
@@ -180,15 +182,15 @@ fn midi_replacement(voice: &ActiveVoice) -> Option<&acacia_audio_midi::MidiSampl
 
 fn restore_graph(
     graph: &mut crate::RecordedGraph,
-    assets: &crate::source_graph::runtime::GraphAssets,
+    assets: &acacia_audio_source_graph::runtime::GraphAssets,
 ) -> bool {
     use crate::{RecordedGraphAsset, RecordedGraphClipSource};
     use acacia_audio_core::AudioClipData;
-    if graph.clips.len() != assets.program.clips.len() {
+    if graph.clips.len() != assets.clips_len() {
         return false;
     }
     for (name, clip) in &mut graph.clips {
-        let Some(asset) = assets.program.clips.get(name) else {
+        let Some(asset) = assets.clip(name) else {
             return false;
         };
         match (&mut clip.data, &asset.data) {
@@ -214,5 +216,5 @@ fn restore_graph(
             copied += 1;
         }
     }
-    copied == assets.buffers.len()
+    copied == assets.buffers_len()
 }

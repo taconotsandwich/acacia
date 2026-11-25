@@ -13,11 +13,11 @@ impl MixerEngine {
             return sampler.sample_rate() != self.output_sample_rate;
         }
         if let AudioCommand::PlaySourceGraph { graph, .. } = command {
-            return graph.sample_rate() != self.output_sample_rate || graph.control.is_some();
+            return graph.sample_rate() != self.output_sample_rate || graph.has_control();
         }
         if let AudioCommand::ReplaceSourceGraph { replacement, .. } = command {
-            return replacement.renderer.sample_rate() != self.output_sample_rate
-                || replacement.renderer.control.is_some();
+            return replacement.sample_rate() != self.output_sample_rate
+                || replacement.has_control();
         }
         if let AudioCommand::SetGranular { options, .. } = command {
             return options.validate().is_err();

@@ -135,7 +135,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
             }
         }
         AudioCommand::ReplaceSourceGraph { replacement, .. } => {
-            trace_graph(&mut replacement.renderer, Some(buffer));
+            trace_graph(replacement.renderer_mut(), Some(buffer));
         }
         AudioCommand::PlayStream {
             stream, release, ..
@@ -173,7 +173,7 @@ pub(super) fn detach(command: &mut AudioCommand) {
             }
         }
         AudioCommand::ReplaceSourceGraph { replacement, .. } => {
-            trace_graph(&mut replacement.renderer, None);
+            trace_graph(replacement.renderer_mut(), None);
         }
         AudioCommand::PlayStream {
             stream, release, ..
@@ -243,7 +243,7 @@ pub(super) fn visit_voice_streams(
 }
 
 fn trace_graph(
-    renderer: &mut crate::source_graph::runtime::GraphRenderer,
+    renderer: &mut acacia_audio_source_graph::runtime::GraphRenderer,
     buffer: Option<&Arc<InputCaptureBuffer>>,
 ) {
     for (_, clip) in renderer.recording_clips_mut() {

@@ -3,8 +3,8 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspValue;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
 
 use super::*;
@@ -118,7 +118,9 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     drop(processors.lock().unregister(&mut audio, id).unwrap());
     assert!(definition.validate(Some(&processors)).is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
-    let mut renderer = program.instantiate(None, &memory).unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&program, None, &memory)
+            .unwrap();
     let mut output = [0.0; 8];
     let operations = measure_memory_operations(|| {
         for (frame, sample) in output.iter_mut().enumerate() {

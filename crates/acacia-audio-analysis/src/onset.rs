@@ -141,7 +141,7 @@ impl OnsetAnalyzer {
         Self::with_event_capacity(options, sample_rate, options.event_capacity, memory)
     }
 
-    pub(crate) fn with_event_capacity(
+    pub fn with_event_capacity(
         options: &OnsetOptions,
         sample_rate: u32,
         event_capacity: usize,

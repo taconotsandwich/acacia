@@ -4,7 +4,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
@@ -392,7 +392,7 @@ impl AudioState {
         };
         if let AudioCommand::PlaySourceGraph { graph, .. } = &mut command {
             tracked.graph = graph.take_control().map(|control| {
-                acacia_audio_mixer::source_graph::runtime::replacement_control::VoiceGraphControl::new(
+                acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl::new(
                     control,
                     graph.channels(),
                 )

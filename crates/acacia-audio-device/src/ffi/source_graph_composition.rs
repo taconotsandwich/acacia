@@ -8,9 +8,9 @@ use serde::de::DeserializeOwned;
 use crate::SourceGraphDefinition;
 use acacia_audio_core::GraphError;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::source_graph::GraphComposition;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::GraphPreset;
+use acacia_audio_source_graph::GraphComposition;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::GraphPreset;
 
 const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
 

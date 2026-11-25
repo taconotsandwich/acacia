@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_midi::sampler::SamplerInternal;
-use acacia_audio_mixer::source_graph::playback::SourceGraphInternal;
-use acacia_audio_mixer::source_graph::runtime::GraphRendererControlInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::playback::SourceGraphInternal;
+use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
@@ -32,9 +32,7 @@ impl AudioState {
             let renderer = self.prepare_graph(graph)?;
             return Ok(AudioCommand::PlaySourceGraph {
                 voice_id,
-                graph: acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice::new(
-                    renderer,
-                )?,
+                graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?,
                 start,
             });
         }
@@ -110,8 +108,8 @@ impl AudioState {
     test_access! {
         pub(crate) fn prepare_graph(
             &mut self,
-            graph: &acacia_audio_mixer::source_graph::SourceGraph,
-        ) -> Result<Box<acacia_audio_mixer::source_graph::runtime::GraphRenderer>, AudioError> {
+            graph: &acacia_audio_source_graph::SourceGraph,
+        ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
             self.banks.admit(graph.clips())?;
             let driver = graph
                 .has_streams()
@@ -125,11 +123,15 @@ impl AudioState {
                     memory: &memory,
                     buffers: self.stream_buffers(),
                 });
-            let mut renderer = graph.instantiate(context, &memory)?;
+            let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                graph, context, &memory,
+            )?;
+            let capture: Arc<dyn acacia_audio_source_graph::GraphInputCapture> =
+                self.command_capture.clone();
             renderer
                 .control_mut()
                 .expect("new graph controller")
-                .bind_capture(Arc::clone(&self.command_capture), Arc::clone(&self.clock));
+                .bind_capture(capture, Arc::clone(&self.clock));
             Ok(renderer)
         }
     }

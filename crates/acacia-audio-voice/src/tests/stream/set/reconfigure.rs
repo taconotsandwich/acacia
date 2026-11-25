@@ -142,8 +142,8 @@ fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     )
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-    let first = super::buffers::configured_stream(&mut set, &count, 128, 1000);
-    let second = super::buffers::configured_stream(&mut set, &count, 256, 1000);
+    let first = super::configured_stream(&mut set, &count, 128, 1000);
+    let second = super::configured_stream(&mut set, &count, 256, 1000);
     set.pump_round(false);
     let before = diagnostics.stream_buffers();
     assert!(

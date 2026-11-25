@@ -72,7 +72,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) modulators:
         [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
-    pub(crate) graph: Option<acacia_audio_mixer::source_graph::runtime::replacement_control::VoiceGraphControl>,
+    pub(crate) graph: Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,

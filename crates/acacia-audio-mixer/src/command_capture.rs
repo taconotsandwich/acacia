@@ -4,6 +4,7 @@ use acacia_audio_capture_api::{
     AudioCommandCaptureStatus, AudioCommandDisposition, AudioCommandRecord, Timeline,
 };
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_source_graph::{GraphInputDisposition, RecordedGraphInput};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::AudioCommand;
@@ -97,14 +98,13 @@ pub mod group;
 mod group;
 pub use group::RecordedVoiceGroup;
 #[cfg(feature = "test-support")]
-pub mod graph_inputs;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod graph_inputs;
-pub use graph_inputs::{GraphInputApplication, GraphInputDisposition, RecordedGraphInput};
-#[cfg(feature = "test-support")]
 pub mod graph;
 #[cfg(not(feature = "test-support"))]
 mod graph;
+#[cfg(feature = "test-support")]
+pub mod graph_inputs;
+#[cfg(not(feature = "test-support"))]
+pub(crate) mod graph_inputs;
 pub use graph::{RecordedGraph, RecordedGraphReplacement};
 #[cfg(feature = "test-support")]
 pub mod graph_replacement;
@@ -140,9 +140,9 @@ pub use replay::AudioCommandReplay;
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 #[serde(bound = "")]
-pub struct MixerCaptureDocument<H: acacia_audio_clock::ports::ControlHost = crate::host::MixerHost>(
-    std::marker::PhantomData<H>,
-);
+pub struct MixerCaptureDocument<
+    H: acacia_audio_clock::ports::ControlHost = acacia_audio_source_graph::MixerHost,
+>(std::marker::PhantomData<H>);
 
 type MixerCheckpointVoice<GraphDefinition> =
     RecordedPreparedVoice<RecordedPlayback<GraphDefinition>>;
@@ -159,8 +159,10 @@ pub(crate) type MixerCheckpoint<GraphDefinition> = RecordedMixerState<
 
 impl<H: acacia_audio_clock::ports::ControlHost> CaptureDocument for MixerCaptureDocument<H> {
     type AnalyzerObservation = RecordedAnalyzerObservation;
-    type Checkpoint = MixerCheckpoint<crate::source_graph::definition::SourceGraphDefinition<H>>;
-    type Command = RecordedAudioCommand<crate::source_graph::definition::SourceGraphDefinition<H>>;
+    type Checkpoint =
+        MixerCheckpoint<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
+    type Command =
+        RecordedAudioCommand<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
     type Config = crate::AudioConfig;
     type GraphInput = RecordedGraphInput;
     type StreamObservation = RecordedStreamObservation;

@@ -17,7 +17,7 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_capture_api::RecordedFileWrite;
 use acacia_audio_core::AudioError;
 use acacia_audio_pcm::AudioCaptureFormat;
-use acacia_audio_pcm::wave::{self, write_samples};
+use acacia_audio_pcm::wave::{self, wav_error, write_samples};
 
 #[cfg(feature = "test-support")]
 pub mod manual;

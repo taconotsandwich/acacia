@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::command_capture::GraphInputDisposition;
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphInputDisposition;
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::runtime::replacement::GraphVoice;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 
 #[test]
 fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_start() {

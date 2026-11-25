@@ -4,10 +4,8 @@ use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_mixer::{
-    config::AudioConfig, source_graph::GraphPin, source_graph::GraphReplacementState,
-    source_graph::SourceGraphOptions, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_source_graph::{GraphPin, GraphReplacementState, SourceGraphOptions};
 use acacia_audio_voice::stream::restart::GraphStream;
 use acacia_audio_voice::stream::restart::GraphStreamContext;
 use acacia_audio_voice::stream::restart::RestartSignal;

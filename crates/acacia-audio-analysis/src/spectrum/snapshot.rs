@@ -20,7 +20,7 @@ struct State<O = SpectrumOptions, R = Vec<f32>> {
 
 impl SpectrumAnalyzer {
     fn options(&self) -> (&SpectrumOptions, u32) {
-        let RecordedAnalyzerDefinition::Spectrum {
+        let RecordedAnalysisDefinition::Spectrum {
             options,
             sample_rate,
         } = self.recording.definition()

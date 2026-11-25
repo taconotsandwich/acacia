@@ -314,6 +314,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-benchmark-support",
@@ -434,6 +435,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-benchmark-support",
@@ -500,6 +502,7 @@ dependencies = [
  "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-mixer",
+ "acacia-audio-source-graph",
  "acacia-benchmark-support",
  "acacia-bindgen",
  "acacia-editor",
@@ -557,6 +560,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-benchmark-support",
@@ -627,6 +631,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-benchmark-support",
@@ -682,6 +687,28 @@ dependencies = [
 [[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-source-graph"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-graph",
+ "acacia-loader",
+ "postcard",
+ "rtrb",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "acacia-audio-spatial"
@@ -2082,6 +2109,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-mixer",
+ "acacia-audio-source-graph",
  "acacia-behavior",
  "acacia-binary",
  "acacia-core",

@@ -12,18 +12,18 @@ use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspSnapshotError;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::source_graph::SourceGraph;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::SourceGraph;
+use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 use super::*;
-use acacia_audio_mixer::source_graph::runtime::GraphRenderer;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::GraphRenderer;
+use acacia_audio_source_graph::runtime::replacement::GraphVoice;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 fn prepare(definition: &SourceGraphDefinition) -> SourceGraph {
@@ -90,9 +90,12 @@ fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
         assert_eq!(original.write_snapshot(&mut writer).unwrap(), size);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    let mut restored = source
-        .instantiate(None, &acacia_audio_core::AudioMemory::default())
-        .unwrap();
+    let mut restored = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        source,
+        None,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for sample in 271..2501 {
         if sample == 2101 {
@@ -113,11 +116,14 @@ fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
     trailing.push(0);
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
-            source
-                .instantiate(None, &acacia_audio_core::AudioMemory::default())
-                .unwrap()
-                .load_snapshot(invalid)
-                .is_err()
+            acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                source,
+                None,
+                &acacia_audio_core::AudioMemory::default()
+            )
+            .unwrap()
+            .load_snapshot(invalid)
+            .is_err()
         );
     }
 }
@@ -134,9 +140,12 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         let source = prepare(&oscillator(waveform));
         round_trip(
             &source,
-            &mut source
-                .instantiate(None, &acacia_audio_core::AudioMemory::default())
-                .unwrap(),
+            &mut acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                &source,
+                None,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+            .unwrap(),
         );
     }
     for kind in DspEffectKind::ALL {
@@ -157,9 +166,12 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         let source = prepare(&definition);
         round_trip(
             &source,
-            &mut source
-                .instantiate(None, &acacia_audio_core::AudioMemory::default())
-                .unwrap(),
+            &mut acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                &source,
+                None,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+            .unwrap(),
         );
     }
 }
@@ -223,9 +235,12 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     let source = prepare(&definition);
     round_trip(
         &source,
-        &mut source
-            .instantiate(None, &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        &mut acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+            &source,
+            None,
+            &acacia_audio_core::AudioMemory::default(),
+        )
+        .unwrap(),
     );
 }
 
@@ -261,13 +276,19 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
         let source = prepare(&definition);
         round_trip(
             &source,
-            &mut source
-                .instantiate(None, &acacia_audio_core::AudioMemory::default())
-                .unwrap(),
+            &mut acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+                &source,
+                None,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+            .unwrap(),
         );
-        let mut draining = source
-            .instantiate(None, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
+        let mut draining = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+            &source,
+            None,
+            &acacia_audio_core::AudioMemory::default(),
+        )
+        .unwrap();
         for sample in 0..193 {
             draining.sample(sample, 1.0);
         }
@@ -311,9 +332,12 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
 #[test]
 fn command_capture_graph_history_preserves_pending_controls_without_releasing_credits() {
     let source = prepare(&oscillator(Waveform::Sine));
-    let mut renderer = source
-        .instantiate(None, &acacia_audio_core::AudioMemory::default())
-        .unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
+        &source,
+        None,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     renderer.sample(0, 1.0);
     renderer
         .control
@@ -383,9 +407,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
                         ))
                     },
                 )
-                .map(|clip| {
-                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
-                })
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
             },
         )
         .unwrap();

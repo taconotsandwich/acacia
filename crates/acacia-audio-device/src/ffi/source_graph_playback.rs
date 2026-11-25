@@ -13,10 +13,8 @@ use acacia_scripting_core::{
 use super::{FfiAudioPlayOptions, status_from_audio_error};
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{
-    source_graph::GraphValue, source_graph::SourceGraph, source_graph::SourceGraphOptions,
-    state::options::Placement,
-};
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
 

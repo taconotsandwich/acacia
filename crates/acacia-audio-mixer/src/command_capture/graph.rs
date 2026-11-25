@@ -1,10 +1,14 @@
 use super::{RecordedGraphClip, RecordedGraphClipSource};
-use crate::source_graph::runtime::replacement::GraphReplacementInternal;
-use crate::source_graph::runtime::{GraphRenderer, replacement::GraphReplacement};
-use crate::{AudioCommand, SourceGraphDefinition, SourceGraphOptions};
+use crate::AudioCommand;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipData, AudioError, VoiceId};
+use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::runtime::{
+    GraphRenderer, GraphRendererCaptureInternal, GraphRendererControlInternal,
+    replacement::GraphReplacement,
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -16,7 +20,7 @@ pub(super) fn prepare_capture(command: &mut AudioCommand) {
             }
         }
         AudioCommand::ReplaceSourceGraph { replacement, .. } => {
-            replacement.renderer.prepare_capture();
+            replacement.renderer_mut().prepare_capture();
         }
         AudioCommand::PlayGroup(group) => {
             for command in group.commands.iter_mut().flatten() {
@@ -40,9 +44,13 @@ pub(super) fn prepare_voice_capture(voice: &mut crate::mixer::state::ActiveVoice
     }
 }
 
+type MixerSourceGraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
+    acacia_audio_source_graph::MixerHost,
+>;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraph<
-    D = SourceGraphDefinition,
+    D = MixerSourceGraphDefinition,
     C = BTreeMap<String, RecordedGraphClip>,
     N = Vec<(u32, RecordedGraphClipSource)>,
     S = Vec<u8>,
@@ -58,7 +66,7 @@ pub struct RecordedGraph<
 test_access! {
 
 pub(super) type BorrowedGraph<'a> = RecordedGraph<
-    &'a SourceGraphDefinition,
+    &'a MixerSourceGraphDefinition,
     super::graph_clips::BorrowedClips<'a>,
     super::graph_clips::BorrowedClipNodes<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
@@ -87,13 +95,7 @@ impl<'a> BorrowedGraph<'a> {
     }
 
     fn capture_state(renderer: &'a GraphRenderer, processed: bool) -> Option<Self> {
-        if renderer.program.definition.nodes.iter().any(|node| {
-            matches!(
-                &node.kind,
-                crate::SourceGraphNodeKind::Effect { effect, .. }
-                    if matches!(effect.effect, acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. })
-            )
-        }) {
+        if renderer.has_registered_effect() {
             return None;
         }
         let history = if processed {
@@ -101,13 +103,12 @@ impl<'a> BorrowedGraph<'a> {
         } else {
             None
         };
-        let program = &renderer.program;
         Some(Self {
-            id: renderer.id,
-            definition: &program.definition,
-            options: program.options,
-            sample_rate: program.rate,
-            clips: super::graph_clips::BorrowedClips::new(&program.clips),
+            id: renderer.id(),
+            definition: renderer.capture_definition(),
+            options: renderer.options(),
+            sample_rate: renderer.sample_rate(),
+            clips: super::graph_clips::BorrowedClips::new(renderer.capture_clips()),
             clip_nodes: super::graph_clips::BorrowedClipNodes::new(renderer, processed)?,
             history,
         })
@@ -116,19 +117,9 @@ impl<'a> BorrowedGraph<'a> {
 
 impl RecordedGraph {
     pub(super) fn channels(&self) -> Result<u16, AudioError> {
-        let layout = self
-            .definition
-            .structure_layout()
-            .map_err(AudioError::InvalidGraph)?;
-        match layout
-            .outputs
-            .iter()
-            .find(|pin| pin.name == "audio")
-            .map(|pin| pin.signal)
-        {
-            Some(crate::GraphSignal::Audio { channels }) => Ok(channels),
-            _ => Err(super::replay::invalid("recorded graph has no audio output")),
-        }
+        self.definition
+            .audio_output_channels()
+            .map_err(AudioError::InvalidGraph)
     }
     test_access! {
 
@@ -141,7 +132,7 @@ impl RecordedGraph {
             if self.definition.nodes.iter().any(|node| {
                 matches!(
                     &node.kind,
-                    crate::SourceGraphNodeKind::Effect { effect, .. }
+                    acacia_audio_source_graph::definition::SourceGraphNodeKind::Effect { effect, .. }
                         if matches!(effect.effect, acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. })
                 )
             }) {
@@ -150,7 +141,7 @@ impl RecordedGraph {
                 ));
             }
             self.definition
-                .structure_layout()
+                .validate_structure()
                 .map_err(AudioError::InvalidGraph)?;
             for clip in self.clips.values() {
                 clip.validate()?;
@@ -167,7 +158,7 @@ impl RecordedGraph {
             graphs: &mut super::graph_replay::GraphReplayRegistry,
             streams: &mut super::stream::StreamReplayRegistry,
         ) -> Result<Box<GraphRenderer>, AudioError> {
-            let validation = crate::source_graph::runtime::prepare::storage::Storage::admit(
+            let validation = acacia_audio_source_graph::runtime::prepare::storage::Storage::admit(
                 &self.definition,
                 &graphs.memory,
             )?;
@@ -195,10 +186,7 @@ impl RecordedGraph {
                         .map(|index| Arc::clone(&clips[index].1))
                 })?;
             let mut nodes = self.clip_nodes;
-            let mut renderer =
-                graph
-                    .0
-                    .instantiate_clips(&graphs.memory, &mut |id, clip, looping, autoplay| {
+            let mut renderer = graph.instantiate(&graphs.memory, |id, clip, looping, autoplay| {
                         crate::mixer::state::MixerGraphClip::with_source(
                             clip,
                             rate,
@@ -231,15 +219,15 @@ impl RecordedGraph {
                             },
                         )
                         .map(|clip| {
-                            clip as Box<dyn crate::source_graph::runtime::clip::GraphClip>
+                            clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>
                         })
                     })?;
             if !nodes.is_empty() {
                 return Err(super::replay::invalid("unused recorded graph node source"));
             }
-            renderer.id = self.id;
-            renderer.control = None;
-            renderer.pending.replay = Some(graphs.take(self.id)?);
+            renderer.set_id(self.id);
+            let _ = renderer.take_control();
+            renderer.install_replay(graphs.take(self.id)?);
             if let Some(history) = self.history {
                 renderer
                     .load_snapshot(&history)
@@ -272,9 +260,9 @@ impl<'a> BorrowedGraphReplacement<'a> {
             };
             Some(Self {
                 voice_id: *voice_id,
-                graph: BorrowedGraph::capture(&replacement.renderer)?,
-                at: replacement.at,
-                fade: replacement.requested_fade,
+                graph: BorrowedGraph::capture(replacement.renderer())?,
+                at: replacement.at(),
+                fade: replacement.requested_fade(),
             })
         }
     }

@@ -1,6 +1,6 @@
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_core::PreparedResampleHistoryInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 #[cfg(feature = "test-support")]

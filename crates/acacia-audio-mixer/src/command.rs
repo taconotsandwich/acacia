@@ -251,12 +251,12 @@ pub enum AudioCommand {
     PlayGroup(VoiceGroup),
     PlaySourceGraph {
         voice_id: VoiceId,
-        graph: Box<crate::source_graph::runtime::replacement::GraphVoice>,
+        graph: Box<acacia_audio_source_graph::runtime::replacement::GraphVoice>,
         start: VoiceStart,
     },
     ReplaceSourceGraph {
         voice_id: VoiceId,
-        replacement: Box<crate::source_graph::runtime::replacement::GraphReplacement>,
+        replacement: Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>,
     },
     PlayMidi {
         voice_id: VoiceId,

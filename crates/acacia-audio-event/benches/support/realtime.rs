@@ -1,3 +1,4 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_effects::dsp::DspEffectConfig;
@@ -10,7 +11,7 @@ use acacia_audio_mixer::mixer::{
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::stream::worker::StreamDriver;
 use acacia_audio_voice::stream::worker::StreamOpen;
-use acacia_audio_voice::voice::{fade::Fade, source::VoiceSource};
+use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

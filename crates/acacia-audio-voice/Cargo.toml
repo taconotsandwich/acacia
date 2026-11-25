@@ -12,6 +12,8 @@ test-support = [
     "acacia-audio-effects/test-support",
 ]
 wav = ["acacia-audio-codec/wav"]
+flac = ["acacia-audio-codec/flac"]
+mp3 = ["acacia-audio-codec/mp3"]
 convolution = ["acacia-audio-effects/convolution"]
 
 [dependencies]

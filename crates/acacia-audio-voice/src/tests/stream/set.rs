@@ -62,6 +62,36 @@ fn enqueue(
     consumer
 }
 
+fn configured_stream(
+    set: &mut StreamSet,
+    count: &Arc<StreamCounter>,
+    decode_frames: usize,
+    rate: u32,
+) -> StreamingVoiceConsumer {
+    let (producer, consumer) = streaming_voice_with_latency(rate, 1, 1000).unwrap();
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+                decode_frames: decode_frames as u32,
+                ..Default::default()
+            },
+            source: source(48_000, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(count, 2).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
+    consumer
+}
+
 #[test]
 fn refill_preserves_native_frames_across_partial_reads() {
     for source_rate in [8_000, 44_100, 48_000, 192_000] {

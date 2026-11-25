@@ -47,7 +47,11 @@ macro_rules! value_commands {
     (lanes: [$($lane:ident: $module:ident),* $(,)?], $($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
-        pub enum RecordedAudioCommand<GraphDefinition = crate::SourceGraphDefinition> {
+        pub enum RecordedAudioCommand<
+            GraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
+                acacia_audio_source_graph::MixerHost,
+            >,
+        > {
             SetVoiceSpatial { voice_id: VoiceId, spatial: acacia_audio_spatial::SpatialParams },
             UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: acacia_audio_spatial::ListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<acacia_audio_spatial::SpatialParams> },

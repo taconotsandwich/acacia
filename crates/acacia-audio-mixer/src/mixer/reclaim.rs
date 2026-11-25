@@ -88,7 +88,7 @@ pub(crate) enum Reclaim {
     Effect(crate::dsp::chain::PreparedEffect),
     Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
-    SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
+    SourceGraph(Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),
     StreamSource(acacia_audio_voice::voice::stream::StreamingVoiceSource),
     RuntimeUpdate(Box<crate::mixer::runtime_update::RuntimeUpdate>),

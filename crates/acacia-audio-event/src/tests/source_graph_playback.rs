@@ -5,10 +5,8 @@ use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, source_graph::GraphPin, source_graph::GraphSignal,
-    source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use std::sync::Arc;
 

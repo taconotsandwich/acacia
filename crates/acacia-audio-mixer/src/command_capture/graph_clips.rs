@@ -115,7 +115,9 @@ impl RecordedGraphClip {
 pub(super) fn validate_nodes(graph: &super::RecordedGraph) -> Result<(), AudioError> {
     let mut expected = 0;
     for node in &graph.definition.nodes {
-        let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &node.kind else {
+        let acacia_audio_source_graph::definition::SourceGraphNodeKind::Clip { clip: name, .. } =
+            &node.kind
+        else {
             continue;
         };
         let clip = graph

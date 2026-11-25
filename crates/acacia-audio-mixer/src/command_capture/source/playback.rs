@@ -117,7 +117,7 @@ impl RecordedPlayback {
                     graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
                 let mut graph =
-                    crate::source_graph::runtime::replacement::GraphVoice::new(renderer)?;
+                    acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?;
                 if let Some(replacement) = replacement {
                     let replacement = replacement.prepare(
                         output_rate,

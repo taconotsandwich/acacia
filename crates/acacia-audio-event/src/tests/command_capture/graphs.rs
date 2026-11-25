@@ -9,19 +9,19 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::command_capture::GraphInputDisposition;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::source_graph::SourceGraph;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphInputDisposition;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::SourceGraph;
+use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 use super::*;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
@@ -228,10 +228,8 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(99),
             start: VoiceStart::default(),
-            graph: acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice::new(
-                renderer,
-            )
-            .unwrap(),
+            graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)
+                .unwrap(),
         })
         .unwrap();
     let AudioCommand::Captured(mut captured) = run.rx.recv().unwrap() else {

@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 use acacia_audio_voice::voice::source::VoiceState;
 
-use acacia_audio_capture_api::RecordedFade;
+use acacia_audio_capture_api::{BorrowedSampleBits, RecordedFade};
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::{AutomationCurve, AutomationPoint, Fade};
 use acacia_audio_core::AudioError;
@@ -57,7 +57,7 @@ test_access! {
 pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     BorrowedPlayback<'a>,
     &'a [AutomationPoint],
-    super::processor_snapshot::BorrowedSampleBits<'a>,
+    BorrowedSampleBits<'a>,
     super::analyzers::BorrowedAnalyzer<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
     acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
@@ -232,9 +232,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 paths: voice.paths,
                 modulators,
                 resample_phase_bits: voice.resample_phase.to_bits(),
-                resample_history_bits: super::processor_snapshot::BorrowedSampleBits(
-                    voice.resample_history.samples(),
-                ),
+                resample_history_bits: BorrowedSampleBits(voice.resample_history.samples()),
                 playback: BorrowedPlayback {
                     voice_id: voice.id,
                     start,

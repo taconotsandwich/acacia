@@ -1,0 +1,40 @@
+[package]
+name = "acacia-audio-source-graph"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = [
+    "acacia-audio-capture-api/test-support",
+    "acacia-audio-clock/test-support",
+    "acacia-audio-effects/test-support",
+    "acacia-audio-voice/test-support",
+]
+wav = ["acacia-audio-codec/wav"]
+convolution = ["acacia-audio-effects/convolution"]
+graph-authoring = ["dep:acacia-graph"]
+
+[dependencies]
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-voice = { path = "../acacia-audio-voice" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+postcard.workspace = true
+rtrb.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+toml = { workspace = true, features = ["parse"] }
+
+[lints]
+workspace = true

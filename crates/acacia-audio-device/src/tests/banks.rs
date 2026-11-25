@@ -2,10 +2,8 @@ use crate::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemoryCategory, clip::AudioClip, clip::AudioCodec};
 
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, source_graph::GraphPin,
-    source_graph::SourceGraphOptions, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::voice::granular::GranularOptions;
 use std::sync::Arc;
 

@@ -14,7 +14,7 @@ pub(crate) enum StartSource<'a> {
         Option<&'a acacia_audio_midi::file::MidiFileTimeline>,
         acacia_audio_midi::sampler::MidiSamplerOptions,
     ),
-    Graph(&'a acacia_audio_mixer::source_graph::SourceGraph),
+    Graph(&'a acacia_audio_source_graph::SourceGraph),
     Oscillator(OscillatorOptions),
     Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
 }
@@ -31,10 +31,9 @@ impl<'a> StartSource<'a> {
                 .outputs
                 .iter()
                 .find_map(|pin| match (&*pin.name, pin.signal) {
-                    (
-                        "audio",
-                        acacia_audio_mixer::source_graph::GraphSignal::Audio { channels },
-                    ) => Some(channels),
+                    ("audio", acacia_audio_source_graph::GraphSignal::Audio { channels }) => {
+                        Some(channels)
+                    }
                     _ => None,
                 })
                 .expect("prepared graph has an audio output"),
@@ -47,7 +46,7 @@ impl<'a> StartSource<'a> {
             options: &PlayOptions,
         ) -> Result<(), AudioError> {
             match self {
-                Self::Clip(clip) => acacia_audio_mixer::state::validate_clip(clip, output_rate),
+                Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
                 Self::Midi(_, timeline, sampler) => {
                     sampler.validate_timeline(timeline, output_rate)?;
                     if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()

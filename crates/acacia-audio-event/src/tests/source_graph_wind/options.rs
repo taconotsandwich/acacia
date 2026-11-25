@@ -1,8 +1,8 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
 
@@ -54,7 +54,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let kind = SourceGraphNodeKind::Wind {
         options: WindOptions::default(),
     };
-    let names = |pins: Vec<acacia_audio_mixer::source_graph::GraphNodePin>| {
+    let names = |pins: Vec<acacia_audio_source_graph::GraphNodePin>| {
         pins.into_iter()
             .map(|pin| (pin.name, pin.signal, pin.required))
             .collect::<Vec<_>>()

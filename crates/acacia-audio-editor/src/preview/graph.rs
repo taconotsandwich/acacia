@@ -18,7 +18,7 @@ use acacia_audio::{
     SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
-use acacia_audio_mixer::source_graph::authoring::AudioGraphCompiler;
+use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
 
 use super::{PreviewOutput, SESSION, codec_of};

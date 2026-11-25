@@ -1,6 +1,6 @@
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_core::ChannelMixMatrixInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 test_access! {
 
 pub(super) enum SourceRenderResult {

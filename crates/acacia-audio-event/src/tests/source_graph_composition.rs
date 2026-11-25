@@ -4,15 +4,14 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 #[cfg(test)]
 use acacia_audio_device::source_graph::SourceGraphNodeKind as Kind;
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 #[cfg(test)]
-use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_source_graph::GraphPin;
 #[cfg(test)]
-use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphSignal;
 #[cfg(test)]
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::{
-    config::AudioConfig, source_graph::SourceGraphOptions, state::options::PlayOptions,
-};
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::SourceGraphOptions;
 
 fn processor() -> SourceGraphDefinition {
     let mut graph = SourceGraphDefinition::default();

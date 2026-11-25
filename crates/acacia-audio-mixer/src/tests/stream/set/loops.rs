@@ -1,8 +1,9 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
-use crate::{AudioCommand, AudioConfig, VoiceSource, VoiceStart};
+use crate::{AudioCommand, AudioConfig, VoiceStart};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn paired_voice(
     set: &mut StreamSet,

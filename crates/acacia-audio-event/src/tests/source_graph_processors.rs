@@ -6,9 +6,9 @@ use acacia_audio_device::AudioPlayable;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::voice::granular::GranularOptions;
 
 use super::*;

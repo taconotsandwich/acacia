@@ -15,6 +15,3 @@ pub enum AudioCommandSender {
     Direct(Sender<AudioCommand>),
     Runtime(RuntimeSender<RuntimeAudioCommand>),
 }
-
-mod format;
-pub use format::{validate_clip, validate_render_format};

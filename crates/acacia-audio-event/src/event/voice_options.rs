@@ -9,15 +9,14 @@ use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
     options: PlayOptions,
-    parameters: acacia_audio_core::memory::buffer::DspBuffer<
-        acacia_audio_mixer::preset::effect::PresetParameters,
-    >,
+    parameters:
+        acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
     virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
     _storage: MemoryReservation,
 }
 
 impl acacia_audio_device::preset::PlayPresetOptions for PreparedEventVoiceOptions {
-    fn preset_parameters(&self) -> Option<&[acacia_audio_mixer::preset::effect::PresetParameters]> {
+    fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         Some(&self.parameters)
     }
     fn virtualization(&self) -> acacia_audio_mixer::event::virtual_behavior::VirtualSettings {

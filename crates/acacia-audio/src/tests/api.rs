@@ -46,10 +46,8 @@ fn public_control_signatures_use_audio_state() {
         AudioProcessorId,
     ) -> Result<AudioProcessor, AudioError> = AudioProcessorRegistry::unregister;
     let _: fn(&crate::RecordedGraph) -> &crate::SourceGraphDefinition = |graph| &graph.definition;
-    let _: fn(
-        &crate::SourceGraphNodeKind,
-        Option<&acacia_audio_device::processor::AudioProcessors>,
-    )
-        -> Result<Vec<acacia_audio_mixer::source_graph::GraphNodePin>, crate::AudioError> =
+    type DspLookupRef<'a> = Option<&'a dyn acacia_audio_source_graph::DspLookup>;
+    type InputPins = Result<Vec<acacia_audio_source_graph::GraphNodePin>, AudioError>;
+    let _: fn(&crate::SourceGraphNodeKind, DspLookupRef<'_>) -> InputPins =
         crate::SourceGraphNodeKind::input_pins;
 }

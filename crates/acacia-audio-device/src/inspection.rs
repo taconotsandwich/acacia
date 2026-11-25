@@ -39,7 +39,7 @@ pub struct AudioVoiceInspection {
     pub sends: Vec<VoiceSend>,
     /// In processing order; the slot remains the handle's identity.
     pub effects: Vec<AudioEffectInspection>,
-    pub graph_inputs: Option<Vec<acacia_audio_mixer::source_graph::GraphInterfacePin>>,
+    pub graph_inputs: Option<Vec<acacia_audio_source_graph::GraphInterfacePin>>,
     /// Identifies the graph accepting controls, including an accepted replacement.
     pub graph_id: Option<u64>,
 }

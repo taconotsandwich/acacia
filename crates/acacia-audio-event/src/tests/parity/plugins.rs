@@ -12,10 +12,10 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
-use acacia_audio_mixer::{
-    source_graph::GraphPin, source_graph::GraphSignal, source_graph::GraphValue,
-    source_graph::ModalMode, source_graph::ModalOptions, source_graph::SourceGraph,
-    source_graph::SourceGraphOptions, source_graph::WindOptions, state::options::PlayOptions,
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::{
+    GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions,
+    WindOptions,
 };
 
 const RATE: f64 = 48_000.0;

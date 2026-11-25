@@ -226,7 +226,7 @@ impl ActiveVoice {
 pub enum VoiceSampleSource {
     Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Oscillator(acacia_audio_voice::voice::oscillator::Oscillator),
-    Graph(Box<crate::source_graph::runtime::replacement::GraphVoice>),
+    Graph(Box<acacia_audio_source_graph::runtime::replacement::GraphVoice>),
     Granular(Box<acacia_audio_voice::voice::granular::Granulator>),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),

@@ -60,7 +60,7 @@ impl AudioBankAsset {
                 return Err(super::invalid("bank asset identity must not be nil"));
             }
             match self {
-                Self::Clip(_, clip) => acacia_audio_mixer::state::validate_clip(clip, clip.sample_rate),
+                Self::Clip(_, clip) => acacia_audio_core::validate_clip(clip, clip.sample_rate),
                 Self::Event(_, event) => event.validate(),
                 Self::SourceGraph(_, graph) => graph
                     .validate_structure()

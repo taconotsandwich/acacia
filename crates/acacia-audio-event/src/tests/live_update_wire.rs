@@ -9,9 +9,8 @@ use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
-use acacia_audio_mixer::{
-    config::AudioConfig, source_graph::GraphPin, source_graph::SourceGraphOptions,
-};
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 
 #[test]
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
@@ -174,21 +173,21 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             voice: VoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
-            value: acacia_audio_mixer::source_graph::GraphValue::Float(0.5),
+            value: acacia_audio_source_graph::GraphValue::Float(0.5),
             at: u64::MAX,
         },
         GraphValue {
             voice: VoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
-            value: acacia_audio_mixer::source_graph::GraphValue::Integer(3),
+            value: acacia_audio_source_graph::GraphValue::Integer(3),
             at: u64::MAX,
         },
         GraphValue {
             voice: VoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
-            value: acacia_audio_mixer::source_graph::GraphValue::Boolean(true),
+            value: acacia_audio_source_graph::GraphValue::Boolean(true),
             at: u64::MAX,
         },
         GraphTrigger {

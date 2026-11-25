@@ -8,11 +8,9 @@ use acacia_audio_device::{
 };
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, source_graph::GraphPin,
-    source_graph::SourceGraphOptions, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
+use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
     voice::source::VoiceState, voice::time_stretch::TimeStretchOptions,

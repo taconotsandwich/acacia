@@ -1,5 +1,5 @@
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 
 use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 

@@ -18,7 +18,7 @@ struct State<O = ConstantQOptions, R = Vec<f32>> {
 
 impl ConstantQAnalyzer {
     fn options(&self) -> &ConstantQOptions {
-        let RecordedAnalyzerDefinition::ConstantQ { options, .. } = self.recording.definition()
+        let RecordedAnalysisDefinition::ConstantQ { options, .. } = self.recording.definition()
         else {
             unreachable!()
         };

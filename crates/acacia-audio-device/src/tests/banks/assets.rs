@@ -1,7 +1,7 @@
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
 use crate::bank::dependencies::AudioBanksInternal as _;

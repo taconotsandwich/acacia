@@ -3,10 +3,7 @@
 
 use std::path::PathBuf;
 
-use acacia_audio_mixer::{
-    source_graph::authoring::AudioGraphDescriptorKeys as Keys,
-    source_graph::authoring::AudioGraphSchema,
-};
+use acacia_audio_source_graph::authoring::{AudioGraphDescriptorKeys as Keys, AudioGraphSchema};
 use acacia_graph::{
     EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphSchema, GraphSchemaProvider,
     GraphValue, PortDirection, descriptor,

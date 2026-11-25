@@ -50,6 +50,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-ffi-abi",
@@ -133,6 +134,7 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-binary",
@@ -206,6 +208,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-mixer",
  "acacia-audio-pcm",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-binary",
@@ -258,6 +261,7 @@ dependencies = [
  "acacia-audio-midi",
  "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
  "acacia-audio-spatial",
  "acacia-audio-voice",
  "acacia-binary",
@@ -300,6 +304,25 @@ dependencies = [
 [[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-source-graph"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-voice",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-loader",
+ "postcard",
+ "rtrb",
+ "serde",
+]
 
 [[package]]
 name = "acacia-audio-spatial"

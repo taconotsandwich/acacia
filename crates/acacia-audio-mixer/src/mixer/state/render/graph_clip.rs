@@ -63,7 +63,7 @@ impl MixerGraphClip {
             memory: &acacia_audio_core::AudioMemory,
             source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
         ) -> Result<Box<Self>, AudioError> {
-            crate::state::validate_clip(clip, sample_rate)?;
+            acacia_audio_core::validate_clip(clip, sample_rate)?;
             let storage = memory.reserve(
                 acacia_audio_core::AudioMemoryCategory::Dsp,
                 size_of::<Self>() as u64,
@@ -174,7 +174,7 @@ impl MixerGraphClip {
     }
 }
 
-impl crate::source_graph::runtime::clip::GraphClip for MixerGraphClip {
+impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
     fn restart(&mut self) {
         MixerGraphClip::restart(self);
     }
@@ -191,15 +191,15 @@ impl crate::source_graph::runtime::clip::GraphClip for MixerGraphClip {
         MixerGraphClip::sample(self, dsp_sample, rate)
     }
 
-    fn source(&self) -> crate::source_graph::runtime::clip::GraphClipSource<'_> {
+    fn source(&self) -> acacia_audio_source_graph::runtime::clip::GraphClipSource<'_> {
         match &self.voice.sample_source {
             VoiceSampleSource::Buffer(samples) => {
-                crate::source_graph::runtime::clip::GraphClipSource::Buffer(samples)
+                acacia_audio_source_graph::runtime::clip::GraphClipSource::Buffer(samples)
             }
             VoiceSampleSource::Stream(stream) => {
-                crate::source_graph::runtime::clip::GraphClipSource::Stream(stream)
+                acacia_audio_source_graph::runtime::clip::GraphClipSource::Stream(stream)
             }
-            _ => crate::source_graph::runtime::clip::GraphClipSource::Unsupported,
+            _ => acacia_audio_source_graph::runtime::clip::GraphClipSource::Unsupported,
         }
     }
 
@@ -232,18 +232,24 @@ impl crate::source_graph::runtime::clip::GraphClip for MixerGraphClip {
     }
 }
 
-impl crate::SourceGraph {
-    test_access! {
-        pub(crate) fn instantiate(
-            &self,
-            streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Box<crate::source_graph::runtime::GraphRenderer>, AudioError> {
-            self.0
-                .instantiate_clips(memory, &mut |_, clip, looping, autoplay| {
-                    MixerGraphClip::new(clip, self.0.rate, looping, autoplay, streams, memory)
-                        .map(|clip| clip as Box<dyn crate::source_graph::runtime::clip::GraphClip>)
-                })
-        }
-    }
+pub(crate) fn instantiate(
+    graph: &acacia_audio_source_graph::SourceGraph,
+    streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
+    memory: &acacia_audio_core::AudioMemory,
+) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
+    graph.instantiate(memory, |_, clip, looping, autoplay| {
+        MixerGraphClip::new(
+            clip,
+            graph.sample_rate(),
+            looping,
+            autoplay,
+            streams,
+            memory,
+        )
+        .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+    })
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/graph_clip_memory.rs"]
+mod memory_tests;

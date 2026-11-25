@@ -12,7 +12,7 @@ use acacia_audio_voice::{
 pub trait PlayPresetOptions:
     std::borrow::Borrow<acacia_audio_mixer::state::options::PlayOptions>
 {
-    fn preset_parameters(&self) -> Option<&[acacia_audio_mixer::preset::effect::PresetParameters]> {
+    fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         None
     }
     fn virtualization(&self) -> acacia_audio_mixer::event::virtual_behavior::VirtualSettings {

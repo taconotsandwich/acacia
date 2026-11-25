@@ -15,17 +15,12 @@ use acacia_graph::{
 use acacia_audio_device::{
     source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind,
 };
-use acacia_audio_mixer::source_graph::authoring::keys::{
+use acacia_audio_source_graph::authoring::keys::{
     AudioGraphDescriptorKeys as Keys, audio_graph_domain,
 };
-use acacia_audio_mixer::source_graph::authoring::lower::edge_kind_for;
-use acacia_audio_mixer::{
-    source_graph::GraphMath, source_graph::GraphPin, source_graph::GraphSignal,
-    source_graph::GraphValue,
-};
-use acacia_audio_mixer::{
-    source_graph::authoring::AudioGraphCompiler, source_graph::authoring::AudioGraphSchema,
-};
+use acacia_audio_source_graph::authoring::lower::edge_kind_for;
+use acacia_audio_source_graph::authoring::{AudioGraphCompiler, AudioGraphSchema};
+use acacia_audio_source_graph::{GraphMath, GraphPin, GraphSignal, GraphValue};
 
 mod playback;
 mod rejected;

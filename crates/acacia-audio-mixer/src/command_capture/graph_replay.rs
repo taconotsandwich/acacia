@@ -1,14 +1,15 @@
 use super::{
-    AudioCommandCaptureLog, AudioCommandDisposition, GraphInputApplication, GraphInputDisposition,
-    RecordedAudioCommand, RecordedGraphInput, RecordedSource,
+    AudioCommandCaptureLog, AudioCommandDisposition, GraphInputDisposition, RecordedAudioCommand,
+    RecordedGraphInput, RecordedSource,
 };
 
-use crate::source_graph::runtime::prepare::storage::Storage;
+use acacia_audio_source_graph::ReplayGraphInputs;
+use acacia_audio_source_graph::runtime::prepare::storage::Storage;
 
-use crate::{GraphSignal, GraphValue};
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{buffer::DspBuffer, vector::DspVec};
+use acacia_audio_source_graph::{GraphSignal, GraphValue};
 use std::sync::Arc;
 test_access! {
 
@@ -57,118 +58,7 @@ pub(super) struct GraphReplayRegistry {
 }
 
 struct GraphInputs {
-    applications: DspBuffer<ReplayInput>,
     recorded: DspBuffer<RecordedGraphInput>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct ReplayInput {
-    input: usize,
-    value: Option<GraphValue>,
-    application: GraphInputApplication,
-}
-
-#[derive(Debug)]
-pub(crate) struct ReplayGraphInputs {
-    inputs: DspBuffer<ReplayInput>,
-    recorded: DspBuffer<RecordedGraphInput>,
-    cursor: usize,
-    failed: Arc<ReplayFailure>,
-}
-
-impl ReplayGraphInputs {
-    fn next(
-        &mut self,
-        tick: u64,
-        dsp_sample: u64,
-        order: u64,
-    ) -> Option<(usize, Option<GraphValue>)> {
-        let next = self.inputs.get(self.cursor)?;
-        if next.application.sample_index > tick {
-            return None;
-        }
-        if next.application.sample_index != tick
-            || next.application.dsp_sample != dsp_sample
-            || next.application.order < order
-        {
-            self.failed.mark_failed();
-            return None;
-        }
-        if next.application.order > order {
-            return None;
-        }
-        self.cursor += 1;
-        Some((next.input, next.value))
-    }
-    test_access! {
-
-        pub(crate) fn apply(
-            &mut self,
-            tick: u64,
-            dsp_sample: u64,
-            order: &mut u64,
-            mut set: impl FnMut(usize, Option<GraphValue>),
-        ) {
-            while let Some((index, value)) = self.next(tick, dsp_sample, *order) {
-                set(index, value);
-                *order += 1;
-            }
-        }
-    }
-
-    pub(crate) fn finish_sample(&self, tick: u64) {
-        if self
-            .inputs
-            .get(self.cursor)
-            .is_some_and(|next| next.application.sample_index <= tick)
-        {
-            self.failed.mark_failed();
-        }
-    }
-
-    pub(crate) fn restore_position(
-        &mut self,
-        tick: u64,
-        order: u64,
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
-        for event in &self.inputs {
-            if (event.application.sample_index < tick) != (event.application.order < order) {
-                return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
-            }
-        }
-        self.cursor = self
-            .inputs
-            .partition_point(|event| event.application.sample_index < tick);
-        Ok(())
-    }
-
-    pub(crate) fn contains_pending(
-        &self,
-        id: u64,
-        at: u64,
-        input: usize,
-        value: Option<GraphValue>,
-        tick: u64,
-    ) -> Result<bool, acacia_audio_effects::DspSnapshotError> {
-        let Ok(index) = self.recorded.binary_search_by_key(&id, |record| record.id) else {
-            return Ok(false);
-        };
-        let record = &self.recorded[index];
-        let equal = match (record.value, value) {
-            (Some(GraphValue::Float(a)), Some(GraphValue::Float(b))) => a.to_bits() == b.to_bits(),
-            (a, b) => a == b,
-        };
-        if record.at != at
-            || record.input != input
-            || !equal
-            || record
-                .application
-                .is_some_and(|application| application.sample_index < tick)
-        {
-            return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
-        }
-        Ok(true)
-    }
 }
 
 impl GraphReplayRegistry {
@@ -268,37 +158,28 @@ impl GraphReplayRegistry {
                 let mut recorded = DspBuffer::try_from_fn(records.clone().count(), memory, |_| {
                     Ok(records.next().expect("counted graph inputs").clone())
                 })?;
-                let mut events = recorded.iter().filter_map(|record| {
-                    record.application.map(|application| ReplayInput {
-                        input: record.input,
-                        value: record.value,
-                        application,
-                    })
-                });
+                let mut events = recorded.iter().filter_map(|record| record.application);
                 let mut applications = DspBuffer::try_from_fn(events.clone().count(), memory, |_| {
                     Ok(events.next().expect("counted graph applications"))
                 })?;
-                applications.sort_unstable_by_key(|event| event.application.order);
+                applications.sort_unstable_by_key(|application| application.order);
                 let mut tick = 0;
                 let mut previous_order = None;
-                for event in applications.iter() {
-                    if previous_order.is_some_and(|order| event.application.order <= order)
-                        || event.application.sample_index < tick
+                for application in applications.iter() {
+                    if previous_order.is_some_and(|order| application.order <= order)
+                        || application.sample_index < tick
                     {
                         return Err(super::replay::invalid(
                             "graph input history is incomplete or unordered",
                         ));
                     }
-                    tick = event.application.sample_index;
-                    previous_order = Some(event.application.order);
+                    tick = application.sample_index;
+                    previous_order = Some(application.order);
                 }
                 recorded.sort_unstable_by_key(|record| record.id);
                 Ok(Some((
                     id,
-                    GraphInputs {
-                        applications,
-                        recorded,
-                    },
+                    GraphInputs { recorded },
                 )))
             })?;
             Ok(Self {
@@ -316,12 +197,7 @@ impl GraphReplayRegistry {
             .find(|entry| entry.as_ref().is_some_and(|(key, _)| *key == id))
             .and_then(Option::take)
             .ok_or_else(|| super::replay::invalid("graph replay identity already consumed"))?;
-        Ok(ReplayGraphInputs {
-            inputs: inputs.applications,
-            recorded: inputs.recorded,
-            cursor: 0,
-            failed: Arc::clone(&self.failed),
-        })
+        ReplayGraphInputs::new(inputs.recorded, Arc::clone(&self.failed), &self.memory)
     }
 
     pub(super) fn failed(&self) -> bool {
