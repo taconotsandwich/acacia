@@ -20,7 +20,7 @@ use crate::ffi::{
 };
 use crate::{AudioMixer, AudioState};
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::analysis::AudioAnalyzer;
+use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 

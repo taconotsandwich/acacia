@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
-use crate::analysis::AudioAnalyzer;
+use crate::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
@@ -104,7 +104,7 @@ impl EnvelopeShared {
 }
 
 pub struct EnvelopeAnalyzer {
-    recording: crate::command_capture::AnalyzerRecording,
+    recording: crate::AnalysisRecording,
     shared: Arc<EnvelopeShared>,
     options: EnvelopeOptions,
     sample_rate: u32,
@@ -118,7 +118,7 @@ pub struct EnvelopeAnalyzer {
 
 impl EnvelopeOptions {
     test_access! {
-        pub(crate) fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
+        pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
             let options = self;
             if sample_rate == 0
                 || !options.attack_ms.is_finite()
@@ -144,18 +144,16 @@ impl EnvelopeAnalyzer {
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
         options.validate(sample_rate)?;
-        let reservation = super::memory::AnalysisReservation::new(
+        let reservation = crate::memory::AnalysisReservation::new(
             memory,
             size_of::<Self>(),
             size_of::<EnvelopeShared>(),
         )?;
         let mut analyzer = Self {
-            recording: crate::command_capture::AnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::Envelope {
-                    options: *options,
-                    sample_rate,
-                },
-            ),
+            recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::Envelope {
+                options: *options,
+                sample_rate,
+            }),
             shared: Arc::new(EnvelopeShared {
                 _reservation: reservation.shared,
                 ..Default::default()
@@ -280,14 +278,16 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
     fn name(&self) -> &'static str {
         "Envelope"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }
 
 #[cfg(test)]
-#[path = "../tests/analysis/envelope.rs"]
+#[path = "tests/envelope.rs"]
 mod tests;

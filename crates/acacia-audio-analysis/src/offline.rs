@@ -352,13 +352,13 @@ fn invalid_range() -> AudioError {
 }
 
 #[cfg(test)]
-#[path = "../tests/analysis/offline_range.rs"]
+#[path = "tests/offline_range.rs"]
 mod range_tests;
 
 #[cfg(test)]
-#[path = "../tests/analysis/offline.rs"]
+#[path = "tests/offline.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/analysis/offline_memory.rs"]
+#[path = "tests/offline_memory.rs"]
 mod memory_tests;

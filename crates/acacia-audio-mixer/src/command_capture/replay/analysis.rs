@@ -1,6 +1,6 @@
 use super::AudioCommandReplay;
-use crate::analysis::*;
 use crate::command_capture::analyzers::AnalyzerReader;
+use acacia_audio_analysis::*;
 
 impl AudioCommandReplay {
     /// Export PCM admitted to the original file writer after replay finishes.

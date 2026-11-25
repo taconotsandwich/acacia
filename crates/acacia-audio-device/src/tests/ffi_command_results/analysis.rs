@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::*;
+use acacia_audio_analysis::*;
 use acacia_scripting_core::{
     FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
     FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,

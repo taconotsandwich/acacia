@@ -1,8 +1,8 @@
+use acacia_audio_analysis::EnvelopeMode;
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::analysis::EnvelopeMode;
-use acacia_audio_mixer::analysis::EnvelopeOptions;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
 use acacia_audio_mixer::event::bus_meters::AudioBusMeter;

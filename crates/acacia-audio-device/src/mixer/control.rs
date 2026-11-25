@@ -46,13 +46,13 @@ pub struct BusInfo {
     meter: Arc<BusMeter>,
     pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
-    spectrum: Option<Arc<acacia_audio_mixer::analysis::SpectrumShared>>,
+    spectrum: Option<Arc<acacia_audio_analysis::SpectrumShared>>,
     #[cfg(feature = "analysis")]
-    constant_q: Option<Arc<acacia_audio_mixer::analysis::ConstantQShared>>,
-    loudness: Option<Arc<acacia_audio_mixer::analysis::LoudnessShared>>,
-    envelope: Option<Arc<acacia_audio_mixer::analysis::EnvelopeShared>>,
+    constant_q: Option<Arc<acacia_audio_analysis::ConstantQShared>>,
+    loudness: Option<Arc<acacia_audio_analysis::LoudnessShared>>,
+    envelope: Option<Arc<acacia_audio_analysis::EnvelopeShared>>,
     #[cfg(feature = "analysis")]
-    onset: Option<Arc<acacia_audio_mixer::analysis::OnsetShared>>,
+    onset: Option<Arc<acacia_audio_analysis::OnsetShared>>,
     #[cfg(feature = "wav")]
     capture: Option<acacia_audio_mixer::mixer::capture::CaptureHandle>,
     _path_storage: MemoryReservation,

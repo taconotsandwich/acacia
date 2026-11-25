@@ -29,9 +29,9 @@ test_access! {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Histogram {
-    #[serde(with = "crate::analysis::snapshot::array")]
+    #[serde(with = "crate::snapshot::array")]
     pub(super) counts: [u64; BINS],
-    #[serde(with = "crate::analysis::snapshot::array")]
+    #[serde(with = "crate::snapshot::array")]
     powers: [f64; BINS],
 }
 }

@@ -6,13 +6,14 @@ use acacia_scripting_core::{
 };
 
 use crate::ffi::status_from_audio_error;
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, ChannelMixMatrix};
 use acacia_audio_core::{ffi::channels, ffi::value};
 use acacia_audio_device::ffi::voice::with_audio_state_mut;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
-    analysis::EnvelopeOptions, backend::AudioBackend, schema::output::AmbisonicOrder,
-    schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
+    backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
+    schema::output::SecondaryOutputConfig,
 };
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 

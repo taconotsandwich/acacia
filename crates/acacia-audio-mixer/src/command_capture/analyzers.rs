@@ -1,10 +1,12 @@
 use super::{
     observations::InputCaptureBuffer, processor_snapshot::BorrowedSnapshot, replay::invalid,
 };
-use crate::{AudioCommand, analysis::AudioAnalyzer};
+use crate::AudioCommand;
+use acacia_audio_analysis::{AnalysisRecording, AudioAnalyzer, RecordedAnalysisDefinition};
+#[cfg(test)]
+use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::{
-    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
-    RecordedFileWrite,
+    AnalyzerRecordingState, AnalyzerTrace, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
 };
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
@@ -28,10 +30,9 @@ pub(super) use definition::AnalyzerReader;
 
 pub use definition::RecordedAnalyzerDefinition;
 mod event;
-#[cfg(feature = "test-support")]
-pub mod pcm;
-#[cfg(not(feature = "test-support"))]
-mod pcm;
+
+pub(crate) type MixerAnalyzerRecording =
+    acacia_audio_capture_api::AnalyzerRecording<RecordedAnalyzerDefinition>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
@@ -42,7 +43,7 @@ pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
 test_access! {
 
 pub(crate) type BorrowedAnalyzer<'a> =
-    RecordedAnalyzer<&'a RecordedAnalyzerDefinition, BorrowedSnapshot<'a>>;
+    RecordedAnalyzer<RecordedAnalyzerDefinition, BorrowedSnapshot<'a>>;
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,14 +63,14 @@ struct AnalyzerReplay {
 test_access! {
 
 #[derive(Debug)]
-pub(super) struct AnalyzerTrace {
+pub(super) struct MixerAnalyzerTrace {
     id: u64,
     capture: Option<Arc<InputCaptureBuffer>>,
     replay: Option<Arc<AnalyzerReplay>>,
 }
 }
 
-impl AnalyzerTrace {
+impl MixerAnalyzerTrace {
     test_access! {
         pub(super) fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
             static NEXT_ANALYZER: AtomicU64 = AtomicU64::new(1);
@@ -82,126 +83,37 @@ impl AnalyzerTrace {
     }
 }
 
-/// Capture support retained beside a built-in analyzer's processing state.
-#[derive(Debug)]
-pub struct AnalyzerRecording {
-    definition: RecordedAnalyzerDefinition,
-    processed: bool,
-    trace: Option<AnalyzerTrace>,
-}
-
-impl AnalyzerRecording {
-    test_access! {
-        pub(crate) fn definition(&self) -> &RecordedAnalyzerDefinition {
-            &self.definition
-        }
+impl AnalyzerTrace for MixerAnalyzerTrace {
+    fn id(&self) -> u64 {
+        self.id
     }
 
-    pub(crate) fn new(definition: RecordedAnalyzerDefinition) -> Self {
-        Self {
-            definition,
-            processed: false,
-            trace: None,
-        }
+    fn replaying(&self) -> bool {
+        self.replay.is_some()
     }
 
-    pub(crate) fn observe(
-        &mut self,
-        samples: usize,
-        channels: usize,
-        sample_rate: u32,
-        dsp_sample: u64,
-        reset: bool,
-    ) -> bool {
-        self.processed = true;
-        let Some(trace) = &self.trace else {
-            return reset;
-        };
-        let block = RecordedAnalyzerBlock {
-            samples,
-            channels,
-            sample_rate,
-            dsp_sample,
-            reset,
-        };
-        if let Some(replay) = &trace.replay {
-            let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-            if let Some(RecordedAnalyzerObservation {
-                event: RecordedAnalyzerEvent::Block(expected),
-                ..
-            }) = replay.observations.get(cursor)
-                && *expected
-                    == (RecordedAnalyzerBlock {
-                        reset: expected.reset,
-                        ..block
-                    })
-            {
-                return expected.reset;
-            }
-            replay.failed.mark_failed();
-            return false;
-        }
-        if let Some(capture) = &trace.capture {
+    fn next(&self) -> Option<RecordedAnalyzerEvent> {
+        let replay = self.replay.as_ref()?;
+        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
+        replay
+            .observations
+            .get(cursor)
+            .map(|observation| observation.event)
+    }
+
+    fn record(&self, event: RecordedAnalyzerEvent) {
+        if let Some(capture) = &self.capture {
             capture.record_analyzer(RecordedAnalyzerObservation {
-                analyzer: trace.id,
-                event: RecordedAnalyzerEvent::Block(block),
+                analyzer: self.id,
+                event,
             });
         }
-        reset
     }
-    test_access! {
 
-        #[cfg(feature = "analysis")]
-        pub(crate) fn onset(&mut self, event: crate::OnsetEvent, send: impl FnOnce() -> bool) -> bool {
-            self.processed = true;
-            let Some(trace) = &self.trace else {
-                return send();
-            };
-            let observation = |accepted| RecordedAnalyzerEvent::Onset {
-                dsp_sample: event.dsp_sample,
-                strength_bits: event.strength.to_bits(),
-                sample_rate: event.sample_rate,
-                accepted,
-            };
-            if let Some(replay) = &trace.replay {
-                let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-                if let Some(RecordedAnalyzerObservation {
-                    event: expected @ RecordedAnalyzerEvent::Onset { accepted, .. },
-                    ..
-                }) = replay.observations.get(cursor)
-                    && *expected == observation(*accepted)
-                {
-                    if !*accepted {
-                        return false;
-                    }
-                    if send() {
-                        return true;
-                    }
-                }
-                replay.failed.mark_failed();
-                return false;
-            }
-            let accepted = send();
-            if let Some(capture) = &trace.capture {
-                capture.record_analyzer(RecordedAnalyzerObservation {
-                    analyzer: trace.id,
-                    event: observation(accepted),
-                });
-            }
-            accepted
+    fn fail(&self) {
+        if let Some(replay) = &self.replay {
+            replay.failed.mark_failed();
         }
-    }
-
-    pub(crate) fn used(&mut self) {
-        self.processed = true;
-    }
-
-    pub(super) fn replace_trace(&mut self, trace: AnalyzerTrace) -> Option<AnalyzerTrace> {
-        self.trace.replace(trace)
-    }
-
-    pub(super) fn identity(&self) -> Option<u64> {
-        self.trace.as_ref().map(|trace| trace.id)
     }
 }
 
@@ -230,8 +142,8 @@ impl RecordedAnalyzer {
         let recording = analyzer.recording()?;
         Some(RecordedAnalyzer {
             id: recording.identity()?,
-            definition: &recording.definition,
-            history: if recording.processed {
+            definition: recorded_definition(recording)?,
+            history: if recording.processed() {
                 Some(BorrowedSnapshot::analyzer(analyzer).ok()?)
             } else {
                 None
@@ -247,6 +159,57 @@ impl RecordedAnalyzer {
             self.definition.validate()
         }
     }
+}
+
+fn recorded_definition(
+    recording: &dyn AnalyzerRecordingState,
+) -> Option<RecordedAnalyzerDefinition> {
+    if let Some(recording) = recording.as_any().downcast_ref::<AnalysisRecording>() {
+        return Some(match recording.definition() {
+            RecordedAnalysisDefinition::Envelope {
+                options,
+                sample_rate,
+            } => RecordedAnalyzerDefinition::Envelope {
+                options: *options,
+                sample_rate: *sample_rate,
+            },
+            RecordedAnalysisDefinition::Loudness {
+                layout,
+                sample_rate,
+            } => RecordedAnalyzerDefinition::Loudness {
+                layout: layout.clone(),
+                sample_rate: *sample_rate,
+            },
+            #[cfg(feature = "analysis")]
+            RecordedAnalysisDefinition::Spectrum {
+                options,
+                sample_rate,
+            } => RecordedAnalyzerDefinition::Spectrum {
+                options: options.clone(),
+                sample_rate: *sample_rate,
+            },
+            #[cfg(feature = "analysis")]
+            RecordedAnalysisDefinition::ConstantQ {
+                options,
+                sample_rate,
+            } => RecordedAnalyzerDefinition::ConstantQ {
+                options: options.clone(),
+                sample_rate: *sample_rate,
+            },
+            #[cfg(feature = "analysis")]
+            RecordedAnalysisDefinition::Onset {
+                options,
+                sample_rate,
+            } => RecordedAnalyzerDefinition::Onset {
+                options: options.clone(),
+                sample_rate: *sample_rate,
+            },
+        });
+    }
+    recording
+        .as_any()
+        .downcast_ref::<MixerAnalyzerRecording>()
+        .map(|recording| recording.definition().clone())
 }
 
 impl RecordedAnalyzerCommand {
@@ -279,7 +242,7 @@ impl RecordedAnalyzerCommand {
 
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             let slots = match self.target {
-                EffectTarget::Bus(_) => crate::analysis::MAX_BUS_ANALYZERS,
+                EffectTarget::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
                 EffectTarget::Voice(_) => crate::pcm::MAX_SUBSCRIPTIONS,
             };
             if self.slot >= slots {
@@ -322,7 +285,9 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: Option<&Arc<InputCaptur
             .as_mut()
             .and_then(|analyzer| analyzer.recording_mut())
         {
-            recording.trace = buffer.map(AnalyzerTrace::capture);
+            recording.replace_trace(buffer.map(|buffer| {
+                Box::new(MixerAnalyzerTrace::capture(buffer)) as Box<dyn AnalyzerTrace>
+            }));
         }
     };
     match command {

@@ -23,7 +23,7 @@ mod snapshot;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
-use crate::analysis::AudioAnalyzer;
+use crate::AudioAnalyzer;
 use filter::{KState, KWeighting, PeakHistory, TruePeak};
 use histogram::BINS;
 use integrate::{Integrator, Readings};
@@ -266,7 +266,7 @@ fn dbtp(peak: f32) -> f32 {
 
 /// The render-thread half of a loudness tap.
 pub struct LoudnessAnalyzer {
-    recording: crate::command_capture::AnalyzerRecording,
+    recording: crate::AnalysisRecording,
     shared: Arc<LoudnessShared>,
     sample_rate: u32,
     channels: usize,
@@ -293,18 +293,16 @@ impl LoudnessAnalyzer {
         layout: &acacia_audio_core::SpeakerLayout,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let reservation = super::memory::AnalysisReservation::new(
+        let reservation = crate::memory::AnalysisReservation::new(
             memory,
             size_of::<Self>() + layout.speakers().map_or(0, size_of_val),
             size_of::<LoudnessShared>(),
         )?;
         let mut analyzer = Self {
-            recording: crate::command_capture::AnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::Loudness {
-                    layout: layout.clone(),
-                    sample_rate,
-                },
-            ),
+            recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::Loudness {
+                layout: layout.clone(),
+                sample_rate,
+            }),
             shared: Arc::new(LoudnessShared {
                 _reservation: reservation.shared,
                 ..Default::default()
@@ -478,10 +476,12 @@ impl AudioAnalyzer for LoudnessAnalyzer {
     fn name(&self) -> &'static str {
         "loudness"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

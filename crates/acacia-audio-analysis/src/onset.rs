@@ -23,8 +23,8 @@ pub use shared::OnsetShared;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use super::{SpectrumAnalyzer, SpectrumOptions, SpectrumWindow};
-use crate::analysis::AudioAnalyzer;
+use crate::AudioAnalyzer;
+use crate::{SpectrumAnalyzer, SpectrumOptions, SpectrumWindow};
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -91,10 +91,7 @@ pub struct OnsetAnalyzer {
 }
 
 impl OnsetOptions {
-    pub(crate) fn validate(
-        &self,
-        sample_rate: u32,
-    ) -> Result<(SpectrumOptions, usize), AudioError> {
+    pub fn validate(&self, sample_rate: u32) -> Result<(SpectrumOptions, usize), AudioError> {
         let options = self;
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
@@ -165,7 +162,7 @@ impl OnsetAnalyzer {
                 name: "onset memory",
                 reason: "event storage capacity overflows",
             })?;
-        let reservation = super::memory::AnalysisReservation::new(
+        let reservation = crate::memory::AnalysisReservation::new(
             memory,
             size_of::<Self>() - size_of::<SpectrumAnalyzer>()
                 + (options.window_size / 2 + 1 + history) * size_of::<f32>(),
@@ -245,10 +242,12 @@ impl AudioAnalyzer for OnsetAnalyzer {
     fn name(&self) -> &'static str {
         "Onset"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.detector.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.detector.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
@@ -269,5 +268,5 @@ impl AudioAnalyzer for OnsetAnalyzer {
 }
 
 #[cfg(test)]
-#[path = "../tests/analysis/onset.rs"]
+#[path = "tests/onset.rs"]
 mod tests;

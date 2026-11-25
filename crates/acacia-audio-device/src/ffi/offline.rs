@@ -17,8 +17,8 @@ use acacia_scripting_core::{
 };
 
 use super::status_from_audio_error;
+use acacia_audio_analysis::{AudioClipAnalysis, AudioClipAnalysisProgress};
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{analysis::AudioClipAnalysis, analysis::AudioClipAnalysisProgress};
 
 type Job = Arc<Mutex<AudioClipAnalysis>>;
 static JOBS: Mutex<HandleTable<Job>> = Mutex::new(HandleTable::new());

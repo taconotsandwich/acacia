@@ -86,7 +86,7 @@ pub(crate) enum Reclaim {
         send_automation: [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
-    Analyzer(Box<dyn crate::analysis::AudioAnalyzer>),
+    Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),

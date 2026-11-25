@@ -4,7 +4,7 @@ use std::ptr::null_mut;
 #[cfg(feature = "wav")]
 #[test]
 fn file_recording_ffi_consumes_only_valid_finishes_and_rejects_stale_handles() {
-    use acacia_audio_mixer::analysis::AudioAnalyzer;
+    use acacia_audio_analysis::AudioAnalyzer;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("ffi.wav");

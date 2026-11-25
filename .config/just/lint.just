@@ -57,6 +57,7 @@ _lint-runtime *args:
         -p acacia-audio-spatial \
         -p acacia-audio-clock \
         -p acacia-audio-capture-api \
+        -p acacia-audio-analysis \
         -p acacia-audio-midi \
         -p acacia-audio-event \
         -p acacia-audio-mixer \

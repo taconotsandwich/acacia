@@ -1,13 +1,11 @@
 use super::*;
+use acacia_audio_analysis::{
+    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer,
+    LoudnessSnapshot,
+};
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::LoudnessSnapshot;
-#[cfg(test)]
-use acacia_audio_mixer::analysis::loudness::LoudnessAnalyzer;
-use acacia_audio_mixer::{
-    analysis::AudioClipAnalysis, analysis::AudioClipAnalysisOptions,
-    analysis::AudioClipAnalysisState, command::AudioCommand, config::AudioConfig,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 fn measure(layout: &SpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
     let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();

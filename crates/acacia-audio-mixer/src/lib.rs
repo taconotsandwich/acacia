@@ -10,7 +10,6 @@ macro_rules! test_access {
  ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
 }
 
-pub mod analysis;
 pub mod backend;
 pub mod command;
 pub mod command_capture;
@@ -29,17 +28,6 @@ pub mod state;
 pub mod stream;
 pub mod voice;
 
-pub use analysis::{
-    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState,
-};
-#[cfg(feature = "analysis")]
-pub use analysis::{
-    ConstantQOptions, ConstantQSnapshot, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
-};
-pub use analysis::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
-pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
-#[cfg(feature = "analysis")]
-pub use analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
 pub use command::AudioCommand;
 pub use command::VoiceStart;
 pub use command_capture::RecordedBus;
@@ -175,6 +163,10 @@ pub mod ffi;
 
 #[cfg(test)]
 use mixer::MixerEngine;
+
+#[cfg(test)]
+#[path = "tests/analysis/analyzer.rs"]
+mod analyzer_tests;
 
 pub use event::bus_meters::{AudioBusMeter, AudioBusMeterInspection};
 

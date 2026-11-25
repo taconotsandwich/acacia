@@ -1,5 +1,4 @@
 use super::*;
-use crate::analysis::MAX_BUS_ANALYZERS;
 use crate::command_capture::{
     RecordedAnalyzer, RecordedBus, RecordedBusGraph, RecordedVca, analyzers::BorrowedAnalyzer,
     effects::BorrowedEffectChain, processor_snapshot::BorrowedSnapshot,
@@ -7,6 +6,7 @@ use crate::command_capture::{
 use crate::mixer::topology::config::GraphLayoutInternal;
 use crate::mixer::{bus::Bus, snapshot_ramp::SnapshotMix};
 use crate::voice::modulation::{ModulatorInternal, RecordedModulator};
+use acacia_audio_analysis::MAX_BUS_ANALYZERS;
 use acacia_audio_capture_api::RecordedFade;
 use acacia_audio_clock::clock::deadline::ReplaySchedule;
 use acacia_audio_clock::{AutomationCurve, AutomationPoint};
@@ -65,7 +65,7 @@ impl RecordedBusGraph {
                     modulator.validate()?;
                     modulator.definition.validate_bus()?;
                 }
-                if bus.analyzers.len() != crate::analysis::MAX_BUS_ANALYZERS {
+                if bus.analyzers.len() != acacia_audio_analysis::MAX_BUS_ANALYZERS {
                     return Err(invalid("invalid bus analyzer count"));
                 }
                 for analyzer in bus.analyzers.iter().flatten() {

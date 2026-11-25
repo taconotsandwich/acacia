@@ -6,11 +6,11 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-analysis/test-support", "acacia-audio-capture-api/test-support", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support"]
 vorbis = ["acacia-audio-codec/vorbis"]
-wav = ["acacia-audio-codec/wav", "acacia-audio-midi/wav", "dep:hound", "acacia-audio-core/wav"]
+wav = ["acacia-audio-analysis/wav", "acacia-audio-codec/wav", "acacia-audio-midi/wav", "dep:hound", "acacia-audio-core/wav"]
 convolution = ["acacia-audio-effects/convolution"]
-analysis = []
+analysis = ["acacia-audio-analysis/analysis"]
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
 opus = ["acacia-audio-codec/opus"]
@@ -36,6 +36,7 @@ acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
 acacia-audio-midi = { path = "../acacia-audio-midi" }
+acacia-audio-analysis = { path = "../acacia-audio-analysis" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }

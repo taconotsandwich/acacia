@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::{ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot};
+use acacia_audio_analysis::{ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot};
 
 const SLOT: usize = 3 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
 

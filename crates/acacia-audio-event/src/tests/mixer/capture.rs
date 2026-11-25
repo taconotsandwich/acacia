@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
 use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};

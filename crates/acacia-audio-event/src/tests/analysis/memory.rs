@@ -1,11 +1,10 @@
+use acacia_audio_analysis::{
+    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer,
+    LoudnessShared,
+};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId, SpeakerLayout};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::AudioAnalyzer;
-use acacia_audio_mixer::{analysis::EnvelopeOptions, command::AudioCommand, config::AudioConfig};
-use acacia_audio_mixer::{
-    analysis::envelope::EnvelopeAnalyzer, analysis::envelope::EnvelopeShared,
-    analysis::loudness::LoudnessAnalyzer, analysis::loudness::LoudnessShared,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use std::sync::Arc;
 
 enum Reading {

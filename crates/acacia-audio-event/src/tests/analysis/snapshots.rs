@@ -1,18 +1,14 @@
+use acacia_audio_analysis::{
+    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessAnalyzer,
+    LoudnessHistogram,
+};
+#[cfg(feature = "analysis")]
+use acacia_audio_analysis::{
+    ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot, OnsetAnalyzer, OnsetOptions,
+    SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
+};
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_effects::dsp::DspSnapshotError;
-use acacia_audio_mixer::analysis::AudioAnalyzer;
-#[cfg(feature = "analysis")]
-use acacia_audio_mixer::analysis::onset::OnsetAnalyzer;
-#[cfg(feature = "analysis")]
-use acacia_audio_mixer::{
-    analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::OnsetOptions,
-    analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
-    analysis::constant_q::ConstantQAnalyzer, analysis::spectrum::SpectrumAnalyzer,
-};
-use acacia_audio_mixer::{
-    analysis::EnvelopeMode, analysis::EnvelopeOptions, analysis::LoudnessHistogram,
-    analysis::envelope::EnvelopeAnalyzer, analysis::loudness::LoudnessAnalyzer,
-};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 pub(crate) fn save(analyzer: &dyn AudioAnalyzer) -> Vec<u8> {

@@ -1,16 +1,16 @@
 use super::*;
-use crate::command_capture::{analyzers::AnalyzerTrace, observations::InputCaptureBuffer};
+use crate::command_capture::{analyzers::MixerAnalyzerTrace, observations::InputCaptureBuffer};
 
-use crate::analysis::MAX_BUS_ANALYZERS;
 use crate::mixer::topology::MAX_BUSES;
 use crate::mixer::voice_table::MAX_VIRTUAL_VOICES;
+use acacia_audio_capture_api::AnalyzerTrace;
 use acacia_audio_effects::DspSnapshotError;
 
 #[derive(Debug)]
 pub(super) struct Analyzers {
     input: Arc<InputCaptureBuffer>,
-    retired: crossbeam_channel::Sender<AnalyzerTrace>,
-    _retained: crossbeam_channel::Receiver<AnalyzerTrace>,
+    retired: crossbeam_channel::Sender<Box<dyn AnalyzerTrace>>,
+    _retained: crossbeam_channel::Receiver<Box<dyn AnalyzerTrace>>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -22,9 +22,9 @@ impl Analyzers {
         // One attachment per slot in the bus graph, active/scheduled tables,
         // and pending transitions. Retired traces die with the checkpoint on
         // the control thread, even if its predecessor capture has been dropped.
-        let capacity =
-            MAX_BUSES * MAX_BUS_ANALYZERS + 3 * MAX_VIRTUAL_VOICES * crate::pcm::MAX_SUBSCRIPTIONS;
-        let storage = super::queue::reserve::<AnalyzerTrace>(capacity, 0, memory)?;
+        let capacity = MAX_BUSES * acacia_audio_analysis::MAX_BUS_ANALYZERS
+            + 3 * MAX_VIRTUAL_VOICES * crate::pcm::MAX_SUBSCRIPTIONS;
+        let storage = super::queue::reserve::<Box<dyn AnalyzerTrace>>(capacity, 0, memory)?;
         let (retired, retained) = crossbeam_channel::bounded(capacity);
         Ok(Self {
             input,
@@ -39,11 +39,11 @@ impl Analyzers {
             let Some(recording) = analyzer.recording_mut() else {
                 return false;
             };
-            let next = AnalyzerTrace::capture(&self.input);
-            if let Some(old) = recording.replace_trace(next)
+            let next = Box::new(MixerAnalyzerTrace::capture(&self.input));
+            if let Some(old) = recording.replace_trace(Some(next))
                 && let Err(error) = self.retired.try_send(old)
             {
-                recording.replace_trace(error.into_inner());
+                recording.replace_trace(Some(error.into_inner()));
                 return false;
             }
         }

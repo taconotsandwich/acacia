@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::analysis::AudioAnalyzer;
-use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition};
+use crate::command_capture::{RecordedAnalyzerDefinition, analyzers::MixerAnalyzerRecording};
+use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_capture_api::RecordedFileWrite;
 use acacia_audio_core::AudioError;
 
@@ -117,7 +117,7 @@ impl CaptureShared {
 
 /// The analyzer that copies the bus into the ring.
 pub struct CaptureTap {
-    recording: AnalyzerRecording,
+    recording: MixerAnalyzerRecording,
     producer: rtrb::Producer<f32>,
     channels: usize,
     sample_rate: u32,
@@ -191,10 +191,12 @@ impl AudioAnalyzer for CaptureTap {
     fn name(&self) -> &'static str {
         "capture"
     }
-    fn recording(&self) -> Option<&AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
@@ -332,7 +334,7 @@ fn pair(
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     Ok((
         CaptureTap {
-            recording: AnalyzerRecording::new(RecordedAnalyzerDefinition::FileCapture {
+            recording: MixerAnalyzerRecording::new(RecordedAnalyzerDefinition::FileCapture {
                 layout: layout.clone(),
                 sample_rate,
                 options: options.clone(),

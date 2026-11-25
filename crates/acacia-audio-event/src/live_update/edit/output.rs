@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{
-    analysis::EnvelopeOptions, schema::output::AudioObjectConfig,
-    schema::output::SecondaryOutputConfig,
+    schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

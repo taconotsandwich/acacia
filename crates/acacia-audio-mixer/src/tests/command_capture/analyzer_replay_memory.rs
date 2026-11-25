@@ -1,5 +1,6 @@
 use super::*;
 use crate::command_capture::MixerCaptureDocument;
+use crate::command_capture::analyzers::{MixerAnalyzerRecording, MixerAnalyzerTrace};
 use acacia_audio_core::AudioMemory;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -61,15 +62,15 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
     let trace = Arc::clone(registry.entries[0].trace.as_ref().unwrap());
     drop(registry);
     assert!(memory.usage(None).reserved_bytes > 0);
-    let mut recording = AnalyzerRecording::new(RecordedAnalyzerDefinition::Envelope {
+    let mut recording = MixerAnalyzerRecording::new(RecordedAnalyzerDefinition::Envelope {
         options: Default::default(),
         sample_rate: 48_000,
     });
-    recording.trace = Some(AnalyzerTrace {
+    recording.replace_trace(Some(Box::new(MixerAnalyzerTrace {
         id: 7,
         capture: None,
         replay: Some(Arc::clone(&trace)),
-    });
+    })));
     let operations = measure_memory_operations(|| {
         assert!(!recording.observe(2, 2, 48_000, 0, false));
         assert!(!trace.failed.failed());

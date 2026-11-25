@@ -2,9 +2,9 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, StatusCode};
 
 use super::{FFI_ERROR_BOOL, mixer};
+use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
 use acacia_audio_core::BusId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{analysis::EnvelopeMode, analysis::EnvelopeOptions};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

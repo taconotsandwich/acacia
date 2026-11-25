@@ -1,11 +1,9 @@
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-use acacia_audio_mixer::analysis::AudioAnalyzer;
-use acacia_audio_mixer::analysis::loudness::filter::KWeighting;
-use acacia_audio_mixer::{
-    analysis::LoudnessHistogram, analysis::LoudnessSnapshot, analysis::loudness::LoudnessAnalyzer,
-    analysis::loudness::LoudnessShared,
+use acacia_audio_analysis::loudness::filter::KWeighting;
+use acacia_audio_analysis::{
+    AudioAnalyzer, LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 

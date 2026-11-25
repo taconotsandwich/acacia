@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
+use acacia_audio_analysis::OnsetOptions;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_mixer::analysis::OnsetOptions;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 #[test]

@@ -473,7 +473,7 @@ pub enum AudioCommand {
     SetVoiceAnalyzer {
         voice_id: VoiceId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetVoiceEffectParam {
         voice_id: VoiceId,
@@ -516,7 +516,7 @@ pub enum AudioCommand {
     SetBusAnalyzer {
         bus: BusId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetBusSend {
         source: BusId,

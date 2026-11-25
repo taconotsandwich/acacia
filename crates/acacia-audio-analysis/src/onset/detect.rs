@@ -17,7 +17,7 @@ struct Candidate {
 }
 
 pub(super) struct Detector {
-    pub(super) recording: crate::command_capture::AnalyzerRecording,
+    pub(super) recording: crate::AnalysisRecording,
     previous: Box<[f32]>,
     history: Box<[f32]>,
     history_head: usize,
@@ -46,12 +46,10 @@ impl Detector {
         shared: Arc<OnsetShared>,
     ) -> Self {
         Self {
-            recording: crate::command_capture::AnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::Onset {
-                    options: options.clone(),
-                    sample_rate,
-                },
-            ),
+            recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::Onset {
+                options: options.clone(),
+                sample_rate,
+            }),
             previous: vec![0.0; options.window_size / 2 + 1].into_boxed_slice(),
             history: vec![0.0; history].into_boxed_slice(),
             history_head: 0,
@@ -145,10 +143,12 @@ impl Detector {
                     sample_rate: self.sample_rate,
                 };
                 let events = &self.events;
-                if !self
-                    .recording
-                    .onset(event, || events.try_send(event).is_ok())
-                {
+                if !self.recording.onset(
+                    event.dsp_sample,
+                    event.strength,
+                    event.sample_rate,
+                    || events.try_send(event).is_ok(),
+                ) {
                     self.dropped = self.dropped.saturating_add(1);
                 }
             }

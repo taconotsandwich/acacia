@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::analysis::snapshot;
+use acacia_audio_analysis::snapshot;
 use acacia_audio_effects::DspSnapshotError;
 
 use acacia_audio_core::Speaker;

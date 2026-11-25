@@ -8,9 +8,9 @@ use acacia_scripting_core::{FfiAudioConstantQSnapshot, StatusCode};
 use super::FFI_ERROR_BOOL;
 #[cfg(feature = "analysis")]
 use super::mixer;
-use acacia_audio_core::ffi::value;
 #[cfg(feature = "analysis")]
-use acacia_audio_mixer::analysis::ConstantQSnapshot;
+use acacia_audio_analysis::ConstantQSnapshot;
+use acacia_audio_core::ffi::value;
 
 #[cfg(feature = "analysis")]
 thread_local! {
@@ -38,7 +38,7 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
             Ok(window) => window,
             Err(error) => return error,
         };
-        let options = acacia_audio_mixer::analysis::ConstantQOptions {
+        let options = acacia_audio_analysis::ConstantQOptions {
             min_hz,
             bands: bands as usize,
             bands_per_octave: bands_per_octave as usize,

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessSnapshot};
+use acacia_audio_analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessSnapshot};
 
 /// The analyzer slot the loudness tap takes on every bus.
 const LOUDNESS_SLOT: usize = 1;

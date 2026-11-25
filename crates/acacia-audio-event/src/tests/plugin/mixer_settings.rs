@@ -3,13 +3,13 @@ use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioEvents;
 use crate::plugin::AudioPlugin;
+use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioMemory, SpeakerLayout};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
-    analysis::EnvelopeMode, analysis::EnvelopeOptions, config::AudioConfig,
-    event::automation::Automation, event::automation::AutomationTarget,
+    config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencyOptions,
     event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,

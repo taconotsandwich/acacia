@@ -17,7 +17,7 @@ pub enum MixLiveEdit {
     #[cfg(feature = "analysis")]
     StartSpectrum {
         bus: BusId,
-        options: acacia_audio_mixer::analysis::SpectrumOptions,
+        options: acacia_audio_analysis::SpectrumOptions,
     },
     #[cfg(feature = "analysis")]
     StopSpectrum {

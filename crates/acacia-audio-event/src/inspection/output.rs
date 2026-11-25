@@ -3,9 +3,9 @@ use acacia_audio_device::state::output::secondary::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::EnvelopeOptions;
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

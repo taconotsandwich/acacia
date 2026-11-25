@@ -1,8 +1,6 @@
 #[cfg(feature = "analysis")]
-use acacia_audio_mixer::analysis::{
-    ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot,
-};
-use acacia_audio_mixer::analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
+use acacia_audio_analysis::{ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot};
+use acacia_audio_analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 
 use super::AudioCommandCaptureLog;
 use crate::control_host::DeviceHost;

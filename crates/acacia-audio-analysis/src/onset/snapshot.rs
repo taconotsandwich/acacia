@@ -1,8 +1,7 @@
 use super::*;
 
-use crate::RecordedAnalyzerDefinition;
-use crate::analysis::snapshot;
-use crate::command_capture::processor_snapshot::BorrowedSnapshot;
+use crate::RecordedAnalysisDefinition;
+use crate::snapshot;
 use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
@@ -17,7 +16,7 @@ struct State<D = OnsetOptions, S = Vec<u8>, R = Vec<f32>> {
     next_sample: Option<u64>,
 }
 
-type BorrowedState<'a> = State<&'a OnsetOptions, BorrowedSnapshot<'a>, &'a [f32]>;
+type BorrowedState<'a> = State<&'a OnsetOptions, snapshot::BorrowedAnalyzerSnapshot<'a>, &'a [f32]>;
 
 impl OnsetAnalyzer {
     fn options(&self) -> &OnsetOptions {
@@ -32,7 +31,7 @@ impl OnsetAnalyzer {
     fn snapshot(&self) -> Result<BorrowedState<'_>, DspSnapshotError> {
         Ok(State {
             options: self.options(),
-            spectrum: BorrowedSnapshot::analyzer(&self.spectrum)?,
+            spectrum: snapshot::BorrowedAnalyzerSnapshot::new(&self.spectrum)?,
             detector: self.detector.snapshot(),
             shared: self.shared.snapshot(),
             sample_rate: self.sample_rate,

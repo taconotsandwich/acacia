@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 
-use crate::analysis::AudioAnalyzer;
+use crate::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
@@ -93,7 +93,7 @@ impl Default for SpectrumOptions {
 impl SpectrumOptions {
     test_access! {
         /// The hop the options mean, once they check out.
-        pub(crate) fn validate(
+        pub fn validate(
             &self,
             sample_rate: u32,
         ) -> Result<(usize, std::ops::Range<usize>), AudioError> {
@@ -328,7 +328,7 @@ impl SpectrumShared {
 
 /// The render-thread half of a spectrum tap.
 pub struct SpectrumAnalyzer {
-    recording: crate::command_capture::AnalyzerRecording,
+    recording: crate::AnalysisRecording,
     shared: Arc<SpectrumShared>,
     weights: Box<[f32]>,
     /// Turns a bin's transform into the amplitude of a sine centered there.
@@ -361,7 +361,7 @@ impl SpectrumAnalyzer {
             + (size / 2 + 1) * size_of::<Complex<f32>>()
             + acacia_audio_core::memory::fft::plan_storage_bytes(size, 1)?;
         let shared = size_of::<SpectrumShared>() + 2 * range.len() * size_of::<AtomicU32>();
-        let mut reservation = super::memory::AnalysisReservation::new(memory, private, shared)?;
+        let mut reservation = crate::memory::AnalysisReservation::new(memory, private, shared)?;
         // The plan is admitted above before construction. Execution scratch
         // depends on the selected implementation and is admitted before allocation.
         let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
@@ -381,12 +381,10 @@ impl SpectrumAnalyzer {
         let spectrum = fft.make_output_vec().into_boxed_slice();
         Ok(Self {
             shared: Arc::new(SpectrumShared::new(size, range.clone(), reservation.shared)),
-            recording: crate::command_capture::AnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::Spectrum {
-                    options: options.clone(),
-                    sample_rate,
-                },
-            ),
+            recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::Spectrum {
+                options: options.clone(),
+                sample_rate,
+            }),
             weights,
             scale: 2.0 / weight_sum,
             hop,
@@ -508,10 +506,12 @@ impl AudioAnalyzer for SpectrumAnalyzer {
     fn name(&self) -> &'static str {
         "spectrum"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

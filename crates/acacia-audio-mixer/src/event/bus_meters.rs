@@ -1,5 +1,5 @@
 use super::{ParameterDefinition, ParameterKind};
-use crate::EnvelopeOptions;
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, validation::nested_field};
 use serde::{Deserialize, Serialize};
 /// Any nonzero rate: the table has none yet, and the option ranges do not use it.

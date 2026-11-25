@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetSnapshot};
+use acacia_audio_analysis::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetSnapshot};
 
 const SLOT: usize = 5 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
 

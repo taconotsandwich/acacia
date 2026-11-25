@@ -20,9 +20,10 @@ use crate::ffi::{
     acacia_audio_mixer_stop_loudness, acacia_audio_mixer_stop_spectrum,
 };
 use crate::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::AudioAnalyzer;
+use acacia_audio_analysis::AudioAnalyzer;
+use acacia_audio_analysis::LoudnessSnapshot;
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::{analysis::LoudnessSnapshot, command::AudioCommand};
 
 const RATE: u32 = 48_000;
 

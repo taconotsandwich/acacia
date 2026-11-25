@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_analysis::AudioClipAnalysisState;
 use acacia_audio_core::AudioClip;
-use acacia_audio_mixer::analysis::AudioClipAnalysisState;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
@@ -171,9 +171,8 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
         1
     );
     assert_eq!(reading.level, 0.5);
-    let mut loudness = crate::ffi::analysis::ffi_loudness(
-        acacia_audio_mixer::analysis::LoudnessSnapshot::default(),
-    );
+    let mut loudness =
+        crate::ffi::analysis::ffi_loudness(acacia_audio_analysis::LoudnessSnapshot::default());
     let mut counts = [u64::MAX; 1002];
     assert_eq!(read_histogram(id, &mut loudness, &mut counts, 999), 1000);
     assert_eq!(counts, [u64::MAX; 1002]);

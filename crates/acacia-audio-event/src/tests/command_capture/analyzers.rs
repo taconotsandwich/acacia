@@ -13,12 +13,10 @@ use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 use super::*;
-use acacia_audio_mixer::analysis::AudioAnalyzer;
-use acacia_audio_mixer::{
-    analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::EnvelopeMode,
-    analysis::EnvelopeOptions, analysis::LoudnessHistogram, analysis::SpectrumOptions,
-    analysis::SpectrumSnapshot, analysis::SpectrumWindow, analysis::envelope::EnvelopeAnalyzer,
-    analysis::spectrum::SpectrumAnalyzer,
+use acacia_audio_analysis::{
+    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode,
+    EnvelopeOptions, LoudnessHistogram, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot,
+    SpectrumWindow,
 };
 
 fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzerBlock {

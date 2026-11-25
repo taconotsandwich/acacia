@@ -84,10 +84,10 @@ pub struct ActiveVoice {
     pub(crate) modulators:
         [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
     #[cfg(feature = "test-support")]
-    pub pcm: [Option<Box<dyn crate::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pub pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(not(feature = "test-support"))]
     pub(crate) pcm:
-        [Option<Box<dyn crate::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
+        [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "test-support")]
     pub send_automation:
         [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],

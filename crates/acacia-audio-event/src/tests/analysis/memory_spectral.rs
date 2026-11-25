@@ -1,14 +1,10 @@
+use acacia_audio_analysis::{
+    AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions, ConstantQShared, ConstantQSnapshot,
+    SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot,
+};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::AudioAnalyzer;
-use acacia_audio_mixer::{
-    analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::SpectrumOptions,
-    analysis::SpectrumSnapshot, command::AudioCommand, config::AudioConfig,
-};
-use acacia_audio_mixer::{
-    analysis::constant_q::ConstantQAnalyzer, analysis::constant_q::ConstantQShared,
-    analysis::spectrum::SpectrumAnalyzer, analysis::spectrum::SpectrumShared,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use std::sync::Arc;
 
 fn spectrum_options() -> SpectrumOptions {

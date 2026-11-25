@@ -69,7 +69,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
             sample_rate: 0,
         },
         RecordedAnalyzerDefinition::Envelope {
-            options: crate::EnvelopeOptions {
+            options: acacia_audio_analysis::EnvelopeOptions {
                 attack_ms: f32::NAN,
                 ..Default::default()
             },
@@ -95,7 +95,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::Spectrum {
-            options: crate::SpectrumOptions {
+            options: acacia_audio_analysis::SpectrumOptions {
                 window_size: 129,
                 ..Default::default()
             },
@@ -103,7 +103,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::ConstantQ {
-            options: crate::ConstantQOptions {
+            options: acacia_audio_analysis::ConstantQOptions {
                 min_hz: 0.0,
                 ..Default::default()
             },
@@ -111,7 +111,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::Onset {
-            options: crate::OnsetOptions {
+            options: acacia_audio_analysis::OnsetOptions {
                 hop_size: 0,
                 ..Default::default()
             },

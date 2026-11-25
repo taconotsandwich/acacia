@@ -5,8 +5,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
-use super::SpectrumWindow;
-use crate::analysis::AudioAnalyzer;
+use crate::AudioAnalyzer;
+use crate::SpectrumWindow;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
@@ -158,7 +158,7 @@ impl ConstantQShared {
 struct Kernel(Box<[[f32; 2]]>);
 
 pub struct ConstantQAnalyzer {
-    recording: crate::command_capture::AnalyzerRecording,
+    recording: crate::AnalysisRecording,
     shared: Arc<ConstantQShared>,
     kernels: Box<[Kernel]>,
     ring: Box<[f32]>,
@@ -176,6 +176,10 @@ pub(crate) struct ConstantQShape {
 }
 
 impl ConstantQOptions {
+    pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
+        self.shape(sample_rate).map(|_| ())
+    }
+
     pub(crate) fn shape(&self, sample_rate: u32) -> Result<ConstantQShape, AudioError> {
         let options = self;
         let invalid = |reason| AudioError::InvalidParameter {
@@ -232,7 +236,7 @@ impl ConstantQAnalyzer {
             total,
         } = options.shape(sample_rate)?;
         let window_size = shape[0].1;
-        let reservation = super::memory::AnalysisReservation::new(
+        let reservation = crate::memory::AnalysisReservation::new(
             memory,
             size_of::<Self>()
                 + total * size_of::<[f32; 2]>()
@@ -266,8 +270,8 @@ impl ConstantQAnalyzer {
                 window_size,
                 reservation.shared,
             )),
-            recording: crate::command_capture::AnalyzerRecording::new(
-                crate::command_capture::RecordedAnalyzerDefinition::ConstantQ {
+            recording: crate::AnalysisRecording::new(
+                crate::RecordedAnalysisDefinition::ConstantQ {
                     options: options.clone(),
                     sample_rate,
                 },
@@ -358,14 +362,16 @@ impl AudioAnalyzer for ConstantQAnalyzer {
     fn name(&self) -> &'static str {
         "constant_q"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }
 
 #[cfg(test)]
-#[path = "../tests/analysis/constant_q.rs"]
+#[path = "tests/constant_q.rs"]
 mod tests;

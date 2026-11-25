@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot};
+use acacia_audio_analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot};
 
 const SLOT: usize = 4 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
 

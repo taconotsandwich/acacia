@@ -2,8 +2,8 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use crate::{AudioMixer, AudioState};
+use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::config::{AudioConfig, BusConfig};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
@@ -224,7 +224,7 @@ fn unknown_buses_are_refused_and_send_nothing() {
 #[cfg(feature = "analysis")]
 #[test]
 fn spectrum_and_loudness_taps_share_a_bus() {
-    use acacia_audio_mixer::analysis::SpectrumOptions;
+    use acacia_audio_analysis::SpectrumOptions;
 
     let (mut mixer, receiver) = controls();
     mixer

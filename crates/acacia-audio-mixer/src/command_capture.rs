@@ -29,9 +29,7 @@ pub use checkpoint::RecordedGroupCheckpoint;
 pub mod stream;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod stream;
-pub use analyzers::{
-    AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
-};
+pub use analyzers::{RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition};
 
 #[cfg(feature = "test-support")]
 pub mod commands;

@@ -4,9 +4,9 @@ use acacia_audio_mixer::BusHdrInspection;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
+use acacia_audio_analysis::LoudnessSnapshot;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::analysis::LoudnessSnapshot;
 use acacia_audio_mixer::voice::monitor::VoiceContribution;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 
@@ -114,8 +114,8 @@ impl SpectrumInspection {
 }
 
 #[cfg(feature = "analysis")]
-impl From<&acacia_audio_mixer::analysis::SpectrumSnapshot> for SpectrumInspection {
-    fn from(snapshot: &acacia_audio_mixer::analysis::SpectrumSnapshot) -> Self {
+impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
+    fn from(snapshot: &acacia_audio_analysis::SpectrumSnapshot) -> Self {
         let bins = snapshot
             .magnitudes
             .len()

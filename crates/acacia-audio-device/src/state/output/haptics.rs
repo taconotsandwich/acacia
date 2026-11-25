@@ -4,8 +4,8 @@
 //! it also does to the motion.
 
 use crate::{AudioMixer, AudioState};
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_mixer::analysis::EnvelopeOptions;
 test_access! {
 
 /// How long one update keeps a device moving. It outlives a normal frame, so

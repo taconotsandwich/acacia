@@ -8,13 +8,11 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioLoudnessSnapshot, FfiAudioSpectrumSnapshot, StatusCode};
 
 use super::{FFI_ERROR_BOOL, mixer};
+use acacia_audio_analysis::{LoudnessHistogram, LoudnessSnapshot};
+#[cfg(feature = "analysis")]
+use acacia_audio_analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
 use acacia_audio_core::BusId;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::{analysis::LoudnessHistogram, analysis::LoudnessSnapshot};
-#[cfg(feature = "analysis")]
-use acacia_audio_mixer::{
-    analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
-};
 
 thread_local! {
     /// The histogram a read lands in before it is copied out.

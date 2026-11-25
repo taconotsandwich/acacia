@@ -2,7 +2,7 @@ use super::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
-pub(in crate::analysis::onset) struct State<R = Vec<f32>> {
+pub(in crate::onset) struct State<R = Vec<f32>> {
     previous: R,
     history: R,
     history_head: usize,
@@ -17,7 +17,7 @@ pub(in crate::analysis::onset) struct State<R = Vec<f32>> {
 }
 
 impl Detector {
-    pub(in crate::analysis::onset) fn snapshot(&self) -> State<&[f32]> {
+    pub(in crate::onset) fn snapshot(&self) -> State<&[f32]> {
         State {
             previous: &self.previous,
             history: &self.history,
@@ -33,7 +33,7 @@ impl Detector {
         }
     }
 
-    pub(in crate::analysis::onset) fn valid_snapshot(&self, state: &State) -> bool {
+    pub(in crate::onset) fn valid_snapshot(&self, state: &State) -> bool {
         let positive = |value: f32| value.is_finite() && value >= 0.0;
         state.previous.len() == self.previous.len()
             && state.history.len() == self.history.len()
@@ -64,7 +64,7 @@ impl Detector {
             })
     }
 
-    pub(in crate::analysis::onset) fn restore(&mut self, state: State) {
+    pub(in crate::onset) fn restore(&mut self, state: State) {
         self.previous.copy_from_slice(&state.previous);
         self.history.copy_from_slice(&state.history);
         self.history_head = state.history_head;

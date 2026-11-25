@@ -11,7 +11,7 @@ use std::fmt;
 
 /// Analyzer slots per bus: spectrum, loudness, file capture, PCM readers,
 /// constant-Q, envelope, and onset detection.
-pub const MAX_BUS_ANALYZERS: usize = 6 + crate::pcm::MAX_SUBSCRIPTIONS;
+pub const MAX_BUS_ANALYZERS: usize = 14;
 
 /// An observer of rendered PCM. It runs on the render thread, so its
 /// methods must not allocate, lock, or block.
@@ -24,10 +24,12 @@ pub trait AudioAnalyzer: Send + 'static {
     /// Mark the source ended before the box is reclaimed off the render thread.
     fn finish(&self) {}
     fn name(&self) -> &'static str;
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         None
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         None
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
@@ -52,18 +54,8 @@ impl fmt::Debug for dyn AudioAnalyzer {
         f.write_str(self.name())
     }
 }
-test_access! {
+pub type AnalyzerSlots = [Option<Box<dyn AudioAnalyzer>>; MAX_BUS_ANALYZERS];
 
-pub(crate) type AnalyzerSlots = [Option<Box<dyn AudioAnalyzer>>; MAX_BUS_ANALYZERS];
-}
-
-test_access! {
-
-pub(crate) fn empty_slots() -> AnalyzerSlots {
+pub fn empty_slots() -> AnalyzerSlots {
     std::array::from_fn(|_| None)
 }
-}
-
-#[cfg(test)]
-#[path = "../tests/analysis/analyzer.rs"]
-mod tests;

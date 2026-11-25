@@ -1,0 +1,29 @@
+[package]
+name = "acacia-audio-analysis"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+analysis = []
+test-support = []
+wav = ["acacia-audio-codec/wav"]
+
+[dependencies]
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
+acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+crossbeam-channel.workspace = true
+postcard.workspace = true
+realfft.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+hound.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

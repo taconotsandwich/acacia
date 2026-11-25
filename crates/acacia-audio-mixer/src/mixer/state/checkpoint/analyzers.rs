@@ -1,5 +1,6 @@
 use super::*;
-use crate::{RecordedAnalyzer, analysis::AudioAnalyzer};
+use crate::RecordedAnalyzer;
+use acacia_audio_analysis::AudioAnalyzer;
 
 impl<D> crate::command_capture::MixerCheckpoint<D> {
     test_access! {

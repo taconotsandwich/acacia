@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use super::{AudioPcmFormat, Shared, Sink, Tap};
 
 use crate::AudioPcmRead;
-use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition};
+use crate::command_capture::{RecordedAnalyzerDefinition, analyzers::MixerAnalyzerRecording};
 use acacia_audio_capture_api::RecordedClipWrite;
 use acacia_audio_core::{AudioClip, AudioError};
 #[cfg(feature = "test-support")]
@@ -304,7 +304,7 @@ pub(crate) fn start_with_capacity(
     };
     Ok((
         Tap {
-            recording: AnalyzerRecording::new(RecordedAnalyzerDefinition::Recording {
+            recording: MixerAnalyzerRecording::new(RecordedAnalyzerDefinition::Recording {
                 format,
                 options,
                 layout: layout.clone(),

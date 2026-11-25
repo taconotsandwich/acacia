@@ -302,6 +302,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
@@ -335,6 +336,23 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-audio-analysis"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "hound",
+ "postcard",
+ "realfft",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
@@ -403,6 +421,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
@@ -522,6 +541,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
@@ -591,6 +611,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
  "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",

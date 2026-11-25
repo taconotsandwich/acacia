@@ -1,9 +1,6 @@
 use std::hint::black_box;
 
-use acacia_audio_mixer::{
-    analysis::AudioAnalyzer,
-    analysis::{ConstantQAnalyzer, ConstantQOptions},
-};
+use acacia_audio_analysis::{AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions};
 use acacia_benchmark_support::{Instructions, criterion_case};
 use criterion::{Criterion, criterion_main};
 

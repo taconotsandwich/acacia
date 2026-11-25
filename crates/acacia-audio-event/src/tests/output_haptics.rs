@@ -8,10 +8,9 @@ use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_mixer::{
-    analysis::EnvelopeOptions, config::AudioConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {

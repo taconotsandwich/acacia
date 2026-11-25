@@ -2,7 +2,7 @@ use super::definition::AnalyzerReader;
 
 use super::*;
 use crate::command_capture::{AudioCommandDisposition, RecordedAudioCommand, RecordedMixerCommand};
-use acacia_audio_capture_api::AudioCommandRecord;
+use acacia_audio_capture_api::{AudioCommandRecord, RecordedClipWrite, RecordedFileWrite};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{
     MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec,
@@ -235,11 +235,14 @@ impl AnalyzerReplayRegistry {
                 .restore_snapshot(&history)
                 .map_err(|_| invalid("invalid analyzer processing state"))?;
         }
-        analyzer.recording_mut().expect("built-in analyzer").trace = Some(AnalyzerTrace {
-            id: recorded.id,
-            capture: None,
-            replay: Some(Arc::clone(trace)),
-        });
+        analyzer
+            .recording_mut()
+            .expect("built-in analyzer")
+            .replace_trace(Some(Box::new(MixerAnalyzerTrace {
+                id: recorded.id,
+                capture: None,
+                replay: Some(Arc::clone(trace)),
+            })));
         entry.reader = Some(reader);
         entry.prepared = true;
         Ok(analyzer)

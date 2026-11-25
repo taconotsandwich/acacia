@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::analysis::{SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot};
+use acacia_audio_analysis::{SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot};
 
 /// The analyzer slot the spectrum tap takes on every bus.
 const SPECTRUM_SLOT: usize = 0;

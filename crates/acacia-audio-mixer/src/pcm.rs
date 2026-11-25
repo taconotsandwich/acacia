@@ -4,8 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::input::ring::{CaptureReader, CaptureWriter, pcm_ring};
 
-use crate::analysis::AudioAnalyzer;
+use crate::command_capture::analyzers::MixerAnalyzerRecording;
 use crate::{AudioPcmRead, AudioTimestampSource};
+use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
 
@@ -119,7 +120,7 @@ enum Sink {
 }
 
 pub struct Tap {
-    recording: crate::command_capture::AnalyzerRecording,
+    recording: MixerAnalyzerRecording,
     writer: Sink,
     format: AudioPcmFormat,
     shared: Arc<Shared>,
@@ -212,10 +213,12 @@ impl AudioAnalyzer for Tap {
     fn name(&self) -> &'static str {
         "PCM subscription"
     }
-    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
@@ -310,7 +313,7 @@ pub(crate) fn subscribe_with_capacity(
     });
     Ok((
         Tap {
-            recording: crate::command_capture::AnalyzerRecording::new(
+            recording: MixerAnalyzerRecording::new(
                 crate::command_capture::RecordedAnalyzerDefinition::Pcm { format, options },
             ),
             writer: Sink::Reader(writer),

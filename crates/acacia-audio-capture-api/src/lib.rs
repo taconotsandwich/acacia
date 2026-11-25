@@ -1,4 +1,5 @@
 pub mod analyzer;
+pub mod analyzer_recording;
 pub mod decision;
 pub mod document;
 pub mod json;
@@ -12,6 +13,7 @@ pub use analyzer::{
     RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
     RecordedFileWrite,
 };
+pub use analyzer_recording::{AnalyzerRecording, AnalyzerRecordingState, AnalyzerTrace};
 pub use decision::{DecisionTrace, RecordedDecision, ReplayFailure};
 pub use document::{AudioCommandCaptureLog, AudioCommandRecord, CaptureDocument};
 pub use json::JsonStorage;

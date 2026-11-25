@@ -2,7 +2,7 @@ use crate::mixer::topology::GraphRoutingInternal;
 use crate::mixer::topology::config::GraphLayoutInternal;
 
 use super::bus::Bus;
-use crate::analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
+use acacia_audio_analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 
 use super::compensation::{LatencyCompensation, MixBuffers};
 

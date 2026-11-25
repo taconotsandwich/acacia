@@ -1,7 +1,7 @@
 use super::graph::meter::BusMeter;
-use crate::analysis::{AnalyzerSlots, empty_slots};
 use crate::dsp::chain::EffectChain;
 use crate::mixer::graph::meter::BusMeterInternal;
+use acacia_audio_analysis::{AnalyzerSlots, empty_slots};
 
 use acacia_audio_capture_api::FadeState;
 

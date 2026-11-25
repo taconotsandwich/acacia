@@ -1,5 +1,5 @@
 use super::*;
-use crate::analysis::*;
+use acacia_audio_analysis::*;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -122,7 +122,7 @@ impl RecordedAnalyzerDefinition {
                 Self::ConstantQ {
                     options,
                     sample_rate,
-                } => options.shape(*sample_rate).map(|_| ()),
+                } => options.validate(*sample_rate),
                 #[cfg(feature = "analysis")]
                 Self::Onset {
                     options,
