@@ -2,7 +2,7 @@
 //! `crates/acacia-bindgen/api/navigation_debug.toml`. Used by the
 //! (future) editor host to drive the navigation overlay.
 
-use crate::{NavDebugConfig, NavDebugFlags};
+use acacia_navigation::debug::{NavDebugConfig, NavDebugFlags};
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};

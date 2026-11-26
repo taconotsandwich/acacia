@@ -28,9 +28,9 @@
 use glam::Vec3;
 
 use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings};
-use crate::agent_type::AgentType;
-use crate::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
 use crate::obstacle::ObstacleShape3D;
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
 
 /// A single solid span in a heightfield column.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -65,7 +65,7 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
 /// covering the rectangle `[0, total_cells) x [0, total_cells)`. Doesn't go
 /// through the Recast pipeline, so the polygon count is exact.
 fn build_grid_navmesh(total_cells: usize) -> acacia_navigation_core::navmesh::NavMesh3D {
-    use acacia_navigation_core::area::AREA_WALKABLE;
+    use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation_core::bvh::NavBvh;
     use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 

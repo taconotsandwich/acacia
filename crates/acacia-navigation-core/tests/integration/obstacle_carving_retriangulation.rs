@@ -18,7 +18,7 @@
 //!   demonstrating that the clipped boundary is meaningfully tighter
 //!   than the original grid cell edges.
 
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};

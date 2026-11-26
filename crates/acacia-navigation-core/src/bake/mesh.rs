@@ -28,8 +28,8 @@ use hashbrown::HashMap;
 use super::NavMeshBakeSettings;
 use super::contour::ContourSet;
 use super::voxelize::CompactHeightfield;
-use crate::area::AREA_WALKABLE;
 use crate::navmesh::NavMeshPolygon;
+use acacia_navigation::area::AREA_WALKABLE;
 
 /// Output of [`build_polygon_mesh`]. The vertex array is global (shared across
 /// polygons); each polygon stores indices into it.
@@ -158,7 +158,7 @@ pub(crate) fn build_polygon_mesh(
     // tracer copies AREA_WALKABLE from spans, but if all upstream regions had
     // area 0 we accept it as-is).
     for poly in polygons.iter_mut() {
-        if poly.area == crate::area::AREA_NOT_WALKABLE {
+        if poly.area == acacia_navigation::area::AREA_NOT_WALKABLE {
             poly.area = AREA_WALKABLE;
         }
     }

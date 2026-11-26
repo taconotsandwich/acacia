@@ -1,0 +1,31 @@
+[package]
+name = "acacia-navigation"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+bitflags.workspace = true
+glam.workspace = true
+hashbrown.workspace = true
+kiddo = { version = "=6.3.0", default-features = false }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+
+[lints]
+workspace = true

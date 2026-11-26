@@ -5,11 +5,10 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{
-    NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavigationWorld,
-};
+use acacia_navigation_core::{NavBvh, NavigationWorld};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 

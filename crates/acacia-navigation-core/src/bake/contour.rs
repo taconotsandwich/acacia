@@ -23,7 +23,7 @@
 use super::NavMeshBakeSettings;
 use super::region::REGION_NONE;
 use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
-use crate::area::AREA_NOT_WALKABLE;
+use acacia_navigation::area::AREA_NOT_WALKABLE;
 
 /// Sentinel neighbor region for an edge that faces "outside the navmesh"
 /// (boundary of the grid or an unwalkable area).

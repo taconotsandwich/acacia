@@ -14,11 +14,12 @@
 //! 6. Round-trip through ANAV serialization with the cluster section
 //!    intact.
 
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation_core::bake::NavMeshBakeSettings;
 use acacia_navigation_core::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation_core::{AgentType, BakeSurface, NavMeshBuilder3D};
+use acacia_navigation_core::{BakeSurface, NavMeshBuilder3D};
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -133,9 +134,9 @@ fn manually_clustered_chain(mut mesh: NavMesh3D) -> NavMesh3D {
         ),
     ];
     let area_ids = vec![
-        acacia_navigation_core::AREA_WALKABLE,
-        acacia_navigation_core::AREA_WALKABLE,
-        acacia_navigation_core::AREA_WALKABLE,
+        acacia_navigation::area::AREA_WALKABLE,
+        acacia_navigation::area::AREA_WALKABLE,
+        acacia_navigation::area::AREA_WALKABLE,
     ];
     let bvh = acacia_navigation_core::NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
@@ -158,7 +159,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
-        area: acacia_navigation_core::AREA_WALKABLE,
+        area: acacia_navigation::area::AREA_WALKABLE,
     }
 }
 

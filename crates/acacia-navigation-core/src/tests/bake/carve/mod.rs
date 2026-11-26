@@ -113,11 +113,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
-                area: crate::area::AREA_WALKABLE,
+                area: acacia_navigation::area::AREA_WALKABLE,
             });
         }
     }
-    let area_ids = vec![crate::area::AREA_WALKABLE; n * n];
+    let area_ids = vec![acacia_navigation::area::AREA_WALKABLE; n * n];
     let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);

@@ -1,7 +1,8 @@
 use acacia_api_desc as desc;
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
-use acacia_navigation_core::{NavigationWorld, RvoSimulation};
+use acacia_navigation::rvo::RvoSimulation;
+use acacia_navigation_core::NavigationWorld;
 use acacia_navigation2d::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
     register_nav_mesh_obstacle_2d_descriptor,

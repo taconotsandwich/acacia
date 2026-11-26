@@ -80,7 +80,7 @@ fn trace_contours_emits_one_per_region() {
                 col: col_idx as u32,
                 y: 0,
                 neighbors: [NEIGHBOR_NONE; 4],
-                area: crate::area::AREA_WALKABLE,
+                area: acacia_navigation::area::AREA_WALKABLE,
                 region_id: 1,
                 dist: 0,
             });

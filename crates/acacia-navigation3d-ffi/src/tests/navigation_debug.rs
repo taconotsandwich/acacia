@@ -1,7 +1,8 @@
 use acacia_ecs::World;
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavigationWorld};
+use acacia_navigation_core::{NavBvh, NavigationWorld};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};

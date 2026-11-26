@@ -1,4 +1,4 @@
-//! Startup system that pushes [`crate::config::NavigationConfig`] area-cost
+//! Startup system that pushes [`acacia_navigation::config::NavigationConfig`] area-cost
 //! overrides into the navigation world. Runs in `Phase::EarlyUpdate` under
 //! the set name `"NavConfigInit"`. The system is idempotent: only the first
 //! call (per app instance) actually applies the costs; subsequent ticks
@@ -6,8 +6,8 @@
 
 use acacia_ecs::system::param::{Res, ResMut};
 
-use crate::config::NavigationConfig;
 use crate::resources::NavigationWorld;
+use acacia_navigation::config::NavigationConfig;
 
 /// Push the project-level area costs from [`NavigationConfig`] into every
 /// [`crate::query::NavMeshQuery3D`] managed by [`NavigationWorld`]. Idempotent:

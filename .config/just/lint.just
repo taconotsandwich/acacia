@@ -146,6 +146,7 @@ _lint-runtime *args:
         -p acacia-mesh \
         -p acacia-model-import \
         -p acacia-module-files \
+        -p acacia-navigation \
         -p acacia-navigation-core \
         -p acacia-navigation2d \
         -p acacia-navigation2d-ffi \

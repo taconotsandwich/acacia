@@ -1,4 +1,4 @@
-use acacia_navigation_core::AgentType;
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 

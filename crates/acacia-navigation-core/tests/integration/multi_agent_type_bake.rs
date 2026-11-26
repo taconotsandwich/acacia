@@ -3,9 +3,10 @@
 //! the same input geometry. Larger agents erode more from walls and so
 //! produce a different (smaller) polygon set.
 
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::config::NavigationConfig;
+use acacia_navigation_core::NavigationWorld;
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
-use acacia_navigation_core::config::NavigationConfig;
-use acacia_navigation_core::{AgentType, NavigationWorld};
 use glam::Vec3;
 
 fn quad_surface(size: f32) -> BakeSurface {

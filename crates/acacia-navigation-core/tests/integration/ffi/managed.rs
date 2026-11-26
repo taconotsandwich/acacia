@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_ecs::world::World;
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::ffi::managed::FfiNavMeshHit;
 use acacia_navigation_core::ffi::managed::path::{
     acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,

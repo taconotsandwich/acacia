@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld};
 use glam::Vec3;

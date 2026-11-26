@@ -7,11 +7,11 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform3D};
+use acacia_navigation::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 use acacia_navigation_core::events::OffMeshLinkTraversal;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_navigation_core::path::NavPath3D;
 use acacia_navigation_core::resources::NavigationWorld;
-use acacia_navigation_core::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshAgent3D;

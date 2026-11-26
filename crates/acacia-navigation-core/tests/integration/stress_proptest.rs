@@ -5,16 +5,18 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_navigation_core::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
+use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
+use acacia_navigation::{
+    agent_type::AgentType,
+    rvo::{RvoAgentParams, RvoSimulation},
+};
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation_core::bvh::NavBvh;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation_core::{
-    AgentType, NavMeshBuilder3D, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation,
-};
+use acacia_navigation_core::{NavMeshBuilder3D, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
 

@@ -5,11 +5,12 @@
 
 use std::sync::Arc;
 
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation_core::AreaModifierShape;
 use acacia_navigation_core::bake::{
     BakeAreaModifier, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
 use acacia_navigation_core::query::NavMeshQuery3D;
-use acacia_navigation_core::{AgentType, AreaModifierShape};
 use glam::{Quat, Vec3};
 
 fn quad_surface() -> BakeSurface {

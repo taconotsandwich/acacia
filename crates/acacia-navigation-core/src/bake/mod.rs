@@ -31,11 +31,12 @@ pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::{Aabb3D, rebake_region};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::config::NavigationBakeDefaults;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::agent_type::AgentType;
 use crate::bvh::NavBvh;
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
@@ -141,13 +142,21 @@ pub struct NavMeshBakeSettings {
 
 impl Default for NavMeshBakeSettings {
     fn default() -> Self {
+        Self::from(&NavigationBakeDefaults::default())
+    }
+}
+
+impl From<&NavigationBakeDefaults> for NavMeshBakeSettings {
+    /// The project's `[navigation.bake]` defaults, with the built-in values
+    /// for the fields the project table does not carry.
+    fn from(defaults: &NavigationBakeDefaults) -> Self {
         Self {
-            cell_size: 0.3,
-            cell_height: 0.2,
-            min_region_area: 8,
-            merge_region_area: 20,
-            max_edge_length: 12.0,
-            max_simplification_error: 1.3,
+            cell_size: defaults.cell_size,
+            cell_height: defaults.cell_height,
+            min_region_area: defaults.min_region_area,
+            merge_region_area: defaults.merge_region_area,
+            max_edge_length: defaults.max_edge_length,
+            max_simplification_error: defaults.max_simplification_error,
             max_verts_per_poly: 6,
             detail_sample_distance: 6.0,
             detail_sample_max_error: 1.0,

@@ -251,7 +251,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // The dimension navigation plugins register NavigationConfig only in editor
     // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
     // so a built player of either role could never decode a navigation settings file.
-    // The key is a literal pinned to `acacia_navigation_core::NavigationConfig::KEY`.
+    // The key is a literal pinned to `acacia_navigation::config::NavigationConfig::KEY`.
     ProviderOwnedSettings {
         key: "navigation",
         client_packages: &[],

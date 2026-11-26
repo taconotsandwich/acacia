@@ -13,8 +13,8 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use super::Corridor;
-use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation::area::MAX_AREAS;
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
 /// per-area cost multipliers. The Euclidean heuristic is made admissible by

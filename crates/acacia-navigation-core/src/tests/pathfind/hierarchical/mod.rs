@@ -1,6 +1,6 @@
 use super::*;
-use crate::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, COST_NOT_WALKABLE, COST_WALKABLE};
 use crate::navmesh::NavMeshPolygon;
+use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, COST_NOT_WALKABLE, COST_WALKABLE};
 
 fn default_costs() -> [f32; MAX_AREAS] {
     let mut costs = [1.0; MAX_AREAS];

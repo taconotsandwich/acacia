@@ -5,7 +5,7 @@ use acacia_ecs::system::param::{Res, ResMut};
 
 use crate::obstacle::{ObservedNavigationObstacle, ObstacleVolume};
 use crate::resources::NavigationWorld;
-use crate::rvo::RvoSimulation;
+use acacia_navigation::rvo::RvoSimulation;
 
 /// Owned observations accumulated by every installed dimension for one tick.
 #[derive(Default)]

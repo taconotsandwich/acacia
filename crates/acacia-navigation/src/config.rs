@@ -14,10 +14,10 @@ use serde::Serialize;
 
 use crate::agent_type::AgentType;
 use crate::area::NavMeshArea;
-use crate::bake::NavMeshBakeSettings;
 
 /// Bake defaults shared by all agent types. Mirrors `[navigation.bake]` in
-/// `acacia.toml`.
+/// `acacia.toml`. These are the engine's voxel bake defaults: the 3D bake
+/// settings take their default from this value.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NavigationBakeDefaults {
@@ -37,31 +37,13 @@ pub struct NavigationBakeDefaults {
 
 impl Default for NavigationBakeDefaults {
     fn default() -> Self {
-        let s = NavMeshBakeSettings::default();
         Self {
-            cell_size: s.cell_size,
-            cell_height: s.cell_height,
-            min_region_area: s.min_region_area,
-            merge_region_area: s.merge_region_area,
-            max_edge_length: s.max_edge_length,
-            max_simplification_error: s.max_simplification_error,
-        }
-    }
-}
-
-impl NavigationBakeDefaults {
-    /// Project these defaults onto a full [`NavMeshBakeSettings`] value.
-    /// Fields outside the project defaults retain their built-in values.
-    pub fn to_bake_settings(&self) -> NavMeshBakeSettings {
-        let base = NavMeshBakeSettings::default();
-        NavMeshBakeSettings {
-            cell_size: self.cell_size,
-            cell_height: self.cell_height,
-            min_region_area: self.min_region_area,
-            merge_region_area: self.merge_region_area,
-            max_edge_length: self.max_edge_length,
-            max_simplification_error: self.max_simplification_error,
-            ..base
+            cell_size: 0.3,
+            cell_height: 0.2,
+            min_region_area: 8,
+            merge_region_area: 20,
+            max_edge_length: 12.0,
+            max_simplification_error: 1.3,
         }
     }
 }

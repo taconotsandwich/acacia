@@ -1,13 +1,12 @@
 //! Obstacle shape descriptors and conservative carving volumes.
 
+use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 mod shared;
 
-pub use shared::{
-    ObservedNavigationObstacle, ObstacleVolume, circle_footprint, rounded_box_footprint,
-};
+pub use shared::{ObservedNavigationObstacle, ObstacleVolume};
 
 /// Geometric shape of a dynamic navmesh obstacle. Box and cylinder are the
 /// only shapes supported by the carving pipeline.

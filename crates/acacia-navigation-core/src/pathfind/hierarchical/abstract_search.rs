@@ -5,9 +5,9 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use super::{polygon_anchor, restricted_a_star};
-use crate::area::MAX_AREAS;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D};
 use crate::pathfind::astar;
+use acacia_navigation::area::MAX_AREAS;
 
 /// Identifier for an abstract A* node. Mapped at runtime to one of the
 /// virtual start, virtual goal, or a real portal index.

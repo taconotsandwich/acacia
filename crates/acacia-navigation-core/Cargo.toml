@@ -6,10 +6,7 @@ publish = false
 
 [features]
 default = []
-authoring = [
-    "acacia-app/authoring",
-    "acacia-binary/authoring",
-]
+authoring = ["acacia-navigation/authoring"]
 ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
@@ -17,15 +14,13 @@ ffi = [
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
-acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
-bitflags.workspace = true
 flume.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
-kiddo = { version = "=6.3.0", default-features = false }
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -37,9 +32,7 @@ tokio = { workspace = true, default-features = false, features = ["rt-multi-thre
 tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
-acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 criterion.workspace = true
 proptest.workspace = true
 tempfile.workspace = true

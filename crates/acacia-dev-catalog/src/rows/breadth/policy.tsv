@@ -88,6 +88,7 @@ default	-	-	acacia-input-editor	test|-p|acacia-input-editor|--features|runtime,h
 default	-	-	acacia-light2d	-	-	1200	none	gpu-adapter
 default	-	-	acacia-loader	test|-p|acacia-loader|--features|authoring	-	600	none	none
 default	-	-	acacia-material	-	-	1200	none	gpu-adapter
+default	-	-	acacia-navigation	-	-	1200	none	none
 default	-	-	acacia-navigation-core	test|-p|acacia-navigation-core|--features|ffi	-	1200	none	none
 default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host	-	600	none	none
 default	-	-	acacia-navigation2d	-	-	1200	none	none

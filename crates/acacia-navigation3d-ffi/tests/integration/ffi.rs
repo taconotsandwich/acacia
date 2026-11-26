@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::bvh::NavBvh;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, write_tile};

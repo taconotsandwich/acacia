@@ -87,13 +87,13 @@ acacia-timeline = [
 ]
 internal-navigation = ["dep:acacia-navigation-core", "acacia-navigation-core/ffi"]
 acacia-navigation2d = [
-    "acacia-core",
+    "acacia-navigation",
     "dep:acacia-navigation-core",
     "acacia-navigation-core/ffi",
     "dep:acacia-navigation2d-ffi",
 ]
 acacia-navigation3d = [
-    "acacia-core",
+    "acacia-navigation",
     "dep:acacia-navigation-core",
     "acacia-navigation-core/ffi",
     "dep:acacia-navigation3d-ffi",
@@ -250,6 +250,7 @@ test-support = [
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]
+acacia-navigation = ["acacia-core"]
 
 [dependencies]
 acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }

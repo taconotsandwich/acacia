@@ -40,6 +40,7 @@ default = [
     "acacia-timeline",
     "acacia-tweening",
     "acacia-cameras",
+    "acacia-navigation",
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-networking",
@@ -244,16 +245,16 @@ acacia-cameras = [
     "acacia-shader-aot/acacia-cameras",
 ]
 acacia-navigation2d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-import/acacia-navigation2d",
     "acacia-shader-aot/acacia-navigation2d",
     "dep:acacia-navigation2d",
 ]
 acacia-navigation3d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-import/acacia-navigation3d",
     "acacia-shader-aot/acacia-navigation3d",
-    "dep:acacia-navigation-core",
+    "dep:acacia-navigation",
     "dep:acacia-navigation3d",
 ]
 acacia-networking = [
@@ -301,6 +302,11 @@ acacia-water = [
     "acacia-import/acacia-water",
     "acacia-shader-aot/acacia-water",
     "dep:acacia-water",
+]
+acacia-navigation = [
+    "acacia-core",
+    "acacia-import/acacia-navigation",
+    "acacia-shader-aot/acacia-navigation",
 ]
 
 [dependencies]
@@ -350,7 +356,7 @@ acacia-environment = { path = "../acacia-environment", features = ["runtime"], o
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

@@ -56,7 +56,7 @@ fn funnel_output_matches_flat_a_star_chain() {
     flat_mesh.set_for_test(
         vertices.clone(),
         polys.clone(),
-        vec![acacia_navigation_core::AREA_WALKABLE; 3],
+        vec![acacia_navigation::area::AREA_WALKABLE; 3],
         bvh_funnel,
     );
     // Default BFS lumps all three into one cluster (they're connected and

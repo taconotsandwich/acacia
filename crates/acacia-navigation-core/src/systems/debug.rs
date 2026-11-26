@@ -1,24 +1,24 @@
 //! Shared navmesh debug drawing.
 
 use acacia_ecs::system::param::{Res, ResMut};
-use glam::Vec3;
-
-use crate::debug::{
+use acacia_navigation::debug::{
     DebugArc, DebugLine, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
 };
+use glam::Vec3;
+
 use crate::navmesh::NavMeshPolygon;
 use crate::resources::NavigationWorld;
 
 const COLOR_EDGE: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
 const COLOR_LINK: [f32; 4] = [1.0, 0.6, 0.2, 0.9];
 
-/// Clear and populate the debug buffer with dimension-neutral navmesh data.
+/// Populate the debug buffer with dimension-neutral navmesh data. The base
+/// package's `clear_nav_debug_draw` empties the buffer first.
 pub fn nav_debug_draw(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
     nav_world: Res<NavigationWorld>,
 ) {
-    buffer.clear();
     if !config.enabled {
         return;
     }

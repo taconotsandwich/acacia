@@ -31,7 +31,7 @@ impl Default for OffMeshLink {
             start: Vec3::ZERO,
             end: Vec3::ZERO,
             bidirectional: false,
-            area: crate::area::AREA_JUMP,
+            area: acacia_navigation::area::AREA_JUMP,
             width: 0.5,
             tag: String::new(),
         }

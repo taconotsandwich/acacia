@@ -12,17 +12,21 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::{
+    agent_type::AgentType,
+    area::NavMeshArea,
+    rvo::{RvoAgentParams, RvoSimulation},
+};
 use acacia_navigation_core::bake::AreaModifierShape;
 use acacia_navigation_core::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
-use acacia_navigation_core::config::NavigationConfig;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::obstacle::ObstacleShape3D;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::{
-    AgentType, BakeAreaModifier, NavBvh, NavMeshArea, NavMeshBuilder3D, NavigationWorld,
-    ObstacleVolume, RvoAgentParams, RvoSimulation,
+    BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld, ObstacleVolume,
 };
 use acacia_navigation3d::components::NavMeshAreaModifier;
 use glam::{Quat, Vec2, Vec3};

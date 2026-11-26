@@ -5,8 +5,8 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::NavBvh;
-use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::query::NavMeshQuery3D;
 use glam::Vec3;

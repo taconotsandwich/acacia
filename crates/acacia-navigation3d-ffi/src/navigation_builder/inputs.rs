@@ -168,7 +168,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
 }
 
 /// Append an off-mesh link to the builder. `area_id` is the link's traversal
-/// area (use [`acacia_navigation_core::area::AREA_JUMP`] = 2 for the default
+/// area (use [`acacia_navigation::area::AREA_JUMP`] = 2 for the default
 /// jump tag). The tag is left blank; callers needing tag metadata should
 /// stamp it via a future tag-aware export.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

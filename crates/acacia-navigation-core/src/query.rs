@@ -9,10 +9,10 @@ use std::sync::Arc;
 use glam::Vec3;
 use hashbrown::HashSet;
 
-use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 use crate::pathfind;
+use acacia_navigation::area::MAX_AREAS;
 
 /// Result of a spatial navmesh query (`SamplePosition`, `Raycast`).
 #[derive(Clone, Debug, PartialEq)]
@@ -80,9 +80,12 @@ impl NavMeshQuery3D {
     /// Jump=2.0; everything else 1.0).
     pub fn new(navmesh: Arc<NavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
-        area_costs[crate::area::AREA_WALKABLE as usize] = crate::area::COST_WALKABLE;
-        area_costs[crate::area::AREA_NOT_WALKABLE as usize] = crate::area::COST_NOT_WALKABLE;
-        area_costs[crate::area::AREA_JUMP as usize] = crate::area::COST_JUMP;
+        area_costs[acacia_navigation::area::AREA_WALKABLE as usize] =
+            acacia_navigation::area::COST_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] =
+            acacia_navigation::area::COST_NOT_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_JUMP as usize] =
+            acacia_navigation::area::COST_JUMP;
         Self {
             navmesh,
             area_costs,

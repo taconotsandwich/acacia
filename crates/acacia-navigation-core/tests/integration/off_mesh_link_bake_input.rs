@@ -3,8 +3,9 @@
 //! into the baked navmesh.
 
 use acacia_ecs::world::World;
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
-use acacia_navigation_core::{AgentType, NavMesh3D, OffMeshLink};
+use acacia_navigation_core::{NavMesh3D, OffMeshLink};
 use glam::Vec3;
 
 #[test]

@@ -1,7 +1,6 @@
 use acacia_ecs::{Phase, Res, ResMut, Resource};
-use acacia_navigation_core::{
-    NavBvh, NavDebugConfig, NavDebugFlags, NavMesh3D, NavMeshPolygon, NavigationWorld,
-};
+use acacia_navigation::debug::{NavDebugConfig, NavDebugFlags};
+use acacia_navigation_core::{NavBvh, NavMesh3D, NavMeshPolygon, NavigationWorld};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 
@@ -119,7 +118,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     let debug = renderer
         .app
         .world
-        .resource::<acacia_navigation_core::NavDebugDrawBuffer>();
+        .resource::<acacia_navigation::debug::NavDebugDrawBuffer>();
     assert_eq!(debug.triangles.len(), 2);
     assert_eq!(debug.lines.len(), 4);
     let captured = renderer.app.world.resource::<CapturedNavigationQueue>();

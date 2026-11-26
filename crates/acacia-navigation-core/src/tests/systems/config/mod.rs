@@ -1,6 +1,6 @@
 use super::*;
-use crate::area::NavMeshArea;
 use crate::navmesh::NavMesh3D;
+use acacia_navigation::area::NavMeshArea;
 
 #[test]
 fn apply_area_costs_propagates_to_loaded_queries() {

@@ -13,7 +13,7 @@ fn bake(
     indices: &[u32],
     params: &NavBakeParams,
 ) -> Result<NavBakeReport, PlayError> {
-    use acacia_navigation_core::agent_type::AgentType;
+    use acacia_navigation::agent_type::AgentType;
     use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
     use glam::Vec3;
 

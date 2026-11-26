@@ -1,6 +1,6 @@
 use super::*;
-use crate::area::AREA_WALKABLE;
 use crate::navmesh::NavMeshPolygon;
+use acacia_navigation::area::AREA_WALKABLE;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
     let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];

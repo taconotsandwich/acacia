@@ -40,6 +40,7 @@ default = [
     "acacia-timeline",
     "acacia-tweening",
     "acacia-cameras",
+    "acacia-navigation",
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-networking",
@@ -191,11 +192,11 @@ acacia-cameras = [
     "acacia-import/acacia-cameras",
 ]
 acacia-navigation2d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-import/acacia-navigation2d",
 ]
 acacia-navigation3d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-import/acacia-navigation3d",
 ]
 acacia-networking = [
@@ -229,6 +230,10 @@ acacia-particles3d = [
 acacia-water = [
     "acacia-rendering3d",
     "acacia-import/acacia-water",
+]
+acacia-navigation = [
+    "acacia-core",
+    "acacia-import/acacia-navigation",
 ]
 
 [dependencies]

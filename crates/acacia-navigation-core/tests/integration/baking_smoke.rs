@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use acacia_navigation_core::AgentType;
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
 use acacia_navigation_core::query::NavMeshQuery3D;
 use glam::Vec3;

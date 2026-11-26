@@ -2,11 +2,15 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_navigation_core::{
-    NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
-    NavigationPluginError, RvoAgentRegistry, install_navigation_runtime,
+use acacia_navigation::{
+    runtime::{
+        NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+        NavigationPluginError,
+    },
+    rvo::RvoAgentRegistry,
 };
+use acacia_navigation_core::install_navigation_runtime;
+use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};

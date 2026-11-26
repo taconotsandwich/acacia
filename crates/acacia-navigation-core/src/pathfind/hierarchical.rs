@@ -31,8 +31,8 @@ use hashbrown::HashMap;
 
 use super::Corridor;
 use super::astar;
-use crate::area::MAX_AREAS;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
+use acacia_navigation::area::MAX_AREAS;
 
 /// Top-level hierarchical pathfinder. Returns a polygon corridor that the
 /// funnel can consume.

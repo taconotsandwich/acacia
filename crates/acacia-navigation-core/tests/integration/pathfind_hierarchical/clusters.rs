@@ -144,7 +144,7 @@ fn dead_end_cluster_returns_empty_path() {
     mesh.set_for_test(
         vertices,
         polys,
-        vec![acacia_navigation_core::AREA_WALKABLE; 2],
+        vec![acacia_navigation::area::AREA_WALKABLE; 2],
         bvh_dead,
     );
     assert!(mesh.cluster_count() >= 1);

@@ -2,7 +2,11 @@ use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_core::Entity;
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::{
+    agent_type::AgentType,
+    rvo::{RvoAgentParams, RvoSimulation},
+};
 use acacia_navigation_core::bake::{
     Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, rebake_region,
 };
@@ -12,9 +16,7 @@ use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::tiled::{
     NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
 };
-use acacia_navigation_core::{
-    AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoAgentParams, RvoSimulation,
-};
+use acacia_navigation_core::{NavBvh, NavMeshBuilder3D, NavigationWorld};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 

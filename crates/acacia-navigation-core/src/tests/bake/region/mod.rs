@@ -1,7 +1,7 @@
 use super::*;
-use crate::agent_type::AgentType;
 use crate::bake::BakeSurface;
 use crate::bake::voxelize::{CompactHeightfield, CompactSpan, NEIGHBOR_NONE, voxelize};
+use acacia_navigation::agent_type::AgentType;
 
 fn flat_quad(size: f32, y: f32) -> BakeSurface {
     let v0 = glam::Vec3::new(0.0, y, 0.0);
@@ -38,7 +38,7 @@ fn synthetic_chf(width: i32, height: i32, walkable: &[bool]) -> CompactHeightfie
                     col: col_idx as u32,
                     y: 0,
                     neighbors: [NEIGHBOR_NONE; 4],
-                    area: crate::area::AREA_WALKABLE,
+                    area: acacia_navigation::area::AREA_WALKABLE,
                     region_id: 0,
                     dist: 0,
                 });

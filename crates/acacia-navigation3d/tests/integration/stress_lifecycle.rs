@@ -10,10 +10,11 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::{agent_type::AgentType, rvo::RvoSimulation};
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoSimulation};
+use acacia_navigation_core::{NavBvh, NavMeshBuilder3D, NavigationWorld};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 

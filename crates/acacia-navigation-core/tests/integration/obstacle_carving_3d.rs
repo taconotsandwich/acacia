@@ -12,7 +12,7 @@
 //! occupying the same XZ region. Carving the first floor must leave the
 //! second floor untouched and vice versa.
 
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};

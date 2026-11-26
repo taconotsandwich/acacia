@@ -142,7 +142,7 @@ const MIN_DIRTY_EXTENT: f32 = 1e-3;
 /// [`BakeStage::Complete`].
 pub fn rebake_region(
     builder: &NavMeshBuilder3D,
-    agent_type: &crate::agent_type::AgentType,
+    agent_type: &acacia_navigation::agent_type::AgentType,
     settings: &NavMeshBakeSettings,
     existing: &NavMesh3D,
     dirty_aabb: Aabb3D,

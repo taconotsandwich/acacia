@@ -3,7 +3,7 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D};
-use acacia_navigation_core::RvoSimulation;
+use acacia_navigation::rvo::RvoSimulation;
 use acacia_navigation2d::{NavMeshAgent2D, NavigationPlugin2D};
 use glam::Vec2;
 

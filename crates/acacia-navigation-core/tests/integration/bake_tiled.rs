@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation_core::AreaModifierShape;
 use acacia_navigation_core::bake::{
     BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
     TiledBakeOutput3D,
@@ -16,7 +18,6 @@ use acacia_navigation_core::tiled::{
     NavMeshTile3D, PORTAL_EDGE_EPS, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D, read_tile,
     write_tile,
 };
-use acacia_navigation_core::{AgentType, AreaModifierShape};
 use glam::{Quat, Vec3};
 
 /// Build a flat 64x64 quad surface at y=0. The bake settings produce a

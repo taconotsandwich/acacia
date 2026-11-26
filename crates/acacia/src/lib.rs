@@ -130,8 +130,8 @@ pub use acacia_collections as collections;
 pub use acacia_environment as environment;
 #[cfg(feature = "acacia-http")]
 pub use acacia_http as http;
-#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
-pub use acacia_navigation_core as navigation;
+#[cfg(feature = "acacia-navigation")]
+pub use acacia_navigation as navigation;
 
 #[cfg(feature = "acacia-navigation2d")]
 pub use acacia_navigation2d as navigation2d;

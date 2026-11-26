@@ -3,11 +3,11 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_navigation_core::debug::{
+use acacia_navigation::debug::{
     DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
 };
+use acacia_navigation::rvo::RvoSimulation;
 use acacia_navigation_core::obstacle::ObstacleShape3D;
-use acacia_navigation_core::rvo::RvoSimulation;
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};

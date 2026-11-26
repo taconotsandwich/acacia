@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use acacia_navigation_core::AgentType;
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::ObstacleShape3D;
-use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::bake::{
     BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };

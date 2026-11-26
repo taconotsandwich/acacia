@@ -6,7 +6,7 @@
 //! * preserves reachability around the obstacle, and
 //! * restores the base mesh when [`NavigationWorld::clear_carved`] is called.
 
-use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};

@@ -12,6 +12,10 @@ name = "acacia-runtime"
 path = "src/main.rs"
 
 [features]
+acacia-navigation = [
+    "acacia-core",
+    "acacia-script-cs?/acacia-navigation",
+]
 acacia-terrain2d = [
     "acacia-rendering2d",
     "dep:acacia-terrain-runtime",
@@ -394,14 +398,14 @@ internal-navigation = [
     "acacia-script-cs?/internal-navigation",
 ]
 acacia-navigation2d = [
-    "acacia-core",
+    "acacia-navigation",
     "internal-navigation",
     "dep:acacia-navigation2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-navigation2d",
 ]
 acacia-navigation3d = [
-    "acacia-core",
+    "acacia-navigation",
     "internal-navigation",
     "dep:acacia-navigation3d",
     "dimension-3d",

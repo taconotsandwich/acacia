@@ -8,7 +8,7 @@ use hashbrown::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
-use crate::area::MAX_AREAS;
+use acacia_navigation::area::MAX_AREAS;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 use crate::pathfind::astar::polygon_centroid;

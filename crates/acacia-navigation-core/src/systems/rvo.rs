@@ -4,7 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::system::param::{Res, ResMut};
 
-use crate::rvo::RvoSimulation;
+use acacia_navigation::rvo::RvoSimulation;
 
 /// Advance the shared RVO simulation once after all agent steering updates.
 pub fn rvo_step_system(

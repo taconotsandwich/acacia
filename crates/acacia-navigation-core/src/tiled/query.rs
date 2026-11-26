@@ -34,9 +34,9 @@ impl TiledNavMeshQuery3D {
     /// Construct a query engine over the given tiled navmesh.
     pub fn new(tiled: Arc<TiledNavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
-        area_costs[crate::area::AREA_WALKABLE as usize] = crate::area::COST_WALKABLE;
-        area_costs[crate::area::AREA_NOT_WALKABLE as usize] = crate::area::COST_NOT_WALKABLE;
-        area_costs[crate::area::AREA_JUMP as usize] = crate::area::COST_JUMP;
+        area_costs[acacia_navigation::area::AREA_WALKABLE as usize] = acacia_navigation::area::COST_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] = acacia_navigation::area::COST_NOT_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_JUMP as usize] = acacia_navigation::area::COST_JUMP;
         Self { tiled, area_costs }
     }
 

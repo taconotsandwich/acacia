@@ -6,7 +6,7 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, LocalTransform3D};
-use acacia_navigation_core::rvo::RvoSimulation;
+use acacia_navigation::rvo::RvoSimulation;
 use glam::{Quat, Vec3};
 
 use crate::components::NavMeshAgent3D;

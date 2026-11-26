@@ -15,7 +15,7 @@
 //! * Empty / zero-volume dirty AABB -- returns the existing mesh unchanged.
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
-use acacia_navigation_core::AgentType;
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation_core::NavMeshPolygon;
 use acacia_navigation_core::ObstacleShape3D;
 use acacia_navigation_core::bake::{

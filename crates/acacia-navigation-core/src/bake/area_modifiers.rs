@@ -16,7 +16,7 @@ pub(crate) fn apply_area_modifiers(
                 let Some(span) = compact.spans.get(span_index).copied() else {
                     continue;
                 };
-                if span.area == crate::area::AREA_NOT_WALKABLE {
+                if span.area == acacia_navigation::area::AREA_NOT_WALKABLE {
                     continue;
                 }
 

@@ -52,7 +52,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         feature = "editor-package-acacia-navigation3d"
     ))]
     categories.push(ProjectSettingsMetadata::provider::<
-        acacia_navigation_core::NavigationConfig,
+        acacia_navigation::config::NavigationConfig,
     >());
     categories
 }

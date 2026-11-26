@@ -762,12 +762,31 @@ facade_feature_entries = []
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-cameras"]
 
 [[packages]]
-id = "acacia-navigation2d"
-display_name = "2D Navigation"
-description = "2D navmesh/grid navigation, agents, obstacles, and path queries."
+id = "acacia-navigation"
+display_name = "Navigation"
+description = "Shared navigation: agent types, areas, avoidance, polygon geometry and path search."
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core"]
+crates = ["acacia-navigation"]
+runtime_features = ["acacia-navigation"]
+server_runtime_features = ["acacia-navigation"]
+editor_features = ["editor-package-acacia-navigation"]
+runtime_feature_entries = ["acacia-script-cs?/acacia-navigation"]
+scripting_feature_entries = []
+editor_feature_entries = ["acacia-import/acacia-navigation", "acacia-editor-manifest?/editor-package-acacia-navigation"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-navigation", "acacia-editor?/editor-package-acacia-navigation", "acacia-editor-manifest?/editor-package-acacia-navigation"]
+facade_features = ["acacia-navigation"]
+facade_feature_entries = ["dep:acacia-navigation"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-navigation"]
+
+[[packages]]
+id = "acacia-navigation2d"
+display_name = "2D Navigation"
+description = "2D navmesh navigation, agents, obstacles, and path queries."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-navigation"]
 crates = ["acacia-navigation-core", "acacia-navigation-core-editor", "acacia-navigation2d", "acacia-navigation2d-editor", "acacia-navigation2d-ffi"]
 editor_crates = ["acacia-navigation-core-editor", "acacia-navigation2d-editor"]
 editor_runtime_crates = ["acacia-navigation-core-editor"]
@@ -777,15 +796,15 @@ editor_features = ["editor-package-acacia-navigation2d"]
 runtime_feature_entries = ["internal-navigation", "dep:acacia-navigation2d", "dimension-2d", "acacia-script-cs?/acacia-navigation2d"]
 scripting_feature_entries = ["dep:acacia-navigation-core", "acacia-navigation-core/ffi", "dep:acacia-navigation2d-ffi"]
 editor_feature_entries = ["acacia-import/acacia-navigation2d", "acacia-editor-manifest?/editor-package-acacia-navigation2d"]
-editor_manifest_feature_entries = ["dep:acacia-navigation-core", "acacia-navigation-core/authoring", "dep:acacia-navigation2d", "acacia-navigation2d/authoring"]
+editor_manifest_feature_entries = ["dep:acacia-navigation", "acacia-navigation/authoring", "dep:acacia-navigation2d", "acacia-navigation2d/authoring"]
 editor_runtime_feature_entries = ["acacia-runtime/acacia-navigation2d", "acacia-editor?/editor-package-acacia-navigation2d", "acacia-editor-manifest?/editor-package-acacia-navigation2d"]
 editor_cli_feature_entries = ["dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/host"]
 editor_app_feature_entries = ["acacia-navigation-core-editor/host"]
 facade_features = ["acacia-navigation2d"]
-facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
-editor_host_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-editor-manifest?/editor-package-acacia-navigation2d"]
+facade_feature_entries = ["dep:acacia-navigation2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
+editor_host_feature_entries = ["dep:acacia-navigation", "dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-editor-manifest?/editor-package-acacia-navigation2d"]
 build_feature_entries = ["dep:acacia-navigation2d"]
-acceptance_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/routes"]
+acceptance_feature_entries = ["dep:acacia-navigation", "dep:acacia-navigation-core", "dep:acacia-navigation2d", "dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/routes"]
 
 [[packages]]
 id = "acacia-navigation3d"
@@ -793,7 +812,7 @@ display_name = "3D Navigation"
 description = "3D navmesh navigation, agents, obstacles, and path queries."
 kind = "optional"
 domain = "feature"
-requires = ["acacia-core"]
+requires = ["acacia-navigation"]
 crates = ["acacia-navigation-core", "acacia-navigation-core-editor", "acacia-navigation3d", "acacia-navigation3d-editor", "acacia-navigation3d-ffi"]
 editor_crates = ["acacia-navigation-core-editor", "acacia-navigation3d-editor"]
 editor_runtime_crates = ["acacia-navigation-core-editor"]
@@ -803,15 +822,15 @@ editor_features = ["editor-package-acacia-navigation3d"]
 runtime_feature_entries = ["internal-navigation", "dep:acacia-navigation3d", "dimension-3d", "acacia-script-cs?/acacia-navigation3d", "acacia-tilemap?/navigation-3d"]
 scripting_feature_entries = ["dep:acacia-navigation-core", "acacia-navigation-core/ffi", "dep:acacia-navigation3d-ffi"]
 editor_feature_entries = ["acacia-import/acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
-editor_manifest_feature_entries = ["dep:acacia-navigation-core", "acacia-navigation-core/authoring", "dep:acacia-navigation3d", "acacia-navigation3d/authoring"]
+editor_manifest_feature_entries = ["dep:acacia-navigation", "acacia-navigation/authoring", "dep:acacia-navigation3d", "acacia-navigation3d/authoring"]
 editor_runtime_feature_entries = ["acacia-runtime/acacia-navigation3d", "acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
 editor_cli_feature_entries = ["dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/host"]
 editor_app_feature_entries = ["acacia-navigation-core-editor/host"]
 facade_features = ["acacia-navigation3d"]
-facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-tilemap?/navigation-3d"]
-editor_host_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
-build_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d"]
-acceptance_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/routes"]
+facade_feature_entries = ["dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-tilemap?/navigation-3d"]
+editor_host_feature_entries = ["dep:acacia-navigation", "dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
+build_feature_entries = ["dep:acacia-navigation", "dep:acacia-navigation3d"]
+acceptance_feature_entries = ["dep:acacia-navigation", "dep:acacia-navigation-core", "dep:acacia-navigation3d", "dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/routes"]
 
 [[packages]]
 id = "acacia-networking"

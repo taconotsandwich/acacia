@@ -8,8 +8,6 @@ use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use crate::agent_type::AgentType;
-use crate::area::{MAX_AREAS, NavMeshArea};
 use crate::bake::carve::carve_navmesh;
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
@@ -17,6 +15,8 @@ use crate::path::NavPath3D;
 use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D};
 use crate::tiled::{TiledNavMesh3D, TiledNavMeshQuery3D};
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -41,7 +41,7 @@ pub struct NavigationWorld {
     /// advances.
     pub(crate) navmesh_generations: HashMap<u32, u32>,
     /// Per-area-index cost overrides applied to every loaded
-    /// [`NavMeshQuery3D`]. Populated from [`crate::config::NavigationConfig`]
+    /// [`NavMeshQuery3D`]. Populated from [`acacia_navigation::config::NavigationConfig`]
     /// at startup and re-applied when navmeshes load.
     pub(crate) configured_area_costs: HashMap<u8, f32>,
     /// Per-agent-type tiled navmesh registry. Parallel to `navmeshes`: when a
@@ -73,9 +73,9 @@ impl NavigationWorld {
     }
 
     /// Apply per-area traversal cost overrides from a
-    /// [`crate::config::NavigationConfig`]. Costs are remembered on the
+    /// [`acacia_navigation::config::NavigationConfig`]. Costs are remembered on the
     /// navigation world so freshly-loaded navmeshes inherit them too.
-    pub fn apply_area_costs(&mut self, config: &crate::config::NavigationConfig) {
+    pub fn apply_area_costs(&mut self, config: &acacia_navigation::config::NavigationConfig) {
         for area in &config.areas {
             self.configured_area_costs.insert(area.index, area.cost);
         }
@@ -383,7 +383,7 @@ impl NavigationWorld {
     pub fn bake_all_from_config(
         &mut self,
         builder: &crate::bake::NavMeshBuilder3D,
-        config: &crate::config::NavigationConfig,
+        config: &acacia_navigation::config::NavigationConfig,
         settings: &crate::bake::NavMeshBakeSettings,
     ) -> Vec<(u32, Result<(), crate::bake::BakeError>)> {
         let agent_types: Vec<AgentType> = if config.agent_types.is_empty() {

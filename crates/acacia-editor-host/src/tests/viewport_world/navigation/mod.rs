@@ -1,4 +1,5 @@
-use acacia_navigation_core::{DebugLine, DebugTri, NavDebugConfig, NavigationWorld};
+use acacia_navigation::debug::{DebugLine, DebugTri, NavDebugConfig};
+use acacia_navigation_core::NavigationWorld;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::ImmediateDrawLayer;
 

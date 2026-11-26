@@ -22,7 +22,7 @@ pub struct Corridor {
 /// Find and smooth a path through the polygon corridor.
 pub(crate) fn find_path(
     navmesh: &NavMesh3D,
-    area_costs: &[f32; crate::area::MAX_AREAS],
+    area_costs: &[f32; acacia_navigation::area::MAX_AREAS],
     start_poly: u32,
     start: Vec3,
     goal_poly: u32,
@@ -39,7 +39,7 @@ pub(crate) fn find_path(
 #[doc(hidden)]
 pub fn find_corridor(
     navmesh: &NavMesh3D,
-    area_costs: &[f32; crate::area::MAX_AREAS],
+    area_costs: &[f32; acacia_navigation::area::MAX_AREAS],
     start_poly: u32,
     start: Vec3,
     goal_poly: u32,

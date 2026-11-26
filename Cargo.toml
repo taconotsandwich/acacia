@@ -248,6 +248,7 @@ members = [
     "crates/acacia-collections",
     "crates/acacia-collections-ffi",
     "crates/acacia-compute-ffi",
+    "crates/acacia-navigation",
     "crates/acacia-navigation-core",
     "crates/acacia-navigation-core-editor",
     "crates/acacia-navigation2d",

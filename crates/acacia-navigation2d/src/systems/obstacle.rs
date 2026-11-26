@@ -1,11 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
+use acacia_navigation::rvo::RvoSimulation;
 use acacia_navigation_core::NavigationObstacleObservations;
-use acacia_navigation_core::obstacle::{
-    ObservedNavigationObstacle, ObstacleVolume, circle_footprint, rounded_box_footprint,
-};
-use acacia_navigation_core::rvo::RvoSimulation;
+use acacia_navigation_core::obstacle::{ObservedNavigationObstacle, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 use crate::{NavMeshObstacle2D, ObstacleShape2D};

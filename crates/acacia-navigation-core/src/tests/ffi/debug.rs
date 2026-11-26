@@ -1,7 +1,8 @@
-use crate::area::AREA_WALKABLE;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
-use crate::{NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavigationWorld};
+use crate::{NavBvh, NavigationWorld};
 use acacia_ecs::World;
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
