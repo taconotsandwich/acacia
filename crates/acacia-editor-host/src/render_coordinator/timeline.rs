@@ -167,10 +167,6 @@ impl RenderCoordinator {
     }
 }
 
-#[cfg(all(
-    test,
-    feature = "editor-package-acacia-timeline",
-    feature = "editor-package-acacia-rendering3d"
-))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
 #[path = "../tests/timeline_scrub.rs"]
 mod tests;

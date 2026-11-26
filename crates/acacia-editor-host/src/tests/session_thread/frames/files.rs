@@ -2,7 +2,6 @@
 //! change on disk, and an idle session whose files stay put publishes nothing.
 
 use acacia_editor::state::EditorPanelSnapshot;
-#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_editor::{
     package::{FILE_FACTS, FileFact, FileFactsProvider},
     project::{TIMELINE_DATA_TYPE, open_project_dir_from_state, read_data_document},
@@ -17,17 +16,14 @@ const ANOTHER_WINDOWS_RECENTS: &str = "[[projects]]\nname = \"Elsewhere\"\npath 
 
 /// The selected timeline's duration on the Timeline panel, standing in for
 /// the timeline package's file fact, which this crate does not link.
-#[cfg(feature = "editor-package-acacia-timeline")]
 struct TimelineDuration(TimelinePanelView);
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 impl FileFact for TimelineDuration {
     fn fill(self: Box<Self>, snapshot: &mut EditorPanelSnapshot) {
         snapshot.timeline_panel = Some(self.0);
     }
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[linkme::distributed_slice(FILE_FACTS)]
 static TIMELINE_DURATION: FileFactsProvider = FileFactsProvider {
     package: "acacia-timeline",
@@ -35,7 +31,6 @@ static TIMELINE_DURATION: FileFactsProvider = FileFactsProvider {
     of: published_timeline_duration,
 };
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn read_timeline_duration(session: &EditorSession) -> Option<Box<dyn FileFact>> {
     let state = session.editor_state();
     let asset = state.selected_asset()?;
@@ -66,7 +61,6 @@ fn read_timeline_duration(session: &EditorSession) -> Option<Box<dyn FileFact>> 
     })))
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
     let view = snapshot
         .timeline_panel
@@ -77,7 +71,6 @@ fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn
 
 /// A live session on a project with one timeline, four seconds long and
 /// selected, and the path of the timeline's source file.
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_session(
     temp: &tempfile::TempDir,
 ) -> (
@@ -129,7 +122,6 @@ fn publishes(handle: &SessionHandle, shows: impl Fn(&EditorPanelSnapshot) -> boo
     false
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<f32> {
     snapshot.timeline_panel.as_ref().map(|panel| panel.duration)
 }
@@ -180,7 +172,6 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
     thread.stop().unwrap();
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn an_idle_live_session_shows_a_timeline_edited_on_disk() {
     let temp = tempfile::tempdir().unwrap();
@@ -205,7 +196,6 @@ fn an_idle_live_session_shows_a_timeline_edited_on_disk() {
     thread.stop().unwrap();
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn an_idle_live_session_whose_files_stay_put_publishes_nothing() {
     let temp = tempfile::tempdir().unwrap();

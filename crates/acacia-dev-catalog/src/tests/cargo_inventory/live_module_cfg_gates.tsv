@@ -31,7 +31,7 @@ acacia-cli	integration	project_test_process	+test
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	control_parity	+import-worker-fixtures
-acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-animation3d,+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+editor-package-acacia-timeline,+editor-package-acacia-ui,+import-worker-fixtures,+test-support)
+acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+editor-package-acacia-ui,+import-worker-fixtures,+test-support)
 acacia-editor	integration	workflows	all(+editor-package-acacia-rendering3d,+import-worker-fixtures)
 acacia-editor-host	integration	tween_preview_bindings	all(+editor-package-acacia-editor,+editor-package-acacia-tweening)
 acacia-editor-host	integration	tween_viewport	all(+editor-package-acacia-editor,+editor-package-acacia-rendering3d,+editor-package-acacia-tweening,+test-support)

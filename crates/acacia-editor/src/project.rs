@@ -170,7 +170,6 @@ pub use curve_keys::{
 pub use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{DATA_HINT_GROUP, data_kind_label};
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub use data_types::TIMELINE_DATA_TYPE;
 use data_types::is_animation_clip_data_type;
 pub use data_types::is_timeline_type;
