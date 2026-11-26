@@ -5,8 +5,8 @@
 //! `#[serde(skip)]` on the component definitions and therefore are not
 //! reflected in the descriptors.
 
+use crate::off_mesh_link::OffMeshLink;
 use acacia_api_desc as desc;
-use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};

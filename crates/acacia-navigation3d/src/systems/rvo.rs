@@ -2,12 +2,12 @@
 //! `Phase::FixedUpdate` in set `"NavRvoStep"`, immediately after
 //! `nav_mesh_agent_system` has produced preferred velocities.
 
+use crate::Avoidance3D;
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, LocalTransform3D};
 use acacia_navigation::rvo::RvoSimulation;
-use acacia_navigation_core::Avoidance3D;
 use glam::{Quat, Vec3};
 
 use crate::components::NavMeshAgent3D;

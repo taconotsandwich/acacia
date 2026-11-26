@@ -1,6 +1,6 @@
 //! Handle lifetime, tile load/unload and cross-tile pathfinding.
 
-use acacia_navigation_core::ffi::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_FALSE, FFI_TRUE};
+use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_FALSE, FFI_TRUE};
 use acacia_navigation3d_ffi::{
     acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
     acacia_tiled_nav_load_tile_from_bytes, acacia_tiled_nav_unload_tile,

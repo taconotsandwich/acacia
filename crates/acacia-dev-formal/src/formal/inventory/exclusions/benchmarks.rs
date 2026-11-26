@@ -289,11 +289,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-loader benchmark `eviction_allocations` is a manual allocation experiment excluded from release correctness evidence; its JSON measurements and workload sanity assertions have no qualifying libtest identity ledger, while the eviction_contract integration tests supply the LRU correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-navigation-core",
+        package: "acacia-navigation3d",
         target: "navigation_hot_paths",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-navigation-core benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-navigation3d benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-net",

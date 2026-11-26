@@ -6,8 +6,8 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{Avoidance3D, NavBvh, NavigationWorld};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::{Avoidance3D, NavBvh, NavigationWorld};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 

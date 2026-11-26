@@ -7,9 +7,9 @@ use acacia_ecs::FixedTimestep;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::area::NavMeshArea;
 use acacia_navigation::config::NavigationConfig;
-use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{NavBvh, NavigationWorld};
 use acacia_navigation3d::NavigationPlugin3D;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::{NavBvh, NavigationWorld};
 use glam::Vec3;
 
 const FIXED_DT: f32 = 1.0 / 60.0;

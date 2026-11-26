@@ -44,8 +44,7 @@ fn warp_clears_path_and_destination() {
     agent.on_off_mesh_link = true;
     agent.velocity = Vec3::new(1.0, 0.0, 0.0);
     agent.preferred_velocity = Vec3::new(1.0, 0.0, 0.0);
-    agent.current_off_mesh_link =
-        Some(acacia_navigation_core::off_mesh_link::OffMeshLink::default());
+    agent.current_off_mesh_link = Some(crate::off_mesh_link::OffMeshLink::default());
     agent.warp(Vec3::new(50.0, 0.0, 50.0));
     assert!(agent.destination().is_none());
     assert!(agent.path().is_empty());
@@ -59,7 +58,7 @@ fn warp_clears_path_and_destination() {
 fn complete_off_mesh_link_clears_flag() {
     let mut agent = NavMeshAgent3D {
         on_off_mesh_link: true,
-        current_off_mesh_link: Some(acacia_navigation_core::off_mesh_link::OffMeshLink::default()),
+        current_off_mesh_link: Some(crate::off_mesh_link::OffMeshLink::default()),
         ..Default::default()
     };
     agent.complete_off_mesh_link();

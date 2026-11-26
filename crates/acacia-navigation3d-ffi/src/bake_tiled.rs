@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation_core::TileCoord;
-use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_navigation3d::TileCoord;
+use acacia_navigation3d::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 
-use acacia_navigation_core::ffi::{ERROR_INVALID_ARG, TRUNCATED};
+use crate::status::{ERROR_INVALID_ARG, TRUNCATED};
 
 // =========================================================================
 // Tile-aware bake FFI (wrap-and-split, iterator-handle pattern).

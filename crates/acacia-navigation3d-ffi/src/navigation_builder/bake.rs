@@ -1,5 +1,5 @@
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_navigation3d::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::bake_tiled::{FfiNavMeshBakeSettings, insert_bake_tiled_output_for_builder};

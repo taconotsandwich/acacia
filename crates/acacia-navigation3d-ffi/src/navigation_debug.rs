@@ -2,13 +2,13 @@
 //! `crates/acacia-bindgen/api/navigation_debug.toml`. Feeds the Navigation
 //! window's loaded-navmesh table.
 
-use acacia_navigation_core::NavigationWorld;
+use acacia_navigation3d::NavigationWorld;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
-/// FFI-safe mirror of [`acacia_navigation_core::NavMeshStats3D`]. Matches the
+/// FFI-safe mirror of [`acacia_navigation3d::NavMeshStats3D`]. Matches the
 /// `NavMeshStatsFfi` shape declared in
 /// `crates/acacia-bindgen/api/navigation_debug.toml`; bindgen's layout
 /// assertions verify the wire format against this Rust struct.

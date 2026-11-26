@@ -85,17 +85,12 @@ acacia-timeline = [
     "acacia-audio",
     "acacia-tweening",
 ]
-internal-navigation = ["dep:acacia-navigation-core", "acacia-navigation-core/ffi"]
 acacia-navigation2d = [
     "acacia-navigation",
-    "dep:acacia-navigation-core",
-    "acacia-navigation-core/ffi",
     "dep:acacia-navigation2d-ffi",
 ]
 acacia-navigation3d = [
     "acacia-navigation",
-    "dep:acacia-navigation-core",
-    "acacia-navigation-core/ffi",
     "dep:acacia-navigation3d-ffi",
 ]
 internal-particles = ["dep:acacia-vfx"]
@@ -273,7 +268,6 @@ acacia-behavior-ffi = { path = "../acacia-behavior-ffi", default-features = fals
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", default-features = false, optional = true }
 acacia-navigation-ffi = { path = "../acacia-navigation-ffi", default-features = false, optional = true }
 acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
 acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }

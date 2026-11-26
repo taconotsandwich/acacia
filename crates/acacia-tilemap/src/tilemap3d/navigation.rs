@@ -8,7 +8,7 @@ use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::AssetServer;
-use acacia_navigation_core::bake::{BakeSurface, NavMeshBuilder3D};
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBuilder3D};
 use glam::Affine3A;
 
 use super::collision::merge::{ChunkMesh, build_chunk};

@@ -14,7 +14,7 @@ fn bake(
     params: &NavBakeParams,
 ) -> Result<NavBakeReport, PlayError> {
     use acacia_navigation::agent_type::AgentType;
-    use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+    use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
     use glam::Vec3;
 
     if vertices.is_empty() || indices.is_empty() {

@@ -1,16 +1,11 @@
 use acacia_scripting_core::abi::{Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, report};
-use glam::Vec3;
 
 use crate::registry;
-use acacia_navigation_core::ffi::{
-    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool,
-};
+use crate::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool};
 
-fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
-    Vec3::new(v.x, v.y, v.z)
-}
+use crate::managed::vec3_from_ffi;
 
 /// Allocate a new tiled navmesh and return its opaque handle. Returns 0 if
 /// `tile_size` is not strictly positive.

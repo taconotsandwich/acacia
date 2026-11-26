@@ -6,9 +6,9 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-use acacia_navigation_core::bake::AreaModifierShape;
-use acacia_navigation_core::obstacle::ObstacleShape3D;
-use acacia_navigation_core::path::NavPath3D;
+use crate::bake::AreaModifierShape;
+use crate::obstacle::ObstacleShape3D;
+use crate::path::NavPath3D;
 
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
@@ -85,17 +85,17 @@ pub struct NavMeshAgent3D {
     pub(crate) has_reached: bool,
     /// Active off-mesh link the agent is currently traversing, if any.
     #[serde(skip)]
-    pub(crate) current_off_mesh_link: Option<acacia_navigation_core::off_mesh_link::OffMeshLink>,
+    pub(crate) current_off_mesh_link: Option<crate::off_mesh_link::OffMeshLink>,
     /// Navmesh generation observed when the agent's cached `path` was computed.
     /// When the underlying navmesh generation advances (recarve / reload), the
     /// cached path is invalidated automatically on the next agent system tick.
     #[serde(skip)]
     pub(crate) path_generation: u32,
     /// Tiled-navmesh generation observed when the agent's cached `path` was
-    /// computed. Only meaningful when a [`acacia_navigation_core::TiledNavMesh3D`] is registered
+    /// computed. Only meaningful when a [`crate::TiledNavMesh3D`] is registered
     /// for this agent's type; ignored otherwise. Starts at `0` (the "never
     /// queried" sentinel) and advances to match
-    /// [`acacia_navigation_core::TiledNavMesh3D::generation`] on each successful re-plan. A
+    /// [`crate::TiledNavMesh3D::generation`] on each successful re-plan. A
     /// mismatch on a subsequent tick (tile loaded/unloaded during traversal)
     /// invalidates the cached path so the next tick recomputes it.
     #[serde(skip)]
@@ -211,7 +211,7 @@ impl NavMeshAgent3D {
 
     /// Navmesh generation observed when this agent's cached path was last
     /// computed. Compared against
-    /// [`acacia_navigation_core::resources::NavigationWorld::navmesh_generation`] on every
+    /// [`crate::resources::NavigationWorld::navmesh_generation`] on every
     /// agent system tick; a mismatch invalidates the cached path and forces
     /// a re-plan.
     pub fn path_generation(&self) -> u32 {
@@ -220,7 +220,7 @@ impl NavMeshAgent3D {
 
     /// Tiled-navmesh generation observed when this agent's cached path was
     /// last computed against a registered tiled navmesh. Compared against
-    /// [`acacia_navigation_core::TiledNavMesh3D::generation`] on every agent system tick when a
+    /// [`crate::TiledNavMesh3D::generation`] on every agent system tick when a
     /// tiled mesh is registered for the agent's type; a mismatch invalidates
     /// the cached path and forces a re-plan. Returns `0` when the agent has
     /// never queried a tiled mesh (the "never queried" sentinel).
@@ -236,9 +236,7 @@ impl NavMeshAgent3D {
     /// The off-mesh link the agent is currently traversing, if any. Populated
     /// by the agent system when the agent reaches a link start; cleared on
     /// [`Self::complete_off_mesh_link`].
-    pub fn current_off_mesh_link(
-        &self,
-    ) -> Option<&acacia_navigation_core::off_mesh_link::OffMeshLink> {
+    pub fn current_off_mesh_link(&self) -> Option<&crate::off_mesh_link::OffMeshLink> {
         self.current_off_mesh_link.as_ref()
     }
 

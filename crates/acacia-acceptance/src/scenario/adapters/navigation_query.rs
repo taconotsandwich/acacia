@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_navigation_core::{NavMesh3D, NavMeshQuery3D};
+use acacia_navigation3d::{NavMesh3D, NavMeshQuery3D};
 
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,

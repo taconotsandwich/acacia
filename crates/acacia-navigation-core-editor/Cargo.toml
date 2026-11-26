@@ -14,7 +14,7 @@ runtime = [
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     "dep:acacia-navigation",
-    "dep:acacia-navigation-core",
+    "dep:acacia-navigation3d",
     "dep:glam",
     "dep:linkme",
 ]
@@ -29,7 +29,7 @@ acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 glam = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
 

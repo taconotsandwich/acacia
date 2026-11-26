@@ -1,7 +1,7 @@
 use super::*;
+use crate::status::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform3D, World};
-use acacia_navigation_core::ffi::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

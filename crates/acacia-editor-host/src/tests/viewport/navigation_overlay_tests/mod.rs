@@ -1,6 +1,6 @@
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 use acacia_navigation::debug::{NavDebugConfig, NavDebugFlags};
-use acacia_navigation_core::{NavBvh, NavMesh3D, NavMeshPolygon, NavigationWorld};
+use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon, NavigationWorld};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 

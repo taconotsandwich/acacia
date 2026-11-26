@@ -5,7 +5,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
-use acacia_navigation_core::NavigationWorld;
+use acacia_navigation3d::NavigationWorld;
 
 /// Tile width/height in cells used by the test-grid bake helper. Picked to
 /// match the tile_size of 10.0 below (one cell per world unit) so the parent
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
 }
 
 fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
-    use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, write_tile};
+    use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, write_tile};
 
     if x < 0 || z < 0 || x as usize >= TEST_GRID_TILE_SPAN || z as usize >= TEST_GRID_TILE_SPAN {
         set_last_error("test grid tile coord out of range");
@@ -58,10 +58,10 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
     (Box::into_raw(bytes).cast::<u8>(), len)
 }
 
-fn build_test_grid_navmesh() -> acacia_navigation_core::navmesh::NavMesh3D {
+fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
     use acacia_navigation::area::AREA_WALKABLE;
-    use acacia_navigation_core::bvh::NavBvh;
-    use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+    use acacia_navigation3d::bvh::NavBvh;
+    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));

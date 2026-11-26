@@ -20,16 +20,16 @@ use acacia_navigation::{
     area::NavMeshArea,
     rvo::{RvoAgentParams, RvoSimulation},
 };
-use acacia_navigation_core::bake::AreaModifierShape;
-use acacia_navigation_core::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
-use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::obstacle::ObstacleShape3D;
-use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_navigation_core::query::NavMeshQuery3D;
-use acacia_navigation_core::{
+use acacia_navigation3d::bake::AreaModifierShape;
+use acacia_navigation3d::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
+use acacia_navigation3d::components::NavMeshAreaModifier;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::obstacle::ObstacleShape3D;
+use acacia_navigation3d::off_mesh_link::OffMeshLink;
+use acacia_navigation3d::query::NavMeshQuery3D;
+use acacia_navigation3d::{
     BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld, ObstacleVolume,
 };
-use acacia_navigation3d::components::NavMeshAreaModifier;
 use glam::{Quat, Vec2, Vec3};
 
 // ---------------------------------------------------------------------------

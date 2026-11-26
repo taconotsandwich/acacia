@@ -203,7 +203,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-material"
         | "acacia-mesh"
         | "acacia-navigation"
-        | "acacia-navigation-core"
         | "acacia-navigation-ffi"
         | "acacia-navigation2d"
         | "acacia-navigation2d-ffi"

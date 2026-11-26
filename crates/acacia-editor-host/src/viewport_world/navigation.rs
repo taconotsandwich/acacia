@@ -151,6 +151,6 @@ fn lifted(position: Vec3) -> [f32; 3] {
     (position + Vec3::Y * SURFACE_LIFT).to_array()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
 #[path = "../tests/viewport_world/navigation/mod.rs"]
 mod tests;

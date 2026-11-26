@@ -320,7 +320,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-navigation");
     }
     if name.starts_with("acacia_nav") {
-        return Some("internal-navigation");
+        return Some("acacia-navigation3d");
     }
 
     if name.starts_with("acacia_animator2d") {

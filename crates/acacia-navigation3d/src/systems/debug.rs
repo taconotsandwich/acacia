@@ -1,13 +1,13 @@
 //! 3D agent and obstacle overlays appended to the shared navmesh debug draw.
 
+use crate::obstacle::ObstacleShape3D;
+use crate::resources::Avoidance3D;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_navigation::debug::{
     DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
 };
-use acacia_navigation_core::obstacle::ObstacleShape3D;
-use acacia_navigation_core::resources::Avoidance3D;
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};

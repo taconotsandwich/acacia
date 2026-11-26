@@ -14,7 +14,6 @@ authoring = [
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-navigation/authoring",
-    "acacia-navigation-core/authoring",
     "acacia-node/authoring",
     "dep:serde_json",
 ]
@@ -26,9 +25,11 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-navigation = { path = "../acacia-navigation" }
-acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
+flume.workspace = true
 glam.workspace = true
+hashbrown.workspace = true
+thiserror.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 smallvec = { workspace = true, features = ["serde"] }
@@ -38,8 +39,23 @@ tracing.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-3d"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring", "dimension-3d"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
 insta.workspace = true
 uuid.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
+
+[[bench]]
+name = "navigation_hot_paths"
+harness = false
 
 [lints]
 workspace = true

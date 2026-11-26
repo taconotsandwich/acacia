@@ -9,8 +9,8 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation_core::NavMeshQuery3D;
-use acacia_navigation_core::bake::{BakeError, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::NavMeshQuery3D;
+use acacia_navigation3d::bake::{BakeError, NavMeshBakeSettings, NavMeshBuilder3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{

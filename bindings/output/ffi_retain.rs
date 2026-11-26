@@ -2445,23 +2445,23 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_debug_set_flags();
         #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_set_overlay_alpha();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_find_path();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_find_path_async();
         #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_get_area_cost();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_is_reachable();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_path_handle_destroy();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_path_handle_is_complete();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_path_handle_try_take();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_raycast();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_sample_position();
         #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_set_area_cost();
@@ -5978,23 +5978,23 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_debug_set_flags as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_set_overlay_alpha as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_find_path as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_find_path_async as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_get_area_cost as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_is_reachable as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_path_handle_destroy as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_path_handle_is_complete as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_path_handle_try_take as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_raycast as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_sample_position as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_set_area_cost as *const () as usize);

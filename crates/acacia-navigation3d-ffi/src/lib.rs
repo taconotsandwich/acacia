@@ -1,3 +1,13 @@
+mod managed;
+pub use managed::FfiNavMeshHit;
+mod query;
+pub use query::{
+    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_is_reachable,
+    acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
+    acacia_nav_path_handle_try_take, acacia_nav_raycast, acacia_nav_sample_position,
+};
+mod status;
+
 mod agent;
 pub use agent::{
     FfiOffMeshLinkData, acacia_nav_agent_complete_off_mesh_link,
@@ -65,6 +75,15 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "acacia-navigation3d-ffi",
     exports: [
+        acacia_nav_find_path,
+        acacia_nav_find_path_async,
+        acacia_nav_is_reachable,
+        acacia_nav_path_handle_destroy,
+        acacia_nav_path_handle_is_complete,
+        acacia_nav_path_handle_try_take,
+        acacia_nav_raycast,
+        acacia_nav_sample_position,
+
         acacia_nav_agent_set_destination,
         acacia_nav_agent_reset_path,
         acacia_nav_agent_move,
@@ -135,3 +154,7 @@ mod navigation_builder_tests;
 #[cfg(test)]
 #[path = "tests/navigation_debug.rs"]
 mod navigation_debug_tests;
+
+#[cfg(test)]
+#[path = "tests/managed.rs"]
+mod managed_tests;

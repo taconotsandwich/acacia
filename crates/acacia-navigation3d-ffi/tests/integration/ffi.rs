@@ -8,19 +8,28 @@
 use std::path::Path;
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation_core::bvh::NavBvh;
-use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, write_tile};
+use acacia_navigation3d::bvh::NavBvh;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, write_tile};
 use acacia_navigation3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod bake_tiled;
 mod handle;
+mod managed;
 mod streaming;
 mod world;
 
 /// The fixture exports the source declares but the table lists only with the
 /// `test-fixtures` feature.
+const ERROR_INVALID_ARG: i32 = -2;
+const ERROR_NO_WORLD: i32 = -3;
+const ERROR_INVALID_HANDLE: i32 = -4;
+const TRUNCATED: i32 = -1;
+const FFI_FALSE: u8 = 0;
+const FFI_TRUE: u8 = 1;
+const FFI_ERROR: u8 = 255;
+
 const TEST_FIXTURE_EXPORTS: [&str; 5] = [
     "acacia_test_world_install",
     "acacia_test_world_register_component",

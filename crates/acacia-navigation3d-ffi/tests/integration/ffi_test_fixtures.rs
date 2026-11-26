@@ -1,7 +1,7 @@
 //! The bake/free helpers and the transient world the managed test suite uses
 //! as fixtures.
 
-use acacia_navigation_core::NavigationWorld;
+use acacia_navigation3d::NavigationWorld;
 use acacia_navigation3d_ffi::{
     acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
     acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
