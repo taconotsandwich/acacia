@@ -5,7 +5,7 @@ use acacia_ui_paint::{UiCanvasDrawEntry, UiTextInstance, UiWorldSpaceDrawList};
 use acacia_ui_text::{Font, FontSystem, GlyphAtlas, PreparedText, ShapedText, TextShaper};
 
 use super::builder::DrawListBuilder;
-use crate::TextRenderer;
+use crate::text_renderer::TextRenderer;
 
 pub(super) struct PreparedWorldText {
     entry: UiCanvasDrawEntry,

@@ -4,7 +4,7 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use super::TextRenderer;
+use crate::text_renderer::TextRenderer;
 
 pub fn register_text_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("TextRenderer").is_some() {
@@ -75,3 +75,7 @@ fn failure(message: impl Into<String>) -> NodeError {
         message: message.into(),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/text_renderer_descriptor/mod.rs"]
+mod tests;

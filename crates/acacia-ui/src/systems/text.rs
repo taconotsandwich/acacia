@@ -37,14 +37,16 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.catalog_scanned = true;
         }
 
-        world.query_each::<&crate::TextRenderer, IncludeInactive, ()>(|(_, renderer)| {
-            if renderer.font != acacia_core::AssetId::NIL {
-                font_assets
-                    .handles
-                    .entry(renderer.font)
-                    .or_insert_with(|| server.load::<Font>(renderer.font));
-            }
-        });
+        world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(
+            |(_, renderer)| {
+                if renderer.font != acacia_core::AssetId::NIL {
+                    font_assets
+                        .handles
+                        .entry(renderer.font)
+                        .or_insert_with(|| server.load::<Font>(renderer.font));
+                }
+            },
+        );
 
         let mut loaded = Vec::new();
         let mut pending = false;

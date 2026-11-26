@@ -56,10 +56,6 @@ impl TextRenderer {
     }
 }
 
-#[path = "text_renderer/descriptor.rs"]
-mod descriptor;
-pub use descriptor::register_text_renderer_descriptor;
-
 #[cfg(test)]
 #[path = "tests/text_renderer/mod.rs"]
 mod tests;
