@@ -19,7 +19,6 @@ const NO_CAMERA: (Option<f32>, bool) = (None, true);
 /// measured from the emitter origin they are stored relative to. `f32::max`
 /// drops `NaN`, so a particle whose position went non-finite cannot poison
 /// the radius.
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 fn emitter_bounding_radius<V: SimVec>(core: &EmitterCore<V>, world_pos: V) -> f32 {
     let origin = if core.local { V::zero() } else { world_pos };
     core.particles
@@ -40,7 +39,6 @@ fn emitter_bounding_radius<V: SimVec>(core: &EmitterCore<V>, world_pos: V) -> f3
 /// further than that (forces, velocity offsets, noise, inherited velocity)
 /// makes the bound unbounded, so such an emitter is never culled. World-space
 /// particles left behind by a moving emitter can fall outside the bound.
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
     let Some(shape) = effect.shape.extent() else {
         return f32::INFINITY;

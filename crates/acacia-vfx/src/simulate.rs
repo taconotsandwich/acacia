@@ -64,6 +64,7 @@ include!("simulate/execute.rs");
 include!("simulate/providers.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
+include!("simulate/frame.rs");
 #[cfg(test)]
 #[path = "tests/simulate/mod.rs"]
 mod tests;

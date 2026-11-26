@@ -21,6 +21,8 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
+use crate::emitter::ParticleSystemComponent;
+
 macro_rules! enum_field {
     ($name:expr, $display_name:expr, $variants:expr $(,)?) => {
         field(
@@ -36,11 +38,6 @@ macro_rules! enum_field {
     };
 }
 
-#[cfg(feature = "particles2d")]
-use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
-
 /// Register node descriptors for every particle system component.
 ///
 /// Called from [`VfxPlugin::build`](crate::plugin::VfxPlugin) alongside the
@@ -49,79 +46,28 @@ use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 /// registered the systems) is a no-op.
 pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
     #[cfg(feature = "particles3d")]
-    register_particle_system_3d_descriptors(registry);
+    crate::particles3d::register_particle_system_3d_descriptors(registry);
     #[cfg(feature = "particles2d")]
-    register_particle_system_2d_descriptors(registry);
-}
-
-/// Register the [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] node
-/// descriptors.
-#[cfg(feature = "particles3d")]
-pub fn register_particle_system_3d_descriptors(registry: &mut NodeComponentRegistry) {
-    register::<CpuParticleSystem3D>(registry, &CPU_3D);
-    register::<GpuParticleSystem3D>(registry, &GPU_3D);
-}
-
-/// Register the [`CpuParticleSystem2D`] and [`GpuParticleSystem2D`] node
-/// descriptors.
-#[cfg(feature = "particles2d")]
-pub fn register_particle_system_2d_descriptors(registry: &mut NodeComponentRegistry) {
-    register::<CpuParticleSystem2D>(registry, &CPU_2D);
-    register::<GpuParticleSystem2D>(registry, &GPU_2D);
+    crate::particles2d::register_particle_system_2d_descriptors(registry);
 }
 
 /// How one particle system component appears to node files and the editor.
-struct SystemDescriptor {
-    name: &'static str,
-    icon: &'static str,
-    key: &'static str,
+pub struct ParticleSystemDescriptor {
+    pub name: &'static str,
+    pub icon: &'static str,
+    pub key: &'static str,
     /// The component group of the dimension's particle systems: the key a
     /// reference to the parent type (`ParticleSystem3D`) names, which either
     /// system of the dimension satisfies.
-    group: &'static str,
-    dimension: desc::ComponentDimension,
+    pub group: &'static str,
+    pub dimension: desc::ComponentDimension,
 }
 
-#[cfg(feature = "particles3d")]
-const CPU_3D: SystemDescriptor = SystemDescriptor {
-    name: "CpuParticleSystem3D",
-    icon: desc::EditorIcons::SPARKLES,
-    key: "acacia.particles3d.CpuParticleSystem3D",
-    group: "acacia.particles3d.ParticleSystem3D",
-    dimension: desc::ComponentDimension::Requires3D,
-};
-
-#[cfg(feature = "particles3d")]
-const GPU_3D: SystemDescriptor = SystemDescriptor {
-    name: "GpuParticleSystem3D",
-    icon: desc::EditorIcons::SPARKLES,
-    key: "acacia.particles3d.GpuParticleSystem3D",
-    group: "acacia.particles3d.ParticleSystem3D",
-    dimension: desc::ComponentDimension::Requires3D,
-};
-
-#[cfg(feature = "particles2d")]
-const CPU_2D: SystemDescriptor = SystemDescriptor {
-    name: "CpuParticleSystem2D",
-    icon: desc::EditorIcons::SPARKLES,
-    key: "acacia.particles2d.CpuParticleSystem2D",
-    group: "acacia.particles2d.ParticleSystem2D",
-    dimension: desc::ComponentDimension::Requires2D,
-};
-
-#[cfg(feature = "particles2d")]
-const GPU_2D: SystemDescriptor = SystemDescriptor {
-    name: "GpuParticleSystem2D",
-    icon: desc::EditorIcons::SPARKLES,
-    key: "acacia.particles2d.GpuParticleSystem2D",
-    group: "acacia.particles2d.ParticleSystem2D",
-    dimension: desc::ComponentDimension::Requires2D,
-};
-
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-fn register<C>(registry: &mut NodeComponentRegistry, system: &SystemDescriptor)
-where
-    C: 'static + Default + Send + Sync + serde::Serialize + serde::de::DeserializeOwned,
+pub fn register_particle_system_descriptor<C>(
+    registry: &mut NodeComponentRegistry,
+    system: &ParticleSystemDescriptor,
+) where
+    C: ParticleSystemComponent + Default + serde::Serialize + serde::de::DeserializeOwned,
 {
     if registry.get_by_name(system.name).is_some() {
         return;
@@ -171,7 +117,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
 }
 
 fn vfx_descriptor(
-    system: &SystemDescriptor,
+    system: &ParticleSystemDescriptor,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     // A particle system spawns into world space, so it requires a node of

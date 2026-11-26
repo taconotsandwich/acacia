@@ -115,9 +115,9 @@ pub mod spec {}
 pub mod unstable {
     pub use crate::node_descriptors::register_emitter_descriptors;
     #[cfg(feature = "particles2d")]
-    pub use crate::node_descriptors::register_particle_system_2d_descriptors;
+    pub use crate::particles2d::register_particle_system_2d_descriptors;
     #[cfg(feature = "particles3d")]
-    pub use crate::node_descriptors::register_particle_system_3d_descriptors;
+    pub use crate::particles3d::register_particle_system_3d_descriptors;
 
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
@@ -127,11 +127,19 @@ pub mod unstable {
     /// engine-side contract its expansion implements.
     pub mod component_kit {
         pub use crate::buffer::ParticleVec;
+        pub use crate::compiled::CompiledEffectCache;
         pub use crate::emitter::system;
         pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
+        pub use crate::events::CollisionProvider;
+        pub use crate::node_descriptors::{
+            ParticleSystemDescriptor, register_particle_system_descriptor,
+        };
         pub use crate::plugin::PARTICLE_BUDGET_ACCOUNT_SET;
-        pub use crate::simulate::vfx_budget_account;
-        pub use crate::space::SimVec;
+        pub use crate::simulate::{
+            ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system,
+            vfx_budget_account,
+        };
+        pub use crate::space::{SimVec, SurfaceSamples};
     }
 
     /// Run the GPU particle executor once, as `PreRender` does: replay every

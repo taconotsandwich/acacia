@@ -245,7 +245,7 @@ impl CompiledEffect {
 /// An entry is reused while it was compiled from the very `Arc` the asset
 /// server holds; a reload swaps the `Arc` and the next lookup recompiles.
 #[derive(Debug, Default)]
-pub(crate) struct CompiledEffectCache {
+pub struct CompiledEffectCache {
     entries: HashMap<AssetId, CacheEntry>,
 }
 
@@ -308,7 +308,7 @@ impl CompiledEffectCache {
     }
 
     /// Drop entries whose asset is no longer loaded.
-    pub(crate) fn prune(&mut self) {
+    pub fn prune(&mut self) {
         self.entries
             .retain(|_, entry| entry.source.strong_count() > 0);
     }

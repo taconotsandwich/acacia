@@ -1,8 +1,12 @@
+use acacia_api_desc as desc;
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
+use crate::unstable::component_kit::{
+    EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
+    register_particle_system_descriptor,
+};
 use crate::{
     EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
     ParticleBackend, ParticleCollisionEvent, ParticleDeathEvent, ParticleEffect, SeedMode,
@@ -14,6 +18,29 @@ pub type Particle3D = Particle<Vec3>;
 
 /// [`EmitParams`] for a 3D particle system.
 pub type EmitParams3D = EmitParams<Vec3>;
+
+/// Register the [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] node
+/// descriptors.
+pub fn register_particle_system_3d_descriptors(registry: &mut acacia_node::NodeComponentRegistry) {
+    register_particle_system_descriptor::<CpuParticleSystem3D>(registry, &CPU_3D);
+    register_particle_system_descriptor::<GpuParticleSystem3D>(registry, &GPU_3D);
+}
+
+const CPU_3D: ParticleSystemDescriptor = ParticleSystemDescriptor {
+    name: "CpuParticleSystem3D",
+    icon: desc::EditorIcons::SPARKLES,
+    key: "acacia.particles3d.CpuParticleSystem3D",
+    group: "acacia.particles3d.ParticleSystem3D",
+    dimension: desc::ComponentDimension::Requires3D,
+};
+
+const GPU_3D: ParticleSystemDescriptor = ParticleSystemDescriptor {
+    name: "GpuParticleSystem3D",
+    icon: desc::EditorIcons::SPARKLES,
+    key: "acacia.particles3d.GpuParticleSystem3D",
+    group: "acacia.particles3d.ParticleSystem3D",
+    dimension: desc::ComponentDimension::Requires3D,
+};
 
 #[cfg(feature = "particles3d")]
 crate::define_particle_system! {

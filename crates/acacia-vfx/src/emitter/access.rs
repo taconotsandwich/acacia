@@ -2,8 +2,8 @@
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
 
-/// One particle's state, as [`read_particles`](CpuParticleSystem3D::read_particles)
-/// reports it and [`write_particles`](CpuParticleSystem3D::write_particles)
+/// One particle's state, as [`read_particles`](crate::CpuParticleSystem3D::read_particles)
+/// reports it and [`write_particles`](crate::CpuParticleSystem3D::write_particles)
 /// takes it. Positions and velocities are in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]

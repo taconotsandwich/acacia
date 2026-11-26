@@ -30,7 +30,6 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 ///
 /// Must run before the death/collision event drains below: the release reads
 /// those buffers.
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 fn release_sub_emitters<C: ParticleSystemComponent>(
     server: &AssetServer,
     cache: &mut CompiledEffectCache,
@@ -109,8 +108,7 @@ pub fn vfx_budget_account<C: ParticleSystemComponent>(
 // camera the mesh renderers are culled against. See `simulate/culling.rs`.
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
-type ParticleOutputs<'w> = (
+pub type ParticleOutputs<'w> = (
     EventWriter<'w, ParticleDeathEvent>,
     EventWriter<'w, ParticleCollisionEvent>,
     EventWriter<'w, ParticleSystemFinishedEvent>,
@@ -118,7 +116,6 @@ type ParticleOutputs<'w> = (
 );
 
 /// Report a finished emitter and carry out its [`FinishedAction`].
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 fn report_finished(
     commands: &mut Commands<'_>,
     writer: &mut EventWriter<'_, ParticleSystemFinishedEvent>,
@@ -136,7 +133,6 @@ fn report_finished(
 
 /// Forward an emitter's events from its last step and report it if it
 /// finished.
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 fn publish_emitter_events<C: ParticleSystemComponent>(
     emitter: &mut C,
     entity: Entity,
@@ -168,7 +164,6 @@ fn publish_emitter_events<C: ParticleSystemComponent>(
 
 /// The emitter's bounding radius for culling: a GPU system's particles stay
 /// on the device, so its bound comes from the effect alone.
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 fn culling_radius<C: ParticleSystemComponent>(
     emitter: &C,
     compiled: &CompiledEffect,
@@ -256,12 +251,6 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     mut outputs: ParticleOutputs<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
-    let Some(server) = server else {
-        for (_, (_, emitter, _)) in emitters.iter_mut() {
-            emitter.invalidate_effect();
-        }
-        return;
-    };
     #[cfg(feature = "physics-3d")]
     let collision_provider = physics
         .as_ref()
@@ -274,69 +263,40 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-3d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
-    effect_cache.prune();
-    let camera = CameraView3D::resolve(
-        cameras
-            .iter()
-            .filter(|(entity, _, _)| {
-                acacia_render3d::ExclusiveCamera3D::admits(exclusive.as_deref(), *entity)
-            })
-            .map(|(_, camera, transform)| (camera, transform)),
-    );
+    let server = server.as_deref();
+    if server.is_some() {
+        effect_cache.prune();
+    }
+    let mut resources = SimulationResources {
+        server,
+        effects: &mut effect_cache,
+        budget: budget.as_deref_mut(),
+    };
+    let camera = server.and_then(|_| {
+        CameraView3D::resolve(
+            cameras
+                .iter()
+                .filter(|(entity, _, _)| {
+                    acacia_render3d::ExclusiveCamera3D::admits(exclusive.as_deref(), *entity)
+                })
+                .map(|(_, camera, transform)| (camera, transform)),
+        )
+    });
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
-        let id = emitter.effect_ref().id();
-        let Some(effect) = resolve_effect(&server, id) else {
-            emitter.invalidate_effect();
-            continue;
-        };
-        let compiled = effect_cache.get(id, &effect);
-        let transform = match transform {
-            Some(transform) if activity.is_active() => transform,
-            transform => {
-                // Not simulated this frame; its effect's settings still apply.
-                let transform = transform.map(|t| EmitterTransform::new(t.position, t.rotation));
-                emitter.sync_unsimulated(&compiled, transform);
-                continue;
-            }
-        };
-        let target = ValidationTarget::new(C::BACKEND, ParticleDimension::D3);
-        effect_cache.report_capabilities(id, &effect, target);
-        // The mesh-surface sampling data, built once per mesh and `None` while
-        // the mesh loads (the shape then spawns at the emitter origin).
-        let mesh_data = compiled
-            .shape
-            .mesh
-            .and_then(|mesh| mesh_cache.get_or_build(&server, mesh));
-        let radius = culling_radius(&*emitter, &compiled, transform.position);
-        let (distance, visible) =
-            emitter_lod_inputs_3d(camera.as_ref(), transform.position, radius);
-        let inputs = StepInputs {
-            owner: entity,
-            transform: EmitterTransform::new(transform.position, transform.rotation),
-            seed: emitter.authored_seed(),
-            capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
-            distance,
-            visible,
-            budget: budget.as_deref_mut(),
-            mesh: mesh_data,
-            collision: collision_provider,
-        };
-        emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters(
-            &server,
-            &mut effect_cache,
+        let mesh_cache = &mut *mesh_cache;
+        simulate_particle_system(
             &mut *emitter,
-            &compiled,
-            dt,
-            target,
-            budget.as_deref_mut(),
-        );
-        publish_emitter_events(
-            &mut *emitter,
-            entity,
-            ParticleDimension::D3,
-            &compiled,
+            SimulationInputs {
+                owner: entity,
+                transform: transform.map(|t| (t.position, t.rotation)),
+                active: activity.is_active(),
+                dt,
+                collision: collision_provider,
+            },
+            &mut resources,
             &mut outputs,
+            |center, radius| emitter_lod_inputs_3d(camera.as_ref(), center, radius),
+            move |mesh| mesh_cache.get_or_build(server?, mesh?),
         );
     }
 }
@@ -361,12 +321,6 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
     mut outputs: ParticleOutputs<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
-    let Some(server) = server else {
-        for (_, (_, emitter, _, _)) in emitters.iter_mut() {
-            emitter.invalidate_effect();
-        }
-        return;
-    };
     #[cfg(feature = "physics-2d")]
     let collision_world = physics.as_ref().and_then(|worlds| worlds.get(WorldId2D(0)));
     #[cfg(feature = "physics-2d")]
@@ -379,67 +333,49 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-2d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
-    effect_cache.prune();
-    let camera = CameraView2D::resolve(
-        cameras
-            .iter()
-            .filter(|(entity, _, _)| {
-                acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
-            })
-            .map(|(entity, camera, transform)| (entity, *camera, *transform)),
-        screen.as_deref(),
-        ppu.as_deref(),
-        targets.as_deref(),
-    );
+    let server = server.as_deref();
+    if server.is_some() {
+        effect_cache.prune();
+    }
+    let mut resources = SimulationResources {
+        server,
+        effects: &mut effect_cache,
+        budget: budget.as_deref_mut(),
+    };
+    let camera = server.and_then(|_| {
+        CameraView2D::resolve(
+            cameras
+                .iter()
+                .filter(|(entity, _, _)| {
+                    acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
+                })
+                .map(|(entity, camera, transform)| (entity, *camera, *transform)),
+            screen.as_deref(),
+            ppu.as_deref(),
+            targets.as_deref(),
+        )
+    });
     for (activity, (entity, emitter, transform, layers)) in emitters.iter_mut() {
-        let id = emitter.effect_ref().id();
-        let Some(effect) = resolve_effect(&server, id) else {
-            emitter.invalidate_effect();
-            continue;
-        };
-        let compiled = effect_cache.get(id, &effect);
-        let transform = match transform {
-            Some(transform) if activity.is_active() => transform,
-            transform => {
-                // Not simulated this frame; its effect's settings still apply.
-                let transform = transform.map(|t| EmitterTransform::new(t.position, t.rotation));
-                emitter.sync_unsimulated(&compiled, transform);
-                continue;
-            }
-        };
-        let target = ValidationTarget::new(C::BACKEND, ParticleDimension::D2);
-        effect_cache.report_capabilities(id, &effect, target);
-        let radius = culling_radius(&*emitter, &compiled, transform.position);
-        let (distance, visible) =
-            emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius, layers.copied().unwrap_or_default().0);
-        let inputs = StepInputs {
-            owner: entity,
-            transform: EmitterTransform::new(transform.position, transform.rotation),
-            seed: emitter.authored_seed(),
-            capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
-            distance,
-            visible,
-            budget: budget.as_deref_mut(),
-            // 2D emitters have no mesh-surface shape, so no mesh data is needed.
-            mesh: None,
-            collision: collision_provider,
-        };
-        emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters(
-            &server,
-            &mut effect_cache,
+        simulate_particle_system(
             &mut *emitter,
-            &compiled,
-            dt,
-            target,
-            budget.as_deref_mut(),
-        );
-        publish_emitter_events(
-            &mut *emitter,
-            entity,
-            ParticleDimension::D2,
-            &compiled,
+            SimulationInputs {
+                owner: entity,
+                transform: transform.map(|t| (t.position, t.rotation)),
+                active: activity.is_active(),
+                dt,
+                collision: collision_provider,
+            },
+            &mut resources,
             &mut outputs,
+            |center, radius| {
+                emitter_lod_inputs_2d(
+                    camera.as_ref(),
+                    center,
+                    radius,
+                    layers.copied().unwrap_or_default().0,
+                )
+            },
+            |_| None,
         );
     }
 }
