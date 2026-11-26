@@ -19,7 +19,7 @@ use crate::status::{ERROR_INVALID_ARG, TRUNCATED};
 /// same defaults.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshBakeSettings {
+pub struct FfiNavMeshBakeSettings3D {
     pub cell_size: f32,
     pub cell_height: f32,
     pub min_region_area: u32,
@@ -38,8 +38,8 @@ pub struct FfiNavMeshBakeSettings {
     pub _pad5: u8,
 }
 
-impl From<FfiNavMeshBakeSettings> for NavMeshBakeSettings3D {
-    fn from(value: FfiNavMeshBakeSettings) -> Self {
+impl From<FfiNavMeshBakeSettings3D> for NavMeshBakeSettings3D {
+    fn from(value: FfiNavMeshBakeSettings3D) -> Self {
         Self {
             cell_size: value.cell_size,
             cell_height: value.cell_height,

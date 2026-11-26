@@ -2,7 +2,7 @@ use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use crate::bake_tiled::{FfiNavMeshBakeSettings, insert_bake_tiled_output_for_builder};
+use crate::bake_tiled::{FfiNavMeshBakeSettings3D, insert_bake_tiled_output_for_builder};
 
 use super::registry;
 
@@ -12,9 +12,9 @@ use super::registry;
 /// (last-error is set).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_bake_tiled(
+pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     handle: u64,
-    settings: FfiNavMeshBakeSettings,
+    settings: FfiNavMeshBakeSettings3D,
     tile_size: f32,
     agent_type_id: u32,
 ) -> u64 {

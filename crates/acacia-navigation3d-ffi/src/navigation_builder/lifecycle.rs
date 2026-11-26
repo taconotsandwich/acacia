@@ -6,7 +6,7 @@ use acacia_navigation3d::NavMeshBuilder3D;
 /// never).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_create() -> u64 {
+pub extern "C" fn acacia_nav3d_builder_create() -> u64 {
     registry::insert_new_builder()
 }
 
@@ -14,7 +14,7 @@ pub extern "C" fn acacia_nav_builder_create() -> u64 {
 /// was removed; `false` for handle 0 / unknown ids.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_destroy(handle: u64) -> bool {
+pub extern "C" fn acacia_nav3d_builder_destroy(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_nav_builder_destroy(handle: u64) -> bool {
 /// without destroying the handle. Returns `false` for invalid handles.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_clear(handle: u64) -> bool {
+pub extern "C" fn acacia_nav3d_builder_clear(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }

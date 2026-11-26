@@ -1,7 +1,7 @@
 //! The tiled bake output handles and their settings layout.
 
 use acacia_navigation3d_ffi::{
-    FfiNavMeshBakeSettings, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
+    FfiNavMeshBakeSettings3D, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
 };
 
 #[test]
@@ -9,8 +9,8 @@ fn ffi_bake_settings_layout() {
     // Must match the bindgen-generated struct on the C# side, 40 bytes
     // total with explicit padding bytes so the layout is identical
     // across alignment boundaries.
-    assert_eq!(std::mem::size_of::<FfiNavMeshBakeSettings>(), 40);
-    assert_eq!(std::mem::align_of::<FfiNavMeshBakeSettings>(), 4);
+    assert_eq!(std::mem::size_of::<FfiNavMeshBakeSettings3D>(), 40);
+    assert_eq!(std::mem::align_of::<FfiNavMeshBakeSettings3D>(), 4);
 }
 
 #[test]

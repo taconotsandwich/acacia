@@ -29,7 +29,7 @@ public static class NavMesh3D
     /// <exception cref="InvalidOperationException">The native bake call failed.</exception>
     public static TiledNavMesh3D BakeTiled(
         NavMeshBuilder3D builder,
-        FfiNavMeshBakeSettings settings,
+        FfiNavMeshBakeSettings3D settings,
         float tileSize,
         uint agentTypeId = 0u)
     {
@@ -37,14 +37,14 @@ public static class NavMesh3D
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
         NavigationGuards.RequireBakeSettings(settings, nameof(settings));
 
-        ulong iterHandle = NativeMethods.acacia_nav_builder_bake_tiled(
+        ulong iterHandle = NativeMethods.acacia_nav3d_builder_bake_tiled(
             builder.Handle,
             settings,
             tileSize,
             agentTypeId);
         if (iterHandle == 0)
             throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav_builder_bake_tiled returned 0"));
+                NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));
 
         TiledNavMesh3D? mesh = null;
         try
@@ -135,7 +135,7 @@ public static class NavMesh3D
                 int written;
                 fixed (Vec3* ptr = buffer)
                 {
-                    written = NativeMethods.acacia_nav_find_path(
+                    written = NativeMethods.acacia_nav3d_find_path(
                         ffiStart,
                         ffiGoal,
                         agent,
@@ -182,7 +182,7 @@ public static class NavMesh3D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        ulong handle = NativeMethods.acacia_nav_find_path_async(
+        ulong handle = NativeMethods.acacia_nav3d_find_path_async(
             ToVec3(start),
             ToVec3(goal),
             agent);
@@ -196,13 +196,13 @@ public static class NavMesh3D
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    NativeMethods.acacia_nav_path_handle_destroy(handle);
+                    NativeMethods.acacia_nav3d_path_handle_destroy(handle);
                     tcs.TrySetCanceled(cancellationToken);
                     return true;
                 }
                 return NavigationGuards.ReadBoolByte(
-                    NativeMethods.acacia_nav_path_handle_is_complete(handle),
-                    nameof(NativeMethods.acacia_nav_path_handle_is_complete));
+                    NativeMethods.acacia_nav3d_path_handle_is_complete(handle),
+                    nameof(NativeMethods.acacia_nav3d_path_handle_is_complete));
             },
             entityBits: 0,
             ct: cancellationToken);
@@ -211,7 +211,7 @@ public static class NavMesh3D
             if (tcs.Task.IsCompleted)
                 return;
             NavPath3D path = TakePathFromHandle(handle);
-            NativeMethods.acacia_nav_path_handle_destroy(handle);
+            NativeMethods.acacia_nav3d_path_handle_destroy(handle);
             tcs.TrySetResult(path);
         });
         ContinuationScheduler.Add(pending);
@@ -233,13 +233,13 @@ public static class NavMesh3D
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
-            FfiNavMeshHit ffiHit = default;
-            byte ok = NativeMethods.acacia_nav_sample_position(
+            FfiNavMeshHit3D ffiHit = default;
+            byte ok = NativeMethods.acacia_nav3d_sample_position(
                 ToVec3(worldPos),
                 maxDistance,
                 agent,
                 (IntPtr)(&ffiHit));
-            if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_sample_position)))
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav3d_sample_position)))
             {
                 result = default;
                 return false;
@@ -259,11 +259,11 @@ public static class NavMesh3D
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_is_reachable(
+            NativeMethods.acacia_nav3d_is_reachable(
                 ToVec3(start),
                 ToVec3(goal),
                 agent),
-            nameof(NativeMethods.acacia_nav_is_reachable));
+            nameof(NativeMethods.acacia_nav3d_is_reachable));
     }
 
     /// <summary>
@@ -278,13 +278,13 @@ public static class NavMesh3D
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
-            FfiNavMeshHit ffiHit = default;
-            byte didHit = NativeMethods.acacia_nav_raycast(
+            FfiNavMeshHit3D ffiHit = default;
+            byte didHit = NativeMethods.acacia_nav3d_raycast(
                 ToVec3(start),
                 ToVec3(end),
                 agent,
                 (IntPtr)(&ffiHit));
-            if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav_raycast)))
+            if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav3d_raycast)))
             {
                 hit = default;
                 return false;
@@ -315,7 +315,7 @@ public static class NavMesh3D
             int written;
             fixed (Vec3* ptr = buffer)
             {
-                written = NativeMethods.acacia_nav_path_handle_try_take(
+                written = NativeMethods.acacia_nav3d_path_handle_try_take(
                     handle,
                     (IntPtr)ptr,
                     capacity,
@@ -348,7 +348,7 @@ public static class NavMesh3D
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
 
-    private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit hit) =>
+    private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit3D hit) =>
         new(
             new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z),
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),

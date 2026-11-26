@@ -301,15 +301,16 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_nav_agent2d") || name.starts_with("acacia_nav2d_") {
         return Some("acacia-navigation2d");
     }
-    if name.starts_with("acacia_nav_agent_") || name.starts_with("acacia_nav_agent") {
+    if name.starts_with("acacia_nav_agent3d_") {
         return Some("acacia-navigation3d");
     }
     if name.starts_with("acacia_tiled_nav")
-        || name.starts_with("acacia_nav_builder")
+        || name.starts_with("acacia_nav3d_builder")
         || name.starts_with("acacia_nav_bake_tiled")
         || name.starts_with("acacia_nav_world_")
-        || name == "acacia_nav_debug_get_stats"
-        || name == "acacia_nav_debug_loaded_agent_types"
+        || name == "acacia_nav3d_debug_get_stats"
+        || name == "acacia_nav3d_debug_loaded_agent_types"
+        || name.starts_with("acacia_nav3d_")
     {
         return Some("acacia-navigation3d");
     }

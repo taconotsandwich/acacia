@@ -278,7 +278,9 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => {
             Some("acacia-input")
         }
-        "FfiNavMeshHit" | "FfiNavMeshBakeSettings" | "FfiNavMeshStats" => Some("acacia-navigation"),
+        "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" => {
+            Some("acacia-navigation3d")
+        }
         "FfiNavMeshHit2D" => Some("acacia-navigation2d"),
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleSystem"

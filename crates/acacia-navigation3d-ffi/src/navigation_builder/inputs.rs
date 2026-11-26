@@ -26,7 +26,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 /// values, or `index_count` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_builder_add_surface(
+pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
     handle: u64,
     vertices_ptr: *const FfiVec3,
     vertex_count: u32,
@@ -79,7 +79,7 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
 /// the world Y axis (radians). Returns `false` on invalid handle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_add_obstacle_box(
+pub extern "C" fn acacia_nav3d_builder_add_obstacle_box(
     handle: u64,
     center: FfiVec3,
     half_extents: FfiVec3,
@@ -98,13 +98,13 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     .is_some()
 }
 
-/// Append a cylinder obstacle ("capsule" in C# convention) to the builder.
+/// Append a cylinder obstacle to the builder.
 /// The cylinder is vertically oriented and `base` is the world-space origin
 /// of the cylinder's axis -- the carving pipeline interprets this as the
 /// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
+pub extern "C" fn acacia_nav3d_builder_add_obstacle_cylinder(
     handle: u64,
     base: FfiVec3,
     height: f32,
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
         return false;
     }
     if !height.is_finite() || height <= 0.0 || !radius.is_finite() || radius <= 0.0 {
-        set_last_error("add_obstacle_capsule requires positive finite height and radius");
+        set_last_error("add_obstacle_cylinder requires positive finite height and radius");
         return false;
     }
     registry::with_builder_mut(handle, |entry| {
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
 /// intuitive bounds without juggling quaternions.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_add_area_modifier(
+pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
     handle: u64,
     min: FfiVec3,
     max: FfiVec3,
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
 /// stamp it via a future tag-aware export.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_builder_add_off_mesh_link(
+pub extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
     handle: u64,
     start: FfiVec3,
     end: FfiVec3,

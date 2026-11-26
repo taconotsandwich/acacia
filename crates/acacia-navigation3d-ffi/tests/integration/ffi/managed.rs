@@ -5,11 +5,11 @@ use acacia_ecs::world::World;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
-use acacia_navigation3d_ffi::FfiNavMeshHit;
+use acacia_navigation3d_ffi::FfiNavMeshHit3D;
 use acacia_navigation3d_ffi::{
-    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_is_reachable,
-    acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
-    acacia_nav_path_handle_try_take, acacia_nav_sample_position,
+    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable,
+    acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete,
+    acacia_nav3d_path_handle_try_take, acacia_nav3d_sample_position,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -116,7 +116,7 @@ fn ffi_find_path_writes_waypoints() {
         let mut total_length = 0.0_f32;
         // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
-            acacia_nav_find_path(
+            acacia_nav3d_find_path(
                 ffi_vec3(0.5, 0.0, 0.5),
                 ffi_vec3(8.5, 0.0, 8.5),
                 0,
@@ -154,7 +154,7 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
         let mut count = 0_u32;
         // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
-            acacia_nav_find_path(
+            acacia_nav3d_find_path(
                 ffi_vec3(0.5, 0.0, 0.5),
                 ffi_vec3(8.5, 0.0, 8.5),
                 0,
@@ -179,7 +179,7 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
 fn ffi_find_path_no_world_returns_error() {
     // SAFETY: a null buffer with capacity 0 is an empty buffer.
     let (written, _) = out_value(|out| unsafe {
-        acacia_nav_find_path(
+        acacia_nav3d_find_path(
             ffi_vec3(0.0, 0.0, 0.0),
             ffi_vec3(1.0, 0.0, 1.0),
             0,
@@ -198,16 +198,16 @@ fn ffi_find_path_async_handle_resolves() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
         let handle =
-            acacia_nav_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+            acacia_nav3d_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_ne!(handle, 0);
 
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            if acacia_nav_path_handle_is_complete(handle) {
+            if acacia_nav3d_path_handle_is_complete(handle) {
                 break;
             }
             if Instant::now() >= deadline {
-                acacia_nav_path_handle_destroy(handle);
+                acacia_nav3d_path_handle_destroy(handle);
                 panic!("async handle did not resolve in 5s");
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -223,7 +223,7 @@ fn ffi_find_path_async_handle_resolves() {
         let mut total_length = 0.0_f32;
         // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
-            acacia_nav_path_handle_try_take(
+            acacia_nav3d_path_handle_try_take(
                 handle,
                 waypoints.as_mut_ptr(),
                 waypoints.len() as u32,
@@ -245,7 +245,7 @@ fn ffi_find_path_async_handle_resolves() {
         // the same data with TRUNCATED for a zero-capacity probe.
         // SAFETY: a null buffer with capacity 0 is an empty buffer.
         let (probe, probe_count) = out_value(|out| unsafe {
-            acacia_nav_path_handle_try_take(
+            acacia_nav3d_path_handle_try_take(
                 handle,
                 std::ptr::null_mut(),
                 0,
@@ -258,17 +258,17 @@ fn ffi_find_path_async_handle_resolves() {
         assert_eq!(probe, TRUNCATED);
         assert_eq!(probe_count as i32, written);
 
-        acacia_nav_path_handle_destroy(handle);
+        acacia_nav3d_path_handle_destroy(handle);
     })
     .expect("no world is bound");
 }
 
 #[test]
 fn ffi_path_handle_invalid_id_returns_error() {
-    assert!(!acacia_nav_path_handle_is_complete(0));
+    assert!(!acacia_nav3d_path_handle_is_complete(0));
     // SAFETY: a null buffer with capacity 0 is an empty buffer.
     let r = unsafe {
-        acacia_nav_path_handle_try_take(
+        acacia_nav3d_path_handle_try_take(
             0,
             std::ptr::null_mut(),
             0,
@@ -279,21 +279,21 @@ fn ffi_path_handle_invalid_id_returns_error() {
     };
     assert_eq!(r, ERROR_INVALID_HANDLE);
     // Destroy on unknown id is a no-op.
-    acacia_nav_path_handle_destroy(99_999_999);
+    acacia_nav3d_path_handle_destroy(99_999_999);
 }
 
 #[test]
 fn ffi_sample_position_returns_hit() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let mut hit = FfiNavMeshHit {
+        let mut hit = FfiNavMeshHit3D {
             position: ffi_vec3(f32::NAN, f32::NAN, f32::NAN),
             normal: ffi_vec3(0.0, 0.0, 0.0),
             distance: 0.0,
             polygon_index: 0,
             area: 0,
         };
-        let ok = acacia_nav_sample_position(ffi_vec3(2.0, 0.5, 2.0), 2.0, 0, Out::from(&mut hit));
+        let ok = acacia_nav3d_sample_position(ffi_vec3(2.0, 0.5, 2.0), 2.0, 0, Out::from(&mut hit));
         assert_eq!(ok, FFI_TRUE);
         assert!(hit.position.y.abs() < 1e-3);
     })
@@ -304,7 +304,7 @@ fn ffi_sample_position_returns_hit() {
 fn ffi_sample_position_null_returns_false() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let ok = acacia_nav_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, Out::null());
+        let ok = acacia_nav3d_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, Out::null());
         assert_eq!(ok, FFI_ERROR);
     })
     .expect("no world is bound");
@@ -315,7 +315,7 @@ fn ffi_is_reachable_within_navmesh_returns_true() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
         let reachable =
-            acacia_nav_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+            acacia_nav3d_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_eq!(reachable, FFI_TRUE);
     })
     .expect("no world is bound");
@@ -323,7 +323,7 @@ fn ffi_is_reachable_within_navmesh_returns_true() {
 
 #[test]
 fn ffi_layout_size_align() {
-    // FfiNavMeshHit = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
-    assert_eq!(std::mem::size_of::<FfiNavMeshHit>(), 36);
-    assert_eq!(std::mem::align_of::<FfiNavMeshHit>(), 4);
+    // FfiNavMeshHit3D = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
+    assert_eq!(std::mem::size_of::<FfiNavMeshHit3D>(), 36);
+    assert_eq!(std::mem::align_of::<FfiNavMeshHit3D>(), 4);
 }

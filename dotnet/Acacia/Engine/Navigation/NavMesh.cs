@@ -42,7 +42,7 @@ public static class NavMesh
     /// Bake settings used by the navmesh pipeline. Matches the defaults in
     /// the Rust <c>NavMeshBakeSettings::default</c> implementation.
     /// </summary>
-    public static FfiNavMeshBakeSettings DefaultBakeSettings => new()
+    public static FfiNavMeshBakeSettings3D DefaultBakeSettings => new()
     {
         CellSize = 0.3f,
         CellHeight = 0.2f,

@@ -2086,9 +2086,9 @@ internal struct FfiBillboardRenderer
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshHit
+internal struct FfiNavMeshHit3D
 {
     public Vec3 Position;
     public Vec3 Normal;
@@ -2125,9 +2125,9 @@ internal struct FfiNavMeshHit2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-public struct FfiNavMeshBakeSettings
+public struct FfiNavMeshBakeSettings3D
 {
     public float CellSize;
     public float CellHeight;
@@ -2148,9 +2148,9 @@ public struct FfiNavMeshBakeSettings
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshStats
+internal struct FfiNavMeshStats3D
 {
     public ulong EstimatedBytes;
     public uint VertexCount;

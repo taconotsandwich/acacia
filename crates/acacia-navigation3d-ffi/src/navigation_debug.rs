@@ -14,7 +14,7 @@ use acacia_scripting_core::{FfiVec3, StatusCode, report};
 /// assertions verify the wire format against this Rust struct.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshStats {
+pub struct FfiNavMeshStats3D {
     pub estimated_bytes: u64,
     pub vertex_count: u32,
     pub polygon_count: u32,
@@ -36,7 +36,7 @@ pub struct FfiNavMeshStats {
 /// only for the count.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
+pub unsafe extern "C" fn acacia_nav3d_debug_loaded_agent_types(
     out_ids: *mut u32,
     out_capacity: u32,
     out_required: Out<'_, u32>,
@@ -76,9 +76,9 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
 /// navmesh, `0` otherwise.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_debug_get_stats(
+pub extern "C" fn acacia_nav3d_debug_get_stats(
     agent_type_id: u32,
-    out_stats: Out<'_, FfiNavMeshStats>,
+    out_stats: Out<'_, FfiNavMeshStats3D>,
 ) -> u8 {
     if out_stats.is_null() {
         report("out_stats", ArgError::Null { len: None });
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_nav_debug_get_stats(
             return 255;
         }
     };
-    out_stats.write(FfiNavMeshStats {
+    out_stats.write(FfiNavMeshStats3D {
         estimated_bytes: stats.estimated_bytes,
         vertex_count: stats.vertex_count,
         polygon_count: stats.polygon_count,

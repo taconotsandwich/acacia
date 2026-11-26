@@ -18,21 +18,21 @@ namespace Acacia.Engine.Tests;
 public class NavMeshTests
 {
     [Fact]
-    public void FfiNavMeshHit_Layout_Is_36_Bytes()
+    public void FfiNavMeshHit3D_Layout_Is_36_Bytes()
     {
-        Assert.Equal(36, Marshal.SizeOf<FfiNavMeshHit>());
+        Assert.Equal(36, Marshal.SizeOf<FfiNavMeshHit3D>());
     }
 
     [Fact]
-    public void FfiNavMeshHit_Position_Offset_Is_0()
+    public void FfiNavMeshHit3D_Position_Offset_Is_0()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit>("Position").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit3D>("Position").ToInt32());
     }
 
     [Fact]
-    public void FfiNavMeshHit_Distance_Offset_Is_24()
+    public void FfiNavMeshHit3D_Distance_Offset_Is_24()
     {
-        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit>("Distance").ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit3D>("Distance").ToInt32());
     }
 
     [Fact]

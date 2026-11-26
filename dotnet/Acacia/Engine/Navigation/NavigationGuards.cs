@@ -76,7 +76,7 @@ internal static class NavigationGuards
         }
     }
 
-    internal static void RequireBakeSettings(FfiNavMeshBakeSettings settings, string name)
+    internal static void RequireBakeSettings(FfiNavMeshBakeSettings3D settings, string name)
     {
         RequirePositive(settings.CellSize, name);
         RequirePositive(settings.CellHeight, name);

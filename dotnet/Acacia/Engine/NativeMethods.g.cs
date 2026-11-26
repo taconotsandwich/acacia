@@ -27818,193 +27818,193 @@ internal static partial class NativeMethods
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav_find_path_native(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav3d_find_path_native(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
-    internal static int acacia_nav_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    internal static int acacia_nav3d_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_find_path", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_find_path", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path_async")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_find_path_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_nav_find_path_async_native(Vec3 start, Vec3 goal, uint agent_type_id);
+    private static partial ulong acacia_nav3d_find_path_async_native(Vec3 start, Vec3 goal, uint agent_type_id);
 
-    internal static ulong acacia_nav_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id)
+    internal static ulong acacia_nav3d_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_find_path_async_native(start, goal, agent_type_id);
+            return acacia_nav3d_find_path_async_native(start, goal, agent_type_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_find_path_async_native(start, goal, agent_type_id);
+            return acacia_nav3d_find_path_async_native(start, goal, agent_type_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_find_path_async", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_find_path_async", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the asynchronous pathfind handle has completed.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_is_complete")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_path_handle_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_path_handle_is_complete_native(ulong handle);
+    private static partial byte acacia_nav3d_path_handle_is_complete_native(ulong handle);
 
-    internal static byte acacia_nav_path_handle_is_complete(ulong handle)
+    internal static byte acacia_nav3d_path_handle_is_complete(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_path_handle_is_complete_native(handle);
+            return acacia_nav3d_path_handle_is_complete_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_path_handle_is_complete_native(handle);
+            return acacia_nav3d_path_handle_is_complete_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_is_complete", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_path_handle_is_complete", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_try_take")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_path_handle_try_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav_path_handle_try_take_native(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav3d_path_handle_try_take_native(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
-    internal static int acacia_nav_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    internal static int acacia_nav3d_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav3d_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav3d_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_try_take", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_path_handle_try_take", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release an async path handle without consuming its result.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_destroy")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_path_handle_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_nav_path_handle_destroy_native(ulong handle);
+    private static partial void acacia_nav3d_path_handle_destroy_native(ulong handle);
 
-    internal static void acacia_nav_path_handle_destroy(ulong handle)
+    internal static void acacia_nav3d_path_handle_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            acacia_nav_path_handle_destroy_native(handle);
+            acacia_nav3d_path_handle_destroy_native(handle);
             return;
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            acacia_nav_path_handle_destroy_native(handle);
+            acacia_nav3d_path_handle_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_destroy", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_path_handle_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_sample_position")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_sample_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_sample_position_native(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+    private static partial byte acacia_nav3d_sample_position_native(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
 
-    internal static byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit)
+    internal static byte acacia_nav3d_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+            return acacia_nav3d_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+            return acacia_nav3d_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_sample_position", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_sample_position", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_raycast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_raycast_native(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
+    private static partial byte acacia_nav3d_raycast_native(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
 
-    internal static byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit)
+    internal static byte acacia_nav3d_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_raycast_native(start, end, agent_type_id, out_hit);
+            return acacia_nav3d_raycast_native(start, end, agent_type_id, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_raycast_native(start, end, agent_type_id, out_hit);
+            return acacia_nav3d_raycast_native(start, end, agent_type_id, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_raycast", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_raycast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_is_reachable")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_is_reachable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_is_reachable_native(Vec3 start, Vec3 goal, uint agent_type_id);
+    private static partial byte acacia_nav3d_is_reachable_native(Vec3 start, Vec3 goal, uint agent_type_id);
 
-    internal static byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id)
+    internal static byte acacia_nav3d_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_is_reachable_native(start, goal, agent_type_id);
+            return acacia_nav3d_is_reachable_native(start, goal, agent_type_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_is_reachable_native(start, goal, agent_type_id);
+            return acacia_nav3d_is_reachable_native(start, goal, agent_type_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_is_reachable", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_is_reachable", __ffiStart);
         }
     }
 
@@ -28059,384 +28059,384 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Set a new destination on the entity's NavMeshAgent3D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_set_destination")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_set_destination_native(Entity entity, Vec3 target);
+    private static partial byte acacia_nav_agent3d_set_destination_native(Entity entity, Vec3 target);
 
-    internal static byte acacia_nav_agent_set_destination(Entity entity, Vec3 target)
+    internal static byte acacia_nav_agent3d_set_destination(Entity entity, Vec3 target)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_set_destination_native(entity, target);
+            return acacia_nav_agent3d_set_destination_native(entity, target);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_set_destination_native(entity, target);
+            return acacia_nav_agent3d_set_destination_native(entity, target);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_set_destination", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_set_destination", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Cancel the active path on the entity's NavMeshAgent3D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_reset_path")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent_reset_path_native(Entity entity);
+    private static partial StatusCode acacia_nav_agent3d_reset_path_native(Entity entity);
 
-    internal static StatusCode acacia_nav_agent_reset_path(Entity entity)
+    internal static StatusCode acacia_nav_agent3d_reset_path(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_reset_path_native(entity);
+            return acacia_nav_agent3d_reset_path_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_reset_path_native(entity);
+            return acacia_nav_agent3d_reset_path_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_reset_path", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_reset_path", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Teleport the entity's NavMeshAgent3D and invalidate its cached path.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_warp")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent_warp_native(Entity entity, Vec3 position);
+    private static partial StatusCode acacia_nav_agent3d_warp_native(Entity entity, Vec3 position);
 
-    internal static StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position)
+    internal static StatusCode acacia_nav_agent3d_warp(Entity entity, Vec3 position)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_warp_native(entity, position);
+            return acacia_nav_agent3d_warp_native(entity, position);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_warp_native(entity, position);
+            return acacia_nav_agent3d_warp_native(entity, position);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_warp", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_warp", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Move the entity's NavMeshAgent3D by a relative offset (does not touch the destination or cached path).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_move")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent_move_native(Entity entity, Vec3 offset);
+    private static partial StatusCode acacia_nav_agent3d_move_native(Entity entity, Vec3 offset);
 
-    internal static StatusCode acacia_nav_agent_move(Entity entity, Vec3 offset)
+    internal static StatusCode acacia_nav_agent3d_move(Entity entity, Vec3 offset)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_move_native(entity, offset);
+            return acacia_nav_agent3d_move_native(entity, offset);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_move_native(entity, offset);
+            return acacia_nav_agent3d_move_native(entity, offset);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_move", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_move", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_complete_off_mesh_link")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_complete_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent_complete_off_mesh_link_native(Entity entity);
+    private static partial StatusCode acacia_nav_agent3d_complete_off_mesh_link_native(Entity entity);
 
-    internal static StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity)
+    internal static StatusCode acacia_nav_agent3d_complete_off_mesh_link(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_complete_off_mesh_link_native(entity);
+            return acacia_nav_agent3d_complete_off_mesh_link_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_complete_off_mesh_link_native(entity);
+            return acacia_nav_agent3d_complete_off_mesh_link_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_complete_off_mesh_link", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent3d_complete_off_mesh_link", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the current velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_velocity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_get_velocity_native(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent3d_get_velocity_native(Entity entity, IntPtr @out);
 
-    internal static byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out)
+    internal static byte acacia_nav_agent3d_get_velocity(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_velocity_native(entity, @out);
+            return acacia_nav_agent3d_get_velocity_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_velocity_native(entity, @out);
+            return acacia_nav_agent3d_get_velocity_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_velocity", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_velocity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_desired_velocity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_get_desired_velocity_native(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent3d_get_desired_velocity_native(Entity entity, IntPtr @out);
 
-    internal static byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out)
+    internal static byte acacia_nav_agent3d_get_desired_velocity(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_desired_velocity_native(entity, @out);
+            return acacia_nav_agent3d_get_desired_velocity_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_desired_velocity_native(entity, @out);
+            return acacia_nav_agent3d_get_desired_velocity_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_desired_velocity", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_desired_velocity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent3D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_path")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_has_path_native(Entity entity);
+    private static partial byte acacia_nav_agent3d_has_path_native(Entity entity);
 
-    internal static byte acacia_nav_agent_has_path(Entity entity)
+    internal static byte acacia_nav_agent3d_has_path(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_has_path_native(entity);
+            return acacia_nav_agent3d_has_path_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_has_path_native(entity);
+            return acacia_nav_agent3d_has_path_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_has_path", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_has_path", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent3D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_path_pending")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_path_pending_native(Entity entity);
+    private static partial byte acacia_nav_agent3d_path_pending_native(Entity entity);
 
-    internal static byte acacia_nav_agent_path_pending(Entity entity)
+    internal static byte acacia_nav_agent3d_path_pending(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_path_pending_native(entity);
+            return acacia_nav_agent3d_path_pending_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_path_pending_native(entity);
+            return acacia_nav_agent3d_path_pending_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_path_pending", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_path_pending", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_is_on_off_mesh_link")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_is_on_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_is_on_off_mesh_link_native(Entity entity);
+    private static partial byte acacia_nav_agent3d_is_on_off_mesh_link_native(Entity entity);
 
-    internal static byte acacia_nav_agent_is_on_off_mesh_link(Entity entity)
+    internal static byte acacia_nav_agent3d_is_on_off_mesh_link(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_is_on_off_mesh_link_native(entity);
+            return acacia_nav_agent3d_is_on_off_mesh_link_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_is_on_off_mesh_link_native(entity);
+            return acacia_nav_agent3d_is_on_off_mesh_link_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_is_on_off_mesh_link", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent3d_is_on_off_mesh_link", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link")]
+    /// <summary>Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent3d_get_current_off_mesh_link_tag to read the tag bytes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_current_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_get_current_off_mesh_link_native(Entity entity, IntPtr out_data);
+    private static partial byte acacia_nav_agent3d_get_current_off_mesh_link_native(Entity entity, IntPtr out_data);
 
-    internal static byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data)
+    internal static byte acacia_nav_agent3d_get_current_off_mesh_link(Entity entity, IntPtr out_data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_current_off_mesh_link_native(entity, out_data);
+            return acacia_nav_agent3d_get_current_off_mesh_link_native(entity, out_data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_current_off_mesh_link_native(entity, out_data);
+            return acacia_nav_agent3d_get_current_off_mesh_link_native(entity, out_data);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_get_current_off_mesh_link", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent3d_get_current_off_mesh_link", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link_tag")]
+    /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav3d_find_path.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_current_off_mesh_link_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav_agent_get_current_off_mesh_link_tag_native(Entity entity, IntPtr out_tag, uint out_capacity);
+    private static partial int acacia_nav_agent3d_get_current_off_mesh_link_tag_native(Entity entity, IntPtr out_tag, uint out_capacity);
 
-    internal static int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity)
+    internal static int acacia_nav_agent3d_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
+            return acacia_nav_agent3d_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
+            return acacia_nav_agent3d_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_get_current_off_mesh_link_tag", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent3d_get_current_off_mesh_link_tag", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent3D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_reached")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_has_reached_native(Entity entity);
+    private static partial byte acacia_nav_agent3d_has_reached_native(Entity entity);
 
-    internal static byte acacia_nav_agent_has_reached(Entity entity)
+    internal static byte acacia_nav_agent3d_has_reached(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_has_reached_native(entity);
+            return acacia_nav_agent3d_has_reached_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_has_reached_native(entity);
+            return acacia_nav_agent3d_has_reached_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_has_reached", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_has_reached", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the current destination of the entity's NavMeshAgent3D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_destination")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_agent_get_destination_native(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent3d_get_destination_native(Entity entity, IntPtr @out);
 
-    internal static byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out)
+    internal static byte acacia_nav_agent3d_get_destination(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_destination_native(entity, @out);
+            return acacia_nav_agent3d_get_destination_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_destination_native(entity, @out);
+            return acacia_nav_agent3d_get_destination_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_destination", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_destination", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent3D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_remaining_distance")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_nav_agent_remaining_distance_native(Entity entity);
+    private static partial float acacia_nav_agent3d_remaining_distance_native(Entity entity);
 
-    internal static float acacia_nav_agent_remaining_distance(Entity entity)
+    internal static float acacia_nav_agent3d_remaining_distance(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_remaining_distance_native(entity);
+            return acacia_nav_agent3d_remaining_distance_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_remaining_distance_native(entity);
+            return acacia_nav_agent3d_remaining_distance_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_remaining_distance", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_remaining_distance", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the current path of the entity's NavMeshAgent3D into the caller buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_path")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav_agent_get_path_native(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav_agent3d_get_path_native(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
-    internal static int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    internal static int acacia_nav_agent3d_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav_agent3d_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+            return acacia_nav_agent3d_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_path", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_path", __ffiStart);
         }
     }
 
@@ -29020,7 +29020,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path.</summary>
+    /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav3d_find_path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_tiled_nav_find_path_native(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
@@ -29189,216 +29189,216 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Allocate a fresh empty NavMeshBuilder3D and return its non-zero handle.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_create")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_nav_builder_create_native();
+    private static partial ulong acacia_nav3d_builder_create_native();
 
-    internal static ulong acacia_nav_builder_create()
+    internal static ulong acacia_nav3d_builder_create()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_create_native();
+            return acacia_nav3d_builder_create_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_create_native();
+            return acacia_nav3d_builder_create_native();
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_create", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release the builder identified by `handle`. Returns true when an entry was removed.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_destroy")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_destroy_native(ulong handle);
+    private static partial byte acacia_nav3d_builder_destroy_native(ulong handle);
 
-    internal static byte acacia_nav_builder_destroy(ulong handle)
+    internal static byte acacia_nav3d_builder_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_destroy_native(handle);
+            return acacia_nav3d_builder_destroy_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_destroy_native(handle);
+            return acacia_nav3d_builder_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_destroy", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Clear the builder's staged input without destroying the handle. Returns false for invalid handles.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_clear")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_clear_native(ulong handle);
+    private static partial byte acacia_nav3d_builder_clear_native(ulong handle);
 
-    internal static byte acacia_nav_builder_clear(ulong handle)
+    internal static byte acacia_nav3d_builder_clear(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_clear_native(handle);
+            return acacia_nav3d_builder_clear_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_clear_native(handle);
+            return acacia_nav3d_builder_clear_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_clear", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_clear", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_surface")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_surface")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_add_surface_native(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
+    private static partial byte acacia_nav3d_builder_add_surface_native(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
 
-    internal static byte acacia_nav_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id)
+    internal static byte acacia_nav3d_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
+            return acacia_nav3d_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
+            return acacia_nav3d_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_surface", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_surface", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_box")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_obstacle_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_add_obstacle_box_native(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+    private static partial byte acacia_nav3d_builder_add_obstacle_box_native(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
 
-    internal static byte acacia_nav_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y)
+    internal static byte acacia_nav3d_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+            return acacia_nav3d_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+            return acacia_nav3d_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_obstacle_box", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_obstacle_box", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_capsule")]
+    /// <summary>Append a cylinder obstacle to the builder. Requires positive finite height and radius.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_obstacle_cylinder")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_add_obstacle_capsule_native(ulong handle, Vec3 @base, float height, float radius);
+    private static partial byte acacia_nav3d_builder_add_obstacle_cylinder_native(ulong handle, Vec3 @base, float height, float radius);
 
-    internal static byte acacia_nav_builder_add_obstacle_capsule(ulong handle, Vec3 @base, float height, float radius)
+    internal static byte acacia_nav3d_builder_add_obstacle_cylinder(ulong handle, Vec3 @base, float height, float radius)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_add_obstacle_capsule_native(handle, @base, height, radius);
+            return acacia_nav3d_builder_add_obstacle_cylinder_native(handle, @base, height, radius);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_add_obstacle_capsule_native(handle, @base, height, radius);
+            return acacia_nav3d_builder_add_obstacle_cylinder_native(handle, @base, height, radius);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_obstacle_capsule", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_obstacle_cylinder", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_area_modifier")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_area_modifier")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_add_area_modifier_native(ulong handle, Vec3 min, Vec3 max, byte area_id);
+    private static partial byte acacia_nav3d_builder_add_area_modifier_native(ulong handle, Vec3 min, Vec3 max, byte area_id);
 
-    internal static byte acacia_nav_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id)
+    internal static byte acacia_nav3d_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_add_area_modifier_native(handle, min, max, area_id);
+            return acacia_nav3d_builder_add_area_modifier_native(handle, min, max, area_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_add_area_modifier_native(handle, min, max, area_id);
+            return acacia_nav3d_builder_add_area_modifier_native(handle, min, max, area_id);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_area_modifier", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_area_modifier", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_off_mesh_link")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_builder_add_off_mesh_link_native(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+    private static partial byte acacia_nav3d_builder_add_off_mesh_link_native(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
 
-    internal static byte acacia_nav_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id)
+    internal static byte acacia_nav3d_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_builder_add_off_mesh_link", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav3d_builder_add_off_mesh_link", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_bake_tiled")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_bake_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_nav_builder_bake_tiled_native(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+    private static partial ulong acacia_nav3d_builder_bake_tiled_native(ulong handle, FfiNavMeshBakeSettings3D settings, float tile_size, uint agent_type_id);
 
-    internal static ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id)
+    internal static ulong acacia_nav3d_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings3D settings, float tile_size, uint agent_type_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
+            return acacia_nav3d_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
+            return acacia_nav3d_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_bake_tiled", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_bake_tiled", __ffiStart);
         }
     }
 
@@ -29621,48 +29621,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer and write the total count to `out_required`. Grow and retry while the total exceeds the capacity; a null buffer asks only for the count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_loaded_agent_types")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_debug_loaded_agent_types")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity, IntPtr out_required);
+    private static partial StatusCode acacia_nav3d_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity, IntPtr out_required);
 
-    internal static StatusCode acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity, IntPtr out_required)
+    internal static StatusCode acacia_nav3d_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity, IntPtr out_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
+            return acacia_nav3d_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
+            return acacia_nav3d_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_loaded_agent_types", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_debug_loaded_agent_types", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_stats")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_debug_get_stats")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav_debug_get_stats_native(uint agent_type_id, IntPtr out_stats);
+    private static partial byte acacia_nav3d_debug_get_stats_native(uint agent_type_id, IntPtr out_stats);
 
-    internal static byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats)
+    internal static byte acacia_nav3d_debug_get_stats(uint agent_type_id, IntPtr out_stats)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
+            return acacia_nav3d_debug_get_stats_native(agent_type_id, out_stats);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
+            return acacia_nav3d_debug_get_stats_native(agent_type_id, out_stats);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_get_stats", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_debug_get_stats", __ffiStart);
         }
     }
 

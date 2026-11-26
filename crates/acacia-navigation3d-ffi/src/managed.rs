@@ -9,7 +9,7 @@ use glam::Vec3;
 /// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshHit {
+pub struct FfiNavMeshHit3D {
     pub position: FfiVec3,
     pub normal: FfiVec3,
     pub distance: f32,
@@ -17,7 +17,7 @@ pub struct FfiNavMeshHit {
     pub area: u32,
 }
 
-/// Status code returned by acacia_nav_find_path / try_take when the path
+/// Status code returned by acacia_nav3d_find_path / try_take when the path
 /// buffer is too small to hold the entire path. The returned value is the
 /// number of waypoints actually written; the out_count slot is filled with
 /// the requested total length so the caller can grow and retry.

@@ -70,11 +70,11 @@ public static class NavMeshDebug3D
                     fixed (uint* ptr = buffer)
                     {
                         ThrowIfFailed(
-                            NativeMethods.acacia_nav_debug_loaded_agent_types(
+                            NativeMethods.acacia_nav3d_debug_loaded_agent_types(
                                 (IntPtr)ptr,
                                 capacity,
                                 (IntPtr)(&required)),
-                            "acacia_nav_debug_loaded_agent_types failed");
+                            "acacia_nav3d_debug_loaded_agent_types failed");
                     }
                     if (required > capacity)
                     {
@@ -101,8 +101,8 @@ public static class NavMeshDebug3D
     {
         unsafe
         {
-            FfiNavMeshStats stats = default;
-            byte ok = NativeMethods.acacia_nav_debug_get_stats(
+            FfiNavMeshStats3D stats = default;
+            byte ok = NativeMethods.acacia_nav3d_debug_get_stats(
                 (uint)agentTypeId,
                 (IntPtr)(&stats));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(GetStats)))

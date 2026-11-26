@@ -65,13 +65,13 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void FfiNavMeshHit_Field_Offsets_Are_Stable()
+    public void FfiNavMeshHit3D_Field_Offsets_Are_Stable()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit>("Position").ToInt32());
-        Assert.Equal(12, Marshal.OffsetOf<FfiNavMeshHit>("Normal").ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit>("Distance").ToInt32());
-        Assert.Equal(28, Marshal.OffsetOf<FfiNavMeshHit>("PolygonIndex").ToInt32());
-        Assert.Equal(32, Marshal.OffsetOf<FfiNavMeshHit>("Area").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit3D>("Position").ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiNavMeshHit3D>("Normal").ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit3D>("Distance").ToInt32());
+        Assert.Equal(28, Marshal.OffsetOf<FfiNavMeshHit3D>("PolygonIndex").ToInt32());
+        Assert.Equal(32, Marshal.OffsetOf<FfiNavMeshHit3D>("Area").ToInt32());
     }
 
     // ---------------------------------------------------------------------

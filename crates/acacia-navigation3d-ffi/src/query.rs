@@ -5,7 +5,7 @@ use acacia_navigation3d::{NavPath3D, NavigationWorld3D, PathHandle3D};
 use acacia_scripting_core::abi::{ArgError, query_out_slice};
 use acacia_scripting_core::report;
 
-use crate::managed::{FfiNavMeshHit, vec3_from_ffi, write_path_into_buffer};
+use crate::managed::{FfiNavMeshHit3D, vec3_from_ffi, write_path_into_buffer};
 use crate::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
     FFI_TRUE, ffi_bool,
@@ -68,7 +68,7 @@ fn lock_registry() -> std::sync::MutexGuard<'static, HandleRegistry> {
 /// null to ask only for the counts.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_find_path(
+pub unsafe extern "C" fn acacia_nav3d_find_path(
     start: FfiVec3,
     goal: FfiVec3,
     agent_type_id: u32,
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn acacia_nav_find_path(
 /// Safe to call from any thread that has the world pointer set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_find_path_async(
+pub extern "C" fn acacia_nav3d_find_path_async(
     start: FfiVec3,
     goal: FfiVec3,
     agent_type_id: u32,
@@ -153,7 +153,7 @@ pub extern "C" fn acacia_nav_find_path_async(
 /// Safe to call from any thread.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
+pub extern "C" fn acacia_nav3d_path_handle_is_complete(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }
@@ -170,7 +170,7 @@ pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
 /// ERROR_PENDING, TRUNCATED).
 ///
 /// On success the handle's result is consumed; the handle remains in the
-/// registry (and must be destroyed via [`acacia_nav_path_handle_destroy`]).
+/// registry (and must be destroyed via [`acacia_nav3d_path_handle_destroy`]).
 ///
 /// # Safety
 ///
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
 /// null to ask only for the counts.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
+pub unsafe extern "C" fn acacia_nav3d_path_handle_try_take(
     handle: u64,
     out_waypoints: *mut FfiVec3,
     out_capacity: u32,
@@ -228,7 +228,7 @@ pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
 /// Release an async pathfind handle. No-op for handle 0 or unknown ids.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
+pub extern "C" fn acacia_nav3d_path_handle_destroy(handle: u64) {
     if handle == 0 {
         return;
     }
@@ -240,11 +240,11 @@ pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
 /// Returns true and fills `out_hit` if a point was found.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_sample_position(
+pub extern "C" fn acacia_nav3d_sample_position(
     world_pos: FfiVec3,
     max_distance: f32,
     agent_type_id: u32,
-    out_hit: Out<'_, FfiNavMeshHit>,
+    out_hit: Out<'_, FfiNavMeshHit3D>,
 ) -> u8 {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
@@ -265,7 +265,7 @@ pub extern "C" fn acacia_nav_sample_position(
     };
     match hit {
         Some(hit) => {
-            out_hit.write(FfiNavMeshHit {
+            out_hit.write(FfiNavMeshHit3D {
                 position: FfiVec3::from(hit.position),
                 normal: FfiVec3::from(hit.normal),
                 distance: hit.distance,
@@ -282,11 +282,11 @@ pub extern "C" fn acacia_nav_sample_position(
 /// the mesh (hit an edge); the exit point is written into `out_hit`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_raycast(
+pub extern "C" fn acacia_nav3d_raycast(
     start: FfiVec3,
     end: FfiVec3,
     agent_type_id: u32,
-    out_hit: Out<'_, FfiNavMeshHit>,
+    out_hit: Out<'_, FfiNavMeshHit3D>,
 ) -> u8 {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
@@ -307,7 +307,7 @@ pub extern "C" fn acacia_nav_raycast(
     };
     match result {
         Some(result) => {
-            out_hit.write(FfiNavMeshHit {
+            out_hit.write(FfiNavMeshHit3D {
                 position: FfiVec3::from(result.position),
                 normal: FfiVec3::from(result.normal),
                 distance: result.distance,
@@ -329,7 +329,11 @@ pub extern "C" fn acacia_nav_raycast(
 /// Safe to call from any thread that has the world pointer set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
+pub extern "C" fn acacia_nav3d_is_reachable(
+    start: FfiVec3,
+    goal: FfiVec3,
+    agent_type_id: u32,
+) -> u8 {
     match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
