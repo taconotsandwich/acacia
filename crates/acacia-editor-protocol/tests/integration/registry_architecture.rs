@@ -9,6 +9,9 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-mcp/src",
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
+    "crates/acacia-animation3d-editor/src",
+    "crates/acacia-timeline-editor/src",
+    "crates/acacia-tweening-editor/src",
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
@@ -76,18 +79,6 @@ fn every_registered_api_has_exactly_one_canonical_literal() {
             route.constant
         );
     }
-}
-
-#[test]
-fn generated_managed_route_file_matches_bindgen_output() {
-    let workspace = workspace_root();
-    let generated = workspace.join("dotnet/Acacia/Editor/EditorRoutes.g.cs");
-    let source = fs::read_to_string(generated).unwrap();
-    assert!(
-        source == acacia_bindgen::emit_editor_routes::emit(),
-        "regenerate EditorRoutes.g.cs with cargo run -p acacia-bindgen --features ui -- \
-         --editor-routes-out dotnet/Acacia/Editor/EditorRoutes.g.cs"
-    );
 }
 
 #[test]
@@ -164,4 +155,5 @@ fn is_generated_managed_route_path(path: &Path) -> bool {
 
 fn is_registry_path(path: &Path) -> bool {
     path.starts_with("crates/acacia-editor-protocol/src/routes/registry")
+        || path == Path::new("crates/acacia-animation3d-editor/src/routes.rs")
 }

@@ -6,7 +6,6 @@ use glam::Vec2;
 
 use super::ViewportRenderer;
 use super::picking2d_geometry::SpriteQuad;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::picking2d_geometry::canvas2d_world_hit;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 use super::picking2d_geometry::terrain2d_world_hit;
@@ -21,7 +20,6 @@ enum Pick2dKey {
     /// in. Picking has no frame's atlas table, so it encodes atlas index 0.
     Painter(u128),
     /// A world-space canvas, which the UI draws after the 2D pass.
-    #[cfg(feature = "editor-package-acacia-ui")]
     Canvas(i32),
 }
 
@@ -129,7 +127,6 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
             }
         });
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     {
         renderer
             .app

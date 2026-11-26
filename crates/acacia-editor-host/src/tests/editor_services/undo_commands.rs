@@ -22,7 +22,7 @@ fn operation(api: &str, value: serde_json::Value) -> EditorHostRequest {
 
 #[test]
 fn execute_applies_and_records_one_step_and_joins_an_open_scope() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().new_world(None);
     let create = || {
         operation(
@@ -92,7 +92,7 @@ fn execute_applies_and_records_one_step_and_joins_an_open_scope() {
 
 #[test]
 fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().new_world(None);
     let before = services.session().borrow().snapshot();
     let node = before.nodes[0].id.clone();
@@ -147,7 +147,7 @@ fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
 
 #[test]
 fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     for kind in [
         "ImportAsset",
         "ReimportAsset",
@@ -184,7 +184,7 @@ fn applied_rename_services() -> std::rc::Rc<crate::editor_services::EditorServic
         "After",
         NodeDimension::General,
     )]);
-    crate::startup::tests::services_for_session(EditorSession::from_state(state))
+    crate::editor_services::fixture::services_for_session(EditorSession::from_state(state))
 }
 
 fn recorded_rename(new_name: &str) -> EditorHostRequest {
@@ -306,7 +306,7 @@ fn record_refuses_descriptors_without_a_complete_inverse() {
 
 #[test]
 fn clear_empties_both_stacks_without_reverting_the_current_edit() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
     services.session().borrow_mut().activate_tool("rotate");
     assert!(
@@ -355,7 +355,7 @@ fn clear_empties_both_stacks_without_reverting_the_current_edit() {
 
 #[test]
 fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
     let scope = services
         .session()
@@ -402,7 +402,7 @@ fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
 
 fn assert_refused_during_play(api_name: &str) {
     for paused in [false, true] {
-        let services = crate::startup::tests::services_for_session(
+        let services = crate::editor_services::fixture::services_for_session(
             crate::test_play_backend::session(crate::test_play_backend::Backend::default()),
         );
         services

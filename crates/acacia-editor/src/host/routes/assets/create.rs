@@ -1,10 +1,5 @@
 #[cfg(feature = "editor-package-acacia-rendering")]
 use crate::host::optional_color_arg;
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline"
-))]
-use crate::host::request_number;
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
@@ -58,34 +53,5 @@ impl EditorSession {
         };
         let (result, asset_id) = self.create_data_asset(&type_name, &name);
         command_response(result, asset_id.map(EditorHostValue::String))
-    }
-
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub(super) fn assets_create_animation_clip_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let name = match string_arg(request, "name") {
-            Ok(name) => name,
-            Err(response) => return response,
-        };
-        let duration = request_number(request, "duration").unwrap_or(1.0) as f32;
-        let sample_rate = request_number(request, "sampleRate").unwrap_or(30.0) as f32;
-        let (result, path) = self.create_animation_clip(&name, duration, sample_rate);
-        command_response(result, path.map(EditorHostValue::String))
-    }
-
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn assets_create_timeline_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let name = match string_arg(request, "name") {
-            Ok(name) => name,
-            Err(response) => return response,
-        };
-        let duration = request_number(request, "duration").unwrap_or(5.0) as f32;
-        let (result, path) = self.create_timeline(&name, duration);
-        command_response(result, path.map(EditorHostValue::String))
     }
 }

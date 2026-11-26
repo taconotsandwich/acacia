@@ -1,12 +1,10 @@
 fn main() {
-    #[cfg(feature = "editor-package-acacia-rendering")]
     bake_editor_shader_library();
 }
 
 // The viewports render on the device the editor presents with, which runs the
 // target's native backend or wgpu, whichever the editor was launched on, so
 // the library holds both backends' artifacts.
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_editor_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorApp,

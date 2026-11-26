@@ -363,7 +363,7 @@ isolation-editor-host-cli-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-ui-lint:
-    cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-editor-host -p acacia-timeline-editor --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support --locked -- -D warnings
 
 # scripting core default-feature lint
 [private, group("feature-isolation")]

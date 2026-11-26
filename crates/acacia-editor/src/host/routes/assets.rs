@@ -8,13 +8,6 @@ mod ui_documents;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AssetsRoute};
 
-#[cfg(any(
-    not(feature = "editor-package-acacia-rendering3d"),
-    not(feature = "editor-package-acacia-rendering"),
-    not(feature = "editor-package-acacia-ui"),
-    not(feature = "editor-package-acacia-animation3d"),
-    not(feature = "editor-package-acacia-timeline")
-))]
 use acacia_editor_protocol::EditorHostErrorKind;
 
 use crate::{
@@ -51,16 +44,18 @@ pub(in crate::host) fn dispatch(
         }
         #[cfg(not(feature = "editor-package-acacia-ui"))]
         AssetsRoute::AssetsEditorAssetsCreateUIDocument => unavailable("acacia-ui"),
-        #[cfg(feature = "editor-package-acacia-animation3d")]
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => {
-            host.assets_create_animation_clip_route(request)
+            match crate::package::new_asset("animation-clip").and_then(|kind| kind.create_route) {
+                Some(route) => route(host, request),
+                None => unavailable("acacia-animation3d"),
+            }
         }
-        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
-        AssetsRoute::AssetsEditorAssetsCreateAnimationClip => unavailable("acacia-animation3d"),
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        AssetsRoute::AssetsEditorAssetsCreateTimeline => host.assets_create_timeline_route(request),
-        #[cfg(not(feature = "editor-package-acacia-timeline"))]
-        AssetsRoute::AssetsEditorAssetsCreateTimeline => unavailable("acacia-timeline"),
+        AssetsRoute::AssetsEditorAssetsCreateTimeline => {
+            match crate::package::new_asset("timeline").and_then(|kind| kind.create_route) {
+                Some(route) => route(host, request),
+                None => unavailable("acacia-timeline"),
+            }
+        }
         AssetsRoute::AssetsAssetImporterRegistryGetImporters => {
             snapshot_queries::importer_registry(&host.snapshot())
         }
@@ -163,13 +158,6 @@ fn with_ui_package(
     }
 }
 
-#[cfg(any(
-    not(feature = "editor-package-acacia-rendering3d"),
-    not(feature = "editor-package-acacia-rendering"),
-    not(feature = "editor-package-acacia-ui"),
-    not(feature = "editor-package-acacia-animation3d"),
-    not(feature = "editor-package-acacia-timeline")
-))]
 fn unavailable(package: &str) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::MissingRoute,

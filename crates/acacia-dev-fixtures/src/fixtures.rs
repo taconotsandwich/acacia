@@ -59,6 +59,8 @@ pub const PLAY_CHILD: Fixture = Fixture {
         "acacia-play-child",
         "--bin",
         "acacia-play-child",
+        "--features",
+        "test-support",
     ],
     executable: binary("Play child fixture", &["acacia-play-child"]),
     published: PLAY_CHILD_FIXTURE,
@@ -71,6 +73,8 @@ pub const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
         "acacia-play-child",
         "--example",
         "controlled-play-child",
+        "--features",
+        "test-support",
     ],
     executable: CargoArtifactSelector {
         label: "controlled-clock Play child fixture",

@@ -1,6 +1,31 @@
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
 
+// The inspection providers the package editors link; acceptance depends on
+// the package editors on unix only.
+#[cfg(all(unix, feature = "acacia-editor"))]
+mod inspection;
+
+// The package editors driven through a live editor host, with the import
+// worker fixture its project loads use.
+#[cfg(all(unix, feature = "acacia-graph", feature = "import-worker-fixtures"))]
+mod package_windows;
+
+// The generated glTF rig the animation inspector and the timeline previews
+// import.
+#[cfg(all(
+    unix,
+    feature = "acacia-animation3d",
+    feature = "import-worker-fixtures",
+    any(feature = "acacia-graph", feature = "acacia-timeline")
+))]
+#[path = "../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
+mod rig;
+
+// The route registry with the package routes the editor app links.
+#[cfg(all(unix, feature = "acacia-graph", feature = "acacia-animation3d"))]
+mod route_registry;
+
 // The checked-in Gherkin corpus against the scenario harness.
 #[cfg(feature = "harness")]
 mod feature_contract;
@@ -45,10 +70,22 @@ mod core_vertical;
 mod tween_camera_targets;
 
 // Each module below spans two packages.
+#[cfg(all(
+    feature = "acacia-editor",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-audio"
+))]
+mod animation2d_audio;
+// The Animation panel's 3D previews in the editor shell, which the 3D renderer
+// draws: a skeletal clip's pose, and an inverse kinematics target dragged in
+// the asset preview.
+#[cfg(all(unix, feature = "shell-panels", feature = "acacia-rendering3d"))]
+mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
-mod graph_animation3d;
+mod graph_animation3d_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]
 mod graph_audio;
 #[cfg(all(feature = "harness", feature = "acacia-import-aseprite"))]
@@ -96,13 +133,54 @@ mod import_ui_copy_assets;
 mod import_ui_documents;
 #[cfg(all(unix, feature = "harness", feature = "acacia-video"))]
 mod import_video_supervisor;
+// Audio in Play beside input, and beside the Game View it presents into. The
+// audio editor is a dependency on unix only.
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-audio",
+    any(feature = "acacia-input", feature = "acacia-rendering")
+))]
+mod audio_play;
+// The Graph panel authoring 3D animation graphs in the editor shell, through a
+// live editor host, with the Animation panel that previews them.
+#[cfg(all(unix, feature = "shell-panels"))]
+mod graph_animation3d;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]
 mod terrain2d_physics2d;
+// The package editors' overlays in the editor shell, through a live editor host
+// and the managed editor, and the editor driver the shell's own tests use. The
+// overlay tests share it, and with it their turn at the one managed editor
+// session; the package panels' tests use it too. The shell and the package
+// editors are dependencies on unix only.
+#[cfg(all(unix, any(feature = "shell-overlays", feature = "shell-panels")))]
+#[allow(dead_code)]
+#[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
+mod editor_driver;
+#[cfg(all(unix, feature = "shell-overlays"))]
+mod terrain_point_overlay;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
+#[cfg(all(unix, feature = "shell-overlays"))]
+mod tilemap_palette;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]
 mod tilemap_physics2d;
+// The timeline editor beside 3D clips and montages, and beside materials.
+#[cfg(all(
+    unix,
+    feature = "acacia-timeline",
+    feature = "acacia-animation3d",
+    feature = "import-worker-fixtures"
+))]
+mod timeline_animation3d;
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-timeline",
+    feature = "acacia-rendering"
+))]
+mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;

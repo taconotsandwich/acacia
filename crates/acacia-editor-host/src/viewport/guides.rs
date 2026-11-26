@@ -8,18 +8,14 @@ use super::drawing::OverlayMarks;
 
 const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
 const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
-#[cfg(feature = "editor-package-acacia-ui")]
 const EDITOR_GUIDE_CANVAS: [u8; 4] = [54, 230, 190, 185];
-#[cfg(feature = "editor-package-acacia-ui")]
 const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
-#[cfg(feature = "editor-package-acacia-ui")]
 const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
 
 impl ViewportRenderer {
     pub(super) fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
         self.draw_camera_guides(marks);
         self.draw_light_guides(marks);
-        #[cfg(feature = "editor-package-acacia-ui")]
         self.draw_canvas_guides(marks);
     }
 
@@ -76,7 +72,6 @@ impl ViewportRenderer {
             });
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn draw_canvas_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
         self.app
@@ -130,7 +125,6 @@ impl ViewportRenderer {
             });
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn screen_canvas_authoring_rect(
         &self,
         canvas: &acacia_ui::UICanvas,
@@ -147,7 +141,6 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn viewport_authoring_frame_rect(&self) -> Option<[u32; 4]> {
         if self.width < 3 || self.height < 3 {
             return None;

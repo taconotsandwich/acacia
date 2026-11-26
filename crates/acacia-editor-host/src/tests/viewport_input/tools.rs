@@ -40,7 +40,7 @@ impl Tools {
         let mut session = EditorSession::new();
         assert!(session.new_world(None).is_success());
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
-        let services = crate::startup::tests::services_for_session(session);
+        let services = crate::editor_services::fixture::services_for_session(session);
         let document = CoreClrDeclarationProducer
             .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();

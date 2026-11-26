@@ -6,6 +6,21 @@ use acacia_script_rs::ScriptCtx;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 impl EditorShell {
+    pub(super) fn next_frame_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
+        [
+            self.notifications.next_expiry(now),
+            self.menus.next_expiry(now),
+        ]
+        .into_iter()
+        .chain(
+            self.panels
+                .iter()
+                .map(|panel| panel.next_expiry(now, session)),
+        )
+        .flatten()
+        .reduce(f64::min)
+    }
+
     pub(super) fn update_window_focus(
         &mut self,
         cx: &ScriptCtx,
@@ -62,10 +77,7 @@ impl acacia_script_rs::OnDisable for EditorShell {
                     services.focus_extension_window(Some(&previous), None)
                 });
             }
-            self.graph.cancel(&session);
-            self.animation.cancel(&session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(&session));
+            self.cancel_panels(cx.elapsed(), &session);
             self.assets.cancel(&session);
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);

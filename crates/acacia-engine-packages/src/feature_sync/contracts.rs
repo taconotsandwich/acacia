@@ -299,19 +299,14 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
 ) -> Result<EnginePackageContextReport, String> {
     let owners = crate_ownership_map();
     let mut mismatches = Vec::new();
+    let workspace = CargoWorkspace::read(root)?;
     for &crate_name in owners.keys() {
-        if !root
-            .join("crates")
-            .join(crate_name)
-            .join("Cargo.toml")
-            .exists()
-        {
+        if workspace.member(crate_name).is_none() {
             mismatches.push(format!(
-                "owned crate {crate_name} has no crates/{crate_name}/Cargo.toml"
+                "owned crate {crate_name} is not a workspace member"
             ));
         }
     }
-    let workspace = CargoWorkspace::read(root)?;
     let member = |manifest: &Path| {
         workspace
             .member_at(manifest)

@@ -16,7 +16,6 @@ fn main() {
     acacia_engine_packages::emit_compiled_packages(
         acacia_engine_packages::CargoFeatureContext::EditorRuntime,
     );
-    #[cfg(feature = "editor-package-acacia-rendering")]
     bake_shader_library();
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
@@ -30,7 +29,6 @@ fn main() {
 // like the editor shell's viewport does. Its device runs
 // the target's native backend or wgpu, whichever the editor was launched on,
 // so the library holds both backends' artifacts.
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorRuntime,

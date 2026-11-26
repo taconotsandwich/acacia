@@ -4,7 +4,7 @@ fn project_asset_stem_validation_lives_in_paths_module() {
     let paths_src = include_str!("../../project/paths.rs");
 
     assert!(
-        paths_src.contains("pub(super) fn normalize_asset_stem("),
+        paths_src.contains("pub fn normalize_asset_stem("),
         "project path module must own asset stem validation"
     );
     assert!(

@@ -7,7 +7,7 @@ use acacia_editor::{
 use acacia_editor_ui::workflow::EditorWorkflow;
 use std::sync::atomic::Ordering;
 
-#[path = "../../examples/audio_live/backend.rs"]
+#[path = "transport/backend.rs"]
 mod backend;
 pub(super) use backend::Backend;
 

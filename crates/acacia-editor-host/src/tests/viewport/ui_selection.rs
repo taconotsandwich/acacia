@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn preview_click_selects_authored_element_in_overlay_mode() {
     let mut renderer = ViewportRenderer::new(320, 240);
@@ -35,10 +34,7 @@ fn preview_click_selects_authored_element_in_overlay_mode() {
     );
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn preview_click_selects_authored_element_in_screen_camera_mode() {
     let mut renderer = ViewportRenderer::new(320, 240);
@@ -87,7 +83,6 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
 
 /// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
 /// taffy origins root -> element, mirroring the production highlight derivation.
-#[cfg(feature = "editor-package-acacia-ui")]
 fn preview_element_rect(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
     let dom_index = preview_dom_index(state, acacia_id);
     let mut path = Vec::new();
@@ -109,17 +104,14 @@ fn preview_element_rect(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -
     [x, y, w, h]
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn approx4(a: [f32; 4], b: [f32; 4]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-3)
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn approx2(a: [f32; 2], b: [f32; 2]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-3)
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
     let mut renderer = ViewportRenderer::new(320, 240);
@@ -141,10 +133,7 @@ fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
     );
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
     let mut renderer = ViewportRenderer::new(320, 240);
@@ -176,7 +165,6 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn preview_selection_highlight_clears_and_ignores_missing_ids() {
     let mut renderer = ViewportRenderer::new(320, 240);
@@ -204,7 +192,6 @@ fn preview_selection_highlight_clears_and_ignores_missing_ids() {
 /// list, positioned as the outline of the selected element's layout rect. The
 /// transparent fixture elements contribute no rects of their own, so the accent
 /// rects are exactly the highlight.
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
     let mut renderer = ViewportRenderer::new(320, 240);

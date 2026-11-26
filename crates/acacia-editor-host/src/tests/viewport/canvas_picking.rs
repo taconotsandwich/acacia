@@ -1,9 +1,6 @@
 use super::*;
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
     let mut r = ViewportRenderer::new(256, 256);
@@ -30,10 +27,7 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
     assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("canvas"));
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn world_space_canvas_2d_surface_detects_local_placement_before_tick() {
     let mut r = ViewportRenderer::new(256, 256);
@@ -109,10 +103,7 @@ fn sprite_world_hit_inverse_handles_negative_scale() {
     ));
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn canvas2d_world_hit_honors_rotation_and_degenerate_scale() {
     let transform = GlobalTransform2D {

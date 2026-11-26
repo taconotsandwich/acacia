@@ -13,8 +13,7 @@ use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
-mod actions;
-mod animation;
+pub mod actions;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;
@@ -25,45 +24,45 @@ mod asset_preview;
 mod asset_structure;
 mod browser;
 mod build;
-mod collection_elements;
+pub mod collection_elements;
 mod combo;
 mod component_guis;
 mod component_icons;
 pub mod dock;
-mod elements;
+pub mod elements;
 mod extension_keys;
 mod follow_up;
 pub mod game_text;
-mod graph;
 mod hierarchy;
 mod inspector;
 mod key_claims;
-mod list_field;
+pub mod list_field;
 pub mod managed_windows;
 mod menus;
 mod modal;
 mod native_context;
 mod notifications;
+pub mod panels;
 pub mod platform;
-mod presentation;
+pub mod presentation;
 pub mod profiler;
 mod projects;
-mod reference_field;
+pub mod reference_field;
 mod rename;
 mod shell_commands;
 mod shell_dock;
 mod shell_keys;
 mod shell_lifecycle;
+mod shell_packages;
 mod shell_presentation;
 mod shell_surfaces;
-mod slider;
+pub mod slider;
 pub mod surfaces;
 pub mod thumbnails;
-mod timeline;
 mod tree_drag;
 mod tree_input;
 mod viewport;
-mod wheel;
+pub mod wheel;
 pub mod workflow;
 
 #[script(access(
@@ -128,9 +127,7 @@ pub struct EditorShell {
     assets: asset_browser::AssetBrowser,
     asset_actions: asset_actions::AssetActions,
     asset_drag: asset_drag::AssetDrag,
-    timeline: timeline::Timeline,
-    animation: animation::Animation,
-    graph: graph::Graph,
+    panels: panels::Panels,
     follow_up: follow_up::FollowUp,
 }
 
@@ -153,9 +150,7 @@ impl Update for EditorShell {
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.inspector.picker_icons.poll(&snapshot));
             found.extend(self.hierarchy.icons.poll(&snapshot));
-            found.extend(self.timeline.poll(&snapshot));
-            found.extend(self.animation.poll(&snapshot));
-            found.extend(self.graph.poll(&snapshot));
+            self.poll_package_elements(&snapshot, &mut found);
             found.extend(self.menus.poll(&snapshot));
         }
         let dock_bounds = self.current_dock_bounds(cx);
@@ -207,9 +202,6 @@ impl Update for EditorShell {
             cx.resource::<WindowInputFrames>(),
         ) {
             cancel_dock = self.dock.lost_capture(&snapshot, &frames);
-            changed |=
-                self.graph
-                    .observe(&snapshot, &frames, &self.elements, &session, cx.elapsed());
             changed |= self
                 .assets
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -217,29 +209,13 @@ impl Update for EditorShell {
                 .tree_drag
                 .observe(&snapshot, &frames, &self.elements, &session);
             changed |= self.asset_drag.observe(&snapshot, &frames, &session);
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "timeline")
-            });
-            if let Some(result) =
-                self.timeline
-                    .observe(&snapshot, &frames, &self.elements, visible, &session)
-            {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-            }
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "animation")
-            });
-            changed |=
-                self.animation
-                    .observe(&snapshot, &frames, &self.elements, visible, &session);
-            changed |= self.animation.update(visible, cx.elapsed(), &session);
+            changed |= self.observe_package_panels(
+                &snapshot,
+                &frames,
+                dock_frame.as_ref(),
+                &session,
+                cx.elapsed(),
+            );
         }
         if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             changed |= self.dock.cancel(&mut dock);
@@ -314,20 +290,19 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            changed |= self.graph.observe_event(event);
+            for panel in self.panels.iter_mut() {
+                changed |= panel.observe_event(event);
+            }
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                     self.dock.cancel(&mut dock);
                 }
-                self.graph.cancel(&session);
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
-                self.animation.cancel(&session);
-                self.notifications
-                    .report(cx.elapsed(), self.timeline.cancel(&session));
+                self.cancel_panels(cx.elapsed(), &session);
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -361,11 +336,11 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some((field, anchor)) = self
-                .graph
-                .reference_field(event)
-                .or_else(|| self.animation.reference_field(event, &session))
-            {
+            let reference = self
+                .panels
+                .iter()
+                .find_map(|panel| panel.reference_field(event, &session));
+            if let Some((field, anchor)) = reference {
                 self.inspector.open_reference(field, anchor);
                 changed = true;
                 continue;
@@ -373,14 +348,10 @@ impl Update for EditorShell {
             if let Some(result) = cx
                 .resource::<UiPresentationSnapshot>()
                 .and_then(|snapshot| {
-                    self.graph.handle(
-                        event,
-                        dock_frame.as_ref().map(|frame| &frame.owner),
-                        &snapshot,
-                        &self.elements,
-                        &session,
-                        cx.elapsed(),
-                    )
+                    let owner = dock_frame.as_ref().map(|frame| &frame.owner);
+                    self.panels.iter_mut().find_map(|panel| {
+                        panel.handle_early(event, owner, &snapshot, &self.elements, &session, now)
+                    })
                 })
             {
                 self.notifications.report(cx.elapsed(), result);
@@ -480,12 +451,22 @@ impl Update for EditorShell {
                         .handle(event, &session, &self.elements, cx.elapsed())
                 })
                 .or_else(|| asset_structure::handle(event, &session))
-                .or_else(|| {
-                    self.animation
-                        .preview_pointer(event, self.asset_preview.bounds(), &session)
-                })
-                .or_else(|| self.asset_preview.handle(event, &session))
             {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            let bounds = self.asset_preview.bounds();
+            if let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.handle_preview(event, bounds, &session))
+            {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            if let Some(result) = self.asset_preview.handle(event, &session) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -507,12 +488,11 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = self.timeline.handle(event, &session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
-            }
-            if let Some(result) = self.animation.handle(event, &session) {
+            if let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.handle(event, &session))
+            {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -538,10 +518,7 @@ impl Update for EditorShell {
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 changed |= self.dock.cancel(&mut dock);
             }
-            changed |= self.graph.cancel(&session);
-            changed |= self.animation.cancel(&session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(&session));
+            changed |= self.cancel_panels(cx.elapsed(), &session);
             self.viewport.release(&session);
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);
@@ -581,15 +558,7 @@ impl Update for EditorShell {
         );
         // Nothing but time dismisses a message or ends a flash, so the frame
         // that shows it is asked for ahead, as is the one a submenu opens on.
-        let expiry = [
-            self.notifications.next_expiry(now),
-            self.graph.next_expiry(now),
-            self.menus.next_expiry(now),
-            self.animation.next_expiry(now, &session),
-        ]
-        .into_iter()
-        .flatten()
-        .reduce(f64::min);
+        let expiry = self.next_frame_expiry(now, &session);
         if let (Some(left), Some(mut commands)) =
             (expiry, cx.resource_mut::<UiPresentationCommands>())
         {

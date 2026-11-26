@@ -90,7 +90,6 @@ impl TweenFramePreview {
 fn refresh_derived(world: &mut World) {
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();
-    #[cfg(feature = "editor-package-acacia-ui")]
     if world.get_resource::<acacia_ui::UiDocumentStore>().is_some() {
         acacia_ui::systems::ui_style_resolution_system(world);
         acacia_ui::systems::ui_layout_system(world);
@@ -99,4 +98,5 @@ fn refresh_derived(world: &mut World) {
 }
 
 #[cfg(test)]
+#[path = "tests/tween_preview/mod.rs"]
 mod tests;

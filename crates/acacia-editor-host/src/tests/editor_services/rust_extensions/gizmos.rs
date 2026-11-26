@@ -40,7 +40,7 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
     state.new_world("assets/worlds/main.acacia");
     state.set_nodes(vec![first, other]);
     state.select_node(selected);
-    let services = crate::startup::tests::services_for_session(
+    let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::from_state(state),
     );
     fixture.install(&services);

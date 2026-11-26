@@ -220,10 +220,6 @@ fn picking_a_type_outside_the_reference_contract_is_an_error() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), HEAL_ACTION);
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn create_data_asset_leaves_reference_fields_null() {
     let (temp, mut state, service) = project_for_create(Some(&ability_manifest()));

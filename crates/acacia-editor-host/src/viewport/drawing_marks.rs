@@ -101,7 +101,6 @@ impl OverlayMarks {
         self.line((x, y - radius), (x, y + radius), color);
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(in super::super) fn screen_rect(&mut self, rect: [u32; 4], color: [u8; 4]) {
         let [x, y, w, h] = rect;
         if self.width == 0 || self.height == 0 || w == 0 || h == 0 {
@@ -117,17 +116,12 @@ impl OverlayMarks {
         self.polyline(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], color);
     }
 
-    #[cfg(any(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
     pub(in super::super) fn polyline(&mut self, points: &[(i32, i32); 4], color: [u8; 4]) {
         for index in 0..points.len() {
             self.line(points[index], points[(index + 1) % points.len()], color);
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(in super::super) fn projected_polyline(
         &mut self,
         points: &[Option<(i32, i32)>; 4],

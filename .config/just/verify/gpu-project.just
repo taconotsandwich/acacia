@@ -34,7 +34,7 @@ gpu-project-tests-viewport-capture:
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 gpu-runtime-offscreen-render: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --test render_frame --locked --
+    cargo test -p acacia-editor-runtime --test render_frame --features test-support --locked --
 
 # Play against the CLI-built player of a whole project, frame for frame
 [private, group("gpu"), group("gpu-runtime")]
@@ -46,7 +46,7 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 [env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
-    cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --locked --
+    cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures,test-support --test project_frames --locked --
 
 # Check runtime package rendering.
 [private, group("gpu"), group("gpu-runtime")]
@@ -55,7 +55,7 @@ gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acac
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-packages:
-    cargo test --locked -p acacia-editor-runtime --lib full::tests::package_parity::
+    cargo test --locked -p acacia-editor-runtime --features test-support --lib full::tests::package_parity::
 
 # Check runtime frame presentation.
 [private, group("gpu"), group("gpu-runtime")]
@@ -64,7 +64,7 @@ gpu-runtime-packages:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-present:
-    cargo test -p acacia-editor-runtime --lib full::tests::present:: --locked
+    cargo test -p acacia-editor-runtime --features test-support --lib full::tests::present:: --locked
 
 # UI composition, text, and atlas pixel contracts
 [private, group("gpu")]
@@ -145,8 +145,9 @@ gpu-shell-viewport-model:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
+[metadata("packages=every")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked --skip render_coordinator::readback::presented_tests::shared_frames::
+    cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --test integration --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip render_coordinator::readback::presented_tests::shared_frames::
 
 # Check shared-texture and idle/new-frame Play presentation with import fixtures.
 [private, group("gpu")]

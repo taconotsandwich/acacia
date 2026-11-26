@@ -172,15 +172,6 @@ impl ViewportRenderer {
         &mut self,
         snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        {
-            if snapshots.is_empty() {
-                return Ok(());
-            }
-            return Err("runtime UI snapshots require editor-package-acacia-ui".to_string());
-        }
-
-        #[cfg(feature = "editor-package-acacia-ui")]
         {
             if snapshots.is_empty() {
                 return Ok(());
@@ -402,7 +393,7 @@ fn reported(errors: Vec<String>) -> Result<(), String> {
 /// GPU fixtures (`model_thumbnails::gpu_tests`) author their fragments with
 /// friendly component names, so this is the only shell test exercising the
 /// canonical encoding end to end.
-#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
+#[cfg(test)]
 #[path = "../tests/viewport/world_loading/canonical_fragment_tests/mod.rs"]
 mod canonical_fragment_tests;
 

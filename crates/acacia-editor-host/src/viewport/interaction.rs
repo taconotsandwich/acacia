@@ -14,7 +14,6 @@ use super::camera::EditorCamera;
 use super::picking2d;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 use super::picking3d::nearest_tilemap3d_hit;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::picking3d::ray_canvas3d_world;
 use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
 
@@ -89,7 +88,6 @@ impl ViewportRenderer {
             nearest = Some((t, entity));
         }
 
-        #[cfg(feature = "editor-package-acacia-ui")]
         {
             self.app
                 .world

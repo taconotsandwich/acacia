@@ -1,0 +1,23 @@
+extern crate acacia_animation2d_editor;
+
+mod inspection;
+
+fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
+    acacia_editor_runtime::INSPECTION_PROVIDERS
+        .iter()
+        .map(|provider| provider())
+        .find(|provider| provider.domain() == domain)
+        .unwrap_or_else(|| panic!("no provider is linked for {domain}"))
+}
+
+#[test]
+fn the_image_links_its_package_inspection_provider() {
+    let domains = acacia_editor_runtime::INSPECTION_PROVIDERS
+        .iter()
+        .map(|provider| provider().domain().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        domains,
+        [acacia_core::playback::SPRITE_PLAYBACK_INSPECTION_DOMAIN]
+    );
+}

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::live::LiveObservation;
 
-/// Written to by `crates/acacia-editor-runtime/src/full/audio_live.rs` as well.
+/// Written to by `play.rs` as well.
 const CAPTURES_DIR: &str = "audio_captures";
 const CAPTURE_PREFIX: &str = "play-";
 const LOOKS_PREFIX: &str = "looks-";

@@ -101,7 +101,7 @@ fn is_engine_data_type(type_header: &str) -> bool {
 /// parsed TOML table, for ANY `.acaciadata` file (material or data). Returns
 /// `None` if the file is not a `.acaciadata`, cannot be read/parsed, or carries
 /// no `type` header.
-pub(super) fn read_data_document(
+pub fn read_data_document(
     project_dir: &Path,
     registry_path: &str,
 ) -> Option<(String, acacia_binary::Table)> {

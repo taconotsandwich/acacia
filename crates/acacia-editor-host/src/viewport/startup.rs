@@ -58,7 +58,6 @@ impl ViewportRenderer {
         app.world.register_component::<Camera3D>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        #[cfg(feature = "editor-package-acacia-ui")]
         app.world
             .insert_resource(acacia_ui_paint::UiScreenCameraAuthoringPreview::default());
         sync_display_resources(&mut app.world, width, height, 1.0);
@@ -151,7 +150,6 @@ impl ViewportRenderer {
             presentation: None,
             scale_factor: 1.0,
             current_surface: RenderSurface::Editor,
-            #[cfg(feature = "editor-package-acacia-ui")]
             ui_selection_highlight_id: None,
         }
     }

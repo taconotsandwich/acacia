@@ -18,7 +18,7 @@ use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
-pub(crate) const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
@@ -44,6 +44,8 @@ mod dimensions;
 mod document_state;
 #[path = "state/error.rs"]
 mod error;
+#[path = "state/extensions.rs"]
+mod extensions;
 #[path = "state/field_display.rs"]
 mod field_display;
 #[path = "state/field_hints.rs"]
@@ -139,8 +141,7 @@ pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use component_tables::normalize_active_components;
+pub use component_tables::normalize_active_components;
 pub use console::{
     ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
     EditorDiagnosticSeverity, console_entries_with_diagnostics,
@@ -152,6 +153,7 @@ pub use dimensions::{
     transform_section_title,
 };
 pub use error::EditorStateError;
+pub use extensions::{SnapshotExtension, SnapshotExtensions};
 pub(crate) use field_display::format_component_json;
 pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};

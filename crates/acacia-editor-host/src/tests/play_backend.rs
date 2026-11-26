@@ -109,21 +109,18 @@ pub(crate) fn session(
 /// Gamepads a test holds in its hand: what they do is what the test queued.
 /// A clone is the same pads; the one the editor reads sees the devices as
 /// they were when it last polled, as a platform provider does.
-#[cfg(feature = "editor-package-acacia-input")]
 #[derive(Clone, Default)]
 pub(crate) struct Pad {
     state: std::sync::Arc<std::sync::Mutex<PadState>>,
     polled: Vec<acacia_input::provider::DeviceInfo>,
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 #[derive(Default)]
 pub(crate) struct PadState {
     events: Vec<acacia_input::QueuedInputEvent>,
     devices: Vec<acacia_input::provider::DeviceInfo>,
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 impl Pad {
     /// The pad numbered `pad` is connected.
     pub(crate) fn connect(&self, pad: u32) {
@@ -169,7 +166,6 @@ impl Pad {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 impl acacia_input::InputProvider for Pad {
     fn poll(
         &mut self,
@@ -192,7 +188,6 @@ impl acacia_input::InputProvider for Pad {
 }
 
 /// The gamepad inputs `inputs` recorded, in order.
-#[cfg(feature = "editor-package-acacia-input")]
 pub(crate) fn gamepad_inputs(
     inputs: &std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>,
 ) -> Vec<(u32, String, acacia_editor::play::PlayGamepadValue)> {

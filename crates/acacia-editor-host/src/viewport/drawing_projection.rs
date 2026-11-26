@@ -17,10 +17,7 @@ pub(in super::super) fn world_point_to_screen_2d(
     Some((x, y))
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(in super::super) fn screen_rect_from_world_rect(
     view_rect: acacia_render2d::Rect2,
     rect: acacia_render2d::Rect2,
@@ -59,7 +56,6 @@ pub(in super::super) fn screen_rect_from_world_rect(
     ])
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(in super::super) fn scale_screen_rect(
     [x, y, w, h]: [u32; 4],
     source_width: u32,

@@ -290,8 +290,7 @@ impl EditorSession {
         self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();
         self.scripts.reset_project();
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        self.tween_preview_bindings.clear();
+        self.domains.clear();
         self.extensions
             .set_manifest_fallback(replacement.resolved_component_manifest);
         self.load_game_view_settings();
@@ -504,6 +503,22 @@ impl EditorSession {
     /// building a snapshot.
     pub fn assets(&self) -> &[crate::state::AssetEntry] {
         self.workspace.state.assets()
+    }
+
+    /// The editor state a package editor reads its asset and selection from,
+    /// without building a snapshot. Edits go through [`Self::edit_context`].
+    pub fn editor_state(&self) -> &EditorState {
+        &self.workspace.state
+    }
+
+    /// The Animation panel's selection and playhead.
+    pub fn animation_view(&self) -> &crate::presentation::animation::AnimationView {
+        &self.animation_view
+    }
+
+    /// The Timeline panel's view state, which the timeline package drives.
+    pub fn timeline_view(&self) -> &crate::presentation::timeline::TimelineView {
+        &self.timeline_view
     }
 
     /// Whether a world document is currently loaded (and therefore playable).

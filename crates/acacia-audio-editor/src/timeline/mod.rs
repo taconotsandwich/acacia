@@ -25,7 +25,7 @@ static REGISTERED: Once = Once::new();
 #[on_code_loaded]
 fn loaded() {
     REGISTERED.call_once(|| {
-        acacia_editor::project::register_timeline_track(Arc::new(track::AudioTrack))
+        acacia_timeline_editor::project::register_timeline_track(Arc::new(track::AudioTrack))
             .expect("Nothing else describes the Audio track");
     });
     scrub::attach();

@@ -329,7 +329,10 @@ _lint-runtime *args:
 _lint-editor *args:
     @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
         -p acacia-acceptance \
+        -p acacia-animation2d-editor \
+        -p acacia-animation3d-editor \
         -p acacia-audio-editor \
+        -p acacia-behavior-editor \
         -p acacia-editor \
         -p acacia-editor-build \
         -p acacia-editor-cdylib \
@@ -349,22 +352,33 @@ _lint-editor *args:
         -p acacia-play-child \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
+        -p acacia-timeline-editor \
+        -p acacia-tweening-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
         --features acacia-acceptance/acacia-tweening \
         --features acacia-acceptance/acacia-rendering2d \
         --features acacia-acceptance/acacia-rendering3d \
-        --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \
+        --features acacia-animation2d-editor/runtime \
+        --features acacia-animation3d-editor/runtime \
+        --features acacia-animation3d-editor/host \
+        --features acacia-animation3d-editor/graph \
+        --features acacia-animation3d-editor/animation2d \
+        --features acacia-animation3d-editor/shell \
+        --features acacia-audio-editor/runtime \
+        --features acacia-audio-editor/shell \
+        --features acacia-behavior-editor/runtime \
+        --features acacia-graph-editor/host \
+        --features acacia-graph-editor/shell \
+        --features acacia-timeline-editor/shell \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
-        --features acacia-editor/editor-package-acacia-animation3d \
         --features acacia-editor/editor-package-acacia-navigation3d \
         --features acacia-editor/editor-package-acacia-rendering3d \
-        --features acacia-editor/editor-package-acacia-timeline \
         --features acacia-editor/editor-package-acacia-ui \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \

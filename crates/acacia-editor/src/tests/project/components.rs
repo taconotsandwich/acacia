@@ -59,10 +59,6 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     }));
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
     let (temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -99,10 +95,6 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
         .any(|f| f.group == "LootData" && f.field_key == "value"));
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn create_data_asset_accepts_fully_qualified_type_name() {
     let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -127,10 +119,6 @@ fn create_data_asset_rejects_when_no_manifest() {
     assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
     let (temp, mut state, service) = project_for_create(None);
@@ -145,10 +133,6 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
     assert!(body.contains("rendering_path = 2\n"));
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn create_data_asset_rejects_name_collision() {
     let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -175,10 +159,6 @@ fn refresh_populates_cached_data_asset_type_names() {
     );
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-rendering2d"
-))]
 #[test]
 fn empty_field_set_writes_header_only() {
     let manifest = r#"{

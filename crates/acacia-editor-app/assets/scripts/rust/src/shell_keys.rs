@@ -85,8 +85,9 @@ impl EditorShell {
         // spent, as Slint hands keys to the popup before the window.
         let menu_open = self.menus.is_open();
         let blocked = popup_before | self.menus.take_escaped() | self.menus.popup_open();
-        // The graph owns its text palette's keys. Only the menu and selection
-        // scopes precede it; the World View must also yield to text input.
+        // A package panel owns its text palette's keys. Only the menu and
+        // selection scopes precede it; the World View must also yield to text
+        // input.
         let shortcut = !claimed.is_empty();
         if blocked || text_focused {
             for press in &presses {
@@ -132,11 +133,18 @@ impl EditorShell {
         let windows = windows.as_deref();
         self.viewport
             .keyboard(&frames, windows, &snapshot, session, &claimed);
-        let mut results = vec![self.asset_preview.input(&frames, windows, session)];
-        if !shortcut && !scope_took && !menu_open {
-            results.push(self.graph.keyboard(&frames, windows, &snapshot, session));
+        if let Some(result) = self.asset_preview.input(&frames, windows, session) {
+            self.notifications.report(now, result);
+            changed = true;
         }
-        for result in results.into_iter().flatten() {
+        if !shortcut
+            && !scope_took
+            && !menu_open
+            && let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.keyboard(&frames, windows, &snapshot, session))
+        {
             self.notifications.report(now, result);
             changed = true;
         }

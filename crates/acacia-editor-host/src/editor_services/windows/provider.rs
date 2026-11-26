@@ -131,7 +131,6 @@ impl EditorServices {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(crate) fn present_extension_windows(
         self: &Rc<Self>,
         canvases: &BTreeMap<String, acacia_core::Entity>,

@@ -12,14 +12,15 @@ use crate::route_samples::{comparable, host_bound_specs, request_for};
 
 use super::*;
 
-/// Host-bound `Query` routes in the registry, and host-bound routes that mutate.
-/// Both literals are pinned by
-/// `acacia-editor-protocol/tests/integration/route_kinds.rs` and repeated in the
+/// Host-bound `Query` routes in the registry this crate links, and host-bound
+/// routes that mutate. This crate links no package editor crate, so the routes
+/// those register are not counted; acacia-acceptance's `route_registry` pins
+/// the counts with every package's routes. Both literals are repeated in the
 /// snapshot-query tests; repeating them again here means a route that changes
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
-const HOST_QUERY_ROUTES: usize = 55;
-const HOST_MUTATING_ROUTES: usize = 137;
+const HOST_QUERY_ROUTES: usize = 54;
+const HOST_MUTATING_ROUTES: usize = 115;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.

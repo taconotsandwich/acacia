@@ -13,7 +13,6 @@ use acacia_render3d::SkinnedMeshRenderer3D;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
     if pixels.len() < 4 {
         return (false, 0.0);

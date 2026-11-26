@@ -241,7 +241,7 @@ pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
     )
 }
 
-pub(crate) fn object(
+pub fn object(
     entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
 ) -> EditorHostValue {
     EditorHostValue::Object(

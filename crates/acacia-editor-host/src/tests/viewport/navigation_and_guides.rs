@@ -207,7 +207,6 @@ fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
     assert_eq!(r.view_mode(), ViewportViewMode::D3);
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn a_screen_rect_marks_the_requested_edges() {
     let width = 8;
@@ -317,7 +316,6 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn pick_node_at_selects_world_space_canvas3d() {
     let mut renderer = ViewportRenderer::new(256, 256);

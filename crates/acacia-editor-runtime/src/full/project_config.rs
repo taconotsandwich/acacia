@@ -2,13 +2,11 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 #[cfg(feature = "editor-package-acacia-persistence")]
 use acacia_project::manifest::load_persistence_settings;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::{
@@ -16,10 +14,6 @@ use acacia_project::native_plugins::{
 };
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
-
-#[cfg(feature = "editor-package-acacia-audio")]
-#[path = "audio_live.rs"]
-mod audio_live;
 
 /// Whether a built managed script assembly is present to load.
 pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
@@ -51,7 +45,6 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
 }
 
 /// The engine packages the project enables, with every package they require.
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "the player's packages")?;
     let packages = manifest.resolve_engine_packages().map_err(|error| {
@@ -117,7 +110,6 @@ pub(super) fn stage_native_payload(
     })
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn graphics_config(
     project_root: &Path,
 ) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
@@ -129,15 +121,30 @@ pub(super) fn graphics_config(
                 GraphicsDevicePreference::Performance => acacia_gpu::DevicePreference::Performance,
                 GraphicsDevicePreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
             },
-            software: match graphics.software_adapter {
-                GraphicsSoftwareAdapterPolicy::Forbid => acacia_gpu::SoftwareAdapterPolicy::Forbid,
-                GraphicsSoftwareAdapterPolicy::Require => {
-                    acacia_gpu::SoftwareAdapterPolicy::Require
-                }
-            },
+            software: software_adapter_policy(graphics.software_adapter),
         },
         ..acacia_gpu::GraphicsConfig::default()
     })
+}
+
+fn software_adapter_policy(
+    authored: GraphicsSoftwareAdapterPolicy,
+) -> acacia_gpu::SoftwareAdapterPolicy {
+    match authored {
+        GraphicsSoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
+        GraphicsSoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
+    }
+}
+
+fn unrequired_software_adapter_policy() -> acacia_gpu::SoftwareAdapterPolicy {
+    #[cfg(feature = "test-support")]
+    {
+        acacia_gpu::test_helpers::gpu_test_adapter_policy()
+    }
+    #[cfg(not(feature = "test-support"))]
+    {
+        acacia_gpu::SoftwareAdapterPolicy::Forbid
+    }
 }
 
 /// Apply runtime packages declared by the source project manifest before
@@ -167,20 +174,13 @@ pub(super) fn apply_engine_packages(
     }
     #[allow(unused_mut)]
     let mut graphics = PlayerGraphics::Open;
-    #[cfg(feature = "editor-package-acacia-rendering")]
     if packages.contains("acacia-rendering") {
         if app
             .world
             .get_resource::<acacia_gpu::GraphicsConfig>()
             .is_none()
         {
-            #[allow(unused_mut)]
-            let mut config = graphics_config(project_root)?;
-            #[cfg(test)]
-            if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
-                config.adapter.software = acacia_gpu::test_helpers::gpu_test_adapter_policy();
-            }
-            app.add_resource(config);
+            app.add_resource(graphics_config(project_root)?);
         }
         // Without this every play-mode test opens its own backend device, and
         // this suite runs with libtest at its default width, so on a many-core
@@ -217,22 +217,20 @@ pub(super) fn apply_engine_packages(
     .map_err(PlayError::backend)
 }
 
-/// Open the project's audio output the way the player's `boot_project` does,
-/// after the authored settings load. A host without an output device still
-/// enters Play: the audio runtime reports the device it could not open and
-/// carries on with a clock that does not advance, exactly as the player does.
-pub(super) fn start_audio_output(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-    let manifest = load_manifest(project_root, "play mode audio")?;
+/// Start the packages the project enables, the way the player's
+/// `boot_project` opens their outputs after the authored settings load.
+pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "play mode package starts")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
         PlayError::backend(format!(
-            "failed to resolve engine packages for play mode audio: {err}"
+            "failed to resolve engine packages for play mode package starts: {err}"
         ))
     })?;
-    let _ = &packages;
-    #[cfg(feature = "editor-package-acacia-audio")]
-    if packages.contains("acacia-audio") {
-        _app.add_plugin(acacia_audio::AudioPlugin);
-        audio_live::install(_app, project_root);
+    for start in super::PLAY_STARTS
+        .iter()
+        .filter(|start| packages.contains(start.package))
+    {
+        (start.start)(app, project_root);
     }
     Ok(())
 }

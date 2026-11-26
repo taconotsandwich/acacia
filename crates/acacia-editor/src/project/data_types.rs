@@ -7,12 +7,12 @@
 /// document is not field-shaped (the runtime builds it through
 /// `TimelineTomlLoader`), so the generic data inspector yields to the bespoke
 /// timeline path for it.
-pub(super) const TIMELINE_DATA_TYPE: &str = "TimelineAsset";
+pub const TIMELINE_DATA_TYPE: &str = "TimelineAsset";
 pub(super) const SPRITE_ANIMATION_CLIP_DATA_TYPE: &str = "acacia.animation2d.spriteanimationclip";
 pub(super) const ANIMATION_CLIP_3D_DATA_TYPE: &str = "acacia.animation3d.animationclip3d";
 
 /// Whether an `.acaciadata` `type` header names the engine timeline type.
-pub(super) fn is_timeline_type(type_header: &str) -> bool {
+pub fn is_timeline_type(type_header: &str) -> bool {
     type_header == TIMELINE_DATA_TYPE
 }
 

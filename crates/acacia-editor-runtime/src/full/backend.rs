@@ -28,32 +28,13 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         self.ensure_drivable()?;
-        #[cfg(not(feature = "editor-package-acacia-rendering"))]
-        {
-            let _ = present;
-            Err(PlayError::backend(
-                "this play backend was built without rendering, so it cannot present frames",
-            ))
-        }
 
-        #[cfg(feature = "editor-package-acacia-rendering")]
-        {
-            self.present_into(present)
-        }
+        self.present_into(present)
     }
 
     fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
         self.ensure_drivable()?;
-        #[cfg(not(feature = "editor-package-acacia-rendering"))]
-        {
-            let _ = slots;
-            Err(PlayError::FramesNotShared(
-                "this play backend was built without rendering, so it draws no frames to share"
-                    .to_string(),
-            ))
-        }
 
-        #[cfg(feature = "editor-package-acacia-rendering")]
         {
             self.frame_slots = Some(slots);
             Ok(())
@@ -104,7 +85,6 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // The editor shows the frame the last tick drew.
-        #[cfg(feature = "editor-package-acacia-rendering")]
         if frames > 0 {
             super::present::present_frame(&mut session.app.world)?;
         }
@@ -148,7 +128,6 @@ impl PlayModeBackend for RuntimePlayBackend {
         live_world::diff(session, query)
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering")]
     fn camera_status(&self) -> Option<String> {
         let session = self.session.as_ref()?;
         let screen = self.game_screen();
@@ -159,7 +138,6 @@ impl PlayModeBackend for RuntimePlayBackend {
         ))
     }
 
-    #[cfg(feature = "editor-package-acacia-window")]
     fn cursor(&self) -> acacia_editor_play::PlayCursor {
         self.session
             .as_ref()
@@ -168,7 +146,6 @@ impl PlayModeBackend for RuntimePlayBackend {
             })
     }
 
-    #[cfg(feature = "editor-package-acacia-window")]
     fn text_input(&self) -> acacia_editor_play::PlayTextInput {
         self.session
             .as_ref()
@@ -282,7 +259,6 @@ impl PlayModeBackend for RuntimePlayBackend {
             } => input::queue_gamepad(session, pad, &control, value),
             // A session without a window holds no cursor to free.
             PlayInput::FreeCursor => {
-                #[cfg(feature = "editor-package-acacia-window")]
                 super::cursor::free(&mut session.app.world);
                 Ok(())
             }
@@ -300,7 +276,6 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         // A session that presents answers with the frame it drew last, which
         // is the frame the Game View shows.
-        #[cfg(feature = "editor-package-acacia-rendering")]
         if let Some(session) = self.session.as_ref()
             && let Some(frame) =
                 super::present::save_presented_frame(&session.app.world, width, height, output)?

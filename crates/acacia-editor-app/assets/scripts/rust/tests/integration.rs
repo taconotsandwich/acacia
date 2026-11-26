@@ -161,16 +161,8 @@ fn finish_field(
     run_until_idle(app);
 }
 
-#[path = "editor/audio_authoring.rs"]
-mod audio_authoring;
-#[path = "editor/audio_documents.rs"]
-mod audio_documents;
-#[path = "editor/audio_editor.rs"]
-mod audio_editor;
-#[path = "editor/audio_live.rs"]
-mod audio_live;
-#[path = "editor/audio_preview.rs"]
-mod audio_preview;
+#[path = "editor/activity.rs"]
+mod activity;
 #[path = "editor/component_guis.rs"]
 mod component_guis;
 #[path = "editor/curve_controls.rs"]
@@ -191,9 +183,6 @@ mod presentation_helpers;
 mod session_presentation;
 #[path = "editor/window_fixture.rs"]
 mod window_fixture;
-
-#[path = "editor/activity.rs"]
-mod activity;
 
 #[path = "editor/profiler.rs"]
 mod profiler;
@@ -247,9 +236,6 @@ mod viewport_overlays;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/skeletal_clip.rs"]
-mod skeletal_clip;
 
 #[path = "editor/ui_documents.rs"]
 mod ui_documents;
@@ -281,35 +267,6 @@ mod settings;
 #[path = "editor/shell.rs"]
 mod shell;
 
-#[path = "editor/timeline.rs"]
-mod timeline;
-#[path = "editor/timeline_keys.rs"]
-mod timeline_keys;
-
-#[path = "editor/timeline_tracks.rs"]
-mod timeline_tracks;
-
-#[path = "editor/tween.rs"]
-mod tween;
-
-#[path = "editor/animation.rs"]
-mod animation;
-#[path = "editor/animation_sprite.rs"]
-mod animation_sprite;
-
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/ik.rs"]
-mod ik;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/montage.rs"]
-mod montage;
-
-#[path = "editor/motion_database.rs"]
-mod motion_database;
-
-#[path = "editor/graph.rs"]
-mod graph;
-
 #[path = "editor/build.rs"]
 mod build;
 
@@ -329,6 +286,3 @@ mod typing;
 
 #[path = "editor/press_commit.rs"]
 mod press_commit;
-
-#[path = "editor/terrain_point_overlay.rs"]
-mod terrain_point_overlay;

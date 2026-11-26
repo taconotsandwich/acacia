@@ -14,7 +14,11 @@ mod behavior;
 mod behavior_inspector;
 #[cfg(any(feature = "animation3d", feature = "behavior"))]
 mod inspector_lines;
+#[cfg(feature = "schemas")]
 mod shader;
+// The Graph panel in the editor shell.
+#[cfg(feature = "shell")]
+mod shell;
 
 #[cfg(feature = "animation3d")]
 pub use animation::AnimationGraph;
@@ -30,12 +34,17 @@ pub use behavior_inspector::model::{
 };
 #[cfg(any(feature = "animation3d", feature = "behavior"))]
 pub use inspector_lines::{InspectorLine, InspectorRoutes};
+#[cfg(feature = "schemas")]
 pub use shader::ShaderGraphSchema;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "schemas"))]
 #[path = "tests/shader.rs"]
 mod shader_tests;
 
 #[cfg(all(test, feature = "animation3d"))]
 #[path = "tests/animation.rs"]
 mod animation_tests;
+#[cfg(feature = "host")]
+mod host;
+#[cfg(feature = "routes")]
+pub mod routes;

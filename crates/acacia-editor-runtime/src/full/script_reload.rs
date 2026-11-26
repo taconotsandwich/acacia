@@ -33,7 +33,6 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
 
     // The reloaded scripts start over and ask for their cursor again, so
     // what the old ones asked of the game's window does not outlive them.
-    #[cfg(feature = "editor-package-acacia-window")]
     super::cursor::reset(&mut session.app.world);
     let report = match session.app.reload_managed() {
         Ok(report) => report,

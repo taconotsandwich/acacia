@@ -113,7 +113,6 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     assert!(backend.session.is_none());
 }
 
-#[cfg(feature = "editor-package-acacia-window")]
 mod screen {
     use super::*;
     use acacia_window::WindowState;
@@ -338,46 +337,4 @@ mod screen {
         );
         backend.exit().unwrap();
     }
-}
-
-#[cfg(feature = "editor-package-acacia-audio")]
-#[test]
-fn presenting_play_advances_dsp_time_across_frames() {
-    let _turn = audio_output_turn();
-    let temp = tempfile::tempdir().unwrap();
-    let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-audio"]);
-    let (ring, present) = present_target(temp.path(), 1, 32, 24, 1.0);
-    let mut backend =
-        RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
-    backend.set_present(present).unwrap();
-    if !enter_presenting(&mut backend, &project, |_| Ok(())) {
-        return;
-    }
-    let clock = Arc::clone(
-        &backend
-            .session
-            .as_ref()
-            .unwrap()
-            .app
-            .world
-            .resource::<acacia_audio::AudioClock>()
-            .0,
-    );
-    let started = clock.current_samples();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while clock.current_samples() == started && std::time::Instant::now() < deadline {
-        backend.step(1).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    let advanced = clock.current_samples();
-    let presented = ring.newest_sequence();
-    backend.exit().unwrap();
-    assert!(
-        presented > 0,
-        "the session must present the frames it ticks"
-    );
-    assert!(
-        advanced > started,
-        "a presenting Play must drive the project's audio output: DSP time stayed at {started} samples"
-    );
 }

@@ -35,6 +35,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         managed_feature_inherits_requires: true,
         crates: &[],
         editor_crates: &[],
+        editor_runtime_crates: &[],
         bundle_artifacts: &[],
         runtime_features: &[],
         server_runtime_features: &[],
@@ -45,6 +46,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         editor_runtime_features: &[],
         editor_host_features: &[],
         editor_app_features: &[],
+        editor_ui_features: &[],
         facade_features: &[],
         runtime_feature_entries: &[],
         import_feature_entries: &[],
@@ -53,12 +55,14 @@ fn facade_probe_spec() -> EnginePackageSpec {
         editor_manifest_feature_entries: &[],
         editor_runtime_feature_entries: &[],
         editor_host_feature_entries: &[],
+        editor_cli_feature_entries: &[],
         build_feature_entries: &[],
         import_cli_feature_entries: &[],
         test_runner_feature_entries: &[],
         cli_feature_entries: &[],
         shader_aot_feature_entries: &[],
         editor_app_feature_entries: &[],
+        editor_ui_feature_entries: &[],
         facade_feature_entries: &[],
         acceptance_feature_entries: &[],
     }
@@ -109,6 +113,76 @@ fn catalog_hash_includes_editor_host_features() {
 }
 
 #[test]
+fn catalog_hash_includes_editor_ui_features() {
+    let original = facade_probe_spec();
+    let mut changed = original;
+    changed.editor_ui_features = &["editor-package-acacia-probe"];
+
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+
+    let mut changed = original;
+    changed.editor_ui_feature_entries = &["dep:acacia-probe"];
+
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+}
+
+#[test]
+fn editor_cli_links_the_editor_crates_its_package_entries_depend_on() {
+    let mut spec = facade_probe_spec();
+    spec.editor_features = &["editor-package-acacia-probe"];
+    spec.editor_crates = &["acacia-probe-editor", "acacia-probe-shell"];
+    spec.editor_cli_feature_entries = &["dep:acacia-probe-editor", "acacia-probe-editor/host"];
+    let entries = crate::features::generated_cargo_feature_entries_for_spec(
+        crate::CargoFeatureContext::EditorCli,
+        &spec,
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry == "dep:acacia-probe-editor")
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry == "acacia-probe-editor/host")
+    );
+    // The catalog's graph package links its route-serving editor crate.
+    let graph = crate::features::generated_cargo_feature_entries_for_spec(
+        crate::CargoFeatureContext::EditorCli,
+        package_spec("acacia-graph").unwrap(),
+    );
+    assert!(
+        graph
+            .iter()
+            .any(|entry| entry == "acacia-graph-editor/host"),
+        "{graph:?}"
+    );
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::EditorCli,
+    );
+    assert!(
+        links.ends_with(
+            "#[cfg(feature = \"editor-package-acacia-probe\")]\nextern crate acacia_probe_editor;\n"
+        ),
+        "{links}"
+    );
+    assert!(!links.contains("acacia_probe_shell"), "{links}");
+    let original = spec;
+    spec.editor_cli_feature_entries = &[];
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[spec], "")
+    );
+}
+
+#[test]
 fn catalog_hash_includes_managed_source_rules() {
     assert_ne!(
         catalog_hash_for(&[], "first rules"),
@@ -122,6 +196,17 @@ fn catalog_hash_includes_editor_crates() {
     let mut changed = original;
     changed.editor_crates = &["acacia-probe-editor"];
 
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+}
+
+#[test]
+fn catalog_hash_includes_editor_runtime_crates() {
+    let original = facade_probe_spec();
+    let mut changed = original;
+    changed.editor_runtime_crates = &["acacia-probe-editor"];
     assert_ne!(
         catalog_hash_for(&[original], ""),
         catalog_hash_for(&[changed], "")
@@ -143,6 +228,10 @@ fn editor_crates_are_the_packages_own_and_need_an_editor_feature() {
     validate_editor_crates(&raw_package("crates = [\"acacia-probe\"]"));
 
     for (fields, reason) in [
+        (
+            "crates = [\"acacia-probe-editor\"]\neditor_runtime_crates = [\"acacia-probe-editor\"]",
+            "not among its editor crates",
+        ),
         (
             "crates = [\"acacia-probe\"]\neditor_crates = [\"acacia-probe-editor\"]\neditor_features = [\"editor-package-acacia-probe\"]",
             "not among its crates",
@@ -184,7 +273,10 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
         )
         .is_empty()
     );
-    let links = crate::editor_crate_links::editor_crate_links_for(&[spec]);
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::EditorApp,
+    );
     assert!(
         links.ends_with(
             "#[cfg(feature = \"editor-package-acacia-probe\")]\nextern crate acacia_probe_editor;\n"
@@ -199,7 +291,8 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
 
 #[test]
 fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
-    let links = crate::editor_crate_links::editor_crate_links_source();
+    let links =
+        crate::editor_crate_links::editor_crate_links_source(crate::CargoFeatureContext::EditorApp);
     let crates: Vec<_> = links
         .lines()
         .filter_map(|line| line.strip_prefix("extern crate "))
@@ -208,6 +301,31 @@ fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
     sorted.sort_unstable();
     assert!(!crates.is_empty());
     assert_eq!(crates, sorted);
+}
+
+#[test]
+fn editor_runtime_crates_link_into_the_play_child_with_their_runtime_half() {
+    let mut spec = facade_probe_spec();
+    spec.editor_runtime_features = &["editor-package-acacia-probe-runtime"];
+    spec.editor_crates = &["acacia-probe-editor", "acacia-probe-shell"];
+    spec.editor_runtime_crates = &["acacia-probe-editor"];
+    assert_eq!(
+        crate::features::generated_cargo_feature_entries_for_spec(
+            crate::CargoFeatureContext::PlayChild,
+            &spec
+        ),
+        ["dep:acacia-probe-editor", "acacia-probe-editor/runtime"]
+    );
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[spec],
+        crate::CargoFeatureContext::PlayChild,
+    );
+    assert!(links.ends_with("#[cfg(feature = \"editor-package-acacia-probe-runtime\")]\nextern crate acacia_probe_editor;\n"), "{links}");
+    assert!(!links.contains("acacia_probe_shell"), "{links}");
+    let package = raw_package(
+        "crates = [\"acacia-probe-editor\"]\neditor_crates = [\"acacia-probe-editor\"]\neditor_runtime_crates = [\"acacia-probe-editor\"]\neditor_features = [\"editor-package-acacia-probe\"]",
+    );
+    validate_editor_crates(&package);
 }
 
 #[test]

@@ -11,9 +11,11 @@ use super::{EditorProjectError, journal::AssetFileMove};
 #[path = "paths/registry.rs"]
 mod registry;
 
-pub(super) use registry::source_path_from_registry_path;
+pub use registry::source_path_from_registry_path;
 
-pub(super) fn resolve_asset_source_file(
+/// The file of `source_path` in `project_dir`, while it exists; a path
+/// that leaves the project is refused.
+pub fn resolve_asset_source_file(
     project_dir: &Path,
     source_path: &str,
 ) -> Result<Option<PathBuf>, EditorProjectError> {
@@ -71,7 +73,7 @@ fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
     }
 }
 
-pub(crate) fn write_project_file_atomically(
+pub fn write_project_file_atomically(
     path: &Path,
     contents: &[u8],
 ) -> Result<(), EditorProjectError> {
@@ -122,9 +124,7 @@ pub(crate) fn registered_asset_source_file(state: &EditorState, asset_id: &str) 
     resolve_asset_source_file(&project_dir, &source_path).ok()?
 }
 
-pub(super) fn open_project_dir_from_state(
-    state: &EditorState,
-) -> Result<PathBuf, EditorProjectError> {
+pub fn open_project_dir_from_state(state: &EditorState) -> Result<PathBuf, EditorProjectError> {
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
@@ -181,7 +181,7 @@ pub(super) fn existing_project_relative_file(
     Ok((normalized, candidate))
 }
 
-pub(super) fn writable_project_relative_file(
+pub fn writable_project_relative_file(
     project_dir: &Path,
     relative_path: &str,
 ) -> Result<(String, PathBuf), EditorProjectError> {
@@ -258,7 +258,7 @@ pub(super) fn normalize_asset_labels(labels: Vec<String>) -> Vec<String> {
 }
 
 /// Validate an asset file stem (single path segment, no extension/separators).
-pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
+pub fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
     let trimmed = name.trim();
     if trimmed.is_empty()
         || trimmed.contains('/')

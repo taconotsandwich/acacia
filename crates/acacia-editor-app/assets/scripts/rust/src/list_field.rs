@@ -10,7 +10,7 @@ use acacia_editor::{
 use acacia_ui::script::UiCollectionRow;
 
 /// The operation a list button asks of the element at `index`, -1 on the header.
-pub(crate) fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
+pub fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
     let operation = match button {
         "add" => "insert",
         "up" => "move-up",
@@ -23,7 +23,7 @@ pub(crate) fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
 
 /// Binds the list controls of one row. `header` marks the list's own row and
 /// `element` a row its element buttons may show on.
-pub(crate) fn row(
+pub fn row(
     row: UiCollectionRow,
     name: &str,
     header: bool,

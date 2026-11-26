@@ -11,7 +11,6 @@ impl ViewportRenderer {
         bindings: &[TweenPreviewBinding],
         position: f64,
     ) -> Result<(), String> {
-        #[cfg(feature = "editor-package-acacia-ui")]
         if bindings
             .iter()
             .any(|binding| matches!(binding.target, super::TweenPreviewTarget::Ui { .. }))

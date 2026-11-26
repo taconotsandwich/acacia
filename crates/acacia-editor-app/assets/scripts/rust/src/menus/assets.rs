@@ -9,14 +9,8 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
     if capabilities.can_create_material {
         create.push(item("asset:material", "New Material", true, None, true));
     }
-    for template in &snapshot.graph_templates {
-        create.push(item(
-            &format!("asset:graph:{}", template.key),
-            &format!("New {}", template.label),
-            true,
-            None,
-            true,
-        ));
+    for (command, label) in crate::panels::asset_create_items(snapshot) {
+        create.push(item(&command, &label, true, None, true));
     }
     let mut data: Vec<_> = snapshot
         .data_asset_types

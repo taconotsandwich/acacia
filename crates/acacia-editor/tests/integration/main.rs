@@ -11,9 +11,8 @@ mod hud_corpus_round_trip;
     feature = "import-worker-fixtures",
     feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline",
-    feature = "editor-package-acacia-navigation3d"
+    feature = "editor-package-acacia-navigation3d",
+    feature = "test-support"
 ))]
 mod ux_snapshots;
 // The workflows open projects from the default 3D template, whose camera and

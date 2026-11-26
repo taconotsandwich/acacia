@@ -121,7 +121,6 @@ pub(super) fn screen_space_canvas(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn play_ui_canvas_snapshot(
     node_id: Uuid,
     document: acacia_ui::CompiledUiDocument,
@@ -133,7 +132,6 @@ fn play_ui_canvas_snapshot(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let mut renderer = ViewportRenderer::new(160, 90);
@@ -187,7 +185,6 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let mut renderer = ViewportRenderer::new(160, 90);
@@ -257,7 +254,6 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
 // absolutely positioned into disjoint rects so each centre unambiguously hits
 // one element.
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) const PREVIEW_PICK_FIXTURE: &str = concat!(
     "<html><body>",
     "<div data-acacia-id=\"alpha\" ",
@@ -267,7 +263,6 @@ pub(super) const PREVIEW_PICK_FIXTURE: &str = concat!(
     "</body></html>"
 );
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::CompiledUiDocument> {
     let document = crate::test_ui_documents::document(source);
     let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
@@ -276,7 +271,6 @@ pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::CompiledUiDo
     handle
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn screen_camera_canvas(
     document: Handle<acacia_ui::CompiledUiDocument>,
     camera: acacia_core::Entity,
@@ -302,7 +296,6 @@ pub(super) fn screen_camera_canvas(
 /// Drive the UI subsystems that the real preview render ticks each frame, in the
 /// plugin's schedule order, so the canvas mounts, styles resolve, and taffy runs
 /// against the preview window -- leaving a computed layout the hit-test can read.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn drive_preview_ui_systems(renderer: &mut ViewportRenderer) {
     acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
     acacia_ui::systems::ui_style_resolution_system(&mut renderer.app.world);
@@ -310,7 +303,6 @@ pub(super) fn drive_preview_ui_systems(renderer: &mut ViewportRenderer) {
     acacia_ui::systems::ui_layout_system(&mut renderer.app.world);
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn preview_canvas_state(
     renderer: &ViewportRenderer,
     entity: acacia_core::Entity,
@@ -325,7 +317,6 @@ pub(super) fn preview_canvas_state(
     })
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> u32 {
     state
         .resolve(
@@ -341,7 +332,6 @@ pub(super) fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id:
 /// root -> element (matching `hit_test_node`), then divided by the canvas layout
 /// size; for both overlay and full-window screen-camera previews this equals the
 /// fraction of the preview window the panel maps a click to.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn preview_normalized_center(
     state: &acacia_ui::MountedUiInstance,
     acacia_id: &str,

@@ -57,11 +57,9 @@ pub(super) struct GraphDomain {
     schemas: schemas::GraphSchemas,
 }
 
-// Only the 3D animation session reads the open Graph's document.
-#[cfg(feature = "editor-package-acacia-animation3d")]
 impl EditorSession {
     /// The document of `asset` as it stands, when that is the Graph open now.
-    pub(super) fn open_graph_document(
+    pub fn open_graph_document(
         &self,
         asset: acacia_core::AssetId,
     ) -> Option<&acacia_graph::GraphDocument> {

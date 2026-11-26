@@ -26,29 +26,19 @@ mod imported_fbx;
 mod activity;
 
 // The play child presenting the game through the player's own assembly.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "render_frame/player_parity.rs"]
 mod player_parity;
 
 // The editor's Game View showing what the real play child presents.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "render_frame/game_view.rs"]
 mod game_view;
 
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
     feature = "editor-package-acacia-rendering3d",
-    feature = "editor-package-acacia-post",
-    feature = "editor-package-acacia-window"
+    feature = "editor-package-acacia-post"
 ))]
 #[path = "render_frame/game_view_camera_effects.rs"]
 mod game_view_camera_effects;
@@ -56,9 +46,7 @@ mod game_view_camera_effects;
 // The Game View showing the sky the play child draws.
 #[cfg(all(
     feature = "editor-package-acacia-environment3d",
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
+    feature = "editor-package-acacia-rendering2d"
 ))]
 #[path = "render_frame/game_view_sky.rs"]
 mod game_view_sky;
@@ -66,19 +54,13 @@ mod game_view_sky;
 // The Game View showing the water the play child draws.
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-water",
-    feature = "editor-package-acacia-window"
+    feature = "editor-package-acacia-water"
 ))]
 #[path = "render_frame/game_view_water.rs"]
 mod game_view_water;
 
 // Frames the play child copies into GPU textures the editor shares.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "render_frame/shared_frames.rs"]
 mod shared_frames;
 
@@ -243,11 +225,7 @@ fn one_render_at_a_time() -> MutexGuard<'static, ()> {
 /// The packages a 3D world renders with.
 const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 fn graphics_config() -> acacia_gpu::GraphicsConfig {
     let mut config = acacia_gpu::test_helpers::gpu_test_graphics_config();
     if let Some(backend) =
@@ -258,11 +236,7 @@ fn graphics_config() -> acacia_gpu::GraphicsConfig {
     config
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui",
-    feature = "editor-package-acacia-window"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 fn shares_textures(gpu: &acacia_gpu::GpuDevice) -> bool {
     gpu.create_shared_texture(&acacia_gpu::api::TextureDescriptor {
         label: Some("play frame slot"),

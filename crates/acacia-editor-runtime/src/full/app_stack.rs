@@ -4,11 +4,11 @@ use std::path::Path;
 #[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use acacia_app::MinimalPlugins;
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use acacia_node::NodePlugin;
 #[cfg(all(test, feature = "editor-package-acacia-physics2d"))]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -17,7 +17,6 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
-#[cfg(feature = "editor-package-acacia-input")]
 use super::input;
 use super::session::ScriptingState;
 
@@ -31,20 +30,16 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(PhysicsPlugin2D);
-    #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
     app
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[path = "app_stack/gpu.rs"]
 mod gpu;
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) use gpu::create_offscreen_gpu;
 
 /// The shader library this crate's build bakes for every backend the editor
 /// can run on.
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
     std::sync::Arc::new(
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
@@ -54,7 +49,7 @@ pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
     )
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -77,7 +72,6 @@ pub(super) fn install_scripting(app: &mut App) {
     app.add_plugin(ConsolePlugin);
     // The scripting input FFI reads raw device state from an `InputResource`.
     // The backend feeds queued transitions through the production input provider.
-    #[cfg(feature = "editor-package-acacia-input")]
     input::install_input_resource(app);
     acacia_runtime::install_pending_script_attach_pass(app);
 }

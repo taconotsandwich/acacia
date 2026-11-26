@@ -3,23 +3,34 @@
 //! only for the session it names.
 
 use acacia_app::App;
+use acacia_binary::typed_payload;
+use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistory};
 use acacia_ecs::World;
+use acacia_editor_play::{GraphRevision, InspectionIdentity};
 use acacia_editor_play::{
     InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
     InspectionUnavailable, PlaySessionId,
 };
+use uuid::Uuid;
 
 use super::RuntimePlayBackend;
 
-// The domains of the packages this image carries. Each is compiled in with its
-// package's feature, so an image without the package links no provider for it.
-#[cfg(any(
-    feature = "editor-package-acacia-animation2d",
-    feature = "editor-package-acacia-animation3d"
-))]
-mod animation;
-#[cfg(feature = "editor-package-acacia-behavior")]
-mod behavior;
+pub fn identity(entity: Uuid, graph_revision: Option<GraphRevision>) -> InspectionIdentity {
+    InspectionIdentity {
+        entity,
+        graph_revision,
+        execution: None,
+        source_node: None,
+    }
+}
+
+pub fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, String> {
+    Ok(InspectionRecord {
+        identity: identity(Uuid::nil(), None),
+        payload: typed_payload::encode(PLAYBACK_HISTORY_PAYLOAD, &history.entries())
+            .map_err(|error| error.to_string())?,
+    })
+}
 
 /// The providers a play child serves every session with. A package's domain
 /// adds its own here, so carrying the package is all a child does about the

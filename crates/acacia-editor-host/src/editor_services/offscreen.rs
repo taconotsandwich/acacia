@@ -20,7 +20,7 @@ impl EditorServices {
     }
 
     fn open_offscreen_renderers(&self) -> Result<(), String> {
-        let gpu = GpuDevice::new_with_config(&GraphicsConfig::default()).map_err(|error| {
+        let gpu = GpuDevice::new_with_config(&offscreen_graphics_config()).map_err(|error| {
             format!("Capture is unavailable: this session cannot open a GPU device: {error}")
         })?;
         let renderer = || ViewportRenderer::new_with_gpu(1, 1, gpu.clone());
@@ -40,5 +40,16 @@ impl EditorServices {
         );
         self.render.replace_renderers(renderers);
         self.render.reflect_authoring(&session)
+    }
+}
+
+fn offscreen_graphics_config() -> GraphicsConfig {
+    #[cfg(feature = "test-support")]
+    {
+        acacia_gpu_test_support::gpu_test_graphics_config()
+    }
+    #[cfg(not(feature = "test-support"))]
+    {
+        GraphicsConfig::default()
     }
 }

@@ -54,11 +54,7 @@ fn canonicalize_with_resolver(
     Ok((out, warnings))
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-tilemap3d",
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
 pub(crate) fn load_project_node_file(
     project_root: &Path,
     source_path: &str,

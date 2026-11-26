@@ -36,19 +36,11 @@ impl LinkedDeclarations {
 pub fn load_builtin_editor_declarations(
     linked: &LinkedDeclarations,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
     let mut declarations = LoadedEditorDeclarations::from_provider(
         super::bootstrap::coreclr_builtin_declarations()?,
         ExtensionProvider::CoreClr,
     );
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    let mut declarations = LoadedEditorDeclarations::default();
+
     declarations.append(
         linked_editor_declarations(linked),
         "managed editor",
@@ -260,18 +252,8 @@ pub fn load_project_editor_declarations(
         None => acacia_editor::project::built_script_assembly(project_root)
             .map_err(|error| super::ManagedEditorLoadError::Project(error.to_string()))?,
     };
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
     let managed = Some(super::default_declaration_producer());
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    let managed = assembly
-        .as_ref()
-        .map(|_| super::default_declaration_producer());
+
     super::load_project_startup_declarations(
         project_root,
         managed,

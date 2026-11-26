@@ -32,6 +32,7 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-host",
     "acacia-editor-app",
     "acacia-import",
+    "acacia-tweening-editor",
 ];
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];
 
@@ -80,6 +81,7 @@ impl Fixture {
             // the checkout, so the row sets no paths of its own.
             Self::AcceptanceExecutables => &[
                 IMPORT_WORKER_FIXTURE,
+                "editor.play-child-fixture",
                 "acceptance.fixture-acacia-cli",
                 "acceptance.fixture-editor-ui-driver",
                 "acceptance.fixture-test-worker",
@@ -255,7 +257,16 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::ImportWorkerAndPlayChild => {
             matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
-        Fixture::ImportWorkerAndManagedEditor => package == "acacia-editor-ui",
+        Fixture::ImportWorkerAndManagedEditor => {
+            matches!(
+                package,
+                "acacia-animation3d-editor"
+                    | "acacia-audio-editor"
+                    | "acacia-editor-ui"
+                    | "acacia-graph-editor"
+                    | "acacia-timeline-editor"
+            )
+        }
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",
         Fixture::PlayChildOnly => package == "acacia-play-child",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),

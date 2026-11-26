@@ -340,7 +340,6 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 #[test]
 fn scripting_play_app_loads_authored_input_settings() {
     let project = tempfile::tempdir().unwrap();

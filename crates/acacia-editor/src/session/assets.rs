@@ -152,19 +152,19 @@ impl EditorSession {
         }
     }
 
-    /// Edit one importer setting, timeline field, typed data field, or material
+    /// Edit one importer setting, package field, typed data field, or material
     /// field of an asset. `field_key` is the inspector row's source field key.
     /// The edit is journaled for undo/redo and reimports the asset on
-    /// apply/undo/redo so a running viewport updates.
+    /// apply/undo/redo so a running viewport updates. A field a package keeps
+    /// in the session is set there instead, unjournaled.
     pub fn set_asset_field(
         &mut self,
         asset_id: &str,
         field_key: &str,
         value: &str,
     ) -> EditorCommandResult {
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        if field_key.starts_with("tween-preview:") {
-            return self.set_tween_preview_field(asset_id, field_key, value);
+        if let Some(fields) = crate::package::session_field(field_key) {
+            return (fields.set)(self, asset_id, field_key, value);
         }
         let service = match self.project_import_service() {
             Ok(service) => service,

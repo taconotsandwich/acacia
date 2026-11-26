@@ -63,7 +63,6 @@ impl SessionState {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn presentation(&self) -> Option<&SessionPresentation> {
         match self {
             Self::Session(_) => None,

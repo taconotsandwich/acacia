@@ -107,6 +107,13 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-boot-linkcheck library `acacia_boot_linkcheck` unit tests are excluded from correctness evidence because the library has none; the no-std tier's bare_link, qemu_boot and desktop_probe integration tests build and run its firmware artifacts.",
     },
     ExclusionRow {
+        package: "acacia-editor-cli",
+        target: "acacia-editor-routes",
+        target_kind: "bin",
+        target_class: "binary",
+        rationale: "acacia-editor-cli binary `acacia-editor-routes` is excluded from libtest correctness evidence because it only writes or, with --check, compares dotnet/Acacia/Editor/EditorRoutes.g.cs; the acacia-acceptance route_registry test compares the committed file with the same emitter's output over the full route registry, while Cargo test does not execute this bin's main.",
+    },
+    ExclusionRow {
         package: "acacia-editor-ui",
         target: "editor-perf",
         target_kind: "example",

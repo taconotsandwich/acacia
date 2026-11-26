@@ -50,7 +50,7 @@ mod timeline;
 #[cfg(any(test, feature = "benchmarks"))]
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 mod workload_access;
-pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
+pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
 #[cfg(feature = "editor-package-acacia-tweening")]
 mod tween;
 
@@ -259,10 +259,7 @@ impl RenderCoordinator {
         self.state_mut().viewport.orbit_view(dx, dy);
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub fn orbit_asset_preview(&self, dx: f32, dy: f32) {
         self.state_mut().asset_preview.orbit_view(dx, dy);
         self.request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -316,18 +313,12 @@ impl RenderCoordinator {
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         return self
             .state()
             .asset_preview
             .ui_document_element_at_normalized(normalized);
-        #[cfg(not(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        )))]
+        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
         {
             let _ = normalized;
             None
@@ -397,8 +388,7 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    fn preview_timeline_world(&self, world: &NodeFile) -> bool {
+    fn preview_world(&self, world: &NodeFile) -> bool {
         let mut state = self.state_mut();
         let viewport_loaded = state.viewport.reload_world(world).is_ok();
         if viewport_loaded {
@@ -515,8 +505,7 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    fn render_timeline_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
+    fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
         let mut state = self.state_mut();
         state.viewport.reload_world(world)?;
         state.timeline_scrub.begin();

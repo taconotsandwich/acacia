@@ -1,9 +1,6 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::gizmo_2d::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d_geometry::canvas2d_world_hit;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d_geometry::sprite_world_hit;
@@ -107,16 +104,10 @@ mod capture;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod cell_geometry;
 mod display_and_camera;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 mod first_frame;
 mod gizmo;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 mod import_catalog;
 mod navigation_and_guides;
 mod runtime_transforms;
@@ -126,10 +117,7 @@ mod runtime_ui;
     feature = "editor-package-acacia-rendering2d"
 ))]
 mod scene_sky;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 mod scene_view_2d;
 mod scene_view_picking;
 mod sprite_picking;
@@ -154,8 +142,5 @@ use runtime_ui::{
     world_space_canvas,
 };
 
-#[cfg(all(
-    feature = "editor-package-acacia-terrain2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-terrain2d")]
 mod terrain2d;

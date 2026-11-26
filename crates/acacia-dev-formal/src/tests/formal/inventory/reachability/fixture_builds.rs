@@ -12,6 +12,9 @@ fn fixture_reachability_reads_the_canonical_build_and_preserves_required_feature
     package
         .features
         .insert("default".to_owned(), vec!["play-backend".to_owned()]);
+    package
+        .features
+        .insert("test-support".to_owned(), vec!["play-backend".to_owned()]);
     let mut inventory = CargoInventory {
         packages: BTreeMap::from([("acacia-play-child".to_owned(), package)]),
     };
@@ -45,12 +48,13 @@ fn fixture_reachability_reads_the_canonical_build_and_preserves_required_feature
     ));
     let step = catalog_step("fixture.step", None, &command);
     assert!(!step_reach(&step, &inventory).unwrap().runs_tests());
-    inventory
+    let features = &mut inventory
         .packages
         .get_mut("acacia-play-child")
         .unwrap()
-        .features
-        .remove("default");
+        .features;
+    features.remove("default");
+    features.insert("test-support".to_owned(), Vec::new());
     assert!(!step_reaches_target(
         &command,
         &inventory,

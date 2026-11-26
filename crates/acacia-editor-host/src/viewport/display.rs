@@ -2,7 +2,6 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat, TextureHandle, TextureStore};
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor, FrameTargetKind};
-#[cfg(feature = "editor-package-acacia-window")]
 use acacia_window::{WindowState, Windows};
 
 pub(super) fn sanitize_scale_factor(scale_factor: f64) -> f64 {
@@ -23,7 +22,6 @@ pub(super) fn sync_display_resources(
     let height = height.max(1);
     world.insert_resource(ScreenSize { width, height });
 
-    #[cfg(feature = "editor-package-acacia-window")]
     {
         let scale_factor = sanitize_scale_factor(scale_factor);
         let state = if let Some(state) = world.get_resource_mut::<WindowState>() {
@@ -55,8 +53,6 @@ pub(super) fn sync_display_resources(
             world.insert_resource(Windows::from_primary(state));
         }
     }
-    #[cfg(not(feature = "editor-package-acacia-window"))]
-    let _ = scale_factor;
 }
 
 /// Create an editor-viewport frame target with debug readback enabled.

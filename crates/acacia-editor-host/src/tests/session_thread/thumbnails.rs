@@ -22,7 +22,7 @@ fn declared_tool_icon(
     let session = EditorSession::from_state(editor);
     let snapshot = session.snapshot();
     assert!(snapshot.assets.is_empty());
-    let services = crate::startup::tests::services_for_session(session);
+    let services = crate::editor_services::fixture::services_for_session(session);
     let state = SessionState::live(
         Rc::try_unwrap(services).unwrap_or_else(|_| panic!("services are shared")),
     );

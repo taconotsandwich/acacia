@@ -9,7 +9,6 @@ use super::render2d;
 use super::render3d;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::tilemap;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
 
 pub struct EditorViewportPipeline<'a> {
@@ -83,7 +82,6 @@ pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
     tilemap::add_pipeline_features(&mut pipeline);
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     render2d::add_pipeline_features(&mut pipeline);
-    #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_pipeline_features(&mut pipeline);
     render3d::add_composite_feature(&mut pipeline);
 }

@@ -1,16 +1,13 @@
 use super::super::EditorProjectError;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-use super::super::animation::animation_clip_inspector_fields;
 use super::super::data_inspector::{
     data_inspector_fields, data_kind_label, data_type_name_for_entry,
 };
 use super::super::material_inspector::material_inspector_fields;
 use super::super::paths::asset_name;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use super::super::timeline::timeline_inspector_fields;
 use super::super::video_inspector::video_inspector_fields;
 use super::lifecycle_state::{AssetLifecycleScanContext, asset_lifecycle_state};
 use crate::data_fields::DataAssetManifest;
+use crate::package::asset_kinds;
 use crate::state::{AssetEntry, InspectorField};
 use acacia_asset::{
     ImportManifest, ImporterCatalog,
@@ -61,21 +58,15 @@ pub(super) fn from_registry_entry(
         import_record,
     ));
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
     inspector_fields.extend(data_inspector_fields(
         project_dir,
         entry.path(),
         data_manifest,
     ));
     inspector_fields.extend(video_inspector_fields(project_dir, entry.path(), &kind));
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    inspector_fields.extend(timeline_inspector_fields(project_dir, entry.path()));
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    inspector_fields.extend(super::super::tween::inspector_fields(
-        project_dir,
-        entry.path(),
-    ));
+    for kind in asset_kinds() {
+        inspector_fields.extend((kind.inspector_fields)(project_dir, entry.path()));
+    }
 
     let mut asset_entry = AssetEntry::new(
         entry.id().to_string(),

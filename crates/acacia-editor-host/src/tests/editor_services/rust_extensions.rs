@@ -89,7 +89,7 @@ impl Fixture {
             "ready",
         );
         state.new_world("assets/worlds/main.acacia");
-        crate::startup::tests::services_for_session(
+        crate::editor_services::fixture::services_for_session(
             acacia_editor::session::EditorSession::from_state(state),
         )
     }

@@ -172,16 +172,8 @@ pub trait EditorCode {
 }
 
 /// The CoreCLR editor session.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 pub struct ManagedEditorCode;
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 impl EditorCode for ManagedEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
         crate::managed_editor::run_play_mode_hooks(hook.name()).map_err(|error| error.to_string())
@@ -402,20 +394,12 @@ impl EditorEvents {
         self.raise_later(EditorEvent::AssetsChanged(changes));
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-terrain2d",
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
     pub(crate) fn terrain_point_selection_changed(&self) {
         self.raise_later(EditorEvent::Terrain2DPointSelectionChanged);
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-tilemap3d",
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
     pub(crate) fn tilemap_brush_changed(&self) {
         self.raise_later(EditorEvent::Tilemap3DBrushChanged);
     }

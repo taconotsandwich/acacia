@@ -520,6 +520,8 @@ impl Drop for ImportWatcher {
 #[cfg(test)]
 #[path = "tests/import_watcher/atomic_batch_tests/mod.rs"]
 mod atomic_batch_tests;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 #[cfg(test)]
 #[path = "tests/import_watcher/package_reload_tests/mod.rs"]
 mod package_reload_tests;

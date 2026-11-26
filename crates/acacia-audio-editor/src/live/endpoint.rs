@@ -1,9 +1,8 @@
 //! Where the editor finds the audio live-update service of the game it is
 //! playing. Play may run in another process, so the handoff is a file: the Play
-//! runtime writes it when the service opens and removes it on Stop
-//! (`crates/acacia-editor-runtime/src/full/audio_live.rs` holds the other end
-//! of this format). It carries the service's token, so it stays under the
-//! project's machine-local directory and is never tracked.
+//! runtime writes it when the service opens and removes it on Stop (`play.rs`
+//! holds the other end of this format). It carries the service's token, so it
+//! stays under the project's machine-local directory and is never tracked.
 
 use std::fmt;
 use std::io;

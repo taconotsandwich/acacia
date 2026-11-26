@@ -90,12 +90,9 @@ impl EditorShell {
                     &self.elements,
                     &project,
                 ));
-                targets.extend(self.animation.thumbnails(
-                    canvas,
-                    &snapshot,
-                    &session.read().snapshot,
-                    &self.elements,
-                ));
+                for panel in self.panels.iter() {
+                    targets.extend(panel.thumbnails(canvas, &snapshot, session, &self.elements));
+                }
                 targets
             })
             .unwrap_or_default();

@@ -4,7 +4,7 @@ use acacia_editor_protocol::routes::route_ids;
 
 #[test]
 fn emits_every_protocol_route_once() {
-    let output = super::emit();
+    let output = super::emit(route_ids());
     let routes = route_ids().collect::<Vec<_>>();
     let constants = routes
         .iter()

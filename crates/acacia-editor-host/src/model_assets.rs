@@ -47,15 +47,7 @@ pub(crate) fn imported_model_targets(assets: &[AssetEntry]) -> Vec<ImportedModel
         .collect()
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-tilemap3d",
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
 mod tileset3d;
-#[cfg(all(
-    feature = "editor-package-acacia-tilemap3d",
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
 pub(crate) use tileset3d::from_selected_model;

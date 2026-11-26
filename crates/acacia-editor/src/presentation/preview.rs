@@ -60,6 +60,12 @@ impl AssetPreviewSelection {
     }
 }
 
+/// Whether the editor renders 3D previews: the rendering3d editor package is
+/// linked. A package preview without it shows its facts and no picture.
+pub fn renders_3d() -> bool {
+    cfg!(feature = "editor-package-acacia-rendering3d")
+}
+
 pub fn world_viewport_context(snapshot: &EditorPanelSnapshot) -> (String, String, String, bool) {
     let detail = if snapshot.selected_node_ids.len() > 1 {
         format!("{} selected nodes", snapshot.selected_node_ids.len())
@@ -82,134 +88,11 @@ pub fn asset_preview_context(
     snapshot: &EditorPanelSnapshot,
     structure: &AssetStructurePanel,
 ) -> (String, String, String, bool) {
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    if let Some(preview) = super::clip_preview::selected_clip_preview(snapshot) {
-        let rendered = cfg!(feature = "editor-package-acacia-rendering3d");
-        return (
-            "Animation clip preview".into(),
-            match &preview.frame.pose {
-                Ok(_) => format!(
-                    "{:.3} / {:.3} s. Bones: blue. Selected: yellow. Root motion: orange.",
-                    preview.frame.time, preview.facts.duration
-                ),
-                Err(error) => error.clone(),
-            },
-            if rendered {
-                "Scrub in Animation. Drag here to orbit.".into()
-            } else {
-                "Preview rendering requires the rendering3d editor package.".into()
-            },
-            rendered && preview.frame.pose.is_ok(),
-        );
-    }
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-graph"
-    ))]
-    if let Some(view) = snapshot
-        .ik_panel
-        .as_ref()
-        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    if let Some(context) = crate::package::asset_previews()
+        .into_iter()
+        .find_map(|provider| (provider.context)(snapshot))
     {
-        let renders = cfg!(feature = "editor-package-acacia-rendering3d");
-        return (
-            "Inverse kinematics preview".into(),
-            view.title.clone(),
-            if renders {
-                "Drag a target to move it. Drag elsewhere to orbit.".into()
-            } else {
-                "Preview rendering requires the rendering3d editor package.".into()
-            },
-            renders && view.pose.is_some(),
-        );
-    }
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    if let Some(view) = snapshot
-        .montage_panel
-        .as_ref()
-        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
-    {
-        let renders = cfg!(feature = "editor-package-acacia-rendering3d");
-        let (detail, enabled) = match &view.preview {
-            Ok(preview) => (
-                super::montage::preview_status(preview),
-                preview.pose.is_ok(),
-            ),
-            Err(error) => (error.clone(), false),
-        };
-        return (
-            "Montage preview".into(),
-            detail,
-            if renders {
-                "Scrub in Animation. Drag here to orbit.".into()
-            } else {
-                "Preview rendering requires the rendering3d editor package.".into()
-            },
-            renders && enabled,
-        );
-    }
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    if let Some(view) = snapshot
-        .motion_database_panel
-        .as_ref()
-        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
-    {
-        let renders = cfg!(feature = "editor-package-acacia-rendering3d");
-        let (detail, enabled) = match &view.preview {
-            Ok(preview) => (
-                super::motion_database::preview_status(preview),
-                preview.pose.is_ok(),
-            ),
-            Err(error) => (error.clone(), false),
-        };
-        return (
-            "Motion database preview".into(),
-            detail,
-            if renders {
-                "Scrub in Animation. Drag here to orbit.".into()
-            } else {
-                "Preview rendering requires the rendering3d editor package.".into()
-            },
-            renders && enabled,
-        );
-    }
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    if let Some(view) = snapshot
-        .retarget_panel
-        .as_ref()
-        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
-    {
-        if let Some(preview) = &view.preview {
-            return (
-                "Retarget motion preview".into(),
-                match &preview.pose {
-                    Ok(_) => format!(
-                        "{:.3} / {:.3} s. Source: blue. Target: orange.",
-                        preview.time, preview.duration
-                    ),
-                    Err(error) => error.clone(),
-                },
-                if cfg!(feature = "editor-package-acacia-rendering3d") {
-                    "Scrub in Animation. Drag here to orbit.".into()
-                } else {
-                    "Preview rendering requires the rendering3d editor package.".into()
-                },
-                cfg!(feature = "editor-package-acacia-rendering3d") && preview.pose.is_ok(),
-            );
-        }
-        if view.source_skeleton.is_some() && view.target_skeleton.is_some() {
-            return (
-                "Retarget rest-pose comparison".into(),
-                "Source: blue. Target: orange. Both show their imported rest pose.".into(),
-                if cfg!(feature = "editor-package-acacia-rendering3d") {
-                    "Drag to orbit. Choose a source clip in Animation to preview mapped motion."
-                        .into()
-                } else {
-                    "Preview rendering requires the rendering3d editor package.".into()
-                },
-                cfg!(feature = "editor-package-acacia-rendering3d"),
-            );
-        }
+        return context;
     }
     let Some(asset) = selected_asset(snapshot) else {
         return (
@@ -296,10 +179,9 @@ pub fn asset_preview_context(
 /// not on bridge/view state, so it is exercised directly by the sink tests.
 pub fn asset_has_preview(asset: &AssetEntry) -> bool {
     is_image_path(&asset.path)
-        || (cfg!(all(
-            feature = "editor-package-acacia-animation3d",
-            feature = "editor-package-acacia-rendering3d"
-        )) && asset.kind == "acacia.animation3d.skeleton")
+        || crate::package::asset_previews()
+            .into_iter()
+            .any(|provider| (provider.renders)(asset))
         || is_node_asset(asset)
         || is_ui_document_preview_asset_cfg(asset)
         || is_css_stylesheet_preview_asset_cfg(asset)

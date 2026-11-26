@@ -82,7 +82,6 @@ pub(super) fn bind(
             }
             Ok(())
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         TweenPreviewTarget::Ui {
             element,
             property,

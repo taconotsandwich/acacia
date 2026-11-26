@@ -255,7 +255,6 @@ impl ViewportRenderer {
         // preview world before the tick, so the UI paint path (run inside the
         // tick) outlines the selected element. No-op unless a UI selection is
         // active, so the world viewport is unaffected.
-        #[cfg(feature = "editor-package-acacia-ui")]
         self.apply_ui_selection_highlight();
         self.sync_navigation_overlay_state(surface);
 

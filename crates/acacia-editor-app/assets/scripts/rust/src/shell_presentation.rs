@@ -38,11 +38,8 @@ impl EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
-            changed |= self.graph.cancel(session);
             changed |= self.assets.cancel(session);
-            changed |= self.animation.cancel(session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(session));
+            changed |= self.cancel_panels(cx.elapsed(), session);
         }
         let workflow = cx
             .resource::<EditorWorkflow>()
@@ -103,16 +100,14 @@ impl EditorShell {
             }
             return;
         }
-        // A hidden Graph has no presentation to refresh. In particular, a
-        // new canvas can paint its chrome while the session renders elsewhere.
-        let graph_visible = dock_frame.as_ref().is_some_and(|frame| {
-            frame
-                .leaves
-                .iter()
-                .any(|leaf| leaf.selected_panel == "graph")
-        });
-        if graph_visible && !session.submitting() {
-            self.graph.refresh(session);
+        // A hidden panel has no presentation to refresh. In particular, a new
+        // canvas can paint its chrome while the session renders elsewhere.
+        if !session.submitting() {
+            for panel in self.panels.iter_mut() {
+                if crate::shell_packages::shows(dock_frame.as_ref(), panel.dock_panel()) {
+                    panel.refresh(session);
+                }
+            }
         }
         let snapshot = session.read();
         let native_menus = cx
@@ -125,7 +120,9 @@ impl EditorShell {
             &self.authoring,
             native_menus,
         );
-        self.graph.configure_menu(&mut menu_model, session);
+        for panel in self.panels.iter() {
+            panel.configure_menu(&mut menu_model, session);
+        }
         menus::model::prune(&mut menu_model);
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
@@ -259,12 +256,17 @@ impl EditorShell {
             self.inspector
                 .menus
                 .menu(&snapshot.snapshot, "inspector-overrides-menu"),
-            self.graph.native_menu("graph-context"),
         ];
+        let packages = self.panels.iter().flat_map(|panel| {
+            panel
+                .context_popups()
+                .iter()
+                .filter_map(move |popup| panel.context_menu(popup))
+        });
         self.menus.publish_context(
             &mut commands,
             document,
-            context.into_iter().flatten().collect(),
+            context.into_iter().flatten().chain(packages).collect(),
             &mut self.collections,
             &self.elements,
         );
@@ -297,32 +299,27 @@ impl EditorShell {
         self.asset_drag.publish(&mut commands);
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
-        self.asset_preview
-            .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
-        self.animation.publish(
+        let skeleton = self
+            .panels
+            .iter()
+            .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
+        self.asset_preview.publish(
             &mut commands,
             document,
-            generation,
             &snapshot.snapshot,
             &self.elements,
-            &mut self.collections,
+            skeleton,
         );
-        self.timeline.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot,
-            &self.elements,
-            &mut self.collections,
-        );
-        self.graph.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot.assets,
-            &self.elements,
-            &mut self.collections,
-        );
+        for panel in self.panels.iter_mut() {
+            panel.publish(
+                &mut commands,
+                document,
+                generation,
+                &snapshot.snapshot,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
         self.inspector
             .park(&snapshot.snapshot, window, text_focused);
         self.inspector.publish(

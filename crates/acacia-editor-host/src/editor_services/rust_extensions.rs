@@ -335,18 +335,10 @@ impl ExtensionEditorCode {
         stop_on_failure: bool,
     ) -> Result<Vec<String>, String> {
         let mut values = Vec::new();
-        #[cfg(all(
-            feature = "editor-package-acacia-rendering",
-            feature = "editor-package-acacia-ui"
-        ))]
         if self.coreclr {
             values.extend(managed().unwrap_or_else(|error| vec![error]));
         }
-        #[cfg(not(all(
-            feature = "editor-package-acacia-rendering",
-            feature = "editor-package-acacia-ui"
-        )))]
-        let _ = managed;
+
         if stop_on_failure && !values.is_empty() {
             return Ok(values);
         }
@@ -359,20 +351,9 @@ impl EditorCode for ExtensionEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
         let failures = self.collect(
             || {
-                #[cfg(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                ))]
-                {
-                    crate::editor_events::ManagedEditorCode
-                        .run_hooks(hook)
-                        .map(|()| Vec::new())
-                }
-                #[cfg(not(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                )))]
-                Ok(Vec::new())
+                crate::editor_events::ManagedEditorCode
+                    .run_hooks(hook)
+                    .map(|()| Vec::new())
             },
             "hooks",
             hook.name().into(),
@@ -389,20 +370,9 @@ impl EditorCode for ExtensionEditorCode {
         self.native.raise(event);
         let failures = self.collect(
             || {
-                #[cfg(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                ))]
-                {
-                    crate::editor_events::ManagedEditorCode
-                        .raise(event)
-                        .map(|()| Vec::new())
-                }
-                #[cfg(not(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                )))]
-                Ok(Vec::new())
+                crate::editor_events::ManagedEditorCode
+                    .raise(event)
+                    .map(|()| Vec::new())
             },
             "event",
             serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
@@ -417,10 +387,6 @@ impl EditorCode for ExtensionEditorCode {
 
     fn disabled_commands(&self) -> Result<Vec<String>, String> {
         let mut disabled = Vec::new();
-        #[cfg(all(
-            feature = "editor-package-acacia-rendering",
-            feature = "editor-package-acacia-ui"
-        ))]
         if self.coreclr {
             disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
         }
@@ -445,20 +411,7 @@ impl EditorCode for ExtensionEditorCode {
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
         self.collect(
-            || {
-                #[cfg(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                ))]
-                {
-                    crate::editor_events::ManagedEditorCode.run_build_processors(stage)
-                }
-                #[cfg(not(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                )))]
-                Ok(Vec::new())
-            },
+            || crate::editor_events::ManagedEditorCode.run_build_processors(stage),
             "buildProcessors",
             serde_json::from_str(&stage.to_json()).map_err(|error| error.to_string())?,
             matches!(stage, BuildStage::Preprocess(_)),
@@ -470,20 +423,7 @@ impl EditorCode for ExtensionEditorCode {
         changes: &ImportedAssetChanges,
     ) -> Result<Vec<String>, String> {
         self.collect(
-            || {
-                #[cfg(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                ))]
-                {
-                    crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes)
-                }
-                #[cfg(not(all(
-                    feature = "editor-package-acacia-rendering",
-                    feature = "editor-package-acacia-ui"
-                )))]
-                Ok(Vec::new())
-            },
+            || crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes),
             "assetPostprocessors",
             crate::editor_events::asset_changes_json(changes),
             false,

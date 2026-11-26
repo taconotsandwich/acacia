@@ -15,7 +15,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 
 /// Where a reference field's value lives.
-pub(crate) trait ReferenceTarget: Send + Sync {
+pub trait ReferenceTarget: Send + Sync {
     /// Whether the edit the picker opened for still applies.
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool;
     /// Commits the chosen value, refusing a stale edit; an empty value clears the
@@ -28,7 +28,7 @@ pub(crate) trait ReferenceTarget: Send + Sync {
 }
 
 #[derive(Clone)]
-pub(crate) struct ReferenceField {
+pub struct ReferenceField {
     /// What the field takes: "asset", "node", or "list" for its target's rows.
     pub kind: String,
     /// The asset kind or node component the options narrow to, empty for all.
@@ -57,7 +57,11 @@ pub(crate) struct OptionRow {
 }
 
 impl ReferenceField {
-    pub fn options(&self, snapshot: &EditorPanelSnapshot, view: &TreeView) -> Vec<OptionRow> {
+    pub(crate) fn options(
+        &self,
+        snapshot: &EditorPanelSnapshot,
+        view: &TreeView,
+    ) -> Vec<OptionRow> {
         let rows = match self.target.options(snapshot) {
             Some(rows) => {
                 let filter = view.filter.to_lowercase();

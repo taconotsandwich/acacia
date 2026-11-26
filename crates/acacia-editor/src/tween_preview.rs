@@ -139,36 +139,4 @@ impl TweenPreviewTarget {
         }
         choices
     }
-
-    pub(crate) fn fields(&self) -> Vec<(&'static str, &'static str, &str)> {
-        match self {
-            Self::Component {
-                component, field, ..
-            } => vec![
-                ("Component", "component", component),
-                ("Field", "field", field),
-            ],
-            Self::Material { parameter, .. } => vec![("Parameter", "parameter", parameter)],
-            Self::Ui {
-                element, property, ..
-            } => vec![
-                ("Element ID", "element", element),
-                ("CSS property", "property", property),
-            ],
-            _ => Vec::new(),
-        }
-    }
-
-    pub(crate) fn set_field(&mut self, field: &str, value: &str) -> Result<(), String> {
-        let target = match (self, field) {
-            (Self::Component { component, .. }, "component") => component,
-            (Self::Component { field, .. }, "field") => field,
-            (Self::Material { parameter, .. }, "parameter") => parameter,
-            (Self::Ui { element, .. }, "element") => element,
-            (Self::Ui { property, .. }, "property") => property,
-            _ => return Err("Field does not belong to the selected preview target".into()),
-        };
-        *target = value.into();
-        Ok(())
-    }
 }

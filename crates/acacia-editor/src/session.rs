@@ -15,9 +15,6 @@ use crate::{
 #[cfg(test)]
 use crate::state::{EditorState, NodeDimension};
 
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "session/animation.rs"]
-mod animation;
 mod asset_browser;
 #[path = "session/asset_bytes.rs"]
 mod asset_bytes;
@@ -41,10 +38,14 @@ mod component_editors;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/css_assets.rs"]
 mod css_assets;
+mod domains;
+mod edit_context;
 #[path = "session/extensions.rs"]
 mod extensions;
 #[path = "session/file_facts.rs"]
 mod file_facts;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod game_view;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
@@ -75,12 +76,7 @@ mod selection;
 mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[path = "session/timeline.rs"]
-mod timeline;
 mod tree_drag;
-#[cfg(feature = "editor-package-acacia-tweening")]
-mod tween;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;
@@ -94,14 +90,9 @@ mod world_actions;
 mod worlds;
 pub use world_actions::WorldAssetTarget;
 
-#[cfg(all(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-graph"
-))]
-pub use animation::{
-    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
-    InspectedSprite,
-};
+pub use domains::SessionDomain;
+use domains::SessionDomains;
+pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]
 use graphs::GraphDomain;
@@ -249,8 +240,8 @@ pub struct EditorSession {
     scripts: ScriptDomain,
     play: PlayDomain,
     previews: PreviewDomain,
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    tween_preview_bindings: tween::preview::PreviewBindings,
+    /// The packages' own state.
+    domains: SessionDomains,
     pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
     package_refresh_recovery_error: Option<String>,
     #[cfg(test)]
@@ -283,8 +274,7 @@ impl Default for EditorSession {
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
             previews: PreviewDomain::default(),
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            tween_preview_bindings: Default::default(),
+            domains: SessionDomains::default(),
             pending_package_refresh_recovery: None,
             package_refresh_recovery_error: None,
             #[cfg(test)]
@@ -524,7 +514,8 @@ impl EditorSession {
     }
 }
 
-fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
+/// The command error kind a failed project operation reports.
+pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
     match err {
         EditorProjectError::State(_) => EditorCommandErrorKind::State,
         EditorProjectError::AssetRegistry(_)

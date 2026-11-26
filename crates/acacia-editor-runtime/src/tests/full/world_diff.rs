@@ -87,7 +87,6 @@ fn a_diff_needs_a_session() {
     ));
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn the_camera_status_describes_the_running_world() {
     let mut backend = RuntimePlayBackend::new();

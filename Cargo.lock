@@ -78,27 +78,43 @@ version = "0.1.0"
 dependencies = [
  "acacia",
  "acacia-acceptance-native-script-probe",
+ "acacia-animation2d",
+ "acacia-animation2d-editor",
  "acacia-animation3d",
+ "acacia-animation3d-editor",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-device",
+ "acacia-audio-editor",
  "acacia-audio-source-graph",
+ "acacia-behavior",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-bindgen",
  "acacia-build",
  "acacia-compute-ffi",
+ "acacia-console",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-editor-ui",
+ "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gltf",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-graph",
+ "acacia-graph-editor",
  "acacia-graph-import",
  "acacia-graph-view",
  "acacia-image",
@@ -133,12 +149,17 @@ dependencies = [
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "acacia-shader",
  "acacia-storage",
  "acacia-terrain",
+ "acacia-terrain-editor",
  "acacia-tilemap",
+ "acacia-tilemap-editor",
+ "acacia-timeline-editor",
  "acacia-tween",
  "acacia-ui",
+ "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-paint",
@@ -153,6 +174,7 @@ dependencies = [
  "glam 0.34.2",
  "goblin",
  "image",
+ "insta",
  "libc",
  "semver",
  "serde",
@@ -199,6 +221,22 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "toml",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-animation2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "linkme",
  "uuid",
 ]
 
@@ -264,6 +302,48 @@ dependencies = [
  "tracing",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-animation3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-play",
+ "acacia-editor-protocol",
+ "acacia-editor-runtime",
+ "acacia-editor-theme",
+ "acacia-editor-ui",
+ "acacia-graph",
+ "acacia-import",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-runtime",
+ "acacia-scripting-core",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-controls",
+ "acacia-window",
+ "glam 0.34.2",
+ "linkme",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "toml_edit",
+ "uuid",
 ]
 
 [[package]]
@@ -622,34 +702,61 @@ dependencies = [
 name = "acacia-audio-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-api-manifest",
  "acacia-app",
+ "acacia-asset",
  "acacia-audio",
  "acacia-audio-codec",
+ "acacia-audio-device",
+ "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-event-model",
  "acacia-audio-mixer",
  "acacia-audio-mixer-control",
  "acacia-audio-source-graph",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-bindgen",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",
+ "acacia-editor-host",
+ "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-runtime",
+ "acacia-editor-ui",
  "acacia-graph",
+ "acacia-graph-editor",
+ "acacia-import",
+ "acacia-input",
  "acacia-loader",
+ "acacia-node",
  "acacia-paths",
+ "acacia-project",
+ "acacia-runtime",
  "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-timeline-editor",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
  "acacia-ui-style",
+ "acacia-window",
  "base64 0.23.1",
  "criterion",
  "crossbeam-channel",
  "glam 0.34.2",
+ "linkme",
  "serde",
  "serde_json",
  "tempfile",
  "toml",
  "toml_edit",
+ "tracing",
 ]
 
 [[package]]
@@ -1069,6 +1176,22 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-behavior-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "linkme",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -1698,6 +1821,7 @@ dependencies = [
  "image",
  "insta",
  "libc",
+ "linkme",
  "quick-xml 0.42.0",
  "serde",
  "serde_json",
@@ -1713,9 +1837,12 @@ dependencies = [
 name = "acacia-editor-app"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-editor",
+ "acacia-animation3d-editor",
  "acacia-app",
  "acacia-asset",
  "acacia-audio-editor",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-console",
@@ -1739,6 +1866,8 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
+ "acacia-timeline-editor",
+ "acacia-tweening-editor",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
@@ -1773,8 +1902,10 @@ dependencies = [
 name = "acacia-editor-cli"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d-editor",
  "acacia-api-desc",
  "acacia-api-manifest",
+ "acacia-bindgen",
  "acacia-editor",
  "acacia-editor-client",
  "acacia-editor-host",
@@ -1782,7 +1913,10 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-file-lock",
+ "acacia-graph-editor",
  "acacia-project",
+ "acacia-timeline-editor",
+ "acacia-tweening-editor",
  "clap",
  "serde_json",
  "tempfile",
@@ -1831,7 +1965,6 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
- "acacia-graph-editor",
  "acacia-image",
  "acacia-import",
  "acacia-input",
@@ -1882,6 +2015,7 @@ dependencies = [
  "image",
  "insta",
  "libc",
+ "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -1984,8 +2118,8 @@ dependencies = [
 name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
- "acacia-bindgen",
  "acacia-scripting-tools",
+ "linkme",
  "serde",
  "serde_json",
 ]
@@ -2022,8 +2156,6 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
- "acacia-audio",
- "acacia-audio-device",
  "acacia-behavior",
  "acacia-binary",
  "acacia-console",
@@ -2104,14 +2236,10 @@ version = "0.1.0"
 name = "acacia-editor-ui"
 version = "0.1.0"
 dependencies = [
- "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
- "acacia-audio-editor",
- "acacia-audio-event-model",
- "acacia-audio-mixer",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-console",
@@ -2123,14 +2251,11 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-theme",
- "acacia-engine-packages",
  "acacia-gpu",
  "acacia-gpu-test-support",
- "acacia-graph",
  "acacia-import",
  "acacia-input",
  "acacia-loader",
- "acacia-mesh",
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
@@ -2140,11 +2265,8 @@ dependencies = [
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-shader",
- "acacia-terrain",
- "acacia-terrain-editor",
  "acacia-test",
  "acacia-test-host",
- "acacia-tilemap-editor",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -2153,8 +2275,8 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-ui-style",
  "acacia-window",
- "base64 0.23.1",
  "glam 0.34.2",
+ "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -2355,18 +2477,37 @@ name = "acacia-graph-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
+ "acacia-app",
  "acacia-behavior",
+ "acacia-binary",
+ "acacia-console",
  "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
  "acacia-editor-build",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-ui",
  "acacia-graph",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-runtime",
  "acacia-script-rs",
+ "acacia-scripting-core",
  "acacia-shader",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-controls",
  "acacia-ui-core",
+ "acacia-window",
  "base64 0.23.1",
+ "linkme",
  "serde_json",
  "tempfile",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]
@@ -3351,7 +3492,11 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-editor",
+ "acacia-animation3d-editor",
  "acacia-asset",
+ "acacia-audio-editor",
+ "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-ecs",
  "acacia-editor",
@@ -4438,6 +4583,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-timeline-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-editor-theme",
+ "acacia-editor-ui",
+ "acacia-import",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-runtime",
+ "acacia-scripting-core",
+ "acacia-tweening-editor",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-controls",
+ "acacia-window",
+ "glam 0.34.2",
+ "linkme",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-tree"
 version = "0.1.0"
 dependencies = [
@@ -4485,6 +4667,21 @@ dependencies = [
  "smallvec",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-tweening-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-import",
+ "acacia-tween",
+ "glam 0.34.2",
+ "linkme",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

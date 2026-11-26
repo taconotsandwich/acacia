@@ -26,6 +26,8 @@ mod asset_preview;
 mod build_pipeline;
 mod component_guis;
 mod extensions;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod native_plugins;
 mod navigation_bake;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -107,7 +109,6 @@ pub struct EditorServices {
     /// Editor code ran from a delivery that could not refresh the managed
     /// windows; the next full delivery refreshes them.
     window_refresh_due: Cell<bool>,
-    #[cfg(feature = "editor-package-acacia-input")]
     gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
     shut_down: Cell<bool>,
 }
@@ -227,7 +228,6 @@ impl EditorServices {
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
             window_refresh_due: Cell::new(false),
-            #[cfg(feature = "editor-package-acacia-input")]
             gamepads: RefCell::default(),
             shut_down: Cell::new(false),
         };
@@ -464,7 +464,6 @@ impl EditorServices {
         let _ = session.set_play_viewport(viewport);
     }
     /// Read `gamepads` for Play from now on.
-    #[cfg(feature = "editor-package-acacia-input")]
     pub fn read_gamepads(&self, gamepads: crate::play_gamepads::PlayGamepads) {
         *self.gamepads.borrow_mut() = Some(gamepads);
     }
@@ -472,7 +471,6 @@ impl EditorServices {
     /// Forward what the gamepads did since the last call to Play, whatever
     /// holds the editor's input.
     pub fn forward_gamepads(&self) {
-        #[cfg(feature = "editor-package-acacia-input")]
         if let Some(gamepads) = self.gamepads.borrow_mut().as_mut() {
             gamepads.forward(&mut self.session.borrow_mut());
         }

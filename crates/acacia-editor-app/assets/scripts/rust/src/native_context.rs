@@ -42,15 +42,18 @@ impl crate::EditorShell {
         {
             return false;
         }
-        if !matches!(
+        let known_popup = matches!(
             event.authored_id(),
             "hierarchy-menu"
                 | "structure-menu"
                 | "asset-context"
-                | "graph-context"
                 | "inspector-component-menu"
                 | "inspector-overrides-menu"
-        ) {
+        ) || self
+            .panels
+            .iter()
+            .any(|panel| panel.context_popups().contains(&event.authored_id()));
+        if !known_popup {
             return false;
         }
         // PopupOpened can precede the pointer event that captures the edit
@@ -71,10 +74,20 @@ impl crate::EditorShell {
             "hierarchy-menu" => "hierarchy-menu",
             "structure-menu" => "structure-menu",
             "asset-context" => "asset-context",
-            "graph-context" => "graph-context",
             "inspector-component-menu" => "inspector-component-menu",
             "inspector-overrides-menu" => "inspector-overrides-menu",
-            _ => return false,
+            authored => {
+                let Some(popup) = self.panels.iter().find_map(|panel| {
+                    panel
+                        .context_popups()
+                        .iter()
+                        .copied()
+                        .find(|popup| *popup == authored)
+                }) else {
+                    return false;
+                };
+                popup
+            }
         };
         let snapshot = session.read().snapshot;
         let menu = match popup {
@@ -85,8 +98,15 @@ impl crate::EditorShell {
                 self.inspector.menus.menu(&snapshot, popup)
             }
             _ => {
-                self.graph.refresh(session);
-                self.graph.native_menu(popup)
+                let Some(panel) = self
+                    .panels
+                    .iter_mut()
+                    .find(|panel| panel.context_popups().contains(&popup))
+                else {
+                    return false;
+                };
+                panel.refresh(session);
+                panel.context_menu(popup)
             }
         };
         let Some(menu) = menu else {
@@ -97,14 +117,16 @@ impl crate::EditorShell {
             .resource::<Windows>()
             .and_then(|windows| windows.get(window).map(|state| state.scale_factor))
             .unwrap_or(1.0);
-        let position = if popup.starts_with("graph-") {
-            self.graph.native_menu_position()
-        } else {
-            cx.resource::<WindowInputFrames>()
-                .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
-                .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
-                .unwrap_or([0.0, 0.0])
-        };
+        let position = cx
+            .resource::<WindowInputFrames>()
+            .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
+            .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
+            .unwrap_or([0.0, 0.0]);
+        let position = self
+            .panels
+            .iter()
+            .find_map(|panel| panel.context_menu_position(popup))
+            .unwrap_or(position);
         let id = cx
             .resource_mut::<WindowMenus>()
             .and_then(|mut menus| menus.open_context(window, position, menu, false));
@@ -159,7 +181,11 @@ impl crate::EditorShell {
                         "inspector-component-menu" | "inspector-overrides-menu" => {
                             self.inspector.menus.cancel()
                         }
-                        _ => self.graph.cancel_native_menu(session),
+                        popup => {
+                            for panel in self.panels.iter_mut() {
+                                panel.cancel_context(popup, session);
+                            }
+                        }
                     }
                     result.map(|_| ())
                 }
@@ -201,7 +227,11 @@ impl crate::EditorShell {
                     platform.requests.push(request);
                 }
             }),
-            _ => self.graph.native_menu_action(popup, command, session),
+            _ => self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.choose_context(popup, command, session))
+                .unwrap_or_else(|| Err("Unknown context menu.".into())),
         }
     }
 }

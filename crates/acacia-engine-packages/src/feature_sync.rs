@@ -129,6 +129,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-editor-app/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "editor-ui",
+        context: CargoFeatureContext::EditorUi,
+        manifest: "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "facade",
         context: CargoFeatureContext::Facade,
         manifest: "crates/acacia/Cargo.toml",
@@ -172,7 +177,7 @@ pub fn engine_package_sync_reports(
         .map(|context| engine_package_sync_report(root, *context, write))
         .collect::<Result<Vec<_>, _>>()?;
     reports.extend(crate::managed_sources::sync_reports(root, write)?);
-    reports.push(crate::editor_crate_links::sync_report(root, write)?);
+    reports.extend(crate::editor_crate_links::sync_reports(root, write)?);
     Ok(reports)
 }
 

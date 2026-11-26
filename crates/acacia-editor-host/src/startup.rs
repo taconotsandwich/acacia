@@ -118,4 +118,4 @@ pub fn initialize_dock(
 
 #[cfg(test)]
 #[path = "tests/startup.rs"]
-pub(crate) mod tests;
+mod tests;

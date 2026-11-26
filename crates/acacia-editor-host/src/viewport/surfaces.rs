@@ -1,7 +1,3 @@
-#[cfg(any(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
 use acacia_ecs::IncludeInactive;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
@@ -93,7 +89,6 @@ impl ViewportRenderer {
         }) || self.has_world_space_canvas3d()
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn has_world_space_canvas2d(&self) -> bool {
         let mut found = false;
         self.app
@@ -105,12 +100,6 @@ impl ViewportRenderer {
         found
     }
 
-    #[cfg(not(feature = "editor-package-acacia-ui"))]
-    fn has_world_space_canvas2d(&self) -> bool {
-        false
-    }
-
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn has_world_space_canvas3d(&self) -> bool {
         let mut found = false;
         self.app
@@ -122,15 +111,7 @@ impl ViewportRenderer {
         found
     }
 
-    #[cfg(not(feature = "editor-package-acacia-ui"))]
-    fn has_world_space_canvas3d(&self) -> bool {
-        false
-    }
-
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
         let Some(placement) = canvas.world_placement else {
             return false;
@@ -146,16 +127,12 @@ impl ViewportRenderer {
                 .is_some()
     }
 
-    #[cfg(all(
-        not(feature = "editor-package-acacia-rendering2d"),
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
         let _ = canvas;
         false
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn canvas_has_3d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
         let Some(placement) = canvas.world_placement else {
             return false;
@@ -171,10 +148,7 @@ impl ViewportRenderer {
                 .is_some()
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn canvas_world_placement_transform_2d(
         &self,
         canvas: &acacia_ui::UICanvas,
@@ -183,7 +157,6 @@ impl ViewportRenderer {
         self.app.world.get_component::<GlobalTransform2D>(placement)
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn canvas_world_placement_transform_3d(
         &self,
         canvas: &acacia_ui::UICanvas,

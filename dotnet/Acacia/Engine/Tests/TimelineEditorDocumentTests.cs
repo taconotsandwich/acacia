@@ -7,8 +7,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// What the editor's timeline panel writes, loaded by the strict runtime loader. The fixture is the
-/// text <c>timeline_golden</c> in <c>acacia-editor</c> writes through the panel's commands and
-/// compares, so a change on either side fails one of the two.
+/// text <c>timeline_golden</c> in <c>acacia-timeline-editor</c> writes through the panel's
+/// commands and compares, so a change on either side fails one of the two.
 /// </summary>
 public sealed class TimelineEditorDocumentTests : IDisposable
 {

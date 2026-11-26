@@ -77,7 +77,7 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 fn policy_contains_only_the_three_exception_shapes() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
-    assert_eq!(catalog.explicit.len(), 55);
+    assert_eq!(catalog.explicit.len(), 58);
     assert_eq!(catalog.variants.len(), 35);
     let fresh_ids = catalog
         .explicit
@@ -359,6 +359,7 @@ fn rows_carry_fixture_and_capability_wiring() {
         acceptance[0].waits,
         [
             IMPORT_WORKER_FIXTURE,
+            "editor.play-child-fixture",
             "acceptance.fixture-acacia-cli",
             "acceptance.fixture-editor-ui-driver",
             "acceptance.fixture-test-worker"

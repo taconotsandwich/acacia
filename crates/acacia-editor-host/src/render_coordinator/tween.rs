@@ -1,19 +1,23 @@
 use acacia_editor::session::EditorSession;
+use acacia_tween::TweenClip;
 
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
 use super::{RenderCoordinator, ViewportPreviewKey, request_frames};
+use crate::tween_preview::TweenPreviewBinding;
 
 impl RenderCoordinator {
+    /// Show `clip` at `seconds` in the scene and game views, its targets
+    /// bound by `bindings`, over the session's world.
     pub fn preview_tween(
         &self,
         session: &EditorSession,
-        revision: &str,
+        clip: &TweenClip,
+        bindings: &[TweenPreviewBinding],
         seconds: f64,
     ) -> Result<(), String> {
         if !seconds.is_finite() || seconds < 0. {
             return Err("Preview time must be finite and nonnegative".into());
         }
-        let (clip, bindings) = session.tween_preview_request(revision)?;
         let mut state = self.state_mut();
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
@@ -26,10 +30,8 @@ impl RenderCoordinator {
             state.game_view.reload_runtime_world(&world)?;
             state.active_viewport_preview = Some(ViewportPreviewKey::World);
         }
-        state
-            .viewport
-            .set_tween_preview(&clip, &bindings, seconds)?;
-        if let Err(error) = state.game_view.set_tween_preview(&clip, &bindings, seconds) {
+        state.viewport.set_tween_preview(clip, bindings, seconds)?;
+        if let Err(error) = state.game_view.set_tween_preview(clip, bindings, seconds) {
             state.viewport.clear_tween_preview();
             state.game_view.clear_tween_preview();
             state.tween_preview_active = false;

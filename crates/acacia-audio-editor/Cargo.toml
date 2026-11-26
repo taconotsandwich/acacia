@@ -12,65 +12,146 @@ publish = false
 [package.metadata.cargo-machete]
 ignored = ["acacia-script-rs"]
 
+[features]
+default = ["shell"]
+# The editor windows and the documents they show.
+shell = [
+    "dep:acacia-audio-mixer",
+    "dep:acacia-audio-dsp",
+    "dep:acacia-bindgen",
+    "dep:acacia-editor-protocol",
+    "dep:acacia-editor-rs",
+    "dep:acacia-loader",
+    "dep:acacia-script-rs",
+    "dep:acacia-ui-style",
+    "dep:base64",
+    "dep:glam",
+    "dep:toml",
+    "dep:toml_edit",
+    "acacia-audio/analysis",
+    "acacia-audio/authoring",
+    "acacia-audio/wav",
+    "acacia-audio/vorbis",
+    "acacia-audio/flac",
+    "acacia-audio/mp3",
+    "acacia-audio/opus",
+    "acacia-audio/qoa",
+]
+# What the package starts in a Play session, which the play child carries.
+runtime = [
+    "dep:acacia-ecs",
+    "dep:acacia-editor-runtime",
+    "dep:linkme",
+    "dep:tracing",
+]
+benchmarks = ["shell"]
 # The parts that join the editors of other packages, each switched on by that
 # package so an editor without it builds none of it.
-[features]
-benchmarks = []
 # The Audio Graph window and its audition, which the acacia-graph package
 # enables: audio graphs import only with that package.
-graph = ["dep:acacia-audio-source-graph", "dep:acacia-graph", "acacia-audio-source-graph/graph-authoring", "acacia-audio/graph-authoring", "acacia-editor-rs/graph"]
+graph = [
+    "shell",
+    "dep:acacia-audio-source-graph",
+    "acacia-audio-source-graph/graph-authoring",
+    "dep:acacia-graph-editor",
+    "dep:acacia-graph",
+    "acacia-audio/graph-authoring",
+    "acacia-editor-rs/graph",
+    "acacia-editor-host/editor-package-acacia-graph",
+    "acacia-editor-ui/editor-package-acacia-graph",
+]
 # The Audio track of the scene timeline, which the acacia-timeline package
 # enables.
-timeline = ["dep:acacia-editor", "acacia-editor/editor-package-acacia-timeline"]
+timeline = [
+    "shell",
+    "dep:acacia-editor",
+    "dep:acacia-timeline-editor",
+    "acacia-timeline-editor/shell",
+    "acacia-editor/editor-package-acacia-timeline",
+    "acacia-editor-host/editor-package-acacia-timeline",
+    "acacia-editor-ui/editor-package-acacia-timeline",
+]
 
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
-acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
+acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-audio-dsp = { path = "../acacia-audio-dsp", optional = true }
+acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
-acacia-audio = { path = "../acacia-audio", features = [
-    "analysis",
-    "authoring",
-    "wav",
-    "vorbis",
-    "flac",
-    "mp3",
-    "opus",
-    "qoa",
-] }
-acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-audio = { path = "../acacia-audio" }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
-acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"], optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
-acacia-ui-style = { path = "../acacia-ui-style" }
-base64.workspace = true
-glam.workspace = true
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+acacia-ui-style = { path = "../acacia-ui-style", optional = true }
+base64 = { workspace = true, optional = true }
+glam = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
-toml = { workspace = true, features = ["parse", "display"] }
-toml_edit.workspace = true
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+toml_edit = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-console = { path = "../acacia-console" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
 # The play child the live update test drives.
-acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
+# The Play sessions the play start runs in, and the world they run.
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio", "test-support"] }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
+acacia-input = { path = "../acacia-input" }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-project = { path = "../acacia-project" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-window = { path = "../acacia-window" }
 crossbeam-channel.workspace = true
 tempfile.workspace = true
+toml = { workspace = true, features = ["parse"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["shell"]
 
 [[bench]]
 name = "live_profiler"
@@ -92,4 +173,9 @@ required-features = ["benchmarks", "timeline"]
 
 [[example]]
 name = "media_close"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "audio-live"
+path = "examples/audio_live/main.rs"
 required-features = ["benchmarks"]

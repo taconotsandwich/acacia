@@ -1,10 +1,6 @@
 use super::*;
 use acacia_editor::panels::INSPECTOR;
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 #[path = "dock_windows/managed.rs"]
 mod managed;
 

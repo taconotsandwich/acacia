@@ -25,7 +25,7 @@ fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
         "ready",
     );
     state.new_world("assets/worlds/main.acacia");
-    let services = crate::startup::tests::services_for_session(
+    let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::from_state(state),
     );
     {

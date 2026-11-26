@@ -7,11 +7,23 @@ publish = false
 [package.metadata.cargo-machete]
 ignored = ["acacia-api-desc"]
 
+# Writes or checks the managed route constants from the routes the package
+# editors this crate links register.
+[[bin]]
+name = "acacia-editor-routes"
+path = "src/bin/acacia-editor-routes.rs"
+test = false
+
 [dependencies]
+acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
+acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
+acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-editor-client = { path = "../acacia-editor-client" }
 tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 # `SessionThread` and its `Send` handle: the `session` and `replay` verbs run
 # the editor session on a thread of its own. Only the editor package of the host
@@ -109,6 +121,7 @@ editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-manifest/editor-package-acacia-animation2d",
+    "acacia-animation3d-editor?/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -166,6 +179,9 @@ editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-editor/editor-package-acacia-graph",
     "acacia-editor-manifest/editor-package-acacia-graph",
+    "dep:acacia-graph-editor",
+    "acacia-graph-editor/host",
+    "acacia-animation3d-editor?/graph",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
@@ -195,6 +211,8 @@ editor-package-acacia-environment3d = [
 editor-package-acacia-animation3d = [
     "acacia-editor/editor-package-acacia-animation3d",
     "acacia-editor-manifest/editor-package-acacia-animation3d",
+    "dep:acacia-animation3d-editor",
+    "acacia-animation3d-editor/host",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
@@ -202,10 +220,12 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-tweening",
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor-manifest/editor-package-acacia-timeline",
+    "dep:acacia-timeline-editor",
 ]
 editor-package-acacia-tweening = [
     "acacia-editor/editor-package-acacia-tweening",
     "acacia-editor-manifest/editor-package-acacia-tweening",
+    "dep:acacia-tweening-editor",
 ]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",

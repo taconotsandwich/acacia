@@ -148,11 +148,7 @@ pub enum ToolShape {
 
 /// The frames a surface publishes for the UI to sample. A build without
 /// rendering publishes none.
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub type PublishedFrames = acacia_gpu::TextureConsumer;
-#[cfg(not(feature = "editor-package-acacia-rendering"))]
-#[derive(Clone)]
-pub enum PublishedFrames {}
 
 /// A surface whose new frame is the latest of `frames`: `kind`, `width` by
 /// `height`, with `overlay` drawn over it.

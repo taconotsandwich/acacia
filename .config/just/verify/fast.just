@@ -227,7 +227,7 @@ fast-build-tests: import-build-libtest-worker
 [metadata("id=fast.editor-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 fast-editor-tests: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --locked
+    cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d,test-support --locked
 
 # editor Play protocol and backend equivalence tests
 [private, group("fast")]
@@ -244,7 +244,7 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --locked -- --skip full::tests::present:: --skip full::tests::package_parity:: --skip full::offscreen_render::tests::render_errors::
+    cargo test -p acacia-editor-runtime --features test-support --locked -- --skip full::tests::present:: --skip full::tests::package_parity:: --skip full::offscreen_render::tests::render_errors::
 
 # Play child protocol and manifest tests
 [private, group("fast")]
@@ -261,7 +261,7 @@ fast-play-child-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-host-tests: import-fixture-worker editor-managed-declarations
-    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- managed_editor::
+    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --locked -- managed_editor::
 
 # managed source ownership regression tests
 [private, group("fast")]

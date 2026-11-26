@@ -11,7 +11,6 @@ use super::render2d;
 use super::tilemap;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 use super::tilemap3d;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
 #[cfg(feature = "editor-package-acacia-video")]
 use super::video;
@@ -37,7 +36,6 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering")]
     app.add_plugin(acacia_shader::ShaderPlugin::new(
         crate::editor_shaders::editor_shader_library(),
     ));
@@ -71,7 +69,6 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     #[cfg(feature = "editor-package-acacia-video")]
     video::add_ui_plugin(&mut app);
     pipeline::route_editor_viewport_features_through_composite(&mut app);
-    #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_plugins(&mut app);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");

@@ -1,0 +1,27 @@
+[package]
+name = "acacia-tweening-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-tweening package's editor: tween documents, their clips and
+# inspector rows, the Timeline panel's tween view and the scene preview of
+# a tween, linked into the editor and run for projects that enable the
+# package.
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening"] }
+acacia-import = { path = "../acacia-import", default-features = false }
+acacia-tween = { path = "../acacia-tween" }
+glam.workspace = true
+linkme.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening", "test-support", "import-worker-fixtures"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

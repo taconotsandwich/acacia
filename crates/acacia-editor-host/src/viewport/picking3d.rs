@@ -116,7 +116,6 @@ pub(super) fn nearest_tilemap3d_hit(
 /// Intersect a world-space ray with a world-space UI canvas in 3D. The canvas
 /// lives in local XY, centered at the transform origin, facing local +Z. Hits
 /// are double-sided so authoring selection works from either side.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn ray_canvas3d_world(
     origin: Vec3,
     dir: Vec3,

@@ -1,7 +1,6 @@
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider, SettingsPageState, ViewportOverlayState};
 use serde_json::{Value, json};
-#[cfg(feature = "editor-package-acacia-ui")]
 use std::rc::Rc;
 
 impl EditorServices {
@@ -149,7 +148,6 @@ impl EditorServices {
             self.report_rust_result(self.call_rust_editor(provider, "panelFailures", Value::Null));
         }
     }
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(crate) fn present_extension_overlays(
         self: &Rc<Self>,
         canvases: &crate::session_thread::OverlayCanvasMap,
@@ -189,7 +187,6 @@ impl EditorServices {
         self.refresh_viewport_overlays();
         joined(failures)
     }
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(crate) fn present_extension_settings(
         self: &Rc<Self>,
         instance: u64,

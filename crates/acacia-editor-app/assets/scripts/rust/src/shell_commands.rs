@@ -183,8 +183,16 @@ impl EditorShell {
         {
             return Some(result);
         }
-        tree_input::command(action, session)
-            .or_else(|| self.graph.command(action, session))
-            .or_else(|| actions::execute(action, session))
+        if let Some(result) = tree_input::command(action, session) {
+            return Some(result);
+        }
+        if let Some(result) = self
+            .panels
+            .iter_mut()
+            .find_map(|panel| panel.command(action, session))
+        {
+            return Some(result);
+        }
+        actions::execute(action, session)
     }
 }

@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
 
 #[test]
 fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
-    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     let request = EditorHostRequest::new(api::BUILD_BUILD_PIPELINE_BUILD).with_argument(
         "id",
         acacia_editor_protocol::EditorHostValue::String("linux-dev".into()),

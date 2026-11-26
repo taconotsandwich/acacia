@@ -1,15 +1,11 @@
 mod clock;
 use super::*;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
-#[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::InputResource;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_material::MaterialStore;
 use acacia_node::create_node;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use std::sync::{
     Arc,
@@ -23,15 +19,9 @@ mod backend_contract;
 mod backend_equivalence;
 mod cleanup;
 mod configuration;
-#[cfg(feature = "editor-package-acacia-window")]
 mod cursor;
 mod enter_hooks;
 mod enter_hydration;
-#[cfg(all(
-    feature = "editor-package-acacia-audio",
-    feature = "editor-package-acacia-input"
-))]
-mod haptics;
 mod import_refresh;
 mod inspection;
 mod logs;
@@ -42,18 +32,10 @@ mod native_plugins;
 ))]
 mod navmesh;
 mod package_parity;
-#[cfg(feature = "editor-package-acacia-rendering")]
 mod present;
 mod preview_lifecycle;
-#[cfg(feature = "editor-package-acacia-audio")]
-mod reflect_document;
 mod stepping;
-#[cfg(feature = "editor-package-acacia-window")]
 mod text_input;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod viewport;
 mod world_diff;
 
@@ -213,17 +195,6 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     );
     save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
         .expect("world should serialize")
-}
-
-/// Play opens the process's one audio output, and a session that starts later
-/// takes it over from the one before, so the tests that enter Play with the
-/// audio package take turns.
-#[cfg(feature = "editor-package-acacia-audio")]
-fn audio_output_turn() -> std::sync::MutexGuard<'static, ()> {
-    static AUDIO_OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    AUDIO_OUTPUT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub(in crate::full) fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {

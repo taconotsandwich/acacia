@@ -14,9 +14,9 @@ pub use live::{
     LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments,
 };
 pub use registry::{
-    AnimationRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute,
-    GraphRoute, HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute,
-    ROUTE_GROUPS, UndoRoute, WorldDocumentRoute, WorldRoute, api,
+    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
+    HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute,
+    WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -208,6 +208,20 @@ pub struct RouteId {
     pub constant: &'static str,
     pub api: &'static str,
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PackageRoute {
+    pub package: &'static str,
+    pub operation: &'static str,
+}
+
+pub struct PackageRouteGroup {
+    pub order: usize,
+    pub routes: &'static [RouteSpec],
+}
+
+#[linkme::distributed_slice]
+pub static PACKAGE_ROUTE_GROUPS: [PackageRouteGroup];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RouteSpec {

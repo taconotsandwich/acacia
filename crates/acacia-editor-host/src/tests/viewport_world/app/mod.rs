@@ -16,7 +16,6 @@ fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
 /// The viewports render on the device the editor presents with. The editor
 /// opens it on the target's native backend or on wgpu, whichever its user
 /// picked at launch, so every shader the editor bakes must carry both.
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn the_baked_editor_library_holds_every_backend_the_editor_can_open() {
     let native = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)
