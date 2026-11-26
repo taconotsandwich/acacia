@@ -3254,7 +3254,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-navigation-core",
  "acacia-node",
- "acacia-scripting-core",
  "glam 0.34.2",
  "serde",
  "serde_json",

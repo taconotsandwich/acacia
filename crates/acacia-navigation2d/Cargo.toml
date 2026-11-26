@@ -17,11 +17,6 @@ authoring = [
     "acacia-node/authoring",
     "dep:serde_json",
 ]
-ffi = [
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-    "acacia-scripting-core/dimension-2d",
-]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -31,7 +26,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, optional = true }

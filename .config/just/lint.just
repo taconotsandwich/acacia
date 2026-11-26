@@ -293,7 +293,6 @@ _lint-runtime *args:
         --features acacia-model-import/mesh \
         --features acacia-navigation-core/ffi \
         --features acacia-navigation-core/test-fixtures \
-        --features acacia-navigation2d/ffi \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \
         --features acacia-node/authoring \

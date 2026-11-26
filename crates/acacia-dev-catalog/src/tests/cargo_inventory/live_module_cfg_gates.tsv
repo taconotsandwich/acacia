@@ -96,7 +96,6 @@ acacia-model-import	integration	emit	all(+animation,+mesh)
 acacia-model-import	integration	static_emit	all(+mesh,-animation)
 acacia-navigation-core	integration	ffi	+ffi
 acacia-navigation-core	integration	ffi_test_fixtures	+test-fixtures
-acacia-navigation2d	integration	ffi	+ffi
 acacia-net	integration	authority	+authority
 acacia-net	integration	cross_module	all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)
 acacia-net	integration	ffi	+ffi

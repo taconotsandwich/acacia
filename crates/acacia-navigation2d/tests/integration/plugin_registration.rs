@@ -1,8 +1,10 @@
+use acacia_api_desc as desc;
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation_core::{NavigationWorld, RvoSimulation};
 use acacia_navigation2d::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
+    register_nav_mesh_obstacle_2d_descriptor,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -61,4 +63,30 @@ fn plugin_installs_and_runs_the_shared_runtime() {
     assert!(app.world.get_resource::<NavigationWorld>().is_some());
     assert!(app.world.get_resource::<RvoSimulation>().is_some());
     app.update();
+}
+
+#[test]
+fn obstacle_descriptor_keeps_the_navigation2d_shape_key() {
+    let mut registry = NodeComponentRegistry::new();
+    register_nav_mesh_obstacle_2d_descriptor(&mut registry);
+    let descriptor = registry
+        .get_by_name("NavMeshObstacle2D")
+        .expect("NavMeshObstacle2D descriptor");
+    assert_eq!(
+        descriptor.type_id,
+        acacia_core::ComponentTypeId::of::<NavMeshObstacle2D>()
+    );
+    let shape = descriptor
+        .component_descriptor
+        .fields
+        .iter()
+        .find(|field| field.name == "shape")
+        .expect("shape field");
+    let desc::FieldType::Custom { descriptor } = &shape.ty else {
+        panic!("shape should be a custom descriptor");
+    };
+    assert_eq!(
+        descriptor.key.as_str(),
+        "acacia.navigation2d.ObstacleShape2D"
+    );
 }
