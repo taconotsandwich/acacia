@@ -13,28 +13,13 @@ pub(in crate::host) fn answer(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match route {
-        AuthoringRoute::Tilemap3DTileDataQuery => Some(tile_data_query(request)),
-        // Navmesh baking needs the live play backend, so it is a
-        // `RouteKind::CommandValue` route, and activating a tool is a command:
-        // neither arrives here.
-        AuthoringRoute::AuthoringNavigationBake
-        | AuthoringRoute::AuthoringEditorToolsSetActive
+        // Activating a tool is a command, and the rest need the live editor
+        // or the project: none arrives here.
+        AuthoringRoute::AuthoringEditorToolsSetActive
         | AuthoringRoute::ViewportsViewportActiveTool
         | AuthoringRoute::ViewportsViewportSnapSettings
-        | AuthoringRoute::Terrain2DShapeToolGetState
-        | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
-        | AuthoringRoute::Terrain2DShapeToolSelectionChanged
-        | AuthoringRoute::Tileset3DFromSelectedModel
-        | AuthoringRoute::Tilemap3DResolveTileDataPath
-        | AuthoringRoute::Tilemap3DBrushGetState
-        | AuthoringRoute::Tilemap3DBrushSetState
-        | AuthoringRoute::Tilemap3DBrushChanged => None,
+        | AuthoringRoute::Tileset3DFromSelectedModel => None,
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
-        AuthoringRoute::AuthoringShapeOutlineCompute
-        | AuthoringRoute::AuthoringShapeOutlineEvaluate
-        | AuthoringRoute::AuthoringShapeOutlineFindNearest
-        | AuthoringRoute::AuthoringShapeOutlineSplit
-        | AuthoringRoute::AuthoringShapeOutlineIsClockwise => Some(shape_outline(route, request)),
     }
 }
 
@@ -139,45 +124,4 @@ fn unavailable(requirement: &str) -> EditorHostResponse {
         EditorHostErrorKind::MissingRoute,
         format!("This editor build does not include {requirement}."),
     )
-}
-
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-#[path = "shape_outline.rs"]
-mod shape_outline;
-
-pub(in crate::host) fn shape_outline(
-    route: AuthoringRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    #[cfg(feature = "editor-package-acacia-terrain2d")]
-    {
-        shape_outline::answer(route, request)
-    }
-    #[cfg(not(feature = "editor-package-acacia-terrain2d"))]
-    {
-        let _ = (route, request);
-        EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "This editor build does not include engine package 'acacia-terrain2d'.",
-        )
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-#[path = "tile_data.rs"]
-mod tile_data;
-
-pub(in crate::host) fn tile_data_query(request: &EditorHostRequest) -> EditorHostResponse {
-    #[cfg(feature = "editor-package-acacia-tilemap3d")]
-    {
-        tile_data::answer(request)
-    }
-    #[cfg(not(feature = "editor-package-acacia-tilemap3d"))]
-    {
-        let _ = request;
-        EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "This editor build does not include engine package 'acacia-tilemap3d'.",
-        )
-    }
 }

@@ -250,36 +250,6 @@ fn assert_catalog_default_binding(
     assert_eq!(entry.importer(), Some(&expected));
 }
 
-#[cfg(feature = "editor-package-acacia-video")]
-#[test]
-fn video_clip_asset_exposes_read_only_preview_metadata() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path();
-    let source_dir = project_dir.join("assets/videos");
-    std::fs::create_dir_all(&source_dir).unwrap();
-    std::fs::write(source_dir.join("clip.gif"), tiny_gif_bytes()).unwrap();
-
-    let fields = video_inspector_fields(
-        project_dir,
-        "assets/videos/clip.gif",
-        "acacia.video.videoclip",
-    );
-    let row = |name: &str| {
-        fields
-            .iter()
-            .find(|field| field.group == "Video Preview" && field.name == name)
-            .unwrap_or_else(|| panic!("missing Video Preview/{name} row"))
-    };
-
-    assert_eq!(row("Status").value, "Ready");
-    assert_eq!(row("Codec").value, "gif");
-    assert!(row("Container").value.contains("gif"));
-    assert_eq!(row("Resolution").value, "4 x 4");
-    assert!(matches!(row("Frames").value.as_str(), "2" | "Unknown"));
-    assert_eq!(row("Audio").value, "No");
-    assert!(fields.iter().all(|field| !field.editable));
-}
-
 #[test]
 fn image_registration_persists_catalog_default_settings() {
     let (temp, _state, service, asset_id, source_file) =

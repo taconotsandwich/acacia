@@ -32,10 +32,7 @@ const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
 // them: one call over both packages would unify their features into a build
 // that no recipe runs.
 pub const CORECLR_LIBTEST_HOSTS: &[(&str, &[&str])] = &[
-    (
-        "acacia-editor-runtime",
-        &["input_injection", "runtime_api_probe", "scripted_play"],
-    ),
+    ("acacia-editor-runtime", &["scripted_play"]),
     ("acacia-play-child", &["integration"]),
 ];
 

@@ -290,6 +290,27 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
 }
 
 #[test]
+fn an_editor_crate_shared_by_two_packages_links_once_under_either_feature() {
+    let mut first = facade_probe_spec();
+    first.editor_app_features = &["editor-package-acacia-probe-navigation2d"];
+    first.editor_crates = &["acacia-probe-core-editor"];
+    let mut second = first;
+    second.editor_app_features = &["editor-package-acacia-probe-navigation3d"];
+
+    let links = crate::editor_crate_links::editor_crate_links_for(
+        &[first, second],
+        crate::CargoFeatureContext::EditorApp,
+    );
+    assert!(
+        links.ends_with(
+            "#[cfg(any(\n    feature = \"editor-package-acacia-probe-navigation2d\",\n    feature = \"editor-package-acacia-probe-navigation3d\"\n))]\nextern crate acacia_probe_core_editor;\n"
+        ),
+        "{links}"
+    );
+    assert_eq!(links.matches("extern crate").count(), 1, "{links}");
+}
+
+#[test]
 fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
     let links =
         crate::editor_crate_links::editor_crate_links_source(crate::CargoFeatureContext::EditorApp);

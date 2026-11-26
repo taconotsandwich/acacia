@@ -1,0 +1,35 @@
+[package]
+name = "acacia-navigation-core-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The editor parts the acacia-navigation2d and acacia-navigation3d packages
+# share, linked into the editor and the play child for projects that enable
+# either.
+
+[features]
+# The navmesh baker Play runs for the `Authoring.Navigation.Bake` route.
+runtime = [
+    "dep:acacia-editor-play",
+    "dep:acacia-editor-runtime",
+    "dep:acacia-navigation-core",
+    "dep:glam",
+    "dep:linkme",
+]
+# The `Authoring.Navigation.Bake` route spec, for the registry.
+routes = ["dep:acacia-editor-protocol", "dep:linkme"]
+# Its handlers, for the editor host and the live editor.
+host = ["routes", "dep:acacia-editor"]
+
+[dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-play = { path = "../acacia-editor-play", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
+glam = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -9,10 +9,6 @@ use acacia_node::{NodeData, NodeHeader, NodeSettings};
 use acacia_scripting_core::field_map::{
     seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,
 };
-#[cfg(feature = "editor-package-acacia-video")]
-use image::codecs::gif::{GifEncoder, Repeat};
-#[cfg(feature = "editor-package-acacia-video")]
-use image::{Delay, Frame, Rgba, RgbaImage};
 use uuid::Uuid;
 
 fn test_import_action(

@@ -8,6 +8,7 @@ use std::path::Path;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_import::ProjectImportService;
 use acacia_node::NodeFile;
+use image::RgbaImage;
 
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::InspectorRow;
@@ -40,9 +41,9 @@ pub static FILE_FACTS: [FileFactsProvider];
 pub struct AssetKindProvider {
     pub package: &'static str,
     pub claim: AssetKindClaim,
-    /// The inspector rows of the asset at `registry_path`, empty when the
-    /// asset is not of this kind.
-    pub inspector_fields: fn(&Path, &str) -> Vec<InspectorField>,
+    /// The inspector rows of an asset: `(project_dir, registry_path,
+    /// registry_kind)`, empty when the asset is not of this kind.
+    pub inspector_fields: fn(&Path, &str, &str) -> Vec<InspectorField>,
 }
 
 /// Which field edits an asset kind takes, and how it journals them.
@@ -186,6 +187,21 @@ pub struct ViewportPreviewProvider {
 #[linkme::distributed_slice]
 pub static VIEWPORT_PREVIEWS: [ViewportPreviewProvider];
 
+/// A package's asset browser preview of the assets it owns, decoded from
+/// their source file.
+pub struct ThumbnailDecoder {
+    pub package: &'static str,
+    /// Whether this decoder previews an asset: `(registry_kind,
+    /// registry_path)`.
+    pub claims: fn(&str, &str) -> bool,
+    /// The full-size image the source file at the path shows, `None` when it
+    /// cannot be decoded. The asset browser fits it to its thumbnail size.
+    pub decode: fn(&Path) -> Option<RgbaImage>,
+}
+
+#[linkme::distributed_slice]
+pub static THUMBNAIL_DECODERS: [ThumbnailDecoder];
+
 fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
     let mut sorted: Vec<&'static T> = entries.iter().collect();
     sorted.sort_by_key(|entry| package(entry));
@@ -235,4 +251,12 @@ pub fn viewport_preview<'a>(
     by_package(&VIEWPORT_PREVIEWS, |provider| provider.package)
         .into_iter()
         .find_map(|provider| (provider.preview)(selection, snapshot))
+}
+
+/// The decoder that previews the asset of `kind` at `path`, when this build
+/// links one.
+pub fn thumbnail_decoder(kind: &str, path: &str) -> Option<&'static ThumbnailDecoder> {
+    by_package(&THUMBNAIL_DECODERS, |decoder| decoder.package)
+        .into_iter()
+        .find(|decoder| (decoder.claims)(kind, path))
 }

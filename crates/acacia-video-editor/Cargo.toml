@@ -1,0 +1,32 @@
+[package]
+name = "acacia-video-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-video package's editor, linked into the editor and the play
+# child for projects that enable the package.
+
+[features]
+runtime = ["dep:acacia-editor-runtime"]
+# The asset browser's poster thumbnails and the inspector's clip metadata,
+# which the editor and its CLI link.
+host = ["dep:acacia-editor", "dep:acacia-video-ffmpeg", "dep:image"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-video"], optional = true }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-video"], optional = true }
+acacia-video = { path = "../acacia-video", default-features = false }
+# The inspector and the thumbnails preview whatever is in the project,
+# including media no engine backend plays. Editor-only, and no game reaches it.
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
+image = { workspace = true, optional = true }
+linkme.workspace = true
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

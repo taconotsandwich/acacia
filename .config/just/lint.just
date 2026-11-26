@@ -345,15 +345,24 @@ _lint-editor *args:
         -p acacia-editor-theme \
         -p acacia-editor-ui \
         -p acacia-graph-editor \
+        -p acacia-input-editor \
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
+        -p acacia-navigation-core-editor \
+        -p acacia-navigation2d-editor \
+        -p acacia-navigation3d-editor \
         -p acacia-package-editor-fixture \
+        -p acacia-persistence-editor \
+        -p acacia-physics2d-editor \
         -p acacia-play-child \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
+        -p acacia-tilemap2d-editor \
         -p acacia-timeline-editor \
         -p acacia-tweening-editor \
+        -p acacia-video-editor \
+        -p acacia-window-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
         --features acacia-acceptance/acacia-tweening \
@@ -370,6 +379,7 @@ _lint-editor *args:
         --features acacia-audio-editor/runtime \
         --features acacia-audio-editor/shell \
         --features acacia-behavior-editor/runtime \
+        --features acacia-persistence-editor/runtime \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-timeline-editor/shell \

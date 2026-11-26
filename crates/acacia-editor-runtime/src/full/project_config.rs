@@ -5,8 +5,6 @@ use acacia_editor_play::PlayError;
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
-#[cfg(feature = "editor-package-acacia-persistence")]
-use acacia_project::manifest::load_persistence_settings;
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::{
@@ -276,57 +274,4 @@ pub(super) fn resolve_prebuilt_plugins(
             "failed to resolve native plugins for play mode: {err}"
         ))
     })
-}
-
-/// The save data the built player of the project at `project_root` keeps, or
-/// `None` when the project does not enable persistence.
-#[cfg(feature = "editor-package-acacia-persistence")]
-pub(super) fn player_persistence(
-    project_root: &Path,
-) -> Result<Option<acacia_runtime::PlayerPersistence>, PlayError> {
-    let manifest = load_manifest(project_root, "play mode persistence")?;
-    let packages = manifest.resolve_engine_packages().map_err(|err| {
-        PlayError::backend(format!(
-            "failed to resolve engine packages for play mode persistence: {err}"
-        ))
-    })?;
-    if !packages.contains("acacia-persistence") {
-        return Ok(None);
-    }
-    let persistence = load_persistence_settings(project_root).map_err(|err| {
-        PlayError::backend(format!(
-            "failed to load persistence settings for play mode: {err}"
-        ))
-    })?;
-    let secret_key_env = persistence.secret_key_env_name().map(str::to_owned);
-    Ok(Some(acacia_runtime::PlayerPersistence::new(
-        manifest.project.name,
-        persistence.max_save_slots,
-        persistence.encryption,
-        persistence.integrity,
-        secret_key_env,
-    )))
-}
-
-/// Install the built player's own save data, so Play and the player of the
-/// same project read and write the same saves. A host that names its user
-/// paths keeps them in its data directory instead.
-pub(super) fn configure_play_persistence(
-    app: &mut App,
-    project_root: &Path,
-    user_paths: Option<&AcaciaPaths>,
-) -> Result<(), PlayError> {
-    #[cfg(feature = "editor-package-acacia-persistence")]
-    if let Some(persistence) = player_persistence(project_root)? {
-        persistence
-            .configure(app, user_paths.map(AcaciaPaths::data_dir))
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "failed to configure play mode persistence: {error}"
-                ))
-            })?;
-    }
-    #[cfg(not(feature = "editor-package-acacia-persistence"))]
-    let _ = (app, project_root, user_paths);
-    Ok(())
 }

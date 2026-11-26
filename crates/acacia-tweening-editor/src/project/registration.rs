@@ -8,5 +8,7 @@ use super::{inspector_fields, set_inspector_field};
 static TWEEN_ASSETS: AssetKindProvider = AssetKindProvider {
     package: "acacia-tweening",
     claim: AssetKindClaim::FieldKey("tween:", set_inspector_field),
-    inspector_fields,
+    inspector_fields: |project_dir, registry_path, _registry_kind| {
+        inspector_fields(project_dir, registry_path)
+    },
 };

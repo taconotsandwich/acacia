@@ -184,14 +184,4 @@ fn tool_descriptors_carry_real_schemas() {
     assert!(options["description"].is_string());
     assert_eq!(create.input_schema["required"], json!(["options"]));
     assert_eq!(create.input_schema["additionalProperties"], false);
-
-    let bake = route_descriptor(route_spec(api::AUTHORING_NAVIGATION_BAKE).unwrap());
-    assert_eq!(
-        bake.input_schema["properties"]["indices"]["items"]["type"],
-        "integer"
-    );
-    assert_eq!(
-        bake.output_schema["properties"]["jobId"]["anyOf"][0]["type"],
-        "integer"
-    );
 }

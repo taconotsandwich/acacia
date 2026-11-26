@@ -62,10 +62,6 @@ pub use gizmos::{EditorGizmos, GizmoTarget};
 mod assets;
 #[cfg(feature = "plugin")]
 pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, AssetPostprocessor};
-#[cfg(feature = "terrain2d")]
-pub mod terrain2d;
-#[cfg(feature = "tilemap3d")]
-pub mod tilemap3d;
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]

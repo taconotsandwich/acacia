@@ -225,6 +225,33 @@ fn changes_are_told_in_order_and_only_to_connected_code() {
 }
 
 #[test]
+fn packages_raise_their_payload_free_events_by_wire_kind() {
+    let session = editor();
+    let events = EditorEvents::default();
+    assert!(
+        events.raise_package_event("tilemap3dBrushChanged"),
+        "a known kind is raised even before code connects"
+    );
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+    events.deliver(&session);
+    assert!(code.take().is_empty(), "unconnected raises are not kept");
+
+    assert!(events.raise_package_event("terrain2dPointSelectionChanged"));
+    assert!(events.raise_package_event("tilemap3dBrushChanged"));
+    assert!(!events.raise_package_event("hierarchyChanged"));
+    assert!(!events.raise_package_event("tilemap3dBrush"));
+    events.deliver(&session);
+    assert_eq!(
+        code.take(),
+        [
+            EditorEvent::Terrain2DPointSelectionChanged.to_json(),
+            EditorEvent::Tilemap3DBrushChanged.to_json(),
+        ]
+    );
+}
+
+#[test]
 fn failures_reach_the_console() {
     let session = editor();
     let events = EditorEvents::default();

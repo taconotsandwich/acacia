@@ -7,6 +7,12 @@
 
 pub use acacia_editor::*;
 
+// Links the package editors so their route handlers reach the editor's tables.
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+extern crate acacia_terrain_editor;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+extern crate acacia_tilemap_editor;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;

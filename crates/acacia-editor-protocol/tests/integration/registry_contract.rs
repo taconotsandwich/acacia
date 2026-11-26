@@ -99,7 +99,6 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         api::BUILD_BUILD_PLAYER,
         api::ASSETS_EDITOR_ASSETS_IMPORT,
         api::ASSETS_EDITOR_ASSETS_REIMPORT,
-        api::AUTHORING_NAVIGATION_BAKE,
     ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");

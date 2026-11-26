@@ -10,8 +10,8 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, input, live_world, logs, navmesh, node_hierarchy, offscreen_render,
-    project_config, script_command, script_reload, ui_bridge, world_node,
+    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render,
+    project_config, script_command, script_reload, session_extension, ui_bridge, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -63,7 +63,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                     .resource_mut::<acacia_app::Time>()
                     .update_before_schedule();
             }
-            input::apply_pending_input(session)?;
+            session_extension::before_frame(session)?;
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
@@ -139,19 +139,17 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn cursor(&self) -> acacia_editor_play::PlayCursor {
-        self.session
-            .as_ref()
-            .map_or_else(acacia_editor_play::PlayCursor::default, |session| {
-                super::cursor::requested(&session.app.world)
-            })
+        self.session.as_ref().map_or_else(
+            acacia_editor_play::PlayCursor::default,
+            session_extension::cursor,
+        )
     }
 
     fn text_input(&self) -> acacia_editor_play::PlayTextInput {
-        self.session
-            .as_ref()
-            .map_or_else(acacia_editor_play::PlayTextInput::default, |session| {
-                super::text_input::requested(&session.app.world)
-            })
+        self.session.as_ref().map_or_else(
+            acacia_editor_play::PlayTextInput::default,
+            session_extension::text_input,
+        )
     }
 
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
@@ -166,14 +164,14 @@ impl PlayModeBackend for RuntimePlayBackend {
     ) -> Result<acacia_editor_play::PlayInputDiff, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        let state = input::debug_state(session)?;
+        let state = session_extension::input_state(session)?;
         Ok(session.sent_input.diff(query, state))
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        input::debug_state(session)
+        session_extension::input_state(session)
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
@@ -242,27 +240,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn send_input(&mut self, play_input: PlayInput) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        match play_input {
-            PlayInput::KeyLabels(labels) => input::set_key_labels(session, labels),
-            PlayInput::Keys(keys) => input::queue_keyboard_held(session, &keys),
-            PlayInput::Text(text) => input::queue_keyboard_text(session, &text),
-            PlayInput::Pointer { x, y, buttons } => {
-                input::queue_pointer_held(session, x, y, &buttons)
-            }
-            PlayInput::Scroll { x, y } => input::queue_scroll(session, [x, y]),
-            PlayInput::MouseMotion { x, y } => input::queue_mouse_motion(session, [x, y]),
-            PlayInput::Composition(step) => input::queue_composition(session, &step),
-            PlayInput::Gamepad {
-                pad,
-                control,
-                value,
-            } => input::queue_gamepad(session, pad, &control, value),
-            // A session without a window holds no cursor to free.
-            PlayInput::FreeCursor => {
-                super::cursor::free(&mut session.app.world);
-                Ok(())
-            }
-        }
+        session_extension::send_input(session, &play_input)
     }
 
     fn render_frame(

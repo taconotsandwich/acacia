@@ -25,29 +25,30 @@ mod app_stack;
 mod backend;
 mod camera_status;
 mod clock;
-mod cursor;
 mod enter;
 mod imported_assets;
-mod input;
 pub mod inspection;
 mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.
 #[cfg(feature = "native-play")]
 mod native_play;
-mod navmesh;
+pub mod navmesh;
 mod node_hierarchy;
 mod offscreen_render;
+pub mod play_setup;
 mod play_start;
 mod present;
 mod project_config;
 mod render_preview;
 mod script_command;
 mod script_reload;
-mod session;
+pub mod session;
+pub mod session_extension;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 #[cfg(feature = "project-tests")]
 mod testing;
-mod text_input;
 mod ui_bridge;
 mod world_node;
 
@@ -113,6 +114,19 @@ impl RuntimePlayBackend {
     pub fn with_user_paths(mut self, paths: AcaciaPaths) -> Self {
         self.user_paths = Some(paths);
         self
+    }
+
+    /// The running play session, for a test that reads what its game holds.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn play_session(&self) -> Option<&PlaySession> {
+        self.session.as_ref()
+    }
+
+    /// The running play session, for a test that changes what its game
+    /// holds.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn play_session_mut(&mut self) -> Option<&mut PlaySession> {
+        self.session.as_mut()
     }
 
     /// Drive frames from an explicit delta, preserving authored fixed settings
@@ -284,7 +298,7 @@ impl RuntimePlayBackend {
     /// Build the physics-only simulation `App`: a windowless world with the node
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     fn build_app() -> App {
         app_stack::build_physics_app()
     }
@@ -379,14 +393,6 @@ impl RuntimePlayBackend {
         project_config::resolve_native_plugins(project_root)
             .map(|plugins| !plugins.is_empty())
             .unwrap_or(false)
-    }
-
-    fn configure_play_persistence(
-        app: &mut App,
-        project_root: &Path,
-        user_paths: Option<&AcaciaPaths>,
-    ) -> Result<(), PlayError> {
-        project_config::configure_play_persistence(app, project_root, user_paths)
     }
 
     /// Load and attach the project's built C# scripts into `app`, wiring console

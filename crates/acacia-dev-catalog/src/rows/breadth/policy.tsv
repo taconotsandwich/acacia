@@ -4,7 +4,7 @@ explicit	breadth.acacia-audio-io.device	acacia-audio-io.device breadth tests	aca
 explicit	breadth.acacia-audio.ffi	acacia-audio ffi breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,wav,vorbis,test-support,physics-2d,physics-3d|--test|integration	test:integration	600	none	none
 explicit	breadth.acacia-behavior.graph	acacia-behavior.graph breadth tests	acacia-behavior	test|-p|acacia-behavior|--features|graph-authoring|--lib	lib	600	none	none
 explicit	breadth.acacia-build.nativeaot	acacia-build.nativeaot breadth tests	acacia-build	test|-p|acacia-build|--lib|build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig|--|--ignored|--exact	lib	600	sibling-import-worker	dotnet-toolchain
-explicit	breadth.acacia-cli.editor-sessions	CLI editor session end-to-end tests	acacia-cli	test|-p|acacia-cli|--no-default-features|--features|import-worker-fixtures|--test|integration|--|editor_sessions::	test:integration	1200	import-worker-play-child-managed-editor	dotnet-toolchain
+explicit	breadth.acacia-cli.editor-sessions	CLI editor session end-to-end tests	acacia-cli	test|-p|acacia-cli|--no-default-features|--features|import-worker-fixtures,acacia-navigation3d|--test|integration|--|editor_sessions::	test:integration	1200	import-worker-play-child-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-cloth.ffi	acacia-cloth ffi breadth tests	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|integration	test:integration	600	none	none
 explicit	breadth.acacia-core.fresh-ids	acacia-core no_std fresh ID tests	acacia-core	test|-p|acacia-core|--no-default-features|--test|integration	test:integration	300	none	none
 explicit	breadth.acacia-dylib.hot-reload	acacia-dylib.hot-reload breadth tests	acacia-dylib	test|-p|acacia-dylib|--features|hot-reload|--test|integration|--|test_reload	test:integration	600	none	none
@@ -91,16 +91,19 @@ default	-	-	acacia-graph-editor	test|-p|acacia-graph-editor|--features|host,shel
 default	-	-	acacia-http	test|-p|acacia-http|--features|ffi	-	600	none	none
 default	-	-	acacia-import	test|-p|acacia-import|--features|import-worker-fixtures	-	1200	import-worker	none
 default	-	-	acacia-input	test|-p|acacia-input|--features|authoring,test-support	-	600	none	none
+default	-	-	acacia-input-editor	test|-p|acacia-input-editor|--features|runtime,host	-	600	none	none
 default	-	-	acacia-light2d	-	-	1200	none	gpu-adapter
 default	-	-	acacia-loader	test|-p|acacia-loader|--features|authoring	-	600	none	none
 default	-	-	acacia-material	-	-	1200	none	gpu-adapter
 default	-	-	acacia-navigation-core	test|-p|acacia-navigation-core|--features|ffi,test-fixtures	-	1200	none	none
+default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host	-	600	none	none
 default	-	-	acacia-navigation2d	test|-p|acacia-navigation2d|--features|ffi	-	1200	none	none
 default	-	-	acacia-navigation3d	test|-p|acacia-navigation3d|--features|ffi	-	1200	none	none
 default	-	-	acacia-net	test|-p|acacia-net|--features|ffi	-	1200	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
 default	-	-	acacia-obj	test|-p|acacia-obj|--no-default-features|--features|mesh	-	600	none	none
 default	-	-	acacia-paths	-	-	300	none	none
+default	-	-	acacia-persistence-editor	test|-p|acacia-persistence-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
@@ -111,12 +114,16 @@ default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|manag
 default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
+default	-	-	acacia-terrain-editor	test|-p|acacia-terrain-editor|--features|host	-	600	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	-	600	none	none
+default	-	-	acacia-tilemap-editor	test|-p|acacia-tilemap-editor|--features|host	-	600	none	none
 default	-	-	acacia-timeline-editor	test|-p|acacia-timeline-editor|--features|shell	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-tweening-editor	-	-	1200	import-worker	none
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-vfx	test|-p|acacia-vfx|--features|ffi	-	1200	none	gpu-adapter
+default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host	-	600	none	none
 default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3d	-	600	none	none
+default	-	-	acacia-window-editor	test|-p|acacia-window-editor|--features|runtime	-	600	none	none
 variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
 variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none
 variant	breadth.acacia-audio-core.ffi-hrtf	-	acacia-audio-core	test|-p|acacia-audio-core|--features|ffi,hrtf,wav	-	600	none	none

@@ -5,7 +5,20 @@
 extern crate acacia_animation3d_editor;
 #[cfg(feature = "editor-package-acacia-graph")]
 extern crate acacia_graph_editor;
+#[cfg(feature = "editor-package-acacia-input")]
+extern crate acacia_input_editor;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
+extern crate acacia_navigation_core_editor;
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+extern crate acacia_terrain_editor;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+extern crate acacia_tilemap_editor;
 #[cfg(feature = "editor-package-acacia-timeline")]
 extern crate acacia_timeline_editor;
 #[cfg(feature = "editor-package-acacia-tweening")]
 extern crate acacia_tweening_editor;
+#[cfg(feature = "editor-package-acacia-video")]
+extern crate acacia_video_editor;

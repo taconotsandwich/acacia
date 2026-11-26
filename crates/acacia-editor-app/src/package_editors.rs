@@ -13,11 +13,32 @@ extern crate acacia_behavior_editor;
 extern crate acacia_editor_ui;
 #[cfg(feature = "editor-package-acacia-graph")]
 extern crate acacia_graph_editor;
+#[cfg(feature = "editor-package-acacia-input")]
+extern crate acacia_input_editor;
+#[cfg(feature = "editor-package-acacia-navigation2d")]
+extern crate acacia_navigation2d_editor;
+#[cfg(feature = "editor-package-acacia-navigation3d")]
+extern crate acacia_navigation3d_editor;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
+extern crate acacia_navigation_core_editor;
+#[cfg(feature = "editor-package-acacia-persistence")]
+extern crate acacia_persistence_editor;
+#[cfg(feature = "editor-package-acacia-physics2d")]
+extern crate acacia_physics2d_editor;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 extern crate acacia_terrain_editor;
+#[cfg(feature = "editor-package-acacia-tilemap")]
+extern crate acacia_tilemap2d_editor;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 extern crate acacia_tilemap_editor;
 #[cfg(feature = "editor-package-acacia-timeline")]
 extern crate acacia_timeline_editor;
 #[cfg(feature = "editor-package-acacia-tweening")]
 extern crate acacia_tweening_editor;
+#[cfg(feature = "editor-package-acacia-video")]
+extern crate acacia_video_editor;
+#[cfg(feature = "editor-package-acacia-window")]
+extern crate acacia_window_editor;

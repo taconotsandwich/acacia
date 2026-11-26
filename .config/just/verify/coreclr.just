@@ -1,8 +1,9 @@
 # CoreCLR input injection compile
 [private, group("input"), group("coreclr")]
-[metadata("id=coreclr.input-injection-compile", "timeout=1200", "host=dev-only-host", "resource=dotnet-output")]
+[metadata("id=coreclr.input-injection-compile", "timeout=1200", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin")]
+[metadata("packages=every")]
 coreclr-input-injection-compile:
-    cargo test -p acacia-editor-runtime --test input_injection --no-run --locked
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration --no-run
 
 # CoreCLR sibling import worker fixture
 [private, group("coreclr"), group("dogfood-runtime")]
@@ -76,10 +77,12 @@ coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker edi
 
 # CoreCLR input injection
 [private, group("coreclr")]
-[metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
+[metadata("packages=every")]
+[metadata("fixtures=import-worker")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api --locked -- --ignored --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration managed_play::input_injection::injected_keys_reach_a_script_via_the_keyboard_api -- --ignored --exact --test-threads=1
 
 # CoreCLR reload preserves native field state
 [private, group("coreclr")]
@@ -95,16 +98,19 @@ coreclr-managed-abi-handshake:
 
 # CoreCLR runtime API probe compile
 [private, group("dogfood-runtime")]
-[metadata("id=coreclr.runtime-api-probe-compile", "timeout=1470", "host=dev-only-host", "resource=dotnet-output")]
+[metadata("id=coreclr.runtime-api-probe-compile", "timeout=1470", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin")]
+[metadata("packages=every")]
 coreclr-runtime-api-probe-compile:
-    cargo test -p acacia-editor-runtime --test runtime_api_probe --no-run --locked
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration --no-run
 
 # CoreCLR runtime API probe
 [private, group("dogfood-runtime")]
-[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
+[metadata("packages=every")]
+[metadata("fixtures=import-worker")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis --locked -- --ignored --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration managed_play::runtime_api_probe::runtime_window_input_and_asset_server_apis -- --ignored --exact --test-threads=1
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [private, group("test-framework")]

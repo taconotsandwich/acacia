@@ -66,7 +66,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
             .session
             .as_mut()
             .ok_or_else(|| TestFailure::assertion("test host is not active"))?;
-        super::super::input::queue_test_input(session, command)
+        super::super::session_extension::queue_test_input(session, command)
             .map_err(|error| TestFailure::assertion(error.to_string()))
     }
 

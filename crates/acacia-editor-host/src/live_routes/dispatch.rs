@@ -3,7 +3,10 @@ use super::*;
 use crate::editor_services::EditorServices;
 use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
-use acacia_editor::{host::EditorHost, protocol};
+use acacia_editor::{
+    host::{EditorHost, package_routes},
+    protocol,
+};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     routes::{
@@ -113,27 +116,15 @@ fn dispatch_host(
         Ok(route) => route,
         Err(response) => return response,
     };
-    let recovering_authoring = matches!(route, HostRoute::Authoring(_))
+    let recovering = matches!(route, HostRoute::Authoring(_) | HostRoute::Package(_))
         && services
             .session()
             .borrow()
             .package_refresh_recovery_pending();
-    if recovering_authoring {
+    if recovering {
         return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
     }
     match route {
-        #[cfg(feature = "editor-package-acacia-terrain2d")]
-        HostRoute::Authoring(
-            route @ (AuthoringRoute::Terrain2DShapeToolGetState
-            | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
-            | AuthoringRoute::Terrain2DShapeToolSelectionChanged),
-        ) => services.terrain_shape_tool_route(route, request),
-        #[cfg(feature = "editor-package-acacia-tilemap3d")]
-        HostRoute::Authoring(
-            route @ (AuthoringRoute::Tilemap3DBrushGetState
-            | AuthoringRoute::Tilemap3DBrushSetState
-            | AuthoringRoute::Tilemap3DBrushChanged),
-        ) => services.tilemap_brush_route(route, request),
         #[cfg(feature = "editor-package-acacia-tilemap3d")]
         HostRoute::Authoring(AuthoringRoute::Tileset3DFromSelectedModel) => {
             let collision = request
@@ -179,9 +170,10 @@ fn dispatch_host(
         HostRoute::Assets(
             AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport,
         ) => services.import_asset_route(host, spec, request),
-        HostRoute::Authoring(AuthoringRoute::AuthoringNavigationBake) => {
-            services.bake_navmesh_route(request)
-        }
+        HostRoute::Package(route) => package_routes::dispatch_live(services, route, request)
+            .unwrap_or_else(|| {
+                host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)
+            }),
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),

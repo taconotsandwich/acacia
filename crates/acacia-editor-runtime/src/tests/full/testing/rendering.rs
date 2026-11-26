@@ -1,3 +1,4 @@
+use super::session_tests::finish;
 use super::*;
 
 #[acacia_test]

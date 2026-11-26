@@ -14,8 +14,6 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
     "acacia-import/acacia-terrain2d",
-    "dep:acacia-terrain",
-    "acacia-terrain/terrain2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
 ]
 dotnet-sdk-acceptance = ["acacia-scripting-build/dotnet-sdk-acceptance"]
@@ -88,8 +86,6 @@ editor-package-acacia-audio = [
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "dep:acacia-video",
-    "dep:acacia-video-ffmpeg",
     "acacia-import/acacia-video",
     "acacia-editor-manifest?/editor-package-acacia-video",
 ]
@@ -280,7 +276,6 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features 
 acacia-fs = { path = "../acacia-fs" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
-acacia-input = { path = "../acacia-input", default-features = false }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
@@ -292,7 +287,6 @@ acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }
@@ -301,10 +295,6 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
-# The inspector previews whatever is in the project, including media no engine
-# backend plays. Editor-only, and no game reaches it.
-acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 quick-xml = "=0.42.0"
 base64.workspace = true
 dirs.workspace = true

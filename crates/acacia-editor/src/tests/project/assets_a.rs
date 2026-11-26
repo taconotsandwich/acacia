@@ -84,21 +84,6 @@ fn import_action_for_source(
         .expect("imported source action")
 }
 
-#[cfg(feature = "editor-package-acacia-video")]
-fn tiny_gif_bytes() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    {
-        let mut encoder = GifEncoder::new(&mut bytes);
-        encoder.set_repeat(Repeat::Infinite).unwrap();
-        for color in [Rgba([10, 20, 30, 255]), Rgba([200, 100, 50, 255])] {
-            let image = RgbaImage::from_pixel(4, 4, color);
-            let frame = Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(100, 1));
-            encoder.encode_frame(frame).unwrap();
-        }
-    }
-    bytes
-}
-
 #[test]
 fn open_created_project_populates_world_and_assets() {
     let temp = tempfile::tempdir().unwrap();

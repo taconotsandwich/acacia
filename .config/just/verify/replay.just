@@ -26,7 +26,7 @@ replay-route-registry-architecture:
 [metadata("packages=every")]
 [metadata("fixtures=import-worker")]
 replay-route-inventory-snapshot: import-fixture-worker
-    cargo test -p acacia-acceptance --no-default-features --features acacia-graph,acacia-animation3d,import-worker-fixtures --test integration route_registry::route_schema::route_schema_and_session_replay --locked
+    cargo test -p acacia-acceptance --no-default-features --features acacia-graph,acacia-animation3d,acacia-navigation3d,acacia-terrain2d,acacia-tilemap3d,import-worker-fixtures --test integration route_registry::route_schema::route_schema_and_session_replay --locked
 
 # editor CLI replay tests
 [private, group("replay")]

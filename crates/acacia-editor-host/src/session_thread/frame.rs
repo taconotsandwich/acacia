@@ -252,8 +252,8 @@ impl SessionState {
         // The provider preview follows the selection, the project and the
         // panel, which runs the provider's code.
         changed |= services.sync_asset_preview(published);
-        // What the pads did reaches the game before Play steps this tick.
-        services.forward_gamepads();
+        // What the devices did reaches the game before Play steps this tick.
+        services.forward_play_input();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

@@ -489,6 +489,8 @@ fn a_world_is_authored_end_to_end_without_a_window() {
 /// A bake answers with a job and carries on elsewhere. A temporary session lasts
 /// only as long as its command, so the command has to wait for the bake itself,
 /// not for its acknowledgement, or the session would take the bake down with it.
+/// The bake route comes with the navigation package's editor.
+#[cfg(feature = "acacia-navigation3d")]
 #[test]
 fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
     let temp = tempfile::tempdir().unwrap();

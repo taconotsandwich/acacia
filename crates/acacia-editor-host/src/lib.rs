@@ -1,5 +1,11 @@
 //! This crate holds the frontend-neutral editor runtime.
 
+// Links the package editors whose route handlers the live editor dispatches to.
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+extern crate acacia_terrain_editor;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+extern crate acacia_tilemap_editor;
+
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod activity_actions;
 
@@ -55,9 +61,7 @@ pub(crate) mod navigation_bakes;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;
 #[cfg(feature = "editor-package-acacia-editor")]
-pub mod play_gamepads;
-#[cfg(feature = "editor-package-acacia-editor")]
-pub mod play_key_labels;
+pub mod play_input;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_presentation;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -122,9 +126,11 @@ pub mod viewport_world;
 #[path = "tests/ui_documents.rs"]
 pub(crate) mod test_ui_documents;
 
-#[cfg(all(test, feature = "editor-package-acacia-editor"))]
-#[path = "tests/play_backend.rs"]
-pub(crate) mod test_play_backend;
+#[cfg(all(
+    any(test, feature = "test-support"),
+    feature = "editor-package-acacia-editor"
+))]
+pub mod test_play_backend;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod document_workflow;

@@ -2,6 +2,9 @@
 //! them, so what moves the pad is the setup Play gives a project with audio and
 //! input on.
 
+// Input reaches a play session only through the input package editor.
+extern crate acacia_input_editor;
+
 use std::sync::{Arc, Mutex};
 
 use acacia_editor_play::PlayModeBackend;

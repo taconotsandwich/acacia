@@ -1,6 +1,8 @@
 use super::*;
 use crate::session_thread::SessionThread;
-use acacia_editor::play::NavBakeReport;
+use acacia_editor::host::{NavBakeRequest, package_routes::LiveRouteServices};
+use acacia_editor::play::{NavBakeParams, NavBakeReport};
+use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
 use std::{
     sync::{Arc, Mutex, mpsc},
     task::Waker,
@@ -55,29 +57,47 @@ impl Bakes {
         serde_json::to_value(response.value).unwrap()
     }
 
-    fn bake(&self) -> Value {
-        self.dispatch(
-            "agentic.run",
-            json!({
-                "operation":routes::api::AUTHORING_NAVIGATION_BAKE,
-                "args":{"vertices":[0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"indices":[0,2,1]}
-            }),
-        )["jobId"]
-            .clone()
+    /// Start a bake the way the navigation package's route does.
+    fn bake(&self) -> EditorJobId {
+        self.owner
+            .handle()
+            .with_services(|services| {
+                services.start_navmesh_bake(NavBakeRequest {
+                    vertices: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                    indices: vec![0, 2, 1],
+                    params: NavBakeParams::default(),
+                })
+            })
+            .flatten()
+            .expect("background work is running")
     }
 
-    fn job(&self, id: &Value) -> Value {
-        self.dispatch("agentic.observe", json!({"jobId":id}))["job"].clone()
+    fn cancel(&self, id: EditorJobId) {
+        self.owner.handle().with_services(move |services| {
+            let mut session = services.session().borrow_mut();
+            services.background().cancel_job(&mut session, id);
+        });
     }
 
-    fn finished(&self, id: &Value) -> Value {
+    fn job(&self, id: EditorJobId) -> EditorJobSnapshot {
+        self.owner
+            .handle()
+            .with_session(move |session| session.job(id))
+            .flatten()
+            .expect("the session holds the bake's job")
+    }
+
+    fn finished(&self, id: EditorJobId) -> EditorJobSnapshot {
         let deadline = Instant::now() + WAIT;
         loop {
             let job = self.job(id);
-            if !matches!(job["status"].as_str(), Some("queued" | "running")) {
+            if !matches!(
+                job.status,
+                EditorJobStatus::Queued | EditorJobStatus::Running
+            ) {
                 return job;
             }
-            assert!(Instant::now() < deadline, "{job}");
+            assert!(Instant::now() < deadline, "{job:?}");
             std::thread::sleep(Duration::from_millis(5));
         }
     }
@@ -97,24 +117,21 @@ fn a_bake_leaves_the_session_free_and_reports_through_its_job() {
     let bakes = Bakes::start();
     let id = bakes.bake();
     bakes.entered.recv_timeout(WAIT).unwrap();
-    assert_eq!(bakes.job(&id)["status"], "running");
+    assert_eq!(bakes.job(id).status, EditorJobStatus::Running);
     // The session answers something else while the bake holds.
     bakes.dispatch("agentic.list", json!({"query":"fixture"}));
 
     bakes.release.send(Ok(report())).unwrap();
-    let job = bakes.finished(&id);
-    assert_eq!(job["status"], "succeeded", "{job}");
-    let value = &job["result"]["value"];
-    assert_eq!(value["result"]["polygonCount"], 3, "{job}");
-    assert_eq!(
-        value["message"],
-        "Baked a navmesh of 3 polygons and 5 vertices."
-    );
+    let job = bakes.finished(id);
+    assert_eq!(job.status, EditorJobStatus::Succeeded, "{job:?}");
+    let result = job.result.as_ref().expect("a finished bake reports");
+    assert_eq!(result["polygonCount"], 3, "{job:?}");
+    assert_eq!(job.message, "Baked a navmesh of 3 polygons and 5 vertices.");
     bakes.owner.stop().unwrap();
 }
 
 #[test]
-fn a_failed_bake_fails_the_invocation_with_the_reason() {
+fn a_failed_bake_fails_its_job_with_the_reason() {
     let bakes = Bakes::start();
     let id = bakes.bake();
     bakes.entered.recv_timeout(WAIT).unwrap();
@@ -122,9 +139,9 @@ fn a_failed_bake_fails_the_invocation_with_the_reason() {
         .release
         .send(Err("Malformed geometry.".into()))
         .unwrap();
-    let job = bakes.finished(&id);
-    assert_eq!(job["status"], "failed", "{job}");
-    assert_eq!(job["result"]["error"]["message"], "Malformed geometry.");
+    let job = bakes.finished(id);
+    assert_eq!(job.status, EditorJobStatus::Failed, "{job:?}");
+    assert_eq!(job.message, "Malformed geometry.");
     bakes.owner.stop().unwrap();
 }
 
@@ -141,21 +158,15 @@ fn bakes_run_one_at_a_time_and_cancel_running_or_waiting() {
         "a second bake started beside the first"
     );
 
-    bakes.dispatch(
-        "agentic.run",
-        json!({"operation":"jobs.cancel","args":{"jobId":waiting}}),
-    );
-    assert_eq!(bakes.finished(&waiting)["status"], "cancelled");
+    bakes.cancel(waiting);
+    assert_eq!(bakes.finished(waiting).status, EditorJobStatus::Cancelled);
 
     // The running bake's answer stops mattering at once, and the next one starts.
-    bakes.dispatch(
-        "agentic.run",
-        json!({"operation":"jobs.cancel","args":{"jobId":first}}),
-    );
-    assert_eq!(bakes.finished(&first)["status"], "cancelled");
+    bakes.cancel(first);
+    assert_eq!(bakes.finished(first).status, EditorJobStatus::Cancelled);
     bakes.release.send(Ok(report())).unwrap();
     bakes.entered.recv_timeout(WAIT).unwrap();
     bakes.release.send(Ok(report())).unwrap();
-    assert_eq!(bakes.finished(&last)["status"], "succeeded");
+    assert_eq!(bakes.finished(last).status, EditorJobStatus::Succeeded);
     bakes.owner.stop().unwrap();
 }

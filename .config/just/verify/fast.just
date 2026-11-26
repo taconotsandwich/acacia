@@ -543,7 +543,7 @@ fast-test-framework-sessions:
 [private, group("fast"), group("test-framework")]
 [metadata("id=fast.test-framework-ui", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 fast-test-framework-ui:
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::testing::tests::ui_tests
+    cargo test --locked -p acacia-input-editor --features project-tests,acacia-editor-runtime/import-worker-fixtures --lib play::tests::project_tests
 
 # project test independent frame and fixed clocks
 [private, group("fast"), group("test-framework")]

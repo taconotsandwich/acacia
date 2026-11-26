@@ -22,7 +22,7 @@ impl ShapeTools {
 
     fn selected(&self) -> Value {
         let response = self.request(
-            acacia_editor_protocol::routes::api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
+            acacia_terrain_editor::routes::api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
             json!({}),
         );
         assert!(response.is_success(), "{response:?}");
@@ -109,13 +109,13 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
         ..original[1]
     };
     let rejected = tools.request(
-        acacia_editor_protocol::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+        acacia_terrain_editor::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
         json!({"index": 0, "point": point}),
     );
     assert!(!rejected.is_success());
     assert_eq!(tools.points(), original);
     let applied = tools.request(
-        acacia_editor_protocol::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+        acacia_terrain_editor::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
         json!({"index": 1, "point": point}),
     );
     assert!(applied.is_success(), "{applied:?}");

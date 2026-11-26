@@ -8,12 +8,47 @@ publish = false
 [package.metadata.cargo-machete]
 ignored = ["acacia-script-rs"]
 
-[dependencies]
-acacia-editor-rs = { path = "../acacia-editor-rs" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+[features]
+default = ["plugin"]
+# The brush facade and the palette, which run in the editor's script runtime.
+# The headless editor CLI links only the routes and their host handlers, so it
+# leaves them out and does not reach the script runtime.
+plugin = [
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-tilemap",
+    "dep:serde",
+    "dep:serde_json",
+]
+# The tilemap3d route specs, for the registry.
+routes = ["dep:linkme"]
+# Their handlers, for the editor host and the live editor.
+host = [
+    "routes",
+    "dep:acacia-editor",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d-authoring",
+    "dep:base64",
+    "dep:serde",
+    "dep:serde_json",
+]
 
+[dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
+base64 = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+# The palette's assets compile only with the plugin that serves them, so the
+# routes alone do not build the editor.
 [build-dependencies]
-acacia-editor-build = { path = "../acacia-editor-build" }
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [lints]
 workspace = true

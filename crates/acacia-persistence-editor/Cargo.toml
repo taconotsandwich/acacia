@@ -1,0 +1,30 @@
+[package]
+name = "acacia-persistence-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-runtime"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-persistence"], optional = true }
+acacia-project = { path = "../acacia-project" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-persistence"], optional = true }
+linkme.workspace = true
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
+acacia-paths = { path = "../acacia-paths" }
+acacia-storage = { path = "../acacia-storage" }
+tempfile = { workspace = true }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["runtime"]
+
+[lints]
+workspace = true

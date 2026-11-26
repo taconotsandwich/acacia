@@ -82,12 +82,16 @@ play-backend = [
 ]
 test-support = ["play-backend", "acacia-editor-runtime/test-support"]
 
-project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host"]
+project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
     "acacia-editor-runtime?/editor-package-acacia-editor",
 ]
-editor-package-acacia-input = ["acacia-editor-runtime?/editor-package-acacia-input"]
+editor-package-acacia-input = [
+    "acacia-editor-runtime?/editor-package-acacia-input",
+    "dep:acacia-input-editor",
+    "acacia-input-editor/runtime",
+]
 editor-package-acacia-rendering = ["acacia-editor-runtime?/editor-package-acacia-rendering"]
 editor-package-acacia-compute = [
     "editor-package-acacia-rendering",
@@ -96,6 +100,8 @@ editor-package-acacia-compute = [
 editor-package-acacia-window = [
     "editor-package-acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-window",
+    "dep:acacia-window-editor",
+    "acacia-window-editor/runtime",
 ]
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
@@ -159,6 +165,8 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "acacia-editor-runtime?/editor-package-acacia-video",
+    "dep:acacia-video-editor",
+    "acacia-video-editor/runtime",
 ]
 editor-package-acacia-physics2d = ["acacia-editor-runtime?/editor-package-acacia-physics2d"]
 editor-package-acacia-physics3d = ["acacia-editor-runtime?/editor-package-acacia-physics3d"]
@@ -187,11 +195,23 @@ editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",
     "acacia-editor-runtime?/editor-package-acacia-cameras",
 ]
-editor-package-acacia-navigation2d = ["acacia-editor-runtime?/editor-package-acacia-navigation2d"]
-editor-package-acacia-navigation3d = ["acacia-editor-runtime?/editor-package-acacia-navigation3d"]
+editor-package-acacia-navigation2d = [
+    "acacia-editor-runtime?/editor-package-acacia-navigation2d",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/runtime",
+]
+editor-package-acacia-navigation3d = [
+    "acacia-editor-runtime?/editor-package-acacia-navigation3d",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/runtime",
+]
 editor-package-acacia-networking = ["acacia-editor-runtime?/editor-package-acacia-networking"]
 editor-package-acacia-http = ["acacia-editor-runtime?/editor-package-acacia-http"]
-editor-package-acacia-persistence = ["acacia-editor-runtime?/editor-package-acacia-persistence"]
+editor-package-acacia-persistence = [
+    "acacia-editor-runtime?/editor-package-acacia-persistence",
+    "dep:acacia-persistence-editor",
+    "acacia-persistence-editor/runtime",
+]
 editor-package-acacia-behavior = [
     "acacia-editor-runtime?/editor-package-acacia-behavior",
     "dep:acacia-behavior-editor",
@@ -220,6 +240,11 @@ acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = 
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
 acacia-audio-editor = { path = "../acacia-audio-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
+acacia-persistence-editor = { path = "../acacia-persistence-editor", optional = true }
+acacia-video-editor = { path = "../acacia-video-editor", optional = true }
+acacia-input-editor = { path = "../acacia-input-editor", optional = true }
+acacia-window-editor = { path = "../acacia-window-editor", optional = true }
+acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }

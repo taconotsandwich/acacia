@@ -58,8 +58,8 @@ pub fn create(
     .with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default()));
     // The play child opens no devices, so the editor reads the pads for it.
     #[cfg(feature = "editor-package-acacia-input")]
-    if let Some(gamepads) = acacia_editor_host::play_gamepads::PlayGamepads::system() {
-        services.read_gamepads(gamepads);
+    if let Some(gamepads) = acacia_input_editor::play_gamepads::PlayGamepads::system() {
+        services.read_play_input(Box::new(gamepads));
     }
     Ok(services)
 }

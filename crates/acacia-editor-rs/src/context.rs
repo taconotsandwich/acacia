@@ -188,6 +188,17 @@ impl EditorContext {
         })
     }
 
+    /// Subscribe `handler` to the session's events of `kind`. Like
+    /// [`Self::invoke`], it only works inside this context's editor callback.
+    pub fn subscribe(
+        &self,
+        kind: EditorEventKind,
+        handler: impl Fn(&EditorEvent) + 'static,
+    ) -> Result<u64, String> {
+        self.check_active()?;
+        self.events.subscribe(kind, handler)
+    }
+
     pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, String> {
         self.check_active()?;
         (self.host)(request)

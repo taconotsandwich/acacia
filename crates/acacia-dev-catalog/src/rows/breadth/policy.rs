@@ -19,10 +19,14 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
     // Named GPU steps own every current test of the viewport target, so the
     // row skips them all. It still runs a test that no step owns.
     "breadth.acacia-editor-app.viewport",
-    // These packages only embed editor assets and define no tests.
+    // The package only embeds editor assets and defines no tests.
     "breadth.acacia-package-editor-fixture",
-    "breadth.acacia-terrain-editor",
-    "breadth.acacia-tilemap-editor",
+    // These package editors hold no code yet: their World View lines still
+    // live in acacia-editor-host.
+    "breadth.acacia-navigation2d-editor",
+    "breadth.acacia-navigation3d-editor",
+    "breadth.acacia-physics2d-editor",
+    "breadth.acacia-tilemap2d-editor",
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

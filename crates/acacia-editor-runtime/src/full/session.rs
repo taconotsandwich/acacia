@@ -1,17 +1,17 @@
+use std::any::Any;
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_editor_play::{PlaySessionId, PlayWorldTracker};
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
-use super::input;
-
 /// One active play session: the live world plus the identity needed to read it
-/// back into a node file.
-pub(super) struct PlaySession {
+/// back into a node file, and the state each linked package keeps for it.
+pub struct PlaySession {
     /// What an inspection request names to mean this session.
     pub(super) id: PlaySessionId,
     pub(super) app: OwnedApp,
@@ -20,7 +20,8 @@ pub(super) struct PlaySession {
     pub(super) node_id: Uuid,
     pub(super) node_name: String,
     pub(super) entities: Vec<Entity>,
-    pub(super) pending_input: input::PendingInput,
+    /// What each package keeps for the session, one value a type.
+    pub(super) domains: Vec<Box<dyn Any + Send>>,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the next unread console id.
@@ -32,6 +33,71 @@ pub(super) struct PlaySession {
     /// published in process state for exactly as long as this session runs.
     /// It is declared after `app` so managed teardown still sees the paths.
     pub(super) _native_payload: EditorPlayNativePayloadGuard,
+}
+
+impl PlaySession {
+    /// The session's live world.
+    pub fn world(&self) -> &World {
+        &self.app.world
+    }
+
+    /// The session's live world, to change.
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.app.world
+    }
+
+    /// What a package keeps of type `T` for the session, if it keeps any yet.
+    pub fn domain<T: Any>(&self) -> Option<&T> {
+        self.domains.iter().find_map(|domain| domain.downcast_ref())
+    }
+
+    /// What a package keeps of type `T` for the session, starting from its
+    /// default the first time it is asked for.
+    pub fn domain_mut<T: Any + Default + Send>(&mut self) -> &mut T {
+        self.world_and_domain().1
+    }
+
+    /// The session's live world with what a package keeps of type `T`, for a
+    /// package that changes both at once.
+    pub fn world_and_domain<T: Any + Default + Send>(&mut self) -> (&mut World, &mut T) {
+        let index = match self.domains.iter().position(|domain| domain.is::<T>()) {
+            Some(index) => index,
+            None => {
+                self.domains.push(Box::new(T::default()));
+                self.domains.len() - 1
+            }
+        };
+        let domain = self.domains[index].downcast_mut().unwrap_or_else(|| {
+            unreachable!("the domain at {index} holds the type it was found by")
+        });
+        (&mut self.app.world, domain)
+    }
+
+    /// The session's app, for a test that adds to what its game runs.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn app_mut(&mut self) -> &mut App {
+        &mut self.app
+    }
+
+    /// Reload the session's scripts through `managed_reload` in place of the
+    /// managed runtime, for a test whose scripts were never built.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn set_managed_reload_for_tests(
+        &mut self,
+        managed_reload: fn(
+            &mut App,
+        )
+            -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>,
+    ) {
+        self.app.set_managed_reload_for_tests(managed_reload);
+    }
+
+    /// Treat the session as one whose managed scripts run, for a test that
+    /// reloads them through [`Self::set_managed_reload_for_tests`].
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn mark_scripts_running_for_tests(&mut self) {
+        self.scripting = Some(ScriptingState::default());
+    }
 }
 
 /// Per-session managed-scripting state.
@@ -194,7 +260,7 @@ impl OwnedApp {
         self.test_managed_cleanup_required = true;
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(super) fn set_managed_reload_for_tests(&mut self, managed_reload: ManagedReload) {
         self.managed_reload = managed_reload;
     }

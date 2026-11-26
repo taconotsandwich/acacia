@@ -8,8 +8,24 @@ publish = false
 name = "acacia_editor"
 crate-type = ["cdylib"]
 
+[features]
+# The terrain2d and tilemap3d routes live in their package editors, so the
+# library links their host handlers for a managed host that reaches them.
+editor-package-acacia-terrain2d = [
+    "acacia-editor/editor-package-acacia-terrain2d",
+    "dep:acacia-terrain-editor",
+    "acacia-terrain-editor/host",
+]
+editor-package-acacia-tilemap3d = [
+    "acacia-editor/editor-package-acacia-tilemap3d",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
+]
+
 [dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 
 [lints]
 workspace = true
