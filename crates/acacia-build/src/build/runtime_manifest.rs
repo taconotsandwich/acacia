@@ -253,14 +253,14 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
-    // The dimension navigation plugins register NavigationConfig only in editor
-    // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
-    // so a built player of either role could never decode a navigation settings file.
+    // Both dimension plugins call install_navigation_runtime, which registers
+    // NavigationConfig (crates/acacia-navigation/src/runtime.rs). Neither plugin
+    // has a server gate (crates/acacia-runtime/src/plugins/base/domain.rs).
     // The key is a literal pinned to `acacia_navigation::config::NavigationConfig::KEY`.
     ProviderOwnedSettings {
         key: "navigation",
-        client_packages: &[],
-        server_packages: &[],
+        client_packages: &["acacia-navigation2d", "acacia-navigation3d"],
+        server_packages: &["acacia-navigation2d", "acacia-navigation3d"],
     },
     // NavigationPlugin3D registers NavigationConfig3D with no server gate, and
     // the package carries its feature in server_runtime_features
