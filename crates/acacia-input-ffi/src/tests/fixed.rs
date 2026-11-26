@@ -7,7 +7,7 @@
 /// null or points to `payload_capacity` writable bytes, both valid for the call.
 unsafe fn u8_ffi_sample(
     reader: u64,
-    output: *mut acacia_scripting_core::FfiFixedActionSample,
+    output: *mut crate::ffi_types::FfiFixedActionSample,
     capacity: i32,
     payload: *mut u8,
     payload_capacity: i32,
@@ -83,7 +83,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
         );
         assert_eq!(tick, 7);
         let mut output =
-            std::mem::MaybeUninit::<acacia_scripting_core::FfiFixedActionSample>::uninit();
+            std::mem::MaybeUninit::<crate::ffi_types::FfiFixedActionSample>::uninit();
         assert_eq!(
             // SAFETY: `output` is a live MaybeUninit sample on this frame passed with capacity 0,
             // so nothing may be written through it, and the payload is null with zero capacity.
@@ -124,7 +124,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
         assert_eq!(output.button_flags, 3);
         assert_eq!(output.press_count, 1);
         let mut next =
-            std::mem::MaybeUninit::<acacia_scripting_core::FfiFixedActionSample>::uninit();
+            std::mem::MaybeUninit::<crate::ffi_types::FfiFixedActionSample>::uninit();
         assert_eq!(
             // SAFETY: `next` is a live MaybeUninit sample on this frame, writable for the one
             // sample its capacity 1 allows, and the payload is null with zero capacity.
@@ -195,7 +195,7 @@ fn fixed_reader_ffi_samples_tick_zero_without_a_fixed_clock() {
         let reader = acacia_input_fixed_reader_create(0, map.0);
         assert_ne!(reader, 0);
         let mut output =
-            std::mem::MaybeUninit::<acacia_scripting_core::FfiFixedActionSample>::uninit();
+            std::mem::MaybeUninit::<crate::ffi_types::FfiFixedActionSample>::uninit();
         let mut tick = u32::MAX;
         assert_eq!(
             // SAFETY: `output` is a live MaybeUninit sample on this frame, writable for the one
@@ -262,7 +262,7 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
     input.poll_tick(0.125).unwrap();
     enter_world(&mut world, |_| {
         let mut output =
-            std::mem::MaybeUninit::<acacia_scripting_core::FfiFixedActionSample>::uninit();
+            std::mem::MaybeUninit::<crate::ffi_types::FfiFixedActionSample>::uninit();
         let mut payload = [0; 4];
         let mut tick = 0;
         assert_eq!(

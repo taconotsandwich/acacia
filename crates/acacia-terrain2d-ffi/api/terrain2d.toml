@@ -4,6 +4,7 @@ ffi_group = "Terrain2D"
 name = "FfiShapePoint"
 kind = "struct"
 generate_ffi = true
+rust_module = "terrain2d"
 csharp_name = "FfiShapePoint"
 fields = [
     { name = "position_x", type = "f32" },

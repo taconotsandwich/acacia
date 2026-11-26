@@ -67,3 +67,7 @@ pub fn register() {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
+
+pub mod ffi_types {
+    include!("ffi_types_cloth.rs");
+}

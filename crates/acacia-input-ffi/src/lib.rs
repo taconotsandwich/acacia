@@ -344,3 +344,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_paired_devices,
     ],
 }
+
+pub mod ffi_types {
+    include!("ffi_types_input.rs");
+}
+
+#[cfg(test)]
+#[path = "tests/ffi_types.rs"]
+mod ffi_type_tests;

@@ -1,9 +1,11 @@
+use crate::ffi_types::FfiProbeVolume;
+use crate::ffi_types::FfiProbeVolumeMode;
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
 use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiProbeVolume, FfiProbeVolumeMode, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const KEY: &str = "acacia.render3d.ProbeVolume";
 

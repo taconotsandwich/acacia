@@ -2,7 +2,7 @@ use crate::overlays::*;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
-use acacia_scripting_core::types::FfiLight;
+use crate::ffi_types::FfiLight;
 
 #[test]
 fn overlay_camera_record_get_round_trips() {
@@ -21,7 +21,7 @@ fn overlay_camera_record_get_round_trips() {
 
 fn sample_light(intensity: f32) -> FfiLight {
     FfiLight {
-        light_type: acacia_scripting_core::types::FfiLightType::POINT,
+        light_type: crate::ffi_types::FfiLightType::POINT,
         color_r: 0.5,
         color_g: 0.6,
         color_b: 0.7,
@@ -38,7 +38,7 @@ fn sample_light(intensity: f32) -> FfiLight {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
-        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+        atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
     }
 }
 

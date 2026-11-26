@@ -9,13 +9,13 @@ use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
 use acacia_scripting_core::abi::{In, Out};
-use acacia_scripting_core::{
-    FfiBool, FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode,
-};
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
     TileState,
 };
+use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
+use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
 use acacia_terrain3d_ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
 use glam::{UVec2, Vec2};
 

@@ -17,7 +17,8 @@ fn root_motion_mode_round_trip() {
 
 #[test]
 fn animation_structs_match_the_managed_abi_including_nested_quaternions() {
-    use acacia_scripting_core::{FfiRagdollBone, FfiRootMotionDelta};
+    use crate::ffi_types::FfiRagdollBone;
+    use crate::ffi_types::FfiRootMotionDelta;
     assert_eq!(std::mem::size_of::<FfiRootMotionDelta>(), 28);
     assert_eq!(std::mem::offset_of!(FfiRootMotionDelta, rotation), 12);
     assert_eq!(std::mem::size_of::<FfiRagdollBone>(), 48);

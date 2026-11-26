@@ -1,6 +1,6 @@
+use crate::types::FfiLight2D;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value};
-use acacia_scripting_core::types::FfiLight2D;
 use glam::Vec2;
 
 pub fn overlay_record_light2d(entity: Entity, value: FfiLight2D) {

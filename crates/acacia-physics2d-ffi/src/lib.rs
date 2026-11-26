@@ -138,3 +138,13 @@ mod component_probe_tests;
 #[cfg(test)]
 #[path = "tests/overlays.rs"]
 mod overlay_tests;
+
+pub mod ffi_types {
+    use glam::Vec2;
+
+    include!("ffi_types_physics2d.rs");
+}
+
+#[cfg(test)]
+#[path = "tests/ffi_types.rs"]
+mod ffi_type_tests;

@@ -1,5 +1,6 @@
+use crate::ffi_types::FfiBehaviorState;
 use acacia_scripting_core::abi::{ArgError, Out};
-use acacia_scripting_core::{FfiBehaviorState, FfiEntity, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance};
 use super::wire::encode_state;

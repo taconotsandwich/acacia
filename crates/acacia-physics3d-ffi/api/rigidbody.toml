@@ -3,6 +3,7 @@ name = "BodyType3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "physics3d"
 public = true
 variants = ["Dynamic", "Kinematic", "Static"]
 
@@ -10,6 +11,7 @@ variants = ["Dynamic", "Kinematic", "Static"]
 name = "BVec3"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 public = true
 fields = [
     { name = "x", type = "u8" },
@@ -21,6 +23,7 @@ fields = [
 name = "Rigidbody3D"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiRigidbody3D"
 fields = [
     { name = "gravity_scale", type = "f32" },

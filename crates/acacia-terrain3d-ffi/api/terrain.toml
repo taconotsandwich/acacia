@@ -119,6 +119,7 @@ doc = "Read the terrain tile world size."
 name = "TerrainPhysics"
 kind = "struct"
 generate_ffi = true
+rust_module = "terrain3d"
 csharp_name = "FfiTerrainPhysics"
 fields = [
     { name = "friction", type = "f32" },
@@ -143,6 +144,7 @@ doc = "Read the Terrain3D collider material and collision groups."
 name = "TerrainSettings"
 kind = "struct"
 generate_ffi = true
+rust_module = "terrain3d"
 csharp_name = "FfiTerrainSettings"
 fields = [
     { name = "clipmap_levels", type = "u32" },

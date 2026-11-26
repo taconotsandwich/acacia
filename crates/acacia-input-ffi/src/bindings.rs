@@ -1,9 +1,11 @@
 use super::names::name;
+use crate::ffi_types::FfiInputBindingKey;
+use crate::ffi_types::FfiInputBindingState;
 use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputResource};
 use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiInputBindingKey, FfiInputBindingState, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
     if text.is_empty() {

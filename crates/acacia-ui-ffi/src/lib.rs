@@ -116,3 +116,7 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg(test)]
 #[path = "tests/ui/mod.rs"]
 mod tests;
+
+pub mod ffi_types {
+    include!("ffi_types_ui.rs");
+}

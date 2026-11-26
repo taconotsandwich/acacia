@@ -4,10 +4,12 @@ use super::*;
 mod area;
 mod atmosphere;
 mod buffers;
+use crate::ffi_types::FfiLight;
+use crate::ffi_types::FfiLightType;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -36,7 +38,7 @@ fn blank_light() -> FfiLight {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
-        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+        atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
     }
 }
 
@@ -74,7 +76,7 @@ fn directional_light_round_trip() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
         let status = acacia_light_set(entity, Some(&light));
@@ -119,7 +121,7 @@ fn point_light_round_trip() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
         let status = acacia_light_set(entity, Some(&light));
@@ -161,7 +163,7 @@ fn spot_light_round_trip() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
         let status = acacia_light_set(entity, Some(&light));
@@ -204,7 +206,7 @@ fn light_set_rejects_invalid_ffi_values() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
         light.light_type = FfiLightType(255);
@@ -383,7 +385,7 @@ fn deferred_light_read_your_writes() {
                     size_y: 0.0,
                     radius: 0.0,
                     luminance: 0.0,
-                    atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+                    atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
                 },
             );
         });
@@ -409,7 +411,7 @@ fn deferred_light_read_your_writes() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
         let status = acacia_light_set(entity, Some(&written));
         assert_eq!(status, StatusCode::Ok);

@@ -1,4 +1,5 @@
 use super::common::action_id_from_ffi;
+use crate::ffi_types::FfiActionPhase;
 use acacia_ecs::World;
 use acacia_input::config::InputConfig;
 use acacia_input::mapping::ControlScheme;
@@ -7,7 +8,7 @@ use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world as with_world_mut};
 use acacia_scripting_core::ffi::world_ptr::{install_owned_world, uninstall_owned_world};
-use acacia_scripting_core::{FfiActionPhase, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 /// Allocates a `World` holding a default `InputResource` and a fixed clock at
 /// tick zero, binds it as the calling thread's script world, and returns it as

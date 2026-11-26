@@ -1,10 +1,10 @@
 use crate::overlays::PendingCamera2D;
+use crate::types::FfiCamera2D;
 use acacia_core::AssetId;
 use acacia_render::Renderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::types::FfiCamera2D;
 
 fn invalid_camera_2d(message: &str) -> StatusCode {
     set_last_error(message);

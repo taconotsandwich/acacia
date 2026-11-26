@@ -2,6 +2,7 @@
 name = "ColliderProps2D"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiColliderProps2D"
 fields = [
     { name = "collision_membership", type = "u32" },
@@ -16,6 +17,7 @@ fields = [
 name = "CircleCollider2D"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiCircleCollider2D"
 fields = [
     { name = "radius", type = "f32" },
@@ -25,6 +27,7 @@ fields = [
 name = "BoxCollider2D"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiBoxCollider2D"
 fields = [
     { name = "half_extents", type = "Vec2" },
@@ -34,6 +37,7 @@ fields = [
 name = "CapsuleCollider2D"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiCapsuleCollider2D"
 fields = [
     { name = "half_height", type = "f32" },

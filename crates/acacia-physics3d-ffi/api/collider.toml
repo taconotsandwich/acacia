@@ -2,6 +2,7 @@
 name = "ColliderProps"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 fields = [
     { name = "collision_membership", type = "u32" },
     { name = "collision_mask", type = "u32" },
@@ -19,6 +20,7 @@ fields = [
 name = "BoxCollider"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiBoxCollider"
 fields = [
     { name = "half_extents", type = "Vec3" },
@@ -28,6 +30,7 @@ fields = [
 name = "SphereCollider"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiSphereCollider"
 fields = [
     { name = "radius", type = "f32" },
@@ -37,6 +40,7 @@ fields = [
 name = "CapsuleCollider"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiCapsuleCollider"
 fields = [
     { name = "half_height", type = "f32" },
@@ -47,6 +51,7 @@ fields = [
 name = "CylinderCollider"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiCylinderCollider"
 fields = [
     { name = "half_height", type = "f32" },
@@ -57,6 +62,7 @@ fields = [
 name = "ConeCollider"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics3d"
 csharp_name = "FfiConeCollider"
 fields = [
     { name = "half_height", type = "f32" },

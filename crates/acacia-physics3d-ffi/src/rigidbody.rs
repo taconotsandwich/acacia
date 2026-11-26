@@ -1,7 +1,8 @@
+use crate::ffi_types::FfiRigidbody3D;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
 use acacia_scripting_core::{StatusCode, report};
 
 fn invalid_rigidbody<T>(message: &str) -> Result<T, StatusCode> {

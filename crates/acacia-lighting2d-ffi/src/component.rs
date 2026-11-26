@@ -1,8 +1,10 @@
+use crate::types::FfiLight2D;
+use crate::types::FfiLightType2D;
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
 fn invalid_light2d<T>(message: &str) -> Result<T, StatusCode> {

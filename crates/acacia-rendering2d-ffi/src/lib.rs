@@ -69,3 +69,5 @@ mod component_probe_tests;
 #[cfg(test)]
 #[path = "tests/overlays.rs"]
 mod overlay_tests;
+
+pub mod types;

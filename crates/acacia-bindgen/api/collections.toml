@@ -4,6 +4,7 @@
 name = "Aabb3D"
 kind = "struct"
 generate_ffi = true
+rust_module = "collections"
 csharp_name = "FfiAabb3D"
 fields = [
     { name = "min", type = "Vec3" },
@@ -15,6 +16,7 @@ doc = "Axis-aligned bounding box defined by min and max corners."
 name = "SpatialHandle"
 kind = "struct"
 generate_ffi = true
+rust_module = "collections"
 csharp_name = "FfiSpatialHandle"
 fields = [
     { name = "index", type = "u32" },
@@ -26,6 +28,7 @@ doc = "Stable handle to an element in a SpatialMap."
 name = "BvhHandle"
 kind = "struct"
 generate_ffi = true
+rust_module = "collections"
 csharp_name = "FfiBvhHandle"
 fields = [
     { name = "index", type = "u32" },
@@ -37,6 +40,7 @@ doc = "Stable handle to an element in a BvhTree."
 name = "NearestResult"
 kind = "struct"
 generate_ffi = true
+rust_module = "collections"
 csharp_name = "FfiNearestResult"
 fields = [
     { name = "value", type = "u64" },
@@ -49,6 +53,7 @@ doc = "Result of a KdTree nearest-neighbor query."
 name = "RayHit"
 kind = "struct"
 generate_ffi = true
+rust_module = "collections"
 csharp_name = "FfiRayHit"
 fields = [
     { name = "value", type = "u64" },

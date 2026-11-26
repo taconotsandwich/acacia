@@ -1,11 +1,11 @@
 use super::bindings::{intern, status};
+use crate::ffi_types::FfiInputBindingOverrideIssue;
+use crate::ffi_types::FfiInputOverrideSummary;
 use acacia_input::InputResource;
 use acacia_input::rebind::BindingOverrides;
 use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{
-    FfiInputBindingOverrideIssue, FfiInputOverrideSummary, StatusCode, report,
-};
+use acacia_scripting_core::{StatusCode, report};
 use std::mem::MaybeUninit;
 
 /// Issue slots as read from C#: the checked buffer, or the argument error to

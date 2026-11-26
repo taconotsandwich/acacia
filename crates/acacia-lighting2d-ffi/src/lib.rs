@@ -36,3 +36,9 @@ mod component_probe_tests;
 #[cfg(test)]
 #[path = "tests/overlays.rs"]
 mod overlay_tests;
+
+pub mod types;
+
+#[cfg(test)]
+#[path = "tests/ffi_types.rs"]
+mod ffi_type_tests;

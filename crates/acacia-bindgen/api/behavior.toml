@@ -4,6 +4,7 @@ ffi_group = "Behavior"
 name = "BehaviorYield"
 kind = "struct"
 generate_ffi = true
+rust_module = "behavior"
 csharp_name = "FfiBehaviorYield"
 fields = [
     { name = "graph_revision", type = "u64" },
@@ -30,6 +31,7 @@ fields = [
 name = "BehaviorState"
 kind = "struct"
 generate_ffi = true
+rust_module = "behavior"
 csharp_name = "FfiBehaviorState"
 fields = [
     { name = "graph_revision", type = "u64" },

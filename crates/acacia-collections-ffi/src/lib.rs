@@ -14,8 +14,8 @@
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::ffi_types::FfiAabb3D;
 use acacia_collections::Aabb3D;
-use acacia_scripting_core::FfiAabb3D;
 use acacia_scripting_core::abi::HandleTable;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
@@ -165,3 +165,9 @@ pub fn register() {
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;
+
+pub mod ffi_types {
+    use glam::Vec3;
+
+    include!("ffi_types_collections.rs");
+}

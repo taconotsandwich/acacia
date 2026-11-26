@@ -5,7 +5,8 @@ use acacia_physics3d::{BodyType3D, Rigidbody3D};
 use acacia_physics3d_ffi::conversions::{
     body_type_from_ffi, body_type_to_ffi, rigidbody_from_ffi, rigidbody_to_ffi,
 };
-use acacia_scripting_core::{FfiBodyType3D, StatusCode};
+use acacia_physics3d_ffi::ffi_types::FfiBodyType3D;
+use acacia_scripting_core::StatusCode;
 
 #[test]
 fn body_type_round_trip() {

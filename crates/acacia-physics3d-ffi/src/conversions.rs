@@ -1,3 +1,6 @@
+use crate::ffi_types::FfiBVec3;
+use crate::ffi_types::FfiBodyType3D;
+use crate::ffi_types::FfiRigidbody3D;
 use acacia_physics3d::{BodyType3D, Rigidbody3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::*;
@@ -90,4 +93,22 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode
         body_type: body_type_from_ffi(ffi.body_type)?,
         ccd_enabled: ffi.ccd_enabled != 0,
     })
+}
+
+// --- BVec3 ---
+
+impl From<glam::BVec3> for FfiBVec3 {
+    fn from(v: glam::BVec3) -> Self {
+        FfiBVec3 {
+            x: v.x as u8,
+            y: v.y as u8,
+            z: v.z as u8,
+        }
+    }
+}
+
+impl From<FfiBVec3> for glam::BVec3 {
+    fn from(v: FfiBVec3) -> Self {
+        glam::BVec3::new(v.x != 0, v.y != 0, v.z != 0)
+    }
 }

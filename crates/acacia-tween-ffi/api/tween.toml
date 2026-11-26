@@ -3,6 +3,7 @@ name = "TweenValueKind"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "tween"
 public = true
 variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion", "Color"]
 
@@ -32,6 +33,7 @@ params = [
 name = "TweenCompletedFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenCompleted"
 fields = [
     { name = "tween_id_index", type = "u32" },
@@ -90,6 +92,7 @@ doc = "Drain up to buffer_capacity completion records into out_buffer. Writes th
 name = "TweenStartFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenStart"
 fields = [
     { name = "entity_bits", type = "u64" },
@@ -117,6 +120,7 @@ fields = [
 name = "TweenIdFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenId"
 fields = [
     { name = "session", type = "u64" },
@@ -128,6 +132,7 @@ fields = [
 name = "TweenSnapshotFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenSnapshot"
 fields = [
     { name = "elapsed", type = "f64" },
@@ -236,6 +241,7 @@ params = [
 name = "TweenCurveKey"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenCurveKey"
 fields = [
     { name = "time", type = "f32" },
@@ -326,6 +332,7 @@ params = [
 name = "TweenDispatchReportFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenDispatchReport"
 fields = [
     { name = "invoked", type = "u32" },
@@ -338,6 +345,7 @@ fields = [
 name = "TweenCallbackFailureFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenCallbackFailure"
 fields = [
     { name = "session", type = "u64" },
@@ -385,6 +393,7 @@ params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]
 name = "TweenCapacityFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenCapacity"
 fields = [
     { name = "tweens", type = "u32" },
@@ -398,6 +407,7 @@ fields = [
 name = "TweenStatisticsFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenStatistics"
 fields = [
     { name = "live_tweens", type = "u32" },
@@ -439,6 +449,7 @@ name = "TweenError"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenError"
 public = false
 variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition", "MissingBinding", "CapacityExceeded", "InvalidHandle", "ConflictingTarget", "SessionResetInProgress", "InitializationMismatch"]
@@ -502,6 +513,7 @@ params = [{ name = "lease", type = "*mut void" }]
 name = "TweenAdvanceDiagnosticFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "tween"
 csharp_name = "FfiTweenAdvanceDiagnostic"
 fields = [
     { name = "clock", type = "u8" },

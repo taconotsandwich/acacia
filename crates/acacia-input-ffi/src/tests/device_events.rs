@@ -29,7 +29,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .unwrap()
         .to_vec();
     let mut required = 0;
-    let mut records = [acacia_scripting_core::FfiInputDeviceEvent {
+    let mut records = [crate::ffi_types::FfiInputDeviceEvent {
         device_id: 0,
         layout_id: 0,
         platform_user: 0,
@@ -160,7 +160,7 @@ fn scheme_events_reach_both_consumers_once() {
     app.add_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
-    let mut records = [acacia_scripting_core::FfiSchemeChange {
+    let mut records = [crate::ffi_types::FfiSchemeChange {
         previous_offset: 0,
         previous_len: 0,
         current_offset: 0,

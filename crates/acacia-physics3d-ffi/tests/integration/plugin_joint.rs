@@ -7,12 +7,14 @@
 use acacia_app::App;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_physics3d::Joint3D;
+use acacia_physics3d_ffi::ffi_types::FfiJoint;
+use acacia_physics3d_ffi::ffi_types::FfiJointType3D;
 use acacia_physics3d_ffi::joints::acacia_joint_set;
 use acacia_physics3d_rapier::PhysicsPlugin3D;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, exit_deferred};
-use acacia_scripting_core::{FfiJoint, FfiJointType3D, StatusCode};
 
 fn fixed_joint_to(connected_entity: u64) -> FfiJoint {
     FfiJoint {

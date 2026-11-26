@@ -1,7 +1,8 @@
+use crate::ffi_types::FfiNearestResult;
 use acacia_collections::{KdTree, NearestResult};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiNearestResult, report};
+use acacia_scripting_core::report;
 use glam::Vec3;
 
 use super::{Containers, fill, validate_non_negative_radius, vec3_is_finite};

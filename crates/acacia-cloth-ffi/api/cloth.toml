@@ -2,6 +2,7 @@
 name = "ClothSkinningCoefficient"
 kind = "struct"
 generate_ffi = true
+rust_module = "cloth"
 public = true
 skip_csharp = true
 fields = [

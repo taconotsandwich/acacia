@@ -194,3 +194,7 @@ mod catalog_tests;
 #[cfg(test)]
 #[path = "tests/overlays.rs"]
 mod overlay_tests;
+
+pub mod ffi_types {
+    include!("ffi_types_rendering3d.rs");
+}

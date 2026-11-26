@@ -2,6 +2,7 @@
 name = "PhysicsQuery2DFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiPhysicsQuery2D"
 fields = [
     { name = "layer_mask", type = "u32" },
@@ -16,6 +17,7 @@ fields = [
 name = "RaycastHit2DFfi"
 kind = "struct"
 generate_ffi = true
+rust_module = "physics2d"
 csharp_name = "FfiRaycastHit2D"
 fields = [
     { name = "point", type = "Vec2" },

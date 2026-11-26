@@ -1,5 +1,8 @@
 use acacia_ecs::world::World;
 
+use acacia_physics3d_ffi::ffi_types::FfiBVec3;
+use acacia_physics3d_ffi::ffi_types::FfiBodyType3D;
+use acacia_physics3d_ffi::ffi_types::FfiRigidbody3D;
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point,
     acacia_rigidbody3d_add_impulse, acacia_rigidbody3d_add_impulse_at_point,
@@ -12,9 +15,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{
-    FfiBVec3, FfiBodyType3D, FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3, StatusCode,
-};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
 
 use crate::{ZERO, written};
 

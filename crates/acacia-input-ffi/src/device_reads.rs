@@ -1,9 +1,10 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
+use crate::ffi_types::FfiControlValue;
 use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
 use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiControlValue, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

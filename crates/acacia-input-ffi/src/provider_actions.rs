@@ -1,4 +1,5 @@
 use super::provider_state::{Providers, lock};
+use crate::ffi_types::FfiControlValue;
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };
@@ -6,7 +7,7 @@ use acacia_scripting_core::abi::{
     ArgError, In, Out, copy_truncating, query_out_slice, required, slice,
 };
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
-use acacia_scripting_core::{FfiControlValue, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 /// # Safety
 /// For a custom value (`value_type` 255), `payload` points to `payload_len`

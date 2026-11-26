@@ -2,7 +2,7 @@ use crate::overlays::*;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
-use acacia_scripting_core::types::FfiRigidbody3D;
+use crate::ffi_types::FfiRigidbody3D;
 
 fn sample_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
     FfiRigidbody3D {
@@ -10,9 +10,9 @@ fn sample_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
         linear_damping: 0.0,
         angular_damping: 0.0,
         mass_override: 0.0,
-        freeze_rotation: acacia_scripting_core::types::FfiBVec3 { x: 0, y: 0, z: 0 },
-        freeze_position: acacia_scripting_core::types::FfiBVec3 { x: 0, y: 0, z: 0 },
-        body_type: acacia_scripting_core::types::FfiBodyType3D::DYNAMIC,
+        freeze_rotation: crate::ffi_types::FfiBVec3 { x: 0, y: 0, z: 0 },
+        freeze_position: crate::ffi_types::FfiBVec3 { x: 0, y: 0, z: 0 },
+        body_type: crate::ffi_types::FfiBodyType3D::DYNAMIC,
         ccd_enabled: 0,
         has_mass_override: 0,
     }
@@ -67,7 +67,8 @@ fn overlay_rigidbody_isolates_entities() {
 
 #[test]
 fn joint_removal_is_distinct_from_no_pending_write_and_clears_with_scope() {
-    use acacia_scripting_core::types::{FfiJoint, FfiJointType3D};
+    use crate::ffi_types::FfiJoint;
+    use crate::ffi_types::FfiJointType3D;
     let joint = FfiJoint {
         connected_entity: 0,
         joint_type: FfiJointType3D::FIXED,

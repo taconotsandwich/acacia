@@ -43,7 +43,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
         return vec![];
     }
     let mut records = vec![
-        acacia_scripting_core::FfiSchemeChange {
+        crate::ffi_types::FfiSchemeChange {
             previous_offset: 0,
             previous_len: 0,
             current_offset: 0,
@@ -231,7 +231,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
                     Out::from(&mut required),
                 )
             };
-            let mut records = [acacia_scripting_core::FfiSchemeChange {
+            let mut records = [crate::ffi_types::FfiSchemeChange {
                 previous_offset: 0,
                 previous_len: 0,
                 current_offset: 0,

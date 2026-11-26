@@ -121,3 +121,7 @@ pub extern "C" fn acacia_tween_reset() -> StatusCode {
 pub fn register() {
     retain_domain_ffi_exports();
 }
+
+pub mod ffi_types {
+    include!("ffi_types_tween.rs");
+}

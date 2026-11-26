@@ -2,12 +2,12 @@ use crate::overlays::*;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
-use acacia_scripting_core::types::FfiLight2D;
+use crate::types::FfiLight2D;
 use glam::Vec2;
 
 fn sample_light2d(intensity: f32) -> FfiLight2D {
     FfiLight2D {
-        light_type: acacia_scripting_core::types::FfiLightType2D::POINT,
+        light_type: crate::types::FfiLightType2D::POINT,
         color_r: 0.1,
         color_g: 0.2,
         color_b: 0.3,

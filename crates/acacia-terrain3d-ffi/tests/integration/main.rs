@@ -21,11 +21,13 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{
     HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData,
     TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, write_heights_region,
 };
+use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
+use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
 use acacia_terrain3d_ffi::*;
 use glam::UVec2;
 

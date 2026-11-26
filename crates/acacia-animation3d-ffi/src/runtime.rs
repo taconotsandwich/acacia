@@ -1,12 +1,13 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
+use crate::ffi_types::FfiClipStreamingBudget;
+use crate::ffi_types::FfiClipStreamingStats;
 use acacia_animation3d::{
     AnimationEvaluationCadence, Animator3D, AnimatorDebug3D, ClipStreamingBudget,
     ClipStreamingStats,
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::{FfiClipStreamingBudget, FfiClipStreamingStats};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 pub(super) fn guarded(f: impl FnOnce() -> StatusCode) -> StatusCode {

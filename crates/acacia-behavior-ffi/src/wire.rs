@@ -1,6 +1,8 @@
+use crate::ffi_types::FfiBehaviorState;
+use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{BehaviorVm, ExecutionId, VmYield};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBehaviorState, FfiBehaviorYield, StatusCode};
 
 const YIELD_LEAF: u8 = 0;
 const YIELD_STATE_CHANGED: u8 = 1;

@@ -1,7 +1,8 @@
+use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{BehaviorClock, BehaviorOutcome, ExecutionId, FeedbackRejected, PausePolicy};
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBehaviorYield, FfiEntity, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance_mut};
 use super::input::map_vm_error;

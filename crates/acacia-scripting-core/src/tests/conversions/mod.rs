@@ -74,14 +74,3 @@ fn gc_handle_round_trip() {
     let back: GCHandle = ffi.into();
     assert_eq!(h, back);
 }
-
-#[test]
-fn bvec3_round_trip() {
-    let v = glam::BVec3::new(true, false, true);
-    let ffi: FfiBVec3 = v.into();
-    assert_eq!(ffi.x, 1);
-    assert_eq!(ffi.y, 0);
-    assert_eq!(ffi.z, 1);
-    let back: glam::BVec3 = ffi.into();
-    assert_eq!(v, back);
-}
