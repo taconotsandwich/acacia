@@ -137,7 +137,7 @@ acacia-test-runner	integration	managed_project	+build
 acacia-test-runner	integration	managed_web_project	all(+acacia-rendering,+build)
 acacia-test-runner	integration	native_project	+build
 acacia-test-runner	integration	player_project	+build
-acacia-test-runner	integration	video_project	+build
+acacia-test-runner	integration	video_project	all(+acacia-rendering,+build)
 acacia-tilemap	integration	collision_invalidation	+physics-2d
 acacia-tilemap	integration	end_to_end	+render
 acacia-tilemap	integration	ffi	+ffi
