@@ -12,7 +12,7 @@
 use std::path::Path;
 
 use acacia_cloth::ClothData;
-use acacia_cloth::ffi::{
+use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
     acacia_cloth_set_coefficients, acacia_cloth_set_damping,
@@ -211,7 +211,7 @@ fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the acacia-cloth sources are readable");
+        .expect("the acacia-cloth-ffi sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered cloth FFI exports: {unregistered:?}"

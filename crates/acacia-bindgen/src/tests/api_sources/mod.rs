@@ -68,7 +68,7 @@ fn registry_lists_the_core_catalog() {
         API_SOURCE_DIRS,
         &[
             ("audio", "crates/acacia-audio/api"),
-            ("cloth", "crates/acacia-cloth/api"),
+            ("cloth", "crates/acacia-cloth-ffi/api"),
             ("core", "crates/acacia-bindgen/api"),
             ("environment", "crates/acacia-environment/api"),
             ("line", "crates/acacia-line/api"),

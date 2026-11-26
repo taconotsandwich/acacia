@@ -1,9 +1,8 @@
+use acacia_cloth::ClothSkinningCoefficient;
+use acacia_cloth::generate::apply_pinning;
 use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-
-use crate::ClothSkinningCoefficient;
-use crate::generate::apply_pinning;
 
 use super::common::{
     require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut,

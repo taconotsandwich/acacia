@@ -37,21 +37,6 @@ runtime-render = [
     "dep:acacia-mesh",
     "dep:acacia-render3d",
 ]
-# The cloth domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the acacia-cloth package so the
-# exports reach the program image the managed side resolves `acacia_ffi`
-# against. Requires `runtime` and nothing more: the entry points read and write
-# `ClothData` and push `CapsuleColliderDef`, `SphereColliderDef` and
-# `ClothSkinningCoefficient` into it, all of which the simulation half declares.
-# Deliberately not `runtime-render` -- editing the solver's inputs needs no GPU
-# mesh output, so the C ABI does not drag acacia-gpu, acacia-mesh and
-# acacia-render3d behind it.
-ffi = [
-    "runtime",
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-]
-
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
@@ -62,7 +47,6 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 hashbrown.workspace = true
 serde.workspace = true
@@ -73,12 +57,5 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 proptest.workspace = true
 serde_json.workspace = true
 
-[[test]]
-name = "integration"
-required-features = ["ffi"]
-
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

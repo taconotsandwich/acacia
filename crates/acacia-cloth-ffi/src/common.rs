@@ -1,10 +1,9 @@
+use acacia_cloth::ClothData;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-
-use crate::ClothData;
 
 /// Run `f` against the installed world, or report that there is none.
 fn in_world<F>(f: F) -> StatusCode

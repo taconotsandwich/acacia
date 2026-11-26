@@ -1,6 +1,5 @@
+use acacia_cloth::{ClothCapsuleCollider, ClothSphereCollider};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-
-use crate::{ClothCapsuleCollider, ClothSphereCollider};
 
 use super::common::{
     require_finite_vec3, require_positive, with_cloth_and_collider_mut, with_cloth_mut,

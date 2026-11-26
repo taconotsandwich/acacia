@@ -29,7 +29,7 @@ mod tests;
 /// enumeration of descriptor locations in the workspace.
 pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("audio", "crates/acacia-audio/api"),
-    ("cloth", "crates/acacia-cloth/api"),
+    ("cloth", "crates/acacia-cloth-ffi/api"),
     ("core", "crates/acacia-bindgen/api"),
     ("environment", "crates/acacia-environment/api"),
     ("line", "crates/acacia-line/api"),

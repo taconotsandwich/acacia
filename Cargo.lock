@@ -1235,14 +1235,12 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
  "acacia-render3d",
- "acacia-scripting-core",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "proptest",
@@ -1257,7 +1255,10 @@ dependencies = [
  "acacia-cloth",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "glam 0.34.2",
 ]
 
 [[package]]

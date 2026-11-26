@@ -246,7 +246,6 @@ _lint-runtime *args:
         --features acacia-bindgen/ui \
         --features acacia-boot-linkcheck/bare \
         {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
-        --features acacia-cloth/ffi \
         --features acacia-dylib/loader \
         --features acacia-environment/ffi \
         --features acacia-import/acacia-animation3d \
