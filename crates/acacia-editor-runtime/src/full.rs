@@ -329,6 +329,10 @@ impl RuntimePlayBackend {
     /// path, as is a shipped library missing for this target or not matching it.
     /// See `project_config::resolve_native_plugins`.
     ///
+    /// A project that declares no plugin and does not select `acacia-script-rs`
+    /// plays with no Rust script wired, as its built player does: the player's
+    /// `scripting-rs` feature follows that package.
+    ///
     /// Without the `native-play` feature this build carries no plugin loader at
     /// all, and a project that declares native plugins is refused rather than
     /// played without them: a silently script-less session looks like a project
@@ -359,6 +363,12 @@ impl RuntimePlayBackend {
         )));
         #[cfg(feature = "native-play")]
         {
+            if plugins.is_empty()
+                && prebuilt.is_empty()
+                && !Self::project_selects_rust_scripts(project_root)
+            {
+                return Ok(Vec::new());
+            }
             // Emit the native behaviour manifest beside the C# manifests (the editor
             // script-output dir), so a later project load lists these Rust scripts in
             // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
@@ -383,16 +393,24 @@ impl RuntimePlayBackend {
     fn project_has_native_scripts(project_root: &Path) -> bool {
         #[cfg(feature = "native-play")]
         if acacia_script_rs::NativeScriptRegistry::has_linked_records()
-            && acacia_project::manifest::ProjectManifest::load(project_root)
-                .ok()
-                .and_then(|manifest| manifest.resolve_engine_packages().ok())
-                .is_some_and(|packages| packages.contains("acacia-script-rs"))
+            && Self::project_selects_rust_scripts(project_root)
         {
             return true;
         }
         project_config::resolve_native_plugins(project_root)
             .map(|plugins| !plugins.is_empty())
             .unwrap_or(false)
+    }
+
+    /// Whether the project selects the `acacia-script-rs` engine package, the
+    /// one its built player wires linked Rust scripts for. A manifest that does
+    /// not load or resolve reports `false`.
+    #[cfg(feature = "native-play")]
+    fn project_selects_rust_scripts(project_root: &Path) -> bool {
+        acacia_project::manifest::ProjectManifest::load(project_root)
+            .ok()
+            .and_then(|manifest| manifest.resolve_engine_packages().ok())
+            .is_some_and(|packages| packages.contains("acacia-script-rs"))
     }
 
     /// Load and attach the project's built C# scripts into `app`, wiring console
