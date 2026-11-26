@@ -208,12 +208,12 @@ impl EditorState {
                 row.editable = true;
                 fields.push(row);
             }
-            if category.key == "input" {
+            for editor in crate::project::table_editors(&category.key) {
                 let source = self
                     .settings_file(category.scope, &category.key)
                     .and_then(|path| std::fs::read_to_string(path).ok())
                     .unwrap_or_default();
-                fields.extend(control_scheme_fields(&source));
+                fields.extend((editor.rows)(&source));
             }
             for section in &category.schema.sections {
                 for field in &section.fields {
@@ -332,53 +332,6 @@ impl EditorState {
 
         fields
     }
-}
-
-/// The rows of the control schemes the input settings `source` declares, in
-/// declaration order, then the row that adds one.
-fn control_scheme_fields(source: &str) -> Vec<InspectorField> {
-    let schemes = crate::project::declared_control_schemes(source);
-    let row = |index: usize, name: String, key: &str, value: String, kind: &str| {
-        let mut row = InspectorField::new("Control Schemes", name, value);
-        row.field_key = format!("input/schemes[{index}].{key}");
-        row.editor_kind = kind.to_string();
-        row.editable = true;
-        row
-    };
-    let mut fields = Vec::new();
-    for (index, scheme) in schemes.iter().enumerate() {
-        let name = &scheme.name;
-        fields.push(row(index, "Name".into(), "name", name.clone(), "text"));
-        fields.push(row(
-            index,
-            format!("{name} Requires"),
-            "requires",
-            scheme.requires.join(", "),
-            "text",
-        ));
-        fields.push(row(
-            index,
-            format!("{name} Default"),
-            "default",
-            scheme.default.to_string(),
-            "bool",
-        ));
-        fields.push(row(
-            index,
-            format!("{name} Position"),
-            "position",
-            index.to_string(),
-            "text",
-        ));
-    }
-    fields.push(row(
-        schemes.len(),
-        "Add Scheme".into(),
-        "name",
-        String::new(),
-        "text",
-    ));
-    fields
 }
 
 /// The rows of the settings value `stored` at the qualified key `path`,

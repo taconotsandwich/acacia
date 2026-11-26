@@ -34,6 +34,15 @@ pub fn resolve_asset_source_file(
     Ok(Some(candidate))
 }
 
+/// The project file the asset at `registry_path` was authored in, the part
+/// before any `#` subasset suffix. `None` when it is missing or resolves
+/// outside the project.
+pub fn registry_source_file(project_dir: &Path, registry_path: &str) -> Option<PathBuf> {
+    resolve_asset_source_file(project_dir, &source_path_from_registry_path(registry_path))
+        .ok()
+        .flatten()
+}
+
 pub(super) fn apply_asset_file_moves(
     moves: impl IntoIterator<Item = AssetFileMove>,
 ) -> Result<(), EditorProjectError> {

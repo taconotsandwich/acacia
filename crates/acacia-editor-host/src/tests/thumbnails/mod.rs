@@ -78,75 +78,61 @@ fn placeholder_is_square_for_any_kind() {
     }
 }
 
-#[test]
-fn is_video_asset_matches_kind_and_container_extensions() {
-    assert!(is_video_asset("acacia.video.videoclip", "videos/intro.avi"));
-    assert!(is_video_asset(
-        "acacia.video.videoclip",
-        "videos/intro.cache"
-    ));
-    assert!(is_video_asset("Unknown", "clips/loop.GIF"));
-    assert!(is_video_asset("Unknown", "footage/scene.avi"));
-    assert!(is_video_asset("Unknown", "footage/scene.MP4"));
-    assert!(is_video_asset("Unknown", "footage/scene.mkv"));
-    assert!(!is_video_asset("acacia.image.texture", "textures/hero.png"));
-    assert!(!is_video_asset("acacia.mesh.mesh", "model.glb#mesh/Main"));
-}
+/// A package decoder standing in for one this crate does not link: it claims
+/// its own kind and decodes any file it finds into a wide stripe.
+#[linkme::distributed_slice(acacia_editor::package::THUMBNAIL_DECODERS)]
+static STRIPES: acacia_editor::package::ThumbnailDecoder =
+    acacia_editor::package::ThumbnailDecoder {
+        package: "acacia-thumbnail-test",
+        claims: |kind, _path| kind == "acacia.test.stripe",
+        decode: |source| {
+            source
+                .is_file()
+                .then(|| RgbaImage::from_pixel(128, 64, image::Rgba([90, 60, 30, 255])))
+        },
+    };
 
-/// A single-frame GIF, larger than the thumbnail box, so the poster decode
-/// downscales to a deterministic non-square (and thus non-placeholder) size.
-#[cfg(feature = "editor-package-acacia-video")]
-fn poster_gif() -> Vec<u8> {
-    use image::codecs::gif::{GifEncoder, Repeat};
-    use image::{Delay, Frame, Rgba, RgbaImage};
-    let mut bytes = Vec::new();
-    {
-        let mut encoder = GifEncoder::new(&mut bytes);
-        encoder.set_repeat(Repeat::Infinite).unwrap();
-        let image = RgbaImage::from_pixel(128, 64, Rgba([200, 100, 50, 255]));
-        let frame = Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(100, 1));
-        encoder.encode_frame(frame).unwrap();
-    }
-    bytes
-}
-
-#[cfg(feature = "editor-package-acacia-video")]
 #[test]
-fn decodes_video_poster_frame_into_a_clamped_thumbnail() {
+fn a_package_decoder_previews_the_assets_it_claims() {
     let project = unique_temp_dir();
-    let dir = project.join("assets").join("videos");
+    let dir = project.join("assets").join("stripes");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("intro.gif"), poster_gif()).unwrap();
+    std::fs::write(dir.join("wide.stripe"), b"stripe").unwrap();
 
     let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
-        "vid1",
-        "intro.gif",
-        "acacia.video.videoclip",
-        "videos/intro.gif",
+        "stripe1",
+        "wide.stripe",
+        "acacia.test.stripe",
+        "assets/stripes/wide.stripe",
     )
     .with_import_action_sha256("fp1");
+    assert!(cache.has_thumbnail(&asset));
     let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
-    // 128x64 fit within 64x64 -> 64x32: a real decode, not the 64x64 swatch.
-    assert!(thumb.width() > 0 && thumb.width() <= THUMB_SIZE);
-    assert!(thumb.height() > 0 && thumb.height() <= THUMB_SIZE);
-    assert!(thumb.width() != THUMB_SIZE || thumb.height() != THUMB_SIZE);
-    // Second call is served from the image cache (same action-digest key).
+    // 128x64 fit within 64x64 -> 64x32: the decoder's image, not the swatch.
+    assert_eq!(
+        (thumb.width(), thumb.height()),
+        (THUMB_SIZE, THUMB_SIZE / 2)
+    );
+    std::fs::remove_file(dir.join("wide.stripe")).unwrap();
+    // The source is gone, so only the cached decode can return the same pixels.
     let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
-    assert_eq!(again.width(), thumb.width());
-    assert_eq!(again.height(), thumb.height());
+    assert_eq!(again, thumb);
+
+    let unclaimed = AssetEntry::new("other", "wide.bin", "acacia.test.other", "assets/wide.bin");
+    assert!(!cache.has_thumbnail(&unclaimed));
 
     std::fs::remove_dir_all(&project).ok();
 }
 
 #[test]
-fn missing_video_source_falls_back_to_placeholder() {
+fn a_claimed_asset_without_its_source_falls_back_to_placeholder() {
     let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
-        "vid2",
-        "gone.avi",
-        "acacia.video.videoclip",
-        "videos/gone.avi",
+        "stripe2",
+        "gone.stripe",
+        "acacia.test.stripe",
+        "stripes/gone.stripe",
     );
     let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
     assert_eq!(thumb.width(), THUMB_SIZE);

@@ -143,6 +143,36 @@ fn subscriptions_keep_order_allow_removal_and_release_handlers_on_unload() {
 }
 
 #[test]
+fn context_subscriptions_need_their_callback_and_a_loaded_session() {
+    use std::rc::Rc;
+    let context = EditorContext::scoped(
+        Rc::new(|_| Ok(serde_json::Value::Null)),
+        Default::default(),
+        None,
+    );
+    assert!(
+        context
+            .subscribe(EditorEventKind::UndoChanged, |_| {})
+            .is_err(),
+        "a context subscribes only inside its callback"
+    );
+    context.with(|| {
+        assert!(
+            context
+                .subscribe(EditorEventKind::UndoChanged, |_| {})
+                .is_ok()
+        );
+        assert!(context.events.clear().is_empty());
+        assert!(
+            context
+                .subscribe(EditorEventKind::UndoChanged, |_| {})
+                .is_err(),
+            "an unloaded session takes no subscriptions"
+        );
+    });
+}
+
+#[test]
 fn unloading_during_an_event_stops_the_remaining_old_handlers() {
     use std::{cell::RefCell, rc::Rc};
     let events = crate::EditorEvents::new();

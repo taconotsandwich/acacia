@@ -61,8 +61,8 @@ pub fn set_project_setting_journaled(
     if category_key == "collision" && field_part.starts_with("presets[") {
         return super::collision_settings::edit_preset(state, field_part, value);
     }
-    if category_key == "input" && field_part.starts_with("schemes[") {
-        return super::input_settings::edit_control_scheme(state, field_part, value);
+    if let Some(editor) = super::settings_tables::table_editor(category_key, field_part) {
+        return super::settings_tables::edit_table(state, editor, field_part, value);
     }
 
     let segments = parse_field_path(field_part)

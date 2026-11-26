@@ -9,5 +9,7 @@ use super::animation::animation_clip_inspector_fields;
 static ANIMATION_CLIP_ASSETS: AssetKindProvider = AssetKindProvider {
     package: "acacia-animation3d",
     claim: AssetKindClaim::Nothing,
-    inspector_fields: animation_clip_inspector_fields,
+    inspector_fields: |project_dir, registry_path, _registry_kind| {
+        animation_clip_inspector_fields(project_dir, registry_path)
+    },
 };

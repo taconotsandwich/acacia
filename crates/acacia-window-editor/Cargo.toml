@@ -1,0 +1,29 @@
+[package]
+name = "acacia-window-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-window package's editor, linked into the editor and the play
+# child for projects that enable the package.
+
+[features]
+# The cursor and the text input a play session's game asks its window for,
+# which the Game View holds for it.
+runtime = ["dep:acacia-editor-runtime"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-window"], optional = true }
+acacia-window = { path = "../acacia-window" }
+linkme.workspace = true
+
+[dev-dependencies]
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-window", "test-support"] }
+# The managed reload a test puts in place of the scripts it never built.
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"] }
+
+[lints]
+workspace = true

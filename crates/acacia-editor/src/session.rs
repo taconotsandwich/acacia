@@ -105,7 +105,7 @@ pub use jobs::{
 };
 use play::PlayDomain;
 pub use play::{
-    ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus, SlotTextures,
+    ExportedFrameSlots, FrameSlotExporter, PLAY_KEY_CHECKS, PlayFrame, PlayStatus, SlotTextures,
     overlay_live_transforms,
 };
 use preview_sessions::PreviewDomain;

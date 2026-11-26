@@ -9,5 +9,7 @@ use super::{set_project_timeline_field_journaled, timeline_inspector_fields};
 static TIMELINE_ASSETS: AssetKindProvider = AssetKindProvider {
     package: "acacia-timeline",
     claim: AssetKindClaim::TypeHeader(is_timeline_type, set_project_timeline_field_journaled),
-    inspector_fields: timeline_inspector_fields,
+    inspector_fields: |project_dir, registry_path, _registry_kind| {
+        timeline_inspector_fields(project_dir, registry_path)
+    },
 };

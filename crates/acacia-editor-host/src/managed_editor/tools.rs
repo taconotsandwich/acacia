@@ -64,19 +64,7 @@ pub struct ToolPointer {
 /// size, then with no view and a buffer to copy it.
 type DrawStartupToolFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-mod terrain2d;
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-pub(crate) use terrain2d::terrain_shape_tool;
-
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-pub(crate) fn tilemap_brush(
-    request: &acacia_editor_protocol::EditorHostRequest,
-) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {
-    tool_query("InvokeTilemap3DBrush", request)
-}
-
-pub(super) fn tool_query(
+pub(crate) fn tool_query(
     callback: &str,
     request: &acacia_editor_protocol::EditorHostRequest,
 ) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {

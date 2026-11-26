@@ -94,6 +94,6 @@ acacia_editor_protocol::route_group! {
 #[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
 static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
-        order: 12,
+        order: 120,
         routes: ROUTES,
     };

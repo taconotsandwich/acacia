@@ -9,10 +9,7 @@ use acacia_test::ProjectTestWorker;
 
 #[path = "testing/session.rs"]
 mod session_tests;
-use session_tests::{finish, start};
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[path = "testing/rendering.rs"]
 mod rendering_tests;
-#[path = "testing/ui.rs"]
-mod ui_tests;

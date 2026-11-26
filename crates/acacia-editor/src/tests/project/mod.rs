@@ -20,7 +20,6 @@ include!("data_collections.rs");
 include!("settings_collections.rs");
 include!("components.rs");
 include!("import_settings.rs");
-include!("aseprite_import.rs");
 include!("lifecycle.rs");
 include!("dotnet_tools.rs");
 mod import_refresh;

@@ -82,8 +82,6 @@ mod import_inspection;
 mod import_settings;
 #[path = "project/input_assets.rs"]
 mod input_assets;
-#[path = "project/input_settings.rs"]
-mod input_settings;
 #[path = "project/journal.rs"]
 mod journal;
 #[path = "project/lifecycle.rs"]
@@ -109,12 +107,11 @@ mod script_freshness;
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
+mod settings_tables;
 mod tag_settings;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
-#[path = "project/video_inspector.rs"]
-mod video_inspector;
 pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
 };
@@ -181,7 +178,6 @@ pub use graph::open_graph_asset_source;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use graph::{asset_source_file, commit_graph_edit_journaled};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
-pub(crate) use input_settings::declared_control_schemes;
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use lifecycle::{
@@ -201,8 +197,9 @@ use paths::apply_asset_file_moves;
 use paths::existing_project_relative_file;
 pub(crate) use paths::registered_asset_source_file;
 pub use paths::{
-    normalize_asset_stem, open_project_dir_from_state, resolve_asset_source_file,
-    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
+    normalize_asset_stem, open_project_dir_from_state, registry_source_file,
+    resolve_asset_source_file, source_path_from_registry_path, writable_project_relative_file,
+    write_project_file_atomically,
 };
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
@@ -229,6 +226,8 @@ pub use settings::{
     project_settings_revision, set_project_setting_journaled,
 };
 pub(crate) use settings::{player_settings_file, player_window_size};
+pub(crate) use settings_tables::table_editors;
+pub use settings_tables::{SETTINGS_TABLE_EDITORS, SettingsTableEditor};
 #[cfg(test)]
 use std::process::Command;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -239,8 +238,6 @@ pub use ui_authoring::{
     move_ui_document_element_journaled, prepare_ui_document_authoring_ids_journaled,
     rename_ui_document_element_id_journaled, set_ui_document_style_property_journaled,
 };
-#[cfg(all(test, feature = "editor-package-acacia-video"))]
-use video_inspector::video_inspector_fields;
 
 pub use asset_registry::{
     ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome,

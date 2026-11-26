@@ -189,9 +189,9 @@ fn palette_editor() -> (
 }
 
 fn brush(thread: &SessionThread) -> Value {
-    let response = thread
-        .handle()
-        .dispatch(EditorHostRequest::new(api::TILEMAP3D_BRUSH_GET_STATE));
+    let response = thread.handle().dispatch(EditorHostRequest::new(
+        acacia_tilemap_editor::routes::api::TILEMAP3D_BRUSH_GET_STATE,
+    ));
     assert!(response.is_success(), "{response:?}");
     serde_json::to_value(response.value.unwrap()).unwrap()
 }

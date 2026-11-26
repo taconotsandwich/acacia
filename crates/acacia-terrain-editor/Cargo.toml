@@ -8,9 +8,43 @@ publish = false
 [package.metadata.cargo-machete]
 ignored = ["acacia-script-rs"]
 
+[features]
+default = ["plugin"]
+# The shape tool facade and the point overlay, which run in the editor's
+# script runtime. The headless editor CLI links only the routes and their
+# host handlers, so it leaves them out and does not reach the script runtime.
+plugin = [
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-terrain",
+    "dep:serde",
+    "dep:serde_json",
+]
+# The terrain2d route specs, for the registry.
+routes = ["dep:linkme"]
+# Their handlers, for the editor host and the live editor.
+host = [
+    "routes",
+    "dep:acacia-editor",
+    "dep:acacia-terrain",
+    "dep:glam",
+    "dep:serde",
+    "dep:serde_json",
+]
+
 [dependencies]
-acacia-editor-rs = { path = "../acacia-editor-rs" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
+glam = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+glam.workspace = true
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }

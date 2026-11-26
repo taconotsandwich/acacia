@@ -31,10 +31,7 @@ pub use snapshots::{
     ManagedWindowContent, SettingsPageState, ViewportOverlayState, WindowClosePrompt, open_windows,
     settings_page, viewport_overlays,
 };
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-pub(crate) use tools::terrain_shape_tool;
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-pub(crate) use tools::tilemap_brush;
+pub(crate) use tools::tool_query;
 pub use tools::{
     ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse, activate_tool, draw_tool,
     tool_available, tool_key, tool_pointer,

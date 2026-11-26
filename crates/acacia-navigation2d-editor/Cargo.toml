@@ -1,0 +1,11 @@
+[package]
+name = "acacia-navigation2d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-navigation2d package's editor, linked into the editor for projects that enable the
+# package. Its World View code still lives in acacia-editor-host.
+
+[lints]
+workspace = true

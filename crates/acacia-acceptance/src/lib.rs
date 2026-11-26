@@ -7,6 +7,15 @@
 
 #![cfg(feature = "harness")]
 
+// Play input reaches the projects the scenarios play in process only through
+// the input package editor's play session extension, and the cursor and text
+// input their games ask their windows for only through the window package
+// editor's.
+#[cfg(feature = "acacia-input")]
+extern crate acacia_input_editor;
+#[cfg(feature = "acacia-window")]
+extern crate acacia_window_editor;
+
 mod bounded_file;
 mod bounded_wasm;
 mod catalog_check;

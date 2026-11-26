@@ -4,7 +4,6 @@ use super::super::data_inspector::{
 };
 use super::super::material_inspector::material_inspector_fields;
 use super::super::paths::asset_name;
-use super::super::video_inspector::video_inspector_fields;
 use super::lifecycle_state::{AssetLifecycleScanContext, asset_lifecycle_state};
 use crate::data_fields::DataAssetManifest;
 use crate::package::asset_kinds;
@@ -63,9 +62,12 @@ pub(super) fn from_registry_entry(
         entry.path(),
         data_manifest,
     ));
-    inspector_fields.extend(video_inspector_fields(project_dir, entry.path(), &kind));
-    for kind in asset_kinds() {
-        inspector_fields.extend((kind.inspector_fields)(project_dir, entry.path()));
+    for provider in asset_kinds() {
+        inspector_fields.extend((provider.inspector_fields)(
+            project_dir,
+            entry.path(),
+            &kind,
+        ));
     }
 
     let mut asset_entry = AssetEntry::new(

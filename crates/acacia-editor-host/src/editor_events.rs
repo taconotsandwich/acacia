@@ -394,14 +394,16 @@ impl EditorEvents {
         self.raise_later(EditorEvent::AssetsChanged(changes));
     }
 
-    #[cfg(feature = "editor-package-acacia-terrain2d")]
-    pub(crate) fn terrain_point_selection_changed(&self) {
-        self.raise_later(EditorEvent::Terrain2DPointSelectionChanged);
-    }
-
-    #[cfg(feature = "editor-package-acacia-tilemap3d")]
-    pub(crate) fn tilemap_brush_changed(&self) {
-        self.raise_later(EditorEvent::Tilemap3DBrushChanged);
+    /// Raise the payload-free change a package's route reports, by its wire
+    /// kind. `false` for a kind no package raises.
+    pub(crate) fn raise_package_event(&self, kind: &str) -> bool {
+        let event = match kind {
+            "terrain2dPointSelectionChanged" => EditorEvent::Terrain2DPointSelectionChanged,
+            "tilemap3dBrushChanged" => EditorEvent::Tilemap3DBrushChanged,
+            _ => return false,
+        };
+        self.raise_later(event);
+        true
     }
 
     fn raise_later(&self, event: EditorEvent) {

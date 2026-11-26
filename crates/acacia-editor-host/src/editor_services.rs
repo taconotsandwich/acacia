@@ -29,10 +29,10 @@ mod extensions;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod native_plugins;
-mod navigation_bake;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 mod offscreen;
 mod overlays;
+mod package_routes;
 mod panel_providers;
 mod player_build;
 mod rust_extensions;
@@ -109,7 +109,8 @@ pub struct EditorServices {
     /// Editor code ran from a delivery that could not refresh the managed
     /// windows; the next full delivery refreshes them.
     window_refresh_due: Cell<bool>,
-    gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
+    /// The devices read for Play each frame.
+    play_input: RefCell<Vec<Box<dyn crate::play_input::PlayInputPump>>>,
     shut_down: Cell<bool>,
 }
 
@@ -228,7 +229,7 @@ impl EditorServices {
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
             window_refresh_due: Cell::new(false),
-            gamepads: RefCell::default(),
+            play_input: RefCell::default(),
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.
@@ -463,16 +464,16 @@ impl EditorServices {
         };
         let _ = session.set_play_viewport(viewport);
     }
-    /// Read `gamepads` for Play from now on.
-    pub fn read_gamepads(&self, gamepads: crate::play_gamepads::PlayGamepads) {
-        *self.gamepads.borrow_mut() = Some(gamepads);
+    /// Read `pump` for Play from now on.
+    pub fn read_play_input(&self, pump: Box<dyn crate::play_input::PlayInputPump>) {
+        self.play_input.borrow_mut().push(pump);
     }
 
-    /// Forward what the gamepads did since the last call to Play, whatever
-    /// holds the editor's input.
-    pub fn forward_gamepads(&self) {
-        if let Some(gamepads) = self.gamepads.borrow_mut().as_mut() {
-            gamepads.forward(&mut self.session.borrow_mut());
+    /// Forward what the devices read for Play did since the last call,
+    /// whatever holds the editor's input.
+    pub fn forward_play_input(&self) {
+        for pump in self.play_input.borrow_mut().iter_mut() {
+            pump.forward(&mut self.session.borrow_mut());
         }
     }
 

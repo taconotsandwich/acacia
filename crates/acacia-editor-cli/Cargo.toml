@@ -17,8 +17,13 @@ test = false
 [dependencies]
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
+acacia-input-editor = { path = "../acacia-input-editor", default-features = false, optional = true }
+acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
+acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
+acacia-video-editor = { path = "../acacia-video-editor", default-features = false, optional = true }
 acacia-editor-client = { path = "../acacia-editor-client" }
 tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -97,6 +102,8 @@ editor-package-acacia-editor = [
 editor-package-acacia-input = [
     "acacia-editor/editor-package-acacia-input",
     "acacia-editor-manifest/editor-package-acacia-input",
+    "dep:acacia-input-editor",
+    "acacia-input-editor/host",
 ]
 editor-package-acacia-rendering = [
     "acacia-editor/editor-package-acacia-rendering",
@@ -154,6 +161,8 @@ editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor/editor-package-acacia-terrain2d",
     "acacia-editor-manifest/editor-package-acacia-terrain2d",
+    "dep:acacia-terrain-editor",
+    "acacia-terrain-editor/host",
 ]
 editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
@@ -164,6 +173,8 @@ editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-editor/editor-package-acacia-tilemap3d",
     "acacia-editor-manifest/editor-package-acacia-tilemap3d",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
@@ -188,6 +199,8 @@ editor-package-acacia-video = [
     "editor-package-acacia-audio",
     "acacia-editor/editor-package-acacia-video",
     "acacia-editor-manifest/editor-package-acacia-video",
+    "dep:acacia-video-editor",
+    "acacia-video-editor/host",
 ]
 editor-package-acacia-physics2d = [
     "acacia-editor/editor-package-acacia-physics2d",
@@ -235,10 +248,14 @@ editor-package-acacia-cameras = [
 editor-package-acacia-navigation2d = [
     "acacia-editor/editor-package-acacia-navigation2d",
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-navigation3d = [
     "acacia-editor/editor-package-acacia-navigation3d",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-networking = [
     "acacia-editor/editor-package-acacia-networking",

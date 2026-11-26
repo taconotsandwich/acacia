@@ -7,10 +7,11 @@ use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
+use super::play_setup::{self, PlaySetup};
 use super::project_config::scripts_dir_has_runtime_config;
 use super::{
-    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, input, logs, project_config, ui_bridge,
-    world_node,
+    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, project_config,
+    session_extension, ui_bridge, world_node,
 };
 
 impl RuntimePlayBackend {
@@ -170,14 +171,9 @@ impl RuntimePlayBackend {
                     super::app_stack::install_scripting(&mut app);
                 }
             }
-            if app
-                .world
-                .get_resource::<acacia_input::InputResource>()
-                .is_some()
-                || (want_native_scripts && !want_scripts)
-            {
-                input::install_input_resource(&mut app);
-            }
+            // Scripted sessions installed their packages with the scripting
+            // runtime; native scripts alone ask for them here.
+            session_extension::install(&mut app, want_native_scripts && !want_scripts);
             project_config::mount_project_imports(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as
@@ -188,8 +184,9 @@ impl RuntimePlayBackend {
             // collision presets, input action maps, and physics configuration.
             let mut settings = acacia_app::scan_authored_settings_dir(project_root)
                 .map_err(|error| PlayError::backend(format!("failed to scan settings: {error}")))?;
-            // Persistence is consumed by configure_play_persistence, just as the
-            // player build consumes it into runtime.bin instead of staging it.
+            // Persistence is consumed by the persistence package's play setup,
+            // just as the player build consumes it into runtime.bin instead of
+            // staging it.
             settings.retain(|file| {
                 file.scope != acacia_app::SettingsScope::Player || file.key != "persistence"
             });
@@ -205,19 +202,17 @@ impl RuntimePlayBackend {
                     loaded.summary()
                 )));
             }
-            // Play is the development host, so a `<video src="...">` naming a
-            // file the project has not imported yet resolves -- inside the
-            // project directory and nowhere else. A shipped player approves no
-            // root and reads none of them; see `acacia_video::filesystem`.
-            #[cfg(feature = "editor-package-acacia-video")]
-            if let Some(video) = app.world.get_resource_mut::<acacia_video::VideoState>() {
-                video.allow_filesystem_root(project_root);
-            }
             // The packages start here, as they do in the built player: the
             // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.
             project_config::start_packages(&mut app, project_root)?;
-            Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
+            play_setup::run(
+                &mut app,
+                &PlaySetup {
+                    project_root,
+                    user_paths: self.user_paths.as_ref(),
+                },
+            )?;
             if let Some(clock) = self.controlled_clock {
                 super::clock::install(&mut app, clock, project_root)?;
             }
@@ -354,7 +349,7 @@ impl RuntimePlayBackend {
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,
-            pending_input: input::PendingInput::default(),
+            domains: Vec::new(),
             frame: 0,
             scripting,
             sent_world: Default::default(),

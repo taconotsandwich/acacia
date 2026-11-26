@@ -27,6 +27,17 @@ pub(super) struct TestSession {
 }
 
 impl RuntimePlayBackend {
+    /// The fixture nodes of the running project test, by the names the case
+    /// gives them, for a test that drives the case's game through the host.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn test_fixture_aliases(
+        &self,
+    ) -> Option<&std::collections::BTreeMap<String, acacia_script_rs::NodeRef>> {
+        self.test_session
+            .as_ref()
+            .map(|session| session.case.aliases())
+    }
+
     pub(super) fn dispatch_test(
         &mut self,
         request: TestSessionRequest,
@@ -287,6 +298,17 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
             "Editor offscreen capture requires the rendering3d viewport package in the project and worker",
         ));
     }
+    // A package's capability needs the project to enable it and this worker
+    // to be compiled with it, as Play itself does.
+    let linked = |package: &str| {
+        packages.contains(package)
+            && acacia_engine_packages::first_uncompiled_package(
+                acacia_engine_packages::CargoFeatureContext::EditorRuntime,
+                env!("ACACIA_COMPILED_ENGINE_PACKAGES"),
+                [package],
+            )
+            .is_none()
+    };
     for requirement in &options.requires {
         let supported = match requirement.as_str() {
             "app" | "clock.frame" | "clock.fixed" | "logs" | "snapshots" => true,
@@ -299,14 +321,8 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
             "editor" | "editor.authoring" => options.host == TestHost::Editor,
             "input" => options.host != TestHost::Editor && packages.contains("acacia-input"),
             "ui" => options.host != TestHost::Editor && packages.contains("acacia-ui"),
-            "physics2d" => {
-                cfg!(feature = "editor-package-acacia-physics2d")
-                    && packages.contains("acacia-physics2d")
-            }
-            "physics3d" => {
-                cfg!(feature = "editor-package-acacia-physics3d")
-                    && packages.contains("acacia-physics3d")
-            }
+            "physics2d" => linked("acacia-physics2d"),
+            "physics3d" => linked("acacia-physics3d"),
             _ => false,
         };
         if !supported {

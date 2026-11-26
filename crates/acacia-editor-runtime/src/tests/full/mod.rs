@@ -1,8 +1,8 @@
 mod clock;
+use super::test_support::{two_root_world, write_test_manifest, write_test_setting};
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
-use acacia_input::InputResource;
 use acacia_material::MaterialStore;
 use acacia_node::create_node;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
@@ -19,24 +19,17 @@ mod backend_contract;
 mod backend_equivalence;
 mod cleanup;
 mod configuration;
-mod cursor;
 mod enter_hooks;
 mod enter_hydration;
 mod import_refresh;
 mod inspection;
 mod logs;
 mod native_plugins;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-mod navmesh;
 mod package_parity;
+mod play_setup;
 mod present;
 mod preview_lifecycle;
 mod stepping;
-mod text_input;
-mod viewport;
 mod world_diff;
 
 /// Build a valid one-node world with a dynamic body dropped from `start_y`,
@@ -55,21 +48,6 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     }
     save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity])
         .expect("world should serialize")
-}
-
-pub(in crate::full) fn two_root_world() -> NodeFile {
-    let mut app = RuntimePlayBackend::build_app();
-    let root_a = create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    app.world.assign_id(root_a);
-    let root_b = create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    app.world.assign_id(root_b);
-    save_world_node(
-        &app.world,
-        Uuid::new_v4(),
-        "TwoRootWorld",
-        &[root_a, root_b],
-    )
-    .expect("world should serialize")
 }
 
 /// Author a 3D world the way the editor does: component tables keyed by type
@@ -197,29 +175,10 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
         .expect("world should serialize")
 }
 
-pub(in crate::full) fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
-    let packages = packages
-        .iter()
-        .map(|package| format!("\"{package}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    std::fs::write(
-        project.join("acacia.toml"),
-        format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
-    )
-    .unwrap();
-}
-
 fn physics_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-physics3d"], "");
     project
-}
-
-fn write_test_setting(project: &Path, relative: &str, content: &str) {
-    let path = project.join(relative);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, content).unwrap();
 }
 
 fn body_y(world: &NodeFile) -> f32 {

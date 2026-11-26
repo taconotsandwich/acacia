@@ -54,7 +54,7 @@ pub(super) fn start(
     packages: &[&str],
 ) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
-    crate::full::tests::write_test_manifest(directory.path(), packages, "");
+    crate::full::test_support::write_test_manifest(directory.path(), packages, "");
     let descriptor = native::discover()
         .unwrap()
         .into_iter()

@@ -88,6 +88,8 @@ mod live_transforms;
 mod node_assets;
 #[path = "nodes.rs"]
 mod nodes;
+#[path = "package_routes.rs"]
+mod package_routes;
 #[path = "package_test_support.rs"]
 mod package_test_support;
 #[path = "project_package_recovery.rs"]

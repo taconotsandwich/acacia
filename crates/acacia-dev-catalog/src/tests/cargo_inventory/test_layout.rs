@@ -21,8 +21,6 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-cli", "backend_conformance"),
     ("acacia-cli", "net_impairment"),
     // CoreCLR libtest hosts: each starts the runtime once per process.
-    ("acacia-editor-runtime", "input_injection"),
-    ("acacia-editor-runtime", "runtime_api_probe"),
     ("acacia-editor-runtime", "scripted_play"),
     // Holds its staged payload paths as process state.
     ("acacia-editor-runtime", "editor_play_native_payload"),

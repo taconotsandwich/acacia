@@ -33,7 +33,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
 
     // The reloaded scripts start over and ask for their cursor again, so
     // what the old ones asked of the game's window does not outlive them.
-    super::cursor::reset(&mut session.app.world);
+    super::session_extension::before_script_reload(session);
     let report = match session.app.reload_managed() {
         Ok(report) => report,
         Err(error) => {

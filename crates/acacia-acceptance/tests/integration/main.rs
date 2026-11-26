@@ -23,7 +23,14 @@ mod package_windows;
 mod rig;
 
 // The route registry with the package routes the editor app links.
-#[cfg(all(unix, feature = "acacia-graph", feature = "acacia-animation3d"))]
+#[cfg(all(
+    unix,
+    feature = "acacia-graph",
+    feature = "acacia-animation3d",
+    feature = "acacia-terrain2d",
+    feature = "acacia-tilemap3d",
+    any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")
+))]
 mod route_registry;
 
 // The checked-in Gherkin corpus against the scenario harness.
@@ -62,6 +69,17 @@ mod scripting_ffi_readback;
 ))]
 mod core_vertical;
 
+// C# scripts in an in-process Play session of a 3D project, reading the
+// input the editor sends through the input and window package editors.
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-input",
+    feature = "acacia-rendering3d",
+    feature = "acacia-window"
+))]
+mod managed_play;
+
 #[cfg(all(
     feature = "acacia-tweening",
     feature = "acacia-rendering2d",
@@ -84,6 +102,15 @@ mod animation2d_audio;
 mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
+// The editor registering and editing a source the Aseprite importer reads,
+// with the import worker fixture its project uses.
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-import-aseprite",
+    feature = "import-worker-fixtures"
+))]
+mod aseprite_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
 mod graph_animation3d_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]

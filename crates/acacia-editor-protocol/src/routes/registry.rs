@@ -135,29 +135,49 @@ pub mod api {
     pub use super::world_document::api::*;
 }
 
-pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<&'static [super::RouteSpec]>> =
-    std::sync::LazyLock::new(|| {
-        let mut groups = vec![
-            (0, headless::ROUTES),
-            (1, application::ROUTES),
-            (2, authoring::ROUTES),
-            (3, build::ROUTES),
-            (4, packages::ROUTES),
-            (5, world_document::ROUTES),
-            (6, launcher::ROUTES),
-            (7, assets::ROUTES),
-            (8, undo::ROUTES),
-            (9, world::ROUTES),
-            (10, inspection::ROUTES),
-            (11, diagnostics::ROUTES),
-            (14, jobs::ROUTES),
-            (15, live::ROUTES),
-        ];
-        groups.extend(
-            super::PACKAGE_ROUTE_GROUPS
-                .iter()
-                .map(|group| (group.order, group.routes)),
-        );
-        groups.sort_by_key(|(order, _)| *order);
-        groups.into_iter().map(|(_, routes)| routes).collect()
-    });
+type RouteSlice = &'static [super::RouteSpec];
+
+/// Cuts a core group just before the route named `api`, so a package group
+/// can register between the two pieces.
+fn split_before(routes: RouteSlice, api: &str) -> (RouteSlice, RouteSlice) {
+    let at = routes
+        .iter()
+        .position(|spec| spec.api == api)
+        .unwrap_or_else(|| panic!("the route group has no route {api}"));
+    routes.split_at(at)
+}
+
+pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyLock::new(|| {
+    // The authoring group comes in three pieces: the terrain2d package
+    // group registers at 22 and the tilemap3d ones at 25 and 27, which
+    // keeps every route where the schema has always listed it.
+    let (authoring_head, authoring_rest) =
+        split_before(authoring::ROUTES, api::AUTHORING_EDITOR_TOOLS_SET_ACTIVE);
+    let (authoring_middle, authoring_tail) =
+        split_before(authoring_rest, api::TILESET3D_FROM_SELECTED_MODEL);
+    let mut groups = vec![
+        (0, headless::ROUTES),
+        (10, application::ROUTES),
+        (20, authoring_head),
+        (24, authoring_middle),
+        (26, authoring_tail),
+        (30, build::ROUTES),
+        (40, packages::ROUTES),
+        (50, world_document::ROUTES),
+        (60, launcher::ROUTES),
+        (70, assets::ROUTES),
+        (80, undo::ROUTES),
+        (90, world::ROUTES),
+        (100, inspection::ROUTES),
+        (110, diagnostics::ROUTES),
+        (140, jobs::ROUTES),
+        (150, live::ROUTES),
+    ];
+    groups.extend(
+        super::PACKAGE_ROUTE_GROUPS
+            .iter()
+            .map(|group| (group.order, group.routes)),
+    );
+    groups.sort_by_key(|(order, _)| *order);
+    groups.into_iter().map(|(_, routes)| routes).collect()
+});

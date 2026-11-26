@@ -163,7 +163,6 @@ editor-package-acacia-cameras = [
 ]
 editor-package-acacia-navigation2d = [
     "acacia-shader-aot/acacia-navigation2d",
-    "dep:acacia-navigation-core",
     "acacia-runtime/acacia-navigation2d",
     "acacia-editor?/editor-package-acacia-navigation2d",
     "acacia-editor-manifest?/editor-package-acacia-navigation2d",
@@ -171,7 +170,6 @@ editor-package-acacia-navigation2d = [
 ]
 editor-package-acacia-navigation3d = [
     "acacia-shader-aot/acacia-navigation3d",
-    "dep:acacia-navigation-core",
     "acacia-runtime/acacia-navigation3d",
     "acacia-editor?/editor-package-acacia-navigation3d",
     "acacia-editor-manifest?/editor-package-acacia-navigation3d",
@@ -334,7 +332,6 @@ editor-package-acacia-networking = [
 ]
 editor-package-acacia-persistence = [
     "acacia-shader-aot/acacia-persistence",
-    "dep:acacia-storage",
     "acacia-runtime/acacia-persistence",
     "acacia-editor?/editor-package-acacia-persistence",
     "acacia-editor-manifest?/editor-package-acacia-persistence",
@@ -421,13 +418,11 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["ed
 # Graph authoring, which the behavior inspection tests author a brain's graph with.
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
-acacia-input = { path = "../acacia-input", features = ["authoring"] }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
@@ -476,13 +471,11 @@ acacia-shader = { path = "../acacia-shader" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui" }
 # Video-enabled render apps install UI playback and audio routing.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
-acacia-window = { path = "../acacia-window", features = ["input-injection"] }
 acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
@@ -523,6 +516,8 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # `acacia-ui` re-exports none of that, and the test needs the baked shader
 # library this crate's build script produces, which is why it lives here.
 acacia-ui-paint = { path = "../acacia-ui-paint" }
+# The present, UI canvas and render tests read the window the game draws to.
+acacia-window = { path = "../acacia-window" }
 base64.workspace = true
 tempfile = { workspace = true }
 # The frame comparison rewrites its project copy's manifest to enable the host's
