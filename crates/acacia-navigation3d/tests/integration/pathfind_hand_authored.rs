@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::Vec3;
 
@@ -48,7 +48,7 @@ where
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
@@ -59,7 +59,7 @@ where
             //   edge 0 (c, r)->(c+1, r): south side. If r > 0, neighbor is t_b of cell below.
             //   edge 1 (c+1, r)->(c, r+1): diagonal. Neighbor is t_b of this cell.
             //   edge 2 (c, r+1)->(c, r): west side. If c > 0, neighbor is t_b of cell to the west.
-            let mut t_a_neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_neighbors[0] = triangle_idx(c, r - 1, 1);
             }
@@ -78,7 +78,7 @@ where
             //   edge 0 (c+1, r)->(c+1, r+1): east side. If c+1 < width, neighbor is t_a of cell east.
             //   edge 1 (c+1, r+1)->(c, r+1): north side. If r+1 < depth, neighbor is t_a of cell north.
             //   edge 2 (c, r+1)->(c+1, r): diagonal. Neighbor is t_a of this cell.
-            let mut t_b_neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_neighbors[0] = triangle_idx(c + 1, r, 0);
             }
@@ -128,10 +128,10 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
         }
     }
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::new();
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::new();
     let mut area_ids: Vec<u8> = Vec::new();
 
-    let push_grid = |polys: &mut Vec<NavMeshPolygon>,
+    let push_grid = |polys: &mut Vec<NavMeshPolygon3D>,
                      area_ids: &mut Vec<u8>,
                      vertex_offset: u32,
                      poly_base: usize| {
@@ -142,7 +142,7 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
         };
         for r in 0..2 {
             for c in 0..2 {
-                let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+                let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
                 if r > 0 {
                     t_a_n[0] = local_tri(c, r - 1, 1);
                 }
@@ -157,7 +157,7 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
                 ));
                 area_ids.push(AREA_WALKABLE);
 
-                let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+                let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
                 if c + 1 < 2 {
                     t_b_n[0] = local_tri(c + 1, r, 0);
                 }
@@ -182,23 +182,27 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
     build_navmesh(vertices, polys, area_ids)
 }
 
-fn build_navmesh(vertices: Vec<Vec3>, polys: Vec<NavMeshPolygon>, area_ids: Vec<u8>) -> NavMesh3D {
+fn build_navmesh(
+    vertices: Vec<Vec3>,
+    polys: Vec<NavMeshPolygon3D>,
+    area_ids: Vec<u8>,
+) -> NavMesh3D {
     let mut mesh = NavMesh3D::new(0);
     let bvh = acacia_navigation3d::NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,

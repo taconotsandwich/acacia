@@ -191,7 +191,7 @@ pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
     match with_world(|world| {
         world
             .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| !agent.path().is_empty())
+            .map(|agent| agent.has_path())
     }) {
         Some(Some(has_path)) => ffi_bool(has_path),
         Some(None) => {
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
     match with_world(|world| {
         world
             .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.destination().is_some() && agent.path().is_empty())
+            .map(|agent| agent.path_pending())
     }) {
         Some(Some(pending)) => ffi_bool(pending),
         Some(None) => {

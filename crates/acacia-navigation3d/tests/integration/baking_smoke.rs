@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::Vec3;
 
@@ -27,7 +27,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,

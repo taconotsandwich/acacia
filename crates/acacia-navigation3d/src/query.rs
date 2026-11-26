@@ -9,7 +9,7 @@ use std::sync::Arc;
 use glam::Vec3;
 use hashbrown::HashSet;
 
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::path::NavPath3D;
 use crate::pathfind;
 use acacia_navigation::area::MAX_AREAS;
@@ -44,7 +44,7 @@ impl Default for NavMeshHit3D {
 /// Result of a navmesh raycast: whether the ray stayed on the navmesh, the
 /// farthest point reached, and the surface normal at that point.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NavMeshRaycastResult {
+pub struct NavMeshRaycastResult3D {
     /// Whether the ray reached the end point without leaving the navmesh.
     pub hit: bool,
     /// The farthest point along the ray that is still on the navmesh.
@@ -55,7 +55,7 @@ pub struct NavMeshRaycastResult {
     pub distance: f32,
 }
 
-impl Default for NavMeshRaycastResult {
+impl Default for NavMeshRaycastResult3D {
     fn default() -> Self {
         Self {
             hit: false,
@@ -190,11 +190,11 @@ impl NavMeshQuery3D {
     /// Trace a ray along the navmesh surface. The result is the farthest point
     /// reached and the polygon edge the ray exits through (if any). The XZ
     /// projection of the ray is used; Y values are sampled along the path.
-    pub fn raycast(&self, start: Vec3, end: Vec3) -> NavMeshRaycastResult {
+    pub fn raycast(&self, start: Vec3, end: Vec3) -> NavMeshRaycastResult3D {
         let (mut current_poly, projected) = match self.find_nearest_poly(start, default_extents()) {
             Some(hit) => hit,
             None => {
-                return NavMeshRaycastResult {
+                return NavMeshRaycastResult3D {
                     hit: false,
                     position: start,
                     normal: Vec3::Y,
@@ -214,7 +214,7 @@ impl NavMeshQuery3D {
             visited.insert(current_poly);
             // If the endpoint lies inside the current polygon, the ray reached it.
             if point_in_polygon_xz(&polygons[current_poly as usize], vertices, end) {
-                return NavMeshRaycastResult {
+                return NavMeshRaycastResult3D {
                     hit: true,
                     position: end,
                     normal: Vec3::Y,
@@ -228,9 +228,9 @@ impl NavMeshQuery3D {
                 Some(exit) => {
                     current_pos = exit.point;
                     let neighbor = exit.neighbor;
-                    if neighbor == NavMeshPolygon::SENTINEL || visited.contains(&neighbor) {
+                    if neighbor == NavMeshPolygon3D::SENTINEL || visited.contains(&neighbor) {
                         let distance = vec2_distance(start, exit.point);
-                        return NavMeshRaycastResult {
+                        return NavMeshRaycastResult3D {
                             hit: false,
                             position: exit.point,
                             normal: exit.normal,
@@ -242,7 +242,7 @@ impl NavMeshQuery3D {
                 None => {
                     // Ray runs parallel to all edges or is degenerate: fall
                     // back to the start position.
-                    return NavMeshRaycastResult {
+                    return NavMeshRaycastResult3D {
                         hit: false,
                         position: current_pos,
                         normal: Vec3::Y,
@@ -252,7 +252,7 @@ impl NavMeshQuery3D {
             }
         }
 
-        NavMeshRaycastResult {
+        NavMeshRaycastResult3D {
             hit: false,
             position: current_pos,
             normal: Vec3::Y,
@@ -289,7 +289,7 @@ impl NavMeshQuery3D {
                 None => continue,
             };
             for &neighbor in polygon.neighbors.iter() {
-                if neighbor == NavMeshPolygon::SENTINEL {
+                if neighbor == NavMeshPolygon3D::SENTINEL {
                     continue;
                 }
                 if visited.contains(&neighbor) {
@@ -412,11 +412,11 @@ fn polygon_normal(verts: &[Vec3]) -> Vec3 {
     }
 }
 
-fn active_vertices(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec3> {
+fn active_vertices(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec3> {
     let take = poly.vertex_count.min(6) as usize;
     let mut out = Vec::with_capacity(take);
     for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {
@@ -447,7 +447,7 @@ fn clamp_point_to_polygon_xz(verts: &[Vec3], p: (f32, f32)) -> ((f32, f32), bool
     ((best.x, best.z), false)
 }
 
-fn point_in_polygon_xz(poly: &NavMeshPolygon, vertices: &[Vec3], point: Vec3) -> bool {
+fn point_in_polygon_xz(poly: &NavMeshPolygon3D, vertices: &[Vec3], point: Vec3) -> bool {
     let verts = active_vertices(poly, vertices);
     if verts.len() < 3 {
         return false;
@@ -502,7 +502,7 @@ fn vec2_distance(a: Vec3, b: Vec3) -> f32 {
 /// exit point, the neighbor polygon across that edge, and the outward normal
 /// of the edge (used as the raycast hit normal when the ray leaves the mesh).
 fn polygon_ray_exit(
-    poly: &NavMeshPolygon,
+    poly: &NavMeshPolygon3D,
     vertices: &[Vec3],
     start: Vec3,
     end: Vec3,
@@ -519,7 +519,7 @@ fn polygon_ray_exit(
         let neighbor_index = if i < poly.neighbors.len() {
             poly.neighbors[i]
         } else {
-            NavMeshPolygon::SENTINEL
+            NavMeshPolygon3D::SENTINEL
         };
         if let Some((t, point)) = segment_segment_intersection_xz(start, end, a, b) {
             // Take the intersection that is strictly forward along start->end

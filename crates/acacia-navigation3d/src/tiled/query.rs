@@ -1,4 +1,4 @@
-impl TiledNavMesh3DInner {
+impl TiledNavMeshInner {
     fn rebuild_tile_bvh(&mut self) {
         let entries: Vec<(TileCoord, Vec3, Vec3)> = self
             .tiles
@@ -13,11 +13,11 @@ impl TiledNavMesh3DInner {
 // Cross-tile A* + funnel
 // =========================================================================
 
-/// Query engine over a [`TiledNavMesh3D`]. Mirrors the [`NavMeshQuery3D`] surface:
+/// Query engine over a [`TiledNavMesh`]. Mirrors the [`NavMeshQuery3D`] surface:
 /// path-find, sample-position, nearest-poly, and AABB queries. Multiple
-/// queries can run concurrently on a shared `Arc<TiledNavMesh3D>`.
-pub struct TiledNavMeshQuery3D {
-    tiled: Arc<TiledNavMesh3D>,
+/// queries can run concurrently on a shared `Arc<TiledNavMesh>`.
+pub struct TiledNavMeshQuery {
+    tiled: Arc<TiledNavMesh>,
     area_costs: [f32; MAX_AREAS],
 }
 
@@ -30,9 +30,9 @@ pub struct TiledPoly {
     pub poly: u32,
 }
 
-impl TiledNavMeshQuery3D {
+impl TiledNavMeshQuery {
     /// Construct a query engine over the given tiled navmesh.
-    pub fn new(tiled: Arc<TiledNavMesh3D>) -> Self {
+    pub fn new(tiled: Arc<TiledNavMesh>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
         area_costs[acacia_navigation::area::AREA_WALKABLE as usize] = acacia_navigation::area::COST_WALKABLE;
         area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] = acacia_navigation::area::COST_NOT_WALKABLE;
@@ -59,7 +59,7 @@ impl TiledNavMeshQuery3D {
     }
 
     /// Underlying tiled navmesh.
-    pub fn tiled(&self) -> &Arc<TiledNavMesh3D> {
+    pub fn tiled(&self) -> &Arc<TiledNavMesh> {
         &self.tiled
     }
 
@@ -94,8 +94,8 @@ impl TiledNavMeshQuery3D {
     /// in unloaded territory.
     ///
     /// Every distinct tile the corridor passes through is reported as
-    /// recently-accessed to the [`TiledNavMesh3D`] streaming subsystem, so the
-    /// LRU eviction pass in [`TiledNavMesh3D::tick_streaming`] never drops a
+    /// recently-accessed to the [`TiledNavMesh`] streaming subsystem, so the
+    /// LRU eviction pass in [`TiledNavMesh::tick_streaming`] never drops a
     /// tile that an agent is actively traversing -- not just the start/goal
     /// endpoints, but every middle-of-corridor tile too. The bumps run in
     /// a single batched lock acquisition.
@@ -156,7 +156,7 @@ impl TiledNavMeshQuery3D {
 
 /// Find the nearest polygon in a single tile to `pos` within `extents`.
 /// Mirrors the per-mesh logic in [`NavMeshQuery3D::find_nearest_poly`].
-fn find_nearest_in_tile(tile: &NavMeshTile3D, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3, f32)> {
+fn find_nearest_in_tile(tile: &NavMeshTile, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3, f32)> {
     let bvh = tile.mesh.bvh();
     let candidates = if !bvh.nodes.is_empty() {
         bvh.query_aabb(pos - extents, pos + extents)
@@ -182,7 +182,7 @@ fn find_nearest_in_tile(tile: &NavMeshTile3D, pos: Vec3, extents: Vec3) -> Optio
     best
 }
 
-fn project_point_to_polygon_tile(tile: &NavMeshTile3D, poly_index: u32, pos: Vec3) -> Option<Vec3> {
+fn project_point_to_polygon_tile(tile: &NavMeshTile, poly_index: u32, pos: Vec3) -> Option<Vec3> {
     let polygons = tile.mesh.polygons();
     let vertices = tile.mesh.vertices();
     let idx = poly_index as usize;
@@ -206,11 +206,11 @@ fn project_point_to_polygon_tile(tile: &NavMeshTile3D, poly_index: u32, pos: Vec
     Some(Vec3::new(clamped.0, py, clamped.1))
 }
 
-fn active_vertices(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec3> {
+fn active_vertices(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec3> {
     let take = poly.vertex_count.min(6) as usize;
     let mut out = Vec::with_capacity(take);
     for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {

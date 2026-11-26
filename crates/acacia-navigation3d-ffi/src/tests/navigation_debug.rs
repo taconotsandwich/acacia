@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};
@@ -19,7 +19,7 @@ fn simple_navmesh() -> NavMesh3D {
         Vec3::new(1.0, 0.0, 0.0),
         Vec3::new(0.0, 0.0, 1.0),
     ];
-    let mut poly = NavMeshPolygon::default();
+    let mut poly = NavMeshPolygon3D::default();
     poly.vertex_indices[..3].copy_from_slice(&[0, 1, 2]);
     poly.vertex_count = 3;
     poly.area = AREA_WALKABLE;
@@ -33,7 +33,7 @@ fn simple_navmesh() -> NavMesh3D {
 
 fn world_with_nav(agent_type_id: u32) -> World {
     let mut world = World::new();
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(agent_type_id, simple_navmesh());
     world.insert_resource(nav);
     world.insert_resource(NavDebugConfig::default());
@@ -64,7 +64,7 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
 fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     let mut world = world_with_nav(7);
     world
-        .resource_mut::<NavigationWorld>()
+        .resource_mut::<NavigationWorld3D>()
         .load_navmesh(8, simple_navmesh());
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];

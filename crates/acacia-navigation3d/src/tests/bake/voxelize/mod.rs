@@ -14,8 +14,8 @@ fn quad_surface(corner: Vec3, size: Vec3, y: f32) -> BakeSurface {
     }
 }
 
-fn default_settings_with_cs(cs: f32, ch: f32) -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn default_settings_with_cs(cs: f32, ch: f32) -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: cs,
         cell_height: ch,
         ..Default::default()

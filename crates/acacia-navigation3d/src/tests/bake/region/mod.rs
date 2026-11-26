@@ -79,7 +79,7 @@ fn region_build_on_flat_grid_produces_single_region() {
     // 10x10 flat quad voxelized at cs=1.0 should produce one big region.
     let surface = flat_quad(10.0, 0.0);
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,
@@ -114,7 +114,7 @@ fn region_build_on_split_grid_produces_two_regions() {
             span.area = AREA_NOT_WALKABLE;
         }
     }
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         min_region_area: 1,
         merge_region_area: 1,
         ..Default::default()
@@ -150,7 +150,7 @@ fn region_merge_drops_tiny_regions() {
             span.area = AREA_NOT_WALKABLE;
         }
     }
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         min_region_area: 4, // tiny region (2 cells) discarded
         merge_region_area: 4,
         ..Default::default()

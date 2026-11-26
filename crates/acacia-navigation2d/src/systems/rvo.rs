@@ -30,7 +30,7 @@ pub fn rvo_step_system_2d(
 }
 
 /// Integrate 2D transforms after the 2D RVO simulation step.
-pub fn rvo_system(
+pub fn rvo_system_2d(
     agents: RvoAgentQuery2D<'_>,
     avoidance: Res<Avoidance2D>,
     time: Res<Time>,

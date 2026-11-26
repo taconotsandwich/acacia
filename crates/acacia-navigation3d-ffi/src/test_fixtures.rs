@@ -5,7 +5,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
-use acacia_navigation3d::NavigationWorld;
+use acacia_navigation3d::NavigationWorld3D;
 
 /// Tile width/height in cells used by the test-grid bake helper. Picked to
 /// match the tile_size of 10.0 below (one cell per world unit) so the parent
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
 }
 
 fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
-    use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, write_tile};
+    use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, write_tile};
 
     if x < 0 || z < 0 || x as usize >= TEST_GRID_TILE_SPAN || z as usize >= TEST_GRID_TILE_SPAN {
         set_last_error("test grid tile coord out of range");
@@ -51,7 +51,7 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
     }
 
     let mesh = build_test_grid_navmesh();
-    let tile = NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
+    let tile = NavMeshTile::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
     let bytes = write_tile(&tile).into_boxed_slice();
     // A test grid tile is a few kilobytes, far below `u32::MAX`.
     let len = bytes.len() as u32;
@@ -61,7 +61,7 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
 fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
     use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation3d::bvh::NavBvh;
-    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
@@ -72,38 +72,38 @@ fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
     }
     let stride = total_cells + 1;
     let vidx = |x: usize, z: usize| -> u32 { (z * stride + x) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(total_cells * total_cells);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(total_cells * total_cells);
     let mut areas: Vec<u8> = Vec::with_capacity(total_cells * total_cells);
     let pidx = |x: usize, z: usize| -> u32 { (z * total_cells + x) as u32 };
     for gz in 0..total_cells {
         for gx in 0..total_cells {
-            let mut vi = [NavMeshPolygon::SENTINEL; 6];
+            let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
             vi[0] = vidx(gx, gz);
             vi[1] = vidx(gx + 1, gz);
             vi[2] = vidx(gx + 1, gz + 1);
             vi[3] = vidx(gx, gz + 1);
-            let mut ns = [NavMeshPolygon::SENTINEL; 6];
+            let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
             ns[0] = if gz > 0 {
                 pidx(gx, gz - 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[1] = if gx + 1 < total_cells {
                 pidx(gx + 1, gz)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[2] = if gz + 1 < total_cells {
                 pidx(gx, gz + 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[3] = if gx > 0 {
                 pidx(gx - 1, gz)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices: vi,
                 neighbors: ns,
                 vertex_count: 4,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
     drop(unsafe { Box::from_raw(bytes) });
 }
 
-/// Allocate a fresh `World`, populate it with a default `NavigationWorld`
+/// Allocate a fresh `World`, populate it with a default `NavigationWorld3D`
 /// resource, install it on the script thread-local world pointer, and return
 /// an opaque handle. Returns zero if a world is already pinned on this thread.
 ///
@@ -151,7 +151,7 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
     use acacia_scripting_core::ffi::world_ptr::install_owned_world;
 
     let mut world = Box::new(World::new());
-    world.insert_resource(NavigationWorld::new());
+    world.insert_resource(NavigationWorld3D::new());
     install_owned_world(world).unwrap_or_else(|| {
         set_last_error("script world pointer already set");
         0

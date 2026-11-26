@@ -25,7 +25,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use super::NavMeshBakeSettings;
+use super::NavMeshBakeSettings3D;
 use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
 use acacia_navigation::area::AREA_NOT_WALKABLE;
 
@@ -39,7 +39,7 @@ pub(crate) const REGION_NONE: u16 = 0;
 /// Build contiguous walkable regions over the compact heightfield. Writes
 /// `region_id` and `dist` back into each [`CompactSpan`]. Returns the total
 /// number of distinct regions emitted (region ids are dense, starting at 1).
-pub(crate) fn build_regions(chf: &mut CompactHeightfield, settings: &NavMeshBakeSettings) -> u16 {
+pub(crate) fn build_regions(chf: &mut CompactHeightfield, settings: &NavMeshBakeSettings3D) -> u16 {
     if chf.spans.is_empty() {
         return 0;
     }
@@ -480,7 +480,7 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
 fn filter_regions(
     chf: &mut CompactHeightfield,
     raw_region_count: u16,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
 ) -> u16 {
     if raw_region_count == 0 {
         return 0;

@@ -1,12 +1,12 @@
 //! Verify [`NavMeshBuilder3D::bake_for_agent_types`] and
-//! [`NavigationWorld::bake_all_from_config`]: one bake per agent type from
+//! [`NavigationWorld3D::bake_all_from_config`]: one bake per agent type from
 //! the same input geometry. Larger agents erode more from walls and so
 //! produce a different (smaller) polygon set.
 
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
-use acacia_navigation3d::NavigationWorld;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::NavigationWorld3D;
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use glam::Vec3;
 
 fn quad_surface(size: f32) -> BakeSurface {
@@ -22,8 +22,8 @@ fn quad_surface(size: f32) -> BakeSurface {
     }
 }
 
-fn bake_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn bake_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 0.5,
         cell_height: 0.2,
         min_region_area: 4,
@@ -117,7 +117,7 @@ fn bake_all_from_config_loads_navmeshes_into_world() {
         ..NavigationConfig::default()
     };
 
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     let results = nav.bake_all_from_config(&builder, &cfg, &bake_settings());
     assert_eq!(results.len(), 2);
     for (id, result) in &results {

@@ -17,7 +17,7 @@ use crate::node_descriptors::{
     register_off_mesh_link_descriptor,
 };
 use crate::systems::{
-    nav_debug_draw_3d, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system,
+    nav_debug_draw_3d, nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d,
 };
 
 struct Navigation3DSystemsRegistered;
@@ -79,15 +79,15 @@ impl Plugin for NavigationPlugin3D {
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_OBSTACLE_CARVE_SET,
-            nav_mesh_obstacle_system,
+            nav_mesh_obstacle_system_3d,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_AGENT_UPDATE_SET,
-            nav_mesh_agent_system,
+            nav_mesh_agent_system_3d,
         );
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system);
+            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system_3d);
         app.schedule
             .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_3d);
     }

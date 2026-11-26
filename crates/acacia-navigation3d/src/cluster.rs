@@ -4,7 +4,7 @@
 //!
 //! The pass runs after polygon meshing and before the navmesh is sealed,
 //! taking only the polygon adjacency information already present on
-//! [`NavMeshPolygon`]. We deliberately avoid reusing the heightfield region
+//! [`NavMeshPolygon3D`]. We deliberately avoid reusing the heightfield region
 //! ids: `bake/region.rs` partitions cells and `bake/mesh.rs` merges
 //! triangles greedily, so the region tag is lost by the time the polygon
 //! mesh is built. Re-running a BFS on the final polygon graph keeps the
@@ -39,7 +39,7 @@ use std::cmp::Reverse;
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 
 /// Target maximum cluster size in polygons. BFS stops growing a cluster once
 /// it reaches this many polygons even if more neighbors are available.
@@ -107,7 +107,7 @@ fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
             head += 1;
             let poly = &navmesh.polygons[idx];
             for &neighbor in poly.neighbors.iter() {
-                if neighbor == NavMeshPolygon::SENTINEL {
+                if neighbor == NavMeshPolygon3D::SENTINEL {
                     continue;
                 }
                 let ni = neighbor as usize;
@@ -176,7 +176,7 @@ fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> us
                 }
                 let poly = &navmesh.polygons[p_idx];
                 for &neighbor in poly.neighbors.iter() {
-                    if neighbor == NavMeshPolygon::SENTINEL {
+                    if neighbor == NavMeshPolygon3D::SENTINEL {
                         continue;
                     }
                     let ni = neighbor as usize;
@@ -275,7 +275,7 @@ fn build_portal_graph(navmesh: &mut NavMesh3D) {
         let na = poly.vertex_count as usize;
         for e in 0..na {
             let neighbor = poly.neighbors[e];
-            if neighbor == NavMeshPolygon::SENTINEL {
+            if neighbor == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let ni = neighbor as usize;

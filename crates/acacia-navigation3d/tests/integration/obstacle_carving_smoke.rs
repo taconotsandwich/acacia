@@ -6,8 +6,8 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleShape3D};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
@@ -22,11 +22,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -39,12 +39,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -71,7 +71,7 @@ fn make_test_app() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, flat_quad_grid(10));
     app
 }
@@ -156,14 +156,14 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // agent system runs again with the new mesh.
     tick(&mut app, 2);
     assert!(
-        app.world.resource::<NavigationWorld>().is_carved(0),
+        app.world.resource::<NavigationWorld3D>().is_carved(0),
         "obstacle spawn must trigger carving"
     );
 
     // Force the agent to re-plan against the carved mesh. The agent
     // system caches its current path and only re-plans when
     // `agent.path.is_empty()`; in production game code the host can
-    // observe `NavigationWorld::any_navmesh_dirty()` and call
+    // observe `NavigationWorld3D::any_navmesh_dirty()` and call
     // `set_destination(...)` again to invalidate cached paths. We do that
     // here so the smoke test exercises the post-carve pathfind.
     {

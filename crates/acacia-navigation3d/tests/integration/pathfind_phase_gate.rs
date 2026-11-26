@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -54,27 +54,27 @@ fn l_shape_mesh() -> NavMesh3D {
         make_quad(
             [0, 1, 2, 3],
             [
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
                 1,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
         make_quad(
             [1, 4, 5, 2],
-            [NavMeshPolygon::SENTINEL, 2, NavMeshPolygon::SENTINEL, 0],
+            [NavMeshPolygon3D::SENTINEL, 2, NavMeshPolygon3D::SENTINEL, 0],
         ),
         make_quad(
             [4, 6, 7, 5],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 3, 1],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 3, 1],
         ),
         make_quad(
             [5, 7, 9, 8],
             [
                 2,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
     ];
@@ -85,18 +85,18 @@ fn l_shape_mesh() -> NavMesh3D {
     mesh
 }
 
-fn make_quad(verts: [u32; 4], neighbors: [u32; 4]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_quad(verts: [u32; 4], neighbors: [u32; 4]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
     vertex_indices[3] = verts[3];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
     ns[3] = neighbors[3];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 4,
@@ -306,7 +306,7 @@ fn ssfa_waypoints_lie_in_corridor() {
                 .vertex_indices
                 .iter()
                 .take(poly.vertex_count as usize)
-                .filter(|&&v| v != NavMeshPolygon::SENTINEL)
+                .filter(|&&v| v != NavMeshPolygon3D::SENTINEL)
                 .map(|&v| mesh.vertices()[v as usize])
                 .collect();
             if point_in_convex_polygon_xz(&verts, *waypoint) {

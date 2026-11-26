@@ -9,8 +9,8 @@ use acacia_navigation::runtime::{
 use acacia_node::NodeComponentRegistry;
 
 use crate::systems::{
-    nav_debug_draw_2d, nav_debug_draw_navmesh_2d, nav_mesh_agent_system, nav_mesh_obstacle_system,
-    rvo_step_system_2d, rvo_system, sync_area_costs_system_2d,
+    nav_debug_draw_2d, nav_debug_draw_navmesh_2d, nav_mesh_agent_system_2d,
+    nav_mesh_obstacle_system_2d, rvo_step_system_2d, rvo_system_2d, sync_area_costs_system_2d,
 };
 use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{
@@ -79,18 +79,18 @@ impl Plugin for NavigationPlugin2D {
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_OBSTACLE_CARVE_SET,
-            nav_mesh_obstacle_system,
+            nav_mesh_obstacle_system_2d,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_AGENT_UPDATE_SET,
-            nav_mesh_agent_system,
+            nav_mesh_agent_system_2d,
         );
         // Systems in one set run in insertion order: step, then integrate.
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_step_system_2d);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system);
+            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system_2d);
         // The shared installer put the clear system first in this set.
         app.schedule.add_system_to_set(
             Phase::PreRender,

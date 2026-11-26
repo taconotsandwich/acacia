@@ -14,7 +14,7 @@ fn header_size_matches_constant() {
 #[test]
 fn polygon_record_size_constant_is_consistent() {
     let mut buf = Vec::new();
-    write_polygons(&mut buf, &[NavMeshPolygon::default()]);
+    write_polygons(&mut buf, &[NavMeshPolygon3D::default()]);
     assert_eq!(buf.len(), POLYGON_SIZE);
 }
 

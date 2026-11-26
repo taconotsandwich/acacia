@@ -1,5 +1,5 @@
 use acacia_navigation::debug::{DebugLine, DebugTri, NavDebugConfig};
-use acacia_navigation3d::NavigationWorld;
+use acacia_navigation3d::NavigationWorld3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::ImmediateDrawLayer;
 
@@ -68,7 +68,7 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
 fn viewport_app_installs_navigation_overlay_resources() {
     let app = build_editor_viewport_app();
 
-    assert!(app.world.get_resource::<NavigationWorld>().is_some());
+    assert!(app.world.get_resource::<NavigationWorld3D>().is_some());
     assert!(app.world.get_resource::<NavDebugConfig>().is_some());
     assert!(app.world.get_resource::<NavDebugDrawBuffer>().is_some());
     assert!(app.world.get_resource::<ImmediateDrawQueue>().is_some());

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_navigation3d::TileCoord;
-use acacia_navigation3d::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 
@@ -12,7 +12,7 @@ use crate::status::{ERROR_INVALID_ARG, TRUNCATED};
 // Tile-aware bake FFI (wrap-and-split, iterator-handle pattern).
 // =========================================================================
 
-/// Flat bake-settings struct mirroring [`NavMeshBakeSettings`] minus the
+/// Flat bake-settings struct mirroring [`NavMeshBakeSettings3D`] minus the
 /// optional bounds field (callers wanting custom bounds can bake on the
 /// Rust side; this FFI uses auto-bounds for simplicity). All fields map
 /// 1-to-1 onto the Rust struct so scripts can author settings with the
@@ -38,7 +38,7 @@ pub struct FfiNavMeshBakeSettings {
     pub _pad5: u8,
 }
 
-impl From<FfiNavMeshBakeSettings> for NavMeshBakeSettings {
+impl From<FfiNavMeshBakeSettings> for NavMeshBakeSettings3D {
     fn from(value: FfiNavMeshBakeSettings) -> Self {
         Self {
             cell_size: value.cell_size,
@@ -94,7 +94,7 @@ fn lock_bake_tiled_registry() -> std::sync::MutexGuard<'static, BakeTiledRegistr
     }
 }
 
-fn insert_bake_tiled_output(output: TiledBakeOutput3D) -> u64 {
+fn insert_bake_tiled_output(output: TiledBakeOutput) -> u64 {
     let mut tiles: Vec<(TileCoord, Vec<u8>)> = output.tiles.into_iter().collect();
     // Stable iteration order: ascending by (x, z) so script callers see
     // deterministic indices regardless of the underlying HashMap.
@@ -111,7 +111,7 @@ fn insert_bake_tiled_output(output: TiledBakeOutput3D) -> u64 {
 /// same registry so the existing `_count` / `_get_tile` / `_copy_bytes` /
 /// `_destroy` exports work uniformly regardless of whether the iterator
 /// handle came from the flat bake export or the builder bake export.
-pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput3D) -> u64 {
+pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u64 {
     insert_bake_tiled_output(output)
 }
 

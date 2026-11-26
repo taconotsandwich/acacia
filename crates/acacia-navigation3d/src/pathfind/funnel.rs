@@ -9,7 +9,7 @@ use acacia_navigation::corridor::Corridor;
 use acacia_navigation::funnel::{self, signed_area_2d};
 use glam::{Vec2, Vec3};
 
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::path::NavPath3D;
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
@@ -109,7 +109,7 @@ fn build_portals(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3) -> Optio
     Some(portals)
 }
 
-fn shared_edge(a: &NavMeshPolygon, b: &NavMeshPolygon) -> Option<(u32, u32)> {
+fn shared_edge(a: &NavMeshPolygon3D, b: &NavMeshPolygon3D) -> Option<(u32, u32)> {
     let av = active_vertices(a);
     let bv = active_vertices(b);
     let na = av.len();
@@ -138,13 +138,13 @@ fn shared_edge(a: &NavMeshPolygon, b: &NavMeshPolygon) -> Option<(u32, u32)> {
     None
 }
 
-fn active_vertices(poly: &NavMeshPolygon) -> Vec<u32> {
+fn active_vertices(poly: &NavMeshPolygon3D) -> Vec<u32> {
     let take = poly.vertex_count.min(6) as usize;
     poly.vertex_indices
         .iter()
         .take(take)
         .copied()
-        .filter(|&v| v != NavMeshPolygon::SENTINEL)
+        .filter(|&v| v != NavMeshPolygon3D::SENTINEL)
         .collect()
 }
 

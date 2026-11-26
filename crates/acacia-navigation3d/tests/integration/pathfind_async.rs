@@ -1,12 +1,12 @@
 //! Async pathfinding integration: spin up a background thread via
-//! `NavigationWorld::find_path_async` and assert it produces the same path as
+//! `NavigationWorld3D::find_path_async` and assert it produces the same path as
 //! the synchronous query.
 
 use std::time::{Duration, Instant};
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use glam::Vec3;
 
 fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
@@ -22,11 +22,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_n[0] = triangle_idx(c, r - 1, 1);
             }
@@ -41,7 +41,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             area_ids.push(AREA_WALKABLE);
 
-            let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_n[0] = triangle_idx(c + 1, r, 0);
             }
@@ -64,16 +64,16 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -84,7 +84,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 #[test]
 fn find_path_async_resolves_to_same_result_as_sync() {
     let mesh = flat_grid_navmesh(10, 10);
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, mesh);
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);

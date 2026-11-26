@@ -126,17 +126,17 @@ fn dead_end_cluster_returns_empty_path() {
         make_triangle(
             [0, 1, 2],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
         make_triangle(
             [3, 4, 5],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
     ];

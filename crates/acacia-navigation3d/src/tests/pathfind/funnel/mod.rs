@@ -1,15 +1,15 @@
 use super::*;
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -68,12 +68,12 @@ fn straight_corridor_mesh() -> NavMesh3D {
     let polys = vec![
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
         ),
-        make_triangle([1, 3, 2], [NavMeshPolygon::SENTINEL, 2, 0]),
+        make_triangle([1, 3, 2], [NavMeshPolygon3D::SENTINEL, 2, 0]),
         make_triangle(
             [3, 5, 2],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 1],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
         ),
     ];
     let area_ids = vec![0u8; 3];
@@ -170,22 +170,22 @@ fn funnel_emits_apex_on_crossing() {
         make_quad(
             [0, 1, 2, 3],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
                 1,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
         make_quad(
             [3, 2, 5, 4],
-            [0, 2, NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL],
+            [0, 2, NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL],
         ),
         make_quad(
             [2, 6, 7, 5],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
                 1,
             ],
         ),
@@ -216,18 +216,18 @@ fn funnel_emits_apex_on_crossing() {
     );
 }
 
-fn make_quad(verts: [u32; 4], neighbors: [u32; 4]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_quad(verts: [u32; 4], neighbors: [u32; 4]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
     vertex_indices[3] = verts[3];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
     ns[3] = neighbors[3];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 4,

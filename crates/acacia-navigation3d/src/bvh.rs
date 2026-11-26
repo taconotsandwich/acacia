@@ -17,7 +17,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 
 /// A single node in the BVH. See module docs for the `child_or_leaf`
 /// encoding.
@@ -77,7 +77,7 @@ impl NavBvh {
     /// Build a BVH over the supplied polygons, bottom-up via median split on
     /// the longest axis of the centroid range. Each leaf holds a single
     /// polygon index.
-    pub fn build(polygons: &[NavMeshPolygon], vertices: &[Vec3]) -> Self {
+    pub fn build(polygons: &[NavMeshPolygon3D], vertices: &[Vec3]) -> Self {
         if polygons.is_empty() {
             return Self::new();
         }
@@ -148,13 +148,13 @@ struct Primitive {
     centroid: Vec3,
 }
 
-fn polygon_aabb(poly: &NavMeshPolygon, vertices: &[Vec3]) -> (Vec3, Vec3) {
+fn polygon_aabb(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> (Vec3, Vec3) {
     let mut pmin = Vec3::splat(f32::INFINITY);
     let mut pmax = Vec3::splat(f32::NEG_INFINITY);
     let count = poly.vertex_count.min(6) as usize;
     let mut any = false;
     for &vi in poly.vertex_indices.iter().take(count) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {

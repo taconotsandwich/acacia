@@ -13,7 +13,7 @@ use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation::corridor::{self, Corridor};
 use glam::Vec3;
 
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
 /// per-area cost multipliers. The Euclidean heuristic is made admissible by
@@ -100,7 +100,7 @@ pub(super) fn search(
     let neighbours = |polygon: u32, out: &mut Vec<(u32, f32)>| {
         let from = centroid(polygon);
         for &neighbour in &polygons[polygon as usize].neighbors {
-            if neighbour == NavMeshPolygon::SENTINEL {
+            if neighbour == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let Some(next) = polygons.get(neighbour as usize) else {
@@ -147,7 +147,7 @@ pub fn polygon_centroid(navmesh: &NavMesh3D, poly_index: u32) -> Vec3 {
     let mut count = 0.0_f32;
     let take = poly.vertex_count.min(6) as usize;
     for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {

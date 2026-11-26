@@ -1,17 +1,17 @@
 use super::*;
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 use acacia_navigation::area::AREA_WALKABLE;
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -32,11 +32,11 @@ fn two_polys_share_cluster_no_portals() {
     mesh.polygons = vec![
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
         ),
         make_triangle(
             [1, 3, 2],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0],
         ),
     ];
     mesh.area_ids = vec![AREA_WALKABLE, AREA_WALKABLE];
@@ -63,17 +63,17 @@ fn disconnected_polys_get_separate_clusters() {
         make_triangle(
             [0, 1, 2],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
         make_triangle(
             [3, 4, 5],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
         ),
     ];
@@ -104,11 +104,11 @@ fn forced_two_cluster_partition_emits_portals_both_ways() {
     mesh.polygons = vec![
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
         ),
         make_triangle(
             [1, 3, 2],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0],
         ),
     ];
     mesh.area_ids = vec![AREA_WALKABLE; 2];

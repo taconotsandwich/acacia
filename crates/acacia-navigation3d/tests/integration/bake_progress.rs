@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::BakeSurface;
-use acacia_navigation3d::bake::{BakeStage, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::bake::{BakeStage, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use glam::Vec3;
 
 fn small_quad_builder() -> NavMeshBuilder3D {
@@ -25,8 +25,8 @@ fn small_quad_builder() -> NavMeshBuilder3D {
     builder
 }
 
-fn small_quad_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn small_quad_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,

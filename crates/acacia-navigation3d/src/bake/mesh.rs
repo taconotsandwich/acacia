@@ -18,17 +18,17 @@
 //!    first Y assigned to each (x, z) -- detail mesh accounts for height
 //!    later.
 //! 4. Build per-edge adjacency: for every polygon edge, record the matching
-//!    edge on its neighbor polygon. Border edges keep [`NavMeshPolygon::SENTINEL`].
+//!    edge on its neighbor polygon. Border edges keep [`NavMeshPolygon3D::SENTINEL`].
 
 #![allow(clippy::too_many_arguments)]
 
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use super::NavMeshBakeSettings;
+use super::NavMeshBakeSettings3D;
 use super::contour::ContourSet;
 use super::voxelize::CompactHeightfield;
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 use acacia_navigation::area::AREA_WALKABLE;
 
 /// Output of [`build_polygon_mesh`]. The vertex array is global (shared across
@@ -38,7 +38,7 @@ pub(crate) struct PolygonMesh {
     /// Global vertex list (deduplicated).
     pub vertices: Vec<Vec3>,
     /// Polygons with full adjacency.
-    pub polygons: Vec<NavMeshPolygon>,
+    pub polygons: Vec<NavMeshPolygon3D>,
     /// Per-polygon area ids (parallel to `polygons`).
     pub area_ids: Vec<u8>,
 }
@@ -49,7 +49,7 @@ pub(crate) struct PolygonMesh {
 pub(crate) fn build_polygon_mesh(
     contours: &ContourSet,
     chf: &CompactHeightfield,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
 ) -> PolygonMesh {
     let max_verts = settings.max_verts_per_poly.clamp(3, 6) as usize;
 
@@ -82,7 +82,7 @@ pub(crate) fn build_polygon_mesh(
     };
 
     // ---------- Per-contour triangulation + merge ----------
-    let mut polygons: Vec<NavMeshPolygon> = Vec::new();
+    let mut polygons: Vec<NavMeshPolygon3D> = Vec::new();
     let mut area_ids: Vec<u8> = Vec::new();
 
     for contour in &contours.contours {
@@ -138,7 +138,7 @@ pub(crate) fn build_polygon_mesh(
 
         // Emit final polygons (with neighbors filled in later).
         for poly_verts in tri_polys {
-            let mut pol = NavMeshPolygon::default();
+            let mut pol = NavMeshPolygon3D::default();
             for (slot, &v) in poly_verts.iter().enumerate() {
                 if slot < 6 {
                     pol.vertex_indices[slot] = v;
@@ -393,7 +393,7 @@ fn polygon_is_convex_xz(indices: &[u32], verts: &[Vec3]) -> bool {
 // Adjacency
 // ---------------------------------------------------------------------------
 
-pub(crate) fn build_adjacency(polygons: &mut [NavMeshPolygon]) {
+pub(crate) fn build_adjacency(polygons: &mut [NavMeshPolygon3D]) {
     // Map (low, high) vertex-index pair -> (poly_index, edge_index). When a
     // second polygon hits the same edge, wire both up as neighbors.
     let mut edge_map: HashMap<(u32, u32), (u32, u8)> = HashMap::new();
@@ -461,7 +461,7 @@ pub(crate) fn retriangulate_polygons(
     vertices: &[Vec3],
     max_verts: usize,
     area_id: u8,
-    polygons: &mut Vec<NavMeshPolygon>,
+    polygons: &mut Vec<NavMeshPolygon3D>,
     area_ids: &mut Vec<u8>,
 ) {
     let triangles = ear_clip(outline_indices, vertices);
@@ -471,7 +471,7 @@ pub(crate) fn retriangulate_polygons(
         .collect();
     merge_polygons(&mut tri_polys, vertices, max_verts.clamp(3, 6));
     for poly_verts in tri_polys {
-        let mut pol = NavMeshPolygon::default();
+        let mut pol = NavMeshPolygon3D::default();
         for (slot, &v) in poly_verts.iter().enumerate() {
             if slot < 6 {
                 pol.vertex_indices[slot] = v;

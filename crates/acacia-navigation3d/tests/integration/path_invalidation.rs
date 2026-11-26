@@ -6,8 +6,8 @@ use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -22,11 +22,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -39,12 +39,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -71,7 +71,7 @@ fn make_test_app() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, flat_quad_grid(20));
     app
 }
@@ -108,7 +108,7 @@ fn tick(app: &mut App, ticks: usize) {
 
 #[test]
 fn navmesh_generation_bumps_on_load() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     assert_eq!(nav.navmesh_generation(0), 0);
     nav.load_navmesh(0, NavMesh3D::new(0));
     let g1 = nav.navmesh_generation(0);
@@ -123,7 +123,7 @@ fn navmesh_generation_bumps_on_load() {
 
 #[test]
 fn navmesh_generation_bumps_on_recarve_and_clear() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
     let g_initial = nav.navmesh_generation(0);
 
@@ -176,7 +176,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
 
     // Capture pre-recarve path generation.
     let pre_gen = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         (nav.navmesh_generation(0), agent.path_generation())
     };
@@ -187,7 +187,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
 
     // Carve an obstacle that blocks the direct line (8-12, 0-3).
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         let footprint: Vec<Vec2> = vec![
             Vec2::new(8.0, 0.0),
             Vec2::new(12.0, 0.0),
@@ -200,7 +200,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
     // One tick is enough to observe the cached path was cleared and replanned.
     tick(&mut app, 1);
     let post_gen = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         (nav.navmesh_generation(0), agent.path_generation())
     };

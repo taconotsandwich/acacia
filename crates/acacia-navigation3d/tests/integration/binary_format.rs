@@ -4,7 +4,7 @@
 //! hand-rolling an ANAV blob whose layout matches the writer in
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::serialize::{
     MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
@@ -164,7 +164,7 @@ fn write_vec3(buf: &mut Vec<u8>, v: Vec3) {
     buf.extend_from_slice(&v.z.to_le_bytes());
 }
 
-fn triangle_poly(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
+fn triangle_poly(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
     let mut vertex_indices = [u32::MAX; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
@@ -173,7 +173,7 @@ fn triangle_poly(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -181,7 +181,7 @@ fn triangle_poly(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
     }
 }
 
-fn write_polygon(buf: &mut Vec<u8>, poly: &NavMeshPolygon) {
+fn write_polygon(buf: &mut Vec<u8>, poly: &NavMeshPolygon3D) {
     for v in poly.vertex_indices {
         buf.extend_from_slice(&v.to_le_bytes());
     }

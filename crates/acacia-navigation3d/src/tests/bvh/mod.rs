@@ -1,13 +1,13 @@
 use super::*;
 
-fn make_triangle(verts: [u32; 3]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
-        neighbors: [NavMeshPolygon::SENTINEL; 6],
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
         vertex_count: 3,
         area: 0,
     }

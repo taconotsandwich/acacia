@@ -19,10 +19,10 @@
 
 use glam::Vec3;
 
-use super::NavMeshBakeSettings;
+use super::NavMeshBakeSettings3D;
 use super::mesh::PolygonMesh;
 use super::voxelize::Heightfield;
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 
 /// Output of [`build_detail_mesh`]. The `detail_triangles` array packs each
 /// triangle as `[a, b, c, poly_flags]` where `a/b/c` are indices into
@@ -37,7 +37,7 @@ pub(crate) struct DetailMesh {
 pub(crate) fn build_detail_mesh(
     polymesh: &PolygonMesh,
     heightfield: &Heightfield,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
 ) -> DetailMesh {
     let mut detail_vertices: Vec<Vec3> = Vec::new();
     let mut detail_triangles: Vec<[u8; 4]> = Vec::new();
@@ -154,11 +154,11 @@ fn local_index(index: usize) -> u8 {
     index.min(u8::MAX as usize) as u8
 }
 
-fn polygon_vertices(poly: &NavMeshPolygon, verts: &[Vec3]) -> Vec<Vec3> {
+fn polygon_vertices(poly: &NavMeshPolygon3D, verts: &[Vec3]) -> Vec<Vec3> {
     let n = poly.vertex_count.min(6) as usize;
     let mut out = Vec::with_capacity(n);
     for &vi in poly.vertex_indices.iter().take(n) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = verts.get(vi as usize) {

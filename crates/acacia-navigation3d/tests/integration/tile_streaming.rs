@@ -1,10 +1,10 @@
 //! Integration tests for the async tile streaming subsystem
 //! ([`acacia_navigation3d::tiled_streaming`] + the streaming surface on
-//! [`acacia_navigation3d::TiledNavMesh3D`]).
+//! [`acacia_navigation3d::TiledNavMesh`]).
 //!
 //! Each test constructs a 3x3 grid of ATIL tile blobs on disk via the
 //! tile-aware bake pipeline, configures a [`FilesystemTileSource`] over the
-//! tempdir, and drives [`TiledNavMesh3D::tick_streaming`] under a real tokio
+//! tempdir, and drives [`TiledNavMesh::tick_streaming`] under a real tokio
 //! runtime. The tokio runtime is constructed inside each test (rather than
 //! shared) so the test set runs in parallel without contention; the
 //! navmesh's LRU ordering is a monotonic `u64` counter that does not depend
@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D};
+use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation3d::{
     FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy,
     write_tile,
@@ -32,7 +32,7 @@ const TILE_SIZE: f32 = 16.0;
 /// Build a 3x3 grid of ATIL blobs covering `[0, 48) x [0, 48)` and write
 /// them under `<tempdir>/tile_<x>_<z>.atil`. Returns the tempdir handle so
 /// the directory stays alive for the test lifetime. Uses hand-authored
-/// tiles via [`NavMeshTile3D::from_navmesh`] over a deterministic grid so
+/// tiles via [`NavMeshTile::from_navmesh`] over a deterministic grid so
 /// every (x, z) in 0..3 is populated regardless of the Recast bake's
 /// tile-coverage quirks.
 fn write_grid_tiles_to_tempdir() -> TempDir {
@@ -43,7 +43,7 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile3D::from_navmesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
             assert!(
                 tile.polygon_count() > 0,
                 "tile {:?} unexpectedly empty",
@@ -65,7 +65,7 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
 fn build_grid_navmesh(total_cells: usize) -> acacia_navigation3d::navmesh::NavMesh3D {
     use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation3d::bvh::NavBvh;
-    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
     for gz in 0..=total_cells {
@@ -76,37 +76,37 @@ fn build_grid_navmesh(total_cells: usize) -> acacia_navigation3d::navmesh::NavMe
     let stride = total_cells + 1;
     let vidx = |x: usize, z: usize| -> u32 { (z * stride + x) as u32 };
     let pidx = |x: usize, z: usize| -> u32 { (z * total_cells + x) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(total_cells * total_cells);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(total_cells * total_cells);
     let mut areas: Vec<u8> = Vec::with_capacity(total_cells * total_cells);
     for gz in 0..total_cells {
         for gx in 0..total_cells {
-            let mut vi = [NavMeshPolygon::SENTINEL; 6];
+            let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
             vi[0] = vidx(gx, gz);
             vi[1] = vidx(gx + 1, gz);
             vi[2] = vidx(gx + 1, gz + 1);
             vi[3] = vidx(gx, gz + 1);
-            let mut ns = [NavMeshPolygon::SENTINEL; 6];
+            let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
             ns[0] = if gz > 0 {
                 pidx(gx, gz - 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[1] = if gx + 1 < total_cells {
                 pidx(gx + 1, gz)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[2] = if gz + 1 < total_cells {
                 pidx(gx, gz + 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[3] = if gx > 0 {
                 pidx(gx - 1, gz)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices: vi,
                 neighbors: ns,
                 vertex_count: 4,
@@ -139,7 +139,7 @@ fn build_runtime() -> tokio::runtime::Runtime {
 /// futures live in.
 fn drive_until_idle(
     rt: &tokio::runtime::Runtime,
-    tiled: &TiledNavMesh3D,
+    tiled: &TiledNavMesh,
     max_ticks: usize,
 ) -> (u32, u32, u32, u32) {
     rt.block_on(async {

@@ -32,14 +32,14 @@ fn polygon_fill_color_without_area_colors_uses_default() {
 #[test]
 fn active_polygon_vertices_respects_vertex_count() {
     let vertices = vec![Vec3::ZERO, Vec3::X, Vec3::new(1.0, 0.0, 1.0), Vec3::Z];
-    let polygon = NavMeshPolygon {
+    let polygon = NavMeshPolygon3D {
         vertex_indices: [
             0,
             1,
             2,
-            NavMeshPolygon::SENTINEL,
-            NavMeshPolygon::SENTINEL,
-            NavMeshPolygon::SENTINEL,
+            NavMeshPolygon3D::SENTINEL,
+            NavMeshPolygon3D::SENTINEL,
+            NavMeshPolygon3D::SENTINEL,
         ],
         vertex_count: 3,
         ..Default::default()

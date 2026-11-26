@@ -10,7 +10,7 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::NavMeshQuery3D;
-use acacia_navigation3d::bake::{BakeError, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
@@ -94,13 +94,13 @@ fn agent() -> AgentType {
     }
 }
 
-fn settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 0.25,
         cell_height: 0.1,
         min_region_area: 2,
         merge_region_area: 4,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     }
 }
 
@@ -150,7 +150,7 @@ fn navigation_none_tiles_add_no_surface() {
     spawn_tilemap(&mut alone.world, Vec3::ZERO, tiles, &floor(0..=2, 0..=2, 0));
     assert!(matches!(
         surfaces(&alone.world).bake(&agent(), &settings()),
-        Err(BakeError::NoGeometry)
+        Err(BakeError3D::NoGeometry)
     ));
 
     let mut app = app();

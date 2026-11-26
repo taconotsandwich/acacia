@@ -56,10 +56,10 @@ use super::mesh::{build_adjacency, build_polygon_mesh, retriangulate_polygons};
 use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
 use super::{
-    BakeError, BakeProgress, NavMeshBakeSettings, NavMeshBuilder3D, contour, detail, region,
+    BakeError3D, BakeProgress, NavMeshBakeSettings3D, NavMeshBuilder3D, contour, detail, region,
 };
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 
 mod stitch_helpers;
 
@@ -143,21 +143,21 @@ const MIN_DIRTY_EXTENT: f32 = 1e-3;
 pub fn rebake_region(
     builder: &NavMeshBuilder3D,
     agent_type: &acacia_navigation::agent_type::AgentType,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
     existing: &NavMesh3D,
     dirty_aabb: Aabb3D,
-) -> Result<NavMesh3D, BakeError> {
+) -> Result<NavMesh3D, BakeError3D> {
     // Same up-front validation as the full-bake entry point. We want the
     // user to see the same `DegenerateInput` they would have seen if they
     // had called `bake` directly with a bad settings value.
     if !settings.cell_size.is_finite() || settings.cell_size <= 0.0 {
-        return Err(BakeError::DegenerateInput(format!(
+        return Err(BakeError3D::DegenerateInput(format!(
             "cell_size must be positive and finite, got {}",
             settings.cell_size
         )));
     }
     if !settings.cell_height.is_finite() || settings.cell_height <= 0.0 {
-        return Err(BakeError::DegenerateInput(format!(
+        return Err(BakeError3D::DegenerateInput(format!(
             "cell_height must be positive and finite, got {}",
             settings.cell_height
         )));
@@ -175,17 +175,17 @@ pub fn rebake_region(
     // Resolve full bake bounds. The builder must have geometry for incremental
     // rebake to make sense -- there is nothing to re-voxelize otherwise.
     if builder.surfaces.is_empty() {
-        return Err(BakeError::NoGeometry);
+        return Err(BakeError3D::NoGeometry);
     }
     let (full_bmin, full_bmax) = match settings.bounds {
         Some((mn, mx)) => (mn, mx),
         None => match compute_bounds(&builder.surfaces) {
             Some(b) => b,
-            None => return Err(BakeError::NoGeometry),
+            None => return Err(BakeError3D::NoGeometry),
         },
     };
     if !full_bmin.is_finite() || !full_bmax.is_finite() {
-        return Err(BakeError::DegenerateInput(
+        return Err(BakeError3D::DegenerateInput(
             "bake bounds are non-finite".into(),
         ));
     }
@@ -314,7 +314,7 @@ fn report_progress(builder: &NavMeshBuilder3D, stage: BakeStage) {
 fn stitch(
     existing: &NavMesh3D,
     partial_vertices: &[Vec3],
-    partial_polygons: &[NavMeshPolygon],
+    partial_polygons: &[NavMeshPolygon3D],
     partial_area_ids: &[u8],
     partial_detail_vertices: &[Vec3],
     partial_detail_triangles: &[[u8; 4]],
@@ -383,7 +383,7 @@ fn stitch(
         }
         let take = poly.vertex_count.min(6) as usize;
         for &vi in poly.vertex_indices.iter().take(take) {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(slot) = used.get_mut(vi as usize) {
@@ -391,7 +391,7 @@ fn stitch(
             }
         }
     }
-    let mut existing_remap: Vec<u32> = vec![NavMeshPolygon::SENTINEL; existing_verts.len()];
+    let mut existing_remap: Vec<u32> = vec![NavMeshPolygon3D::SENTINEL; existing_verts.len()];
     let mut new_vertices: Vec<Vec3> =
         Vec::with_capacity(existing_verts.len() + partial_vertices.len());
     for (old_idx, &keep) in used.iter().enumerate() {
@@ -411,7 +411,7 @@ fn stitch(
     }
 
     // Build the new polygon set.
-    let mut new_polygons: Vec<NavMeshPolygon> = Vec::new();
+    let mut new_polygons: Vec<NavMeshPolygon3D> = Vec::new();
     let mut new_area_ids: Vec<u8> = Vec::new();
 
     // Phase 1: copy `Outside` polygons verbatim.
@@ -421,16 +421,16 @@ fn stitch(
         }
         let mut clone = poly.clone();
         for slot in clone.vertex_indices.iter_mut() {
-            if *slot == NavMeshPolygon::SENTINEL {
+            if *slot == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let mapped = existing_remap
                 .get(*slot as usize)
                 .copied()
-                .unwrap_or(NavMeshPolygon::SENTINEL);
+                .unwrap_or(NavMeshPolygon3D::SENTINEL);
             *slot = mapped;
         }
-        clone.neighbors = [NavMeshPolygon::SENTINEL; 6];
+        clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
         let area = existing_area_ids
             .get(pi)
             .copied()
@@ -501,16 +501,16 @@ fn stitch(
         }
         let mut clone = poly.clone();
         for slot in clone.vertex_indices.iter_mut() {
-            if *slot == NavMeshPolygon::SENTINEL {
+            if *slot == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let mapped = partial_remap
                 .get(*slot as usize)
                 .copied()
-                .unwrap_or(NavMeshPolygon::SENTINEL);
+                .unwrap_or(NavMeshPolygon3D::SENTINEL);
             *slot = mapped;
         }
-        clone.neighbors = [NavMeshPolygon::SENTINEL; 6];
+        clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
         new_polygons.push(clone);
         new_area_ids.push(
             partial_area_ids

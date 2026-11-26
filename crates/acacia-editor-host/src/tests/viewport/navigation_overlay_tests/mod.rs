@@ -1,6 +1,6 @@
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 use acacia_navigation::debug::{NavDebugConfig, NavDebugFlags};
-use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon, NavigationWorld};
+use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon3D, NavigationWorld3D};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 
@@ -29,11 +29,11 @@ fn square_navmesh() -> NavMesh3D {
         Vec3::new(0.75, 0.0, 0.75),
         Vec3::new(-0.75, 0.0, 0.75),
     ];
-    let mut indices = [NavMeshPolygon::SENTINEL; 6];
+    let mut indices = [NavMeshPolygon3D::SENTINEL; 6];
     indices[..4].copy_from_slice(&[0, 1, 2, 3]);
-    let polygons = vec![NavMeshPolygon {
+    let polygons = vec![NavMeshPolygon3D {
         vertex_indices: indices,
-        neighbors: [NavMeshPolygon::SENTINEL; 6],
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
         vertex_count: 4,
         area: 0,
     }];
@@ -104,7 +104,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     renderer
         .app
         .world
-        .resource_mut::<NavigationWorld>()
+        .resource_mut::<NavigationWorld3D>()
         .load_navmesh(0, square_navmesh());
     {
         let config = renderer.app.world.resource_mut::<NavDebugConfig>();

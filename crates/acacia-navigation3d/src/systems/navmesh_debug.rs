@@ -6,18 +6,18 @@ use acacia_navigation::debug::{
 };
 use glam::Vec3;
 
-use crate::navmesh::NavMeshPolygon;
-use crate::resources::NavigationWorld;
+use crate::navmesh::NavMeshPolygon3D;
+use crate::resources::NavigationWorld3D;
 
 const COLOR_EDGE: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
 const COLOR_LINK: [f32; 4] = [1.0, 0.6, 0.2, 0.9];
 
 /// Populate the debug buffer with dimension-neutral navmesh data. The base
 /// package's `clear_nav_debug_draw` empties the buffer first.
-pub fn nav_debug_draw(
+pub fn nav_debug_draw_navmesh_3d(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
-    nav_world: Res<NavigationWorld>,
+    nav_world: Res<NavigationWorld3D>,
 ) {
     if !config.enabled {
         return;
@@ -79,14 +79,14 @@ pub fn nav_debug_draw(
     }
 }
 
-fn active_polygon_vertices(polygon: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec3> {
+fn active_polygon_vertices(polygon: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec3> {
     let mut active = Vec::with_capacity(polygon.vertex_count as usize);
     for &index in polygon
         .vertex_indices
         .iter()
         .take(polygon.vertex_count as usize)
     {
-        if index == NavMeshPolygon::SENTINEL {
+        if index == NavMeshPolygon3D::SENTINEL {
             break;
         }
         if let Some(vertex) = vertices.get(index as usize) {

@@ -7,7 +7,7 @@
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation::config::NavigationConfig;
-use acacia_navigation3d::{Avoidance3D, NavigationWorld, OffMeshLink, OffMeshLinkTraversal};
+use acacia_navigation3d::{Avoidance3D, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};
 use acacia_navigation3d::{
     NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
 };
@@ -24,7 +24,7 @@ fn make_app() -> App {
 #[test]
 fn plugin_inserts_navigation_world() {
     let app = make_app();
-    assert!(app.world.get_resource::<NavigationWorld>().is_some());
+    assert!(app.world.get_resource::<NavigationWorld3D>().is_some());
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn plugin_schedules_systems_in_order() {
     // is itself the verification.
     let mut app = make_app();
     app.update();
-    assert!(app.world.get_resource::<NavigationWorld>().is_some());
+    assert!(app.world.get_resource::<NavigationWorld3D>().is_some());
     assert!(app.world.get_resource::<Avoidance3D>().is_some());
 }
 

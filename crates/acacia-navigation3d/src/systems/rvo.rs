@@ -1,6 +1,6 @@
 //! RVO step + transform integration system. Per spec §5 it runs in
 //! `Phase::FixedUpdate` in set `"NavRvoStep"`, immediately after
-//! `nav_mesh_agent_system` has produced preferred velocities.
+//! `nav_mesh_agent_system_3d` has produced preferred velocities.
 
 use crate::Avoidance3D;
 use acacia_app::Time;
@@ -24,7 +24,7 @@ pub type RvoAgentQuery3D<'w> = Query<
 
 /// Read 3D avoidance velocities, integrate 3D transforms, and rotate agents
 /// to face their velocity.
-pub fn rvo_system(
+pub fn rvo_system_3d(
     agents: RvoAgentQuery3D<'_>,
     avoidance: Res<Avoidance3D>,
     time: Res<Time>,

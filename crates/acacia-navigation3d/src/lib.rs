@@ -25,27 +25,27 @@ pub mod node_descriptors;
 pub mod plugin;
 
 pub use bake::{
-    Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
-    BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-    TiledBakeOutput3D, rebake_region,
+    Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError3D, BakeHandle, BakeObstacle,
+    BakeProgress, BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings3D,
+    NavMeshBuilder3D, TiledBakeOutput, rebake_region,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use events::OffMeshLinkTraversal;
-pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon, NavMeshStats3D};
+pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
 pub use obstacle::{
-    NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles,
+    NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles_3d,
 };
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
-pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
-pub use resources::{Avoidance3D, NavigationWorld, PathHandle};
+pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
+pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
 pub use serialize::{
     MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
-pub use systems::nav_debug_draw;
+pub use systems::nav_debug_draw_navmesh_3d;
 pub use tiled::{
-    NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh3D,
-    TiledNavMeshQuery3D, TiledPoly, read_tile, write_tile,
+    NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh, TiledNavMeshQuery,
+    TiledPoly, read_tile, write_tile,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;
@@ -63,4 +63,4 @@ pub use plugin::{
     NavigationPlugin3D, register_navigation3d_components, register_navigation3d_node_descriptors,
 };
 pub use resources::bake_all_from_world;
-pub use systems::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
+pub use systems::{nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d};

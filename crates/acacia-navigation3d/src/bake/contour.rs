@@ -20,7 +20,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use super::NavMeshBakeSettings;
+use super::NavMeshBakeSettings3D;
 use super::region::REGION_NONE;
 use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
 use acacia_navigation::area::AREA_NOT_WALKABLE;
@@ -61,7 +61,7 @@ pub(crate) struct ContourSet {
 /// is a single simple polygon that ear-clipping can triangulate.
 pub(crate) fn trace_contours(
     chf: &CompactHeightfield,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
 ) -> ContourSet {
     let mut contours: Vec<Contour> = Vec::new();
 

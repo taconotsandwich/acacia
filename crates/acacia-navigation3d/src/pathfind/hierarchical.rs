@@ -26,7 +26,7 @@ mod abstract_search;
 use glam::Vec3;
 
 use super::astar;
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation::corridor::Corridor;
 
@@ -99,7 +99,10 @@ pub(crate) fn find_corridor(
     )
 }
 
-fn has_uniform_traversal_cost(polygons: &[NavMeshPolygon], area_costs: &[f32; MAX_AREAS]) -> bool {
+fn has_uniform_traversal_cost(
+    polygons: &[NavMeshPolygon3D],
+    area_costs: &[f32; MAX_AREAS],
+) -> bool {
     let mut costs = polygons
         .iter()
         .filter_map(|polygon| area_costs.get(polygon.area as usize))

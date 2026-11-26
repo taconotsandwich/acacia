@@ -13,8 +13,8 @@ use crate::obstacle::{
     NavigationObstacleObservations, apply_navigation_obstacles_system,
     reset_navigation_obstacles_system,
 };
-use crate::resources::{Avoidance3D, NavigationWorld};
-use crate::systems::{nav_debug_draw, rvo_step_system, sync_area_costs_system_3d};
+use crate::resources::{Avoidance3D, NavigationWorld3D};
+use crate::systems::{nav_debug_draw_navmesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
 
 struct NavigationWorldInstalled;
 
@@ -29,7 +29,7 @@ pub(crate) fn install_navigation_world(app: &mut App) {
         return;
     }
 
-    app.add_resource(NavigationWorld::new());
+    app.add_resource(NavigationWorld3D::new());
     app.add_resource(Avoidance3D::default());
     app.add_resource(NavigationObstacleObservations::default());
     app.add_event::<OffMeshLinkTraversal>();
@@ -52,7 +52,7 @@ pub(crate) fn install_navigation_world(app: &mut App) {
         apply_navigation_obstacles_system,
     );
     app.schedule
-        .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_step_system);
+        .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_step_system_3d);
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
         NAV_OBSTACLE_RESET_SET,
@@ -69,6 +69,9 @@ pub(crate) fn install_navigation_world(app: &mut App) {
         NAV_AGENT_UPDATE_SET,
     );
     // The shared installer put the clear system first in this set.
-    app.schedule
-        .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw);
+    app.schedule.add_system_to_set(
+        Phase::PreRender,
+        NAV_DEBUG_DRAW_SET,
+        nav_debug_draw_navmesh_3d,
+    );
 }

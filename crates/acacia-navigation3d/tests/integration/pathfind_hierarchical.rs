@@ -15,8 +15,8 @@
 //!    intact.
 
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation3d::bake::NavMeshBakeSettings;
-use acacia_navigation3d::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::bake::NavMeshBakeSettings3D;
+use acacia_navigation3d::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation3d::{BakeSurface, NavMeshBuilder3D};
@@ -41,7 +41,7 @@ fn bake_flat_quad(size: f32) -> NavMesh3D {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     builder.bake(&agent, &settings).expect("flat quad bake")
 }
 
@@ -63,7 +63,7 @@ fn bake_dumbbell() -> NavMesh3D {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         // Aggressive voxelization + tight edge limit produces several
         // hundred small polygons over an 80x80 surface so the BFS clustering
         // pass spreads them across multiple clusters.
@@ -122,15 +122,15 @@ fn manually_clustered_chain(mut mesh: NavMesh3D) -> NavMesh3D {
         // t0: (0,1,2). Edge (1,2) (slot 1) shared with t1.
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
         ),
         // t1: (1,3,2). Edge (1,3) (slot 0) shared with t2; edge (2,1) (slot 2)
         // shared with t0.
-        make_triangle([1, 3, 2], [2, NavMeshPolygon::SENTINEL, 0]),
+        make_triangle([1, 3, 2], [2, NavMeshPolygon3D::SENTINEL, 0]),
         // t2: (1,4,3). Edge (3,1) (slot 2) shared with t1.
         make_triangle(
             [1, 4, 3],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 1],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
         ),
     ];
     let area_ids = vec![
@@ -146,16 +146,16 @@ fn manually_clustered_chain(mut mesh: NavMesh3D) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -260,7 +260,7 @@ fn compute_portals(mesh: &NavMesh3D) -> Vec<ClusterPortal> {
         let n = poly.vertex_count as usize;
         for e in 0..n {
             let neighbor = poly.neighbors[e];
-            if neighbor == NavMeshPolygon::SENTINEL {
+            if neighbor == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let ni = neighbor as usize;

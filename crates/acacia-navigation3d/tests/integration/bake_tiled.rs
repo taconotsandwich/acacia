@@ -8,15 +8,14 @@ use std::sync::Arc;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{
-    BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-    TiledBakeOutput3D,
+    BakeAreaModifier, BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D,
+    NavMeshBuilder3D, TiledBakeOutput,
 };
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{
-    NavMeshTile3D, PORTAL_EDGE_EPS, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D, read_tile,
-    write_tile,
+    NavMeshTile, PORTAL_EDGE_EPS, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile,
 };
 use glam::{Quat, Vec3};
 
@@ -36,8 +35,8 @@ fn flat_surface(size: f32) -> BakeSurface {
     }
 }
 
-fn default_bake_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn default_bake_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,
@@ -65,7 +64,7 @@ fn bake_tiled_emits_tiles_for_full_aabb() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let output: TiledBakeOutput3D = builder
+    let output: TiledBakeOutput = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
 
@@ -137,7 +136,7 @@ fn bake_tiled_portals_have_matching_endpoints() {
         .expect("tiled bake");
 
     // Decode every tile up-front so we can index endpoints across the set.
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile3D> =
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
         std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
@@ -206,7 +205,7 @@ fn bake_tiled_equals_manual_split() {
             let coord = TileCoord::new(x, z);
             let bytes = output.tiles.get(&coord).expect("tile must exist");
             let bake_tile = read_tile(bytes).expect("tile decode");
-            let manual_tile = NavMeshTile3D::from_navmesh(&full_mesh, coord, 32.0);
+            let manual_tile = NavMeshTile::from_navmesh(&full_mesh, coord, 32.0);
             // Compare polygon count (the polygon partition is deterministic;
             // bytes must also match because we use the same write_tile path).
             assert_eq!(
@@ -235,7 +234,7 @@ fn bake_tiled_equals_manual_split() {
     }
 }
 
-/// Round-trip: bake tiled, load all tiles into a `TiledNavMesh3D`, find a path
+/// Round-trip: bake tiled, load all tiles into a `TiledNavMesh`, find a path
 /// across the tile set, and compare against the full-mesh path. The path
 /// total length must agree to within funnel-smoothing tolerance.
 #[test]
@@ -250,13 +249,13 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let output = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("tiled bake");
-    let tiled = Arc::new(TiledNavMesh3D::new(output.tile_size, agent.id));
+    let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         tiled
             .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh3D");
+            .expect("tile must load into TiledNavMesh");
     }
-    let tiled_query = TiledNavMeshQuery3D::new(tiled);
+    let tiled_query = TiledNavMeshQuery::new(tiled);
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
@@ -300,13 +299,13 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let output = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
-    let tiled = Arc::new(TiledNavMesh3D::new(output.tile_size, agent.id));
+    let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         tiled
             .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh3D");
+            .expect("tile must load into TiledNavMesh");
     }
-    let query = TiledNavMeshQuery3D::new(tiled);
+    let query = TiledNavMeshQuery::new(tiled);
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
@@ -360,17 +359,17 @@ fn bake_tiled_invalid_tile_size_returns_error() {
         .bake_tiled(0.0, &agent, &settings)
         .expect_err("tile_size = 0 must be rejected");
     match err {
-        BakeError::InvalidSettings { .. } => {}
+        BakeError3D::InvalidSettings { .. } => {}
         other => panic!("expected InvalidSettings, got {:?}", other),
     }
     let err = builder
         .bake_tiled(-1.0, &agent, &settings)
         .expect_err("tile_size < 0 must be rejected");
-    assert!(matches!(err, BakeError::InvalidSettings { .. }));
+    assert!(matches!(err, BakeError3D::InvalidSettings { .. }));
     let err = builder
         .bake_tiled(f32::NAN, &agent, &settings)
         .expect_err("NaN tile_size must be rejected");
-    assert!(matches!(err, BakeError::InvalidSettings { .. }));
+    assert!(matches!(err, BakeError3D::InvalidSettings { .. }));
 }
 
 #[test]
@@ -384,7 +383,7 @@ fn bake_tiled_empty_mesh_returns_error() {
     let err = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect_err("empty builder must error");
-    assert!(matches!(err, BakeError::NoGeometry));
+    assert!(matches!(err, BakeError3D::NoGeometry));
 }
 
 // ---------------------------------------------------------------------------
@@ -439,11 +438,11 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Tiled bake must produce the same total polygon count as the full
     // bake. (`from_navmesh` is a strict centroid partition, so each poly
     // ends up in exactly one tile.)
-    let output: TiledBakeOutput3D = builder
+    let output: TiledBakeOutput = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("tiled bake");
     let mut tiled_polys = 0usize;
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile3D> =
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
         std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
@@ -525,7 +524,7 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
 
 /// Off-mesh link whose endpoints both lie inside the same tile must end up in
 /// that tile's mesh; a link straddling two tiles ends up in whichever tile
-/// `NavMeshTile3D::from_navmesh` assigns to it (per the v1 contract, off-mesh
+/// `NavMeshTile::from_navmesh` assigns to it (per the v1 contract, off-mesh
 /// links are not split per-tile, so we observe the actual behavior and lock
 /// it in as the expected outcome).
 #[test]
@@ -549,7 +548,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
             .bake_tiled(32.0, &agent, &settings)
             .expect("bake with off-mesh link");
 
-        // `NavMeshTile3D::from_navmesh` (the wrap-and-split splitter) does not
+        // `NavMeshTile::from_navmesh` (the wrap-and-split splitter) does not
         // currently propagate off-mesh links to per-tile NavMesh3D instances
         // (off_mesh_links field is empty per `partition_navmesh_into_tile`).
         // Assert the documented v1 behavior so a future change that *does*

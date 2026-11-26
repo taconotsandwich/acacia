@@ -10,13 +10,13 @@ use acacia_navigation::{
     agent_type::AgentType,
     rvo::{RvoAgentParams, RvoSimulation},
 };
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings};
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D};
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation3d::{NavMeshBuilder3D, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::{NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
 
@@ -36,11 +36,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_n[0] = triangle_idx(c, r - 1, 1);
             }
@@ -55,7 +55,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             area_ids.push(AREA_WALKABLE);
 
-            let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_n[0] = triangle_idx(c + 1, r, 0);
             }
@@ -77,16 +77,16 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -227,7 +227,7 @@ proptest! {
 
     /// Random axis-aligned quads with reasonable bounds must bake without
     /// panicking. Result may be Ok(mesh) (possibly empty) or a well-formed
-    /// BakeError.
+    /// BakeError3D.
     #[test]
     fn proptest_bake_random_quad_inputs_never_panics(
         quads in proptest::collection::vec(arb_axis_aligned_quad(), 1..6),
@@ -246,9 +246,9 @@ proptest! {
             area_override: None,
         });
         let agent = AgentType::default();
-        let settings = NavMeshBakeSettings {
+        let settings = NavMeshBakeSettings3D {
             cell_size: 0.5,
-            ..NavMeshBakeSettings::default()
+            ..NavMeshBakeSettings3D::default()
         };
         let _ = builder.bake(&agent, &settings);
     }
@@ -281,7 +281,7 @@ proptest! {
     fn proptest_recarve_with_random_obstacles_monotonically_reduces_walkable_area(
         footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6),
     ) {
-        let mut world = NavigationWorld::new();
+        let mut world = NavigationWorld3D::new();
         world.load_navmesh(0, flat_grid_navmesh(10, 10));
         let base_count = world.get_query(0).unwrap().navmesh().polygons().len();
         let volumes = footprints
@@ -363,7 +363,7 @@ fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f3
         let mut sum = Vec3::ZERO;
         let mut n = 0;
         for &vi in poly.vertex_indices.iter().take(poly.vertex_count as usize) {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(v) = navmesh.vertices().get(vi as usize) {
@@ -391,7 +391,7 @@ fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f3
             }
             let poly = &polys[u];
             for &neighbor in poly.neighbors.iter() {
-                if neighbor == NavMeshPolygon::SENTINEL {
+                if neighbor == NavMeshPolygon3D::SENTINEL {
                     continue;
                 }
                 let v = neighbor as usize;

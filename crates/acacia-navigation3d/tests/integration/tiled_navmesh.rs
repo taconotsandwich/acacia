@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{
-    NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D, read_tile, write_tile,
+    NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile,
 };
 use glam::Vec3;
 
@@ -26,7 +26,7 @@ fn build_grid_navmesh(w: usize, h: usize) -> NavMesh3D {
     }
     let vert_index = |x: usize, z: usize| -> u32 { (z * (w + 1) + x) as u32 };
 
-    let mut polygons: Vec<NavMeshPolygon> = Vec::with_capacity(w * h);
+    let mut polygons: Vec<NavMeshPolygon3D> = Vec::with_capacity(w * h);
     let mut area_ids: Vec<u8> = Vec::with_capacity(w * h);
     let cell_index = |x: usize, z: usize| -> u32 { (z * w + x) as u32 };
 
@@ -37,7 +37,7 @@ fn build_grid_navmesh(w: usize, h: usize) -> NavMesh3D {
             let v1 = vert_index(x + 1, z);
             let v2 = vert_index(x + 1, z + 1);
             let v3 = vert_index(x, z + 1);
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = v0;
             vertex_indices[1] = v1;
             vertex_indices[2] = v2;
@@ -47,28 +47,28 @@ fn build_grid_navmesh(w: usize, h: usize) -> NavMesh3D {
             //   edge 1 (v1->v2, east):  cell (x+1, z)
             //   edge 2 (v2->v3, north): cell (x, z+1)
             //   edge 3 (v3->v0, west):  cell (x-1, z)
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             neighbors[0] = if z > 0 {
                 cell_index(x, z - 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             neighbors[1] = if x + 1 < w {
                 cell_index(x + 1, z)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             neighbors[2] = if z + 1 < h {
                 cell_index(x, z + 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             neighbors[3] = if x > 0 {
                 cell_index(x - 1, z)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
-            polygons.push(NavMeshPolygon {
+            polygons.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -85,14 +85,14 @@ fn build_grid_navmesh(w: usize, h: usize) -> NavMesh3D {
 }
 
 /// Split a grid mesh into a `cols x rows` tile arrangement and build a
-/// TiledNavMesh3D from it. Returns the tiled container plus the source mesh so
+/// TiledNavMesh from it. Returns the tiled container plus the source mesh so
 /// callers can compare results.
-fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> TiledNavMesh3D {
-    let tiled = TiledNavMesh3D::new(tile_size, 0);
+fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> TiledNavMesh {
+    let tiled = TiledNavMesh::new(tile_size, 0);
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
-            let tile = NavMeshTile3D::from_navmesh(mesh, coord, tile_size);
+            let tile = NavMeshTile::from_navmesh(mesh, coord, tile_size);
             tiled.load_tile(coord, tile);
         }
     }
@@ -108,7 +108,7 @@ fn from_navmesh_round_trip_path_matches_single_mesh() {
     assert_eq!(tiled.loaded_tile_count(), 4);
 
     let single = NavMeshQuery3D::new(Arc::new(mesh));
-    let tiled_query = TiledNavMeshQuery3D::new(Arc::new(tiled));
+    let tiled_query = TiledNavMeshQuery::new(Arc::new(tiled));
 
     // Path from inside tile (0,0) to inside tile (1,1) crossing the seam.
     let start = Vec3::new(50.0, 0.0, 50.0);
@@ -189,17 +189,17 @@ fn approx_eq(a: Vec3, b: Vec3) -> bool {
 fn unloaded_tile_blocks_paths() {
     let mesh = build_grid_navmesh(30, 30);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh3D::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
-        NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(0, 0), tile_size),
+        NavMeshTile::from_navmesh(&mesh, TileCoord::new(0, 0), tile_size),
     );
     tiled.load_tile(
         TileCoord::new(1, 0),
-        NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(1, 0), tile_size),
+        NavMeshTile::from_navmesh(&mesh, TileCoord::new(1, 0), tile_size),
     );
-    let q = TiledNavMeshQuery3D::new(Arc::new(tiled));
+    let q = TiledNavMeshQuery::new(Arc::new(tiled));
 
     // From inside (0,0) to inside (0,1) -- the second tile is not loaded so
     // there is no polygon to land on at the goal.
@@ -217,14 +217,14 @@ fn unloaded_tile_blocks_paths() {
 fn load_unload_mutates_query_results() {
     let mesh = build_grid_navmesh(20, 20);
     let tile_size = 10.0;
-    let tiled = Arc::new(TiledNavMesh3D::new(tile_size, 0));
+    let tiled = Arc::new(TiledNavMesh::new(tile_size, 0));
     let coord = TileCoord::new(0, 0);
-    tiled.load_tile(coord, NavMeshTile3D::from_navmesh(&mesh, coord, tile_size));
+    tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
     let pos = Vec3::new(5.0, 0.0, 5.0);
 
     // Build the query over the shared Arc so we can verify that mutations
     // through the same Arc are visible through the query.
-    let q = TiledNavMeshQuery3D::new(tiled.clone());
+    let q = TiledNavMeshQuery::new(tiled.clone());
     let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
     assert!(hit.is_some(), "polygon expected while tile is loaded");
 
@@ -274,7 +274,7 @@ fn per_tile_anav_round_trip_preserves_path() {
     let start = Vec3::new(5.0, 0.0, 5.0);
     let goal = Vec3::new(15.0, 0.0, 15.0);
 
-    let q_before = TiledNavMeshQuery3D::new(Arc::new(tiled));
+    let q_before = TiledNavMeshQuery::new(Arc::new(tiled));
     let path_before = q_before.find_path(start, goal);
     assert!(!path_before.is_empty());
 
@@ -285,7 +285,7 @@ fn per_tile_anav_round_trip_preserves_path() {
         serialized.push((coord, write_tile(&tile)));
     }
 
-    let rebuilt = TiledNavMesh3D::new(tile_size, 0);
+    let rebuilt = TiledNavMesh::new(tile_size, 0);
     for (_coord, bytes) in &serialized {
         let _ = rebuilt
             .load_tile_from_bytes(bytes)
@@ -293,7 +293,7 @@ fn per_tile_anav_round_trip_preserves_path() {
     }
     assert_eq!(rebuilt.loaded_tile_count(), 4);
 
-    let q_after = TiledNavMeshQuery3D::new(Arc::new(rebuilt));
+    let q_after = TiledNavMeshQuery::new(Arc::new(rebuilt));
     let path_after = q_after.find_path(start, goal);
     assert!(!path_after.is_empty());
     assert!((path_after.total_length() - path_before.total_length()).abs() < 1e-4);
@@ -325,14 +325,14 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     // because the path is a straight line across a flat surface.
     let mesh = build_grid_navmesh(30, 10);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh3D::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
-        tiled.load_tile(coord, NavMeshTile3D::from_navmesh(&mesh, coord, tile_size));
+        tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
     }
 
     let single = NavMeshQuery3D::new(Arc::new(mesh));
-    let tiled_query = TiledNavMeshQuery3D::new(Arc::new(tiled));
+    let tiled_query = TiledNavMeshQuery::new(Arc::new(tiled));
     // Place endpoints interior to their polygons so the funnel does not hit
     // a collinear-edge degeneracy at the boundary.
     let start = Vec3::new(1.5, 0.0, 5.5);

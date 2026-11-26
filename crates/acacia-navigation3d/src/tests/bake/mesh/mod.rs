@@ -33,7 +33,7 @@ fn triangulate_square_contour_into_one_polygon_after_merge() {
     let contours = ContourSet {
         contours: vec![square_contour(0, 1)],
     };
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let mesh = build_polygon_mesh(&contours, &chf, &settings);
     // Square should triangulate to two triangles that merge into a single
     // quad with 4 vertices.
@@ -85,7 +85,7 @@ fn polygon_adjacency_is_symmetric() {
             },
         ],
     };
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let mesh = build_polygon_mesh(&contours, &chf, &settings);
     // Two quads, each with 4 vertices and adjacent to the other.
     assert_eq!(mesh.polygons.len(), 2);

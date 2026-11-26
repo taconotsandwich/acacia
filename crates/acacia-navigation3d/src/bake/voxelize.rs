@@ -27,7 +27,7 @@
 
 use glam::Vec3;
 
-use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings};
+use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D};
 use crate::obstacle::ObstacleShape3D;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
@@ -145,7 +145,7 @@ pub(crate) fn voxelize(
     surfaces: &[BakeSurface],
     obstacles: &[BakeObstacle],
     agent_type: &AgentType,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
     bmin: Vec3,
     bmax: Vec3,
 ) -> (Heightfield, CompactHeightfield) {
@@ -221,7 +221,7 @@ fn rasterize_surface(
     surface: &BakeSurface,
     area: u8,
     agent: &AgentType,
-    settings: &NavMeshBakeSettings,
+    settings: &NavMeshBakeSettings3D,
 ) {
     let cos_max_slope = agent.max_slope.cos().max(0.0);
     for tri in surface.indices.as_chunks::<3>().0 {

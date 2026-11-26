@@ -2,11 +2,11 @@ use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::off_mesh_link::OffMeshLink;
 use crate::pathfind::astar::polygon_centroid;
 
-use super::{NavMeshTile3D, TileCoord, TilePortal};
+use super::{NavMeshTile, TileCoord, TilePortal};
 
 // =========================================================================
 // from_navmesh splitter + portal extraction
@@ -21,11 +21,11 @@ pub(super) fn partition_navmesh_into_tile(
     coord: TileCoord,
     tile_size: f32,
     tile_aabb: (Vec3, Vec3),
-) -> NavMeshTile3D {
+) -> NavMeshTile {
     let polygons = source.polygons();
     let vertices = source.vertices();
     if polygons.is_empty() {
-        return NavMeshTile3D {
+        return NavMeshTile {
             mesh: NavMesh3D::new(source.agent_type_id()),
             coord,
             tile_aabb,
@@ -51,21 +51,21 @@ pub(super) fn partition_navmesh_into_tile(
     let mut new_poly_of_old: HashMap<u32, u32> = HashMap::new();
     let mut new_vertex_of_old: HashMap<u32, u32> = HashMap::new();
     let mut new_vertices: Vec<Vec3> = Vec::new();
-    let mut new_polygons: Vec<NavMeshPolygon> = Vec::with_capacity(keep.len());
+    let mut new_polygons: Vec<NavMeshPolygon3D> = Vec::with_capacity(keep.len());
     let mut new_area_ids: Vec<u8> = Vec::with_capacity(keep.len());
 
     for (new_idx, &old_idx) in keep.iter().enumerate() {
         let poly = &polygons[old_idx as usize];
-        let mut new_poly = NavMeshPolygon {
+        let mut new_poly = NavMeshPolygon3D {
             vertex_count: poly.vertex_count,
             area: poly.area,
-            ..NavMeshPolygon::default()
+            ..NavMeshPolygon3D::default()
         };
         let take = poly.vertex_count.min(6) as usize;
         for slot in 0..take {
             let old_v = poly.vertex_indices[slot];
-            if old_v == NavMeshPolygon::SENTINEL {
-                new_poly.vertex_indices[slot] = NavMeshPolygon::SENTINEL;
+            if old_v == NavMeshPolygon3D::SENTINEL {
+                new_poly.vertex_indices[slot] = NavMeshPolygon3D::SENTINEL;
                 continue;
             }
             let new_v = match new_vertex_of_old.get(&old_v) {
@@ -94,7 +94,7 @@ pub(super) fn partition_navmesh_into_tile(
         let take = poly.vertex_count.min(6) as usize;
         for slot in 0..take {
             let neighbor = poly.neighbors[slot];
-            if neighbor == NavMeshPolygon::SENTINEL {
+            if neighbor == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if kept_set.contains(&neighbor) {
@@ -120,7 +120,7 @@ pub(super) fn partition_navmesh_into_tile(
             });
             // Leave the neighbor slot empty (SENTINEL) so in-tile A* never
             // walks into a missing polygon. Portals are stored separately.
-            new_polygons[new_idx as usize].neighbors[slot] = NavMeshPolygon::SENTINEL;
+            new_polygons[new_idx as usize].neighbors[slot] = NavMeshPolygon3D::SENTINEL;
         }
     }
 
@@ -138,7 +138,7 @@ pub(super) fn partition_navmesh_into_tile(
         tile_aabb,
     );
 
-    NavMeshTile3D {
+    NavMeshTile {
         mesh,
         coord,
         tile_aabb,

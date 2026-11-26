@@ -10,7 +10,7 @@ use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{
-    BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
+    BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D,
 };
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
@@ -35,8 +35,8 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
 /// Settings tuned for the 10x10 flat-quad tests below: cs=1.0 produces ~100
 /// cells, so `min_region_area=4` keeps the whole quad in one region without
 /// being filtered out.
-fn small_grid_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn small_grid_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,
@@ -145,9 +145,9 @@ fn bake_with_box_obstacle_carves_navmesh() {
 fn bake_no_geometry_returns_error() {
     let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let err = builder.bake(&agent, &settings).unwrap_err();
-    assert!(matches!(err, BakeError::NoGeometry));
+    assert!(matches!(err, BakeError3D::NoGeometry));
 }
 
 #[test]

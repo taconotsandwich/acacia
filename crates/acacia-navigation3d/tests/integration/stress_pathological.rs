@@ -8,9 +8,9 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -34,11 +34,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_n[0] = triangle_idx(c, r - 1, 1);
             }
@@ -53,7 +53,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             area_ids.push(AREA_WALKABLE);
 
-            let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_n[0] = triangle_idx(c + 1, r, 0);
             }
@@ -76,16 +76,16 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -101,14 +101,14 @@ fn single_quad_navmesh(side: f32) -> NavMesh3D {
         Vec3::new(side, 0.0, side),
         Vec3::new(0.0, 0.0, side),
     ];
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = 0;
     vertex_indices[1] = 1;
     vertex_indices[2] = 2;
     vertex_indices[3] = 3;
-    let polys = vec![NavMeshPolygon {
+    let polys = vec![NavMeshPolygon3D {
         vertex_indices,
-        neighbors: [NavMeshPolygon::SENTINEL; 6],
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
         vertex_count: 4,
         area: AREA_WALKABLE,
     }];
@@ -197,7 +197,7 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
 
 #[test]
 fn obstacle_bisecting_navmesh_disconnects_regions() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(10, 10));
     // A vertical strip x in [4.5, 5.5], z in [-0.5, 10.5] split into a CCW
     // polygon. With agent radius 0 the carved area exactly covers x=[4.5, 5.5].
@@ -214,7 +214,7 @@ fn obstacle_bisecting_navmesh_disconnects_regions() {
 
 #[test]
 fn multiple_overlapping_obstacles_carve_correctly() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(10, 10));
     // Three boxes with pairwise overlap, all near the center.
     let a: Vec<Vec2> = vec![
@@ -261,7 +261,7 @@ fn multiple_overlapping_obstacles_carve_correctly() {
 fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
     // Build a 3x3 grid (18 triangles). Recarve with a footprint covering the
     // (1,1) cell's two triangles.
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(3, 3));
     let base_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
     let footprint: Vec<Vec2> = vec![
@@ -328,7 +328,7 @@ fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
 
 #[test]
 fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(5, 5));
     let original_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
     world.recarve(0, &[]);
@@ -342,7 +342,7 @@ fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
 
 #[test]
 fn recarve_with_no_loaded_navmesh_is_noop() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     // No navmesh loaded for agent type 0. Recarve must not panic.
     let footprint: Vec<Vec2> = vec![
         Vec2::new(0.0, 0.0),

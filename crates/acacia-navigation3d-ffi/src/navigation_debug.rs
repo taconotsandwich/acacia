@@ -2,7 +2,7 @@
 //! `crates/acacia-bindgen/api/navigation_debug.toml`. Feeds the Navigation
 //! window's loaded-navmesh table.
 
-use acacia_navigation3d::NavigationWorld;
+use acacia_navigation3d::NavigationWorld3D;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
@@ -51,10 +51,10 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     };
     let mut out_required = out_required;
     out_required.reborrow().write(0);
-    let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
+    let ids = match read_resource_optional::<NavigationWorld3D, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             return StatusCode::InternalError;
         }
         None => {
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_nav_debug_get_stats(
         report("out_stats", ArgError::Null { len: None });
         return 0;
     }
-    let stats = match read_resource_optional::<NavigationWorld, _>(|nav| {
+    let stats = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.navmesh_stats(agent_type_id)
     }) {
         Some(Some(Some(stats))) => stats,

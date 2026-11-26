@@ -9,7 +9,7 @@ fn flat_polygon() -> PolygonMesh {
         Vec3::new(4.0, 0.0, 4.0),
         Vec3::new(0.0, 0.0, 4.0),
     ];
-    let mut poly = NavMeshPolygon::default();
+    let mut poly = NavMeshPolygon3D::default();
     poly.vertex_indices[0] = 0;
     poly.vertex_indices[1] = 1;
     poly.vertex_indices[2] = 2;
@@ -52,7 +52,7 @@ fn flat_heightfield() -> Heightfield {
 fn detail_mesh_for_flat_polygon_has_no_extra_verts() {
     let polymesh = flat_polygon();
     let hf = flat_heightfield();
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         detail_sample_distance: 1.0,
         detail_sample_max_error: 0.5,
         ..Default::default()

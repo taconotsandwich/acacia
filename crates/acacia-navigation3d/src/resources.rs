@@ -11,14 +11,14 @@ use hashbrown::HashMap;
 
 use crate::bake::carve::carve_navmesh;
 use crate::bake::{
-    BakeError, NavMeshBakeSettings, NavMeshBuilder3D, add_area_modifiers_from_world,
+    BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world,
 };
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::path::NavPath3D;
 use crate::pathfind;
-use crate::query::{NavMeshHit3D, NavMeshQuery3D};
-use crate::tiled::{TiledNavMesh3D, TiledNavMeshQuery3D};
+use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
+use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
@@ -28,7 +28,7 @@ use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
-pub struct NavigationWorld {
+pub struct NavigationWorld3D {
     pub(crate) navmeshes: HashMap<u32, Arc<NavMesh3D>>,
     pub(crate) queries: HashMap<u32, NavMeshQuery3D>,
     pub(crate) agent_types: Vec<AgentType>,
@@ -36,7 +36,7 @@ pub struct NavigationWorld {
     /// Runtime carved navmesh variants (lazily created when obstacles move).
     pub(crate) carved_meshes: HashMap<u32, Arc<NavMesh3D>>,
     /// Last-observed world-space position of each navigation obstacle entity.
-    /// Populated by [`crate::systems::nav_mesh_obstacle_system`] and consumed
+    /// Populated by [`crate::systems::nav_mesh_obstacle_system_3d`] and consumed
     /// by the obstacle-carving branch.
     pub(crate) obstacle_last_positions: HashMap<Entity, Vec3>,
     /// Per-agent-type dirty bit set by the obstacle system when an obstacle
@@ -54,15 +54,15 @@ pub struct NavigationWorld {
     pub(crate) area_costs: NavAreaCosts,
     /// Per-agent-type tiled navmesh registry. Parallel to `navmeshes`: when a
     /// tiled mesh is registered for an agent type, `find_path` routes through
-    /// [`TiledNavMeshQuery3D`] rather than the single-mesh
-    /// [`NavMeshQuery3D`]. The shared `Arc<TiledNavMesh3D>` mutates in place via
+    /// [`TiledNavMeshQuery`] rather than the single-mesh
+    /// [`NavMeshQuery3D`]. The shared `Arc<TiledNavMesh>` mutates in place via
     /// interior locks, so any other holder of the same `Arc` (e.g. the
     /// scripting FFI handle registry) observes tile load/unload events
     /// without re-registration.
-    pub(crate) tiled_navmeshes: HashMap<u32, Arc<TiledNavMesh3D>>,
+    pub(crate) tiled_navmeshes: HashMap<u32, Arc<TiledNavMesh>>,
 }
 
-impl NavigationWorld {
+impl NavigationWorld3D {
     /// Construct an empty navigation world with built-in area definitions and
     /// the default humanoid agent type registered.
     pub fn new() -> Self {
@@ -140,7 +140,7 @@ impl NavigationWorld {
     }
 
     /// Read-only view of the per-entity last-observed obstacle positions
-    /// tracked by [`crate::systems::nav_mesh_obstacle_system`].
+    /// tracked by [`crate::systems::nav_mesh_obstacle_system_3d`].
     pub fn obstacle_last_positions(&self) -> &HashMap<Entity, Vec3> {
         &self.obstacle_last_positions
     }
@@ -282,7 +282,7 @@ impl NavigationWorld {
     }
 
     /// Register a tiled navmesh for the given agent type. When present,
-    /// [`Self::find_path`] dispatches through [`TiledNavMeshQuery3D`] instead
+    /// [`Self::find_path`] dispatches through [`TiledNavMeshQuery`] instead
     /// of the single-mesh [`NavMeshQuery3D`]. Returns the previously-registered
     /// tiled navmesh, if any. The supplied `Arc` is shared with the
     /// scripting FFI handle registry so tile load/unload events on either
@@ -290,30 +290,30 @@ impl NavigationWorld {
     pub fn register_tiled_navmesh(
         &mut self,
         agent_type_id: u32,
-        mesh: Arc<TiledNavMesh3D>,
-    ) -> Option<Arc<TiledNavMesh3D>> {
+        mesh: Arc<TiledNavMesh>,
+    ) -> Option<Arc<TiledNavMesh>> {
         self.tiled_navmeshes.insert(agent_type_id, mesh)
     }
 
     /// Drop the tiled-navmesh registration for the given agent type, falling
     /// back to the single-mesh [`NavMeshQuery3D`] (if any) on subsequent
     /// queries. Returns the previously-registered tiled navmesh, if any.
-    pub fn unregister_tiled_navmesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh3D>> {
+    pub fn unregister_tiled_navmesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh>> {
         self.tiled_navmeshes.remove(&agent_type_id)
     }
 
     /// Borrow the tiled navmesh registered for the given agent type, if any.
-    pub fn tiled_navmesh(&self, agent_type_id: u32) -> Option<&Arc<TiledNavMesh3D>> {
+    pub fn tiled_navmesh(&self, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
         self.tiled_navmeshes.get(&agent_type_id)
     }
 
     /// Synchronous pathfinding through the query engine. When a tiled navmesh
     /// is registered for the requested agent type, the query is routed
-    /// through [`TiledNavMeshQuery3D`]; otherwise the single-mesh
+    /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
     /// [`NavMeshQuery3D`] is used.
     pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath3D {
         if let Some(tiled) = self.tiled_navmeshes.get(&agent_type_id) {
-            let query = TiledNavMeshQuery3D::new(tiled.clone());
+            let query = TiledNavMeshQuery::new(tiled.clone());
             return query.find_path(start, goal);
         }
         match self.get_query(agent_type_id) {
@@ -323,13 +323,13 @@ impl NavigationWorld {
     }
 
     /// Asynchronous pathfinding. Clones the navmesh `Arc` and area-cost table
-    /// onto a background thread and returns a [`PathHandle`] backed by a
+    /// onto a background thread and returns a [`PathHandle3D`] backed by a
     /// `flume::bounded(1)` channel. Returns an immediately-resolved empty
     /// handle when no navmesh is loaded for the requested agent type.
-    pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle {
+    pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle3D {
         let query = match self.get_query(agent_type_id) {
             Some(q) => q,
-            None => return PathHandle::ready(NavPath3D::empty()),
+            None => return PathHandle3D::ready(NavPath3D::empty()),
         };
         let navmesh = query.navmesh().clone();
         let area_costs = query.area_costs_snapshot();
@@ -338,7 +338,7 @@ impl NavigationWorld {
             let path = compute_path(&navmesh, &area_costs, start, goal);
             let _ = tx.send(path);
         });
-        PathHandle::from_receiver(rx)
+        PathHandle3D::from_receiver(rx)
     }
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
@@ -350,6 +350,17 @@ impl NavigationWorld {
     ) -> Option<NavMeshHit3D> {
         self.get_query(agent_type_id)
             .and_then(|q| q.sample_position(pos, max_distance))
+    }
+
+    /// Trace a segment over the navmesh for the given agent type.
+    pub fn raycast(
+        &self,
+        start: Vec3,
+        end: Vec3,
+        agent_type_id: u32,
+    ) -> Option<NavMeshRaycastResult3D> {
+        self.get_query(agent_type_id)
+            .map(|query| query.raycast(start, end))
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
@@ -374,8 +385,8 @@ impl NavigationWorld {
         &mut self,
         builder: &crate::bake::NavMeshBuilder3D,
         config: &acacia_navigation::config::NavigationConfig,
-        settings: &crate::bake::NavMeshBakeSettings,
-    ) -> Vec<(u32, Result<(), crate::bake::BakeError>)> {
+        settings: &crate::bake::NavMeshBakeSettings3D,
+    ) -> Vec<(u32, Result<(), crate::bake::BakeError3D>)> {
         let agent_types: Vec<AgentType> = if config.agent_types.is_empty() {
             // Empty list means "bake for every type already known to the
             // navigation world", which makes the common one-type project
@@ -385,7 +396,7 @@ impl NavigationWorld {
             config.agent_types.clone()
         };
         let bake_results = builder.bake_for_agent_types(&agent_types, settings);
-        let mut out: Vec<(u32, Result<(), crate::bake::BakeError>)> =
+        let mut out: Vec<(u32, Result<(), crate::bake::BakeError3D>)> =
             Vec::with_capacity(bake_results.len());
         for (id, result) in bake_results {
             match result {
@@ -405,13 +416,13 @@ impl NavigationWorld {
     }
 }
 
-impl Default for NavigationWorld {
+impl Default for NavigationWorld3D {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Resource for NavigationWorld {}
+impl Resource for NavigationWorld3D {}
 
 /// The 3D world's local avoidance: its RVO simulation and the agents the 3D
 /// agent system keeps in it.
@@ -430,7 +441,7 @@ fn copy_area_costs(query: &mut NavMeshQuery3D, costs: &[f32; MAX_AREAS]) {
     }
 }
 
-/// Standalone path computation used by [`NavigationWorld::find_path_async`].
+/// Standalone path computation used by [`NavigationWorld3D::find_path_async`].
 /// Mirrors the body of [`NavMeshQuery3D::find_path`] but operates on the
 /// cloned navmesh `Arc` so the background thread does not need to borrow the
 /// query.
@@ -455,10 +466,10 @@ fn compute_path(
     )
 }
 
-/// Handle returned by [`NavigationWorld::find_path_async`]. Polled for
+/// Handle returned by [`NavigationWorld3D::find_path_async`]. Polled for
 /// completion and consumed via [`Self::try_take`]. Internally backed by a
 /// `flume::bounded(1)` receiver populated by the worker thread.
-pub struct PathHandle {
+pub struct PathHandle3D {
     state: PathHandleState,
 }
 
@@ -467,7 +478,7 @@ enum PathHandleState {
     Pending(flume::Receiver<NavPath3D>),
 }
 
-impl PathHandle {
+impl PathHandle3D {
     /// Construct a handle whose result is already available.
     pub fn ready(path: NavPath3D) -> Self {
         Self {
@@ -532,13 +543,17 @@ impl PathHandle {
 /// Collect ECS-authored off-mesh links and 3D area modifiers, then bake all
 /// configured agent types into the shared navigation world.
 pub fn bake_all_from_world(
-    nav_world: &mut NavigationWorld,
+    nav_world: &mut NavigationWorld3D,
     world: &World,
     builder: &mut NavMeshBuilder3D,
     config: &NavigationConfig,
-    settings: &NavMeshBakeSettings,
-) -> Vec<(u32, Result<(), BakeError>)> {
+    settings: &NavMeshBakeSettings3D,
+) -> Vec<(u32, Result<(), BakeError3D>)> {
     builder.add_off_mesh_links_from_world(world);
     add_area_modifiers_from_world(builder, world);
     nav_world.bake_all_from_config(builder, config, settings)
 }
+
+#[cfg(test)]
+#[path = "tests/resources/mod.rs"]
+mod tests;

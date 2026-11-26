@@ -4,7 +4,7 @@
 
 use acacia_ecs::world::World;
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::{NavMesh3D, OffMeshLink};
 use glam::Vec3;
 
@@ -52,7 +52,7 @@ fn add_off_mesh_links_from_world_with_no_components_is_noop() {
         indices: vec![0, 1, 2],
         area_override: None,
     });
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let result = builder.bake(&AgentType::default(), &settings);
     assert!(result.is_ok(), "bake without links should still succeed");
 }
@@ -104,7 +104,7 @@ fn bake_links_from(world: &World) -> NavMesh3D {
         area_override: None,
     });
 
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 0.5,
         cell_height: 0.2,
         min_region_area: 4,

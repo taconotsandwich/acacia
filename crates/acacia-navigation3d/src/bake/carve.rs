@@ -37,7 +37,7 @@ use glam::{Vec2, Vec3};
 use crate::bake::clip::subtract_obstacles_from_polygon;
 use crate::bake::mesh::{build_adjacency, retriangulate_polygons};
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::obstacle::ObstacleVolume;
 
 mod geometry;
@@ -147,7 +147,7 @@ pub(crate) fn carve_navmesh(
     // vertices introduced by clipping are appended (and deduped against
     // existing ones within VERTEX_SNAP_EPS).
     let mut new_vertices: Vec<Vec3> = base_vertices.to_vec();
-    let mut new_polygons: Vec<NavMeshPolygon> = Vec::with_capacity(base_polygons.len());
+    let mut new_polygons: Vec<NavMeshPolygon3D> = Vec::with_capacity(base_polygons.len());
     let mut new_area_ids: Vec<u8> = Vec::with_capacity(base_polygons.len());
 
     for (pi, poly) in base_polygons.iter().enumerate() {
@@ -157,7 +157,7 @@ pub(crate) fn carve_navmesh(
             // No overlap: keep polygon as-is, but reset adjacency (rebuilt
             // at the end across the entire final polygon set).
             let mut clone = poly.clone();
-            clone.neighbors = [NavMeshPolygon::SENTINEL; 6];
+            clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             new_polygons.push(clone);
             new_area_ids.push(area);
             continue;
@@ -187,7 +187,7 @@ pub(crate) fn carve_navmesh(
         // perturb the vertex buffer for a no-op carve.
         if pieces.len() == 1 && polygons_equal_xz(&pieces[0], &poly_xz, VERTEX_SNAP_EPS) {
             let mut clone = poly.clone();
-            clone.neighbors = [NavMeshPolygon::SENTINEL; 6];
+            clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             new_polygons.push(clone);
             new_area_ids.push(area);
             continue;
@@ -257,7 +257,7 @@ pub(crate) fn carve_navmesh(
 /// `poly`. Pre-filtered via AABB (XZ) and Y-range before falling back
 /// to the SAT overlap test.
 fn collect_overlapping_obstacles(
-    poly: &NavMeshPolygon,
+    poly: &NavMeshPolygon3D,
     vertices: &[Vec3],
     obstacles: &[ObstacleVolume],
     obstacle_aabbs: &[(Vec2, Vec2)],
@@ -323,11 +323,11 @@ fn intern_vertex(v: Vec3, vertices: &mut Vec<Vec3>) -> u32 {
 /// `cell_height` rounded up so spans within one voxel still match.
 const T_JUNCTION_Y_TOLERANCE: f32 = 0.5;
 
-pub(super) fn repair_t_junctions_pub(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
+pub(super) fn repair_t_junctions_pub(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
     repair_t_junctions(polygons, vertices);
 }
 
-fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
+fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
     // Collect a list of (index, x, y, z) for every vertex actively
     // used by some polygon. Orphan vertices (e.g. left over from
     // polygons entirely consumed by carving) are excluded because
@@ -337,7 +337,7 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
     for poly in polygons.iter() {
         let take = poly.vertex_count.min(6) as usize;
         for &vi in poly.vertex_indices.iter().take(take) {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(slot) = used.get_mut(vi as usize) {
@@ -370,7 +370,7 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
         for e in 0..n {
             let v0_idx = poly.vertex_indices[e];
             let v1_idx = poly.vertex_indices[(e + 1) % n];
-            if v0_idx == NavMeshPolygon::SENTINEL || v1_idx == NavMeshPolygon::SENTINEL {
+            if v0_idx == NavMeshPolygon3D::SENTINEL || v1_idx == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             new_outline.push(v0_idx);
@@ -463,8 +463,8 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
             continue;
         }
         // Apply the new outline.
-        poly.vertex_indices = [NavMeshPolygon::SENTINEL; 6];
-        poly.neighbors = [NavMeshPolygon::SENTINEL; 6];
+        poly.vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+        poly.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
         for (slot, &vi) in new_outline.iter().enumerate() {
             poly.vertex_indices[slot] = vi;
         }
@@ -500,11 +500,11 @@ fn polygons_equal_xz(a: &[Vec2], b: &[Vec2], eps: f32) -> bool {
 /// Project a polygon onto the XZ plane, returning its active vertices in
 /// the original winding order. Sentinel slots and out-of-range indices are
 /// skipped.
-fn polygon_xz(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec2> {
+fn polygon_xz(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec2> {
     let take = poly.vertex_count.min(6) as usize;
     let mut out = Vec::with_capacity(take);
     for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {
@@ -517,12 +517,12 @@ fn polygon_xz(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec2> {
 /// World-space Y range `(y_min, y_max)` of a polygon's active vertices.
 /// Returns `(0, 0)` for degenerate polygons -- callers must already have
 /// filtered those out before calling carve helpers.
-fn polygon_y_range(poly: &NavMeshPolygon, vertices: &[Vec3]) -> (f32, f32) {
+fn polygon_y_range(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> (f32, f32) {
     let take = poly.vertex_count.min(6) as usize;
     let mut y_min = f32::INFINITY;
     let mut y_max = f32::NEG_INFINITY;
     for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
+        if vi == NavMeshPolygon3D::SENTINEL {
             continue;
         }
         if let Some(v) = vertices.get(vi as usize) {

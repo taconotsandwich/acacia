@@ -1,6 +1,6 @@
 //! Concurrency and resource-lifecycle stress tests. Cover the boundaries
 //! where a navmesh / path handle is dropped mid-flight, the plugin is
-//! installed twice, an agent's components are removed, or a NavigationWorld
+//! installed twice, an agent's components are removed, or a NavigationWorld3D
 //! is reloaded -- the runtime must keep its invariants and never panic.
 
 use std::sync::{Arc, Barrier};
@@ -12,9 +12,9 @@ use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{Avoidance3D, NavBvh, NavMeshBuilder3D, NavigationWorld};
+use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{Avoidance3D, NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
@@ -36,11 +36,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_n[0] = triangle_idx(c, r - 1, 1);
             }
@@ -55,7 +55,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             area_ids.push(AREA_WALKABLE);
 
-            let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_n[0] = triangle_idx(c + 1, r, 0);
             }
@@ -77,16 +77,16 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -120,7 +120,7 @@ fn make_app_with_grid() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, flat_grid_navmesh(20, 20));
     app
 }
@@ -156,7 +156,7 @@ fn tick(app: &mut App, ticks: usize) {
 }
 
 // ---------------------------------------------------------------------------
-// BakeHandle / PathHandle lifecycle
+// BakeHandle / PathHandle3D lifecycle
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -164,7 +164,7 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let handle = builder.bake_async(&agent, &settings);
     // Drop the handle immediately. The background thread is still running;
     // when it tries to send into the channel the receiver will be gone and
@@ -176,7 +176,7 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
 
 #[test]
 fn drop_path_handle_mid_query_does_not_panic() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(10, 10));
     let handle = world.find_path_async(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
     drop(handle);
@@ -185,7 +185,7 @@ fn drop_path_handle_mid_query_does_not_panic() {
 
 #[test]
 fn multiple_async_path_queries_in_parallel_all_resolve() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(10, 10));
     let sync_path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
     assert!(!sync_path.waypoints().is_empty());
@@ -219,13 +219,13 @@ fn bake_async_during_query_operations_does_not_deadlock() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
 
     // Start a background bake.
     let mut bake_handle = builder.bake_async(&agent, &settings);
 
     // Simultaneously run sync queries on a different navigation world.
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(10, 10));
     for _ in 0..10 {
         let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
@@ -271,12 +271,12 @@ fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
 }
 
 // ---------------------------------------------------------------------------
-// NavigationWorld lifecycle
+// NavigationWorld3D lifecycle
 // ---------------------------------------------------------------------------
 
 #[test]
 fn navigation_world_load_unload_load_preserves_invariants() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     assert!(world.get_query(0).is_none());
     world.load_navmesh(0, flat_grid_navmesh(5, 5));
     let g1 = world.navmesh_generation(0);
@@ -344,7 +344,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     app.add_plugin(NavigationPlugin3D);
     app.add_plugin(NavigationPlugin3D);
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.load_navmesh(0, flat_grid_navmesh(20, 20));
     }
 
@@ -408,7 +408,7 @@ fn nav_mesh_agent_without_transform_components_is_skipped_not_panicked() {
 fn changing_agent_type_id_at_runtime_re_plans_with_new_navmesh() {
     let mut app = make_app_with_grid();
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         // Load a second navmesh at agent_type_id 7 with a different layout.
         nav.load_navmesh(7, flat_grid_navmesh(5, 5));
     }

@@ -8,16 +8,16 @@ fn default_costs() -> [f32; MAX_AREAS] {
     costs
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -38,12 +38,12 @@ fn two_triangle_mesh() -> NavMesh3D {
     let polys = vec![
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
             0,
         ),
         make_triangle(
             [1, 3, 2],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0],
             0,
         ),
     ];
@@ -103,19 +103,19 @@ fn astar_skips_impassable_areas() {
         // 0: (0,0)-(1,0)-(0,1), connected to 1 via edge (1,0)-(0,1).
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
             AREA_WALKABLE,
         ),
         // 1: (1,0)-(1,1)-(0,1), connected to 0 and 2.
         make_triangle(
             [1, 3, 2],
-            [2, NavMeshPolygon::SENTINEL, 0],
+            [2, NavMeshPolygon3D::SENTINEL, 0],
             AREA_NOT_WALKABLE,
         ),
         // 2: (1,0)-(2,0)-(1,1), connected to 1.
         make_triangle(
             [1, 4, 3],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 1],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
             AREA_WALKABLE,
         ),
     ];
@@ -148,18 +148,18 @@ fn astar_returns_empty_for_unreachable() {
         make_triangle(
             [0, 1, 2],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
             0,
         ),
         make_triangle(
             [3, 4, 5],
             [
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
-                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
+                NavMeshPolygon3D::SENTINEL,
             ],
             0,
         ),

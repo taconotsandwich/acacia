@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3};
 
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 
 pub(crate) fn polygon_aabb_2d(poly: &[Vec2]) -> (Vec2, Vec2) {
     let mut min = Vec2::splat(f32::INFINITY);
@@ -20,14 +20,14 @@ pub(crate) fn polygon_overlaps_2d(a: &[Vec2], b: &[Vec2]) -> bool {
     a.len() >= 3 && b.len() >= 3 && no_separating_axis(a, b) && no_separating_axis(b, a)
 }
 
-pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon, vertices: &[Vec3]) -> f32 {
+pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> f32 {
     let mut sum = 0.0;
     let mut count = 0;
     for vertex_index in poly
         .vertex_indices
         .iter()
         .take(poly.vertex_count.min(6) as usize)
-        .filter(|&&vertex_index| vertex_index != NavMeshPolygon::SENTINEL)
+        .filter(|&&vertex_index| vertex_index != NavMeshPolygon3D::SENTINEL)
     {
         if let Some(vertex) = vertices.get(*vertex_index as usize) {
             sum += vertex.y;

@@ -19,8 +19,8 @@
 //!   than the original grid cell edges.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 /// Build a flat `n` x `n` quad grid on the XZ plane with each cell 1m
@@ -35,11 +35,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -52,12 +52,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -81,14 +81,14 @@ fn single_big_quad(size: f32) -> NavMesh3D {
         Vec3::new(size, 0.0, size),
         Vec3::new(0.0, 0.0, size),
     ];
-    let mut vi = [NavMeshPolygon::SENTINEL; 6];
+    let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
     vi[0] = 0;
     vi[1] = 1;
     vi[2] = 2;
     vi[3] = 3;
-    let poly = NavMeshPolygon {
+    let poly = NavMeshPolygon3D {
         vertex_indices: vi,
-        neighbors: [NavMeshPolygon::SENTINEL; 6],
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
         vertex_count: 4,
         area: AREA_WALKABLE,
     };
@@ -115,7 +115,7 @@ fn box_footprint(cx: f32, cz: f32, half: f32) -> Vec<Vec2> {
 fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     // A single 10x10 quad with a centered 2x2 obstacle must be partitioned
     // into a ring of navigable slabs.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, single_big_quad(10.0));
 
     let footprint = box_footprint(5.0, 5.0, 1.0);
@@ -134,7 +134,7 @@ fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     let half_extent = 1.0_f32;
     for poly in mesh.polygons() {
         for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             let v = mesh.vertices()[vi as usize];
@@ -159,7 +159,7 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
     // (centered at (100, 100)) so no polygon overlaps. Carved mesh
     // must have the same polygons in the same order, indistinguishable
     // from the base except for the carved variant flag.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     let base_clone = flat_quad_grid(5);
     nav.load_navmesh(0, flat_quad_grid(5));
 
@@ -182,12 +182,12 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
         let count_a = a
             .neighbors
             .iter()
-            .filter(|&&n| n != NavMeshPolygon::SENTINEL)
+            .filter(|&&n| n != NavMeshPolygon3D::SENTINEL)
             .count();
         let count_b = b
             .neighbors
             .iter()
-            .filter(|&&n| n != NavMeshPolygon::SENTINEL)
+            .filter(|&&n| n != NavMeshPolygon3D::SENTINEL)
             .count();
         assert_eq!(count_a, count_b, "no-overlap carve must preserve adjacency");
     }
@@ -198,7 +198,7 @@ fn retriangulation_with_obstacle_consuming_entire_polygon_removes_it() {
     // Base: single 4x4 quad covering (0..4, 0..4). Obstacle: 10x10 box
     // centered at (2, 2). Polygon is entirely inside the obstacle, so
     // every slab is empty -> polygon is dropped.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, single_big_quad(4.0));
 
     let footprint = box_footprint(2.0, 2.0, 5.0);
@@ -221,7 +221,7 @@ fn path_around_retriangulated_obstacle_tracks_boundary() {
     // the obstacle's south edge, so going from (1, 4.45) to (9,
     // 4.45) stays just below it and never has to detour). Asserts
     // the path stays within 1% of the straight-line distance.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
 
     let footprint = box_footprint(5.0, 5.0, 0.5);

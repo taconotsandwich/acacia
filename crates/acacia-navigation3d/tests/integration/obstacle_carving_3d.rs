@@ -1,7 +1,7 @@
 //! Per-floor 3D carving end-to-end tests. Build a hand-authored navmesh
 //! consisting of two flat grids at different world-space Y levels (ground
 //! floor at Y=0, second floor at Y=5) and verify that
-//! [`NavigationWorld::recarve_with_volumes`] only removes polygons whose
+//! [`NavigationWorld3D::recarve_with_volumes`] only removes polygons whose
 //! Y range overlaps the obstacle's vertical extent.
 //!
 //! Geometry:
@@ -13,8 +13,8 @@
 //! second floor untouched and vice versa.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 const N: usize = 4;
@@ -41,14 +41,14 @@ fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh3D {
     }
     let upper_vert_offset = (cols * cols) as u32;
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(N * N * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(N * N * 2);
 
     let vert_idx = |offset: u32, c: usize, r: usize| -> u32 { offset + (r * cols + c) as u32 };
 
-    let push_grid = |polys: &mut Vec<NavMeshPolygon>, vert_offset: u32, poly_offset: u32| {
+    let push_grid = |polys: &mut Vec<NavMeshPolygon3D>, vert_offset: u32, poly_offset: u32| {
         for r in 0..N {
             for c in 0..N {
-                let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+                let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
                 if r > 0 {
                     neighbors[0] = poly_offset + ((r - 1) * N + c) as u32;
                 }
@@ -61,12 +61,12 @@ fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh3D {
                 if c > 0 {
                     neighbors[3] = poly_offset + (r * N + c - 1) as u32;
                 }
-                let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+                let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
                 vertex_indices[0] = vert_idx(vert_offset, c, r);
                 vertex_indices[1] = vert_idx(vert_offset, c + 1, r);
                 vertex_indices[2] = vert_idx(vert_offset, c + 1, r + 1);
                 vertex_indices[3] = vert_idx(vert_offset, c, r + 1);
-                polys.push(NavMeshPolygon {
+                polys.push(NavMeshPolygon3D {
                     vertex_indices,
                     neighbors,
                     vertex_count: 4,
@@ -104,7 +104,7 @@ fn polygons_at_floor(mesh: &NavMesh3D, target_y: f32) -> usize {
         let mut sum_y = 0.0_f32;
         let mut n = 0_usize;
         for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(v) = mesh.vertices().get(vi as usize) {
@@ -127,7 +127,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     // Ground floor at Y=0, second floor at Y=5. Obstacle is a 2x2x2 box
     // centered at (1.5, 0, 1.5) so its Y range is [-1, 1]. Even with the
     // 1m head-clearance tolerance the upper floor at Y=5 is out of reach.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
 
     let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);
@@ -160,7 +160,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
         let mut sum_y = 0.0_f32;
         let mut nc = 0_usize;
         for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(v) = carved.vertices().get(vi as usize) {
@@ -178,7 +178,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
         // Build the polygon's XZ projection and test the probe point.
         let mut xz: Vec<Vec2> = Vec::new();
         for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(v) = carved.vertices().get(vi as usize) {
@@ -202,7 +202,7 @@ fn tall_column_obstacle_carves_both_floors() {
     // A floor-to-ceiling column centered at (1.5, 2.5, 1.5) with
     // half_extents (1, 3, 1) spans Y=[-0.5, 5.5], reaching both the
     // ground floor at Y=0 and the upper floor at Y=5.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
 
     let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);
@@ -236,7 +236,7 @@ fn tall_column_obstacle_carves_both_floors() {
     for poly in carved.polygons() {
         let mut xz: Vec<Vec2> = Vec::new();
         for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
-            if vi == NavMeshPolygon::SENTINEL {
+            if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             if let Some(v) = carved.vertices().get(vi as usize) {
@@ -278,7 +278,7 @@ fn obstacle_above_navmesh_does_not_carve() {
     // half-extents (1, 0.5, 1) -> Y range [9.5, 10.5]. Even with the 1m
     // head-clearance tolerance the expanded range [8.5, 11.5] is far
     // above the navmesh's Y=0, so no polygons should be carved.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 100.0));
 
     let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);

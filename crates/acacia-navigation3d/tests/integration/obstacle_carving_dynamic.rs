@@ -1,12 +1,12 @@
-//! Dynamic obstacle-carving tests. Drive [`nav_mesh_obstacle_system`]
+//! Dynamic obstacle-carving tests. Drive [`nav_mesh_obstacle_system_3d`]
 //! through the App schedule, observe how moving / removing
 //! `NavMeshObstacle3D` entities affects the carved variant.
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleShape3D};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
 use acacia_navigation3d::{NavMeshObstacle3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
@@ -21,11 +21,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -38,12 +38,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -70,7 +70,7 @@ fn make_test_app() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, flat_quad_grid(10));
     app
 }
@@ -131,7 +131,7 @@ fn obstacle_spawn_triggers_carving_on_first_tick() {
         spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0), box_obstacle(1.0, 0.1));
 
     {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         assert!(
             !nav.is_carved(0),
             "freshly-spawned obstacle should not carve before the system runs"
@@ -140,7 +140,7 @@ fn obstacle_spawn_triggers_carving_on_first_tick() {
 
     tick(&mut app, 1);
 
-    let nav = app.world.resource::<NavigationWorld>();
+    let nav = app.world.resource::<NavigationWorld3D>();
     assert!(
         nav.is_carved(0),
         "obstacle spawn must trigger carving on the first system tick"
@@ -155,7 +155,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     // Initial tick installs the carved variant.
     tick(&mut app, 1);
     let initial_poly_count = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0));
         nav.get_query(0).unwrap().navmesh().polygons().len()
     };
@@ -165,7 +165,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     move_obstacle(&mut app, entity, Vec3::new(5.1, 0.0, 5.0));
     tick(&mut app, 1);
     let after_small_move = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0), "carved variant must survive a no-op tick");
         nav.get_query(0).unwrap().navmesh().polygons().len()
     };
@@ -183,7 +183,7 @@ fn obstacle_moving_past_threshold_recarves() {
     // Initial carve.
     tick(&mut app, 1);
     let initial_hit = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, 0)
             .expect("sample on initial carve")
     };
@@ -192,7 +192,7 @@ fn obstacle_moving_past_threshold_recarves() {
     move_obstacle(&mut app, entity, Vec3::new(2.0, 0.0, 2.0));
     tick(&mut app, 1);
     let moved_hit = {
-        let nav = app.world.resource::<NavigationWorld>();
+        let nav = app.world.resource::<NavigationWorld3D>();
         nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, 0)
             .expect("sample after move")
     };
@@ -215,14 +215,14 @@ fn removing_all_obstacles_clears_carved_variant() {
     let mut app = make_test_app();
     let entity = spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0), box_obstacle(1.0, 0.1));
     tick(&mut app, 1);
-    assert!(app.world.resource::<NavigationWorld>().is_carved(0));
+    assert!(app.world.resource::<NavigationWorld3D>().is_carved(0));
 
     // Despawn the obstacle entity. The next tick should drop the carved
     // variant because no carving obstacles remain.
     app.world.despawn(entity);
     tick(&mut app, 1);
     assert!(
-        !app.world.resource::<NavigationWorld>().is_carved(0),
+        !app.world.resource::<NavigationWorld3D>().is_carved(0),
         "carved variant must clear when the last obstacle disappears"
     );
 }
@@ -243,7 +243,7 @@ fn carve_false_obstacle_does_not_carve_navmesh() {
     );
     tick(&mut app, 5);
     assert!(
-        !app.world.resource::<NavigationWorld>().is_carved(0),
+        !app.world.resource::<NavigationWorld3D>().is_carved(0),
         "carve=false obstacles must not install a carved variant"
     );
 }

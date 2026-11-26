@@ -25,7 +25,7 @@ pub struct ObservedObstacle2D {
 }
 
 /// Rebuild the 2D obstacle walls of the 2D avoidance simulation.
-pub fn nav_mesh_obstacle_system(
+pub fn nav_mesh_obstacle_system_2d(
     obstacles: ObstacleQuery2D<'_>,
     mut avoidance: ResMut<Avoidance2D>,
 ) {

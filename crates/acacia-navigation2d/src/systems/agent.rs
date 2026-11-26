@@ -21,7 +21,7 @@ pub type AgentQuery2D<'w> = Query<
 >;
 
 /// Update 2D agent steering before the 2D RVO step.
-pub fn nav_mesh_agent_system(
+pub fn nav_mesh_agent_system_2d(
     agents: AgentQuery2D<'_>,
     nav_world: Res<NavigationWorld2D>,
     mut avoidance: ResMut<Avoidance2D>,

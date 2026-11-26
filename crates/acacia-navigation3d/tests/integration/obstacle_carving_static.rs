@@ -1,14 +1,14 @@
 //! Static obstacle-carving end-to-end tests. Each test installs a flat
-//! hand-authored navmesh, calls `NavigationWorld::recarve` directly with a
+//! hand-authored navmesh, calls `NavigationWorld3D::recarve` directly with a
 //! synthetic obstacle footprint, and asserts that the carved navmesh:
 //!
 //! * blocks reachability through the obstacle interior,
 //! * preserves reachability around the obstacle, and
-//! * restores the base mesh when [`NavigationWorld::clear_carved`] is called.
+//! * restores the base mesh when [`NavigationWorld3D::clear_carved`] is called.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld, ObstacleVolume};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 /// Build a flat NxN quad grid on the XZ plane with each cell 1m square.
@@ -21,11 +21,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -38,12 +38,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -70,7 +70,7 @@ fn box_footprint(cx: f32, cz: f32, half: f32) -> Vec<Vec2> {
 
 #[test]
 fn carved_navmesh_has_no_walkable_area_inside_box_obstacle() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
 
     let base_poly_count = nav
@@ -164,7 +164,7 @@ fn point_strictly_inside_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
 
 #[test]
 fn carved_navmesh_still_reachable_around_obstacle() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
 
     // Carve out the 2x2 center obstacle; agents should still be able to
@@ -180,7 +180,7 @@ fn carved_navmesh_still_reachable_around_obstacle() {
 
 #[test]
 fn clearing_carved_restores_base_navmesh() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
 
     let base_poly_count = nav
@@ -228,7 +228,7 @@ fn clearing_carved_restores_base_navmesh() {
 fn empty_obstacle_list_clears_existing_carved_variant() {
     // Equivalent to clear_carved: `recarve` with no obstacles is documented
     // as restoring the base mesh.
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(8));
     nav.recarve(
         0,
@@ -242,7 +242,7 @@ fn empty_obstacle_list_clears_existing_carved_variant() {
 
 #[test]
 fn recarve_replaces_previous_carved_variant() {
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_quad_grid(10));
 
     // First carve at (5, 5).

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use acacia_navigation::area::MAX_AREAS;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::path::NavPath3D;
 use crate::pathfind::astar::polygon_centroid;
 use crate::serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC};
@@ -52,7 +52,7 @@ pub struct TilePortal {
 /// portal table and tile metadata.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename = "NavMeshTile")]
-pub struct NavMeshTile3D {
+pub struct NavMeshTile {
     /// The polygon mesh for this tile. Functionally equivalent to a
     /// standalone [`NavMesh3D`]: it can be queried, serialized, and rebuilt
     /// independently.
@@ -67,7 +67,7 @@ pub struct NavMeshTile3D {
     pub(crate) portals: Vec<TilePortal>,
 }
 
-impl NavMeshTile3D {
+impl NavMeshTile {
     /// Construct an empty tile at the given coordinate covering the given
     /// world AABB. Used as the starting point for hand-authored test
     /// fixtures.
@@ -153,7 +153,7 @@ const TILE_MAGIC: [u8; 4] = *b"ATIL";
 const TILED_NAVIGATION_V1: u32 = 1;
 
 /// Serialize a tile to its envelope bytes.
-pub fn write_tile(tile: &NavMeshTile3D) -> Vec<u8> {
+pub fn write_tile(tile: &NavMeshTile) -> Vec<u8> {
     let mut buf: Vec<u8> = Vec::new();
     buf.extend_from_slice(&TILE_MAGIC);
     buf.extend_from_slice(&TILED_NAVIGATION_V1.to_le_bytes());
@@ -202,7 +202,7 @@ impl From<NavMeshDeserializeError> for TileDeserializeError {
 }
 
 /// Deserialize a tile from its envelope bytes.
-pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile3D, TileDeserializeError> {
+pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
     if bytes.len() < 4 + 4 + 4 + 4 + 12 + 12 + 4 + 4 {
         return Err(TileDeserializeError::Truncated);
     }
@@ -245,7 +245,7 @@ pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile3D, TileDeserializeError> {
     }
     let mesh = read_navmesh(mesh_slice)?;
     cursor.finish()?;
-    Ok(NavMeshTile3D {
+    Ok(NavMeshTile {
         mesh,
         coord: TileCoord {
             x: coord_x,

@@ -116,6 +116,17 @@ impl NavMeshAgent2D {
         &self.path
     }
 
+    /// Whether a computed path is currently available.
+    pub fn has_path(&self) -> bool {
+        !self.path.is_empty()
+    }
+
+    /// Whether the agent is waiting for the navigation system to compute the
+    /// path to its active destination.
+    pub fn path_pending(&self) -> bool {
+        self.destination.is_some() && self.path.is_empty() && !self.has_reached
+    }
+
     pub fn velocity(&self) -> Vec2 {
         self.velocity
     }

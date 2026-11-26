@@ -8,13 +8,13 @@ use acacia_navigation::{
     rvo::{RvoAgentParams, RvoSimulation},
 };
 use acacia_navigation3d::bake::{
-    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, rebake_region,
+    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region,
 };
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D};
-use acacia_navigation3d::{NavBvh, NavMeshBuilder3D, NavigationWorld};
+use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation3d::{NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 
@@ -37,12 +37,12 @@ fn rvo_fixture(count: usize, sample_offset: f32) -> RvoSimulation {
     simulation
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[..3].copy_from_slice(&verts);
-    let mut polygon_neighbors = [NavMeshPolygon::SENTINEL; 6];
+    let mut polygon_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
     polygon_neighbors[..3].copy_from_slice(&neighbors);
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: polygon_neighbors,
         vertex_count: 3,
@@ -66,12 +66,12 @@ fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             let south = if row > 0 {
                 triangle(column, row - 1, 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             let west = if column > 0 {
                 triangle(column - 1, row, 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             polygons.push(make_triangle(
                 [
@@ -84,12 +84,12 @@ fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             let east = if column + 1 < width {
                 triangle(column + 1, row, 0)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             let north = if row + 1 < depth {
                 triangle(column, row + 1, 0)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             polygons.push(make_triangle(
                 [
@@ -108,7 +108,7 @@ fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings) {
+fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings3D) {
     let columns = 72;
     let step = 10.0 / 71.0;
     let vertices = (0..columns)
@@ -145,15 +145,17 @@ fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMe
         indices,
         area_override: None,
     });
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 0.5,
         cell_height: 0.2,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     (builder, AgentType::default(), settings)
 }
 
-fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings) {
+fn obstacle_bake_fixture(
+    sample_offset: f32,
+) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings3D) {
     let mut builder = NavMeshBuilder3D::new();
     let offset = Vec3::new(sample_offset, 0.0, sample_offset);
     builder.add_surface(quad_surface(Vec3::new(-10.0, 0.0, -10.0) + offset, 20.0));
@@ -166,12 +168,12 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
     (
         builder,
         AgentType::default(),
-        NavMeshBakeSettings::default(),
+        NavMeshBakeSettings3D::default(),
     )
 }
 
-fn recarve_fixture(sample_seed: u64) -> (NavigationWorld, Vec<ObstacleVolume>) {
-    let mut world = NavigationWorld::new();
+fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, triangle_grid_navmesh(50, 50));
     let mut seed = sample_seed as u32;
     let mut next = || {
@@ -206,8 +208,8 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     }
 }
 
-fn rebake_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn rebake_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 1.0,
         cell_height: 0.2,
         min_region_area: 4,
@@ -225,7 +227,7 @@ fn rebake_settings() -> NavMeshBakeSettings {
 struct RebakeFixture {
     builder: NavMeshBuilder3D,
     agent: AgentType,
-    settings: NavMeshBakeSettings,
+    settings: NavMeshBakeSettings3D,
     initial: NavMesh3D,
     dirty: Aabb3D,
 }
@@ -260,14 +262,14 @@ fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let mut polygons = Vec::with_capacity(width * depth);
     for row in 0..depth {
         for column in 0..width {
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[..4].copy_from_slice(&[
                 vertex(column, row),
                 vertex(column + 1, row),
                 vertex(column + 1, row + 1),
                 vertex(column, row + 1),
             ]);
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if row > 0 {
                 neighbors[0] = polygon(column, row - 1);
             }
@@ -280,7 +282,7 @@ fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             if column > 0 {
                 neighbors[3] = polygon(column - 1, row);
             }
-            polygons.push(NavMeshPolygon {
+            polygons.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -295,15 +297,15 @@ fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery3D, Vec<(Vec3, Vec3)>) {
+fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
     let mesh = quad_grid_navmesh(100, 100);
-    let tiled = TiledNavMesh3D::new(10.0, 0);
+    let tiled = TiledNavMesh::new(10.0, 0);
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
             tiled.load_tile(
                 coordinate,
-                NavMeshTile3D::from_navmesh(&mesh, coordinate, 10.0),
+                NavMeshTile::from_navmesh(&mesh, coordinate, 10.0),
             );
         }
     }
@@ -332,7 +334,7 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery3D, Vec<(Vec3, Vec3)>) {
             )
         })
         .collect();
-    (TiledNavMeshQuery3D::new(Arc::new(tiled)), paths)
+    (TiledNavMeshQuery::new(Arc::new(tiled)), paths)
 }
 
 fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {

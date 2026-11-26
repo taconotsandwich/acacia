@@ -7,7 +7,7 @@ use acacia_ecs::system::param::{Res, ResMut};
 use crate::resources::Avoidance3D;
 
 /// Advance the 3D RVO simulation once after all agent steering updates.
-pub fn rvo_step_system(
+pub fn rvo_step_system_3d(
     mut avoidance: ResMut<Avoidance3D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,

@@ -1,6 +1,6 @@
 //! Obstacle shape descriptors and conservative carving volumes.
 
-use crate::resources::{Avoidance3D, NavigationWorld};
+use crate::resources::{Avoidance3D, NavigationWorld3D};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
@@ -190,15 +190,15 @@ pub fn reset_navigation_obstacles_system(
 /// Apply every installed dimension's observations in one carving pass.
 pub fn apply_navigation_obstacles_system(
     observations: Res<NavigationObstacleObservations>,
-    mut nav_world: ResMut<NavigationWorld>,
+    mut nav_world: ResMut<NavigationWorld3D>,
 ) {
-    update_nav_mesh_obstacles(&observations.as_refs(), &mut nav_world);
+    update_nav_mesh_obstacles_3d(&observations.as_refs(), &mut nav_world);
 }
 
 /// Apply movement invalidation and carving for observations from any dimension.
-pub fn update_nav_mesh_obstacles(
+pub fn update_nav_mesh_obstacles_3d(
     observations: &[&dyn ObservedNavigationObstacle],
-    nav_world: &mut NavigationWorld,
+    nav_world: &mut NavigationWorld3D,
 ) {
     let mut seen: Vec<Entity> = Vec::new();
     let mut any_moved = false;

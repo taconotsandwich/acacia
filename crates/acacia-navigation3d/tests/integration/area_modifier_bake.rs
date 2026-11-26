@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{
-    BakeAreaModifier, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
+    BakeAreaModifier, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D,
 };
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::{Quat, Vec3};
@@ -29,8 +29,8 @@ fn quad_surface() -> BakeSurface {
     }
 }
 
-fn bake_settings() -> NavMeshBakeSettings {
-    NavMeshBakeSettings {
+fn bake_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
         cell_size: 0.5,
         cell_height: 0.2,
         min_region_area: 4,

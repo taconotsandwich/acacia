@@ -1,6 +1,5 @@
 use acacia_navigation3d::AreaModifierShape;
-use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
-use acacia_navigation3d::obstacle::ObstacleShape3D;
+use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -89,18 +88,12 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     if handle == 0 {
         return false;
     }
-    let rot = if rotation_y.is_finite() && rotation_y != 0.0 {
-        Quat::from_axis_angle(Vec3::Y, rotation_y)
-    } else {
-        Quat::IDENTITY
-    };
     registry::with_builder_mut(handle, |entry| {
-        entry.add_obstacle(BakeObstacle {
-            shape: ObstacleShape3D::Box {
-                half_extents: vec3_from_ffi(half_extents),
-            },
-            transform: (vec3_from_ffi(center), rot),
-        });
+        entry.add_obstacle_box(
+            vec3_from_ffi(center),
+            vec3_from_ffi(half_extents),
+            rotation_y,
+        );
     })
     .is_some()
 }
@@ -125,10 +118,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
         return false;
     }
     registry::with_builder_mut(handle, |entry| {
-        entry.add_obstacle(BakeObstacle {
-            shape: ObstacleShape3D::Cylinder { radius, height },
-            transform: (vec3_from_ffi(base), Quat::IDENTITY),
-        });
+        entry.add_obstacle_cylinder(vec3_from_ffi(base), height, radius);
     })
     .is_some()
 }

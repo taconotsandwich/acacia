@@ -2,9 +2,9 @@ use glam::{Vec2, Vec3};
 
 use super::SEAM_SNAP_EPS_SQ;
 use crate::bake::carve::polygon_aabb_2d;
-use crate::navmesh::NavMeshPolygon;
+use crate::navmesh::NavMeshPolygon3D;
 
-pub(super) fn clone_area_from_poly(poly: &NavMeshPolygon) -> u8 {
+pub(super) fn clone_area_from_poly(poly: &NavMeshPolygon3D) -> u8 {
     poly.area
 }
 
@@ -25,28 +25,28 @@ pub(super) fn intern_with_snap(vertex: Vec3, vertices: &mut Vec<Vec3>) -> u32 {
     index
 }
 
-pub(super) fn polygon_xz_aabb(poly: &NavMeshPolygon, vertices: &[Vec3]) -> (Vec2, Vec2) {
+pub(super) fn polygon_xz_aabb(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> (Vec2, Vec2) {
     polygon_aabb_2d(&polygon_xz(poly, vertices))
 }
 
-pub(super) fn polygon_xz(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec2> {
+pub(super) fn polygon_xz(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec2> {
     poly.vertex_indices
         .iter()
         .take(poly.vertex_count.min(6) as usize)
-        .filter(|&&index| index != NavMeshPolygon::SENTINEL)
+        .filter(|&&index| index != NavMeshPolygon3D::SENTINEL)
         .filter_map(|&index| vertices.get(index as usize))
         .map(|vertex| Vec2::new(vertex.x, vertex.z))
         .collect()
 }
 
-pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon, vertices: &[Vec3]) -> f32 {
+pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon3D, vertices: &[Vec3]) -> f32 {
     let mut sum = 0.0;
     let mut count = 0;
     for vertex in poly
         .vertex_indices
         .iter()
         .take(poly.vertex_count.min(6) as usize)
-        .filter(|&&index| index != NavMeshPolygon::SENTINEL)
+        .filter(|&&index| index != NavMeshPolygon3D::SENTINEL)
         .filter_map(|&index| vertices.get(index as usize))
     {
         sum += vertex.y;

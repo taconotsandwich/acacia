@@ -1,4 +1,5 @@
 use super::registry;
+use acacia_navigation3d::NavMeshBuilder3D;
 
 /// Allocate a fresh empty [`NavMeshBuilder3D`] and return its non-zero handle.
 /// Returns 0 only if the registry exhausts the u64 id space (effectively
@@ -28,7 +29,5 @@ pub extern "C" fn acacia_nav_builder_clear(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }
-    // Reset by overwriting with a fresh builder; preserves the entry's
-    // handle so caller code holding the id keeps working.
-    registry::replace_with_new_builder(handle)
+    registry::with_builder_mut(handle, NavMeshBuilder3D::clear).is_some()
 }

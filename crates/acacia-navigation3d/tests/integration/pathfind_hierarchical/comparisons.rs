@@ -44,12 +44,12 @@ fn funnel_output_matches_flat_a_star_chain() {
     let polys = vec![
         make_triangle(
             [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
         ),
-        make_triangle([1, 3, 2], [2, NavMeshPolygon::SENTINEL, 0]),
+        make_triangle([1, 3, 2], [2, NavMeshPolygon3D::SENTINEL, 0]),
         make_triangle(
             [1, 4, 3],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 1],
+            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
         ),
     ];
     let bvh_funnel = acacia_navigation3d::NavBvh::build(&polys, &vertices);

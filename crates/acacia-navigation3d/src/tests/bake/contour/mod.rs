@@ -104,7 +104,7 @@ fn trace_contours_emits_one_per_region() {
             }
         }
     }
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         max_simplification_error: 1.3,
         max_edge_length: 12.0,
         ..Default::default()

@@ -1,7 +1,7 @@
-//! Registration of tiled navmeshes onto the world's `NavigationWorld`.
+//! Registration of tiled navmeshes onto the world's `NavigationWorld3D`.
 
 use super::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
-use acacia_navigation3d::NavigationWorld;
+use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled, acacia_tiled_nav_create,
     acacia_tiled_nav_destroy,
@@ -20,7 +20,7 @@ fn nav_world_unregister_without_world_returns_false() {
 }
 
 /// End-to-end smoke: create a tiled mesh through the FFI, register it
-/// with a NavigationWorld backed by the FFI world pointer, then verify
+/// with a NavigationWorld3D backed by the FFI world pointer, then verify
 /// the registration round-trips and unregister removes it.
 #[test]
 fn nav_world_register_unregister_round_trip() {
@@ -31,14 +31,14 @@ fn nav_world_register_unregister_round_trip() {
     assert_ne!(h, 0);
 
     let mut world = World::new();
-    world.insert_resource(NavigationWorld::new());
+    world.insert_resource(NavigationWorld3D::new());
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
         scope.with_mut(|world| {
-            let nav = world.get_resource::<NavigationWorld>().unwrap();
+            let nav = world.get_resource::<NavigationWorld3D>().unwrap();
             assert!(
                 nav.tiled_navmesh(0).is_some(),
-                "register call must populate NavigationWorld::tiled_navmeshes"
+                "register call must populate NavigationWorld3D::tiled_navmeshes"
             );
         });
         // Re-registration under the same id overwrites and still returns true.
@@ -58,7 +58,7 @@ fn nav_world_register_rejects_unknown_handle() {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
     let mut world = World::new();
-    world.insert_resource(NavigationWorld::new());
+    world.insert_resource(NavigationWorld3D::new());
     enter_world(&mut world, |_| {
         // Handle u64::MAX is almost certainly not in the registry.
         assert_eq!(acacia_nav_world_register_tiled(0, u64::MAX), FFI_ERROR);

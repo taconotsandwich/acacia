@@ -18,7 +18,7 @@
 //!
 //! Body:
 //!   vertices           [f32; num_vertices * 3]
-//!   polygons           [NavMeshPolygon; num_polygons]   (52 bytes each)
+//!   polygons           [NavMeshPolygon3D; num_polygons]   (52 bytes each)
 //!     vertex_indices   [u32; 6]                          (24)
 //!     neighbors        [u32; 6]                          (24)
 //!     vertex_count     u8                                 (1)
@@ -52,7 +52,7 @@ use glam::Vec3;
 use thiserror::Error;
 
 use crate::bvh::{NavBvh, NavBvhNode};
-use crate::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon};
+use crate::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use crate::off_mesh_link::OffMeshLink;
 
 /// File magic identifying an ANAV blob.
@@ -216,7 +216,7 @@ fn write_vertices(buf: &mut Vec<u8>, vertices: &[Vec3]) {
     }
 }
 
-fn write_polygons(buf: &mut Vec<u8>, polygons: &[NavMeshPolygon]) {
+fn write_polygons(buf: &mut Vec<u8>, polygons: &[NavMeshPolygon3D]) {
     for poly in polygons {
         for v in poly.vertex_indices {
             buf.extend_from_slice(&v.to_le_bytes());
@@ -354,7 +354,7 @@ impl<'a> Cursor<'a> {
     }
 }
 
-fn read_polygon(cursor: &mut Cursor<'_>) -> Result<NavMeshPolygon, NavMeshDeserializeError> {
+fn read_polygon(cursor: &mut Cursor<'_>) -> Result<NavMeshPolygon3D, NavMeshDeserializeError> {
     let mut vertex_indices = [0u32; 6];
     for slot in vertex_indices.iter_mut() {
         *slot = cursor.read_u32()?;
@@ -366,7 +366,7 @@ fn read_polygon(cursor: &mut Cursor<'_>) -> Result<NavMeshPolygon, NavMeshDeseri
     let header = cursor.read_bytes(4)?;
     let vertex_count = header[0];
     let area = header[1];
-    Ok(NavMeshPolygon {
+    Ok(NavMeshPolygon3D {
         vertex_indices,
         neighbors,
         vertex_count,

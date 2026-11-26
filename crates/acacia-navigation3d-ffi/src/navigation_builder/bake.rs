@@ -1,5 +1,5 @@
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation3d::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::bake_tiled::{FfiNavMeshBakeSettings, insert_bake_tiled_output_for_builder};
@@ -39,8 +39,8 @@ pub extern "C" fn acacia_nav_builder_bake_tiled(
         id: agent_type_id,
         ..AgentType::default()
     };
-    let bake_settings: NavMeshBakeSettings = settings.into();
-    let output: TiledBakeOutput3D = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
+    let bake_settings: NavMeshBakeSettings3D = settings.into();
+    let output: TiledBakeOutput = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
         Ok(o) => o,
         Err(err) => {
             set_last_error(&format!("bake_tiled failed: {err}"));

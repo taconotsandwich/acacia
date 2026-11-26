@@ -1,7 +1,7 @@
 //! The bake/free helpers and the transient world the managed test suite uses
 //! as fixtures.
 
-use acacia_navigation3d::NavigationWorld;
+use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
     acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
@@ -120,7 +120,7 @@ fn test_world_uninstall_refuses_handles_other_than_the_pinned_world() {
     assert!(!acacia_test_world_uninstall(u64::MAX));
     // The refused calls left the pinned world in place.
     assert_eq!(
-        read_world(|world| world.get_resource::<NavigationWorld>().is_some()),
+        read_world(|world| world.get_resource::<NavigationWorld3D>().is_some()),
         Some(true)
     );
 

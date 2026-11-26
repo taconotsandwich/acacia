@@ -27,7 +27,9 @@ pub(crate) mod voxelize;
 
 mod area_modifiers;
 mod collect;
+mod output;
 pub use collect::add_area_modifiers_from_world;
+pub use output::TiledBakeOutput;
 
 pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::{Aabb3D, rebake_region};
@@ -109,7 +111,7 @@ pub struct BakeAreaModifier {
 /// Bake-time parameters controlling voxelization granularity, region size,
 /// and detail mesh accuracy. Defaults follow the Recast reference values.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NavMeshBakeSettings {
+pub struct NavMeshBakeSettings3D {
     /// Voxel cell size (horizontal). Smaller = more accurate, slower bake.
     pub cell_size: f32,
     /// Voxel cell height (vertical).
@@ -142,13 +144,13 @@ pub struct NavMeshBakeSettings {
     pub two_sided_surfaces: bool,
 }
 
-impl Default for NavMeshBakeSettings {
+impl Default for NavMeshBakeSettings3D {
     fn default() -> Self {
         Self::from(&NavigationBakeDefaults::default())
     }
 }
 
-impl From<&NavigationBakeDefaults> for NavMeshBakeSettings {
+impl From<&NavigationBakeDefaults> for NavMeshBakeSettings3D {
     /// The project's `[navigation.bake]` defaults, with the built-in values
     /// for the fields the project table does not carry.
     fn from(defaults: &NavigationBakeDefaults) -> Self {
@@ -170,7 +172,7 @@ impl From<&NavigationBakeDefaults> for NavMeshBakeSettings {
 
 /// Errors produced by the baking pipeline.
 #[derive(Debug, Error)]
-pub enum BakeError {
+pub enum BakeError3D {
     /// No input geometry was provided.
     #[error("no input geometry to bake")]
     NoGeometry,
@@ -189,24 +191,6 @@ pub enum BakeError {
     InternalError(String),
 }
 
-/// Output of a tile-aware bake: per-tile ATIL blobs keyed by [`TileCoord`].
-///
-/// The wrap-and-split bake pipeline first bakes the full mesh via the
-/// existing pipeline, then partitions the result into tile-sized fragments
-/// (via [`NavMeshTile3D::from_navmesh`]) and serializes each fragment to ATIL
-/// bytes that any [`crate::tiled::TiledNavMesh3D::load_tile_from_bytes`] caller
-/// can consume directly. Empty tiles (no polygons after partition) are
-/// elided so callers don't have to filter them.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TiledBakeOutput3D {
-    /// Per-tile ATIL bytes, addressable by [`TileCoord`]. Each blob is a
-    /// standalone tile envelope that can be loaded into a
-    /// [`crate::tiled::TiledNavMesh3D`] of the same `tile_size`.
-    pub tiles: std::collections::HashMap<crate::tiled::TileCoord, Vec<u8>>,
-    /// Uniform tile size (world units) used to partition the mesh.
-    pub tile_size: f32,
-}
-
 /// Handle returned by [`NavMeshBuilder3D::bake_async`]. Polled for completion.
 ///
 /// Internally a `flume::bounded(1)` receiver populated by the worker thread.
@@ -218,21 +202,21 @@ pub struct BakeHandle {
 
 enum BakeHandleState {
     /// Result already available (synchronous fast path or post-take).
-    Ready(Option<Box<Result<NavMesh3D, BakeError>>>),
+    Ready(Option<Box<Result<NavMesh3D, BakeError3D>>>),
     /// Background worker pending; channel resolves to the final result.
-    Pending(flume::Receiver<Result<NavMesh3D, BakeError>>),
+    Pending(flume::Receiver<Result<NavMesh3D, BakeError3D>>),
 }
 
 impl BakeHandle {
     /// Construct a handle whose result is immediately available.
-    pub(crate) fn ready(result: Result<NavMesh3D, BakeError>) -> Self {
+    pub(crate) fn ready(result: Result<NavMesh3D, BakeError3D>) -> Self {
         Self {
             state: BakeHandleState::Ready(Some(Box::new(result))),
         }
     }
 
     /// Construct a handle backed by a worker receiver.
-    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh3D, BakeError>>) -> Self {
+    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh3D, BakeError3D>>) -> Self {
         Self {
             state: BakeHandleState::Pending(rx),
         }
@@ -249,7 +233,7 @@ impl BakeHandle {
 
     /// Take the result if it is ready. Returns `None` while the handle is
     /// still pending or has already been consumed.
-    pub fn try_take(&mut self) -> Option<Result<NavMesh3D, BakeError>> {
+    pub fn try_take(&mut self) -> Option<Result<NavMesh3D, BakeError3D>> {
         match &mut self.state {
             BakeHandleState::Ready(slot) => slot.take().map(|result| *result),
             BakeHandleState::Pending(rx) => match rx.try_recv() {
@@ -260,7 +244,7 @@ impl BakeHandle {
                 Err(flume::TryRecvError::Empty) => None,
                 Err(flume::TryRecvError::Disconnected) => {
                     self.state = BakeHandleState::Ready(None);
-                    Some(Err(BakeError::InternalError(
+                    Some(Err(BakeError3D::InternalError(
                         "bake worker thread terminated without producing a result".into(),
                     )))
                 }
@@ -269,15 +253,15 @@ impl BakeHandle {
     }
 
     /// Block until the result is available, then consume it.
-    pub fn wait(mut self) -> Result<NavMesh3D, BakeError> {
+    pub fn wait(mut self) -> Result<NavMesh3D, BakeError3D> {
         match std::mem::replace(&mut self.state, BakeHandleState::Ready(None)) {
             BakeHandleState::Ready(slot) => slot.map(|result| *result).unwrap_or_else(|| {
-                Err(BakeError::InternalError(
+                Err(BakeError3D::InternalError(
                     "bake handle consumed before completion".into(),
                 ))
             }),
             BakeHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| {
-                Err(BakeError::InternalError(
+                Err(BakeError3D::InternalError(
                     "bake worker channel disconnected".into(),
                 ))
             }),
@@ -326,6 +310,35 @@ impl NavMeshBuilder3D {
     /// Add an obstacle to the bake input.
     pub fn add_obstacle(&mut self, obstacle: BakeObstacle) {
         self.obstacles.push(obstacle);
+    }
+
+    /// Add a box obstacle centred at `center`, rotated around the Y axis.
+    pub fn add_obstacle_box(&mut self, center: Vec3, half_extents: Vec3, rotation_y: f32) {
+        let rotation = if rotation_y.is_finite() && rotation_y != 0.0 {
+            Quat::from_axis_angle(Vec3::Y, rotation_y)
+        } else {
+            Quat::IDENTITY
+        };
+        self.add_obstacle(BakeObstacle {
+            shape: ObstacleShape3D::Box { half_extents },
+            transform: (center, rotation),
+        });
+    }
+
+    /// Add a vertically oriented cylinder obstacle.
+    pub fn add_obstacle_cylinder(&mut self, base: Vec3, height: f32, radius: f32) {
+        self.add_obstacle(BakeObstacle {
+            shape: ObstacleShape3D::Cylinder { radius, height },
+            transform: (base, Quat::IDENTITY),
+        });
+    }
+
+    /// Remove all staged bake input while retaining the progress callback.
+    pub fn clear(&mut self) {
+        self.surfaces.clear();
+        self.obstacles.clear();
+        self.off_mesh_links.clear();
+        self.area_modifiers.clear();
     }
 
     /// Add an off-mesh link to the bake input.
@@ -381,10 +394,10 @@ impl NavMeshBuilder3D {
     pub fn bake(
         &self,
         agent_type: &AgentType,
-        settings: &NavMeshBakeSettings,
-    ) -> Result<NavMesh3D, BakeError> {
+        settings: &NavMeshBakeSettings3D,
+    ) -> Result<NavMesh3D, BakeError3D> {
         if self.surfaces.is_empty() {
-            return Err(BakeError::NoGeometry);
+            return Err(BakeError3D::NoGeometry);
         }
 
         // Reject non-positive / non-finite voxel granularity up-front. A
@@ -393,13 +406,13 @@ impl NavMeshBuilder3D {
         // 4000x4000 voxels with a multi-minute bake. Returning
         // DegenerateInput surfaces the bad input to the caller immediately.
         if !settings.cell_size.is_finite() || settings.cell_size <= 0.0 {
-            return Err(BakeError::DegenerateInput(format!(
+            return Err(BakeError3D::DegenerateInput(format!(
                 "cell_size must be positive and finite, got {}",
                 settings.cell_size
             )));
         }
         if !settings.cell_height.is_finite() || settings.cell_height <= 0.0 {
-            return Err(BakeError::DegenerateInput(format!(
+            return Err(BakeError3D::DegenerateInput(format!(
                 "cell_height must be positive and finite, got {}",
                 settings.cell_height
             )));
@@ -410,11 +423,11 @@ impl NavMeshBuilder3D {
             Some((mn, mx)) => (mn, mx),
             None => match voxelize::compute_bounds(&self.surfaces) {
                 Some(b) => b,
-                None => return Err(BakeError::NoGeometry),
+                None => return Err(BakeError3D::NoGeometry),
             },
         };
         if !bmin.is_finite() || !bmax.is_finite() {
-            return Err(BakeError::DegenerateInput(
+            return Err(BakeError3D::DegenerateInput(
                 "bake bounds are non-finite".into(),
             ));
         }
@@ -485,8 +498,8 @@ impl NavMeshBuilder3D {
     pub fn bake_for_agent_types(
         &self,
         agent_types: &[AgentType],
-        settings: &NavMeshBakeSettings,
-    ) -> Vec<(u32, Result<NavMesh3D, BakeError>)> {
+        settings: &NavMeshBakeSettings3D,
+    ) -> Vec<(u32, Result<NavMesh3D, BakeError3D>)> {
         let mut out = Vec::with_capacity(agent_types.len());
         for agent_type in agent_types {
             let result = self.bake(agent_type, settings);
@@ -497,7 +510,7 @@ impl NavMeshBuilder3D {
 
     /// Tile-aware bake using the wrap-and-split approach: bake the full
     /// mesh via [`Self::bake`], then partition the resulting [`NavMesh3D`]
-    /// into per-tile [`crate::tiled::NavMeshTile3D`] fragments and serialize
+    /// into per-tile [`crate::tiled::NavMeshTile`] fragments and serialize
     /// each fragment to its own ATIL envelope.
     ///
     /// Wrap-and-split keeps the Recast region-building pass on the full
@@ -510,19 +523,19 @@ impl NavMeshBuilder3D {
     /// Empty tiles (no polygons after partition) are elided from the
     /// returned map so callers don't have to filter them.
     ///
-    /// Returns [`BakeError::InvalidSettings`] when `tile_size` is not
+    /// Returns [`BakeError3D::InvalidSettings`] when `tile_size` is not
     /// strictly positive and finite; propagates any error from the
     /// underlying [`Self::bake`] call otherwise.
     pub fn bake_tiled(
         &self,
         tile_size: f32,
         agent_type: &AgentType,
-        settings: &NavMeshBakeSettings,
-    ) -> Result<TiledBakeOutput3D, BakeError> {
+        settings: &NavMeshBakeSettings3D,
+    ) -> Result<TiledBakeOutput, BakeError3D> {
         use crate::pathfind::astar::polygon_centroid;
-        use crate::tiled::{NavMeshTile3D, TileCoord, write_tile};
+        use crate::tiled::{NavMeshTile, TileCoord, write_tile};
         if !tile_size.is_finite() || tile_size <= 0.0 {
-            return Err(BakeError::InvalidSettings {
+            return Err(BakeError3D::InvalidSettings {
                 reason: format!("tile_size must be positive and finite, got {}", tile_size),
             });
         }
@@ -531,7 +544,7 @@ impl NavMeshBuilder3D {
         // navmesh; any DegenerateInput / NoGeometry errors bubble up.
         let full_mesh = self.bake(agent_type, settings)?;
 
-        let mut out = TiledBakeOutput3D {
+        let mut out = TiledBakeOutput {
             tiles: std::collections::HashMap::new(),
             tile_size,
         };
@@ -546,7 +559,7 @@ impl NavMeshBuilder3D {
 
         // Compute the set of tile coordinates that actually have polygons by
         // bucketing each polygon's centroid into a tile. This matches
-        // `NavMeshTile3D::from_navmesh`'s "polygon belongs to whichever tile
+        // `NavMeshTile::from_navmesh`'s "polygon belongs to whichever tile
         // its centroid lies in" rule, so we only emit tiles that will be
         // non-empty after partition. No AABB walk / EPSILON dodge needed:
         // polygon membership drives tile emission directly.
@@ -567,7 +580,7 @@ impl NavMeshBuilder3D {
         }
 
         for coord in coords {
-            let tile = NavMeshTile3D::from_navmesh(&full_mesh, coord, tile_size);
+            let tile = NavMeshTile::from_navmesh(&full_mesh, coord, tile_size);
             if tile.polygon_count() == 0 {
                 // Defensive: the centroid-bucketing above is exact, so this
                 // path should not trip in practice. Keep the guard so a
@@ -587,16 +600,20 @@ impl NavMeshBuilder3D {
     /// Clones the builder onto a `std::thread::spawn` worker and returns a
     /// [`BakeHandle`] backed by a `flume::bounded(1)` channel. Polling cost
     /// is one channel `try_recv` per call.
-    pub fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings) -> BakeHandle {
+    pub fn bake_async(
+        &self,
+        agent_type: &AgentType,
+        settings: &NavMeshBakeSettings3D,
+    ) -> BakeHandle {
         // Fast path: empty input is rejected synchronously so callers can
         // observe NoGeometry without spinning up a thread.
         if self.surfaces.is_empty() {
-            return BakeHandle::ready(Err(BakeError::NoGeometry));
+            return BakeHandle::ready(Err(BakeError3D::NoGeometry));
         }
         let builder = self.clone();
         let agent = agent_type.clone();
         let settings = settings.clone();
-        let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError>>(1);
+        let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError3D>>(1);
         std::thread::spawn(move || {
             let result = builder.bake(&agent, &settings);
             let _ = tx.send(result);
@@ -604,3 +621,7 @@ impl NavMeshBuilder3D {
         BakeHandle::from_receiver(rx)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/bake/builder/mod.rs"]
+mod tests;

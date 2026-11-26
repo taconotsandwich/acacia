@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation3d::{NavPath3D, NavigationWorld, PathHandle};
+use acacia_navigation3d::{NavPath3D, NavigationWorld3D, PathHandle3D};
 use acacia_scripting_core::abi::{ArgError, query_out_slice};
 use acacia_scripting_core::report;
 
@@ -15,12 +15,12 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 
-/// State of an async pathfind handle. We promote the underlying `PathHandle`
+/// State of an async pathfind handle. We promote the underlying `PathHandle3D`
 /// into an owned `NavPath3D` once the result is available, so that repeated
 /// `try_take` calls (e.g. "probe size then copy") return the same path
 /// without re-resolving the channel.
 pub(super) enum HandleState {
-    Pending(PathHandle),
+    Pending(PathHandle3D),
     Ready(NavPath3D),
 }
 
@@ -39,7 +39,7 @@ impl HandleRegistry {
         }
     }
 
-    pub(super) fn insert(&mut self, handle: PathHandle) -> u64 {
+    pub(super) fn insert(&mut self, handle: PathHandle3D) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.checked_add(1).unwrap_or(1);
         self.entries.insert(id, HandleState::Pending(handle));
@@ -86,12 +86,12 @@ pub unsafe extern "C" fn acacia_nav_find_path(
             return ERROR_INVALID_ARG;
         }
     };
-    let path = match read_resource_optional::<NavigationWorld, _>(|nav| {
+    let path = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.find_path(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
         Some(Some(path)) => Some(path),
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             None
         }
         None => {
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_nav_find_path(
     }
 }
 
-/// Begin an async pathfind. Returns 0 on error (no NavigationWorld), or a
+/// Begin an async pathfind. Returns 0 on error (no NavigationWorld3D), or a
 /// non-zero opaque handle id on success.
 ///
 /// # Safety
@@ -126,12 +126,12 @@ pub extern "C" fn acacia_nav_find_path_async(
     goal: FfiVec3,
     agent_type_id: u32,
 ) -> u64 {
-    let handle = match write_resource_optional::<NavigationWorld, _>(|nav| {
+    let handle = match write_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
         Some(Some(handle)) => handle,
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             return 0;
         }
         None => {
@@ -250,12 +250,12 @@ pub extern "C" fn acacia_nav_sample_position(
         report("out_hit", ArgError::Null { len: None });
         return FFI_ERROR;
     }
-    let hit = match read_resource_optional::<NavigationWorld, _>(|nav| {
+    let hit = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)
     }) {
         Some(Some(hit)) => hit,
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             return FFI_ERROR;
         }
         None => {
@@ -292,13 +292,12 @@ pub extern "C" fn acacia_nav_raycast(
         report("out_hit", ArgError::Null { len: None });
         return FFI_ERROR;
     }
-    let result = match read_resource_optional::<NavigationWorld, _>(|nav| {
-        nav.get_query(agent_type_id)
-            .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))
+    let result = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
+        nav.raycast(vec3_from_ffi(start), vec3_from_ffi(end), agent_type_id)
     }) {
         Some(Some(result)) => result,
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             return FFI_ERROR;
         }
         None => {
@@ -331,12 +330,12 @@ pub extern "C" fn acacia_nav_raycast(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
-    match read_resource_optional::<NavigationWorld, _>(|nav| {
+    match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
         Some(Some(reachable)) => ffi_bool(reachable),
         Some(None) => {
-            set_last_error("NavigationWorld resource not found");
+            set_last_error("NavigationWorld3D resource not found");
             FFI_ERROR
         }
         None => {

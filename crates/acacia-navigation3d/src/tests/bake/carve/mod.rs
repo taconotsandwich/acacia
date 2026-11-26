@@ -83,11 +83,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             // Edge 0: (idx(c, r) -> idx(c+1, r)) bottom -> south neighbor.
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
@@ -104,12 +104,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -182,7 +182,7 @@ fn carve_repairs_neighbor_indices() {
     assert_ne!(carved.polygons().len(), base.polygons().len());
     for poly in carved.polygons() {
         for &nb in &poly.neighbors[..poly.vertex_count.min(6) as usize] {
-            if nb == NavMeshPolygon::SENTINEL {
+            if nb == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
             assert!(

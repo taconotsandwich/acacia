@@ -14,7 +14,7 @@ use crate::off_mesh_link::OffMeshLink;
 /// its neighbors. Unused slots in `vertex_indices` / `neighbors` are set to
 /// [`Self::SENTINEL`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct NavMeshPolygon {
+pub struct NavMeshPolygon3D {
     /// Vertex indices (up to `max_verts_per_poly`, unused slots set to `u32::MAX`).
     pub vertex_indices: [u32; 6],
     /// Neighbor polygon indices per edge (`u32::MAX` = border edge).
@@ -25,12 +25,12 @@ pub struct NavMeshPolygon {
     pub area: u8,
 }
 
-impl NavMeshPolygon {
+impl NavMeshPolygon3D {
     /// Sentinel marking an unused vertex / neighbor slot.
     pub const SENTINEL: u32 = u32::MAX;
 }
 
-impl Default for NavMeshPolygon {
+impl Default for NavMeshPolygon3D {
     fn default() -> Self {
         Self {
             vertex_indices: [Self::SENTINEL; 6],
@@ -42,7 +42,7 @@ impl Default for NavMeshPolygon {
 }
 
 /// Identifier for a hierarchical pathfinding cluster. Clusters are dense and
-/// 0-indexed. `NavMeshPolygon::CLUSTER_NONE` (`u16::MAX`) marks polygons that
+/// 0-indexed. `NavMeshPolygon3D::CLUSTER_NONE` (`u16::MAX`) marks polygons that
 /// were not assigned a cluster (rare; the bake pass assigns every reachable
 /// polygon).
 pub type ClusterId = u16;
@@ -79,7 +79,7 @@ impl ClusterPortal {
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct NavMesh3D {
     pub(crate) vertices: Vec<Vec3>,
-    pub(crate) polygons: Vec<NavMeshPolygon>,
+    pub(crate) polygons: Vec<NavMeshPolygon3D>,
     pub(crate) detail_vertices: Vec<Vec3>,
     pub(crate) detail_triangles: Vec<[u8; 4]>,
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
@@ -131,7 +131,7 @@ impl NavMesh3D {
     }
 
     /// Polygons, each with adjacency information.
-    pub fn polygons(&self) -> &[NavMeshPolygon] {
+    pub fn polygons(&self) -> &[NavMeshPolygon3D] {
         &self.polygons
     }
 
@@ -231,7 +231,7 @@ impl NavMesh3D {
     pub fn set_for_test(
         &mut self,
         vertices: Vec<Vec3>,
-        polygons: Vec<NavMeshPolygon>,
+        polygons: Vec<NavMeshPolygon3D>,
         area_ids: Vec<u8>,
         bvh: crate::bvh::NavBvh,
     ) {
@@ -260,7 +260,7 @@ impl NavMesh3D {
     pub fn from_baked(
         agent_type_id: u32,
         vertices: Vec<Vec3>,
-        polygons: Vec<NavMeshPolygon>,
+        polygons: Vec<NavMeshPolygon3D>,
         area_ids: Vec<u8>,
         detail_vertices: Vec<Vec3>,
         detail_triangles: Vec<[u8; 4]>,
@@ -302,7 +302,7 @@ fn compute_bounds(vertices: &[Vec3]) -> (Vec3, Vec3) {
 }
 
 /// Bake-time statistics for a loaded navmesh. Returned by
-/// [`crate::NavigationWorld::navmesh_stats`] for the editor's Navigation
+/// [`crate::NavigationWorld3D::navmesh_stats`] for the editor's Navigation
 /// window to display "X vertices, Y polygons, Z bytes".
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavMeshStats3D {

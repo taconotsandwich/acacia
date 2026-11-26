@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
 use acacia_ecs::world::World;
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavigationWorld};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_navigation3d_ffi::FfiNavMeshHit;
 use acacia_navigation3d_ffi::{
     acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_is_reachable,
@@ -31,11 +31,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let triangle_idx =
         |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 t_a_n[0] = triangle_idx(c, r - 1, 1);
             }
@@ -50,7 +50,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             area_ids.push(AREA_WALKABLE);
 
-            let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+            let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 t_b_n[0] = triangle_idx(c + 1, r, 0);
             }
@@ -73,16 +73,16 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = verts[0];
     vertex_indices[1] = verts[1];
     vertex_indices[2] = verts[2];
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[0] = neighbors[0];
     ns[1] = neighbors[1];
     ns[2] = neighbors[2];
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors: ns,
         vertex_count: 3,
@@ -92,7 +92,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 fn setup_world_with_navmesh() -> World {
     let mut world = World::new();
-    let mut nav = NavigationWorld::new();
+    let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, flat_grid_navmesh(10, 10));
     world.insert_resource(nav);
     world

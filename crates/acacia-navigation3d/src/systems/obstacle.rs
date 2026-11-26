@@ -61,7 +61,7 @@ impl ObservedNavigationObstacle for ObservedObstacle3D {
 }
 
 /// Collect 3D obstacles and queue them for the shared carving pass.
-pub fn nav_mesh_obstacle_system(
+pub fn nav_mesh_obstacle_system_3d(
     obstacles: ObstacleQuery3D<'_>,
     mut observations: ResMut<NavigationObstacleObservations>,
     mut avoidance: ResMut<Avoidance3D>,

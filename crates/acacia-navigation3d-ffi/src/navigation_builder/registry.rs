@@ -44,13 +44,6 @@ pub(super) fn remove_builder(handle: u64) -> bool {
     reg.entries.remove(&handle).is_some()
 }
 
-pub(super) fn replace_with_new_builder(handle: u64) -> bool {
-    with_builder_mut(handle, |entry| {
-        *entry = NavMeshBuilder3D::new();
-    })
-    .is_some()
-}
-
 pub(super) fn with_builder_mut<R>(
     handle: u64,
     f: impl FnOnce(&mut NavMeshBuilder3D) -> R,

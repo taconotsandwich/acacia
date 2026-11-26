@@ -9,8 +9,8 @@ use std::path::Path;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, write_tile};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, write_tile};
 use acacia_navigation3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
@@ -66,38 +66,38 @@ fn grid_tile_bytes() -> Vec<u8> {
         }
     }
     let vidx = |x: usize, z: usize| -> u32 { (z * 11 + x) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::new();
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::new();
     let mut areas: Vec<u8> = Vec::new();
     let pidx = |x: usize, z: usize| -> u32 { (z * 10 + x) as u32 };
     for z in 0..10 {
         for x in 0..10 {
-            let mut vi = [NavMeshPolygon::SENTINEL; 6];
+            let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
             vi[0] = vidx(x, z);
             vi[1] = vidx(x + 1, z);
             vi[2] = vidx(x + 1, z + 1);
             vi[3] = vidx(x, z + 1);
-            let mut ns = [NavMeshPolygon::SENTINEL; 6];
+            let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
             ns[0] = if z > 0 {
                 pidx(x, z - 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[1] = if x < 9 {
                 pidx(x + 1, z)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[2] = if z < 9 {
                 pidx(x, z + 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[3] = if x > 0 {
                 pidx(x - 1, z)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices: vi,
                 neighbors: ns,
                 vertex_count: 4,
@@ -109,7 +109,7 @@ fn grid_tile_bytes() -> Vec<u8> {
     let bvh = NavBvh::build(&polys, &vertices);
     let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
-    write_tile(&NavMeshTile3D::from_navmesh(
+    write_tile(&NavMeshTile::from_navmesh(
         &mesh,
         TileCoord::new(0, 0),
         10.0,
