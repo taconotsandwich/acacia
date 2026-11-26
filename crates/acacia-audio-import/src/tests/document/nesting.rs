@@ -1,7 +1,7 @@
 //! What an event nests across the documents of a project, held to the rule the
 //! runtime starts events by when any document of it imports.
 
-use super::audio_project::Project;
+use super::project::Project;
 
 fn event(instrument: &str) -> String {
     format!(

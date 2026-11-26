@@ -38,7 +38,7 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::test_with_audio(false);
+    let importer = AcaciaDataImporter::test_default();
     for (type_name, package) in [
         (
             "acacia.animation2d.spriteanimationclip",
@@ -81,7 +81,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::test_with_audio(false)
+    let result = AcaciaDataImporter::test_default()
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -437,17 +437,3 @@ fn typed_importers_name_the_field_they_refuse() {
         assert_eq!(error.import_field(), Some(field), "{error}");
     }
 }
-
-#[cfg(feature = "acacia-audio")]
-mod audio_children;
-#[cfg(feature = "acacia-audio")]
-#[path = "audio.rs"]
-mod audio_documents;
-#[cfg(feature = "acacia-audio")]
-mod audio_nesting;
-#[cfg(feature = "acacia-audio")]
-mod audio_project;
-#[cfg(feature = "acacia-audio")]
-mod audio_refusal_parity;
-#[cfg(feature = "acacia-audio")]
-mod audio_targets;

@@ -4,7 +4,6 @@
 //! selects the importer registered for that type; every other type is baked
 //! into the runtime binary-value format.
 
-use std::fs;
 use std::sync::Arc;
 
 use acacia_asset::{
@@ -12,10 +11,8 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import_core::ImporterRegistry;
-use acacia_import_core::source::AcaciaDataSource;
-use acacia_import_core::typed;
 use acacia_import_core::typed_data::{
-    self, ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporter, TypedDataImporters,
+    ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporter, TypedDataImporters,
 };
 
 pub struct AcaciaDataImporter {
@@ -44,13 +41,6 @@ pub(crate) fn register_unconditional_typed_data(registry: &mut impl ImporterRegi
     }
 }
 
-#[cfg(feature = "acacia-audio")]
-pub(crate) fn register_audio_typed_data(registry: &mut impl ImporterRegistry) {
-    for importer in audio::importers() {
-        registry.register_typed_data(importer);
-    }
-}
-
 #[cfg(test)]
 struct TestTypedDataRegistry {
     typed: TypedDataImporters,
@@ -71,26 +61,12 @@ impl ImporterRegistry for TestTypedDataRegistry {
 
 #[cfg(test)]
 impl AcaciaDataImporter {
-    pub(crate) fn test_with_audio(audio_enabled: bool) -> Self {
+    pub(crate) fn test_default() -> Self {
         let mut registry = TestTypedDataRegistry {
             typed: TypedDataImporters::reserved(),
         };
-        for importer in unconditional_typed_data_importers() {
-            registry.typed.insert(importer);
-        }
-        #[cfg(feature = "acacia-audio")]
-        if audio_enabled {
-            for importer in audio::importers() {
-                registry.typed.insert(importer);
-            }
-        }
-        #[cfg(not(feature = "acacia-audio"))]
-        let _ = audio_enabled;
+        register_unconditional_typed_data(&mut registry);
         Self::new(registry.typed)
-    }
-
-    pub(crate) fn test_default() -> Self {
-        Self::test_with_audio(true)
     }
 }
 
@@ -109,13 +85,7 @@ impl Importer for AcaciaDataImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let text = fs::read_to_string(request.source_path())?;
-        let source = AcaciaDataSource::parse(request.source_path(), &text)?;
-        let type_name = source.type_name()?;
-        match self.typed.get(&type_name) {
-            Some(importer) => importer.analyze(request, source),
-            None => typed_data::import_analysis(&format!("type:{type_name}")),
-        }
+        self.typed.analyze(request)
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
@@ -127,13 +97,7 @@ impl Importer for AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let text = fs::read_to_string(ctx.source_path())?;
-        let source = AcaciaDataSource::parse(ctx.source_path(), &text)?;
-        let type_name = source.type_name()?;
-        match self.typed.get(&type_name) {
-            Some(importer) => importer.execute(ctx, source),
-            None => typed::bake_typed_acaciadata(ctx, type_name, source),
-        }
+        self.typed.execute(ctx)
     }
 }
 
@@ -141,8 +105,6 @@ impl Importer for AcaciaDataImporter {
 #[path = "tests/acaciadata_importer/mod.rs"]
 mod tests;
 
-#[cfg(feature = "acacia-audio")]
-mod audio;
 mod materials;
 mod shape_profile;
 mod tilesets3d;

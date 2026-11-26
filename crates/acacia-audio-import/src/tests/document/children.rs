@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ImporterSettings, hash_file};
-use acacia_audio::AudioEventDefinition;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_loader::{AssetLoader, LoadContext};
 
@@ -64,9 +64,7 @@ fn imported_segment(dir: &Path, name: &str, text: &str) -> (AssetId, std::path::
         dir.join("cache").to_str().unwrap(),
         ImporterSettings::empty(),
     );
-    let result = AcaciaDataImporter::test_with_audio(true)
-        .execute(&request, &mut ())
-        .unwrap();
+    let result = importer().execute(&request).unwrap();
     (asset, result.outputs[0].output_path.clone().into())
 }
 
@@ -125,7 +123,7 @@ fn import_switch(
     .unwrap()
     .with_dependency_objects(objects)
     .unwrap();
-    let result = AcaciaDataImporter::test_with_audio(true).execute(&request, &mut ())?;
+    let result = importer().execute(&request)?;
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     Ok(AudioEventLoader
         .load(&bytes, &mut LoadContext::new(asset))

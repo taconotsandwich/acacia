@@ -14,15 +14,18 @@
 use std::path::PathBuf;
 
 use acacia_asset::ImporterSettings;
-use acacia_audio::{
-    AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
-    AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
+use acacia_audio_core::AudioError;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::schema::{
+    AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
 };
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::{Asset, AssetId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::audio_project::Project;
+use super::project::Project;
 use super::*;
 
 #[test]
@@ -42,10 +45,7 @@ fn import_and_the_runtime_refuse_what_the_audio_editor_refuses() {
             dir.path().join("cache").to_str().unwrap(),
             ImporterSettings::empty(),
         );
-        if AcaciaDataImporter::test_with_audio(true)
-            .execute(&request, &mut ())
-            .is_ok()
-        {
+        if importer().execute(&request).is_ok() {
             accepted.push(format!("{name}: imported"));
         }
         match runtime_load(type_name, text) {

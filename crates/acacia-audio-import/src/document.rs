@@ -10,11 +10,14 @@ use std::sync::Arc;
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
 };
-use acacia_audio::{
-    AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
-    AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
-};
+use acacia_audio_core::AudioError;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::schema::{
+    AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
+};
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::Asset;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::Serialize;
@@ -437,5 +440,5 @@ fn visit_string_value(
 }
 
 #[cfg(test)]
-#[path = "../../tests/acaciadata_importer/audio_language.rs"]
-mod language_tests;
+#[path = "tests/document/mod.rs"]
+mod tests;

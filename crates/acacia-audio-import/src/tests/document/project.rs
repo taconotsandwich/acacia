@@ -110,7 +110,7 @@ impl Project {
         .unwrap()
         .with_dependency_objects(objects)
         .unwrap();
-        let result = importer().execute(&request, &mut ())?;
+        let result = importer().execute(&request)?;
         let object = PathBuf::from(&result.outputs[0].output_path);
         let bytes = fs::read(&object).unwrap();
         self.objects.insert(id, object);
@@ -142,8 +142,4 @@ impl Project {
             }
         }
     }
-}
-
-fn importer() -> AcaciaDataImporter {
-    AcaciaDataImporter::test_with_audio(true)
 }

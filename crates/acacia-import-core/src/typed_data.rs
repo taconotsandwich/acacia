@@ -1,6 +1,7 @@
 //! The importers of `.acaciadata` types, by `type` header.
 
 use std::collections::HashMap;
+use std::fs;
 use std::sync::Arc;
 
 use acacia_asset::{
@@ -109,6 +110,36 @@ impl TypedDataImporters {
 
     pub fn get(&self, type_name: &str) -> Option<&Arc<dyn TypedDataImporter>> {
         self.0.get(type_name)
+    }
+
+    /// The analysis of the source of `request`, by the importer of its `type`
+    /// header; a type with none analyzes as generic typed data.
+    pub fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let text = fs::read_to_string(request.source_path())?;
+        let source = AcaciaDataSource::parse(request.source_path(), &text)?;
+        let type_name = source.type_name()?;
+        match self.get(&type_name) {
+            Some(importer) => importer.analyze(request, source),
+            None => import_analysis(&format!("type:{type_name}")),
+        }
+    }
+
+    /// Import the source of `request` with the importer of its `type` header;
+    /// a type with none bakes as generic typed data.
+    pub fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        let text = fs::read_to_string(request.source_path())?;
+        let source = AcaciaDataSource::parse(request.source_path(), &text)?;
+        let type_name = source.type_name()?;
+        match self.get(&type_name) {
+            Some(importer) => importer.execute(request, source),
+            None => crate::typed::bake_typed_acaciadata(request, type_name, source),
+        }
     }
 }
 

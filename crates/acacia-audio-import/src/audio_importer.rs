@@ -6,9 +6,9 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType,
     ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
-use acacia_audio::{AudioClipLoadType, AudioCodec};
 use acacia_audio_codec::stream::imported::write_imported_audio_header;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
+use acacia_audio_core::clip::{AudioClipLoadType, AudioCodec};
 use serde::Deserialize;
 
 mod convert;
@@ -119,8 +119,8 @@ pub enum AudioImportAmbisonic {
 }
 
 impl AudioImportAmbisonic {
-    fn resolve(self, source: &Path) -> Option<acacia_audio::AmbisonicFormat> {
-        use acacia_audio::AmbisonicFormat;
+    fn resolve(self, source: &Path) -> Option<acacia_audio_core::channels::AmbisonicFormat> {
+        use acacia_audio_core::channels::AmbisonicFormat;
         match self {
             Self::None => None,
             Self::Ambix => Some(AmbisonicFormat::Ambix),
@@ -308,7 +308,7 @@ impl Importer for AudioImporter {
         fs::write(&output_path, &data)?;
         Ok(ImportResult::single(
             ctx.asset_id(),
-            <acacia_audio::AudioClip as acacia_core::Asset>::TYPE_NAME,
+            <acacia_audio_core::clip::AudioClip as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

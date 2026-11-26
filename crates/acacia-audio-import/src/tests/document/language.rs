@@ -5,7 +5,7 @@ use std::fs;
 use acacia_asset::{
     ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest, ImporterSettings,
 };
-use acacia_audio::AudioLanguageVariantsLoader;
+use acacia_audio_event_model::schema::AudioLanguageVariantsLoader;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetLoader, LoadContext};
 

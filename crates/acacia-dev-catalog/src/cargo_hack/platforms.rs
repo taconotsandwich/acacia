@@ -13,6 +13,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-rendering2d-import"
         | "acacia-rendering3d-import"
         | "acacia-audio-editor"
+        | "acacia-audio-import"
         | "acacia-behavior-inspection"
         | "acacia-benchmark-support"
         | "acacia-bindgen"

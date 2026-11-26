@@ -69,10 +69,6 @@ pub(super) fn register_enabled_importers(
     if package_enabled(PACKAGE_ANIMATION) {
         acacia_animation3d_import::register(registry);
     }
-    #[cfg(feature = "acacia-audio")]
-    if package_enabled(PACKAGE_AUDIO) {
-        crate::acaciadata_importer::register_audio_typed_data(registry);
-    }
     #[cfg(feature = "acacia-rendering3d")]
     if package_enabled(PACKAGE_RENDER3D) {
         acacia_rendering3d_import::register(registry);
@@ -92,7 +88,9 @@ pub(super) fn register_enabled_importers(
     #[cfg(feature = "acacia-import-aseprite")]
     register_aseprite_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
-    register_audio_importers(registry, &package_enabled);
+    if package_enabled(PACKAGE_AUDIO) {
+        acacia_audio_import::register(registry);
+    }
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-rendering2d")]
@@ -276,16 +274,6 @@ fn register_aseprite_importer(
 ) {
     if package_enabled(PACKAGE_IMPORT_ASEPRITE) {
         registry.register_builtin(acacia_aseprite::AsepriteImporter);
-    }
-}
-
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-audio"))]
-fn register_audio_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if package_enabled(PACKAGE_AUDIO) {
-        registry.register_builtin(crate::audio_importer::AudioImporter);
     }
 }
 

@@ -1,7 +1,7 @@
 //! A stinger or dialogue line, which the runtime starts as an event, held to
 //! what the document it names imported to.
 
-use super::audio_project::Project;
+use super::project::Project;
 use super::*;
 
 const SNAPSHOT: &str = "type = \"acacia.audio.audiosnapshot\"\nname = \"muffled\"\npriority = 3\n";

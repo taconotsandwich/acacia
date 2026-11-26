@@ -8,17 +8,25 @@ use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportAssetDependency, ImporterSettings,
     asset_type_for_path,
 };
-use acacia_audio::{
-    AudioClip, AudioCommand, AudioConfig, AudioConversionProfile, AudioConversionProfileLoader,
-    AudioEventDefinition, AudioEvents, AudioMixer, AudioReflectSettings,
-    AudioReflectSettingsLoader, AudioState, AudioStateGroup, AudioStateGroupLoader,
-    AudioSurfaceMaterial, AudioSurfaceMaterialLoader, BeatClock, DspEffectConfig, Instrument,
-    Quantization, SnapshotData,
-};
+use acacia_audio_clock::{BeatClock, Quantization};
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::schema::{
+    AudioConversionProfile, AudioConversionProfileLoader, AudioReflectSettingsLoader,
+    AudioStateGroup, AudioStateGroupLoader, AudioSurfaceMaterialLoader,
+};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument};
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::{Asset, AssetId};
+use acacia_import_core::typed_data::TypedDataImporters;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 
 use super::*;
@@ -95,8 +103,8 @@ struct Baked {
     dependencies: Vec<AssetId>,
 }
 
-fn importer() -> AcaciaDataImporter {
-    AcaciaDataImporter::test_with_audio(true)
+fn importer() -> TypedDataImporters {
+    crate::test_support::typed_data_importers()
 }
 
 fn import(
@@ -167,7 +175,7 @@ fn import_as(
         base.asset_root(),
     )
     .unwrap();
-    let result = importer.execute(&request, &mut ())?;
+    let result = importer.execute(&request)?;
     let output = &result.outputs[0];
     Ok(Baked {
         asset: output.asset_id,
@@ -197,7 +205,7 @@ fn rejection(name: &str, text: &str) -> (String, String) {
 
 #[test]
 fn document_types_match_their_runtime_assets() {
-    let mut type_names: Vec<_> = audio::importers()
+    let mut type_names: Vec<_> = importers()
         .iter()
         .map(|importer| importer.type_name())
         .collect();
@@ -208,9 +216,9 @@ fn document_types_match_their_runtime_assets() {
         AudioStateGroup::TYPE_NAME,
         AudioSurfaceMaterial::TYPE_NAME,
         AudioConversionProfile::TYPE_NAME,
-        acacia_audio::AudioLanguageVariants::TYPE_NAME,
+        acacia_audio_event_model::schema::AudioLanguageVariants::TYPE_NAME,
         AudioReflectSettings::TYPE_NAME,
-        acacia_audio::MidiSamplerDocument::TYPE_NAME,
+        acacia_audio_event_model::schema::MidiSamplerDocument::TYPE_NAME,
     ];
     expected.sort_unstable();
     assert_eq!(type_names, expected);
@@ -562,8 +570,8 @@ fn audio_documents_need_the_audio_package() {
             dir.path().join("cache").to_str().unwrap(),
             ImporterSettings::empty(),
         );
-        let error = AcaciaDataImporter::test_with_audio(false)
-            .execute(&request, &mut ())
+        let error = TypedDataImporters::reserved()
+            .execute(&request)
             .expect_err("a disabled package must reject the import");
         assert!(error.to_string().contains("acacia-audio"), "{error}");
     }
@@ -576,3 +584,10 @@ fn the_retired_extensions_map_to_nothing() {
         assert_eq!(asset_type_for_path(&retired), "acacia.loader.bytes");
     }
 }
+
+mod children;
+mod language;
+mod nesting;
+mod project;
+mod refusal_parity;
+mod targets;

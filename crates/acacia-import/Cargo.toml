@@ -81,15 +81,7 @@ acacia-animation3d = [
 ]
 acacia-audio = [
     "acacia-core",
-    "dep:acacia-audio",
-    "dep:acacia-audio-codec",
-    "dep:acacia-audio-core",
-    "dep:acacia-audio-mixer",
-    "dep:acacia-audio-event-model",
-    "dep:flacenc",
-    "dep:hound",
-    "dep:ogg",
-    "dep:ropus",
+    "dep:acacia-audio-import",
     "acacia-graph-import?/audio",
 ]
 acacia-ui = [
@@ -205,12 +197,8 @@ acacia-tilemap3d = [
 
 [dependencies]
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
-acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
-acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
 acacia-terrain3d-import = { path = "../acacia-terrain3d-import", optional = true }
 acacia-ui-import = { path = "../acacia-ui-import", optional = true }
-acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
-acacia-audio-core = { path = "../acacia-audio-core", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
@@ -224,9 +212,9 @@ acacia-rendering-import = { path = "../acacia-rendering-import", optional = true
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
+acacia-audio-import = { path = "../acacia-audio-import", optional = true }
 acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
-acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
@@ -262,12 +250,8 @@ thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 tracing.workspace = true
-flacenc = { workspace = true, optional = true }
 glam.workspace = true
-hound = { workspace = true, optional = true }
 image = { workspace = true, optional = true, features = ["webp", "tiff"] }
-ogg = { workspace = true, optional = true }
-ropus = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
@@ -282,7 +266,6 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 [dev-dependencies]
 acacia-image = { path = "../acacia-image" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
-crossbeam-channel.workspace = true
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }

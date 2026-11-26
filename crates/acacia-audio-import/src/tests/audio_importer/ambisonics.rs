@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::AmbisonicFormat;
+use acacia_audio_core::channels::AmbisonicFormat;
 
 fn configured(format: &str, load_type: &str) -> ImporterSettings {
     let mut values = settings(load_type, 2.0).values().clone();

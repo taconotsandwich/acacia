@@ -1,8 +1,6 @@
 #[cfg(any(test, feature = "import-worker"))]
 mod acaciadata_importer;
 pub(crate) mod action_cache;
-#[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
-mod audio_importer;
 mod evaluation;
 #[cfg(any(test, feature = "import-worker"))]
 mod managed_importer;

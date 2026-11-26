@@ -5,11 +5,13 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_audio::{AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioError};
 use acacia_audio_codec::stream::decoder::{AudioDecoder, open_bytes};
 use acacia_audio_codec::stream::opus::OUTPUT_SAMPLE_RATE;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
+use acacia_audio_core::AudioError;
+use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_core::{channels::ChannelMixMatrix, channels::SpeakerLayout};
+use acacia_audio_event_model::schema::{AudioConversionProfile, AudioConversionSettings};
 use acacia_core::Asset;
 use serde::Deserialize;
 

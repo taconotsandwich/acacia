@@ -3,7 +3,7 @@
 
 use std::io::Cursor;
 
-use acacia_audio::AudioCodec;
+use acacia_audio_core::clip::AudioCodec;
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
 use ogg::writing::{PacketWriteEndInfo, PacketWriter};

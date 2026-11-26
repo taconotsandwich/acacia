@@ -793,6 +793,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-device",
+ "acacia-audio-effects",
+ "acacia-audio-event",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-spatial",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "crossbeam-channel",
+ "flacenc",
+ "hound",
+ "ogg 0.9.2",
+ "ropus",
+ "serde",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-audio-io"
 version = "0.1.0"
 dependencies = [
@@ -2456,11 +2485,7 @@ dependencies = [
  "acacia-app",
  "acacia-aseprite",
  "acacia-asset",
- "acacia-audio",
- "acacia-audio-codec",
- "acacia-audio-core",
- "acacia-audio-event-model",
- "acacia-audio-mixer",
+ "acacia-audio-import",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2497,15 +2522,10 @@ dependencies = [
  "acacia-ui-core",
  "acacia-ui-import",
  "acacia-video-import",
- "crossbeam-channel",
- "flacenc",
  "glam 0.34.2",
- "hound",
  "image",
  "insta",
  "libc",
- "ogg 0.9.2",
- "ropus",
  "serde",
  "serde_json",
  "sha2",
