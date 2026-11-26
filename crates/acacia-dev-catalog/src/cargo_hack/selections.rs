@@ -82,7 +82,6 @@ pub(super) fn desktop(package: &str, target: Target) -> Vec<&'static str> {
             "native-plugin-dylib",
             "native-plugin-embedded",
         ],
-        "acacia-physics3d" => &["ffi"],
         "acacia-editor" | "acacia-editor-runtime" | "acacia-editor-app" => &[
             "editor-package-acacia-editor",
             "editor-package-acacia-rendering2d",

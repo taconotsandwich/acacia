@@ -28,7 +28,7 @@ crates = []
 runtime_features = ["scripting"]
 server_runtime_features = ["scripting"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-cs", "dep:acacia-scripting-core", "acacia-script-cs/dotnet", "acacia-node/managed-scripting", "acacia-audio?/ffi", "acacia-http?/ffi", "acacia-navigation-core?/ffi", "acacia-net?/ffi", "acacia-physics3d?/ffi", "acacia-terrain-runtime?/ffi", "acacia-tilemap?/ffi", "acacia-tween?/ffi"]
+runtime_feature_entries = ["dep:acacia-script-cs", "dep:acacia-scripting-core", "acacia-script-cs/dotnet", "acacia-node/managed-scripting", "acacia-audio?/ffi", "acacia-http?/ffi", "acacia-navigation-core?/ffi", "acacia-net?/ffi", "acacia-terrain-runtime?/ffi", "acacia-tilemap?/ffi", "acacia-tween?/ffi"]
 
 [[packages]]
 id = "acacia-script-rs"

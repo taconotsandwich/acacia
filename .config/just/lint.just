@@ -278,7 +278,6 @@ _lint-runtime *args:
         --features acacia-node/script-spawn \
         --features acacia-node/scripting \
         --features acacia-node/std \
-        --features acacia-physics3d/ffi \
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \
