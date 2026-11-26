@@ -85,10 +85,12 @@ fn sampled_compile_seconds(summary: &str) -> f64 {
 #[test]
 fn runs_the_script_without_profile_and_keeps_its_status() {
     let workspace = Workspace::new();
+    // The script outlives two samples whatever a sample costs on a loaded
+    // host, so the rows checked below exist by the time it exits.
     let script = workspace.script(
         r#"printf '%s\n' "$@" > "${0%/*}/args"
 printf '%s\n' "$ACACIA_PROFILE" > "${0%/*}/environment"
-sleep 1
+until [ "$(grep -c '' "$ACACIA_PROFILE/samples.tsv")" -ge 2 ]; do sleep 0.01; done
 exit 3
 "#,
     );
