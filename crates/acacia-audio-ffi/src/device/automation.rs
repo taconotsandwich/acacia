@@ -5,18 +5,18 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource}
 use acacia_scripting_core::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, StatusCode};
 
 use super::status_from_audio_error;
+use crate::value::{self, invalid};
 use acacia_audio_clock::{
     AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget,
 };
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_core::{ffi::value, ffi::value::invalid};
 use acacia_audio_device::{AudioMixer, AudioState};
 
 pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
     Ok(AutomationPoint {
         dsp_sample: point.dsp_sample,
         value: point.value,
-        shape: acacia_audio_mixer::ffi::options::resolve_fade(0.0, point.shape)
+        shape: crate::conversions::fade::resolve_fade(0.0, point.shape)
             .map_err(status_from_audio_error)?
             .shape,
     })
@@ -117,7 +117,7 @@ fn edit(
         Ok(target) => target,
         Err(error) => return error,
     };
-    let handle = acacia_audio_mixer::ffi::automation::handle(id, target);
+    let handle = AutomationHandle::from_parts(id, target);
     change(
         target,
         |state| voice(state, handle),
@@ -162,7 +162,7 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
             |state| state.schedule_automation(target, &points),
             |mixer| mixer.schedule_automation(target, &points),
         )
-        .map(acacia_audio_mixer::ffi::automation::id),
+        .map(AutomationHandle::id),
     )
 }
 
@@ -275,7 +275,7 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
     let Ok(target) = resolve_target(target) else {
         return -1;
     };
-    let handle = acacia_audio_mixer::ffi::automation::handle(id, target);
+    let handle = AutomationHandle::from_parts(id, target);
     let copy = |points: &[AutomationPoint]| {
         if let Some(front) = out.get_mut(..points.len()) {
             for (slot, point) in front.iter_mut().zip(points) {

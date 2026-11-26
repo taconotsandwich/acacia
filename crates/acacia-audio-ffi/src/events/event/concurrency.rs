@@ -1,8 +1,9 @@
 use super::{instance, mutate, read};
+use crate::conversions::{FromFfi, IntoFfi};
 use crate::events::status_from_audio_error;
+use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
@@ -43,7 +44,7 @@ pub unsafe extern "C" fn acacia_audio_configure_concurrency(
         Ok(name) => name,
         Err(status) => return status,
     };
-    let settings = match ConcurrencySettings::try_from(settings) {
+    let settings = match ConcurrencySettings::from_ffi(settings) {
         Ok(settings) => settings,
         Err(error) => return status_from_audio_error(error),
     };
@@ -69,7 +70,9 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
     };
     value::write_optional(
         out,
-        crate::device::status::read(|audio| audio.concurrency_settings(name).map(Into::into)),
+        crate::device::status::read(|audio| {
+            audio.concurrency_settings(name).map(IntoFfi::into_ffi)
+        }),
     )
 }
 

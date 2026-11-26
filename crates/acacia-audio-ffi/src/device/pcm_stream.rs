@@ -7,7 +7,7 @@ use acacia_scripting_core::{
 };
 
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioState;
 use acacia_audio_pcm::managed::ManagedSubscriptions;
@@ -66,13 +66,11 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     if voice.is_null() {
         return report("voice", ArgError::Null { len: None });
     }
-    let fade_in = match acacia_audio_mixer::ffi::options::resolve_fade(
-        options.fade_in_seconds,
-        options.fade_shape,
-    ) {
-        Ok(fade) => fade,
-        Err(error) => return status_from_audio_error(error),
-    };
+    let fade_in =
+        match crate::conversions::fade::resolve_fade(options.fade_in_seconds, options.fade_shape) {
+            Ok(fade) => fade,
+            Err(error) => return status_from_audio_error(error),
+        };
     // SAFETY: the caller passes the concurrency groups as this export's
     // contract states.
     let concurrency = match unsafe { super::concurrency::resolve_options(concurrency) } {

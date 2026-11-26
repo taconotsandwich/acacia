@@ -88,3 +88,34 @@ pub fn copy_text(value: &str, out: Result<&mut [MaybeUninit<u8>], ArgError>) -> 
         }
     }
 }
+
+/// The status a failed audio call returns, with the error's text left in the
+/// managed side's error buffer.
+pub fn status_from_audio_error(
+    error: acacia_audio_core::AudioError,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_scripting_core::StatusCode;
+    use acacia_scripting_core::error_buffer::set_last_error;
+
+    let status = match &error {
+        acacia_audio_core::AudioError::CommandQueueFull
+        | acacia_audio_core::AudioError::NoVoiceSlot
+        | acacia_audio_core::AudioError::MemoryBudget { .. } => StatusCode::PoolFull,
+        acacia_audio_core::AudioError::Io(_)
+        | acacia_audio_core::AudioError::UnsupportedFormat(_)
+        | acacia_audio_core::AudioError::Decode(_)
+        | acacia_audio_core::AudioError::SeekOutOfRange { .. }
+        | acacia_audio_core::AudioError::InvalidBus(_)
+        | acacia_audio_core::AudioError::InvalidEvent(_)
+        | acacia_audio_core::AudioError::InvalidGraph(_)
+        | acacia_audio_core::AudioError::InvalidClipMetadata
+        | acacia_audio_core::AudioError::TooManyChannels { .. }
+        | acacia_audio_core::AudioError::SampleRateRatioExceeded { .. }
+        | acacia_audio_core::AudioError::InvalidParameter { .. }
+        | acacia_audio_core::AudioError::Device(_)
+        | acacia_audio_core::AudioError::DeviceLost(_)
+        | acacia_audio_core::AudioError::InputPermission(_) => StatusCode::InvalidArgument,
+    };
+    set_last_error(&error.to_string());
+    status
+}

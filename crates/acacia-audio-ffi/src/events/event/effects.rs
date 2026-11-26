@@ -1,6 +1,6 @@
 use crate::device::types::FfiAudioDspParam;
+use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};

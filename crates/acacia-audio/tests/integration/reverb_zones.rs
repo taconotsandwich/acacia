@@ -1,4 +1,5 @@
 use super::support::{audio_world, audio_world_with_queue_capacity, make_audio_handle, play};
+use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::release_asset_handle;
@@ -18,7 +19,7 @@ fn zone() -> FfiAudioReverbZone {
         listener_mask: 0x80,
         ..Default::default()
     }
-    .into()
+    .into_ffi()
 }
 
 /// List the reverb zone IDs into `ids`, the count into `count`.
@@ -38,7 +39,7 @@ fn reverb_zones_ffi_round_trip_list_and_preserve_values_on_failed_edits() {
             StatusCode::Ok
         );
         assert_ne!(id, 0);
-        let mut copy = FfiAudioReverbZone::from(acacia_audio::ReverbZone::default());
+        let mut copy = IntoFfi::into_ffi(acacia_audio::ReverbZone::default());
         assert_eq!(
             acacia_audio_reverb_zone_get(id, Out::from(&mut copy)),
             StatusCode::Ok

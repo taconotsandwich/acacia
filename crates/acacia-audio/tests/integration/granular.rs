@@ -1,4 +1,5 @@
 use acacia_audio::{AudioCommand, GranularOptions};
+use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::assets::release_asset_handle;
@@ -36,7 +37,7 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
     let (mut world, rx) = super::support::audio_world_with_queue_capacity(1);
     rx.try_iter().for_each(drop);
     let (mut id, mut handle, mut voice) = ([0; 16], 0, 0);
-    let options = FfiAudioGranularOptions::from(GranularOptions::default());
+    let options: FfiAudioGranularOptions = GranularOptions::default().into_ffi();
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_audio_clip_generated(

@@ -63,9 +63,6 @@ pub use hdr_inspection::BusHdrInspection;
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
-#[cfg(feature = "ffi")]
-pub mod ffi;
-
 #[cfg(test)]
 use mixer::MixerEngine;
 

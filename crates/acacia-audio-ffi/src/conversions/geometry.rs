@@ -1,10 +1,12 @@
-use crate::{GeometryDimension, GeometryOcclusionOptions};
+use super::{FromFfi, IntoFfi};
 use acacia_audio_core::AudioError;
+use acacia_audio_spatial::{GeometryDimension, GeometryOcclusionOptions};
 use acacia_scripting_core::FfiAudioGeometryOcclusionOptions;
 
-impl From<GeometryOcclusionOptions> for FfiAudioGeometryOcclusionOptions {
-    fn from(value: GeometryOcclusionOptions) -> Self {
-        Self {
+impl IntoFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
+    fn into_ffi(self) -> FfiAudioGeometryOcclusionOptions {
+        let value = self;
+        FfiAudioGeometryOcclusionOptions {
             occlusion: value.blocked.occlusion,
             obstruction: value.blocked.obstruction,
             query_interval_seconds: value.query_interval_seconds,
@@ -15,20 +17,19 @@ impl From<GeometryOcclusionOptions> for FfiAudioGeometryOcclusionOptions {
     }
 }
 
-impl TryFrom<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
-    type Error = AudioError;
-    fn try_from(value: FfiAudioGeometryOcclusionOptions) -> Result<Self, Self::Error> {
+impl FromFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
+    fn from_ffi(value: FfiAudioGeometryOcclusionOptions) -> Result<Self, AudioError> {
         let dimension = match value.dimension {
             2 => GeometryDimension::TwoD,
             3 => GeometryDimension::ThreeD,
             _ => {
-                return Err(crate::geometry::invalid(
+                return Err(acacia_audio_spatial::geometry::invalid(
                     "dimension must be two (2) or three (3)",
                 ));
             }
         };
         if value.include_triggers > 1 {
-            return Err(crate::geometry::invalid(
+            return Err(acacia_audio_spatial::geometry::invalid(
                 "include_triggers must be zero or one",
             ));
         }
@@ -36,7 +37,7 @@ impl TryFrom<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
             dimension,
             layer_mask: value.layer_mask,
             include_triggers: value.include_triggers != 0,
-            blocked: crate::OcclusionParams {
+            blocked: acacia_audio_spatial::OcclusionParams {
                 occlusion: value.occlusion,
                 obstruction: value.obstruction,
             },

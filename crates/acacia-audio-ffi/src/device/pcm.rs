@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::access::{write_resource_optional, write_world};
 use acacia_scripting_core::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, StatusCode};
 
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_pcm::AudioPcmOptions;

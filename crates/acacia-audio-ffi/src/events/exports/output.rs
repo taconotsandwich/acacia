@@ -7,9 +7,9 @@ use acacia_scripting_core::{
 
 use crate::device::voice::with_audio_state_mut;
 use crate::events::status_from_audio_error;
+use crate::{conversions::channels, value};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, ChannelMixMatrix};
-use acacia_audio_core::{ffi::channels, ffi::value};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
     backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,

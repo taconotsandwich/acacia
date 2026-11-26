@@ -3,8 +3,8 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferStatus, StatusCode};
 
+use crate::value;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::AudioState;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

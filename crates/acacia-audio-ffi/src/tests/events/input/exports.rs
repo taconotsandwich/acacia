@@ -3,6 +3,7 @@
 //! microphone: every start is refused before the device would open.
 
 use super::*;
+use crate::conversions::IntoFfi;
 use acacia_audio_clock::AudioClock;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::{AudioInput, AudioInputSession, AudioInputSessionId};
@@ -183,7 +184,7 @@ pub(super) fn monitor_with(
 
 fn idle_format() -> FfiAudioInputFormat {
     FfiAudioInputFormat {
-        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into_ffi(),
         device_sample_rate: 7,
         device_channels: 7,
         capture_sample_rate: 7,
@@ -309,7 +310,8 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
         assert_eq!(
             format,
             FfiAudioInputFormat {
-                buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
+                buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default()
+                    .into_ffi(),
                 device_sample_rate: RATE,
                 device_channels: 2,
                 capture_sample_rate: RATE,

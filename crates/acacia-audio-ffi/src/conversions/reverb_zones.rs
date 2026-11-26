@@ -1,12 +1,12 @@
-use crate::reverb_zone::invalid;
-use crate::{ReverbZone, ReverbZoneBounds};
+use super::{FromFfi, IntoFfi};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_spatial::reverb_zone::invalid;
+use acacia_audio_spatial::{ReverbZone, ReverbZoneBounds};
 use acacia_scripting_core::FfiAudioReverbZone;
 use glam::{Quat, Vec3};
 
-impl TryFrom<FfiAudioReverbZone> for ReverbZone {
-    type Error = AudioError;
-    fn try_from(value: FfiAudioReverbZone) -> Result<Self, Self::Error> {
+impl FromFfi<FfiAudioReverbZone> for ReverbZone {
+    fn from_ffi(value: FfiAudioReverbZone) -> Result<Self, AudioError> {
         let center = Vec3::new(value.center_x, value.center_y, value.center_z);
         let bounds = match value.shape {
             0 => ReverbZoneBounds::Sphere {
@@ -43,8 +43,9 @@ impl TryFrom<FfiAudioReverbZone> for ReverbZone {
     }
 }
 
-impl From<ReverbZone> for FfiAudioReverbZone {
-    fn from(value: ReverbZone) -> Self {
+impl IntoFfi<FfiAudioReverbZone> for ReverbZone {
+    fn into_ffi(self) -> FfiAudioReverbZone {
+        let value = self;
         let (shape, center, size, rotation) = match value.bounds {
             ReverbZoneBounds::Sphere { center, radius } => {
                 (0, center, Vec3::new(radius, 0.0, 0.0), Quat::IDENTITY)
@@ -55,7 +56,7 @@ impl From<ReverbZone> for FfiAudioReverbZone {
                 rotation,
             } => (1, center, half_extents, rotation),
         };
-        Self {
+        FfiAudioReverbZone {
             center_x: center.x,
             center_y: center.y,
             center_z: center.z,

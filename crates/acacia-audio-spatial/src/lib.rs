@@ -44,9 +44,6 @@ pub use spatial_params::{PreparedSpatialParams, SpatialParams};
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
-#[cfg(feature = "ffi")]
-pub mod ffi;
-
 pub use geometry::GeometryOcclusionOptionsInternal;
 pub use reverb_zone::runtime::PreparedReverbZonesInternal;
 pub use spatial::attenuation::AttenuationModelInternal;

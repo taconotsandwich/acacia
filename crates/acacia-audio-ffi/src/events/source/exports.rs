@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         Err(error) => return status_from_audio_error(error),
     };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         Err(error) => return status_from_audio_error(error),
     };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };

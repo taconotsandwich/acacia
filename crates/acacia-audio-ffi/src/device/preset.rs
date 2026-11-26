@@ -113,7 +113,7 @@ unsafe fn load_error(target: acacia_audio_clock::EffectTarget, out: *mut u8, cap
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        acacia_audio_core::ffi::value::copy_text(message, out)
+        crate::value::copy_text(message, out)
     })
     .unwrap_or(-1)
 }

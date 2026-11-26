@@ -8,9 +8,9 @@ use acacia_scripting_core::{FfiAudioConstantQSnapshot, StatusCode};
 use super::FFI_ERROR_BOOL;
 #[cfg(feature = "analysis")]
 use super::mixer;
+use crate::value;
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::ConstantQSnapshot;
-use acacia_audio_core::ffi::value;
 
 #[cfg(feature = "analysis")]
 thread_local! {

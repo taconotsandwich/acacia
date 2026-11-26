@@ -12,8 +12,6 @@ pub mod channels;
 pub mod clip;
 pub mod concurrency;
 pub mod error;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 pub mod memory;
 pub mod render_limits;
 pub mod resample;

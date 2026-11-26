@@ -1,5 +1,6 @@
 use acacia_audio::{AudioClip, AudioClipData, AudioCommand, Waveform};
 use acacia_audio_ffi::acacia_audio_clip_generated;
+use acacia_audio_ffi::conversions::{FromFfi, IntoFfi};
 use acacia_scripting_core::{
     StatusCode,
     abi::Out,
@@ -22,14 +23,14 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
         acacia_audio_clip_get_speaker_layout, acacia_audio_clip_with_speaker_layout,
     };
     use acacia_loader::handle::{Handle, UntypedHandle};
-    use acacia_scripting_core::{FfiAudioSpeakerLayout, assets::alloc_asset_handle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
     let clip = AudioClip::buffered(vec![0.25; 96].into(), 48_000, 6, 16, 16.0 / 48_000.0);
     let typed = Handle::new(acacia_core::AssetId::new());
     typed.set_loading();
     assert!(typed.set_loaded(clip));
     let original = alloc_asset_handle(UntypedHandle::from_typed(&typed));
-    let layout = FfiAudioSpeakerLayout::from(&SpeakerLayout::surround_5_1());
-    let mut output = FfiAudioSpeakerLayout::from(&SpeakerLayout::stereo());
+    let layout = IntoFfi::into_ffi(&SpeakerLayout::surround_5_1());
+    let mut output = IntoFfi::into_ffi(&SpeakerLayout::stereo());
     assert_eq!(
         acacia_audio_clip_get_speaker_layout(original, Out::from(&mut output)),
         StatusCode::Ok
@@ -37,7 +38,7 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
     assert_eq!((output.channels, output.speaker_count), (6, 0));
     let mut id = [99; 16];
     let mut assigned = 123;
-    let invalid = FfiAudioSpeakerLayout::from(&SpeakerLayout::stereo());
+    let invalid = IntoFfi::into_ffi(&SpeakerLayout::stereo());
     assert_eq!(
         acacia_audio_clip_with_speaker_layout(
             original,
@@ -94,7 +95,7 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
         StatusCode::Ok
     );
     assert_eq!(
-        SpeakerLayout::try_from(output).unwrap(),
+        SpeakerLayout::from_ffi(output).unwrap(),
         SpeakerLayout::surround_5_1()
     );
     assert_eq!(

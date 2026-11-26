@@ -1,5 +1,6 @@
 //! The microphone exports: the managed twin of `AudioInput`.
 
+use crate::conversions::IntoFfi;
 use acacia_audio_core::AudioInputPermission;
 use core::mem::MaybeUninit;
 
@@ -15,14 +16,14 @@ use acacia_scripting_core::{
 };
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
+use crate::conversions::fade::resolve_fade;
+use crate::value;
 use acacia_audio_clock::AudioClock;
-use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioState;
 use acacia_audio_io::{
     AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
 };
-use acacia_audio_mixer::ffi::options::resolve_fade;
 use acacia_audio_mixer::input::types::AudioInputOptions;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 
@@ -209,7 +210,7 @@ pub extern "C" fn acacia_audio_input_get_format(
 ) -> i32 {
     let format = read(session, |input| {
         input.format().map(|format| FfiAudioInputFormat {
-            buffering: format.buffering.into(),
+            buffering: format.buffering.into_ffi(),
             device_sample_rate: format.device_sample_rate,
             device_channels: format.device_channels,
             capture_sample_rate: format.capture_sample_rate,

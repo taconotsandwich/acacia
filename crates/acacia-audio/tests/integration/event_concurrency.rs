@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_scripting_core::{
     FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings,
 };
@@ -328,7 +329,7 @@ fn invalid_concurrency_arrays_fail_before_voice_admission_and_leave_outputs_unch
 fn concurrency_configuration_requires_only_the_audio_engine_and_checks_missing_resources() {
     let (mut world, _) = audio_world();
     assert!(world.get_resource::<AudioEvents>().is_none());
-    let settings = FfiAudioConcurrencySettings::from(acacia_audio::ConcurrencySettings::default());
+    let settings = IntoFfi::into_ffi(acacia_audio::ConcurrencySettings::default());
     let mut output = settings;
     enter_world(&mut world, |_| {
         // SAFETY: `b"s"` is readable for one byte and every settings argument

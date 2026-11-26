@@ -1,4 +1,4 @@
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

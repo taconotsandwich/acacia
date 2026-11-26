@@ -4,7 +4,7 @@ use acacia_scripting_core::{FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, StatusCod
 use super::FFI_ERROR_BOOL;
 #[cfg(feature = "analysis")]
 use super::mixer;
-use acacia_audio_core::ffi::value;
+use crate::value;
 
 #[cfg(not(feature = "analysis"))]
 fn disabled() -> StatusCode {

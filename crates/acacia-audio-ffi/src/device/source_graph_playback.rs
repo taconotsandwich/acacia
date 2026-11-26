@@ -11,8 +11,8 @@ use acacia_scripting_core::{
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error};
+use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
 
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_audio_graph_replace(
         Ok(graph) => graph,
         Err(error) => return error,
     };
-    let fade = match acacia_audio_mixer::ffi::options::resolve_fade(fade_seconds, fade_shape) {
+    let fade = match crate::conversions::fade::resolve_fade(fade_seconds, fade_shape) {
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
@@ -221,7 +221,7 @@ unsafe fn play(
     // SAFETY: the caller passes the matrix gains as this function's
     // contract states.
     let mix_matrix =
-        match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(playback.mix_matrix) } {
+        match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
             Ok(matrix) => matrix,
             Err(error) => return status_from_audio_error(error),
         };

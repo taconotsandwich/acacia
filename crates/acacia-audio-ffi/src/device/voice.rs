@@ -20,7 +20,7 @@ pub extern "C" fn acacia_audio_voice_set_tape_speed(
         state.set_tape_speed(
             VoiceId(voice),
             speed,
-            acacia_audio_mixer::ffi::options::resolve_fade(seconds, shape)?,
+            crate::conversions::fade::resolve_fade(seconds, shape)?,
         )
     })
 }
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8
     with_audio_state_mut(|state| {
         state.stop(
             VoiceId(voice_id),
-            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_audio_voice_set_volume(
         state.set_volume(
             VoiceId(voice_id),
             volume,
-            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }

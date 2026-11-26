@@ -7,7 +7,7 @@ use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioClip, Waveform};
 
 /// Copies complete interleaved PCM frames into a loaded clip. The returned

@@ -346,7 +346,6 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
  "bitflags",
  "cpal",

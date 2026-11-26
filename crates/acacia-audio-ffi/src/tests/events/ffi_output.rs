@@ -1,3 +1,4 @@
+use crate::conversions::{FromFfi, IntoFfi};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
@@ -267,7 +268,7 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             sample_rate: 0,
             channels: 0,
             backend: 255,
-            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
+            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into_ffi(),
         };
         assert_eq!(acacia_audio_get_output_format(Out::from(&mut format)), 1);
         assert_eq!(format.backend, backend as u8);
@@ -344,7 +345,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             assert_eq!(acacia_audio_get_mix_layout(Out::from(&mut value)), 1);
             assert_eq!(acacia_audio_get_mix_layout(Out::null()), -1);
         });
-        assert_eq!(SpeakerLayout::try_from(value).unwrap(), layout);
+        assert_eq!(SpeakerLayout::from_ffi(value).unwrap(), layout);
         let state = app.world.resource_mut::<AudioState>();
         assert_eq!(
             state.mix_format().unwrap().channels as usize,
@@ -391,7 +392,7 @@ fn format() -> Result<Option<(u32, u16)>, ()> {
         sample_rate: 0,
         channels: 0,
         backend: 0,
-        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into_ffi(),
     };
     match acacia_audio_get_output_format(Out::from(&mut out)) {
         1 => Ok(Some((out.sample_rate, out.channels))),

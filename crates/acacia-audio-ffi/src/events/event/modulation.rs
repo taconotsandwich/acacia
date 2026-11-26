@@ -1,7 +1,7 @@
 use super::{change, read};
 use crate::device::modulation;
+use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::ffi::value;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_audio_event_set_modulator(
     value::write(
         out,
         change(|events| events.set_modulator(AudioEventId(event), slot as usize, modulator))
-            .map(acacia_audio_mixer::ffi::modulator::encode),
+            .map(crate::conversions::modulator::encode),
     )
 }
 
@@ -43,6 +43,6 @@ pub extern "C" fn acacia_audio_event_get_modulator(
     value::write(
         out,
         read(|events| events.modulator_handle(AudioEventId(event), slot as usize))
-            .map(acacia_audio_mixer::ffi::modulator::encode),
+            .map(crate::conversions::modulator::encode),
     )
 }

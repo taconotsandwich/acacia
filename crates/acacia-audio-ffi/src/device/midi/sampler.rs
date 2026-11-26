@@ -60,9 +60,8 @@ unsafe fn play_options(
         .map_err(status_from_audio_error)?;
     // SAFETY: the caller passes the matrix gains as this function's contract
     // states.
-    let mix_matrix =
-        unsafe { acacia_audio_core::ffi::channels::resolve_matrix(playback.mix_matrix) }
-            .map_err(status_from_audio_error)?;
+    let mix_matrix = unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) }
+        .map_err(status_from_audio_error)?;
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve =

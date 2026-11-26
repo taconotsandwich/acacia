@@ -11,9 +11,9 @@ use acacia_scripting_core::{FfiAudioCaptureStatus, StatusCode};
 use super::FFI_ERROR_BOOL;
 #[cfg(feature = "wav")]
 use super::mixer;
+use crate::value;
 #[cfg(feature = "wav")]
 use acacia_audio_core::BusId;
-use acacia_audio_core::ffi::value;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::{mixer::capture::AudioCaptureOptions, mixer::capture::AudioCaptureStatus};
 #[cfg(feature = "wav")]

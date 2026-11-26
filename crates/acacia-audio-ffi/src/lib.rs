@@ -3,9 +3,11 @@
 
 mod channels;
 mod component_probe;
+pub mod conversions;
 pub mod device;
 pub mod events;
 mod loaded_asset;
+mod value;
 
 #[cfg(test)]
 #[global_allocator]

@@ -1,9 +1,9 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::mutate;
+#[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+use crate::value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_core::AudioEventId;
-#[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-use acacia_audio_core::ffi::value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_scripting_core::{FfiEntity, StatusCode};

@@ -1,3 +1,4 @@
+use crate::conversions::IntoFfi;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -7,7 +8,7 @@ use acacia_scripting_core::handle_ids::alloc_handle;
 use acacia_scripting_core::{FfiAudioMemoryUsage, FfiAudioSampleMemory, StatusCode};
 
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::AudioState;
 
@@ -96,7 +97,7 @@ pub extern "C" fn acacia_audio_memory_usage(
     out: Out<'_, FfiAudioMemoryUsage>,
 ) -> StatusCode {
     let result = category(raw_category)
-        .and_then(|category| resolve(handle).map(|memory| memory.usage(category).into()));
+        .and_then(|category| resolve(handle).map(|memory| memory.usage(category).into_ffi()));
     value::write(out, result)
 }
 
@@ -122,5 +123,8 @@ pub extern "C" fn acacia_audio_sample_memory(
     handle: u64,
     out: Out<'_, FfiAudioSampleMemory>,
 ) -> StatusCode {
-    value::write(out, resolve(handle).map(|memory| memory.samples().into()))
+    value::write(
+        out,
+        resolve(handle).map(|memory| memory.samples().into_ffi()),
+    )
 }

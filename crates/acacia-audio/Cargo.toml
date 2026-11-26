@@ -35,7 +35,7 @@ dimension-3d = ["acacia-audio-event/dimension-3d", "acacia-audio-ffi?/dimension-
 # unconditional here. The listener and source halves are layered on
 # `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
 # so a 3D-only game carries the 3D ABI and none of the 2D one.
-ffi = ["dep:acacia-audio-ffi", "acacia-audio-event/ffi", "acacia-audio-core/ffi", "acacia-audio-device/ffi"]
+ffi = ["dep:acacia-audio-ffi", "acacia-audio-event/ffi", "acacia-audio-device/ffi"]
 web-worklet = ["acacia-audio-event/web-worklet"]
 server = ["acacia-audio-event/server"]
 

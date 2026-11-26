@@ -20,7 +20,7 @@ test-support = [
 wav = ["acacia-audio-mixer/wav"]
 analysis = ["acacia-audio-mixer/analysis"]
 hrtf = ["acacia-audio-mixer/hrtf"]
-ffi = ["acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi"]
+ffi = ["acacia-audio-capture-api/ffi", "acacia-audio-clock/ffi"]
 
 [dependencies]
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }

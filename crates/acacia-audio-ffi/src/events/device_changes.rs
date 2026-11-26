@@ -3,7 +3,7 @@ use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiAudioDeviceInfo, FfiAudioDeviceListChange, StatusCode};
 
 use crate::device::devices;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_io::{AudioDeviceInfo, AudioDeviceListChange};
 

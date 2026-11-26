@@ -1,6 +1,7 @@
 //! The output device exports: the managed twin of the output side of
 //! `AudioState`.
 
+use crate::conversions::IntoFfi;
 use core::mem::MaybeUninit;
 
 use acacia_scripting_core::abi::{self, ArgError, Out};
@@ -11,7 +12,7 @@ use acacia_scripting_core::{
 };
 
 use super::{status, status_from_audio_error};
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_device::AudioState;
 
 /// Backend code, 255 for no fallback, or -1 without readable state.
@@ -151,7 +152,7 @@ fn copy_state_text(
 pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
     let format = status::read(|state| {
         state.output_format().map(|format| FfiAudioOutputFormat {
-            buffering: format.buffering.into(),
+            buffering: format.buffering.into_ffi(),
             sample_rate: format.sample_rate,
             channels: format.channels,
             backend: format.backend as u8,
@@ -177,11 +178,7 @@ pub extern "C" fn acacia_audio_get_mix_format(out: Out<'_, FfiAudioPcmFormat>) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_mix_layout(out: Out<'_, FfiAudioSpeakerLayout>) -> i32 {
-    let layout = status::read(|state| {
-        state
-            .mix_layout()
-            .map(|layout| FfiAudioSpeakerLayout::from(&layout))
-    });
+    let layout = status::read(|state| state.mix_layout().map(|layout| IntoFfi::into_ffi(&layout)));
     value::write_optional(out, layout)
 }
 

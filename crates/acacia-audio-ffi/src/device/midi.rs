@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
 
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_midi::decoder::MidiDecoder;
 use acacia_audio_midi_io::MidiScheduler;
 

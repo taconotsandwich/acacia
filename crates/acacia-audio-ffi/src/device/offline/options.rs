@@ -1,7 +1,7 @@
 use acacia_scripting_core::{FfiAudioClipAnalysisOptions, StatusCode};
 
+use crate::value;
 use acacia_audio_analysis::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};
-use acacia_audio_core::ffi::value;
 
 pub(super) fn decode(
     raw: &FfiAudioClipAnalysisOptions,

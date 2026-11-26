@@ -1,4 +1,5 @@
 use super::*;
+use crate::conversions::IntoFfi;
 use acacia_app::App;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioPlugin;
@@ -151,7 +152,7 @@ fn soundfield_matrices_cross_the_c_abi() {
     assert_eq!(encoded, expected.gains());
 
     let stereo = acacia_audio_core::SpeakerLayout::stereo();
-    let layout = FfiAudioSpeakerLayout::from(&stereo);
+    let layout = IntoFfi::into_ffi(&stereo);
     let mut decoded = vec![0.0; 32];
     let mut decode = |count: u32| {
         // SAFETY: `decoded` holds 32 writable floats, at least `count`.

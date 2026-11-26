@@ -5,9 +5,10 @@ use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioBankInfo, FfiAudioSampleMemory, StatusCode};
 
 use super::status_from_audio_error;
+use crate::conversions::IntoFfi;
+use crate::value;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_bank::{AudioBankId, AudioBankLoadOptions};
-use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
 use acacia_audio_device::{AudioBankAsset, AudioBanks, AudioState};
 
@@ -348,7 +349,7 @@ pub extern "C" fn acacia_audio_bank_trim(
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    value::write(out, read(|banks| Ok(banks.trim(target_bytes).into())))
+    value::write(out, read(|banks| Ok(banks.trim(target_bytes).into_ffi())))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

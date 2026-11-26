@@ -1,9 +1,10 @@
+use super::{FromFfi, IntoFfi};
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioMixMatrix, FfiAudioSpeakerLayout, StatusCode};
 
-use super::status_from_audio_error;
-use crate::{ChannelMixMatrix, Speaker, SpeakerLayout};
+use crate::value::status_from_audio_error;
+use acacia_audio_core::{ChannelMixMatrix, Speaker, SpeakerLayout};
 
 /// Copies the mix matrix a script passed, or `None` for a null matrix.
 ///
@@ -13,16 +14,22 @@ use crate::{ChannelMixMatrix, Speaker, SpeakerLayout};
 /// readable floats.
 pub unsafe fn resolve_matrix(
     matrix: In<'_, FfiAudioMixMatrix>,
-) -> Result<Option<ChannelMixMatrix>, crate::AudioError> {
+) -> Result<Option<ChannelMixMatrix>, acacia_audio_core::AudioError> {
     let Some(matrix) = matrix else {
         return Ok(None);
     };
-    if matrix.gain_count as usize > crate::MAX_AUDIO_CHANNELS * crate::MAX_AUDIO_CHANNELS {
-        return Err(crate::channels::invalid("matrix exceeds channel capacity"));
+    if matrix.gain_count as usize
+        > acacia_audio_core::MAX_AUDIO_CHANNELS * acacia_audio_core::MAX_AUDIO_CHANNELS
+    {
+        return Err(acacia_audio_core::channels::invalid(
+            "matrix exceeds channel capacity",
+        ));
     }
     // SAFETY: the caller's contract covers the gain array.
     let gains = unsafe { abi::slice(matrix.gains, matrix.gain_count) }.map_err(|_| {
-        crate::channels::invalid("matrix gain storage is null, misaligned, or too large")
+        acacia_audio_core::channels::invalid(
+            "matrix gain storage is null, misaligned, or too large",
+        )
     })?;
     ChannelMixMatrix::new(
         matrix.input_channels,
@@ -32,17 +39,15 @@ pub unsafe fn resolve_matrix(
     .map(Some)
 }
 
-impl TryFrom<FfiAudioSpeakerLayout> for SpeakerLayout {
-    type Error = crate::AudioError;
-
-    fn try_from(value: FfiAudioSpeakerLayout) -> Result<Self, Self::Error> {
+impl FromFfi<FfiAudioSpeakerLayout> for SpeakerLayout {
+    fn from_ffi(value: FfiAudioSpeakerLayout) -> Result<Self, acacia_audio_core::AudioError> {
         if value.speaker_count == 0 {
             return Self::discrete(value.channels);
         }
         if value.speaker_count != value.channels
             || usize::from(value.speaker_count) > Speaker::ALL.len()
         {
-            return Err(crate::channels::invalid(
+            return Err(acacia_audio_core::channels::invalid(
                 "speaker count must equal channel count and be at most 18",
             ));
         }
@@ -55,9 +60,10 @@ impl TryFrom<FfiAudioSpeakerLayout> for SpeakerLayout {
     }
 }
 
-impl From<&SpeakerLayout> for FfiAudioSpeakerLayout {
-    fn from(layout: &SpeakerLayout) -> Self {
-        let mut value = Self {
+impl IntoFfi<FfiAudioSpeakerLayout> for &SpeakerLayout {
+    fn into_ffi(self) -> FfiAudioSpeakerLayout {
+        let layout = self;
+        let mut value = FfiAudioSpeakerLayout {
             channels: layout.channels() as u16,
             speaker_count: 0,
             speakers: [0; 18],
@@ -77,5 +83,5 @@ pub fn layout(
     value: In<'_, FfiAudioSpeakerLayout>,
 ) -> Result<SpeakerLayout, StatusCode> {
     let value = abi::required(value).map_err(|err| report(arg, err))?;
-    SpeakerLayout::try_from(*value).map_err(status_from_audio_error)
+    SpeakerLayout::from_ffi(*value).map_err(status_from_audio_error)
 }
