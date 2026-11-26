@@ -13,7 +13,7 @@ enum Backend {
     Rust,
 }
 
-#[path = "../../../../acacia-editor-app/assets/scripts/rust/examples/audio_live/fixture.rs"]
+#[path = "../../../examples/audio_live/fixture.rs"]
 pub(super) mod live_fixture;
 
 #[cfg(feature = "graph")]

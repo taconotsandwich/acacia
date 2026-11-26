@@ -16,9 +16,6 @@ use acacia_ui::{UiElementRect, UiSelectionKey};
 use acacia_ui_paint::{BatchKind, UiDrawList, UiOverlayDrawList};
 use acacia_window::{WindowMenuEntry, WindowMenus};
 
-#[path = "viewport_overlays/tilemap_palette.rs"]
-mod tilemap_palette;
-
 const STATS: &str = "fixture.stats";
 const STATS_DOCUMENT: &str = "assets/editor/Stats.html";
 

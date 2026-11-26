@@ -87,8 +87,20 @@ mod audio_play;
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]
 mod terrain2d_physics2d;
+// The package editors' overlays in the editor shell, through a live editor host
+// and the managed editor, and the editor driver the shell's own tests use. The
+// overlay tests share it, and with it their turn at the one managed editor
+// session. The shell and the package editors are dependencies on unix only.
+#[cfg(all(unix, feature = "shell-overlays"))]
+#[allow(dead_code)]
+#[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
+mod editor_driver;
+#[cfg(all(unix, feature = "shell-overlays"))]
+mod terrain_point_overlay;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
+#[cfg(all(unix, feature = "shell-overlays"))]
+mod tilemap_palette;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]
 mod tilemap_physics2d;
 // The timeline editor beside 3D clips and montages, and beside materials.

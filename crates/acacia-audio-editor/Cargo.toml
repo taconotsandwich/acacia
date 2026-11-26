@@ -166,3 +166,8 @@ required-features = ["benchmarks", "timeline"]
 [[example]]
 name = "media_close"
 required-features = ["benchmarks"]
+
+[[example]]
+name = "audio-live"
+path = "examples/audio_live/main.rs"
+required-features = ["benchmarks"]

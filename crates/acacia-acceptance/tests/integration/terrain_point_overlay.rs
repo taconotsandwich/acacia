@@ -1,4 +1,7 @@
-use super::*;
+//! The terrain editor's point overlay in the editor shell.
+
+use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
+use acacia_app::App;
 use acacia_editor::{
     session::EditorSession,
     state::{EditorState, Node, NodeDimension},
@@ -11,6 +14,7 @@ use acacia_editor_host::{
         presentation::EditorDeclarationSnapshot,
     },
     render_coordinator::VisibleRenderers,
+    session_thread::SessionThread,
     viewport_contract::{ViewportRenderer, ViewportViewMode},
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
@@ -18,11 +22,97 @@ use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
 use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain_editor as _;
-use acacia_ui::{UiActionSource, UiActionStream};
+use acacia_ui::{UiActionSource, UiActionStream, UiDocumentStore};
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
     UiPropertyId, UiValue,
 };
+use acacia_window::PRIMARY_WINDOW_ID;
+
+fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(
+        PRIMARY_WINDOW_ID,
+        position,
+        if pressed { &["LeftButton"] } else { &[] },
+    );
+    host_frame(app);
+}
+
+fn click_at(app: &mut App, position: [f32; 2]) {
+    pointer_frame(app, position, true);
+    pointer_frame(app, position, false);
+    run_until_idle(app);
+}
+
+/// Give the window focus or take it away, as the platform reports either.
+fn window_focus(app: &mut App, focused: bool) {
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Focused(focused),
+        });
+}
+
+fn type_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: &acacia_ui::UiActionSource,
+    value: &str,
+) {
+    let store = app.world.resource_mut::<UiDocumentStore>();
+    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+        .unwrap();
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    let value = stream.push_text(value).unwrap();
+    assert!(stream.push(
+        entity,
+        source.clone(),
+        0,
+        acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
+            acacia_ui_api::UiValue::text(value)
+        ))
+    ));
+    run_until_idle(app);
+}
+
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
+    finish_field(
+        app,
+        entity,
+        source,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+    );
+}
+
+fn finish_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: acacia_ui::UiActionSource,
+    key: acacia_ui_api::UiEventKey,
+) {
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    assert!(stream.push(
+        entity,
+        source,
+        0,
+        key,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+            acacia_ui_api::UiActionCommand {
+                action: acacia_ui_api::UiActionId::from_name("submit"),
+                argument: acacia_ui_api::UiOptionValue::none()
+            }
+        ))
+    ));
+    run_until_idle(app);
+}
 
 const NODE: &str = "ef400d57-941b-48cb-b4e7-cd529d11c85a";
 const PARENT: &str = "e1ecf2ee-f390-4a45-89c5-ddf810372d4a";

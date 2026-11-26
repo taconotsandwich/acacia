@@ -321,7 +321,6 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor-ui/editor-package-acacia-animation3d \
-        --features acacia-editor-ui/editor-package-acacia-audio \
         --features acacia-editor/editor-package-acacia-navigation3d \
         --features acacia-editor/editor-package-acacia-rendering3d \
         --features acacia-editor/editor-package-acacia-ui \

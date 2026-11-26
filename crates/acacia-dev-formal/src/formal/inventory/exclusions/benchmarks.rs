@@ -94,6 +94,13 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-audio-editor",
+        target: "audio-live",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-audio-editor example `audio-live` is excluded from libtest correctness evidence because the benchmark registry owns its managed live audio timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+    },
+    ExclusionRow {
+        package: "acacia-audio-editor",
         target: "grain_timing",
         target_kind: "example",
         target_class: "example",
@@ -252,13 +259,6 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "example",
         target_class: "example",
         rationale: "acacia-editor-play example `ipc_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor IPC latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
-    },
-    ExclusionRow {
-        package: "acacia-editor-ui",
-        target: "audio-live",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-editor-ui example `audio-live` is excluded from libtest correctness evidence because the benchmark registry owns its managed live audio timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-editor-ui",

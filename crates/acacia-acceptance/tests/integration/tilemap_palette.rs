@@ -1,14 +1,28 @@
-use super::*;
+//! The tilemap editor's palette overlay in the editor shell.
+
 extern crate acacia_tilemap_editor;
 
-use acacia_editor::host::EditorHost;
-use acacia_editor::state::NodeDimension;
+use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
+use acacia_app::App;
+use acacia_editor::{
+    host::EditorHost,
+    session::EditorSession,
+    state::{NodeDimension, ToolId},
+};
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
+    managed_editor::{
+        fixture::{build_fixture_assembly, managed_editor_dir},
+        presentation::EditorDeclarationSnapshot,
+    },
     render_coordinator::VisibleRenderers,
+    session_thread::SessionThread,
     viewport_contract::ViewportRenderer,
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
+use acacia_editor_ui::authoring::EditorAuthoring;
+use acacia_ui::{UiDocumentStore, UiElementRect, UiSelectionKey};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
@@ -375,4 +389,139 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();
+}
+
+fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(
+        PRIMARY_WINDOW_ID,
+        position,
+        if pressed { &["LeftButton"] } else { &[] },
+    );
+    host_frame(app);
+}
+
+fn click_at(app: &mut App, position: [f32; 2]) {
+    pointer_frame(app, position, true);
+    pointer_frame(app, position, false);
+    run_until_idle(app);
+}
+
+/// Give the window focus or take it away, as the platform reports either.
+fn window_focus(app: &mut App, focused: bool) {
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Focused(focused),
+        });
+}
+
+/// Hand the shell the session's declarations, as the app does with each
+/// session frame; this driver has no app.
+fn carry_declarations(app: &mut App, thread: &SessionThread) {
+    let declarations = thread
+        .handle()
+        .with_services(|services| EditorDeclarationSnapshot::from_services(services))
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(app);
+}
+
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
+    let store = app.world.resource::<UiDocumentStore>();
+    let shell = store.get(entity).unwrap();
+    let view = shell.element_handle("viewport-overlays").unwrap();
+    let key = UiSelectionKey::Text(overlay.into());
+    let item = shell
+        .collection_item_handle(view, &key, "viewport-overlay")
+        .expect("the overlay has a panel in the viewport");
+    let content = shell
+        .collection_item_handle(view, &key, "viewport-overlay-content")
+        .unwrap();
+    (
+        acacia_ui::presentation_visible(shell, item).unwrap(),
+        acacia_ui::presentation_element_rect(&app.world, shell, content).unwrap(),
+    )
+}
+
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
+    let store = app.world.resource::<UiDocumentStore>();
+    let (canvas, document) = store
+        .iter()
+        .find(|(_, document)| document.element_handle(root).is_some())
+        .unwrap_or_else(|| panic!("no canvas presents {root}"));
+    let rect = acacia_ui::presentation_element_rect(
+        &app.world,
+        document,
+        document.element_handle(element).unwrap(),
+    )
+    .unwrap();
+    (*canvas, rect)
+}
+
+fn active_tool(thread: &SessionThread) -> ToolId {
+    thread.handle().read().snapshot.active_tool.clone()
+}
+
+mod field_focus {
+    use super::*;
+
+    fn type_text(app: &mut App, text: &str) {
+        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
+                text.into(),
+            )),
+        });
+        app.update();
+        app.world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        run_until_idle(app);
+    }
+
+    /// Select everything the focused field holds and type `text` over it.
+    pub(super) fn retype(app: &mut App, text: &str) {
+        viewport::keys(app, &[("End", true), ("End", false)]);
+        viewport::keys(
+            app,
+            &[
+                ("ShiftLeft", true),
+                ("Home", true),
+                ("Home", false),
+                ("ShiftLeft", false),
+            ],
+        );
+        type_text(app, text);
+    }
+}
+
+mod viewport {
+    use super::*;
+    use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
+
+    pub(super) fn keys(app: &mut App, edges: &[(&str, bool)]) {
+        keys_in(app, PRIMARY_WINDOW_ID, edges);
+    }
+
+    /// Send key edges to `window`, routing its menu shortcuts as the host does
+    /// before the update that reads them.
+    fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
+        let frames = app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        for (key, pressed) in edges {
+            frames.ingest(&WindowEvent {
+                id: window,
+                kind: WindowEventKind::KeyboardInput {
+                    control_path: format!("Keyboard/{key}"),
+                    pressed: *pressed,
+                },
+            });
+        }
+        run_until_idle(app);
+    }
 }

@@ -131,7 +131,7 @@ fn the_hub_follows_the_game_across_play_and_stop() {
     editor.stop();
 }
 
-#[path = "../../../../acacia-editor-app/assets/scripts/rust/examples/audio_live/main.rs"]
+#[path = "../../../examples/audio_live/main.rs"]
 #[allow(dead_code)]
 mod workload;
 

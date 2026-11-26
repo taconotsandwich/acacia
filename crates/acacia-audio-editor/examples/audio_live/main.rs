@@ -1,6 +1,7 @@
 //! The audio hub's real socket state and quiet-host frame/Stop latency.
 
 #[cfg(not(test))]
+#[path = "../../../acacia-editor-app/assets/scripts/rust/tests/editor/transport/backend.rs"]
 mod backend;
 #[cfg(test)]
 use crate::transport as backend;
@@ -13,7 +14,7 @@ use crate::audio_documents::live_fixture as fixture;
 use crate::driver as support;
 #[cfg(not(test))]
 #[allow(dead_code)]
-#[path = "../../../../../src/tests/editor_driver.rs"]
+#[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
 mod support;
 
 use std::{
