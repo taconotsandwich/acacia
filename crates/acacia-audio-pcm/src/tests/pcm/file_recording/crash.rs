@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-const CHILD: &str = "pcm::file_recording::crash_tests::recording_crash_child";
+const CHILD: &str = "file_recording::crash_tests::recording_crash_child";
 const DESTINATION: &str = "ACACIA_RECORDING_CRASH_DESTINATION";
 const READY: &str = "RECORDING_CHECKPOINT_READY";
 
