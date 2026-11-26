@@ -1,6 +1,7 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
+mod channels;
 mod component_probe;
 pub mod device;
 pub mod events;
@@ -11,6 +12,10 @@ mod loaded_asset;
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
+pub use channels::{
+    acacia_audio_layout_from_wave_mask, acacia_audio_layout_get_wave_mask,
+    acacia_audio_layout_validate, acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process,
+};
 pub use events::FFI_ERROR_BOOL;
 mod surface;
 pub use surface::{
@@ -139,13 +144,11 @@ pub use surface::{
     acacia_audio_input_request_permission, acacia_audio_input_start_file_recording,
     acacia_audio_input_start_recording, acacia_audio_input_stop, acacia_audio_input_stop_monitor,
     acacia_audio_input_subscribe_pcm, acacia_audio_inspection_capture,
-    acacia_audio_inspection_read, acacia_audio_inspection_release,
-    acacia_audio_layout_from_wave_mask, acacia_audio_layout_get_wave_mask,
-    acacia_audio_layout_validate, acacia_audio_live_bind, acacia_audio_live_poll,
-    acacia_audio_live_release, acacia_audio_live_session_create, acacia_audio_live_session_process,
-    acacia_audio_live_session_read, acacia_audio_live_status, acacia_audio_memory_create,
-    acacia_audio_memory_from_runtime, acacia_audio_memory_release, acacia_audio_memory_usage,
-    acacia_audio_midi_access_error, acacia_audio_midi_access_snapshot,
+    acacia_audio_inspection_read, acacia_audio_inspection_release, acacia_audio_live_bind,
+    acacia_audio_live_poll, acacia_audio_live_release, acacia_audio_live_session_create,
+    acacia_audio_live_session_process, acacia_audio_live_session_read, acacia_audio_live_status,
+    acacia_audio_memory_create, acacia_audio_memory_from_runtime, acacia_audio_memory_release,
+    acacia_audio_memory_usage, acacia_audio_midi_access_error, acacia_audio_midi_access_snapshot,
     acacia_audio_midi_articulation_validate, acacia_audio_midi_bank_create,
     acacia_audio_midi_bank_find, acacia_audio_midi_bank_from_dls, acacia_audio_midi_bank_info,
     acacia_audio_midi_bank_instrument, acacia_audio_midi_bank_instrument_name,
@@ -170,8 +173,7 @@ pub use surface::{
     acacia_audio_midi_scheduler_cancel, acacia_audio_midi_scheduler_clear,
     acacia_audio_midi_scheduler_create, acacia_audio_midi_scheduler_read,
     acacia_audio_midi_scheduler_schedule, acacia_audio_midi_scheduler_status,
-    acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process, acacia_audio_mixer_find_bus,
-    acacia_audio_mixer_get_bus_at, acacia_audio_mixer_get_bus_cost,
+    acacia_audio_mixer_find_bus, acacia_audio_mixer_get_bus_at, acacia_audio_mixer_get_bus_cost,
     acacia_audio_mixer_get_bus_count, acacia_audio_mixer_get_bus_info,
     acacia_audio_mixer_get_bus_meter, acacia_audio_mixer_get_bus_muted,
     acacia_audio_mixer_get_bus_path, acacia_audio_mixer_get_bus_paused,

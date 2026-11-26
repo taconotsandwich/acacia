@@ -72,8 +72,8 @@ fn layout_conversion_validates_counts_order_and_null_outputs() {
 
 #[test]
 fn default_matrix_routes_center_and_surround_without_lfe() {
-    let input = FfiAudioSpeakerLayout::from(&crate::SpeakerLayout::surround_5_1());
-    let output = FfiAudioSpeakerLayout::from(&crate::SpeakerLayout::stereo());
+    let input = FfiAudioSpeakerLayout::from(&SpeakerLayout::surround_5_1());
+    let output = FfiAudioSpeakerLayout::from(&SpeakerLayout::stereo());
     let mut gains = [99.0; 12];
     // SAFETY: `gains` holds 12 writable floats, more than the 11 claimed.
     let status = unsafe {

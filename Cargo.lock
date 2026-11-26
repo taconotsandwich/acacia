@@ -550,7 +550,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-benchmark-support",
  "acacia-core",
- "acacia-ffi-abi",
  "acacia-scripting-core",
  "criterion",
  "glam 0.34.2",
