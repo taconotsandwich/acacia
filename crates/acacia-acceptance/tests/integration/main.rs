@@ -65,8 +65,24 @@ mod core_vertical;
 mod tween_camera_targets;
 
 // Each module below spans two packages.
+#[cfg(all(
+    feature = "acacia-editor",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-audio"
+))]
+mod animation2d_audio;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
+// Audio in Play beside input, and beside the Game View it presents into. The
+// audio editor is a dependency on unix only.
+#[cfg(all(
+    unix,
+    feature = "acacia-editor",
+    feature = "acacia-audio",
+    any(feature = "acacia-input", feature = "acacia-rendering")
+))]
+mod audio_play;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]

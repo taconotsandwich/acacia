@@ -1,15 +1,10 @@
 //! The service through a real Play session and a real socket, spoken to as the
 //! editor's client speaks to it. The game only answers while it runs, so each
 //! exchange steps the backend.
-//!
-//! Play opens the process's single audio output and a later session takes it
-//! over, so the sessions here take turns. The other Play sessions in this
-//! binary, in `inspection`, enable no audio package, so they open no output.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
@@ -18,33 +13,9 @@ use acacia_audio::{
 };
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_node::NodeFile;
 use serde::Deserialize;
 
-const WORLD: &str = r#"[node_file]
-id = "00000000-0000-0000-0000-0000000000aa"
-name = "AudioLive"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-0000000000c8"
-name = "Root"
-dimension = "3d"
-order = 0
-"#;
-
-fn output_turn() -> MutexGuard<'static, ()> {
-    static OUTPUT: Mutex<()> = Mutex::new(());
-    OUTPUT.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn write_manifest(project: &Path, packages: &str) {
-    std::fs::write(
-        project.join("acacia.toml"),
-        format!("[engine.packages]\nenabled = [{packages}]\n"),
-    )
-    .unwrap();
-}
+use super::{audio_project, output_turn, play, write_manifest};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,19 +30,6 @@ fn endpoint_path(project: &Path) -> std::path::PathBuf {
 
 fn published(project: &Path) -> Published {
     serde_json::from_slice(&std::fs::read(endpoint_path(project)).unwrap()).unwrap()
-}
-
-fn audio_project() -> tempfile::TempDir {
-    let project = tempfile::tempdir().unwrap();
-    write_manifest(project.path(), "\"acacia-audio\"");
-    project
-}
-
-fn play(project: &Path) -> RuntimePlayBackend {
-    let mut backend = RuntimePlayBackend::new();
-    let world: NodeFile = toml::from_str(WORLD).unwrap();
-    backend.enter(&world, project).unwrap();
-    backend
 }
 
 struct Peer {

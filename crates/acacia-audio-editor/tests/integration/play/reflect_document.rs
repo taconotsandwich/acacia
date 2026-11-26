@@ -1,4 +1,10 @@
-use super::*;
+//! The audio reflection settings file in a running game.
+
+use std::path::Path;
+
+use acacia_core::AssetId;
+use acacia_editor_play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
 
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
@@ -6,6 +12,8 @@ use acacia_asset::{
     ProjectImportStore,
 };
 use acacia_audio::{AudioReflectSettings, AudioState};
+
+use super::{audio_project, output_turn, play};
 
 const INVALID: &str = "type = \"acacia.audio.audioreflectsettings\"\nmax_order = 9\n";
 
@@ -83,7 +91,7 @@ fn step_until(backend: &mut RuntimePlayBackend, what: &str, done: impl Fn(&Audio
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
         backend.step(1).unwrap();
-        let world = &backend.session.as_ref().unwrap().app.world;
+        let world = backend.session_world().unwrap();
         if done(&world.resource::<AudioState>()) {
             return;
         }
@@ -99,13 +107,11 @@ fn is_at(audio: &AudioState, level_db: f32) -> bool {
 
 #[test]
 fn play_reads_the_imported_file_and_holds_the_last_good_one() {
-    let _turn = audio_output_turn();
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let _turn = output_turn();
+    let project = audio_project();
     let id = AssetId::new();
     publish(project.path(), id, &file(-6.0));
-    let mut backend = RuntimePlayBackend::new();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    let mut backend = play(project.path());
     step_until(&mut backend, "the file is read", |audio| is_at(audio, -6.0));
 
     // A published import alone changes nothing in a running game: Play
@@ -114,13 +120,7 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
     for _ in 0..10 {
         backend.step(1).unwrap();
     }
-    let audio = backend
-        .session
-        .as_ref()
-        .unwrap()
-        .app
-        .world
-        .resource::<AudioState>();
+    let audio = backend.session_world().unwrap().resource::<AudioState>();
     assert!(is_at(&audio, -6.0), "{:?}", audio.reflection_settings());
     drop(audio);
     backend.refresh_imports().unwrap();
@@ -149,13 +149,11 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
 
 #[test]
 fn play_starts_on_the_defaults_when_the_file_is_invalid_and_recovers_when_it_is_fixed() {
-    let _turn = audio_output_turn();
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let _turn = output_turn();
+    let project = audio_project();
     let id = AssetId::new();
     publish(project.path(), id, INVALID);
-    let mut backend = RuntimePlayBackend::new();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    let mut backend = play(project.path());
     step_until(&mut backend, "the refusal is said", |audio| {
         audio
             .reflection_settings_issue()

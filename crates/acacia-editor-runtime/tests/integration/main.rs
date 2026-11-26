@@ -4,11 +4,3 @@
 // What a video surface actually puts on screen, read back from the GPU.
 #[cfg(feature = "editor-package-acacia-video")]
 mod video_presentation;
-
-// The live audio service of a real Play session.
-#[cfg(all(
-    feature = "editor-package-acacia-audio",
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-video"
-))]
-mod audio_live;

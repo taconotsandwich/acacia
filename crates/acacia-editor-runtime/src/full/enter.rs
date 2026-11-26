@@ -213,10 +213,10 @@ impl RuntimePlayBackend {
             if let Some(video) = app.world.get_resource_mut::<acacia_video::VideoState>() {
                 video.allow_filesystem_root(project_root);
             }
-            // The game's audio plays from here, as it does from the built
-            // player: its output opens once the authored settings are in,
+            // The packages start here, as they do in the built player: the
+            // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.
-            project_config::start_audio_output(&mut app, project_root)?;
+            project_config::start_packages(&mut app, project_root)?;
             Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
             if let Some(clock) = self.controlled_clock {
                 super::clock::install(&mut app, clock, project_root)?;

@@ -15,10 +15,6 @@ use acacia_project::native_plugins::{
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
-#[cfg(feature = "editor-package-acacia-audio")]
-#[path = "audio_live.rs"]
-mod audio_live;
-
 /// Whether a built managed script assembly is present to load.
 pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
     std::fs::read_dir(dir)
@@ -221,22 +217,20 @@ pub(super) fn apply_engine_packages(
     .map_err(PlayError::backend)
 }
 
-/// Open the project's audio output the way the player's `boot_project` does,
-/// after the authored settings load. A host without an output device still
-/// enters Play: the audio runtime reports the device it could not open and
-/// carries on with a clock that does not advance, exactly as the player does.
-pub(super) fn start_audio_output(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-    let manifest = load_manifest(project_root, "play mode audio")?;
+/// Start the packages the project enables, the way the player's
+/// `boot_project` opens their outputs after the authored settings load.
+pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "play mode package starts")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
         PlayError::backend(format!(
-            "failed to resolve engine packages for play mode audio: {err}"
+            "failed to resolve engine packages for play mode package starts: {err}"
         ))
     })?;
-    let _ = &packages;
-    #[cfg(feature = "editor-package-acacia-audio")]
-    if packages.contains("acacia-audio") {
-        _app.add_plugin(acacia_audio::AudioPlugin);
-        audio_live::install(_app, project_root);
+    for start in super::PLAY_STARTS
+        .iter()
+        .filter(|start| packages.contains(start.package))
+    {
+        (start.start)(app, project_root);
     }
     Ok(())
 }

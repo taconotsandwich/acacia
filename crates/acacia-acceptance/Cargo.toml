@@ -158,9 +158,11 @@ acacia-editor = [
     "dep:acacia-editor",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
+    "acacia-editor-runtime/test-support",
     "dep:acacia-import",
     "acacia-animation2d-editor?/runtime",
     "acacia-animation3d-editor?/runtime",
+    "acacia-audio-editor?/runtime",
     "acacia-behavior-editor?/runtime",
 ]
 acacia-input = [
@@ -300,6 +302,7 @@ acacia-audio = [
     "acacia-import?/acacia-audio",
     "acacia?/acacia-audio",
     "dep:acacia-audio",
+    "dep:acacia-audio-editor",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -517,6 +520,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
@@ -545,6 +549,7 @@ wasmparser = { version = "=0.263.0", default-features = false, features = ["feat
 [target.'cfg(unix)'.dependencies]
 acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
+acacia-audio-editor = { path = "../acacia-audio-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }

@@ -4,11 +4,11 @@ use std::path::Path;
 #[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use acacia_app::MinimalPlugins;
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use acacia_node::NodePlugin;
 #[cfg(all(test, feature = "editor-package-acacia-physics2d"))]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -49,7 +49,7 @@ pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
     )
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);

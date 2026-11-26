@@ -33,3 +33,7 @@ mod audio_live;
 mod audio_preview;
 
 mod live_play_child;
+
+// What the play start gives a Play session.
+#[cfg(feature = "runtime")]
+mod play;

@@ -2,7 +2,9 @@ acacia	integration	audio_geometry	all(+acacia-audio,+acacia-physics2d,+acacia-ph
 acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
+acacia-acceptance	integration	animation2d_audio	all(+acacia-animation2d,+acacia-animation3d,+acacia-audio,+acacia-editor)
 acacia-acceptance	integration	animation_physics3d	all(+acacia-animation3d,+acacia-physics3d)
+acacia-acceptance	integration	audio_play	all(+acacia-audio,+acacia-editor,any(+acacia-input,+acacia-rendering))
 acacia-acceptance	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
 acacia-acceptance	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+facade)
 acacia-acceptance	integration	feature_contract	+harness
@@ -25,6 +27,7 @@ acacia-animation3d-editor	integration	host	all(+graph,+host)
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution
 acacia-audio	integration	source_graph_replacement	+test-support
+acacia-audio-editor	integration	play	+runtime
 acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	editor_sessions	+editor
 acacia-cli	integration	project_test_process	+test
@@ -35,7 +38,6 @@ acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-navigation3d,+
 acacia-editor	integration	workflows	all(+editor-package-acacia-rendering3d,+import-worker-fixtures)
 acacia-editor-host	integration	tween_preview_bindings	all(+editor-package-acacia-editor,+editor-package-acacia-tweening)
 acacia-editor-host	integration	tween_viewport	all(+editor-package-acacia-editor,+editor-package-acacia-rendering3d,+editor-package-acacia-tweening,+test-support)
-acacia-editor-runtime	integration	audio_live	all(+editor-package-acacia-audio,+editor-package-acacia-editor,+editor-package-acacia-video)
 acacia-editor-runtime	integration	video_presentation	+editor-package-acacia-video
 acacia-editor-runtime	render_frame	game_view	+editor-package-acacia-rendering2d
 acacia-editor-runtime	render_frame	game_view_camera_effects	all(+editor-package-acacia-post,+editor-package-acacia-rendering2d,+editor-package-acacia-rendering3d)

@@ -22,8 +22,6 @@ mod configuration;
 mod cursor;
 mod enter_hooks;
 mod enter_hydration;
-#[cfg(feature = "editor-package-acacia-audio")]
-mod haptics;
 mod import_refresh;
 mod inspection;
 mod logs;
@@ -36,8 +34,6 @@ mod navmesh;
 mod package_parity;
 mod present;
 mod preview_lifecycle;
-#[cfg(feature = "editor-package-acacia-audio")]
-mod reflect_document;
 mod stepping;
 mod text_input;
 mod viewport;
@@ -199,17 +195,6 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     );
     save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
         .expect("world should serialize")
-}
-
-/// Play opens the process's one audio output, and a session that starts later
-/// takes it over from the one before, so the tests that enter Play with the
-/// audio package take turns.
-#[cfg(feature = "editor-package-acacia-audio")]
-fn audio_output_turn() -> std::sync::MutexGuard<'static, ()> {
-    static AUDIO_OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    AUDIO_OUTPUT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub(in crate::full) fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {

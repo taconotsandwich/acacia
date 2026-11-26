@@ -2,9 +2,12 @@
 //! them, so what moves the pad is the setup Play gives a project with audio and
 //! input on.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use super::*;
+use acacia_editor_play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
+
+use super::{enter, output_turn, write_manifest};
 
 use acacia_audio::{
     AudioClip, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions,
@@ -81,17 +84,14 @@ impl InputProvider for FakePad {
 /// does not move, so the test asks for the render it reads by hand.
 fn render_by_hand(backend: &mut RuntimePlayBackend) {
     let audio = |backend: &mut RuntimePlayBackend| {
-        let world = &backend.session.as_ref().unwrap().app.world;
+        let world = backend.session_world().unwrap();
         let state = world.resource::<AudioState>();
         (state.output_mode(), state.output_mode_pending())
     };
     if audio(backend).0 != Some(AudioOutputMode::Manual) {
         backend
-            .session
-            .as_mut()
+            .session_world_mut()
             .unwrap()
-            .app
-            .world
             .resource_mut::<AudioState>()
             .set_output_mode(AudioOutputMode::Manual)
             .unwrap();
@@ -106,20 +106,20 @@ fn render_by_hand(backend: &mut RuntimePlayBackend) {
 
 #[test]
 fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
-    let _turn = audio_output_turn();
+    let _turn = output_turn();
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-audio", "acacia-input"], "");
-    write_test_setting(
-        project.path(),
-        "settings/project/audio_mixer.acaciadata",
-        "output_mode = \"manual\"\n",
-    );
+    write_manifest(project.path(), &["acacia-audio", "acacia-input"], "");
+    let mixer = project
+        .path()
+        .join("settings/project/audio_mixer.acaciadata");
+    std::fs::create_dir_all(mixer.parent().unwrap()).unwrap();
+    std::fs::write(mixer, "output_mode = \"manual\"\n").unwrap();
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    enter(&mut backend, project.path()).unwrap();
     render_by_hand(&mut backend);
     let pad = FakePad::new();
     {
-        let world = &mut backend.session.as_mut().unwrap().app.world;
+        let world = backend.session_world_mut().unwrap();
         world
             .resource_mut::<InputResource>()
             .add_provider(Box::new(pad.clone()));
@@ -151,7 +151,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     backend.step(1).unwrap();
     assert_eq!(pad.take(), [], "nothing rendered yet");
 
-    let world = &backend.session.as_ref().unwrap().app.world;
+    let world = backend.session_world().unwrap();
     world.resource::<AudioState>().render(4_096).unwrap();
     backend.step(1).unwrap();
     let known = 0.5 * CENTER;
@@ -168,7 +168,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     );
 
     {
-        let resources = backend.session.as_ref().unwrap().app.world.resources();
+        let resources = backend.session_world().unwrap().resources();
         let mut state = resources.borrow_mut::<AudioState>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         assert!(state.stop_haptic_bus(&mut mixer, "Music").unwrap());

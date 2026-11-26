@@ -78,7 +78,6 @@ fn player(
 ))]
 #[test]
 fn every_engine_package_installs_the_players_descriptors_in_play() {
-    let _audio = audio_output_turn();
     let gpu = acacia_gpu::test_helpers::try_init_gpu().expect("an adapter for package parity");
     let shaders = super::super::app_stack::shader_library();
     for package in acacia_engine_packages::catalog() {

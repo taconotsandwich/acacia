@@ -1,11 +1,11 @@
-//! The game's audio live-update service, open for one Play session.
+//! The audio package in a Play session: the game's audio output and its
+//! live-update service.
 //!
 //! The editor may run Play in another process, so it learns where the service
 //! is from a file under the project's machine-local directory, which holds the
-//! token and is removed on Stop. Its format has one reader,
-//! `crates/acacia-audio-editor/src/live/endpoint.rs`. A session that crashes
-//! leaves the file behind; its port refuses, or whoever has it now refuses the
-//! token, and the next Play writes over it.
+//! token and is removed on Stop. Its format has one reader, `live/endpoint.rs`.
+//! A session that crashes leaves the file behind; its port refuses, or whoever
+//! has it now refuses the token, and the next Play writes over it.
 
 use std::io::Write;
 use std::net::SocketAddr;
@@ -21,10 +21,11 @@ use acacia_audio::{
 };
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_ecs::{Phase, Res, ResMut, Resource};
+use acacia_editor_runtime::{PLAY_STARTS, PlayStart};
 use serde::Serialize;
 
 const ENDPOINT_FILE: &str = "audio_live.json";
-/// Read by `crates/acacia-audio-editor/src/live/views/recording/file.rs`.
+/// Read by `live/views/recording/file.rs`.
 const CAPTURES_DIR: &str = "audio_captures";
 /// How long a closing capture waits for the render to answer what it was sent.
 /// A log closed sooner says what never answered, and reads as incomplete.
@@ -192,9 +193,25 @@ fn publish(path: &Path, endpoint: &Endpoint<'_>) -> std::io::Result<()> {
     written
 }
 
+#[linkme::distributed_slice(PLAY_STARTS)]
+static AUDIO: PlayStart = PlayStart {
+    package: "acacia-audio",
+    start,
+};
+
+/// Open the project's audio output the way the player's `boot_project` does,
+/// after the authored settings load, and the live-update service on it. A
+/// host without an output device still enters Play: the audio runtime reports
+/// the device it could not open and carries on with a clock that does not
+/// advance, exactly as the player does.
+fn start(app: &mut App, project_root: &Path) {
+    app.add_plugin(acacia_audio::AudioPlugin);
+    install(app, project_root);
+}
+
 /// Open the service on an app whose audio is installed. The game plays on
 /// without it if it cannot open.
-pub(super) fn install(app: &mut App, project_root: &Path) {
+fn install(app: &mut App, project_root: &Path) {
     match AudioLiveService::start(project_root) {
         Ok(service) => {
             app.add_resource(service);

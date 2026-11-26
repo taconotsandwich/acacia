@@ -38,6 +38,7 @@ mod native_play;
 mod navmesh;
 mod node_hierarchy;
 mod offscreen_render;
+mod play_start;
 mod present;
 mod project_config;
 mod render_preview;
@@ -53,6 +54,7 @@ mod world_node;
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use clock::ControlledClock;
 pub use inspection::{INSPECTION_PROVIDERS, InspectionProvider};
+pub use play_start::{PLAY_STARTS, PlayStart};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -131,6 +133,20 @@ impl RuntimePlayBackend {
     #[must_use]
     pub const fn controlled_clock(&self) -> Option<ControlledClock> {
         self.controlled_clock
+    }
+
+    /// The world of the running session, for the tests of the packages a play
+    /// child carries.
+    #[cfg(feature = "test-support")]
+    pub fn session_world(&self) -> Option<&acacia_ecs::World> {
+        self.session.as_ref().map(|session| &session.app.world)
+    }
+
+    /// The world of the running session to change, for the tests of the
+    /// packages a play child carries.
+    #[cfg(feature = "test-support")]
+    pub fn session_world_mut(&mut self) -> Option<&mut acacia_ecs::World> {
+        self.session.as_mut().map(|session| &mut session.app.world)
     }
 
     /// The screen the game sees in place of a window. A session presenting
@@ -277,13 +293,18 @@ impl RuntimePlayBackend {
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
     /// native script API plugins, and the console plugin so C# `Debug.Log`
     /// output can be drained.
-    #[cfg(test)]
-    fn build_scripting_app() -> App {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn build_scripting_app() -> App {
         app_stack::build_scripting_app()
     }
 
-    #[cfg(test)]
-    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    /// Install the engine packages the project at `project_root` enables, as
+    /// entering Play does.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn apply_project_engine_packages(
+        app: &mut App,
+        project_root: &Path,
+    ) -> Result<(), PlayError> {
         project_config::apply_engine_packages(app, project_root, Self::new().game_screen())
     }
 

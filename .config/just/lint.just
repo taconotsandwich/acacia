@@ -312,6 +312,8 @@ _lint-editor *args:
         --features acacia-animation3d-editor/runtime \
         --features acacia-animation3d-editor/host \
         --features acacia-animation3d-editor/graph \
+        --features acacia-audio-editor/runtime \
+        --features acacia-audio-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-graph-editor/host \
         --features acacia-editor-app/editor-package-acacia-editor \
