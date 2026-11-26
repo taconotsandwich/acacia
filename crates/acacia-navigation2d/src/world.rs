@@ -4,11 +4,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
 
+use crate::bake::BakeError2D;
+use crate::config::NavigationConfig2D;
 use crate::navmesh::NavMesh2D;
 use crate::path::NavPath2D;
 use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
@@ -40,6 +42,39 @@ impl NavigationWorld2D {
     /// A world with no navmesh loaded and the built-in area costs.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn bake_scene(world: &mut World, agent_type_id: u32) -> Result<(), BakeError2D> {
+        let mut config = world
+            .get_resource::<acacia_navigation::config::NavigationConfig>()
+            .map(|config| config.clone())
+            .unwrap_or_default();
+        if config.agent_types.is_empty() {
+            config
+                .agent_types
+                .push(acacia_navigation::agent_type::AgentType::default());
+        }
+        let agent_type = config
+            .agent_types
+            .iter()
+            .find(|agent| agent.id == agent_type_id)
+            .ok_or(BakeError2D::UnknownAgentType(agent_type_id))?;
+        let settings = world
+            .get_resource::<NavigationConfig2D>()
+            .map(|config| config.clone())
+            .unwrap_or_default();
+        let navmesh = crate::collect::scene_builder(world).bake(agent_type, &settings.bake)?;
+        let costs = world
+            .get_resource::<NavAreaCosts>()
+            .map(|costs| costs.clone())
+            .unwrap_or_default();
+        if world.get_resource::<Self>().is_none() {
+            world.insert_resource(Self::new());
+        }
+        let nav_world = world.resource_mut::<Self>();
+        nav_world.sync_area_costs(&costs);
+        nav_world.load_navmesh(agent_type_id, navmesh);
+        Ok(())
     }
 
     /// Load `navmesh` for `agent_type_id` with the costs synced last,

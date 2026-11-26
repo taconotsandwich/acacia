@@ -189,6 +189,11 @@ pub(super) struct ProviderOwnedSettings {
 /// manifest names (crates/acacia-runtime/src/web/boot_data.rs), so a file staged
 /// but unlisted -- or listed but unstaged -- breaks the web player.
 pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
+    ProviderOwnedSettings {
+        key: "navigation2d",
+        client_packages: &["acacia-navigation2d"],
+        server_packages: &["acacia-navigation2d"],
+    },
     // InputPlugin registers InputSettings and is `not(feature = "server")`
     // gated, so only client builds carry the provider
     // (crates/acacia-runtime/src/plugins/base/domain.rs). A player built

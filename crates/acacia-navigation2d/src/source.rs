@@ -1,0 +1,14 @@
+use acacia_ecs::Component;
+use glam::Vec2;
+
+#[derive(Clone, Debug, Default, PartialEq, Component)]
+pub struct NavMeshSource {
+    pub outlines: Vec<SourceOutline>,
+    pub obstructions: Vec<Vec<Vec2>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SourceOutline {
+    pub points: Vec<Vec2>,
+    pub area: u8,
+}

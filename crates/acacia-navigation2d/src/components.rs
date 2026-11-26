@@ -7,8 +7,7 @@ use smallvec::SmallVec;
 
 use crate::path::NavPath2D;
 
-/// Marks 2D node geometry as input for navmesh baking. The runtime maps XY
-/// coordinates into the navigation query plane as XZ.
+/// A local-space outline for baking an XY navmesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshSurface2D {
@@ -18,6 +17,7 @@ pub struct NavMeshSurface2D {
     pub area_override: Option<u8>,
     /// Whether to include child nodes' geometry.
     pub collect_children: bool,
+    pub outline: Vec<Vec2>,
 }
 
 impl Default for NavMeshSurface2D {
@@ -26,6 +26,7 @@ impl Default for NavMeshSurface2D {
             agent_type_ids: SmallVec::new(),
             area_override: None,
             collect_children: true,
+            outline: Vec::new(),
         }
     }
 }

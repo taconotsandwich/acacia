@@ -17,6 +17,7 @@ use crate::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, register_nav_mesh_agent_2d_descriptor,
     register_nav_mesh_obstacle_2d_descriptor, register_nav_mesh_surface_2d_descriptor,
 };
+use crate::{NavMeshSource, NavigationConfig2D};
 
 struct Navigation2DSystemsRegistered;
 
@@ -30,6 +31,8 @@ pub fn register_navigation2d_components(app: &mut App) {
         .register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     app.world
         .register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
+    app.world
+        .register_component::<NavMeshSource>("NavMeshSource");
 }
 
 pub fn register_navigation2d_node_descriptors(registry: &mut NodeComponentRegistry) {
@@ -66,6 +69,7 @@ impl Plugin for NavigationPlugin2D {
             tracing::warn!("{error}");
         }
         install_navigation_runtime(app);
+        app.register_settings::<NavigationConfig2D>();
         app.add_resource(NavigationWorld2D::new());
         app.add_resource(Avoidance2D::default());
 

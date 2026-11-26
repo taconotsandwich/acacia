@@ -414,6 +414,8 @@ fn linked_settings_providers_own_their_literal_keys() {
         <acacia_navigation::config::NavigationConfig as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]
         <acacia_navigation3d::config::NavigationConfig3D as acacia_app::SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-navigation2d")]
+        <acacia_navigation2d::config::NavigationConfig2D as acacia_app::SettingsProvider>::KEY,
     ];
     for key in keys {
         assert!(

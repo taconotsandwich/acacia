@@ -4,17 +4,22 @@
 #![forbid(unsafe_code)]
 
 pub mod bake;
+mod bake_mesh;
+mod collect;
 pub mod components;
+pub mod config;
 pub mod navmesh;
 pub mod node_descriptors;
 pub mod path;
 pub mod plugin;
 pub mod query;
+pub mod source;
 pub mod systems;
 pub mod world;
 
-pub use bake::BakeError2D;
+pub use bake::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D};
 pub use components::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, ObstacleShape2D};
+pub use config::NavigationConfig2D;
 pub use navmesh::{NavMesh2D, NavMeshPolygon2D};
 pub use node_descriptors::{
     register_nav_mesh_agent_2d_descriptor, register_nav_mesh_obstacle_2d_descriptor,
@@ -25,6 +30,7 @@ pub use plugin::{
     NavigationPlugin2D, register_navigation2d_components, register_navigation2d_node_descriptors,
 };
 pub use query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+pub use source::{NavMeshSource, SourceOutline};
 pub use systems::{
     AgentQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,
     collect_nav_mesh_obstacles_2d, integrate_rvo_agents_2d, nav_debug_draw_2d,
