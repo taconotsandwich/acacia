@@ -310,7 +310,6 @@ _lint-runtime *args:
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \
-        --features acacia-water/ffi \
         --features acacia/acacia-audio \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \

@@ -10,7 +10,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 use acacia_water::Buoyancy;
-use acacia_water::ffi::{FfiBuoyancy, acacia_water_buoyancy_get, acacia_water_buoyancy_set};
+use acacia_water_ffi::{FfiBuoyancy, acacia_water_buoyancy_get, acacia_water_buoyancy_set};
 
 fn world_with_buoyancy() -> (World, Entity) {
     let mut world = World::new();

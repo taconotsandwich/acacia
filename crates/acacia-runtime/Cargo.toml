@@ -83,7 +83,6 @@ scripting = [
     "acacia-terrain-runtime?/ffi",
     "acacia-tilemap?/ffi",
     "acacia-tween?/ffi",
-    "acacia-water?/ffi",
 ]
 editor-host = [
     "acacia-api-desc/authoring",

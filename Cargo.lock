@@ -4626,7 +4626,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-light3d",
@@ -4634,7 +4633,6 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-render",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "bytemuck",
@@ -4651,8 +4649,11 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-water",
+ "glam 0.34.2",
 ]
 
 [[package]]

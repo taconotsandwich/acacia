@@ -39,7 +39,7 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("terrain", "crates/acacia-terrain/api"),
     ("tilemap", "crates/acacia-tilemap/api"),
     ("tween", "crates/acacia-tween/api"),
-    ("water", "crates/acacia-water/api"),
+    ("water", "crates/acacia-water-ffi/api"),
 ];
 
 /// One `*.toml` descriptor contributed by a registered source.

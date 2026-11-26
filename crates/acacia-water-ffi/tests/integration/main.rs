@@ -11,11 +11,11 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
-use acacia_water::ffi::{
+use acacia_water::{WaterKind, WaterSurface, WaterSurfaces};
+use acacia_water_ffi::{
     FfiWaterSample, FfiWaterSurface, acacia_water_sample, acacia_water_surface_get,
     acacia_water_surface_set,
 };
-use acacia_water::{WaterKind, WaterSurface, WaterSurfaces};
 use glam::Vec3;
 
 mod buoyancy;
