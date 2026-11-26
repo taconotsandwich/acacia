@@ -163,3 +163,158 @@ impl Graph {
         }
     }
 }
+
+pub(crate) static GRAPH_PANEL: crate::panels::ShellPanelProvider =
+    crate::panels::ShellPanelProvider {
+        package: "acacia-graph",
+        create: || Box::new(Graph::default()),
+    };
+
+pub(crate) static GRAPH_ASSETS: crate::panels::AssetCreateItems = crate::panels::AssetCreateItems {
+    package: "acacia-graph",
+    items: |snapshot| {
+        snapshot
+            .graph_templates
+            .iter()
+            .map(|template| {
+                (
+                    format!("asset:graph:{}", template.key),
+                    format!("New {}", template.label),
+                )
+            })
+            .collect()
+    },
+};
+
+const CONTEXT: &str = "graph-context";
+
+impl crate::panels::ShellPanel for Graph {
+    fn clone_panel(&self) -> Box<dyn crate::panels::ShellPanel> {
+        Box::new(self.clone())
+    }
+
+    fn dock_panel(&self) -> &'static str {
+        "graph"
+    }
+
+    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        Graph::poll(self, snapshot)
+    }
+
+    fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &acacia_window::WindowInputFrames,
+        elements: &Elements,
+        _visible: bool,
+        session: &SessionHandle,
+        now: f64,
+    ) -> Option<Result<(), String>> {
+        Graph::observe(self, snapshot, frames, elements, session, now).then_some(Ok(()))
+    }
+
+    fn observe_event(&mut self, event: &acacia_ui::script::UiActionEvent) -> bool {
+        Graph::observe_event(self, event)
+    }
+
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+        Ok(Graph::cancel(self, session))
+    }
+
+    fn reference_field(
+        &self,
+        event: &acacia_ui::script::UiActionEvent,
+        _session: &SessionHandle,
+    ) -> Option<(crate::reference_field::ReferenceField, UiElementId)> {
+        Graph::reference_field(self, event)
+    }
+
+    fn handle_early(
+        &mut self,
+        event: &acacia_ui::script::UiActionEvent,
+        owner: Option<&acacia_editor::dock::controller::DockWindow>,
+        snapshot: &UiPresentationSnapshot,
+        elements: &Elements,
+        session: &SessionHandle,
+        now: f64,
+    ) -> Option<Result<(), String>> {
+        Graph::handle(self, event, owner, snapshot, elements, session, now)
+    }
+
+    fn keyboard(
+        &mut self,
+        frames: &acacia_window::WindowInputFrames,
+        windows: Option<&acacia_window::Windows>,
+        snapshot: &UiPresentationSnapshot,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        Graph::keyboard(self, frames, windows, snapshot, session)
+    }
+
+    fn command(
+        &mut self,
+        action: acacia_ui_api::UiActionId,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        Graph::command(self, action, session)
+    }
+
+    fn next_expiry(&self, now: f64, _session: &SessionHandle) -> Option<f64> {
+        Graph::next_expiry(self, now)
+    }
+
+    fn refresh(&mut self, session: &SessionHandle) {
+        Graph::refresh(self, session);
+    }
+
+    fn configure_menu(&self, menus: &mut [acacia_window::WindowMenu], session: &SessionHandle) {
+        Graph::configure_menu(self, menus, session);
+    }
+
+    fn context_popups(&self) -> &'static [&'static str] {
+        &[CONTEXT]
+    }
+
+    fn context_menu(&self, popup: &str) -> Option<acacia_window::WindowMenu> {
+        self.native_menu(popup)
+    }
+
+    fn context_menu_position(&self, popup: &str) -> Option<[f64; 2]> {
+        (popup == CONTEXT).then(|| self.native_menu_position())
+    }
+
+    fn choose_context(
+        &mut self,
+        popup: &str,
+        command: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        (popup == CONTEXT).then(|| self.native_menu_action(popup, command, session))
+    }
+
+    fn cancel_context(&mut self, popup: &str, session: &SessionHandle) {
+        if popup == CONTEXT {
+            self.cancel_native_menu(session);
+        }
+    }
+
+    fn publish(
+        &mut self,
+        commands: &mut acacia_ui::script::UiPresentationCommands,
+        document: acacia_ui_api::UiDocumentInstanceId,
+        generation: u32,
+        snapshot: &acacia_editor::state::EditorPanelSnapshot,
+        elements: &Elements,
+        collections: &mut acacia_ui::script::UiCollectionRows,
+    ) {
+        Graph::publish(
+            self,
+            commands,
+            document,
+            generation,
+            &snapshot.assets,
+            elements,
+            collections,
+        );
+    }
+}

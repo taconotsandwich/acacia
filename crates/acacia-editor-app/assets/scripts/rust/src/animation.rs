@@ -337,3 +337,100 @@ impl Animation {
         session.with_session(move |session| session.scrub_animation(time));
     }
 }
+
+pub(crate) static ANIMATION_PANEL: crate::panels::ShellPanelProvider =
+    crate::panels::ShellPanelProvider {
+        package: "acacia-animation2d",
+        create: || Box::new(Animation::default()),
+    };
+
+impl crate::panels::ShellPanel for Animation {
+    fn clone_panel(&self) -> Box<dyn crate::panels::ShellPanel> {
+        Box::new(self.clone())
+    }
+
+    fn dock_panel(&self) -> &'static str {
+        "animation"
+    }
+
+    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        Animation::poll(self, snapshot)
+    }
+
+    fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &WindowInputFrames,
+        elements: &Elements,
+        visible: bool,
+        session: &SessionHandle,
+        now: f64,
+    ) -> Option<Result<(), String>> {
+        (Animation::observe(self, snapshot, frames, elements, visible, session)
+            | self.update(visible, now, session))
+        .then_some(Ok(()))
+    }
+
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+        Ok(Animation::cancel(self, session))
+    }
+
+    fn reference_field(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<(ReferenceField, UiElementId)> {
+        Animation::reference_field(self, event, session)
+    }
+
+    fn handle_preview(
+        &mut self,
+        event: &UiActionEvent,
+        bounds: [f32; 4],
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        self.preview_pointer(event, bounds, session)
+    }
+
+    fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        Animation::handle(self, event, session)
+    }
+
+    fn next_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
+        Animation::next_expiry(self, now, session)
+    }
+
+    fn publish(
+        &mut self,
+        commands: &mut acacia_ui::script::UiPresentationCommands,
+        document: acacia_ui_api::UiDocumentInstanceId,
+        generation: u32,
+        snapshot: &EditorPanelSnapshot,
+        elements: &Elements,
+        collections: &mut acacia_ui::script::UiCollectionRows,
+    ) {
+        Animation::publish(
+            self,
+            commands,
+            document,
+            generation,
+            snapshot,
+            elements,
+            collections,
+        );
+    }
+
+    fn thumbnails(
+        &self,
+        canvas: acacia_core::Entity,
+        snapshot: &UiPresentationSnapshot,
+        session: &SessionHandle,
+        elements: &Elements,
+    ) -> Vec<crate::thumbnails::ThumbnailTarget> {
+        Animation::thumbnails(self, canvas, snapshot, &session.read().snapshot, elements)
+    }
+}

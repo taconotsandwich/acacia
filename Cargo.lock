@@ -1742,6 +1742,7 @@ dependencies = [
  "acacia-window",
  "base64 0.23.1",
  "glam 0.34.2",
+ "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",

@@ -6,42 +6,9 @@ impl EditorShell {
         snapshot: &UiPresentationSnapshot,
         found: &mut Vec<acacia_ui_api::UiElementId>,
     ) {
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        {
-            found.extend(self.timeline.poll(snapshot));
+        for panel in self.panels.iter_mut() {
+            found.extend(panel.poll(snapshot));
         }
-        #[cfg(feature = "editor-package-acacia-animation2d")]
-        {
-            found.extend(self.animation.poll(snapshot));
-        }
-        #[cfg(feature = "editor-package-acacia-graph")]
-        {
-            found.extend(self.graph.poll(snapshot));
-        }
-        #[cfg(not(any(
-            feature = "editor-package-acacia-timeline",
-            feature = "editor-package-acacia-animation2d",
-            feature = "editor-package-acacia-graph"
-        )))]
-        let _ = (snapshot, found);
-    }
-
-    pub(super) fn observe_graph(
-        &mut self,
-        snapshot: &UiPresentationSnapshot,
-        frames: &WindowInputFrames,
-        session: &SessionHandle,
-        now: f64,
-    ) -> bool {
-        #[cfg(feature = "editor-package-acacia-graph")]
-        let changed = self
-            .graph
-            .observe(snapshot, frames, &self.elements, session, now);
-        #[cfg(not(feature = "editor-package-acacia-graph"))]
-        let changed = false;
-        #[cfg(not(feature = "editor-package-acacia-graph"))]
-        let _ = (snapshot, frames, session, now);
-        changed
     }
 
     pub(super) fn observe_package_panels(
@@ -52,45 +19,51 @@ impl EditorShell {
         session: &SessionHandle,
         now: f64,
     ) -> bool {
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        let timeline_changed = {
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "timeline")
-            });
+        let mut changed = false;
+        for panel in self.panels.iter_mut() {
+            let visible = shows(dock_frame, panel.dock_panel());
             if let Some(result) =
-                self.timeline
-                    .observe(snapshot, frames, &self.elements, visible, session)
+                panel.observe(snapshot, frames, &self.elements, visible, session, now)
             {
                 self.notifications.report(now, result);
-                true
-            } else {
-                false
+                changed = true;
             }
-        };
-        #[cfg(not(feature = "editor-package-acacia-timeline"))]
-        let timeline_changed = false;
-        #[cfg(feature = "editor-package-acacia-animation2d")]
-        let animation_changed = {
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "animation")
-            });
-            self.animation
-                .observe(snapshot, frames, &self.elements, visible, session)
-                | self.animation.update(visible, now, session)
-        };
-        #[cfg(not(feature = "editor-package-acacia-animation2d"))]
-        let animation_changed = false;
-        #[cfg(not(any(
-            feature = "editor-package-acacia-timeline",
-            feature = "editor-package-acacia-animation2d"
-        )))]
-        let _ = (snapshot, frames, dock_frame, session, now);
-        timeline_changed || animation_changed
+        }
+        changed
+    }
+
+    /// Ends every package panel's gesture; true when one had a gesture.
+    pub(super) fn cancel_panels(&mut self, now: f64, session: &SessionHandle) -> bool {
+        let mut changed = false;
+        for panel in self.panels.iter_mut() {
+            match panel.cancel(session) {
+                Ok(cancelled) => changed |= cancelled,
+                Err(error) => self.notifications.report(now, Err(error)),
+            }
+        }
+        changed
     }
 }
+
+/// Whether a dock leaf has `panel` selected.
+pub(super) fn shows(dock_frame: Option<&dock::DockFrame>, panel: &str) -> bool {
+    dock_frame.is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == panel))
+}
+
+/// The package panels the shell still holds. A registration in this crate's
+/// own linkme slice would be unsafe code, so these join the slice's providers
+/// by hand until their package editor crates take them.
+pub(crate) static OWN_PANELS: &[&panels::ShellPanelProvider] = &[
+    #[cfg(feature = "editor-package-acacia-animation2d")]
+    &crate::animation::ANIMATION_PANEL,
+    #[cfg(feature = "editor-package-acacia-graph")]
+    &crate::graph::GRAPH_PANEL,
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    &crate::timeline::TIMELINE_PANEL,
+];
+
+/// The New asset items the shell still holds, as [`OWN_PANELS`].
+pub(crate) static OWN_ASSET_ITEMS: &[&panels::AssetCreateItems] = &[
+    #[cfg(feature = "editor-package-acacia-graph")]
+    &crate::graph::GRAPH_ASSETS,
+];

@@ -90,14 +90,8 @@ impl EditorShell {
                     &self.elements,
                     &project,
                 ));
-                #[cfg(feature = "editor-package-acacia-animation2d")]
-                {
-                    targets.extend(self.animation.thumbnails(
-                        canvas,
-                        &snapshot,
-                        &session.read().snapshot,
-                        &self.elements,
-                    ));
+                for panel in self.panels.iter() {
+                    targets.extend(panel.thumbnails(canvas, &snapshot, session, &self.elements));
                 }
                 targets
             })

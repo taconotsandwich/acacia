@@ -406,3 +406,68 @@ fn finish_scrub(session: &SessionHandle) -> Result<(), String> {
 fn clip_key(track: &str, clip: &str) -> String {
     format!("{}:{track}{clip}", track.len())
 }
+
+pub(crate) static TIMELINE_PANEL: crate::panels::ShellPanelProvider =
+    crate::panels::ShellPanelProvider {
+        package: "acacia-timeline",
+        create: || Box::new(Timeline::default()),
+    };
+
+impl crate::panels::ShellPanel for Timeline {
+    fn clone_panel(&self) -> Box<dyn crate::panels::ShellPanel> {
+        Box::new(self.clone())
+    }
+
+    fn dock_panel(&self) -> &'static str {
+        "timeline"
+    }
+
+    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        Timeline::poll(self, snapshot)
+    }
+
+    fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &WindowInputFrames,
+        elements: &Elements,
+        visible: bool,
+        session: &SessionHandle,
+        _now: f64,
+    ) -> Option<Result<(), String>> {
+        Timeline::observe(self, snapshot, frames, elements, visible, session)
+    }
+
+    /// A timeline gesture's end changes nothing the shell shows.
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+        Timeline::cancel(self, session).map(|()| false)
+    }
+
+    fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        Timeline::handle(self, event, session)
+    }
+
+    fn publish(
+        &mut self,
+        commands: &mut acacia_ui::script::UiPresentationCommands,
+        document: acacia_ui_api::UiDocumentInstanceId,
+        generation: u32,
+        snapshot: &EditorPanelSnapshot,
+        elements: &Elements,
+        collections: &mut acacia_ui::script::UiCollectionRows,
+    ) {
+        Timeline::publish(
+            self,
+            commands,
+            document,
+            generation,
+            snapshot,
+            elements,
+            collections,
+        );
+    }
+}

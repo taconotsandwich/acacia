@@ -83,12 +83,11 @@ impl EditorShell {
         }
         // An open popup takes the keys, and the Escape that closed one is
         // spent, as Slint hands keys to the popup before the window.
-        #[cfg(feature = "editor-package-acacia-graph")]
         let menu_open = self.menus.is_open();
         let blocked = popup_before | self.menus.take_escaped() | self.menus.popup_open();
-        // The graph owns its text palette's keys. Only the menu and selection
-        // scopes precede it; the World View must also yield to text input.
-        #[cfg(feature = "editor-package-acacia-graph")]
+        // A package panel owns its text palette's keys. Only the menu and
+        // selection scopes precede it; the World View must also yield to text
+        // input.
         let shortcut = !claimed.is_empty();
         if blocked || text_focused {
             for press in &presses {
@@ -105,15 +104,11 @@ impl EditorShell {
                 scope_key(press).map(|escape| (press, escape))
             })
         };
-        #[cfg(feature = "editor-package-acacia-graph")]
         let mut scope_took = false;
         if let Some((press, escape)) = scope {
             let model = session.read().snapshot;
             if !model.play_session_state.is_active() && !model.selected_node_id.is_empty() {
-                #[cfg(feature = "editor-package-acacia-graph")]
-                {
-                    scope_took = true;
-                }
+                scope_took = true;
                 claimed.claim(press);
                 if let Some(result) = session.command(move |session| {
                     if escape {
@@ -142,16 +137,16 @@ impl EditorShell {
             self.notifications.report(now, result);
             changed = true;
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
+        if !shortcut
+            && !scope_took
+            && !menu_open
+            && let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.keyboard(&frames, windows, &snapshot, session))
         {
-            if !shortcut
-                && !scope_took
-                && !menu_open
-                && let Some(result) = self.graph.keyboard(&frames, windows, &snapshot, session)
-            {
-                self.notifications.report(now, result);
-                changed = true;
-            }
+            self.notifications.report(now, result);
+            changed = true;
         }
         changed
     }

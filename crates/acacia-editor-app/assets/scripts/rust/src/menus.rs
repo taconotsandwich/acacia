@@ -518,7 +518,6 @@ impl Menus {
         self.anchors.poll(snapshot)
     }
 
-    #[cfg(feature = "editor-package-acacia-graph")]
     pub fn is_open(&self) -> bool {
         !self.levels.is_empty()
     }

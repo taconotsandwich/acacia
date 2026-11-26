@@ -186,11 +186,12 @@ impl EditorShell {
         if let Some(result) = tree_input::command(action, session) {
             return Some(result);
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
+        if let Some(result) = self
+            .panels
+            .iter_mut()
+            .find_map(|panel| panel.command(action, session))
         {
-            if let Some(result) = self.graph.command(action, session) {
-                return Some(result);
-            }
+            return Some(result);
         }
         actions::execute(action, session)
     }

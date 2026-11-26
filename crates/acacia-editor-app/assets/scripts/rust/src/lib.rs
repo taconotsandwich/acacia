@@ -31,7 +31,7 @@ mod combo;
 mod component_guis;
 mod component_icons;
 pub mod dock;
-mod elements;
+pub mod elements;
 mod extension_keys;
 mod follow_up;
 pub mod game_text;
@@ -46,11 +46,12 @@ mod menus;
 mod modal;
 mod native_context;
 mod notifications;
+pub mod panels;
 pub mod platform;
 mod presentation;
 pub mod profiler;
 mod projects;
-mod reference_field;
+pub mod reference_field;
 mod rename;
 mod shell_commands;
 mod shell_dock;
@@ -132,12 +133,7 @@ pub struct EditorShell {
     assets: asset_browser::AssetBrowser,
     asset_actions: asset_actions::AssetActions,
     asset_drag: asset_drag::AssetDrag,
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    timeline: timeline::Timeline,
-    #[cfg(feature = "editor-package-acacia-animation2d")]
-    animation: animation::Animation,
-    #[cfg(feature = "editor-package-acacia-graph")]
-    graph: graph::Graph,
+    panels: panels::Panels,
     follow_up: follow_up::FollowUp,
 }
 
@@ -212,7 +208,6 @@ impl Update for EditorShell {
             cx.resource::<WindowInputFrames>(),
         ) {
             cancel_dock = self.dock.lost_capture(&snapshot, &frames);
-            changed |= self.observe_graph(&snapshot, &frames, &session, cx.elapsed());
             changed |= self
                 .assets
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -301,32 +296,19 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
-            {
-                changed |= self.graph.observe_event(event);
+            for panel in self.panels.iter_mut() {
+                changed |= panel.observe_event(event);
             }
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                     self.dock.cancel(&mut dock);
-                }
-                #[cfg(feature = "editor-package-acacia-graph")]
-                {
-                    self.graph.cancel(&session);
                 }
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
-                #[cfg(feature = "editor-package-acacia-animation2d")]
-                {
-                    self.animation.cancel(&session);
-                }
-                #[cfg(feature = "editor-package-acacia-timeline")]
-                {
-                    self.notifications
-                        .report(cx.elapsed(), self.timeline.cancel(&session));
-                }
+                self.cancel_panels(cx.elapsed(), &session);
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -360,36 +342,27 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
-            let reference = self.graph.reference_field(event);
-            #[cfg(not(feature = "editor-package-acacia-graph"))]
-            let reference = None;
-            #[cfg(feature = "editor-package-acacia-animation2d")]
-            let reference = reference.or_else(|| self.animation.reference_field(event, &session));
+            let reference = self
+                .panels
+                .iter()
+                .find_map(|panel| panel.reference_field(event, &session));
             if let Some((field, anchor)) = reference {
                 self.inspector.open_reference(field, anchor);
                 changed = true;
                 continue;
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
-            {
-                if let Some(result) = cx
-                    .resource::<UiPresentationSnapshot>()
-                    .and_then(|snapshot| {
-                        self.graph.handle(
-                            event,
-                            dock_frame.as_ref().map(|frame| &frame.owner),
-                            &snapshot,
-                            &self.elements,
-                            &session,
-                            cx.elapsed(),
-                        )
+            if let Some(result) = cx
+                .resource::<UiPresentationSnapshot>()
+                .and_then(|snapshot| {
+                    let owner = dock_frame.as_ref().map(|frame| &frame.owner);
+                    self.panels.iter_mut().find_map(|panel| {
+                        panel.handle_early(event, owner, &snapshot, &self.elements, &session, now)
                     })
-                {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                    continue;
-                }
+                })
+            {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
             }
             if let Some(result) = self.asset_actions.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);
@@ -489,16 +462,15 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            #[cfg(feature = "editor-package-acacia-animation2d")]
+            let bounds = self.asset_preview.bounds();
+            if let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.handle_preview(event, bounds, &session))
             {
-                if let Some(result) =
-                    self.animation
-                        .preview_pointer(event, self.asset_preview.bounds(), &session)
-                {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                    continue;
-                }
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
             }
             if let Some(result) = self.asset_preview.handle(event, &session) {
                 self.notifications.report(cx.elapsed(), result);
@@ -522,21 +494,14 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            #[cfg(feature = "editor-package-acacia-timeline")]
+            if let Some(result) = self
+                .panels
+                .iter_mut()
+                .find_map(|panel| panel.handle(event, &session))
             {
-                if let Some(result) = self.timeline.handle(event, &session) {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                    continue;
-                }
-            }
-            #[cfg(feature = "editor-package-acacia-animation2d")]
-            {
-                if let Some(result) = self.animation.handle(event, &session) {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                    continue;
-                }
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
             }
             if let Some(result) =
                 cx.resource_mut::<UiPresentationCommands>()
@@ -559,19 +524,7 @@ impl Update for EditorShell {
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 changed |= self.dock.cancel(&mut dock);
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
-            {
-                changed |= self.graph.cancel(&session);
-            }
-            #[cfg(feature = "editor-package-acacia-animation2d")]
-            {
-                changed |= self.animation.cancel(&session);
-            }
-            #[cfg(feature = "editor-package-acacia-timeline")]
-            {
-                self.notifications
-                    .report(cx.elapsed(), self.timeline.cancel(&session));
-            }
+            changed |= self.cancel_panels(cx.elapsed(), &session);
             self.viewport.release(&session);
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);

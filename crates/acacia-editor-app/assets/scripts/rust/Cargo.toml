@@ -32,6 +32,7 @@ acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
+linkme.workspace = true
 tracing.workspace = true
 
 [features]
