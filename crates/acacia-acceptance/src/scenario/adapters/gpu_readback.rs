@@ -216,6 +216,12 @@ impl GpuReadbackAdapter {
             "--test-threads=1",
         ]);
         prepare_command_environment(&mut command, &self.filesystem_root)?;
+        // The worker must load the Vulkan driver used by the retained parent lease.
+        for name in ["LD_LIBRARY_PATH", "VK_DRIVER_FILES"] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
         set_controlled_command_path(&mut command, &[])?;
         command
             .env(GPU_CAPABILITY_ENV, GPU_CAPABILITY_ENV_VALUE)
