@@ -1,13 +1,12 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE, SpriteRenderer};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_sprite_renderer, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-
-use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE, SpriteRenderer};
 
 pub(super) fn sprite_renderer_in_world(
     world: &World,

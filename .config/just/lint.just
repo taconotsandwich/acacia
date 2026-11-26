@@ -283,7 +283,6 @@ _lint-runtime *args:
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \
-        --features acacia-render2d/ffi \
         --features acacia-render2d/lighting-2d \
         --features acacia-render2d/render \
         --features acacia-render2d/shader-authoring \

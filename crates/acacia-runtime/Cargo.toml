@@ -77,7 +77,6 @@ scripting = [
     "acacia-net?/ffi",
     "acacia-physics2d?/ffi",
     "acacia-physics3d?/ffi",
-    "acacia-render2d?/ffi",
     "acacia-terrain-runtime?/ffi",
     "acacia-tilemap?/ffi",
     "acacia-tween?/ffi",

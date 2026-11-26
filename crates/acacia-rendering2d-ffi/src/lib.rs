@@ -3,6 +3,7 @@ mod component_probe;
 mod registration;
 mod render_pipeline;
 pub mod sprite;
+pub mod sprite_renderer;
 
 pub use registration::register;
 
@@ -10,6 +11,16 @@ use sprite::{
     acacia_render2d_atlas_id, acacia_render2d_pixels_per_unit, acacia_texture_atlas_image_id,
     acacia_texture_atlas_sprite_count, acacia_texture_atlas_sprite_id_at,
     acacia_texture_atlas_sprite_id_for_name, acacia_texture_atlas_sprite_name_at,
+};
+use sprite_renderer::{
+    acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_get_color,
+    acacia_render2d_sprite_renderer_get_fill, acacia_render2d_sprite_renderer_get_flip_x,
+    acacia_render2d_sprite_renderer_get_flip_y, acacia_render2d_sprite_renderer_get_sorting_order,
+    acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_get_visible,
+    acacia_render2d_sprite_renderer_remove, acacia_render2d_sprite_renderer_set_color,
+    acacia_render2d_sprite_renderer_set_fill, acacia_render2d_sprite_renderer_set_flip_x,
+    acacia_render2d_sprite_renderer_set_flip_y, acacia_render2d_sprite_renderer_set_sorting_order,
+    acacia_render2d_sprite_renderer_set_sprite, acacia_render2d_sprite_renderer_set_visible,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -22,6 +33,22 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_texture_atlas_image_id,
         acacia_render2d_atlas_id,
         acacia_render2d_pixels_per_unit,
+        acacia_render2d_sprite_renderer_add,
+        acacia_render2d_sprite_renderer_remove,
+        acacia_render2d_sprite_renderer_get_color,
+        acacia_render2d_sprite_renderer_get_fill,
+        acacia_render2d_sprite_renderer_get_flip_x,
+        acacia_render2d_sprite_renderer_get_flip_y,
+        acacia_render2d_sprite_renderer_get_sorting_order,
+        acacia_render2d_sprite_renderer_get_sprite,
+        acacia_render2d_sprite_renderer_get_visible,
+        acacia_render2d_sprite_renderer_set_flip_x,
+        acacia_render2d_sprite_renderer_set_color,
+        acacia_render2d_sprite_renderer_set_fill,
+        acacia_render2d_sprite_renderer_set_flip_y,
+        acacia_render2d_sprite_renderer_set_sorting_order,
+        acacia_render2d_sprite_renderer_set_sprite,
+        acacia_render2d_sprite_renderer_set_visible,
     ],
 }
 

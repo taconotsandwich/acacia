@@ -3386,14 +3386,12 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
  "acacia-light2d",
  "acacia-loader",
  "acacia-node",
  "acacia-render",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
@@ -3404,7 +3402,6 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -3465,6 +3462,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-loader",
  "acacia-render",
  "acacia-render2d",
  "acacia-rendering-ffi",

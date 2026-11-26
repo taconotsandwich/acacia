@@ -74,7 +74,7 @@ fn registry_lists_the_core_catalog() {
             ("line", "crates/acacia-rendering3d-ffi/api"),
             ("physics2d", "crates/acacia-physics2d/api"),
             ("physics3d", "crates/acacia-physics3d/api"),
-            ("render2d", "crates/acacia-render2d/api"),
+            ("render2d", "crates/acacia-rendering2d-ffi/api"),
             ("terrain", "crates/acacia-terrain/api"),
             ("tilemap", "crates/acacia-tilemap/api"),
             ("tween", "crates/acacia-tween/api"),

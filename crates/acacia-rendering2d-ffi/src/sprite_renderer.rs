@@ -11,23 +11,19 @@
 //! recording the pending value in the sprite-renderer overlay so a script reads
 //! back its own writes before they land.
 //!
-//! This crate owns the sprite renderer domain's `#[unsafe(no_mangle)] extern "C"`
-//! exports. The handle, color, fill and lifecycle descriptors live beside them
-//! in `api/sprite_renderer.toml`, registered with acacia-bindgen through
+//! The handle, color, fill and lifecycle descriptors live in this crate's
+//! `api/sprite_renderer.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
 //! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
-//! and stay there. The table below is the crate's side of the
-//! [`acacia_scripting_core::domain_ffi`] contract: `tests/integration/ffi.rs`
-//! asserts it names every export this crate declares.
+//! and stay there. The crate's domain FFI table names every export here.
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
+use acacia_render2d::SpriteRenderer;
+use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiBool, StatusCode};
-
-use crate::SpriteRenderer;
-use crate::sprite_asset::Sprite;
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
@@ -94,25 +90,3 @@ pub use properties::{
 pub use sprite::{
     acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_set_sprite,
 };
-
-acacia_scripting_core::domain_ffi_exports! {
-    domain: "render2d",
-    exports: [
-        acacia_render2d_sprite_renderer_add,
-        acacia_render2d_sprite_renderer_remove,
-        acacia_render2d_sprite_renderer_get_color,
-        acacia_render2d_sprite_renderer_get_fill,
-        acacia_render2d_sprite_renderer_get_flip_x,
-        acacia_render2d_sprite_renderer_get_flip_y,
-        acacia_render2d_sprite_renderer_get_sorting_order,
-        acacia_render2d_sprite_renderer_get_sprite,
-        acacia_render2d_sprite_renderer_get_visible,
-        acacia_render2d_sprite_renderer_set_flip_x,
-        acacia_render2d_sprite_renderer_set_color,
-        acacia_render2d_sprite_renderer_set_fill,
-        acacia_render2d_sprite_renderer_set_flip_y,
-        acacia_render2d_sprite_renderer_set_sorting_order,
-        acacia_render2d_sprite_renderer_set_sprite,
-        acacia_render2d_sprite_renderer_set_visible,
-    ],
-}

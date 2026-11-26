@@ -28,8 +28,6 @@ pub mod camera_selection;
 mod camera_viewports;
 #[cfg(feature = "render")]
 pub mod effective_sprite;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 #[cfg(feature = "render")]
 pub mod frame_prep;
 #[cfg(feature = "render")]

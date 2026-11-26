@@ -30,7 +30,7 @@ fn write_rgba(
     entity: FfiEntity,
     out: Out<'_, FfiColor>,
     name: &'static str,
-    read: impl FnOnce(&crate::SpriteRenderer) -> [f32; 4],
+    read: impl FnOnce(&acacia_render2d::SpriteRenderer) -> [f32; 4],
 ) -> StatusCode {
     if out.is_null() {
         return report(name, ArgError::Null { len: None });

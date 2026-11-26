@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render2d::ffi::acacia_render2d_sprite_renderer_set_color;
+use acacia_rendering2d_ffi::sprite_renderer::acacia_render2d_sprite_renderer_set_color;
 
 #[test]
 fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {

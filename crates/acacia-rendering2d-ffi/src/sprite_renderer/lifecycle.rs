@@ -1,3 +1,4 @@
+use acacia_render2d::SpriteRenderer;
 use acacia_scripting_core::abi::IdIn;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
@@ -8,7 +9,6 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{read_sprite_renderer, sprite_handle, sprite_id};
-use crate::SpriteRenderer;
 
 /// Add a sprite renderer to a live entity. Deferred creation is immediately visible to this script.
 ///

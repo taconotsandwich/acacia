@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render2d::ffi::{
+use acacia_rendering2d_ffi::sprite_renderer::{
     acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_remove,
     acacia_render2d_sprite_renderer_set_color,
 };

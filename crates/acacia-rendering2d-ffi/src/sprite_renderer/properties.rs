@@ -1,3 +1,4 @@
+use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{
     overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
@@ -8,7 +9,6 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_I32, bool_from_ffi, read_sprite_renderer, update_sprite_renderer,
 };
-use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
