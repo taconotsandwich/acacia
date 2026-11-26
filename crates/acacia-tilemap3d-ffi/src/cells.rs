@@ -3,15 +3,14 @@ use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_tilemap::tilemap3d::Tilemap3D;
 use glam::IVec3;
 
-use crate::tilemap3d::Tilemap3D;
-
-use super::common::{
+use crate::common::{
     apply, bounds_out, bounds_status, check_growth, checked_bounds, observed_tile, tileset_cell,
     with_tilemap, write_cells, write_tile,
 };
-use super::pending::{record_clear_all, record_fill, record_resize, record_tile};
+use crate::pending::{record_clear_all, record_fill, record_resize, record_tile};
 
 /// Validate an edit against the committed tilemap, then apply it now or
 /// queue it during deferred dispatch. `record` notes what a queued edit

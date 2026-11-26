@@ -1,7 +1,7 @@
 //! The tilemap-wide settings over FFI, and the cell, local and world
 //! coordinates the cell size and the global transform drive.
 
-use acacia_tilemap::tilemap3d::ffi::{
+use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size,
     acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_local_to_tile,
     acacia_tilemap3d_set_tile_anchor, acacia_tilemap3d_tile_to_local,

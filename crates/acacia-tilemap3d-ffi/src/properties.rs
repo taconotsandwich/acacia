@@ -3,11 +3,10 @@
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_tilemap::tilemap3d::{TileCollision3D, TileDef3D};
 use glam::IVec3;
 
-use crate::tilemap3d::{TileCollision3D, TileDef3D};
-
-use super::common::{checked_tile, loaded_tileset, observed_tile, with_tilemap};
+use crate::common::{checked_tile, loaded_tileset, observed_tile, with_tilemap};
 
 /// The property key an export read from `key_ptr` with `abi::utf8`, or
 /// `InvalidArgument` when that read failed or the key is empty: an empty key

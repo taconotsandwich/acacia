@@ -33,7 +33,7 @@ impl std::error::Error for Tilemap3DSettingError {}
 
 impl Tilemap3DSettingError {
     /// Refuse a cell size that is not finite or not above zero.
-    pub(crate) fn check_cell_size(cell_size: Vec3) -> Result<(), Self> {
+    pub fn check_cell_size(cell_size: Vec3) -> Result<(), Self> {
         if !cell_size.is_finite() || cell_size.cmple(Vec3::ZERO).any() {
             return Err(Self::CellSize(cell_size));
         }
@@ -41,7 +41,7 @@ impl Tilemap3DSettingError {
     }
 
     /// Refuse a tile anchor that is not finite.
-    pub(crate) fn check_tile_anchor(tile_anchor: Vec3) -> Result<(), Self> {
+    pub fn check_tile_anchor(tile_anchor: Vec3) -> Result<(), Self> {
         if !tile_anchor.is_finite() {
             return Err(Self::TileAnchor(tile_anchor));
         }

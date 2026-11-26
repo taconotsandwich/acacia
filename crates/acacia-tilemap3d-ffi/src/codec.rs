@@ -8,15 +8,14 @@
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
+use acacia_tilemap::tilemap3d::TileData3D;
 use glam::IVec3;
 
-use crate::tilemap3d::TileData3D;
-
-use super::common::{
+use crate::common::{
     HitOutputs, bounds_out, bounds_status, checked_bounds, finite, unchecked_cell, write_cells,
     write_tile,
 };
-use super::tile_data_table::TileDataTable;
+use crate::tile_data_table::TileDataTable;
 
 static TILE_DATA: TileDataTable<TileData3D> = TileDataTable::new();
 

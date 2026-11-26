@@ -4170,7 +4170,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -4183,7 +4182,6 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
@@ -4225,11 +4223,15 @@ dependencies = [
 name = "acacia-tilemap3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap",
+ "glam 0.34.2",
 ]
 
 [[package]]

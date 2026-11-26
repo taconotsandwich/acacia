@@ -22,9 +22,6 @@ fn tilemap_managed_server_features_are_data_only() {
         ]
     );
 
-    let tilemap_ffi = cargo_feature_entries(ACACIA_TILEMAP_CARGO_TOML, "ffi");
-    assert!(!tilemap_ffi.iter().any(|i| i == "render"));
-
     for manifest in [
         ACACIA_SCRIPTING_CARGO_TOML,
         ACACIA_TILEMAP_FFI_CARGO_TOML,

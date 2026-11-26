@@ -100,4 +100,4 @@ tilemap-tilemap3d-collision:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-ffi:
-    cargo nextest run -p acacia-tilemap --test integration --features ffi,tilemap3d --locked -- tilemap3d_ffi::
+    cargo nextest run -p acacia-tilemap3d-ffi --test integration --locked -- tilemap3d_ffi::

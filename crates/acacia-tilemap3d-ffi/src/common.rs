@@ -10,15 +10,14 @@ pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use acacia_tilemap::BoundsInt;
+use acacia_tilemap::tilemap3d::{
+    CellHit, CellOrientation, TileCell3D, TileDef3D, Tilemap3D, TilemapBoundsError3D, Tileset3D,
+    loaded_tileset as loaded,
+};
 use glam::{IVec3, Vec3};
 
-use crate::bounds_int::BoundsInt;
-use crate::tilemap3d::tileset::loaded_tileset as loaded;
-use crate::tilemap3d::{
-    CellHit, CellOrientation, TileCell3D, TileDef3D, Tilemap3D, TilemapBoundsError3D, Tileset3D,
-};
-
-use super::pending::pending_tile;
+use crate::pending::pending_tile;
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,

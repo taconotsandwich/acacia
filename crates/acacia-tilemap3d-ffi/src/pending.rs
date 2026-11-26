@@ -7,10 +7,9 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value};
+use acacia_tilemap::BoundsInt;
+use acacia_tilemap::tilemap3d::TileCell3D;
 use glam::IVec3;
-
-use crate::bounds_int::BoundsInt;
-use crate::tilemap3d::TileCell3D;
 
 const CELLS: &str = "acacia.tilemap3d.cells";
 

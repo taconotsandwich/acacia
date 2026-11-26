@@ -1,7 +1,7 @@
 //! Raycasts through the cells, and the collision and property queries off
 //! the tilemap's loaded tileset.
 
-use acacia_tilemap::tilemap3d::ffi::{
+use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_raycast,
     acacia_tilemap3d_tile_has_collision, acacia_tilemap3d_tile_property_bool,
     acacia_tilemap3d_tile_property_f64, acacia_tilemap3d_tile_property_i64,

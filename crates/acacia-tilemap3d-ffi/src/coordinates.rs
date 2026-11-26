@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::IVec3;
 
-use super::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap};
+use crate::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap};
 
 /// Convert a world position to the cell that holds it, under the tilemap's
 /// global transform and cell size. Pure math: cells outside the bounds are

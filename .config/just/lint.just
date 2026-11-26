@@ -297,7 +297,6 @@ _lint-runtime *args:
         --features acacia-terrain/source \
         --features acacia-terrain/terrain2d \
         --features acacia-terrain3d-ffi/authoring \
-        --features acacia-tilemap/ffi \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \

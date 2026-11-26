@@ -9,11 +9,10 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use acacia_tilemap::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
 use glam::Vec3;
 
-use crate::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
-
-use super::common::{apply, ffi_vec3, with_tilemap};
+use crate::common::{apply, ffi_vec3, with_tilemap};
 
 const CELL_SIZE: &str = "acacia.tilemap3d.cell_size";
 const TILE_ANCHOR: &str = "acacia.tilemap3d.tile_anchor";

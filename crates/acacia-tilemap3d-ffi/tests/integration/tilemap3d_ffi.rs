@@ -1,10 +1,10 @@
 //! FFI-surface tests for the `Tilemap3D` component.
 //!
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points in `acacia_tilemap::tilemap3d::ffi`, and clears the pointer
+//! entry points in `acacia_tilemap3d_ffi`, and clears the pointer
 //! on the way out so other tests start clean. One further test holds the
 //! `tilemap3d` domain FFI contract: the export table names every
-//! `#[unsafe(no_mangle)]` item under `src/tilemap3d`.
+//! `#[unsafe(no_mangle)]` item under `src`.
 
 use std::path::Path;
 
@@ -24,17 +24,17 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 use acacia_tilemap::BoundsInt;
-use acacia_tilemap::tilemap3d::ffi::{
+use acacia_tilemap::tilemap3d::{
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D,
+    Tileset3D,
+};
+use acacia_tilemap3d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells,
     acacia_tilemap3d_compress_bounds, acacia_tilemap3d_get_cast_shadows,
     acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile,
     acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
     acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
     acacia_tilemap3d_set_cast_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile,
-};
-use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D,
-    Tileset3D,
 };
 use glam::{IVec3, Vec3};
 
@@ -549,7 +549,7 @@ fn ffi_deferred_edits_read_through_then_flush() {
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn ffi_domain_table_registers_every_no_mangle_export() {
-    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tilemap3d");
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
         .expect("the tilemap3d sources are readable");
     assert!(
