@@ -335,7 +335,7 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
         if has_3d && has_2d {
             // Extract the id for the error so the user can locate the offender.
             let id_str = table.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let id = Uuid::parse_str(id_str).unwrap_or(Uuid::nil());
+            let id = Uuid::parse_str(id_str).unwrap_or_default();
             return Err(NodeError::ConflictingTransforms(id));
         }
     }
