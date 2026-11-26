@@ -2086,6 +2086,15 @@ internal struct FfiBillboardRenderer
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiNavMeshBakeSettings2D
+{
+    public byte MaxVertsPerPoly;
+    public fixed byte Pad[3];
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshHit3D

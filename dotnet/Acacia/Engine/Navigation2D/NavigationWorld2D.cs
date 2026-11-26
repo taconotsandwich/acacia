@@ -12,6 +12,14 @@ namespace Acacia.Engine.Navigation2D;
 /// </summary>
 public static class NavigationWorld2D
 {
+    public static void BakeScene(int agentTypeId = 0)
+    {
+        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
+        StatusCode status = NativeMethods.acacia_nav2d_bake_scene(agent);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("NavigationWorld2D.BakeScene failed", status));
+    }
+
     /// <summary>
     /// Synchronously compute a path from <paramref name="start"/> to
     /// <paramref name="goal"/>. Returns <see cref="NavPath2D.Empty"/> when no

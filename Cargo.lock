@@ -3276,6 +3276,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",

@@ -1133,6 +1133,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiBillboardRenderer, size_y) == 20);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, sort_order) == 24);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, sort_layer) == 26);
+    assert!(std::mem::size_of::<FfiNavMeshBakeSettings2DFfi>() == 4);
+    assert!(std::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, max_verts_per_poly) == 0);
+    assert!(std::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, pad) == 1);
     assert!(std::mem::size_of::<FfiNavMeshHitFfi>() == 36);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, position) == 0);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, normal) == 12);

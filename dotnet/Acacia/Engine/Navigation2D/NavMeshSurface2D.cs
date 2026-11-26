@@ -1,4 +1,5 @@
 #nullable enable
+using System.Numerics;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation2D;
@@ -8,6 +9,7 @@ public sealed partial class NavMeshSurface2D : Component2D
 {
     private int[] _agentTypeIds = Array.Empty<int>();
     private int _areaOverride = -1;
+    private Vector2[] _outline = Array.Empty<Vector2>();
 
     internal NavMeshSurface2D(EntityRef entity)
     {
@@ -40,4 +42,16 @@ public sealed partial class NavMeshSurface2D : Component2D
     }
 
     public bool CollectChildren { get; set; } = true;
+
+    public Vector2[] Outline
+    {
+        get => _outline.ToArray();
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (Vector2 point in value)
+                NavigationGuards.RequireFinite(point, nameof(value));
+            _outline = value.ToArray();
+        }
+    }
 }

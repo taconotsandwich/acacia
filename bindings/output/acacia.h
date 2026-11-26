@@ -179,6 +179,7 @@ typedef struct acacia_mesh_renderer acacia_mesh_renderer;
 typedef struct acacia_skin_influence acacia_skin_influence;
 typedef struct acacia_decal acacia_decal;
 typedef struct acacia_billboard_renderer acacia_billboard_renderer;
+typedef struct acacia_nav_mesh_bake_settings2_d_ffi acacia_nav_mesh_bake_settings2_d_ffi;
 typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
 typedef struct acacia_nav_mesh_hit2_d_ffi acacia_nav_mesh_hit2_d_ffi;
@@ -591,6 +592,11 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* insta
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_dsp)(acacia_audio_dsp_descriptor* descriptor);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_audio_spatializer_descriptor* descriptor);
+
+struct acacia_nav_mesh_bake_settings2_d_ffi {
+    uint8_t max_verts_per_poly;
+    uint8_t pad[3];
+};
 
 struct acacia_b_vec3 {
     uint8_t x;
@@ -3996,6 +4002,17 @@ acacia_status_code acacia_billboard_renderer_get(acacia_entity entity, acacia_bi
 acacia_status_code acacia_billboard_renderer_set(acacia_entity entity, const acacia_billboard_renderer* data);
 int32_t acacia_entity_get_name(acacia_entity entity, uint8_t* out_buf, int32_t buf_len);
 acacia_status_code acacia_entity_set_name(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+uint64_t acacia_nav2d_builder_create(void);
+uint8_t acacia_nav2d_builder_destroy(uint64_t handle);
+uint8_t acacia_nav2d_builder_clear(uint64_t handle);
+uint8_t acacia_nav2d_builder_add_outline(uint64_t handle, const acacia_vec2* points_ptr, uint32_t point_count, uint8_t area_id);
+uint8_t acacia_nav2d_builder_add_obstacle_circle(uint64_t handle, acacia_vec2 center, float radius);
+uint8_t acacia_nav2d_builder_add_obstacle_box(uint64_t handle, acacia_vec2 center, acacia_vec2 half_extents, float rotation);
+uint8_t acacia_nav2d_builder_add_obstacle_polygon(uint64_t handle, const acacia_vec2* points_ptr, uint32_t point_count);
+uint8_t acacia_nav2d_builder_add_obstacle_polyline(uint64_t handle, const acacia_vec2* points_ptr, uint32_t point_count);
+acacia_status_code acacia_nav2d_builder_add_sources(uint64_t handle, acacia_entity root);
+acacia_status_code acacia_nav2d_builder_bake(uint64_t handle, acacia_nav_mesh_bake_settings2_d_ffi settings, uint32_t agent_type_id);
+acacia_status_code acacia_nav2d_bake_scene(uint32_t agent_type_id);
 int32_t acacia_nav3d_find_path(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 uint64_t acacia_nav3d_find_path_async(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
 uint8_t acacia_nav3d_path_handle_is_complete(uint64_t handle);

@@ -80,7 +80,7 @@ stage() {
 }
 
 runtime_features=
-for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
+for feature in acacia-navigation2d acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
     acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections acacia-navigation3d \
     acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d acacia-tweening test-fixtures; do
     runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature

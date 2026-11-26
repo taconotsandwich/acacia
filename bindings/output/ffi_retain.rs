@@ -2334,6 +2334,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_native_script_invoke_method();
         fn acacia_native_script_method_lookup();
         #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_bake_scene();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_obstacle_box();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_obstacle_circle();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_obstacle_polygon();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_obstacle_polyline();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_outline();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_add_sources();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_bake();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_clear();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_create();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_builder_destroy();
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_find_path();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_find_path_async();
@@ -5866,6 +5888,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_update_from_data as *const () as usize);
     black_box(acacia_native_script_invoke_method as *const () as usize);
     black_box(acacia_native_script_method_lookup as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_bake_scene as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_obstacle_box as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_obstacle_circle as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_obstacle_polygon as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_obstacle_polyline as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_outline as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_add_sources as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_bake as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_clear as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_create as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_builder_destroy as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_find_path as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]

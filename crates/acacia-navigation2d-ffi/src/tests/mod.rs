@@ -1,4 +1,5 @@
 use std::mem::offset_of;
+mod builder;
 use std::time::{Duration, Instant};
 
 use super::*;

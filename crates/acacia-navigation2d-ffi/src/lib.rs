@@ -19,6 +19,15 @@ pub use query::{
 
 mod status;
 
+mod builder;
+pub use builder::{
+    FfiNavMeshBakeSettings2D, acacia_nav2d_bake_scene, acacia_nav2d_builder_add_obstacle_box,
+    acacia_nav2d_builder_add_obstacle_circle, acacia_nav2d_builder_add_obstacle_polygon,
+    acacia_nav2d_builder_add_obstacle_polyline, acacia_nav2d_builder_add_outline,
+    acacia_nav2d_builder_add_sources, acacia_nav2d_builder_bake, acacia_nav2d_builder_clear,
+    acacia_nav2d_builder_create, acacia_nav2d_builder_destroy,
+};
+
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
@@ -50,6 +59,17 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav2d_sample_position,
         acacia_nav2d_raycast,
         acacia_nav2d_is_reachable,
+        acacia_nav2d_builder_create,
+        acacia_nav2d_builder_destroy,
+        acacia_nav2d_builder_clear,
+        acacia_nav2d_builder_add_outline,
+        acacia_nav2d_builder_add_obstacle_circle,
+        acacia_nav2d_builder_add_obstacle_box,
+        acacia_nav2d_builder_add_obstacle_polygon,
+        acacia_nav2d_builder_add_obstacle_polyline,
+        acacia_nav2d_builder_add_sources,
+        acacia_nav2d_builder_bake,
+        acacia_nav2d_bake_scene,
     ],
 }
 

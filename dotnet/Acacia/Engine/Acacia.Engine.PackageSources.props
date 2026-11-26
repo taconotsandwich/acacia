@@ -576,6 +576,7 @@
     <Compile Include="Enablement/ShadowCaster2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
+    <Compile Include="Navigation2D/NavMeshBuilder2D.cs" />
     <Compile Include="Navigation2D/NavigationWorld2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
     <Compile Include="Enablement/NavMeshAgent2D.g.cs" />

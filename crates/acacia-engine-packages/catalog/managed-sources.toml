@@ -653,6 +653,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-navigation2d"]]
 files = [
+  "Navigation2D/NavMeshBuilder2D.cs",
   "Navigation2D/NavigationWorld2D.cs",
   "Navigation2D/NavMeshAgent2D.cs",
   "Enablement/NavMeshAgent2D.g.cs",
