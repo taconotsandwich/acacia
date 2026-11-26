@@ -64,7 +64,8 @@ fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
 
     let client = generated_cargo_feature_entries_for_package(Runtime, "acacia-tilemap3d");
     assert!(client.iter().any(|i| i == "acacia-rendering3d"));
-    assert!(client.iter().any(|i| i == "acacia-tilemap/render-3d"));
+    assert!(client.iter().any(|i| i == "dep:acacia-tilemap"));
+    assert!(client.iter().any(|i| i == "acacia-tilemap?/render-3d"));
 
     // Chunk colliders and navmesh sources build only where the physics and
     // navigation packages are on, through weak forwards.
