@@ -1,0 +1,29 @@
+[package]
+name = "acacia-import-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["model-textures"]
+model-textures = ["dep:acacia-model-import", "dep:image", "acacia-import-support/texture"]
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-import-support = { path = "../acacia-import-support", default-features = false }
+acacia-loader = { path = "../acacia-loader" }
+acacia-model-import = { path = "../acacia-model-import", default-features = false, optional = true }
+image = { workspace = true, optional = true }
+serde.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[dev-dependencies]
+acacia-image = { path = "../acacia-image" }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
+tempfile.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

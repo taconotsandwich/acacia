@@ -197,13 +197,13 @@ fast-script-rs-persistence-tests:
 
 # default-feature import format contracts
 [private, group("fast")]
-[metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest")]
+[metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest", "packages=every")]
 fast-import-format-contracts:
     cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
 
 # import CLI model imports through the fixture worker
 [private, group("fast")]
-[metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=every")]
 [metadata("fixtures=import-worker")]
 fast-import-cli-worker-imports: import-fixture-worker
     cargo test -p acacia-import-cli --features import-worker-fixtures --test integration --locked
@@ -214,7 +214,7 @@ fast-import-cli-worker-imports: import-fixture-worker
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
-    cargo nextest run -p acacia-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
+    cargo nextest run -p acacia-rendering2d-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
 
 # build-tool tests with the sibling import fixture worker
 [private, group("fast")]

@@ -1,11 +1,11 @@
 use super::*;
-use crate::acaciadata_importer::source::AcaciaDataSource;
 use crate::acaciadata_importer::timeline::TIMELINE_TYPE_NAME;
-use crate::acaciadata_importer::typed::bake_typed_acaciadata;
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed::bake_typed_acaciadata;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -207,12 +207,12 @@ impl Fixture {
             known,
         )
         .unwrap();
-        AcaciaDataImporter::default().analyze(&request)
+        AcaciaDataImporter::test_default().analyze(&request)
     }
 
     /// Import with the action the pipeline builds from `analysis`.
     fn execute(&self, analysis: &ImportAnalysis) -> ImportResult {
-        AcaciaDataImporter::default()
+        AcaciaDataImporter::test_default()
             .execute(&self.execute_request(analysis), &mut ())
             .unwrap()
     }
@@ -378,7 +378,7 @@ fn dangling_references_fail_naming_their_field() {
         |error: &str| error.contains(".sound: ") && error.contains(&format!("'{CUE}'"));
     assert!(names_the_sound(&error), "{error}");
 
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.source_path(),
         fixture
@@ -388,7 +388,7 @@ fn dangling_references_fail_naming_their_field() {
             .into_owned(),
         ImporterSettings::empty(),
     );
-    let error = match AcaciaDataImporter::default().execute(&context, &mut ()) {
+    let error = match AcaciaDataImporter::test_default().execute(&context, &mut ()) {
         Err(error) => error.to_string(),
         Ok(_) => panic!("an undeclared timeline reference must fail the import"),
     };
@@ -423,7 +423,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
     let source = AcaciaDataSource::parse(&path, PLAIN).unwrap();
     let generic = bake_typed_acaciadata(&execute, TIMELINE_TYPE_NAME.to_string(), source).unwrap();
     let generic = output_bytes(&generic);
-    let result = AcaciaDataImporter::default()
+    let result = AcaciaDataImporter::test_default()
         .execute(&execute, &mut ())
         .unwrap();
 

@@ -43,8 +43,10 @@ _lint-runtime *args:
         -p acacia-acl \
         -p acacia-animation2d \
         -p acacia-animation2d-ffi \
+        -p acacia-animation2d-import \
         -p acacia-animation3d \
         -p acacia-animation3d-ffi \
+        -p acacia-animation3d-import \
         -p acacia-api-desc \
         -p acacia-api-manifest \
         -p acacia-app \
@@ -52,6 +54,7 @@ _lint-runtime *args:
         -p acacia-asset \
         -p acacia-audio \
         -p acacia-audio-codec \
+        -p acacia-audio-import \
         -p acacia-audio-core \
         -p acacia-audio-io \
         -p acacia-audio-event-model \
@@ -112,6 +115,7 @@ _lint-runtime *args:
         -p acacia-gpu \
         -p acacia-gpu-test-support \
         -p acacia-graph \
+        -p acacia-graph-import \
         -p acacia-graph-view \
         -p acacia-graph-view-build \
         -p acacia-graph-view-ui \
@@ -119,6 +123,7 @@ _lint-runtime *args:
         -p acacia-http-cdylib \
         -p acacia-image \
         -p acacia-import \
+        -p acacia-import-core \
         -p acacia-import-cli \
         -p acacia-import-protocol \
         -p acacia-import-support \
@@ -164,11 +169,14 @@ _lint-runtime *args:
         -p acacia-reflect \
         -p acacia-render \
         -p acacia-rendering-ffi \
+        -p acacia-rendering-import \
         -p acacia-render2d \
         -p acacia-rendering2d-ffi \
+        -p acacia-rendering2d-import \
         -p acacia-lighting2d-ffi \
         -p acacia-render3d \
         -p acacia-rendering3d-ffi \
+        -p acacia-rendering3d-import \
         -p acacia-rhi \
         -p acacia-rhi-ash \
         -p acacia-rhi-metal \
@@ -192,13 +200,16 @@ _lint-runtime *args:
         -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
         -p acacia-terrain3d-ffi \
+        -p acacia-terrain3d-import \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
         -p acacia-tilemap-ffi \
+        -p acacia-tilemap-import \
         -p acacia-tilemap3d-ffi \
+        -p acacia-tilemap3d-import \
         -p acacia-tree \
         -p acacia-tween \
         -p acacia-ufbx \
@@ -209,6 +220,7 @@ _lint-runtime *args:
         -p acacia-ui-compiler \
         -p acacia-ui-controls \
         -p acacia-ui-core \
+        -p acacia-ui-import \
         -p acacia-ui-layout \
         -p acacia-ui-paint \
         -p acacia-ui-style \
@@ -219,6 +231,7 @@ _lint-runtime *args:
         -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
         -p acacia-video-fixtures \
+        -p acacia-video-import \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
         -p acacia-vulkan-host \
@@ -249,12 +262,6 @@ _lint-runtime *args:
         --features acacia-cloth/ffi \
         --features acacia-dylib/loader \
         --features acacia-environment/ffi \
-        --features acacia-import/acacia-animation3d \
-        --features acacia-import/acacia-graph \
-        --features acacia-import/acacia-import-fbx \
-        --features acacia-import/acacia-import-gltf \
-        --features acacia-import/acacia-rendering \
-        --features acacia-import/acacia-rendering2d \
         --features acacia-import/import-worker \
         --features acacia-import/import-worker-fixtures \
         --features acacia-import-cli/acacia-import-fbx \

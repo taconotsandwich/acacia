@@ -12,7 +12,7 @@ use acacia_import_protocol::{
     WorkerInitialization,
 };
 
-use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
+use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor, worker_request_hooks};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterResolutionError {
@@ -58,26 +58,14 @@ impl ImporterRegistry {
         config: WorkerPoolConfig,
         control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
+        let hooks = worker_request_hooks(initialization);
         let (worker, catalog) =
-            WorkerSupervisor::start(executable, initialization, config, control)?;
+            WorkerSupervisor::start(executable, initialization, config, hooks, control)?;
         Ok(Self {
             target: initialization.target().clone(),
             catalog,
             worker,
         })
-    }
-
-    #[cfg(all(
-        test,
-        feature = "import-worker-fixtures",
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d"
-    ))]
-    pub(crate) fn resolve(
-        &self,
-        path: &Path,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        self.catalog_entry_for_source(path)
     }
 
     pub(crate) fn catalog_entry_for_source(
@@ -105,19 +93,6 @@ impl ImporterRegistry {
             .ok_or(ImporterResolutionError::UnknownExtension {
                 extension: normalized,
             })
-    }
-
-    #[cfg(all(
-        test,
-        feature = "import-worker-fixtures",
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d"
-    ))]
-    pub(crate) fn resolve_by_id(
-        &self,
-        id: &str,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        self.catalog_entry_by_id(id)
     }
 
     pub fn catalog_entry_by_id(

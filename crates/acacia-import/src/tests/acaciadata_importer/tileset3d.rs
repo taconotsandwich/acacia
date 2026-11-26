@@ -51,7 +51,7 @@ fn tileset3d_source_bakes_with_mesh_and_material_dependencies() {
         known,
     )
     .unwrap();
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     let analysis = importer.analyze(&analyze).unwrap();
 
     let expected = HashSet::from([mesh_id, ramp_id, material_id, preview_id]);
@@ -164,7 +164,9 @@ fn tileset3d_source_rejects_a_part_without_a_mesh() {
         BTreeMap::from([(tileset_key, tileset_id)]),
     )
     .unwrap();
-    let error = AcaciaDataImporter::default().analyze(&analyze).unwrap_err();
+    let error = AcaciaDataImporter::test_default()
+        .analyze(&analyze)
+        .unwrap_err();
     assert_eq!(
         error.import_field(),
         Some("tiles[0].parts[0].mesh"),

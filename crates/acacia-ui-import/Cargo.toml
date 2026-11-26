@@ -1,0 +1,25 @@
+[package]
+name = "acacia-ui-import"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-ui-text = { path = "../acacia-ui-text", default-features = false }
+tracing.workspace = true
+usvg = { version = "=0.50.0", default-features = false }
+
+[dev-dependencies]
+acacia-import-test-support = { path = "../acacia-import-test-support" }
+acacia-loader = { path = "../acacia-loader" }
+tempfile.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

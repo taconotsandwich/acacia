@@ -5,10 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 
 [dev-dependencies]
-acacia-core = { path = "../acacia-core" }
 tempfile = { workspace = true }
 
 [lints]

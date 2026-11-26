@@ -1,0 +1,21 @@
+[package]
+name = "acacia-animation2d-import"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
+acacia-import-support = { path = "../acacia-import-support", default-features = false, features = ["sprite"] }
+serde.workspace = true
+
+[dev-dependencies]
+acacia-import-test-support = { path = "../acacia-import-test-support" }
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true

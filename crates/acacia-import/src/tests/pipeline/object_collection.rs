@@ -6,7 +6,7 @@ fn fresh_write_collects_orphan_object_and_preserves_retained_output() {
     fs::write(&source, b"retained object").expect("write retained source");
 
     let (asset_id, retained_path, retained_bytes) = {
-        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
         let imported = pipeline
             .import_file(&source)
             .expect("import retained source");
@@ -31,7 +31,7 @@ fn fresh_write_collects_orphan_object_and_preserves_retained_output() {
     assert!(orphan_path.exists());
 
     {
-        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+        let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
         pipeline
             .load_state()
             .expect("begin fresh write transaction");

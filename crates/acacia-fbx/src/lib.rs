@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 mod fbx_importer;
+mod importer;
+
+pub use importer::register;
 
 pub use fbx_importer::{
     FBX_IMPORTER_ANIMATED_ALGORITHM, FBX_IMPORTER_STATIC_ALGORITHM, FbxImporter,

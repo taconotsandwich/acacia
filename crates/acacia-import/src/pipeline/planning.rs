@@ -75,25 +75,6 @@ impl ImportBatchPlan {
     pub(super) fn claimed_source_keys(&self) -> impl Iterator<Item = &AssetKey> {
         self.claimed_source_keys.iter().flatten()
     }
-
-    #[cfg(all(
-        test,
-        feature = "import-worker-fixtures",
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d"
-    ))]
-    pub(super) fn into_dependency_order(mut self) -> Vec<PlannedImport> {
-        self.graph
-            .topological_order()
-            .expect("validated import batch graph must remain acyclic")
-            .into_iter()
-            .map(|index| {
-                self.actions[index]
-                    .take()
-                    .expect("dependency order emits each planned import once")
-            })
-            .collect()
-    }
 }
 
 struct Candidate {

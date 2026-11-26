@@ -207,7 +207,7 @@
 //!
 //! - EXISTS, audio memory, streaming and External Sources. `memory.rs`:
 //!   `total_and_category_limits_reject_without_consuming_headroom`;
-//!   `acacia-import`, in `tests/audio_importer/mod.rs`:
+//!   `acacia-audio-import`, in `tests/audio_importer/mod.rs`:
 //!   `import_wav_settings_force_streaming`; `event/runtime.rs`:
 //!   `programmer_requests_once_then_plays_the_supplied_clip`.
 //! - PARTIAL, SoundBanks. A25. `banks.rs`:
@@ -215,7 +215,7 @@
 //!   `banks/residency.rs`:
 //!   `leases_protect_entries_and_defer_unload_until_the_last_release`. Differs:
 //!   a bank is a content group, with no Auto-Defined bank per event.
-//! - MISSING, conversion ShareSets. R50. `acacia-import`, in
+//! - MISSING, conversion ShareSets. R50. `acacia-audio-import`, in
 //!   `tests/audio_importer/conversion.rs`:
 //!   `every_encodable_profile_decodes_through_the_runtime`,
 //!   `a_failed_conversion_keeps_the_previous_artifact`.

@@ -6,6 +6,7 @@ use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
 };
+use acacia_import_core::worker_request_hooks::WorkerRequestHooks;
 use acacia_import_protocol::{ImportFailure, WorkerInitialization};
 
 use super::config::WorkerPoolConfig;
@@ -22,6 +23,7 @@ pub(crate) struct WorkerSupervisor {
     initialization: WorkerInitialization,
     catalog: ImporterCatalog,
     config: WorkerPoolConfig,
+    hooks: WorkerRequestHooks,
     pool: Arc<PoolShared>,
 }
 
@@ -30,6 +32,7 @@ impl WorkerSupervisor {
         executable: &Path,
         initialization: &WorkerInitialization,
         config: WorkerPoolConfig,
+        hooks: WorkerRequestHooks,
         control: ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog), WorkerStartupError> {
         let pool = Arc::new(PoolShared::new(1));
@@ -53,6 +56,7 @@ impl WorkerSupervisor {
                 initialization: initialization.clone(),
                 catalog: catalog.clone(),
                 config,
+                hooks,
                 pool,
             },
             catalog,
@@ -77,13 +81,15 @@ impl WorkerSupervisor {
         let mut process = self
             .checkout()
             .map_err(|error| checkout_failure(target, importer_id, &request, error))?;
-        let timeout = request_timeout(importer_id, &request, self.config.request_timeout());
+        let timeout = self
+            .hooks
+            .timeout(importer_id, &request, self.config.request_timeout());
         match process.invoke(importer_id, &request, target, timeout, progress) {
             Err(InvocationError::Process(error)) => {
                 process.terminate();
                 let mut error = self.finish_failure(error);
                 if error.cleanup_complete
-                    && let Err(detail) = cleanup_request(importer_id, &request)
+                    && let Err(detail) = self.hooks.cleanup(importer_id, &request)
                 {
                     error.cleanup_complete = false;
                     error.stderr.extend_from_slice(detail.as_bytes());
@@ -93,7 +99,7 @@ impl WorkerSupervisor {
             Err(InvocationError::RequestCanceled(mut error)) => {
                 if let Err(detail) = process
                     .terminate_and_wait()
-                    .and_then(|()| cleanup_request(importer_id, &request))
+                    .and_then(|()| self.hooks.cleanup(importer_id, &request))
                 {
                     error.cleanup_complete = false;
                     error.stderr.extend_from_slice(detail.as_bytes());
@@ -111,7 +117,7 @@ impl WorkerSupervisor {
             Err(InvocationError::Transport(error)) => {
                 if let Err(detail) = process
                     .terminate_and_wait()
-                    .and_then(|()| cleanup_request(importer_id, &request))
+                    .and_then(|()| self.hooks.cleanup(importer_id, &request))
                 {
                     let cleanup = acacia_process_supervisor::ProcessRunError::cleanup_failure(
                         &error.to_string(),
@@ -229,30 +235,6 @@ impl WorkerSupervisor {
             }
         }
     }
-}
-
-fn request_timeout(importer_id: &str, request: &ImporterRequest, fallback: Duration) -> Duration {
-    #[cfg(feature = "acacia-video")]
-    if importer_id == "video"
-        && let ImporterRequest::Execute(request) = request
-        && let Some(timeout) = crate::video_work::timeout(request.settings())
-    {
-        return fallback.min(timeout);
-    }
-    let _ = (importer_id, request);
-    fallback
-}
-
-fn cleanup_request(importer_id: &str, request: &ImporterRequest) -> Result<(), String> {
-    #[cfg(feature = "acacia-video")]
-    if importer_id == "video"
-        && let ImporterRequest::Execute(request) = request
-    {
-        crate::video_work::cleanup(request)
-            .map_err(|error| format!("remove partial video import: {error}"))?;
-    }
-    let _ = (importer_id, request);
-    Ok(())
 }
 
 impl Drop for WorkerSupervisor {

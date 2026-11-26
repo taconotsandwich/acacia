@@ -4,9 +4,11 @@
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 
-use super::registry::{FieldReference, TypedDataImporter, field_error, resolved_reference};
-use super::source::AcaciaDataSource;
-use super::typed;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed;
+use acacia_import_core::typed_data::{
+    FieldReference, TypedDataImporter, field_error, resolved_reference,
+};
 
 pub(super) const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 pub(super) const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";

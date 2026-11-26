@@ -13,7 +13,6 @@ use acacia_import_protocol::{
 
 use super::WorkerRuntime;
 
-#[cfg(feature = "acacia-ui")]
 mod source_scope;
 
 const IMPORTER_ID: &str = "rejecting-settings";
@@ -85,6 +84,7 @@ fn settings_validation_rejection_preserves_source_key() {
         engine_identity: "acacia-test-engine".to_owned(),
         importers: Vec::new(),
         importer_indices: HashMap::new(),
+        typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
         _libraries: FunctionRegistry::new(),
     };
@@ -139,12 +139,13 @@ fn a_typed_importer_refusal_names_its_source_field_in_the_failure() {
         engine_identity: "acacia-test-engine".to_owned(),
         importers: Vec::new(),
         importer_indices: HashMap::new(),
+        typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
         _libraries: FunctionRegistry::new(),
     };
     runtime
         .register(
-            crate::acaciadata_importer::AcaciaDataImporter::default(),
+            crate::acaciadata_importer::AcaciaDataImporter::test_default(),
             ImporterImplementation::BuiltIn,
         )
         .unwrap();

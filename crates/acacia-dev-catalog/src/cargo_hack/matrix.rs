@@ -155,6 +155,19 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-editor",
     "acacia-editor",
     "acacia-import",
+    "acacia-import-core",
+    "acacia-graph-import",
+    "acacia-rendering-import",
+    "acacia-animation2d-import",
+    "acacia-animation3d-import",
+    "acacia-audio-import",
+    "acacia-rendering2d-import",
+    "acacia-rendering3d-import",
+    "acacia-terrain3d-import",
+    "acacia-tilemap-import",
+    "acacia-tilemap3d-import",
+    "acacia-ui-import",
+    "acacia-video-import",
 ];
 
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {

@@ -48,13 +48,12 @@ worker_fixture!(SettingsProbeImporter, PACKAGE_SETTINGS_PROBE);
 worker_fixture!(SupervisorProbeImporter, PACKAGE_SUPERVISOR_PROBE);
 worker_fixture!(ProgressReportingImporter, PACKAGE_PROGRESS_REPORTING);
 
-impl WorkerFixture for crate::CopyImporter {
+impl WorkerFixture for CopyImporter {
     fn package(&self) -> &'static str {
         "acacia-core"
     }
 }
 
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
 impl WorkerFixture for crate::AcaciaDataImporter {
     fn package(&self) -> &'static str {
         "acacia-core"

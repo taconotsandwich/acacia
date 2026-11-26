@@ -4,9 +4,9 @@
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_binary::{Table, Value};
 
-use super::registry::{FieldReference, TypedDataImporter, field_error};
-use super::source::AcaciaDataSource;
-use super::typed;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed;
+use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, field_error};
 
 const SHAPE_PROFILE_TYPE_NAME: &str = "acacia.terrain.shapeprofile";
 

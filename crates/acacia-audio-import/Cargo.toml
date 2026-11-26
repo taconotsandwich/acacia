@@ -1,0 +1,35 @@
+[package]
+name = "acacia-audio-import"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-audio-codec = { path = "../acacia-audio-codec", features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-event-model = { path = "../acacia-audio-event-model" }
+acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
+flacenc.workspace = true
+hound.workspace = true
+ogg.workspace = true
+ropus.workspace = true
+serde.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[dev-dependencies]
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-device = { path = "../acacia-audio-device" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-event = { path = "../acacia-audio-event" }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
+crossbeam-channel.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

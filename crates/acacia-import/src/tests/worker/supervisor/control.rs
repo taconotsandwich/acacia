@@ -50,10 +50,12 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             canceled,
             worker: None,
         };
+        let initialization = initialization();
         let result = WorkerSupervisor::start(
             &executable,
-            &initialization(),
+            &initialization,
             pool_config(1, Duration::from_secs(10), Duration::from_secs(10)),
+            crate::worker::worker_request_hooks(&initialization),
             control,
         );
         let completed = Instant::now();

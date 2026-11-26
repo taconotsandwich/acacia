@@ -7,7 +7,7 @@ fn import_record_contains_the_exact_materialized_action() {
     let source = asset_dir.join("identity.txt");
     fs::write(&source, b"identity source").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, CopyImporter::default());
     let outcome = pipeline.import_file(&source).expect("import source");
 
     let source_key = acacia_asset::AssetKey::project("identity.txt").unwrap();
@@ -43,7 +43,7 @@ fn unchanged_import_skips_only_when_the_complete_action_matches() {
     let source = asset_dir.join("stable.txt");
     fs::write(&source, b"stable source").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, CopyImporter::default());
 
     assert!(
         pipeline
@@ -308,7 +308,7 @@ fn discovery_rejects_symlinked_asset_inputs() {
     std::os::unix::fs::symlink(&outside, asset_dir.join("linked.txt"))
         .expect("create asset symlink");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, CopyImporter::default());
     let error = pipeline
         .import_all()
         .expect_err("asset discovery must reject symlinks");
@@ -344,7 +344,7 @@ fn exact_targets_can_share_an_identical_artifact_object() {
     let source = asset_dir.join("shared.txt");
     fs::write(&source, b"shared content").expect("write source");
 
-    let mut editor = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
+    let mut editor = pipeline_with_importer(&asset_dir, &project_dir, CopyImporter::default());
     let asset_id = editor.import_file(&source).expect("editor import").asset_id;
     editor.save_state().expect("save editor state");
 
@@ -354,7 +354,7 @@ fn exact_targets_can_share_an_identical_artifact_object() {
         &asset_dir,
         &project_dir,
         android_target.clone(),
-        crate::CopyImporter,
+        CopyImporter::default(),
     );
     android.load_state().expect("load registry");
     let android_id = android

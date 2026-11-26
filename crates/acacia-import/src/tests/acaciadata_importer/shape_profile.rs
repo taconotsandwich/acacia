@@ -121,7 +121,7 @@ sprite = "{corner}"
     );
     fs::write(&source, &text).unwrap();
     let request = analyze_request(&source, &asset_root, &known_assets);
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     let analysis = importer.analyze(&request).unwrap();
     let expected: HashSet<_> = known_assets.iter().map(|(_, id)| *id).collect();
 
@@ -167,7 +167,7 @@ fn empty_shape_profile_has_no_import_dependencies() {
     let text = format!("type = \"{PROFILE_TYPE}\"\n");
     fs::write(&source, &text).unwrap();
     let request = analyze_request(&source, &asset_root, &[]);
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     let analysis = importer.analyze(&request).unwrap();
     assert!(analysis.asset_dependencies().is_empty());
     assert!(analysis.resolved_asset_references().is_empty());
@@ -196,7 +196,7 @@ fn shape_profile_import_rejects_unknown_texture_and_sprite_references() {
         format!("[[angle_ranges]]\nstart = -45.0\nend = 45.0\nsprites = [\"{unknown}\"]\n"),
         format!("[[corners]]\nkind = \"outer_top_left\"\nsprite = \"{unknown}\"\n"),
     ];
-    let importer = AcaciaDataImporter::default();
+    let importer = AcaciaDataImporter::test_default();
     for fields in cases {
         fs::write(&source, format!("type = \"{PROFILE_TYPE}\"\n{fields}")).unwrap();
         let request = analyze_request(&source, &asset_root, &[]);

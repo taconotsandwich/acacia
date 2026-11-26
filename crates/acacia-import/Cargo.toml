@@ -62,58 +62,45 @@ import-worker = [
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
 ]
-import-worker-fixtures = ["import-worker", "dep:libc"]
+import-worker-fixtures = [
+    "import-worker",
+    "dep:libc",
+    "acacia-graph-import?/import-worker-fixtures",
+    "acacia-video-import?/import-worker-fixtures",
+]
 acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
     "acacia-core",
+    "dep:acacia-animation3d-import",
     "dep:acacia-animation3d",
     "acacia-animation3d/authoring",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
+    "acacia-graph-import?/animation3d",
 ]
 acacia-audio = [
     "acacia-core",
-    "dep:acacia-audio",
-    "dep:acacia-audio-codec",
-    "dep:acacia-audio-core",
-    "dep:acacia-audio-source-graph",
-    "dep:acacia-audio-mixer",
-    "dep:acacia-audio-device",
-    "dep:acacia-audio-event-model",
-    "dep:flacenc",
-    "dep:hound",
-    "dep:ogg",
-    "dep:ropus",
+    "dep:acacia-audio-import",
+    "acacia-graph-import?/audio",
 ]
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui-authoring",
-    "dep:acacia-ui-compiler",
+    "dep:acacia-ui-import",
     "dep:acacia-ui-core",
-    "dep:acacia-ui-text",
-    "dep:usvg",
 ]
 acacia-graph = [
     "acacia-ui",
+    "dep:acacia-graph-import",
     "dep:acacia-graph",
     "dep:acacia-graph-view",
-    "dep:acacia-graph-view-build",
-    "dep:acacia-shader",
-    "acacia-shader/graph-authoring",
-    "acacia-animation3d?/graph-authoring",
-    "acacia-audio?/graph-authoring",
-    "acacia-audio-source-graph?/graph-authoring",
-    "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "dep:acacia-video",
-    "acacia-video/audio",
+    "dep:acacia-video-import",
     "acacia-ui-authoring/acacia-video",
-    "dep:acacia-video-ffmpeg",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -134,7 +121,7 @@ acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
 acacia-behavior = [
     "acacia-core",
-    "dep:acacia-behavior",
+    "acacia-graph-import?/behavior",
 ]
 acacia-particles2d = ["acacia-rendering2d"]
 acacia-particles3d = ["acacia-rendering3d"]
@@ -143,20 +130,16 @@ acacia-window = ["acacia-rendering"]
 acacia-import-gltf = [
     "acacia-rendering3d",
     "dep:acacia-gltf",
-    "dep:acacia-model-import",
     "acacia-gltf/mesh",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
     "dep:acacia-fbx",
-    "dep:acacia-model-import",
     "acacia-fbx/mesh",
-    "dep:acacia-mesh",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "dep:acacia-obj",
-    "dep:acacia-model-import",
     "acacia-obj/mesh",
 ]
 acacia-import-aseprite = [
@@ -169,39 +152,32 @@ scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 acacia-tilemap = [
     "acacia-rendering2d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/authoring",
-    "dep:base64",
-    "dep:flate2",
-    "dep:quick-xml",
-    "dep:zstd",
+    "dep:acacia-tilemap-import",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
-    "dep:acacia-image",
+    "dep:acacia-rendering-import",
     "dep:acacia-shader",
-    "dep:image",
-    "acacia-import-support/texture",
+    "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
-    "dep:acacia-render2d",
-    "dep:crunch",
-    "dep:glob",
-    "acacia-import-support/sprite",
+    "dep:acacia-rendering2d-import",
+    "acacia-rendering-import/acacia-rendering2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
-    "dep:acacia-light3d",
+    "dep:acacia-rendering3d-import",
 ]
 acacia-lighting2d = ["acacia-rendering2d"]
 acacia-terrain3d = [
     "acacia-rendering3d",
-    "dep:acacia-terrain-import",
+    "dep:acacia-terrain3d-import",
     "dep:acacia-terrain",
+    "dep:image",
     "acacia-terrain/source",
 ]
 acacia-tweening = ["acacia-core"]
@@ -209,26 +185,20 @@ acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
-    "dep:acacia-animation2d",
+    "dep:acacia-animation2d-import",
 ]
 acacia-environment3d = ["acacia-rendering3d"]
 acacia-water = ["acacia-rendering3d"]
 acacia-terrain2d = ["acacia-rendering2d"]
 acacia-tilemap3d = [
     "acacia-rendering3d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap?/tilemap3d-authoring",
+    "dep:acacia-tilemap3d-import",
 ]
 
 [dependencies]
-acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
-acacia-audio-device = { path = "../acacia-audio-device", optional = true }
-acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
-acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
-acacia-audio-core = { path = "../acacia-audio-core", optional = true }
-acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
-acacia-light3d = { path = "../acacia-light3d", default-features = false, features = ["authoring"], optional = true }
-acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
+acacia-terrain3d-import = { path = "../acacia-terrain3d-import", optional = true }
+acacia-ui-import = { path = "../acacia-ui-import", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
@@ -236,42 +206,30 @@ acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
-# The view an imported graph is read back as, which the graph tests decode.
+acacia-graph-import = { path = "../acacia-graph-import", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
-acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
+acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
-acacia-behavior = { path = "../acacia-behavior", optional = true }
+acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
+acacia-audio-import = { path = "../acacia-audio-import", optional = true }
+acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
-acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
-acacia-model-import = { path = "../acacia-model-import", optional = true }
-# The mesh an FBX import writes, which the FBX tests load back.
-acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
-# Decode-only: no UI/world/audio surfaces needed to bake a clip.
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
-# The UI compiler and the authoring surface this build selected: build-time
-# only. The package features below pick the fragments.
+acacia-video-import = { path = "../acacia-video-import", optional = true }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
-# Writing compiled documents is what an import does, so it takes the writer
-# half of the schema.
 acacia-ui-core = { path = "../acacia-ui-core", features = [
     "authoring",
 ], optional = true }
-# Import faces whatever a person dropped into a project, which is the one job
-# FFmpeg is still here for. Nothing a game ships depends on this crate.
-acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
@@ -279,36 +237,25 @@ acacia-project = { path = "../acacia-project" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
-acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
-acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
+acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
+acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
+acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain3d` feature above
 # (generated from packages.toml) explicitly enables `runtime` only —
 # terrain tile import and settings use only CPU-side
 # types (e.g. `HeightmapFormat`), never the GPU/render half.
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-acacia-terrain-import = { path = "../acacia-terrain-import", optional = true }
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 tracing.workspace = true
-zstd = { workspace = true, optional = true }
-quick-xml = { version = "=0.42.0", optional = true }
-flate2 = { version = "=1.1.10", optional = true }
-base64 = { version = "=0.23.1", optional = true }
-crunch = { version = "=0.5.3", optional = true }
-flacenc = { workspace = true, optional = true }
 glam.workspace = true
-glob = { workspace = true, optional = true }
-hound = { workspace = true, optional = true }
 image = { workspace = true, optional = true, features = ["webp", "tiff"] }
-ogg = { workspace = true, optional = true }
-ropus = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
-usvg = { version = "=0.50.0", default-features = false, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { version = "=0.2.191", optional = true }
@@ -317,12 +264,14 @@ libc = { version = "=0.2.191", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 
 [dev-dependencies]
-crossbeam-channel.workspace = true
+acacia-image = { path = "../acacia-image" }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 insta = { workspace = true }
+image = { workspace = true, features = ["webp", "tiff"] }
 tempfile.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
