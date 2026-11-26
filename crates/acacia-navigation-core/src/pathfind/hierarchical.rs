@@ -23,16 +23,12 @@
 
 mod abstract_search;
 
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
-
 use glam::Vec3;
-use hashbrown::HashMap;
 
-use super::Corridor;
 use super::astar;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
 use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::corridor::Corridor;
 
 /// Top-level hierarchical pathfinder. Returns a polygon corridor that the
 /// funnel can consume.
@@ -293,135 +289,15 @@ fn restricted_a_star(
         return Corridor::default();
     }
 
-    // Mostly mirrors `astar::find_corridor` but with the cluster filter on
-    // neighbor expansion. We don't reuse the implementation directly because
-    // we need the restriction and a per-segment anchor for the goal heuristic.
-    let heuristic_scale = astar::heuristic_scale(navmesh, area_costs);
-    let goal_centroid = astar::polygon_centroid(navmesh, goal_poly);
-    let mut centroids: Vec<Option<Vec3>> = vec![None; polygons.len()];
-    centroids[start_poly as usize] = Some(start_pos);
-    centroids[goal_poly as usize] = Some(goal_pos);
-
-    let centroid_of = |idx: usize, cache: &mut Vec<Option<Vec3>>| -> Vec3 {
-        if let Some(c) = cache[idx] {
-            return c;
-        }
-        let c = astar::polygon_centroid(navmesh, idx as u32);
-        cache[idx] = Some(c);
-        c
-    };
-
-    let mut g_score: HashMap<u32, f32> = HashMap::new();
-    let mut came_from: HashMap<u32, u32> = HashMap::new();
-    let mut open: BinaryHeap<OpenPoly> = BinaryHeap::new();
-
-    g_score.insert(start_poly, 0.0);
-    let h0 = start_pos.distance(goal_centroid) * heuristic_scale;
-    open.push(OpenPoly {
-        f: h0,
-        g: 0.0,
-        poly: start_poly,
-    });
-
-    while let Some(current) = open.pop() {
-        if let Some(&best_g) = g_score.get(&current.poly)
-            && current.g > best_g
-        {
-            continue;
-        }
-        if current.poly == goal_poly {
-            return reconstruct_polys(&came_from, current.poly, current.g);
-        }
-        let polygon = &polygons[current.poly as usize];
-        let current_centroid = centroid_of(current.poly as usize, &mut centroids);
-
-        for &neighbor in polygon.neighbors.iter() {
-            if neighbor == NavMeshPolygon::SENTINEL {
-                continue;
-            }
-            let neighbor_idx = neighbor as usize;
-            if neighbor_idx >= polygons.len() {
-                continue;
-            }
-            if !polygon_in_cluster(neighbor) {
-                continue;
-            }
-            let area_idx = polygons[neighbor_idx].area as usize;
-            let area_cost = if area_idx < MAX_AREAS {
-                area_costs[area_idx]
-            } else {
-                0.0
-            };
-            if area_cost <= 0.0 {
-                continue;
-            }
-            let neighbor_centroid = centroid_of(neighbor_idx, &mut centroids);
-            let edge_geom = current_centroid.distance(neighbor_centroid);
-            let edge_cost = edge_geom * area_cost;
-            let tentative = current.g + edge_cost;
-            let better = match g_score.get(&neighbor) {
-                Some(&existing) => tentative < existing,
-                None => true,
-            };
-            if better {
-                g_score.insert(neighbor, tentative);
-                came_from.insert(neighbor, current.poly);
-                let h = neighbor_centroid.distance(goal_centroid) * heuristic_scale;
-                open.push(OpenPoly {
-                    f: tentative + h,
-                    g: tentative,
-                    poly: neighbor,
-                });
-            }
-        }
-    }
-
-    Corridor::default()
-}
-
-fn reconstruct_polys(came_from: &HashMap<u32, u32>, goal: u32, cost: f32) -> Corridor {
-    let mut chain: Vec<u32> = vec![goal];
-    let mut current = goal;
-    while let Some(&prev) = came_from.get(&current) {
-        chain.push(prev);
-        current = prev;
-    }
-    chain.reverse();
-    Corridor {
-        polygons: chain,
-        cost,
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct OpenPoly {
-    f: f32,
-    g: f32,
-    poly: u32,
-}
-
-impl PartialEq for OpenPoly {
-    fn eq(&self, other: &Self) -> bool {
-        self.f == other.f && self.poly == other.poly
-    }
-}
-
-impl Eq for OpenPoly {}
-
-impl Ord for OpenPoly {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .f
-            .partial_cmp(&self.f)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| other.poly.cmp(&self.poly))
-    }
-}
-
-impl PartialOrd for OpenPoly {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
+    astar::search(
+        navmesh,
+        area_costs,
+        start_poly,
+        start_pos,
+        goal_poly,
+        goal_pos,
+        polygon_in_cluster,
+    )
 }
 
 #[cfg(test)]

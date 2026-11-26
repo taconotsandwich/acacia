@@ -1,24 +1,14 @@
-//! Simple Stupid Funnel Algorithm (Mikko Mononen) for smoothing an A* polygon
-//! corridor into a straight-line waypoint sequence.
+//! Smoothing an A* polygon corridor into a straight-line waypoint sequence.
 //!
-//! The funnel is a 2D cone bounded by the apex (current waypoint root) and the
-//! left/right endpoints of the next portal. For each portal between
-//! consecutive corridor polygons:
-//!
-//! 1. Tighten the right boundary if the new right portal endpoint narrows the
-//!    funnel without crossing the left boundary.
-//! 2. Tighten the left boundary similarly.
-//! 3. If either boundary crosses the other, the path must turn: emit the
-//!    crossed boundary's endpoint as a waypoint and restart the funnel from
-//!    there.
-//!
-//! The algorithm operates on the XZ plane (Y is "up" for ground navmeshes);
-//! waypoint Y values are interpolated from portal vertices so the resulting
-//! path follows the mesh surface height.
+//! The shared edges between consecutive corridor polygons become portals.
+//! The base funnel ([`acacia_navigation::funnel`]) walks them on the XZ plane
+//! (Y is "up" for ground navmeshes), and each corner takes the Y of the
+//! portal vertex it came from so the path follows the mesh surface height.
 
+use acacia_navigation::corridor::Corridor;
+use acacia_navigation::funnel::{self, signed_area_2d};
 use glam::{Vec2, Vec3};
 
-use super::Corridor;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 
@@ -50,7 +40,7 @@ pub(crate) fn smooth_corridor(
     // travel from the previous apex toward the portal midpoint. We refine
     // orientation iteratively during the funnel walk; initial orientation
     // chooses any valid pair.
-    let portals = match build_portals(navmesh, corridor, start, goal) {
+    let portals = match build_portals(navmesh, corridor, start) {
         Some(p) => p,
         None => {
             // Adjacency missing between two polygons: fall back to a straight
@@ -69,15 +59,10 @@ struct Portal {
     right: Vec3,
 }
 
-/// Construct the portal sequence terminated by a degenerate "goal portal"
-/// whose left == right == goal. Returns `None` if any consecutive polygon
-/// pair in the corridor does not share a portal edge (corrupt adjacency).
-fn build_portals(
-    navmesh: &NavMesh3D,
-    corridor: &Corridor,
-    start: Vec3,
-    goal: Vec3,
-) -> Option<Vec<Portal>> {
+/// Construct the portal sequence between consecutive corridor polygons.
+/// Returns `None` if any consecutive polygon pair in the corridor does not
+/// share a portal edge (corrupt adjacency).
+fn build_portals(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3) -> Option<Vec<Portal>> {
     let mut portals: Vec<Portal> = Vec::with_capacity(corridor.polygons.len());
     let vertices = navmesh.vertices();
     let polygons = navmesh.polygons();
@@ -121,12 +106,6 @@ fn build_portals(
         last_apex = mid;
     }
 
-    // Final "goal portal" - both endpoints at the goal.
-    portals.push(Portal {
-        left: goal,
-        right: goal,
-    });
-
     Some(portals)
 }
 
@@ -169,79 +148,38 @@ fn active_vertices(poly: &NavMeshPolygon) -> Vec<u32> {
         .collect()
 }
 
-/// Standard SSFA loop. `portals` ends with a degenerate (left == right) goal
-/// portal so the loop naturally emits the goal as the final waypoint.
+/// Walk the base funnel over the XZ projection of `portals`, then lift each
+/// corner to the portal vertex it came from.
 fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath3D {
-    let mut path: Vec<Vec3> = Vec::with_capacity(portals.len() + 2);
-    path.push(start);
+    let planar: Vec<[Vec2; 2]> = portals
+        .iter()
+        .map(|portal| [vec2_xz(portal.left), vec2_xz(portal.right)])
+        .collect();
+    let mut corners = Vec::with_capacity(portals.len() + 2);
+    funnel::funnel_walk(vec2_xz(start), vec2_xz(goal), &planar, &mut corners);
 
-    if portals.is_empty() {
-        path.push(goal);
-        return NavPath3D::from_waypoints(path, goal);
-    }
-
-    let mut apex = start;
-    let mut left = portals[0].left;
-    let mut right = portals[0].right;
-    #[allow(unused_assignments)]
-    let mut apex_index = 0_usize;
-    let mut left_index = 0_usize;
-    let mut right_index = 0_usize;
-
-    let mut i = 1_usize;
-    while i < portals.len() {
-        let new_left = portals[i].left;
-        let new_right = portals[i].right;
-
-        // Update the right vertex.
-        if triangle_area_2d(apex, right, new_right) <= 0.0 {
-            if apex == right || triangle_area_2d(apex, left, new_right) > 0.0 {
-                // Tighten the funnel.
-                right = new_right;
-                right_index = i;
-            } else {
-                // Right crosses over left: emit the left endpoint as a
-                // waypoint and restart from there.
-                path.push(left);
-                apex = left;
-                apex_index = left_index;
-                // Reset the funnel.
-                left = apex;
-                right = apex;
-                left_index = apex_index;
-                right_index = apex_index;
-                i = apex_index + 1;
-                continue;
+    let mut path: Vec<Vec3> = corners
+        .iter()
+        .enumerate()
+        .map(|(i, corner)| match corner.portal {
+            Some(index) => {
+                let portal = portals[index];
+                if corner.position == vec2_xz(portal.left) {
+                    portal.left
+                } else {
+                    portal.right
+                }
             }
-        }
+            None if i == 0 => start,
+            None => goal,
+        })
+        .collect();
 
-        // Update the left vertex.
-        if triangle_area_2d(apex, left, new_left) >= 0.0 {
-            if apex == left || triangle_area_2d(apex, right, new_left) < 0.0 {
-                left = new_left;
-                left_index = i;
-            } else {
-                path.push(right);
-                apex = right;
-                apex_index = right_index;
-                left = apex;
-                right = apex;
-                left_index = apex_index;
-                right_index = apex_index;
-                i = apex_index + 1;
-                continue;
-            }
-        }
-
-        i += 1;
-    }
-
-    // Append the goal if it's not already there (it might be if the funnel
-    // collapsed onto it in the final iteration).
+    // The planar walk drops a goal straight above or below the last corner;
+    // the path still has to reach it.
     if path
         .last()
-        .map(|p| p.distance_squared(goal) > 1e-10)
-        .unwrap_or(true)
+        .is_none_or(|last| last.distance_squared(goal) > 1e-10)
     {
         path.push(goal);
     }
@@ -271,26 +209,6 @@ fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {
 
 fn vec2_xz(v: Vec3) -> Vec2 {
     Vec2::new(v.x, v.z)
-}
-
-/// Signed triangle area in the XZ plane. Positive = counter-clockwise.
-fn triangle_area_2d(a: Vec3, b: Vec3, c: Vec3) -> f32 {
-    let a = vec2_xz(a);
-    let b = vec2_xz(b);
-    let c = vec2_xz(c);
-    let ax = b.x - a.x;
-    let ay = b.y - a.y;
-    let bx = c.x - a.x;
-    let by = c.y - a.y;
-    bx * ay - ax * by
-}
-
-fn signed_area_2d(a: Vec2, b: Vec2, c: Vec2) -> f32 {
-    let ax = b.x - a.x;
-    let ay = b.y - a.y;
-    let bx = c.x - a.x;
-    let by = c.y - a.y;
-    bx * ay - ax * by
 }
 
 #[cfg(test)]

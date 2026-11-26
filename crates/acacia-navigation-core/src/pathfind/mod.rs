@@ -1,23 +1,15 @@
-//! Dimension-agnostic polygon-corridor search.
+//! Polygon-corridor search and smoothing over a [`NavMesh3D`], on the base
+//! [`acacia_navigation::corridor`] and [`acacia_navigation::funnel`].
 
 pub mod astar;
 mod funnel;
 mod hierarchical;
 
+use acacia_navigation::corridor::Corridor;
 use glam::Vec3;
 
 use crate::navmesh::NavMesh3D;
 use crate::path::NavPath3D;
-
-/// An ordered corridor of polygon indices produced by A*.
-#[doc(hidden)]
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Corridor {
-    /// Polygon indices in traversal order.
-    pub polygons: Vec<u32>,
-    /// Total graph cost along the corridor.
-    pub cost: f32,
-}
 
 /// Find and smooth a path through the polygon corridor.
 pub(crate) fn find_path(

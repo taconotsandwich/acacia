@@ -1,5 +1,4 @@
 use super::*;
-use crate::pathfind::Corridor;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
     let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];

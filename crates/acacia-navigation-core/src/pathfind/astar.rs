@@ -1,20 +1,19 @@
-//! A* search over the navmesh polygon adjacency graph. The graph node set is
-//! the polygons; the edge set is the shared portals (each portal connects two
+//! A* over the navmesh polygon adjacency graph, through the base
+//! [`acacia_navigation::corridor::find_corridor`]. The graph node set is the
+//! polygons; the edge set is the shared portals (each portal connects two
 //! polygons). Edge cost is the Euclidean distance between polygon centroids
 //! scaled by the destination polygon's area cost. The straight-line heuristic
 //! is scaled by the cheapest traversable area cost present in the mesh, capped
 //! at `1.0`, so every edge cost respects that lower bound and the triangle
 //! inequality makes the heuristic admissible.
 
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::cell::Cell;
 
-use glam::Vec3;
-use hashbrown::HashMap;
-
-use super::Corridor;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::corridor::{self, Corridor};
+use glam::Vec3;
+
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
 /// per-area cost multipliers. The Euclidean heuristic is made admissible by
@@ -55,101 +54,73 @@ pub(crate) fn find_corridor(
         return Corridor::default();
     }
 
+    search(
+        navmesh,
+        area_costs,
+        start_poly,
+        start_pos,
+        goal_poly,
+        goal_pos,
+        |_| true,
+    )
+}
+
+/// A* from `start_poly` to `goal_poly` over the polygons `allowed` admits.
+/// The start and goal polygons stand at the query points for edge costs and
+/// the heuristic, so the costs reflect where the agent actually is. The
+/// caller has checked both polygons are in range and distinct. Returns an
+/// empty corridor when the goal is unreachable.
+pub(super) fn search(
+    navmesh: &NavMesh3D,
+    area_costs: &[f32; MAX_AREAS],
+    start_poly: u32,
+    start_pos: Vec3,
+    goal_poly: u32,
+    goal_pos: Vec3,
+    allowed: impl Fn(u32) -> bool,
+) -> Corridor {
+    let polygons = navmesh.polygons();
     let heuristic_scale = heuristic_scale(navmesh, area_costs);
     let goal_centroid = polygon_centroid(navmesh, goal_poly);
 
-    // Precompute centroids using a memoized lookup to avoid recomputing for the
-    // same polygon multiple times during expansion.
-    let mut centroids: Vec<Option<Vec3>> = vec![None; polygons.len()];
-    centroids[start_idx] = Some(polygon_centroid_with_anchor(navmesh, start_poly, start_pos));
-    centroids[goal_idx] = Some(polygon_centroid_with_anchor(navmesh, goal_poly, goal_pos));
-
-    let centroid_of = |idx: usize, cache: &mut Vec<Option<Vec3>>| -> Vec3 {
-        if let Some(c) = cache[idx] {
-            return c;
-        }
-        let c = polygon_centroid(navmesh, idx as u32);
-        cache[idx] = Some(c);
-        c
+    // Centroids are memoized so a polygon reached from several neighbours is
+    // averaged once.
+    let centroids: Vec<Cell<Option<Vec3>>> = vec![Cell::new(None); polygons.len()];
+    centroids[start_poly as usize].set(Some(start_pos));
+    centroids[goal_poly as usize].set(Some(goal_pos));
+    let centroid = |polygon: u32| -> Vec3 {
+        let cached = &centroids[polygon as usize];
+        cached.get().unwrap_or_else(|| {
+            let c = polygon_centroid(navmesh, polygon);
+            cached.set(Some(c));
+            c
+        })
     };
 
-    // Standard A* with an open set keyed by polygon index.
-    let mut g_score: HashMap<u32, f32> = HashMap::new();
-    let mut came_from: HashMap<u32, u32> = HashMap::new();
-    let mut open: BinaryHeap<OpenNode> = BinaryHeap::new();
-
-    g_score.insert(start_poly, 0.0);
-    let h0 = centroids[start_idx]
-        .expect("start centroid initialized")
-        .distance(goal_centroid)
-        * heuristic_scale;
-    open.push(OpenNode {
-        f: h0,
-        g: 0.0,
-        poly: start_poly,
-    });
-
-    while let Some(current) = open.pop() {
-        let current_idx = current.poly as usize;
-
-        // Stale entry: the open set keeps duplicate entries when a node is
-        // re-scored with a lower g; skip any whose g no longer matches the
-        // canonical value.
-        if let Some(&best_g) = g_score.get(&current.poly)
-            && current.g > best_g
-        {
-            continue;
-        }
-
-        if current.poly == goal_poly {
-            return reconstruct_corridor(&came_from, current.poly, current.g);
-        }
-
-        let polygon = &polygons[current_idx];
-        let current_centroid = centroid_of(current_idx, &mut centroids);
-
-        for &neighbor in polygon.neighbors.iter() {
-            if neighbor == NavMeshPolygon::SENTINEL {
+    let neighbours = |polygon: u32, out: &mut Vec<(u32, f32)>| {
+        let from = centroid(polygon);
+        for &neighbour in &polygons[polygon as usize].neighbors {
+            if neighbour == NavMeshPolygon::SENTINEL {
                 continue;
             }
-            let neighbor_idx = neighbor as usize;
-            if neighbor_idx >= polygons.len() {
+            let Some(next) = polygons.get(neighbour as usize) else {
                 continue;
-            }
-            let neighbor_area = polygons[neighbor_idx].area as usize;
-            let area_cost = if neighbor_area < MAX_AREAS {
-                area_costs[neighbor_area]
-            } else {
-                0.0
             };
+            if !allowed(neighbour) {
+                continue;
+            }
+            let area_cost = area_costs.get(next.area as usize).copied().unwrap_or(0.0);
             // Impassable: skip.
             if area_cost <= 0.0 {
                 continue;
             }
-            let neighbor_centroid = centroid_of(neighbor_idx, &mut centroids);
-            let edge_geometric = current_centroid.distance(neighbor_centroid);
-            let edge_cost = edge_geometric * area_cost;
-            let tentative_g = current.g + edge_cost;
-
-            let better = match g_score.get(&neighbor) {
-                Some(&existing) => tentative_g < existing,
-                None => true,
-            };
-            if better {
-                g_score.insert(neighbor, tentative_g);
-                came_from.insert(neighbor, current.poly);
-                let h = neighbor_centroid.distance(goal_centroid) * heuristic_scale;
-                open.push(OpenNode {
-                    f: tentative_g + h,
-                    g: tentative_g,
-                    poly: neighbor,
-                });
-            }
+            out.push((neighbour, from.distance(centroid(neighbour)) * area_cost));
         }
-    }
+    };
+    let heuristic = |polygon: u32| centroid(polygon).distance(goal_centroid) * heuristic_scale;
 
-    // Open set exhausted without reaching the goal.
-    Corridor::default()
+    corridor::find_corridor(start_poly, goal_poly, polygons.len(), neighbours, heuristic)
+        .unwrap_or_default()
 }
 
 pub(super) fn heuristic_scale(navmesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]) -> f32 {
@@ -185,67 +156,6 @@ pub fn polygon_centroid(navmesh: &NavMesh3D, poly_index: u32) -> Vec3 {
         }
     }
     if count > 0.0 { acc / count } else { Vec3::ZERO }
-}
-
-/// Treat the polygon's centroid as the supplied `anchor` instead of the
-/// geometric centroid. Used for the start and goal polygons so the heuristic
-/// reflects the actual query points (which may lie far from the centroid).
-fn polygon_centroid_with_anchor(navmesh: &NavMesh3D, poly_index: u32, anchor: Vec3) -> Vec3 {
-    // For A* edge cost / heuristic we use the anchor; the rest of the
-    // algorithm only reads this through the cache so the substitution is
-    // transparent. The exact value only changes the heuristic's tightness.
-    let _ = navmesh;
-    let _ = poly_index;
-    anchor
-}
-
-fn reconstruct_corridor(came_from: &HashMap<u32, u32>, goal: u32, cost: f32) -> Corridor {
-    let mut chain: Vec<u32> = vec![goal];
-    let mut current = goal;
-    while let Some(&prev) = came_from.get(&current) {
-        chain.push(prev);
-        current = prev;
-    }
-    chain.reverse();
-    Corridor {
-        polygons: chain,
-        cost,
-    }
-}
-
-/// Open-set entry. Ordered by `f` ascending in the priority queue. Stored
-/// `g` is the canonical accumulated cost used to recognize stale entries.
-#[derive(Clone, Copy, Debug)]
-struct OpenNode {
-    f: f32,
-    g: f32,
-    poly: u32,
-}
-
-impl PartialEq for OpenNode {
-    fn eq(&self, other: &Self) -> bool {
-        self.f == other.f && self.poly == other.poly
-    }
-}
-
-impl Eq for OpenNode {}
-
-impl Ord for OpenNode {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // BinaryHeap is a max-heap; invert so smaller f wins. NaN is treated
-        // as greater than any finite value (effectively pushed to the bottom).
-        other
-            .f
-            .partial_cmp(&self.f)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| other.poly.cmp(&self.poly))
-    }
-}
-
-impl PartialOrd for OpenNode {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 #[cfg(test)]
