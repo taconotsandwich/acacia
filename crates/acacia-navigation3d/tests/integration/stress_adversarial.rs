@@ -12,18 +12,19 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
-use acacia_navigation3d::components::{AreaModifierShape, NavMeshAreaModifier};
-use acacia_navigation3d::config::NavigationConfig;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::obstacle::ObstacleShape3D;
-use acacia_navigation3d::off_mesh_link::OffMeshLink;
-use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::{
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::bake::AreaModifierShape;
+use acacia_navigation_core::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
+use acacia_navigation_core::config::NavigationConfig;
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::obstacle::ObstacleShape3D;
+use acacia_navigation_core::off_mesh_link::OffMeshLink;
+use acacia_navigation_core::query::NavMeshQuery3D;
+use acacia_navigation_core::{
     AgentType, BakeAreaModifier, NavBvh, NavMeshArea, NavMeshBuilder3D, NavigationWorld,
     ObstacleVolume, RvoAgentParams, RvoSimulation,
 };
+use acacia_navigation3d::components::NavMeshAreaModifier;
 use glam::{Quat, Vec2, Vec3};
 
 // ---------------------------------------------------------------------------

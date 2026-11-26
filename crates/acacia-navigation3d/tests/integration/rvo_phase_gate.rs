@@ -6,7 +6,7 @@
 //! out of scope of the phase gate.
 
 use acacia_core::Entity;
-use acacia_navigation3d::{RvoAgentParams, RvoSimulation};
+use acacia_navigation_core::{RvoAgentParams, RvoSimulation};
 use glam::Vec2;
 
 #[test]

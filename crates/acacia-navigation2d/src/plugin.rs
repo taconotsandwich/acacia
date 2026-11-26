@@ -3,12 +3,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_navigation_core::{
-    NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET, RvoAgentRegistry,
-    install_navigation_runtime,
+    NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET, NavigationPluginError,
+    RvoAgentRegistry, install_navigation_runtime,
 };
 use acacia_node::NodeComponentRegistry;
-
-pub use acacia_navigation_core::NavigationPluginError;
 
 use crate::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, register_nav_mesh_agent_2d_descriptor,

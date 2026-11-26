@@ -4,7 +4,7 @@
 //! so future regressions in the LP/ORCA pipeline surface as snapshot diffs.
 
 use acacia_core::Entity;
-use acacia_navigation3d::{RvoAgentParams, RvoSimulation};
+use acacia_navigation_core::{RvoAgentParams, RvoSimulation};
 use glam::Vec2;
 use insta::assert_json_snapshot;
 use serde::Serialize;

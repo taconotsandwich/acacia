@@ -2,12 +2,11 @@
 
 use acacia_ecs::World;
 
-pub use acacia_navigation_core::resources::*;
+use acacia_navigation_core::bake::{BakeError, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation_core::config::NavigationConfig;
+use acacia_navigation_core::resources::NavigationWorld;
 
-use crate::bake::{
-    BakeError, NavMeshBakeSettings, NavMeshBuilder3D, add_area_modifiers_from_world,
-};
-use crate::config::NavigationConfig;
+use crate::bake::add_area_modifiers_from_world;
 
 /// Collect ECS-authored off-mesh links and 3D area modifiers, then bake all
 /// configured agent types into the shared navigation world.

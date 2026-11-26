@@ -3,7 +3,7 @@
 use acacia_ecs::{Active, GlobalTransform3D, World};
 use glam::{Quat, Vec3};
 
-pub use acacia_navigation_core::bake::*;
+use acacia_navigation_core::bake::{BakeAreaModifier, NavMeshBuilder3D};
 
 use crate::components::NavMeshAreaModifier;
 

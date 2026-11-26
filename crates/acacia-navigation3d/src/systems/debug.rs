@@ -3,12 +3,14 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_navigation_core::debug::{
+    DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
+};
+use acacia_navigation_core::obstacle::ObstacleShape3D;
+use acacia_navigation_core::rvo::RvoSimulation;
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
-use crate::debug::{DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
-use crate::obstacle::ObstacleShape3D;
-use crate::rvo::RvoSimulation;
 
 const DEFAULT_OBSTACLE_AGENT_RADIUS: f32 = 0.5;
 const COLOR_AGENT_PATH: [f32; 4] = [0.0, 1.0, 1.0, 0.9];

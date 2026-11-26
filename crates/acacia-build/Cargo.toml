@@ -253,6 +253,7 @@ acacia-navigation3d = [
     "acacia-core",
     "acacia-import/acacia-navigation3d",
     "acacia-shader-aot/acacia-navigation3d",
+    "dep:acacia-navigation-core",
     "dep:acacia-navigation3d",
 ]
 acacia-networking = [
@@ -349,6 +350,7 @@ acacia-environment = { path = "../acacia-environment", features = ["runtime"], o
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

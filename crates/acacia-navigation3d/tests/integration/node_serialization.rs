@@ -5,9 +5,9 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_navigation_core::{ObstacleShape3D, OffMeshLink};
 use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D, ObstacleShape3D,
-    OffMeshLink,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
 };
 use acacia_node::{
     NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,

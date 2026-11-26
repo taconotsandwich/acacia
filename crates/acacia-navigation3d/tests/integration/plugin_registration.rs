@@ -6,9 +6,11 @@
 
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
+use acacia_navigation_core::{
+    NavigationConfig, NavigationWorld, OffMeshLink, OffMeshLinkTraversal, RvoSimulation,
+};
 use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationConfig, NavigationPlugin3D,
-    NavigationWorld, OffMeshLink, OffMeshLinkTraversal, RvoSimulation,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 

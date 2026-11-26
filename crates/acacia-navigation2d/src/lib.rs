@@ -15,8 +15,7 @@ pub use node_descriptors::{
 };
 pub use path::NavPath2D;
 pub use plugin::{
-    NavigationPlugin2D, NavigationPluginError, register_navigation2d_components,
-    register_navigation2d_node_descriptors,
+    NavigationPlugin2D, register_navigation2d_components, register_navigation2d_node_descriptors,
 };
 pub use systems::{
     AgentQuery2D, NavigationQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,

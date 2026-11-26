@@ -10,13 +10,11 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{
-    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder3D, NavigationPlugin3D, NavigationWorld,
-    RvoSimulation,
-};
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::{AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoSimulation};
+use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -259,7 +257,7 @@ fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
         let barrier = barrier.clone();
         handles.push(thread::spawn(move || {
             barrier.wait();
-            let query = acacia_navigation3d::query::NavMeshQuery3D::new(mesh);
+            let query = acacia_navigation_core::query::NavMeshQuery3D::new(mesh);
             for _ in 0..20 {
                 let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5));
                 assert!(!path.waypoints().is_empty());

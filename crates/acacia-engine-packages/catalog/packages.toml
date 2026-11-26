@@ -810,7 +810,7 @@ editor_app_feature_entries = ["acacia-navigation-core-editor/host"]
 facade_features = ["acacia-navigation3d"]
 facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-tilemap?/navigation-3d"]
 editor_host_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
-build_feature_entries = ["dep:acacia-navigation3d"]
+build_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d"]
 acceptance_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "dep:acacia-navigation-core-editor", "acacia-navigation-core-editor/routes"]
 
 [[packages]]
