@@ -2,8 +2,8 @@ use acacia_scripting_core::abi::{self, ArgError, Out};
 use bytes::Bytes;
 use http::StatusCode;
 
-use crate::wire::decode_response_headers;
-use crate::{HttpError, HttpResponse};
+use crate::response::decode_response_headers;
+use acacia_http::{HttpError, HttpResponse};
 
 use super::support::{bad_arg, bounded_len, invalid, map_error, ok, with_server};
 use super::{FfiHttpRequestAborted, FfiHttpRequestProbe};

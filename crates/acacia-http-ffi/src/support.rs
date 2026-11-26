@@ -3,7 +3,7 @@ use acacia_scripting_core::abi::ArgError;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 
-use crate::{HttpError, HttpServer};
+use acacia_http::{HttpError, HttpServer};
 
 use super::http_status;
 

@@ -319,6 +319,7 @@ internal-server-cloth = [
 internal-server-http = [
     "acacia-http",
     "dep:acacia-http",
+    "dep:acacia-http-ffi",
 ]
 acacia-ui = [
     "acacia-input",
@@ -596,6 +597,7 @@ acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-http = { path = "../acacia-http", default-features = false, optional = true }
+acacia-http-ffi = { path = "../acacia-http-ffi", optional = true }
 # default-features = false: script-table decode/staging is a graph-level
 # choice. Every runtime-graph edge to acacia-node declares
 # `default-features = false`, so the `scripting`/`scripting-rs` forwards above

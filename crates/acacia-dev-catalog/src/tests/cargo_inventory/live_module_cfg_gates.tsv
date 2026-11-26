@@ -43,7 +43,6 @@ acacia-editor-ui	integration	montage	+editor-package-acacia-animation3d
 acacia-editor-ui	integration	skeletal_clip	+editor-package-acacia-animation3d
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
-acacia-http	integration	ffi	+ffi
 acacia-import	integration	baked_lighting	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-import	integration	editor_folder_documents	all(+acacia-ui,+import-worker-fixtures)
 acacia-import	integration	graph_pipeline	all(+acacia-graph,+acacia-rendering,+import-worker-fixtures)

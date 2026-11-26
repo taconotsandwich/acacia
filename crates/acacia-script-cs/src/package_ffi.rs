@@ -43,6 +43,8 @@ pub fn register() {
     acacia_ui_ffi::register();
     #[cfg(feature = "acacia-persistence")]
     acacia_persistence_ffi::register();
+    #[cfg(feature = "acacia-http")]
+    acacia_http_ffi::register();
     #[cfg(feature = "acacia-networking")]
     acacia_net::ffi::register();
     #[cfg(feature = "acacia-terrain2d")]

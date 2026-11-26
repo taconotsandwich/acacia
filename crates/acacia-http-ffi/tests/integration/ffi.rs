@@ -5,7 +5,12 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_ecs::Phase;
-use acacia_http::ffi::{
+use acacia_http::{
+    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
+    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, HttpServer, HttpServerConfig,
+    StatusCode,
+};
+use acacia_http_ffi::{
     ACACIA_HTTP_ABI_V1, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe,
     FfiHttpServerConfig, FfiHttpStartInfo, acacia_http_abi_v1, acacia_http_server_aborted_drain,
     acacia_http_server_begin_stop, acacia_http_server_bound_address,
@@ -13,11 +18,6 @@ use acacia_http::ffi::{
     acacia_http_server_register_pump_callback, acacia_http_server_register_route,
     acacia_http_server_request_copy, acacia_http_server_request_probe, acacia_http_server_start,
     acacia_http_server_stats, acacia_http_server_status, acacia_http_server_stop, http_status,
-};
-use acacia_http::{
-    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
-    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, HttpServer, HttpServerConfig,
-    StatusCode,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -91,6 +91,12 @@ fn http_abi_marker_is_locked() {
     assert_eq!(acacia_http_abi_v1(), ACACIA_HTTP_ABI_V1);
     assert_eq!(std::mem::size_of::<FfiHttpRequestAborted>(), 16);
     assert_eq!(std::mem::align_of::<FfiHttpRequestAborted>(), 8);
+    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &acacia_http_ffi::DOMAIN_FFI_EXPORTS,
+    )
+    .expect("the HTTP export sources are readable");
+    assert!(missing.is_empty(), "unregistered HTTP exports: {missing:?}");
 }
 
 extern "C" fn successful_pump() -> u32 {
@@ -125,6 +131,7 @@ extern "C" fn destroy_pump() -> u32 {
 }
 
 fn add_managed_http_plugins(app: &mut App) {
+    acacia_http_ffi::register();
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(ScriptingPlugin);
     app.add_plugin(HttpPlugin::new());
@@ -208,7 +215,9 @@ fn registered_pump_runs_in_early_update_and_surfaces_fatal_status() {
 fn registered_pump_does_not_run_without_script_dispatch_scope() {
     NO_SCOPE_PUMPS.store(0, Ordering::SeqCst);
     let mut app = App::new();
-    app.add_plugin(HttpPlugin::new());
+    add_managed_http_plugins(&mut app);
+    app.world
+        .remove_resource::<acacia_scripting_core::ScriptDispatchScope>();
 
     enter_world(&mut app.world, |_| {
         assert_eq!(
@@ -270,7 +279,8 @@ fn pump_registration_reports_missing_world_and_plugin() {
 }
 
 #[test]
-fn plugin_admits_server_starts_through_the_managed_play_gate() {
+fn registration_admits_server_starts_through_the_managed_play_gate() {
+    acacia_http_ffi::register();
     let mut app = App::new();
     app.add_plugin(HttpPlugin::new());
     let server = app.world.resource::<HttpServer>().clone();

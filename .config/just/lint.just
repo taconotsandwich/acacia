@@ -116,6 +116,7 @@ _lint-runtime *args:
         -p acacia-graph-view-build \
         -p acacia-graph-view-ui \
         -p acacia-http \
+        -p acacia-http-ffi \
         -p acacia-http-cdylib \
         -p acacia-image \
         -p acacia-import \

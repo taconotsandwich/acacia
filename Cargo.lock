@@ -2357,10 +2357,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-node",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
  "bytes",
  "http",
  "http-body-util",
@@ -2375,7 +2371,23 @@ dependencies = [
 name = "acacia-http-cdylib"
 version = "0.1.0"
 dependencies = [
+ "acacia-http-ffi",
+]
+
+[[package]]
+name = "acacia-http-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-http",
+ "acacia-node",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "bytes",
+ "http",
+ "tracing",
 ]
 
 [[package]]
@@ -3675,6 +3687,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
+ "acacia-http-ffi",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -3768,6 +3781,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-environment3d-ffi",
  "acacia-graph",
+ "acacia-http-ffi",
  "acacia-input",
  "acacia-input-ffi",
  "acacia-lighting2d-ffi",

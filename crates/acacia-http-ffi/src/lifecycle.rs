@@ -5,9 +5,9 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
-use crate::{
-    ExecutionKind, HttpError, HttpLimits, HttpPumpCallback, HttpServer, HttpServerConfig,
-    HttpServerState,
+use crate::HttpPumpCallback;
+use acacia_http::{
+    ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerConfig, HttpServerState,
 };
 
 use super::support::{bad_arg, invalid, ok, text_len, with_server};
@@ -17,7 +17,7 @@ use super::{
 
 /// Register or clear the per-frame managed HTTP world-request pump.
 ///
-/// The callback runs once from the `HttpPlugin` exclusive `EarlyUpdate`
+/// The callback runs once from the managed exclusive `EarlyUpdate`
 /// system with the current World available to Acacia FFI. It returns zero on
 /// success. A non-zero result is logged and reported as a script fatal.
 ///
@@ -32,9 +32,13 @@ pub extern "C" fn acacia_http_server_register_pump_callback(
     callback: Option<HttpPumpCallback>,
 ) -> u32 {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_server(|server| {
-            server.register_pump_callback(callback);
-            Ok(())
+        with_server(|_| Ok(()))?;
+        acacia_scripting_core::ffi::access::write_world(|world| {
+            world.insert_resource(crate::pump::ManagedHttpPump(callback));
+        })
+        .ok_or_else(|| {
+            set_last_error("world pointer is unavailable or already borrowed");
+            http_status::WorldUnavailable
         })
     })) {
         Ok(Ok(())) => ok(),

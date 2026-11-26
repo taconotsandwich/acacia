@@ -1,7 +1,9 @@
-use crate::{HttpStats, RequestAborted};
+use acacia_http::{HttpStats, RequestAborted};
 
 mod lifecycle;
+mod pump;
 mod request;
+mod response;
 mod support;
 
 pub use self::lifecycle::{
@@ -18,13 +20,23 @@ pub use self::request::{
 
 pub const ACACIA_HTTP_ABI_V1: u32 = 0x4143_4831;
 
-/// Admits every HTTP server start through the managed play service start gate.
 pub fn register() {
-    crate::install_start_admission(|| {
+    struct Package;
+
+    acacia_http::install_start_admission(|| {
         acacia_scripting_core::dispatch::enter_managed_play_service_start()
             .map(|admission| Box::new(admission) as Box<dyn std::any::Any>)
     });
+    acacia_scripting_ffi::package_hooks::register_schedule_hooks::<Package>(
+        acacia_scripting_ffi::package_hooks::ScheduleHooks {
+            after_signals: Some(pump::install),
+            ..Default::default()
+        },
+    );
+    retain_domain_ffi_exports();
 }
+
+pub type HttpPumpCallback = extern "C" fn() -> u32;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -145,4 +157,26 @@ impl From<HttpStats> for FfiHttpStats {
             peak_pending_bytes: stats.peak_pending_bytes,
         }
     }
+}
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "acacia-http-ffi",
+    exports: [
+        acacia_http_abi_v1,
+        acacia_http_server_register_pump_callback,
+        acacia_http_server_register_route,
+        acacia_http_server_clear_routes,
+        acacia_http_server_start,
+        acacia_http_server_begin_stop,
+        acacia_http_server_report_fatal_error,
+        acacia_http_server_stop,
+        acacia_http_server_set_ready,
+        acacia_http_server_status,
+        acacia_http_server_bound_address,
+        acacia_http_server_stats,
+        acacia_http_server_request_probe,
+        acacia_http_server_request_copy,
+        acacia_http_server_aborted_drain,
+        acacia_http_server_complete,
+    ],
 }

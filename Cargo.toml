@@ -224,6 +224,7 @@ members = [
     "crates/acacia-video-videotoolbox",
     "crates/acacia-window-ffi",
     "crates/acacia-http",
+    "crates/acacia-http-ffi",
     "crates/acacia-http-cdylib",
     "crates/acacia-net",
     "crates/acacia-net-cdylib",

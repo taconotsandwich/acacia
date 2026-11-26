@@ -143,6 +143,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-graph-view"
         | "acacia-graph-view-ui"
         | "acacia-http"
+        | "acacia-http-ffi"
         | "acacia-http-cdylib"
         | "acacia-image"
         | "acacia-input"

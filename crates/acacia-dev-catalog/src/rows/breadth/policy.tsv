@@ -76,7 +76,6 @@ default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-work
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
 default	-	-	acacia-environment	test|-p|acacia-environment|--features|authoring,runtime-render	-	600	none	none
 default	-	-	acacia-gpu	-	-	1200	none	gpu-adapter
-default	-	-	acacia-http	test|-p|acacia-http|--features|ffi	-	600	none	none
 default	-	-	acacia-import	test|-p|acacia-import|--features|import-worker-fixtures	-	1200	import-worker	none
 default	-	-	acacia-input	test|-p|acacia-input|--features|authoring,test-support	-	600	none	none
 default	-	-	acacia-light2d	-	-	1200	none	gpu-adapter

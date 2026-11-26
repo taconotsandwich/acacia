@@ -53,22 +53,7 @@ fn retain_navigation_test_exports() {
 
 #[cfg(feature = "internal-server-http")]
 fn retain_http_exports() {
-    retain!(acacia_http::ffi::acacia_http_abi_v1);
-    retain!(acacia_http::ffi::acacia_http_server_register_pump_callback);
-    retain!(acacia_http::ffi::acacia_http_server_register_route);
-    retain!(acacia_http::ffi::acacia_http_server_clear_routes);
-    retain!(acacia_http::ffi::acacia_http_server_start);
-    retain!(acacia_http::ffi::acacia_http_server_begin_stop);
-    retain!(acacia_http::ffi::acacia_http_server_report_fatal_error);
-    retain!(acacia_http::ffi::acacia_http_server_stop);
-    retain!(acacia_http::ffi::acacia_http_server_set_ready);
-    retain!(acacia_http::ffi::acacia_http_server_status);
-    retain!(acacia_http::ffi::acacia_http_server_bound_address);
-    retain!(acacia_http::ffi::acacia_http_server_stats);
-    retain!(acacia_http::ffi::acacia_http_server_request_probe);
-    retain!(acacia_http::ffi::acacia_http_server_request_copy);
-    retain!(acacia_http::ffi::acacia_http_server_aborted_drain);
-    retain!(acacia_http::ffi::acacia_http_server_complete);
+    retain!(acacia_http_ffi::retain_domain_ffi_exports);
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]

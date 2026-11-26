@@ -12,8 +12,6 @@ use tokio::sync::oneshot;
 use crate::route::{ExecutionKind, RouteId, RouteTable};
 use crate::{HttpError, HttpServerConfig};
 
-#[cfg(feature = "ffi")]
-use super::HttpPumpCallback;
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
 use super::transport::server_thread_main;
 use super::{
@@ -64,8 +62,6 @@ struct ServerInner {
     ready: Arc<AtomicBool>,
     stats: Arc<StatsAtomic>,
     fatal_error: Mutex<Option<String>>,
-    #[cfg(feature = "ffi")]
-    pump_callback: Mutex<Option<HttpPumpCallback>>,
 }
 
 #[derive(Clone)]
@@ -85,8 +81,6 @@ impl HttpServer {
                 ready: Arc::new(AtomicBool::new(false)),
                 stats: Arc::new(StatsAtomic::default()),
                 fatal_error: Mutex::new(None),
-                #[cfg(feature = "ffi")]
-                pump_callback: Mutex::new(None),
             }),
         }
     }
@@ -287,16 +281,6 @@ impl HttpServer {
         lock(&self.inner.fatal_error).clone()
     }
 
-    #[cfg(feature = "ffi")]
-    pub fn register_pump_callback(&self, callback: Option<HttpPumpCallback>) {
-        *lock(&self.inner.pump_callback) = callback;
-    }
-
-    #[cfg(feature = "ffi")]
-    pub(super) fn pump_callback(&self) -> Option<HttpPumpCallback> {
-        *lock(&self.inner.pump_callback)
-    }
-
     pub fn try_next_request(&self) -> Result<Option<HttpRequest>, HttpError> {
         let shared = self.active_shared()?;
         shared.try_next()
@@ -344,7 +328,7 @@ impl HttpServer {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn completion_wire_limits(
+    pub fn completion_wire_limits(
         &self,
         generation: u64,
         request_id: u64,
