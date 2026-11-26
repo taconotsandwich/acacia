@@ -1,8 +1,8 @@
 use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 
-use super::access::{mutate, read};
-use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
+use crate::access::{mutate, read};
+use crate::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

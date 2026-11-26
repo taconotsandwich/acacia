@@ -3999,7 +3999,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
  "acacia-light3d",
@@ -4011,7 +4010,6 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
@@ -4056,10 +4054,16 @@ dependencies = [
 name = "acacia-terrain2d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-terrain",
+ "glam 0.34.2",
+ "uuid",
 ]
 
 [[package]]

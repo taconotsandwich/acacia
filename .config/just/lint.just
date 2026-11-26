@@ -291,7 +291,6 @@ _lint-runtime *args:
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \
         --features acacia-shader-aot/acacia-rendering \
-        --features acacia-terrain/ffi \
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \

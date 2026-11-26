@@ -1,9 +1,9 @@
 use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report};
+use acacia_terrain::terrain2d::outline;
 use glam::Vec2;
 
-use super::super::outline;
-use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
+use crate::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 
 /// Returns the required vector count, with output packed as (x, y) pairs.
 /// # Safety

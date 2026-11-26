@@ -9,15 +9,15 @@ use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
 use acacia_scripting_core::{FfiColor, FfiEntity, StatusCode};
-use acacia_terrain::terrain2d::ffi::{
+use acacia_terrain::terrain2d::{
+    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
+    rebuild_terrain2d_mesh_system,
+};
+use acacia_terrain2d_ffi::{
     FfiShapePoint, acacia_shape_outline_compute, acacia_shape_outline_is_clockwise,
     acacia_terrain2d_get_color, acacia_terrain2d_get_outline, acacia_terrain2d_get_point_count,
     acacia_terrain2d_get_points, acacia_terrain2d_set_color, acacia_terrain2d_set_point,
     acacia_terrain2d_set_points,
-};
-use acacia_terrain::terrain2d::{
-    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
-    rebuild_terrain2d_mesh_system,
 };
 use glam::Vec2;
 
@@ -334,8 +334,8 @@ fn is_clockwise_reports_bad_storage_and_reads_null_empty_as_empty() {
 
 #[test]
 fn terrain2d_domain_table_registers_every_export() {
-    let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/terrain2d/ffi");
-    let table = &acacia_terrain::terrain2d::ffi::DOMAIN_FFI_EXPORTS;
+    let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let table = &acacia_terrain2d_ffi::DOMAIN_FFI_EXPORTS;
     let unregistered = acacia_scripting_core::unregistered_domain_ffi_exports(&source_root, table)
         .expect("the Terrain2D FFI sources are readable");
     assert!(

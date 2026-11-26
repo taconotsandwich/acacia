@@ -6,9 +6,9 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
+use acacia_terrain::terrain2d::{Terrain2D, TerrainError};
 
-use super::super::{Terrain2D, TerrainError};
-use super::types::invalid;
+use crate::types::invalid;
 
 const OVERLAY: &str = "acacia.terrain.Terrain2D";
 

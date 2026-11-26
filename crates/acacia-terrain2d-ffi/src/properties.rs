@@ -1,6 +1,3 @@
-use super::super::TerrainError;
-use super::access::{get_property, mutate};
-use super::types::invalid;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::{IdIn, IdOut, In, Out, required};
@@ -8,6 +5,10 @@ use acacia_scripting_core::{
     StatusCode, report,
     types::{FfiColor, FfiEntity},
 };
+use acacia_terrain::terrain2d::TerrainError;
+
+use crate::access::{get_property, mutate};
+use crate::types::invalid;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

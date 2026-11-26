@@ -75,7 +75,6 @@ scripting = [
     "acacia-http?/ffi",
     "acacia-navigation-core?/ffi",
     "acacia-net?/ffi",
-    "acacia-terrain-runtime?/ffi",
     "acacia-tilemap?/ffi",
     "acacia-tween?/ffi",
 ]
