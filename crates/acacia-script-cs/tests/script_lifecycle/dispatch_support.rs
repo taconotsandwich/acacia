@@ -175,6 +175,25 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(*mut u8, u32) -> u32,
     );
     std::hint::black_box(
+        acacia_scripting_ffi::ffi::script::acacia_script_fixed_blob_generation_address
+            as unsafe extern "C" fn(*mut u64) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting_ffi::ffi::script::acacia_script_fixed_blob_lookup
+            as unsafe extern "C" fn(
+                FfiEntity,
+                FfiScriptTypeId,
+                u64,
+                *mut u64,
+                *mut u32,
+                *mut u64,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting_ffi::ffi::script::acacia_script_fixed_fields_publish
+            as unsafe extern "C" fn(*const u64, u32) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_registration_begin
             as extern "C" fn() -> StatusCode,
     );
