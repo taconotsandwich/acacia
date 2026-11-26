@@ -106,8 +106,6 @@ pub use canvas_sync::{
     ui_canvas_sync_system,
 };
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
-#[cfg(test)]
-use input::canvas_pointer_position;
 pub use input::{
     UiPointerCapture, canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
     ui_accessibility_action_system, ui_input_system,
@@ -125,8 +123,6 @@ use layout::{
 };
 pub use motion::ui_motion_frame_system;
 pub use paint::ui_paint_system;
-#[cfg(test)]
-use paint::{build_nine_slice, line_text_offset_x};
 pub use popup::{ui_popup_placement_system, ui_popup_state_system};
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
@@ -434,9 +430,5 @@ impl UiActionSource {
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/systems/stacking_tests/mod.rs"]
-mod stacking_tests;
-
-#[cfg(test)]
-#[path = "tests/systems/grid_placement/mod.rs"]
-mod grid_placement;
+#[path = "tests/systems/frame/mod.rs"]
+mod frame_tests;

@@ -4,7 +4,7 @@ use crate::{
 };
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-const MARKUP: &str = r#"<html><head><style>
+pub(in crate::systems) const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 table-view { width: 300px; height: 124px; }
 table-header { height: 24px; }
@@ -16,10 +16,10 @@ table-header { height: 24px; }
 <table-column id="status-header" name="status" field="status" column-width="1fr">Status</table-column>
 </table-view></body></html>"#;
 
-fn key(value: i64) -> UiSelectionKey {
+pub(in crate::systems) fn key(value: i64) -> UiSelectionKey {
     UiSelectionKey::Integer(value)
 }
-fn record(value: i64, label: &str) -> UiCollectionRecord {
+pub(in crate::systems) fn record(value: i64, label: &str) -> UiCollectionRecord {
     UiCollectionRecord::new(
         key(value),
         vec![
@@ -34,23 +34,12 @@ fn record(value: i64, label: &str) -> UiCollectionRecord {
         ],
     )
 }
-fn fill(state: &mut MountedUiInstance, records: Vec<UiCollectionRecord>) {
+pub(in crate::systems) fn fill(state: &mut MountedUiInstance, records: Vec<UiCollectionRecord>) {
     crate::replace_presentation_collection(state, UiCollectionId::from_name("rows"), records)
         .unwrap();
 }
-fn projected(state: &MountedUiInstance) -> Vec<UiSelectionKey> {
-    state
-        .collections
-        .projection(0)
-        .unwrap()
-        .mounted
-        .iter()
-        .map(|(key, _)| key.clone())
-        .collect()
-}
-
 #[test]
-pub(super) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
+pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);
     fill(
         world
@@ -174,76 +163,5 @@ fn table_fractional_columns_resize_with_the_viewport() {
             .unwrap()
             .width,
         280.0
-    );
-}
-
-#[test]
-pub(super) fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
-    let (mut world, entity) = input_canvas(MARKUP, 400, 300);
-    let source = vec![record(1, "Beta"), record(2, "Alpha"), record(3, "Alpha")];
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-        source.clone(),
-    );
-    ui_style_resolution_system(&mut world);
-    ui_layout_system(&mut world);
-    {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        crate::set_presentation_selected_key(
-            state,
-            state.element_handle("table").unwrap(),
-            Some(key(1)),
-        )
-        .unwrap();
-    }
-    super::click_at(&mut world, [8.0, 10.0]);
-    ui_layout_system(&mut world);
-    {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        assert_eq!(projected(state), vec![key(2), key(3), key(1)]);
-        assert_eq!(
-            crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
-            Ok(Some(2))
-        );
-        let header = state.element_handle("label-header").unwrap();
-        assert_eq!(
-            state
-                .derive_semantics()
-                .get(header)
-                .unwrap()
-                .table
-                .unwrap()
-                .sort_ascending,
-            Some(true)
-        );
-        state.focused_node = Some(state.resolve(header).unwrap());
-    }
-    super::tap_key(&mut world, &[], "Enter");
-    ui_layout_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
-    let state = store.get(entity).unwrap();
-    assert_eq!(projected(state), vec![key(1), key(2), key(3)]);
-    assert_eq!(
-        crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
-        Ok(Some(0))
-    );
-    assert_eq!(
-        crate::presentation_collection(state, UiCollectionId::from_name("rows")),
-        Ok(source)
-    );
-    let stream = world.resource::<crate::UiActionStream>();
-    assert!(
-        stream
-            .iter_with_arena()
-            .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
     );
 }

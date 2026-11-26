@@ -7,27 +7,16 @@
 use crate::semantics::{UiSemanticNode, UiSemanticRole, UiSemanticTree, UiSemanticValue};
 
 /// The semantic tree of `entity`'s canvas, derived by the ordinary pass.
-fn semantics(world: &mut World, entity: acacia_core::Entity) -> UiSemanticTree {
+pub(super) fn semantics(world: &mut World, entity: acacia_core::Entity) -> UiSemanticTree {
     ui_semantics_system(world);
     canvas(world, entity).semantics().clone()
 }
 
 /// The one semantic node named `name`.
-fn named<'a>(tree: &'a UiSemanticTree, name: &str) -> &'a UiSemanticNode {
+pub(super) fn named<'a>(tree: &'a UiSemanticTree, name: &str) -> &'a UiSemanticNode {
     tree.iter()
         .find(|node| node.name.as_deref() == Some(name))
         .unwrap_or_else(|| panic!("no semantic node is named {name}"))
-}
-
-/// Press and release the left button at the centre of `selector`'s box.
-fn click(world: &mut World, entity: acacia_core::Entity, selector: &str) {
-    let node = node_index(world, entity, selector);
-    let rect = canvas(world, entity)
-        .layout_rect(node)
-        .unwrap_or_else(|| panic!("{selector} should be laid out"));
-    let centre = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0];
-    pointer_frame(world, centre, &["LeftButton"]);
-    pointer_frame(world, centre, &[] as &[&str]);
 }
 
 const ROLE_DOC: &str = r#"<html><head><style>
@@ -85,7 +74,7 @@ fn identity_is_the_handle_every_other_surface_uses() {
 }
 
 #[test]
-fn an_author_states_the_meaning_the_engine_cannot_derive() {
+pub(super) fn an_author_states_the_meaning_the_engine_cannot_derive() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #play { width: 40px; height: 20px; }
@@ -116,7 +105,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_eq!(named(&tree, "Go").role, UiSemanticRole::Button);
 }
 
-const CONTROL_DOC: &str = r#"<html><head><style>
+pub(super) const CONTROL_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #mute { width: 20px; height: 20px; }
 #volume { width: 100px; height: 20px; }
@@ -130,42 +119,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"#;
 
 #[test]
-fn control_state_and_value_are_the_mounted_state_input_drives() {
-    let (mut world, entity) = input_canvas(CONTROL_DOC, 300, 200);
-    let tree = semantics(&mut world, entity);
-
-    let mute = named(&tree, "mute");
-    assert_eq!(mute.role, UiSemanticRole::CheckBox);
-    assert_eq!(mute.value, UiSemanticValue::Toggle(false));
-    assert!(!mute.state.checked);
-
-    let volume = named(&tree, "volume");
-    assert_eq!(volume.role, UiSemanticRole::Slider);
-    assert_eq!(
-        volume.value,
-        UiSemanticValue::Number {
-            value: 4.0,
-            min: 0.0,
-            max: 10.0,
-        }
-    );
-
-    // A text input's text is its value, never its name.
-    let name = named(&tree, "name");
-    assert_eq!(name.role, UiSemanticRole::TextInput);
-    assert_eq!(name.value, UiSemanticValue::Text(String::new()));
-
-    // Clicking the toggle changes mounted state, and the derivation follows it
-    // without the document being rewritten.
-    click(&mut world, entity, "#mute");
-    let tree = semantics(&mut world, entity);
-    let mute = named(&tree, "mute");
-    assert_eq!(mute.value, UiSemanticValue::Toggle(true));
-    assert!(mute.state.checked);
-}
-
-#[test]
-fn only_what_the_runtime_can_carry_out_is_offered() {
+pub(super) fn only_what_the_runtime_can_carry_out_is_offered() {
     let (mut world, entity) = input_canvas(CONTROL_DOC, 300, 200);
     let tree = semantics(&mut world, entity);
 
@@ -185,27 +139,7 @@ fn only_what_the_runtime_can_carry_out_is_offered() {
 }
 
 #[test]
-fn focus_and_typed_text_are_reported_where_the_ordinary_paths_put_them() {
-    let (mut world, entity) = input_canvas(CONTROL_DOC, 300, 200);
-    assert_eq!(semantics(&mut world, entity).focus, None);
-
-    let input = node_index(&world, entity, "#name");
-    let rect = canvas(&world, entity)
-        .layout_rect(input)
-        .expect("the input is laid out");
-    let centre = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0];
-    pointer_frame(&mut world, centre, &["LeftButton"]);
-    type_frame(&mut world, centre, "hi");
-
-    let tree = semantics(&mut world, entity);
-    let name = named(&tree, "name");
-    assert_eq!(tree.focus, Some(name.id));
-    assert!(name.state.focused);
-    assert_eq!(name.value, UiSemanticValue::Text("hi".to_owned()));
-}
-
-#[test]
-fn hidden_elements_are_not_announced_and_a_visible_descendant_returns() {
+pub(super) fn hidden_elements_are_not_announced_and_a_visible_descendant_returns() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #gone { display: none; }

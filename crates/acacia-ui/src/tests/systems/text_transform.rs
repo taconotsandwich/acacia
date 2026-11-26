@@ -44,7 +44,7 @@ fn glyphs_of(shape: &ShapedText) -> Vec<u16> {
 /// the transformed text asks for, which are the ones the same text authored in
 /// that case would have shaped to on its own.
 #[test]
-fn an_authored_transform_decides_the_text_that_is_shaped() {
+pub(super) fn an_authored_transform_decides_the_text_that_is_shaped() {
     for (css, authored, same_as) in [
         ("text-transform: uppercase;", "Handgloves", "HANDGLOVES"),
         ("text-transform: lowercase;", "Handgloves", "handgloves"),

@@ -50,15 +50,13 @@ use background::emit_background_image;
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
 use generated_text::paint_generated_box;
-#[cfg(test)]
-pub(super) use geometry::line_text_offset_x;
 use geometry::{
     ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii,
     emit_node_geometry_with_opacity, replay_geometry_with_opacity, replay_outline_with_opacity,
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};
-pub(super) use nine_slice::build_nine_slice;
+use nine_slice::build_nine_slice;
 mod world_text;
 use outline::push_outline;
 use selection::push_selection_highlight;
@@ -70,3 +68,6 @@ mod border_geometry_tests;
 #[cfg(test)]
 #[path = "../tests/systems/paint/selection_highlight_tests/mod.rs"]
 mod selection_highlight_tests;
+#[cfg(test)]
+#[path = "../tests/systems/paint/mod.rs"]
+pub(super) mod tests;

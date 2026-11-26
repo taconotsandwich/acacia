@@ -1,6 +1,6 @@
 use super::*;
 use crate::tests::{color_value, integer_value, length_value, number_value, px_value};
-use acacia_ui_api::{UiEventId, UiEventPhase, UiPointerType, UiPropertyId};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_style::LengthPercentageAuto;
 
 // -----------------------------------------------------------------------
@@ -11,7 +11,7 @@ use acacia_ui_style::LengthPercentageAuto;
 /// holding one text child carrying `text`. The container clamps the width
 /// at which the text wraps. Font resources are installed so the measure
 /// hook can shape.
-fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::Entity) {
+pub(super) fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::Entity) {
     let mut dom = DomTree::new(); // root index 0 ("html")
     let text_idx = dom.add_text(0, text);
     let children: Vec<Vec<u32>> = dom.nodes.iter().map(|node| node.children.clone()).collect();
@@ -472,29 +472,4 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
             "changed runtime snapshots must dirty layout"
         );
     }
-}
-
-fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUiInstance {
-    let document = crate::tests::document(
-        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
-    );
-    build_canvas_state_from_doc(
-        &document,
-        None,
-        UICanvasBuildConfig {
-            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ScaleWithScreenSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution,
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-        },
-    )
 }

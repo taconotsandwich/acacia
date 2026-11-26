@@ -13,7 +13,7 @@
 /// Two 16px squares that do not overlap, laid out at known canvas positions:
 /// `#near` covers `[0, 0]` to `[16, 16]` and `#far` covers `[16, 16]` to
 /// `[32, 32]`.
-const GEOMETRY_DOC: &str = r#"<html><head><style>
+pub(super) const GEOMETRY_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #near { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }
 #far { position: absolute; left: 16px; top: 16px; width: 16px; height: 16px; }
@@ -106,40 +106,5 @@ input { width: 20px; height: 20px; }
         ),
         Some(second),
         "sequential movement skips what nothing draws"
-    );
-}
-
-#[test]
-fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
-    let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 400, 400, 2.0);
-    let far = node_index(&world, entity, "#far");
-    let state = canvas(&world, entity);
-
-    let hit = crate::presentation_hit_test(&world, &state, [20.0, 20.0]);
-    assert_eq!(hit.window, PRIMARY_WINDOW_ID.0);
-    assert_eq!(hit.element.get(), Some(state.identify(far)));
-    assert_eq!([hit.window_x, hit.window_y], [20.0, 20.0]);
-    assert_eq!(
-        [hit.local_x, hit.local_y],
-        [4.0, 4.0],
-        "local coordinates are measured from the hit element's own box"
-    );
-
-    // Past the edge of a 200x200 logical canvas, so not even the body is under
-    // it: a point inside the document would hit whatever fills it.
-    let miss = crate::presentation_hit_test(&world, &state, [220.0, 220.0]);
-    assert_eq!(miss.element.get(), None);
-    assert_eq!([miss.window_x, miss.window_y], [220.0, 220.0]);
-    assert_eq!(
-        [miss.local_x, miss.local_y],
-        [0.0, 0.0],
-        "nothing hit means no box to measure from"
-    );
-
-    let nowhere = crate::presentation_hit_test(&world, &state, [f32::NAN, 0.0]);
-    assert_eq!(
-        nowhere.element.get(),
-        None,
-        "a point that is not a number hits nothing rather than being tested"
     );
 }

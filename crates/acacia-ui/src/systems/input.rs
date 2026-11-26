@@ -55,8 +55,6 @@ mod window;
 
 pub use capture::UiPointerCapture;
 use clipboard::{ClipboardIntent, apply_clipboard_frame};
-#[cfg(test)]
-pub(super) use hit_test::canvas_pointer_position;
 use hit_test::canvas_pointer_positions;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 use hit_test::{
@@ -64,3 +62,7 @@ use hit_test::{
 };
 pub use platform::ui_accessibility_action_system;
 pub use system::ui_input_system;
+
+#[cfg(test)]
+#[path = "../tests/systems/input/mod.rs"]
+pub(super) mod tests;

@@ -45,7 +45,7 @@ fn opacity_at(state: &mut MountedUiInstance, time_secs: f64) -> f32 {
 const FADE: &str = "@keyframes fade { from { opacity: 0; } to { opacity: 1; } }";
 
 #[test]
-fn an_element_that_names_a_rule_runs_what_the_rule_says() {
+pub(super) fn an_element_that_names_a_rule_runs_what_the_rule_says() {
     let mut state = fading_canvas(FADE);
     mount_at(&mut state, &declaring("fade", 1.0), 0.0);
 

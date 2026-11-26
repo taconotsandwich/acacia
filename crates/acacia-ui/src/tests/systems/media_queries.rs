@@ -40,7 +40,7 @@ fn element(state: &MountedUiInstance, selector: &str) -> u32 {
 }
 
 #[test]
-fn a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it() {
+pub(super) fn a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it() {
     let mut state = build_test_state(&conditional_document(), None);
     let responsive = element(&state, "#responsive");
 
