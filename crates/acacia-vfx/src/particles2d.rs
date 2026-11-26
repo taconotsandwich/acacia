@@ -3,6 +3,8 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::Vec2;
 
+pub(crate) mod view;
+
 use crate::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
     register_particle_system_descriptor,

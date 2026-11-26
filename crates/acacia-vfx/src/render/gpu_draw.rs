@@ -160,8 +160,6 @@ struct GpuStaged {
 /// under and the camera they sort against.
 struct GpuStageView {
     dimension: ParticleDimension,
-    key: fn(Entity) -> EmitterKey,
-    sub_key: fn(Entity, u32) -> EmitterKey,
     camera: Vec3,
     mask: u32,
 }
@@ -178,9 +176,10 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
             || !emitter_on_camera_layers(world, item.id.entity, view.mask) {
             continue;
         }
+        let key = EmitterKey::new(item.id.entity, view.dimension);
         let key = match item.sub {
-            None => (view.key)(item.id.entity),
-            Some(index) => (view.sub_key)(item.id.entity, index),
+            None => key,
+            Some(index) => key.with_sub(index),
         }
         .on_gpu();
         let render = &item.effect.render;

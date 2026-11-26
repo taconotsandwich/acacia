@@ -77,10 +77,8 @@ use crate::particles3d::GpuParticleSystem3D;
 use crate::render::resolve_mesh_geometry;
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
-    try_resolve_effect_ref,
+    try_resolve_effect_ref, vfx_view_camera,
 };
-#[cfg(feature = "particles2d")]
-use crate::render::{vfx_camera_mask_2d, vfx_camera_position_2d};
 #[cfg(feature = "particles3d")]
 use crate::shape::MeshSampleDataCache;
 use crate::space::SimVec;
@@ -101,7 +99,6 @@ include!("render_gpu/compute.rs");
 include!("render_gpu/registry.rs");
 include!("render_gpu/schedule.rs");
 include!("render_gpu/encode.rs");
-#[cfg(feature = "particles2d")]
 include!("render_gpu/output_sort.rs");
 include!("render_gpu/collision.rs");
 include!("render_gpu/inspect.rs");

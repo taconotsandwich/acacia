@@ -1,6 +1,12 @@
 use super::*;
+#[cfg(all(feature = "particles2d", feature = "particles3d"))]
+mod registry;
 #[cfg(feature = "particles3d")]
-use acacia_render3d::Projection;
+use crate::particles3d::{CpuParticleSystem3D, view::build_view_uniform};
+#[cfg(feature = "particles3d")]
+use acacia_ecs::GlobalTransform3D;
+#[cfg(feature = "particles3d")]
+use acacia_render3d::{Camera3D, Projection};
 #[cfg(feature = "particles3d")]
 use glam::Quat;
 
@@ -107,12 +113,12 @@ fn instances_system_no_op_without_resources() {
 /// renders; the cache bookkeeping is the same for both.
 #[cfg(feature = "particles3d")]
 fn emitter_key(entity: Entity) -> EmitterKey {
-    EmitterKey::three_d(entity)
+    EmitterKey::new(entity, ParticleDimension::D3)
 }
 
 #[cfg(not(feature = "particles3d"))]
 fn emitter_key(entity: Entity) -> EmitterKey {
-    EmitterKey::two_d(entity)
+    EmitterKey::new(entity, ParticleDimension::D2)
 }
 
 #[test]
@@ -165,8 +171,8 @@ fn despawned_emitter_cache_entry_is_dropped() {
 #[test]
 fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
     let entity = Entity::new(4, 0);
-    let key_3d = EmitterKey::three_d(entity);
-    let key_2d = EmitterKey::two_d(entity);
+    let key_3d = EmitterKey::new(entity, ParticleDimension::D3);
+    let key_2d = EmitterKey::new(entity, ParticleDimension::D2);
     assert_ne!(key_3d, key_2d);
 
     let mut existing = HashSet::new();
@@ -237,23 +243,25 @@ fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
     let mut scratch = VfxInstancePrepScratch::default();
     let mut cache = CompiledEffectCache::default();
     scratch.begin_frame();
-    let camera = PrepCamera {
+    let camera = VfxViewCamera {
         position: Vec3::ZERO,
         facing: Vec3::Z,
+        mask: u32::MAX,
+        depth_view_projection: None,
     };
-    let position = |_| Vec3::ZERO;
-
-    stage_emitters!(
-        &world, scratch, &mut cache, CpuParticleSystem3D,
-        key: EmitterKey::three_d, sub_key: EmitterKey::three_d_sub,
-        camera: camera, mask: u32::MAX, position: position,
-    );
+    stage_emitters::<CpuParticleSystem3D>(&world, &mut scratch, &mut cache, camera, |_, _| {
+        Vec3::ZERO
+    });
 
     for entity in [drawn, disabled, inactive] {
-        assert!(scratch.existing.contains(&EmitterKey::three_d(entity)));
+        assert!(
+            scratch
+                .existing
+                .contains(&EmitterKey::new(entity, ParticleDimension::D3))
+        );
     }
     let live: Vec<EmitterKey> = scratch.live.iter().copied().collect();
-    assert_eq!(live, vec![EmitterKey::three_d(drawn)]);
+    assert_eq!(live, vec![EmitterKey::new(drawn, ParticleDimension::D3)]);
 }
 
 #[test]
@@ -314,6 +322,7 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     // The upload walk must tolerate an emitter whose effect has not loaded
     // yet (or has no asset server at all) and simply ask for nothing.
     let mut world = World::new();
+    crate::particles3d::view::register(&mut world);
     world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     let entity = world.spawn();
     world.add_component(

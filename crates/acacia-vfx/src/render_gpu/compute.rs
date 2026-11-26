@@ -52,7 +52,6 @@ impl EmitterFrame {
 
 /// A camera the frame sorts and collides against.
 #[derive(Clone, Copy)]
-#[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
 struct FrameCamera {
     position: Vec3,
     view_projection: Mat4,
@@ -69,17 +68,13 @@ struct FrameCameras {
 
 impl FrameCameras {
     fn of(world: &World) -> Self {
-        #[cfg(feature = "particles3d")]
-        let d3 = acacia_render3d::main_camera3d(world).map(|(_, camera, transform)| FrameCamera {
-            position: transform.position,
-            view_projection: camera.projection_matrix() * camera.view_matrix(&transform),
+        let d3 = vfx_view_camera(world, ParticleDimension::D3).and_then(|camera| {
+            camera.depth_view_projection.map(|view_projection| FrameCamera {
+                position: camera.position,
+                view_projection,
+            })
         });
-        #[cfg(not(feature = "particles3d"))]
-        let d3 = None;
-        #[cfg(feature = "particles2d")]
-        let d2 = vfx_camera_position_2d(world);
-        #[cfg(not(feature = "particles2d"))]
-        let d2 = None;
+        let d2 = vfx_view_camera(world, ParticleDimension::D2).map(|camera| camera.position);
         Self { d3, d2 }
     }
 

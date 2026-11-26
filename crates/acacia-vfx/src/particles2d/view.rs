@@ -1,0 +1,107 @@
+use acacia_ecs::world::World;
+use acacia_render2d::{
+    Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_with_transform, build_view_projection,
+};
+use glam::{Vec2, Vec3};
+
+use super::{CpuParticleSystem2D, GpuParticleSystem2D};
+use crate::unstable::component_kit::{
+    VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view,
+};
+
+pub(crate) fn register(world: &mut World) {
+    register_vfx_view::<CpuParticleSystem2D, GpuParticleSystem2D>(
+        world,
+        VfxViewDescriptor {
+            camera: |world| VfxViewCamera {
+                position: camera_position(world).unwrap_or(Vec3::ZERO),
+                facing: Vec3::Z,
+                mask: camera_mask(world),
+                depth_view_projection: None,
+            },
+            uniform: output_view_uniform,
+            output_rect: |world, native, width, height| {
+                let camera = active_camera(world).map_or(native, |(camera, _)| {
+                    camera.viewport().pixel_rect(width, height)
+                });
+                acacia_render::camera_pass_rect(
+                    camera,
+                    (native.x, native.y, native.width, native.height),
+                    None,
+                )
+            },
+            emitter_position: |world, entity| {
+                world
+                    .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                    .map_or(Vec3::ZERO, |transform| transform.position.extend(0.0))
+            },
+            prepare_draw_order: |world| {
+                if let Some(camera) = camera_position(world) {
+                    let mask = camera_mask(world);
+                    crate::unstable::component_kit::prepare_particle_draw_order(
+                        world,
+                        crate::ParticleDimension::D2,
+                        camera,
+                        mask,
+                    );
+                }
+            },
+        },
+    );
+}
+
+pub(crate) fn camera_mask(world: &World) -> u32 {
+    active_camera(world)
+        .map(|(camera, _)| camera.culling_mask)
+        .or_else(|| {
+            world
+                .get_resource::<acacia_render::CurrentRenderCamera>()
+                .map(|_| 0)
+        })
+        .unwrap_or(u32::MAX)
+}
+
+fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
+    if world
+        .get_resource::<acacia_render::CurrentRenderCamera>()
+        .is_some()
+    {
+        return match acacia_render2d::render2d_view(world) {
+            Some(acacia_render2d::Render2DView::Camera2D(camera)) => {
+                Some((camera.camera, camera.transform.position))
+            }
+            _ => None,
+        };
+    }
+    active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
+}
+
+pub(crate) fn camera_position(world: &World) -> Option<Vec3> {
+    active_camera(world).map(|(_, position)| position.extend(0.0))
+}
+
+fn output_view_uniform(world: &World) -> Option<VfxViewUniform> {
+    let (camera, position) = active_camera(world)?;
+    let screen = acacia_render2d::camera2d_target_size(world, &camera);
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .as_deref()
+        .copied()
+        .unwrap_or_default();
+    Some(build_view_uniform_2d(&camera, position, &screen, &ppu))
+}
+
+fn build_view_uniform_2d(
+    camera: &Camera2D,
+    camera_pos: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> VfxViewUniform {
+    let vp = build_view_projection(camera, camera_pos, screen, ppu);
+    VfxViewUniform {
+        view_projection: vp.to_cols_array_2d(),
+        camera_right: [1.0, 0.0, 0.0, 0.0],
+        camera_up: [0.0, 1.0, 0.0, 0.0],
+        params: [0.0; 4],
+    }
+}

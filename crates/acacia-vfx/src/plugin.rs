@@ -86,6 +86,7 @@ impl Plugin for VfxPlugin {
                 .register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
             crate::particles2d::register_gpu_executor(&mut app.world);
         }
+        register_particle_views(&mut app.world);
 
         // Node serialization descriptors so the systems resolve under their
         // stable keys (acacia.particles3d.CpuParticleSystem3D and the like)
@@ -231,6 +232,7 @@ impl VfxRenderPlugin {
 
 impl Plugin for VfxRenderPlugin {
     fn build(&self, app: &mut App) {
+        register_particle_views(&mut app.world);
         // The billboard feature writes the swapchain graph output by default so
         // particles are visible in a pure-2D pipeline (no material
         // tonemap/composite stage reads an `"hdr"` texture to the screen).
@@ -264,6 +266,13 @@ impl Plugin for VfxRenderPlugin {
         // Includes the GPU executor (PreRender), a no-op without a GPU.
         register_vfx_render_systems(app);
     }
+}
+
+fn register_particle_views(world: &mut acacia_ecs::world::World) {
+    #[cfg(feature = "particles3d")]
+    crate::particles3d::view::register(world);
+    #[cfg(feature = "particles2d")]
+    crate::particles2d::view::register(world);
 }
 
 fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {

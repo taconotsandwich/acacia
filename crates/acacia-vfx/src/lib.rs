@@ -135,8 +135,11 @@ pub mod unstable {
             ParticleSystemDescriptor, register_particle_system_descriptor,
         };
         pub use crate::plugin::PARTICLE_BUDGET_ACCOUNT_SET;
+        pub use crate::render::{
+            VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view,
+        };
         #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-        pub use crate::render_gpu::register_gpu_particle_system;
+        pub use crate::render_gpu::{prepare_particle_draw_order, register_gpu_particle_system};
         pub use crate::simulate::{
             ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system,
             vfx_budget_account,

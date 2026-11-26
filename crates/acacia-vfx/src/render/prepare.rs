@@ -28,69 +28,35 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
 /// Write particle view uniforms for the output being prepared. Creates
 /// [`VfxViewBuffer`] once [`VfxRenderResources`] is ready.
 pub fn prepare_vfx_view_uniform_system(world: &mut World) {
-    let stale = world.get_resource::<VfxViewBuffer>().is_none_or(|view| {
-        world.get_resource::<VfxRenderResources>().is_some_and(|resources| view.layout != resources.view_bgl)
-    });
-    if stale {
-        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
-            return;
-        };
-        let buffer = {
-            let Some(resources) = world.get_resource::<VfxRenderResources>() else {
-                return;
-            };
-            VfxViewBuffer::new(&gpu, &resources.view_bgl)
-        };
-        match buffer {
-            Ok(buffer) => world.insert_resource(buffer),
-            Err(error) => {
-                tracing::error!(%error, "failed to initialize VFX view buffer");
-                return;
-            }
-        }
-    }
-
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
-    let Some(layout) = world
-        .get_resource::<VfxRenderResources>()
-        .map(|resources| resources.view_bgl.clone())
-    else {
+    let Some(layout) = world.get_resource::<VfxRenderResources>()
+        .map(|resources| resources.view_bgl.clone()) else {
         return;
     };
-    let Some(mut view) = world.remove_resource::<VfxViewBuffer>() else {
-        return;
-    };
-
-    #[cfg(feature = "particles3d")]
-    if let Some((_, camera, transform)) = main_camera3d(world) {
-        let uniform = build_view_uniform(&camera, &transform);
-        match upload_view(&gpu, &view.buffer_3d, &layout, &uniform) {
-            Ok(group) => view.bind_group_3d = group,
-            Err(error) => tracing::warn!(%error, "failed to update VFX 3D view buffer"),
-        }
-    }
-
-    #[cfg(feature = "particles2d")]
-    {
-        if let Some(uniform) = output_view_uniform_2d(world) {
-            match upload_view(&gpu, &view.buffer_2d, &layout, &uniform) {
-                Ok(group) => view.bind_group_2d = group,
-                Err(error) => tracing::warn!(%error, "failed to update VFX 2D view buffer"),
+    let mut view = world.remove_resource::<VfxViewBuffer>()
+        .filter(|view| view.layout == layout)
+        .unwrap_or_else(|| VfxViewBuffer::new(&layout));
+    if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
+        for registered in &registry.entries {
+            let entry = view.entries.entry(registered.dimension).or_insert_with(|| VfxViewEntry {
+                buffer: acacia_gpu::StreamedBuffer::new(
+                    "acacia.particles.view_uniform", acacia_gpu::api::BufferUsages::UNIFORM,
+                ),
+                bind_group: None,
+            });
+            let uniform = (registered.descriptor.uniform)(world)
+                .or_else(|| entry.bind_group.is_none().then(VfxViewUniform::zeroed));
+            if let Some(uniform) = uniform {
+                match upload_view(&gpu, &entry.buffer, &layout, &uniform) {
+                    Ok(group) => entry.bind_group = Some(group),
+                    Err(error) => tracing::warn!(%error, "failed to update VFX view buffer"),
+                }
             }
         }
     }
     world.insert_resource(view);
-}
-
-/// The camera an emitter's dimension renders through, as the prep needs it.
-#[derive(Clone, Copy)]
-struct PrepCamera {
-    /// World-space position (sorting).
-    position: Vec3,
-    /// View axis (trail ribbons widen across it).
-    facing: Vec3,
 }
 
 /// One particle buffer to stage for drawing: an emitter's own particles or
@@ -141,7 +107,7 @@ fn trail_program(
 fn stage_emitter<V: SimVec>(
     scratch: &mut VfxInstancePrepScratch,
     stage: &EmitterStage<'_, V>,
-    camera: PrepCamera,
+    camera: VfxViewCamera,
 ) {
     let render = &stage.effect.render;
     let draw = draw_for_effect(stage.effect, stage.effect_id, &mut scratch.warned_meshless);
@@ -213,85 +179,69 @@ fn stage_emitter<V: SimVec>(
     scratch.live.insert(stage.key);
 }
 
-/// Stage every CPU emitter of one dimension, and its sub-emitters.
-///
-/// A macro rather than a generic function: it reads the CPU systems' own
-/// fields and inherent methods, which `define_particle_system!` generates for
-/// each with the same names.
-macro_rules! stage_emitters {
-    (
-        $world:expr, $scratch:expr, $cache:expr, $component:ty,
-        key: $key:path, sub_key: $sub_key:path,
-        camera: $camera:expr, mask: $mask:expr, position: $position:expr $(,)?
-    ) => {{
-        let world: &World = $world;
-        world.query_each::<(Entity, &$component), IncludeInactive, ()>(
-            |(activity, (entity, emitter))| {
-                // The emitter exists (it's a CPU emitter we track), so it must
-                // not be dropped from the cache even if it has nothing to
-                // draw. Its sub-emitter buffers are cached the same way.
-                let key = $key(entity);
-                $scratch.existing.insert(key);
-                let subs = emitter.sub_emitter_states();
-                for index in 0..subs.len() as u32 {
-                    $scratch.existing.insert($sub_key(entity, index));
-                }
-                // Inactive or disabled emitters, and emitters on a layer the
-                // particle camera does not show, keep their cached buffers but
-                // draw nothing.
-                if emitter.state() == EmitterState::Stopped
-                    || !activity.is_active()
-                    || !emitter_on_camera_layers(world, entity, $mask)
-                {
-                    return;
-                }
-                let emitter_pos: Vec3 = $position(entity);
-                if emitter.particle_count() > 0 {
-                    let resolved = try_resolve_effect_ref(world, emitter.effect);
-                    let effect = resolved.clone().unwrap_or_else(default_effect);
-                    let id = emitter.effect.id();
-                    let compiled = trail_program($cache, id, resolved.as_ref());
-                    let stage = EmitterStage {
-                        key,
-                        particles: emitter.particles(),
-                        core: Some(emitter.core()),
-                        effect: &effect,
-                        effect_id: id,
-                        compiled: compiled.as_deref(),
-                        parameters: &emitter.core().parameters,
-                        emitter_pos,
-                        sorting_order: emitter.sorting_order,
-                    };
-                    stage_emitter(&mut $scratch, &stage, $camera);
-                }
-                // Released sub-emitter particles draw from their own child
-                // effect: its texture, its sheet grid, its blend and sort.
-                for (index, sub) in subs.iter().enumerate() {
-                    if sub.particles().count() == 0 {
-                        continue;
-                    }
-                    let resolved = try_resolve_effect_ref(world, sub.effect());
-                    let child = resolved.clone().unwrap_or_else(default_effect);
-                    let id = sub.effect().id();
-                    let compiled = trail_program($cache, id, resolved.as_ref());
-                    let stage = EmitterStage {
-                        key: $sub_key(entity, index as u32),
-                        particles: sub.particles(),
-                        core: None,
-                        effect: &child,
-                        effect_id: id,
-                        compiled: compiled.as_deref(),
-                        parameters: compiled
-                            .as_deref()
-                            .map_or(&[][..], |compiled| &compiled.default_parameters[..]),
-                        emitter_pos,
-                        sorting_order: emitter.sorting_order,
-                    };
-                    stage_emitter(&mut $scratch, &stage, $camera);
-                }
-            },
-        );
-    }};
+fn stage_emitters<C: ParticleSystemComponent>(
+    world: &World,
+    scratch: &mut VfxInstancePrepScratch,
+    cache: &mut CompiledEffectCache,
+    camera: VfxViewCamera,
+    position: fn(&World, Entity) -> Vec3,
+) {
+    world.query_each::<(Entity, &C), IncludeInactive, ()>(|(activity, (entity, emitter))| {
+        let key = EmitterKey::new(entity, C::Vec::DIMENSION);
+        scratch.existing.insert(key);
+        let subs = emitter.sub_emitter_states();
+        for index in 0..subs.len() as u32 {
+            scratch.existing.insert(key.with_sub(index));
+        }
+        if crate::emitter::system::state(emitter) == EmitterState::Stopped
+            || !activity.is_active()
+            || !emitter_on_camera_layers(world, entity, camera.mask)
+        {
+            return;
+        }
+        let emitter_pos = position(world, entity);
+        if crate::emitter::system::particle_count(emitter) > 0 {
+            let effect_ref = emitter.effect_ref();
+            let resolved = try_resolve_effect_ref(world, effect_ref);
+            let effect = resolved.clone().unwrap_or_else(default_effect);
+            let id = effect_ref.id();
+            let compiled = trail_program(cache, id, resolved.as_ref());
+            let stage = EmitterStage {
+                key,
+                particles: emitter.particles(),
+                core: Some(emitter.core()),
+                effect: &effect,
+                effect_id: id,
+                compiled: compiled.as_deref(),
+                parameters: &emitter.core().parameters,
+                emitter_pos,
+                sorting_order: emitter.sorting_order(),
+            };
+            stage_emitter(scratch, &stage, camera);
+        }
+        for (index, sub) in subs.iter().enumerate() {
+            if sub.particles().count() == 0 {
+                continue;
+            }
+            let resolved = try_resolve_effect_ref(world, sub.effect());
+            let child = resolved.clone().unwrap_or_else(default_effect);
+            let id = sub.effect().id();
+            let compiled = trail_program(cache, id, resolved.as_ref());
+            let stage = EmitterStage {
+                key: key.with_sub(index as u32),
+                particles: sub.particles(),
+                core: None,
+                effect: &child,
+                effect_id: id,
+                compiled: compiled.as_deref(),
+                parameters: compiled.as_deref()
+                    .map_or(&[][..], |compiled| &compiled.default_parameters[..]),
+                emitter_pos,
+                sorting_order: emitter.sorting_order(),
+            };
+            stage_emitter(scratch, &stage, camera);
+        }
+    });
 }
 
 /// For every CPU 3D or 2D particle emitter that is playing,
@@ -323,73 +273,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .unwrap_or_default();
     scratch.begin_frame();
 
-    #[cfg(feature = "particles3d")]
-    {
-        let camera = main_camera3d(world).map_or(
-            PrepCamera {
-                position: Vec3::ZERO,
-                facing: Vec3::Z,
-            },
-            |(_, _, xf)| PrepCamera {
-                position: camera_world_position(&xf),
-                facing: camera_facing(&xf),
-            },
-        );
-        let mask = if world.get_resource::<acacia_render::CurrentRenderCamera>()
-            .is_some_and(|camera| camera.kind == Some(acacia_render::CameraSourceKind::Camera2D)) {
-            0
-        } else {
-            vfx_camera_mask_3d(world)
-        };
-        let position = |entity| {
-            world
-                .get_component::<GlobalTransform3D>(entity)
-                .map_or(Vec3::ZERO, |transform| transform.position)
-        };
-        stage_emitters!(
-            world, scratch, &mut cache, CpuParticleSystem3D,
-            key: EmitterKey::three_d, sub_key: EmitterKey::three_d_sub,
-            camera: camera, mask: mask, position: position,
-        );
-        let view = GpuStageView {
-            dimension: ParticleDimension::D3,
-            key: EmitterKey::three_d,
-            sub_key: EmitterKey::three_d_sub,
-            camera: camera.position,
-            mask,
-        };
-        stage_gpu_draws(world, &mut scratch, &view);
-    }
-
-    #[cfg(feature = "particles2d")]
-    {
-        // The 2D view uniform pins right = +X and up = +Y, so the 2D view
-        // axis is always +Z and ribbons widen inside the z = 0 sprite plane.
-        let camera = PrepCamera {
-            position: vfx_camera_position_2d(world).unwrap_or(Vec3::ZERO),
-            facing: Vec3::Z,
-        };
-        let mask = vfx_camera_mask_2d(world);
-        let position = |entity| {
-            world
-                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-                .map_or(Vec3::ZERO, |transform| {
-                    camera2d_world_position(transform.position)
-                })
-        };
-        stage_emitters!(
-            world, scratch, &mut cache, CpuParticleSystem2D,
-            key: EmitterKey::two_d, sub_key: EmitterKey::two_d_sub,
-            camera: camera, mask: mask, position: position,
-        );
-        let view = GpuStageView {
-            dimension: ParticleDimension::D2,
-            key: EmitterKey::two_d,
-            sub_key: EmitterKey::two_d_sub,
-            camera: camera.position,
-            mask,
-        };
-        stage_gpu_draws(world, &mut scratch, &view);
+    if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
+        for view in &registry.entries {
+            (view.stage)(world, &mut scratch, &mut cache, view);
+        }
     }
     world.insert_resource(cache);
 

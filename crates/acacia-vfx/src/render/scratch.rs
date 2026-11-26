@@ -27,13 +27,7 @@ struct VfxInstanceUpload {
 
 impl Default for VfxInstanceUpload {
     fn default() -> Self {
-        #[cfg(feature = "particles3d")]
-        let key = EmitterKey::three_d(Entity::new(0, 0));
-        #[cfg(all(not(feature = "particles3d"), feature = "particles2d"))]
-        let key = EmitterKey::two_d(Entity::new(0, 0));
-        #[cfg(not(any(feature = "particles3d", feature = "particles2d")))]
-        let key: EmitterKey =
-            unreachable!("VfxInstanceUpload::default needs a particle-view feature");
+        let key = EmitterKey::new(Entity::PLACEHOLDER, ParticleDimension::D3);
         Self {
             key,
             instances: Vec::new(),

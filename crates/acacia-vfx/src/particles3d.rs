@@ -3,6 +3,8 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
+pub(crate) mod view;
+
 use crate::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
     register_particle_system_descriptor,
@@ -29,7 +31,7 @@ pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
                     (transform.position, transform.rotation)
                 })
         },
-        crate::render::vfx_camera_mask_3d,
+        view::camera_mask,
     );
 }
 
