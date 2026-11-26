@@ -16,12 +16,12 @@ use std::path::Path;
 
 use syn::{Attribute, Fields, ImplItem, Item, ItemImpl, ItemUse, Type, TypeInfer, Visibility};
 
-use crate_walk::{Crate, ModulePath, Resolved, item_name, use_leaves};
+use crate_walk::{Crates, ModulePath, Resolved, item_name, use_leaves};
 
 #[test]
 fn the_public_api_matches_its_snapshot() {
     let lib = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs");
-    let krate = Crate::load(&lib);
+    let krate = Crates::load(&[("acacia_vfx", &lib)]);
     insta::assert_snapshot!("public_api", render(&krate));
 }
 
@@ -32,10 +32,9 @@ struct Export<'a> {
     resolved: Resolved<'a>,
 }
 
-fn render(krate: &Crate) -> String {
-    let root: ModulePath = Vec::new();
+fn root_exports<'a>(krate: &'a Crates, root: &ModulePath) -> BTreeMap<String, Export<'a>> {
     let mut exports: BTreeMap<String, Export<'_>> = BTreeMap::new();
-    for item in &krate.modules[&root] {
+    for item in &krate.modules[root] {
         match item {
             Item::Use(ItemUse {
                 vis: Visibility::Public(_),
@@ -44,7 +43,7 @@ fn render(krate: &Crate) -> String {
                 ..
             }) => {
                 use_leaves(tree, &mut Vec::new(), &mut |path, alias| {
-                    let resolved = krate.resolve(&root, path).unwrap_or_else(|| {
+                    let resolved = krate.resolve(root, path).unwrap_or_else(|| {
                         panic!("cannot resolve root export `{}`", path.join("::"))
                     });
                     exports.insert(
@@ -71,12 +70,36 @@ fn render(krate: &Crate) -> String {
         }
     }
 
-    let exported: HashSet<*const Item> = exports
-        .values()
+    exports
+}
+
+fn render(krate: &Crates) -> String {
+    let roots: Vec<_> = krate
+        .roots()
+        .map(|root| (root, root_exports(krate, root)))
+        .collect();
+    let exported: HashSet<*const Item> = roots
+        .iter()
+        .flat_map(|(_, exports)| exports.values())
         .map(|export| item_ptr(&export.resolved))
         .collect();
     let mut out = String::new();
-    for (name, export) in &exports {
+    for (root, exports) in &roots {
+        if roots.len() > 1 {
+            out.push_str(&format!("// ==== crate {} ====\n\n", root[0]));
+        }
+        render_exports(krate, exports, &exported, &mut out);
+    }
+    out
+}
+
+fn render_exports(
+    krate: &Crates,
+    exports: &BTreeMap<String, Export<'_>>,
+    exported: &HashSet<*const Item>,
+    out: &mut String,
+) {
+    for (name, export) in exports {
         out.push_str(&format!("// ==== {name} ====\n"));
         let mut items = Vec::new();
         match &export.resolved {
@@ -89,7 +112,7 @@ fn render(krate: &Crate) -> String {
                 prepend_attrs(&mut item, &export.attrs);
                 items.push(item);
                 let (inherent, traits) =
-                    impls_of(krate, name, item_ptr(&export.resolved), &exported);
+                    impls_of(krate, name, item_ptr(&export.resolved), exported);
                 items.extend(inherent);
                 items.extend(traits);
             }
@@ -102,7 +125,6 @@ fn render(krate: &Crate) -> String {
         }));
         out.push('\n');
     }
-    out
 }
 
 fn item_ptr(resolved: &Resolved<'_>) -> *const Item {
@@ -116,7 +138,7 @@ fn item_ptr(resolved: &Resolved<'_>) -> *const Item {
 /// (headers only) of the item `definition`, sorted so moving code between
 /// files does not change the snapshot.
 fn impls_of(
-    krate: &Crate,
+    krate: &Crates,
     name: &str,
     definition: *const Item,
     exported: &HashSet<*const Item>,
@@ -222,7 +244,7 @@ fn merge_inherent(impls: Vec<Item>) -> Vec<Item> {
 /// this crate that the root does not export, which makes the impl
 /// unreachable for dependents.
 fn names_private_item(
-    krate: &Crate,
+    krate: &Crates,
     module: &ModulePath,
     path: &syn::Path,
     exported: &HashSet<*const Item>,

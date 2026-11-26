@@ -58,12 +58,17 @@ impl MacroRules {
     }
 
     /// The tokens one invocation expands to.
-    pub fn expand(&self, name: &str, input: TokenStream) -> TokenStream {
+    pub fn expand(&self, name: &str, input: TokenStream, defining_crate: &str) -> TokenStream {
         let input: Vec<TokenTree> = input.into_iter().collect();
         for (matcher, transcriber) in &self.arms {
             let mut bindings = Bindings::default();
             if match_all(matcher, &input, &mut bindings) {
-                return transcribe(transcriber.clone(), &bindings.single, &bindings.repeated);
+                return transcribe(
+                    transcriber.clone(),
+                    &bindings.single,
+                    &bindings.repeated,
+                    defining_crate,
+                );
             }
         }
         panic!(
@@ -216,6 +221,7 @@ fn transcribe(
     stream: TokenStream,
     single: &HashMap<String, TokenStream>,
     repeated: &HashMap<String, Vec<TokenStream>>,
+    defining_crate: &str,
 ) -> TokenStream {
     let tokens: Vec<TokenTree> = stream.into_iter().collect();
     let mut out = Vec::new();
@@ -225,7 +231,7 @@ fn transcribe(
             TokenTree::Punct(p) if p.as_char() == '$' => {
                 match &tokens[i + 1] {
                     TokenTree::Ident(name) if name == "crate" => {
-                        out.push(TokenTree::Ident(Ident::new("crate", name.span())));
+                        out.push(TokenTree::Ident(Ident::new(defining_crate, name.span())));
                         i += 2;
                     }
                     TokenTree::Ident(name) => {
@@ -255,7 +261,7 @@ fn transcribe(
                             for (name, values) in repeated {
                                 one.insert(name.clone(), values[n].clone());
                             }
-                            out.extend(transcribe(group.stream(), &one, repeated));
+                            out.extend(transcribe(group.stream(), &one, repeated, defining_crate));
                         }
                         i += 2 + consumed;
                     }
@@ -263,7 +269,7 @@ fn transcribe(
                 }
             }
             TokenTree::Group(group) => {
-                let inner = transcribe(group.stream(), single, repeated);
+                let inner = transcribe(group.stream(), single, repeated, defining_crate);
                 let mut copy = Group::new(group.delimiter(), inner);
                 copy.set_span(group.span());
                 out.push(TokenTree::Group(copy));

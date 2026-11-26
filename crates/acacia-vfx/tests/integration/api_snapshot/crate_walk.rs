@@ -10,11 +10,11 @@ use syn::{Attribute, Item, ItemMacro, UseTree};
 
 use super::expand::MacroRules;
 
-/// A module path below the crate root; the root itself is empty.
+/// A module path, beginning with the crate's name.
 pub type ModulePath = Vec<String>;
 
 /// Every module's items, by module path.
-pub struct Crate {
+pub struct Crates {
     pub modules: BTreeMap<ModulePath, Vec<Item>>,
 }
 
@@ -26,40 +26,48 @@ pub enum Resolved<'a> {
     External(String),
 }
 
-impl Crate {
-    /// Load the crate whose root is `lib`.
-    pub fn load(lib: &Path) -> Self {
+impl Crates {
+    /// Load named crate roots, sharing macro definitions and name resolution.
+    pub fn load(roots: &[(&str, &Path)]) -> Self {
         let mut modules = BTreeMap::new();
-        let items = parse(lib);
-        collect(
-            items,
-            lib,
-            ModuleContext::mod_rs(lib),
-            Vec::new(),
-            &mut modules,
-        );
+        for &(name, lib) in roots {
+            collect(
+                parse(lib),
+                lib,
+                ModuleContext::mod_rs(lib),
+                vec![name.to_owned()],
+                &mut modules,
+            );
+        }
         let mut krate = Self { modules };
         krate.expand_macros();
         krate
+    }
+
+    pub fn roots(&self) -> impl Iterator<Item = &ModulePath> {
+        self.modules.keys().filter(|path| path.len() == 1)
     }
 
     /// Replace every invocation of a local `macro_rules!` with its expansion,
     /// carrying the invocation's attributes (its `cfg`) onto each item.
     fn expand_macros(&mut self) {
         let mut rules = HashMap::new();
-        for items in self.modules.values() {
+        for (module, items) in &self.modules {
             for item in items {
                 if let Item::Macro(mac) = item
                     && let Some(name) = &mac.ident
                 {
-                    rules.insert(name.to_string(), MacroRules::parse(mac.mac.tokens.clone()));
+                    rules.insert(
+                        (module[0].clone(), name.to_string()),
+                        MacroRules::parse(mac.mac.tokens.clone()),
+                    );
                 }
             }
         }
-        for items in self.modules.values_mut() {
+        for (module, items) in &mut self.modules {
             let mut expanded = Vec::new();
             for item in std::mem::take(items) {
-                expand_item(item, &rules, &[], &mut expanded);
+                expand_item(item, &module[0], &rules, &[], &mut expanded);
             }
             *items = expanded;
         }
@@ -80,17 +88,23 @@ impl Crate {
         let (first, rest) = path.split_first()?;
         if !rest.is_empty() {
             let next = match first.as_str() {
-                "crate" => Vec::new(),
+                "crate" => vec![module[0].clone()],
                 "self" => module.clone(),
                 "super" => module[..module.len() - 1].to_vec(),
                 name => {
                     let mut child = module.clone();
                     child.push(name.to_owned());
                     if !self.modules.contains_key(&child) {
-                        if module.is_empty() || !self.modules.contains_key(&vec![name.to_owned()]) {
+                        if self.modules.contains_key(&vec![name.to_owned()]) {
+                            child = vec![name.to_owned()];
+                        } else if self
+                            .modules
+                            .contains_key(&vec![module[0].clone(), name.to_owned()])
+                        {
+                            child = vec![module[0].clone(), name.to_owned()];
+                        } else {
                             return Some(Resolved::External(path.join("::")));
                         }
-                        child = vec![name.to_owned()];
                     }
                     child
                 }
@@ -138,10 +152,13 @@ impl Crate {
         let mut at = module.clone();
         for (index, segment) in path.iter().enumerate() {
             match segment.as_str() {
-                "crate" if index == 0 => at.clear(),
+                "crate" if index == 0 => at.truncate(1),
                 "self" if index == 0 => {}
                 "super" => {
                     at.pop()?;
+                }
+                name if index == 0 && self.modules.contains_key(&vec![name.to_owned()]) => {
+                    at = vec![name.to_owned()];
                 }
                 name => at.push(name.to_owned()),
             }
@@ -295,7 +312,8 @@ fn included(file: &Path, mac: &ItemMacro) -> Option<PathBuf> {
 
 fn expand_item(
     item: Item,
-    rules: &HashMap<String, MacroRules>,
+    caller: &str,
+    rules: &HashMap<(String, String), MacroRules>,
     outer: &[Attribute],
     out: &mut Vec<Item>,
 ) {
@@ -309,21 +327,35 @@ fn expand_item(
         .segments
         .last()
         .map(|segment| segment.ident.to_string());
+    let origin = mac
+        .mac
+        .path
+        .segments
+        .first()
+        .filter(|segment| {
+            mac.mac.path.segments.len() > 1 && segment.ident != "crate" && segment.ident != "self"
+        })
+        .map_or_else(|| caller.to_owned(), |segment| segment.ident.to_string());
     let Some(rule) = name
         .as_ref()
         .filter(|_| mac.ident.is_none())
-        .and_then(|name| rules.get(name))
+        .and_then(|name| rules.get(&(origin.clone(), name.clone())))
     else {
         out.push(with_attrs(item, outer));
         return;
     };
-    let tokens = rule.expand(name.as_deref().unwrap(), mac.mac.tokens.clone());
+    let defining_crate = if origin == caller { "crate" } else { &origin };
+    let tokens = rule.expand(
+        name.as_deref().unwrap(),
+        mac.mac.tokens.clone(),
+        defining_crate,
+    );
     let file: syn::File = syn::parse2(tokens)
         .unwrap_or_else(|error| panic!("`{}!` expands to invalid items: {error}", name.unwrap()));
     let mut attrs = outer.to_vec();
     attrs.extend(mac.attrs.iter().cloned());
     for expanded in file.items {
-        expand_item(expanded, rules, &attrs, out);
+        expand_item(expanded, caller, rules, &attrs, out);
     }
 }
 
@@ -351,3 +383,7 @@ fn with_attrs(mut item: Item, outer: &[Attribute]) -> Item {
     *attrs = merged;
     item
 }
+
+#[cfg(test)]
+#[path = "walker_tests.rs"]
+mod tests;
