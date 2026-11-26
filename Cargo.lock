@@ -4209,11 +4209,16 @@ dependencies = [
 name = "acacia-tilemap-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-render2d",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap",
+ "glam 0.34.2",
 ]
 
 [[package]]

@@ -7,9 +7,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_tilemap::{
+    RectInt, TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle,
+};
 use glam::IVec2;
-
-use crate::{RectInt, TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,

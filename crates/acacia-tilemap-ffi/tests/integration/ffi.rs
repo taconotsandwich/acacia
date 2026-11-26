@@ -1,7 +1,7 @@
 //! FFI-surface tests for the tilemap component.
 //!
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points exposed by `acacia_tilemap::ffi`, and clears the pointer on the
+//! entry points exposed by `acacia_tilemap_ffi`, and clears the pointer on the
 //! way out so other tests start clean. One further test holds the domain FFI
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
@@ -23,12 +23,12 @@ use acacia_scripting_core::script_commands::{
     take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::ffi::{
+use acacia_tilemap::{Projection, RectInt, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
+use acacia_tilemap_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
     acacia_tilemap_get_projection, acacia_tilemap_get_tile, acacia_tilemap_set_tile,
     acacia_tilemap_tile_has_collision, acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile,
 };
-use acacia_tilemap::{Projection, RectInt, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
 use glam::{IVec2, UVec2, Vec2};
 
 use crate::slot::Slot;
@@ -407,7 +407,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
-    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ffi");
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
         .expect("the tilemap sources are readable");
     assert!(

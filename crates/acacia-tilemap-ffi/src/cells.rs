@@ -5,11 +5,10 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_record_tilemap_tile, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_tilemap::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsError};
 use glam::IVec2;
 
-use crate::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsError};
-
-use super::common::{
+use crate::common::{
     BoundsOut, bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, tile_id_out,
     with_tilemap, with_world,
 };

@@ -38,7 +38,8 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("render2d", "crates/acacia-rendering2d-ffi/api"),
     ("terrain", "crates/acacia-terrain3d-ffi/api"),
     ("terrain2d", "crates/acacia-terrain2d-ffi/api"),
-    ("tilemap", "crates/acacia-tilemap/api"),
+    ("tilemap", "crates/acacia-tilemap-ffi/api"),
+    ("tilemap3d", "crates/acacia-tilemap/api"),
     ("tween", "crates/acacia-tween/api"),
     ("water", "crates/acacia-water-ffi/api"),
 ];

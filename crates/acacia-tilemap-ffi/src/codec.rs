@@ -7,12 +7,11 @@
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
+use acacia_tilemap::{RectInt, TileCell, TileData};
 use glam::IVec2;
 
-use crate::{RectInt, TileCell, TileData};
-
-use super::TileDataTable;
-use super::common::{BoundsOut, bounds_error_status, tile_id_out};
+use crate::TileDataTable;
+use crate::common::{BoundsOut, bounds_error_status, tile_id_out};
 
 static TILE_DATA: TileDataTable<TileData> = TileDataTable::new();
 

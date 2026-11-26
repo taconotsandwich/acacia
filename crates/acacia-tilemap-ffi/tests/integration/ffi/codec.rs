@@ -4,7 +4,7 @@
 
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap::TileData;
-use acacia_tilemap::ffi::{
+use acacia_tilemap_ffi::{
     acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode,
     acacia_tilemap_tile_data_dispose, acacia_tilemap_tile_data_encode,
     acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,

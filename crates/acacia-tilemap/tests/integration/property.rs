@@ -1,5 +1,4 @@
-//! Calls into the typed tile property exports, shared by the 2D and 3D
-//! FFI tests: both domains export the same signatures.
+//! Calls into the typed tile property exports.
 
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{FfiEntity, StatusCode};

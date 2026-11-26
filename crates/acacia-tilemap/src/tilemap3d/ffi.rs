@@ -18,6 +18,7 @@
 
 mod common;
 mod pending;
+mod tile_data_table;
 
 mod cells;
 pub use cells::{
