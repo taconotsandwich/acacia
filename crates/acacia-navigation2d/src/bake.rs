@@ -240,7 +240,11 @@ impl NavMeshBuilder2D {
             );
             free = geometry::subtract(&free, &region);
         }
-        crate::bake_mesh::build_mesh(agent_type.id, polygons, settings.max_verts_per_poly)
+        let mut mesh =
+            crate::bake_mesh::build_mesh(agent_type.id, polygons, settings.max_verts_per_poly)?;
+        mesh.agent_radius = agent_type.radius;
+        mesh.max_verts_per_poly = settings.max_verts_per_poly;
+        Ok(mesh)
     }
 }
 

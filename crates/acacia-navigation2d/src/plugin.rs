@@ -9,7 +9,7 @@ use acacia_navigation::runtime::{
 use acacia_node::NodeComponentRegistry;
 
 use crate::systems::{
-    nav_debug_draw_2d, nav_debug_draw_navmesh_2d, nav_mesh_agent_system_2d,
+    auto_bake_system, nav_debug_draw_2d, nav_debug_draw_navmesh_2d, nav_mesh_agent_system_2d,
     nav_mesh_obstacle_system_2d, rvo_step_system_2d, rvo_system_2d, sync_area_costs_system_2d,
 };
 use crate::world::{Avoidance2D, NavigationWorld2D};
@@ -72,6 +72,13 @@ impl Plugin for NavigationPlugin2D {
         app.register_settings::<NavigationConfig2D>();
         app.add_resource(NavigationWorld2D::new());
         app.add_resource(Avoidance2D::default());
+        app.schedule.add_exclusive_system_to_set(
+            Phase::FixedUpdate,
+            "NavAutoBake",
+            auto_bake_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "NavAutoBake", NAV_OBSTACLE_CARVE_SET);
 
         // Added after the shared config system, so the world copies the costs
         // the settings wrote in the same tick.

@@ -1,6 +1,6 @@
 //! The loaded 2D navmeshes, one per agent type, and the queries over them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
@@ -14,11 +14,16 @@ use crate::config::NavigationConfig2D;
 use crate::navmesh::NavMesh2D;
 use crate::path::NavPath2D;
 use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+use crate::systems::ObservedObstacle2D;
 
 /// Every loaded 2D navmesh with its query, keyed by agent type.
 #[derive(Debug, Default)]
 pub struct NavigationWorld2D {
     queries: HashMap<u32, NavMeshQuery2D>,
+    base_meshes: HashMap<u32, Arc<NavMesh2D>>,
+    carved_footprints: HashMap<u32, Vec<Vec<Vec2>>>,
+    pub(crate) auto_baked: HashSet<u32>,
+    pub(crate) obstacles: HashMap<acacia_core::Entity, ObservedObstacle2D>,
     /// Bumped on every load and unload, so agents drop paths planned on an
     /// older navmesh.
     generations: HashMap<u32, u32>,
@@ -80,7 +85,11 @@ impl NavigationWorld2D {
     /// Load `navmesh` for `agent_type_id` with the costs synced last,
     /// replacing the one loaded before.
     pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh2D) {
-        let mut query = NavMeshQuery2D::new(Arc::new(navmesh));
+        let navmesh = Arc::new(navmesh);
+        self.base_meshes.insert(agent_type_id, navmesh.clone());
+        self.carved_footprints.remove(&agent_type_id);
+        self.auto_baked.remove(&agent_type_id);
+        let mut query = NavMeshQuery2D::new(navmesh);
         query.set_area_costs(self.area_costs.costs(agent_type_id));
         self.queries.insert(agent_type_id, query);
         self.bump_generation(agent_type_id);
@@ -88,6 +97,9 @@ impl NavigationWorld2D {
 
     /// Drop the navmesh of `agent_type_id`.
     pub fn unload_navmesh(&mut self, agent_type_id: u32) {
+        self.base_meshes.remove(&agent_type_id);
+        self.carved_footprints.remove(&agent_type_id);
+        self.auto_baked.remove(&agent_type_id);
         self.queries.remove(&agent_type_id);
         self.bump_generation(agent_type_id);
     }
@@ -99,7 +111,7 @@ impl NavigationWorld2D {
 
     /// The agent types with a navmesh loaded, ascending.
     pub fn loaded_agent_types(&self) -> Vec<u32> {
-        let mut agent_types: Vec<u32> = self.queries.keys().copied().collect();
+        let mut agent_types: Vec<u32> = self.base_meshes.keys().copied().collect();
         agent_types.sort_unstable();
         agent_types
     }
@@ -116,6 +128,88 @@ impl NavigationWorld2D {
         self.area_costs = costs.clone();
         for (agent_type_id, query) in &mut self.queries {
             query.set_area_costs(self.area_costs.costs(*agent_type_id));
+        }
+    }
+
+    pub(crate) fn agent_radius(&self, agent_type_id: u32) -> f32 {
+        self.base_meshes
+            .get(&agent_type_id)
+            .map_or(0.0, |mesh| mesh.agent_radius)
+    }
+
+    /// Subtract already-expanded world-space footprints from the original mesh.
+    pub fn recarve(&mut self, agent_type_id: u32, footprints: &[Vec<Vec2>]) {
+        if footprints.is_empty() {
+            self.clear_carved(agent_type_id);
+            return;
+        }
+        if self
+            .carved_footprints
+            .get(&agent_type_id)
+            .is_some_and(|previous| previous == footprints)
+        {
+            return;
+        }
+        let Some(base) = self.base_meshes.get(&agent_type_id) else {
+            return;
+        };
+        let blocked = acacia_navigation::geometry::union(
+            &footprints
+                .iter()
+                .cloned()
+                .map(acacia_navigation::geometry::PolygonWithHoles::simple)
+                .collect::<Vec<_>>(),
+        );
+        let mut polygons = Vec::new();
+        for polygon in base.polygons() {
+            let points = polygon
+                .vertex_indices
+                .iter()
+                .map(|&vertex| base.vertices()[vertex as usize])
+                .collect();
+            let free = acacia_navigation::geometry::subtract(
+                &[acacia_navigation::geometry::PolygonWithHoles::simple(
+                    points,
+                )],
+                &blocked,
+            );
+            polygons.extend(
+                acacia_navigation::geometry::convex_partition(
+                    &free,
+                    usize::from(base.max_verts_per_poly),
+                )
+                .into_iter()
+                .map(|points| (points, polygon.area)),
+            );
+        }
+        match crate::bake_mesh::build_mesh(agent_type_id, polygons, base.max_verts_per_poly) {
+            Ok(mesh) => {
+                let mut query = NavMeshQuery2D::new(Arc::new(mesh));
+                query.set_area_costs(self.area_costs.costs(agent_type_id));
+                self.queries.insert(agent_type_id, query);
+            }
+            Err(BakeError2D::NoWalkableArea) => {
+                self.queries.remove(&agent_type_id);
+            }
+            Err(error) => {
+                tracing::warn!("2D navmesh carving failed for agent {agent_type_id}: {error}");
+                return;
+            }
+        }
+        self.carved_footprints
+            .insert(agent_type_id, footprints.to_vec());
+        self.bump_generation(agent_type_id);
+    }
+
+    pub fn clear_carved(&mut self, agent_type_id: u32) {
+        if self.carved_footprints.remove(&agent_type_id).is_none() {
+            return;
+        }
+        if let Some(base) = self.base_meshes.get(&agent_type_id) {
+            let mut query = NavMeshQuery2D::new(base.clone());
+            query.set_area_costs(self.area_costs.costs(agent_type_id));
+            self.queries.insert(agent_type_id, query);
+            self.bump_generation(agent_type_id);
         }
     }
 

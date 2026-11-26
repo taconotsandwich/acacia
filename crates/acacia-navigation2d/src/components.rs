@@ -177,7 +177,7 @@ impl Default for ObstacleShape2D {
     }
 }
 
-/// Dynamic 2D obstacle that maps XY into the navigation XZ plane.
+/// A local-space obstacle for XY navigation and avoidance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshObstacle2D {

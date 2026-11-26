@@ -34,6 +34,8 @@ impl NavMeshPolygon2D {
 #[derive(Clone, Debug)]
 pub struct NavMesh2D {
     agent_type_id: u32,
+    pub(crate) agent_radius: f32,
+    pub(crate) max_verts_per_poly: u8,
     vertices: Vec<Vec2>,
     polygons: Vec<NavMeshPolygon2D>,
     centroids: Vec<Vec2>,
@@ -119,6 +121,12 @@ impl NavMesh2D {
         let grid = PointGrid::new(bounds, &boxes);
         Ok(Self {
             agent_type_id,
+            agent_radius: 0.0,
+            max_verts_per_poly: polygons
+                .iter()
+                .map(|(points, _)| points.len().min(255) as u8)
+                .max()
+                .unwrap_or(3),
             vertices,
             polygons: built,
             centroids,

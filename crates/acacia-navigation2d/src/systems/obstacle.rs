@@ -1,36 +1,39 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D};
-use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
+use acacia_navigation::geometry::{self, PolygonWithHoles};
 use acacia_navigation::rvo::RvoSimulation;
 use glam::Vec2;
 
-use crate::world::Avoidance2D;
-use crate::{NavMeshObstacle2D, ObstacleShape2D};
+use crate::NavMeshObstacle2D;
+use crate::world::{Avoidance2D, NavigationWorld2D};
 
 pub type ObstacleQuery2D<'w> = Query<
     'w,
     (
         Entity,
         &'static NavMeshObstacle2D,
-        &'static GlobalTransform2D,
+        Option<&'static GlobalTransform2D>,
     ),
     Active,
 >;
 
+#[derive(Clone, Debug)]
 pub struct ObservedObstacle2D {
     entity: Entity,
     obstacle: NavMeshObstacle2D,
-    position: Vec2,
+    transform: GlobalTransform2D,
 }
 
 /// Rebuild the 2D obstacle walls of the 2D avoidance simulation.
 pub fn nav_mesh_obstacle_system_2d(
     obstacles: ObstacleQuery2D<'_>,
     mut avoidance: ResMut<Avoidance2D>,
+    mut nav_world: ResMut<NavigationWorld2D>,
 ) {
     avoidance.simulation.clear_static_obstacles();
-    collect_nav_mesh_obstacles_2d(obstacles, &mut avoidance.simulation);
+    let observations = collect_nav_mesh_obstacles_2d(obstacles, &mut avoidance.simulation);
+    update_nav_mesh_obstacles_2d(&observations, &mut nav_world);
 }
 
 impl ObservedObstacle2D {
@@ -39,7 +42,7 @@ impl ObservedObstacle2D {
     }
 
     pub fn navigation_position(&self) -> Vec2 {
-        self.position
+        self.transform.position
     }
 
     pub fn carve_enabled(&self) -> bool {
@@ -56,14 +59,74 @@ impl ObservedObstacle2D {
         if !self.obstacle.carve {
             return Vec::new();
         }
-        match &self.obstacle.shape {
-            ObstacleShape2D::Box { half_extents } => {
-                rounded_box_footprint(self.position, *half_extents, 0.0, agent_radius.max(0.0))
-            }
-            ObstacleShape2D::Circle { radius } => {
-                circle_footprint(self.position, radius.max(0.0) + agent_radius.max(0.0))
-            }
+        let points = crate::collect::obstacle_points(&self.obstacle, self.transform.affine());
+        if agent_radius <= 0.0 {
+            return points;
         }
+        let mut closed = points.clone();
+        if let Some(&first) = points.first() {
+            closed.push(first);
+        }
+        let mut shapes = geometry::stroke_polyline(&closed, agent_radius);
+        shapes.push(PolygonWithHoles::simple(points));
+        geometry::union(&shapes)
+            .into_iter()
+            .next()
+            .map_or_else(Vec::new, |shape| shape.outer)
+    }
+
+    fn changed_since(&self, previous: &Self) -> bool {
+        self.obstacle != previous.obstacle
+            || self.transform.rotation != previous.transform.rotation
+            || self.transform.scale != previous.transform.scale
+            || self
+                .navigation_position()
+                .distance(previous.navigation_position())
+                > self.carve_move_threshold().max(0.0)
+    }
+}
+
+pub fn update_nav_mesh_obstacles_2d(
+    observations: &[ObservedObstacle2D],
+    nav_world: &mut NavigationWorld2D,
+) {
+    nav_world.obstacles.retain(|entity, _| {
+        observations
+            .iter()
+            .any(|obstacle| obstacle.entity == *entity && obstacle.carve_enabled())
+    });
+    for obstacle in observations
+        .iter()
+        .filter(|obstacle| obstacle.carve_enabled())
+    {
+        if nav_world
+            .obstacles
+            .get(&obstacle.entity)
+            .is_none_or(|previous| obstacle.changed_since(previous))
+        {
+            nav_world
+                .obstacles
+                .insert(obstacle.entity, obstacle.clone());
+        }
+    }
+    let mut obstacles: Vec<_> = nav_world.obstacles.values().collect();
+    obstacles.sort_by_key(|obstacle| obstacle.entity);
+    let updates: Vec<_> = nav_world
+        .loaded_agent_types()
+        .into_iter()
+        .map(|id| {
+            let radius = nav_world.agent_radius(id);
+            (
+                id,
+                obstacles
+                    .iter()
+                    .map(|obstacle| obstacle.carving_footprint(radius))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    for (id, footprints) in updates {
+        nav_world.recarve(id, &footprints);
     }
 }
 
@@ -74,29 +137,20 @@ pub fn collect_nav_mesh_obstacles_2d(
 ) -> Vec<ObservedObstacle2D> {
     let mut observed = Vec::new();
     for (entity, obstacle, transform) in obstacles.iter() {
-        for (start, end) in footprint_segments(transform.position, &obstacle.shape) {
+        let transform = transform.copied().unwrap_or_default();
+        let points = crate::collect::obstacle_points(obstacle, transform.affine());
+        for (&start, &end) in points
+            .iter()
+            .zip(points.iter().cycle().skip(1))
+            .take(points.len())
+        {
             rvo.add_static_obstacle(start, end);
         }
         observed.push(ObservedObstacle2D {
             entity,
             obstacle: obstacle.clone(),
-            position: transform.position,
+            transform,
         });
     }
     observed
-}
-
-fn footprint_segments(center: Vec2, shape: &ObstacleShape2D) -> [(Vec2, Vec2); 4] {
-    let half_extents = match *shape {
-        ObstacleShape2D::Box { half_extents } => half_extents,
-        ObstacleShape2D::Circle { radius } => Vec2::splat(radius),
-    };
-    let min = center - half_extents;
-    let max = center + half_extents;
-    [
-        (Vec2::new(min.x, min.y), Vec2::new(max.x, min.y)),
-        (Vec2::new(max.x, min.y), Vec2::new(max.x, max.y)),
-        (Vec2::new(max.x, max.y), Vec2::new(min.x, max.y)),
-        (Vec2::new(min.x, max.y), Vec2::new(min.x, min.y)),
-    ]
 }
