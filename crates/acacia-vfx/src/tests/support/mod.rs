@@ -3,6 +3,8 @@
 use crate::budget::VfxBudget;
 use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ParticleEffect};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::emitter::ParticleSystemExt;
 use crate::events::CollisionProvider;
 use crate::simulate::StepInputs;
 use crate::space::{EmitterTransform, SimVec, SurfaceSamples};

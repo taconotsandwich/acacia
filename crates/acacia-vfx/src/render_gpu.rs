@@ -59,7 +59,7 @@ use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
 use crate::emitter::GpuParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::GpuParticleSystem3D;
-use crate::emitter::{EmitterCore, EmitterState};
+use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, ParticleDimension};
 #[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;

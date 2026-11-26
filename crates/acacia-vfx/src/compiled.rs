@@ -20,11 +20,11 @@ use crate::effect::{
     EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig,
     RenderMode, ShapeOptions, SimulationSpace, SubEmitterDesc,
 };
-use crate::events::{CollisionConfig, CollisionMode, EventConfig};
+use crate::events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 use crate::lod::LodConfig;
 use crate::parameters::ParameterDecl;
 use crate::random::{ParticleRandom, channel};
-use crate::space::SurfaceSamples;
+use crate::space::{SimVec, SurfaceSamples};
 use crate::sub_emitter::{AuthoredEvents, authored_events};
 use crate::validate::{EffectReport, ValidationTarget, capability_errors, validate_effect};
 use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};

@@ -216,7 +216,7 @@ fn stage_emitter<V: SimVec>(
 /// Stage every CPU emitter of one dimension, and its sub-emitters.
 ///
 /// A macro rather than a generic function: it reads the CPU systems' own
-/// fields and crate-internal methods, which `define_emitter!` generates for
+/// fields and inherent methods, which `define_particle_system!` generates for
 /// each with the same names.
 macro_rules! stage_emitters {
     (

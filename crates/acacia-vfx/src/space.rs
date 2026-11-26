@@ -7,10 +7,8 @@
 use glam::{Quat, Vec2, Vec3};
 
 use crate::buffer::ParticleVec;
-use crate::compiled::CompiledShape;
 use crate::curve::Lerp;
 use crate::events::ParticleDimension;
-use crate::random::ParticleRandom;
 
 /// Precomputed surface data a `MeshSurface` shape samples. Only 3D builds can
 /// produce it; in a 2D-only build the type is uninhabited.
@@ -24,9 +22,7 @@ pub(crate) use crate::shape::MeshSampleData as SurfaceSamples;
 pub(crate) enum SurfaceSamples {}
 
 /// A particle vector type the simulation can run in.
-pub(crate) trait SimVec:
-    ParticleVec + Lerp + PartialEq + std::fmt::Debug + Send + Sync + 'static
-{
+pub trait SimVec: ParticleVec + Lerp + PartialEq + std::fmt::Debug + Send + Sync + 'static {
     /// How an emitter in this dimension is oriented.
     type Rotation: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
 
@@ -46,14 +42,6 @@ pub(crate) trait SimVec:
     /// `rotation` as a quaternion: itself in 3D, a turn about `+Z` in 2D
     /// (the GPU kernels rotate both dimensions this way).
     fn rotation_quat(rotation: Self::Rotation) -> Quat;
-
-    /// Sample a `(position, direction)` pair from `shape` in the emitter's
-    /// frame, with the shape options applied.
-    fn sample_shape(
-        shape: &CompiledShape,
-        random: ParticleRandom,
-        mesh: Option<&SurfaceSamples>,
-    ) -> (Self, Self);
 }
 
 impl SimVec for Vec3 {
@@ -82,14 +70,6 @@ impl SimVec for Vec3 {
             Quat::IDENTITY
         }
     }
-
-    fn sample_shape(
-        shape: &CompiledShape,
-        random: ParticleRandom,
-        mesh: Option<&SurfaceSamples>,
-    ) -> (Vec3, Vec3) {
-        shape.sample_3d(random, mesh)
-    }
 }
 
 impl SimVec for Vec2 {
@@ -117,14 +97,6 @@ impl SimVec for Vec2 {
         } else {
             0.0
         }
-    }
-
-    fn sample_shape(
-        shape: &CompiledShape,
-        random: ParticleRandom,
-        _mesh: Option<&SurfaceSamples>,
-    ) -> (Vec2, Vec2) {
-        shape.sample_2d(random)
     }
 }
 

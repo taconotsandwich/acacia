@@ -46,32 +46,23 @@ use glam::Vec4;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::buffer::TrailTick;
-use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-#[cfg(all(
-    any(feature = "particles2d", feature = "particles3d"),
-    not(target_arch = "wasm32")
-))]
+#[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
-use crate::parameters::{
-    ParameterDecl, ParameterId, ParameterOverrides, ParameterValue, resolve_parameters,
-};
+use crate::parameters::{ParameterDecl, ParameterOverrides, ParameterValue, resolve_parameters};
 use crate::random::{ParticleRandom, channel, event_seed, fold_seed, particle_seed};
-use crate::simulate::{StepInputs, simulate_emitter};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::simulate::{drive_emitter, sanitize_dt};
+use crate::simulate::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
 use crate::space::{EmitterTransform, SimVec};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::sub_emitter::sub_emitter_seed;
 use crate::sub_emitter::{
-    SubEmitterState, TriggerPoint, TriggerSources, advance, release, sync_states,
+    SubEmitterState, TriggerPoint, TriggerSources, advance, release, sub_emitter_seed, sync_states,
 };
+
+mod components;
+pub mod system;
 
 // ---------------------------------------------------------------------------
 // EmitterState / ParticleBackend
@@ -133,13 +124,42 @@ include!("emitter/control.rs");
 include!("emitter/playback.rs");
 include!("emitter/core.rs");
 include!("emitter/access.rs");
-include!("emitter/controls.rs");
-include!("emitter/components.rs");
-include!("emitter/simulation.rs");
-include!("emitter/sub_emitters.rs");
-include!("emitter/cpu.rs");
-include!("emitter/gpu.rs");
 include!("emitter/runtime.rs");
+
+#[cfg(feature = "particles3d")]
+crate::define_particle_system! {
+    /// Simulates its particles on the CPU, in the 3D particle phases. Game
+    /// code can read and write its particles and receives its death and
+    /// collision events.
+    CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
+    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored"
+}
+
+#[cfg(feature = "particles3d")]
+crate::define_particle_system! {
+    /// Simulates its particles on the GPU, in the 3D particle phases. Its
+    /// particles stay on the device.
+    GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
+    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored"
+}
+
+#[cfg(feature = "particles2d")]
+crate::define_particle_system! {
+    /// Simulates its particles on the CPU, in the 2D particle phases. Game
+    /// code can read and write its particles and receives its death and
+    /// collision events.
+    CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
+    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored"
+}
+
+#[cfg(feature = "particles2d")]
+crate::define_particle_system! {
+    /// Simulates its particles on the GPU, in the 2D particle phases. Its
+    /// particles stay on the device.
+    GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
+    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored"
+}
+
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]
 mod tests;

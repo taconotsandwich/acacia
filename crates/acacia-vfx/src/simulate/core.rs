@@ -405,7 +405,7 @@ fn spawn_batch<V: SimVec>(
         let index = core.playback.spawned;
         core.playback.spawned = index.wrapping_add(1);
         let random = ParticleRandom::new(particle_seed(ctx.seed, index));
-        let (shape_position, direction) = V::sample_shape(&effect.shape, random, ctx.mesh);
+        let (shape_position, direction) = effect.shape.sample::<V>(random, ctx.mesh);
         let speed = effect.initial.speed.eval(x, random, channel::SPEED, eval);
         let mut init = initial_values(effect, random, x, eval);
         if frame.local {

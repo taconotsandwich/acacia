@@ -78,7 +78,7 @@ use crate::effect::{BlendMode, ModifierDesc, ParticleEffect, RenderConfig, Rende
 use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "particles3d")]
 use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
-use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent};
+use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, ParticleSystemExt};
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::events::ParticleDimension;
 use crate::geometry::{TrailStyle, VfxGeometryVertex, build_trail_ribbons};

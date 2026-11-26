@@ -350,7 +350,7 @@ pub(crate) fn release<V: SimVec>(
             }
             remaining -= 1;
             let random = ParticleRandom::new(particle_seed(seed, first.wrapping_add(particle)));
-            let (position, direction) = V::sample_shape(&child.shape, random, None);
+            let (position, direction) = child.shape.sample::<V>(random, None);
             let speed = child.initial.speed.eval(0.0, random, channel::SPEED, eval);
             let mut inherit = 0.0;
             for (factor, channel) in &child.ops.inherit_initial {

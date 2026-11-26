@@ -39,7 +39,6 @@ mod effect;
 mod emitter;
 mod events;
 mod geometry;
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 mod gpu;
 mod instance;
 mod kill;
@@ -118,6 +117,16 @@ pub mod unstable {
 
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
+
+    /// What a particle system component is built from:
+    /// [`define_particle_system!`](crate::define_particle_system) and the
+    /// engine-side contract its expansion implements.
+    pub mod component_kit {
+        pub use crate::buffer::ParticleVec;
+        pub use crate::emitter::system;
+        pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
+        pub use crate::space::SimVec;
+    }
 
     /// Run the GPU particle executor once, as `PreRender` does: replay every
     /// GPU emitter's recorded frame plan on the world's device.

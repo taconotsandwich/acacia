@@ -8,6 +8,7 @@ use glam::{Quat, Vec2, Vec3};
 use crate::effect::{Burst, SubEmitterEventDesc};
 #[cfg(feature = "particles3d")]
 use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D, StopBehavior};
+use crate::emitter::{ParticleSystemComponent, ParticleSystemExt};
 #[cfg(feature = "particles3d")]
 use crate::events::{CollisionMode, CollisionProvider};
 use crate::test_support::rate_effect;

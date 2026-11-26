@@ -1,169 +1,444 @@
+// ---------------------------------------------------------------------------
+// The particle system component contract and its engine-side runtime
+// ---------------------------------------------------------------------------
+
 const fn default_true() -> bool {
     true
 }
 
-/// What the engine's systems need from a particle system component, so one
-/// generic system serves the CPU and the GPU system of a dimension. Each
-/// method forwards to the component's own.
-#[cfg_attr(
-    not(any(feature = "particles2d", feature = "particles3d")),
-    allow(dead_code)
-)]
-pub(crate) trait ParticleSystemComponent:
+/// The default [`simulation_speed`](ParticleSystemComponent::simulation_speed).
+const fn default_speed() -> f32 {
+    1.0
+}
+
+/// The authored fields of a particle system, as its node file stores them.
+/// Every component deserializes through it (`#[serde(from)]`), so a loaded
+/// system starts through the same constructor as every other and its
+/// `auto_play` decides the starting state.
+#[derive(serde::Deserialize)]
+pub struct AuthoredParticleSystem {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default)]
+    pub parameters: ParameterOverrides,
+}
+
+/// What the engine needs from a particle system component: its authored
+/// fields and the runtime state it stores. `define_particle_system!`
+/// implements it; the engine's systems and the component's own methods run
+/// on it, so a component crate holds no simulation logic.
+pub trait ParticleSystemComponent:
     acacia_ecs::Component + acacia_ecs::EnableableComponent + 'static
 {
+    /// The particle vector type: `Vec3` in 3D, `Vec2` in 2D.
     type Vec: SimVec;
+    /// The backend the component simulates on.
     const BACKEND: ParticleBackend;
     fn effect_ref(&self) -> AssetRef<ParticleEffect>;
     fn authored_seed(&self) -> u64;
+    fn seed_mode(&self) -> SeedMode;
+    fn max_particles(&self) -> u32;
+    fn simulation_speed(&self) -> f32;
+    fn sorting_order(&self) -> i32;
     fn finished_action(&self) -> FinishedAction;
+    fn parameters(&self) -> &ParameterOverrides;
+    fn parameters_mut(&mut self) -> &mut ParameterOverrides;
     fn core(&self) -> &EmitterCore<Self::Vec>;
-    fn invalidate_effect(&mut self);
-    fn capacity_for(&self, effect_max: u32) -> u32;
+    /// The parameter overrides and the runtime state, borrowed together.
+    fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec>);
+
+    fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec> {
+        self.parts_mut().1
+    }
+}
+
+/// The engine side of a particle system component: what the simulate
+/// systems, the GPU executor and the renderer do with one. Written once over
+/// [`ParticleSystemComponent`], with the backend chosen by its `BACKEND`.
+pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
+    /// The particle cap this emitter runs with for an effect whose own cap
+    /// is `effect_max`: its own `max_particles` when non-zero, otherwise the
+    /// effect's. The CPU buffer, the CPU render upload and the GPU slot
+    /// request all size from this one value.
+    fn capacity_for(&self, effect_max: u32) -> u32 {
+        match self.max_particles() {
+            0 => effect_max,
+            max => max,
+        }
+    }
+
+    /// The seed this play runs with: the authored seed for
+    /// [`SeedMode::Fixed`], the play's drawn seed for [`SeedMode::Random`].
+    fn active_seed(&self) -> u64 {
+        match self.seed_mode() {
+            SeedMode::Fixed => self.authored_seed(),
+            SeedMode::Random => self.core().random_seed,
+        }
+    }
+
+    /// Draw the seed a [`SeedMode::Random`] emitter's next play uses.
+    fn reseed(&mut self) {
+        let seed = self.authored_seed();
+        self.core_mut().random_seed = draw_random_seed(seed);
+    }
+
+    /// `dt` scaled by the emitter's `simulation_speed`.
+    fn scaled_dt(&self, dt: f32) -> f32 {
+        let speed = self.simulation_speed();
+        if speed.is_finite() && speed > 0.0 {
+            dt * speed
+        } else {
+            0.0
+        }
+    }
+
+    /// The live particle buffer, in storage space (the emitter's frame for
+    /// a local-space effect).
+    fn particles(&self) -> &ParticleBuffer<Self::Vec> {
+        &self.core().particles
+    }
+
+    /// Mutable access to the live particle buffer.
+    #[cfg(test)]
+    fn particles_mut(&mut self) -> &mut ParticleBuffer<Self::Vec> {
+        &mut self.core_mut().particles
+    }
+
+    /// Take the finished flag the last step set, if any.
+    fn take_finished(&mut self) -> bool {
+        std::mem::take(&mut self.core_mut().finished)
+    }
+
+    fn invalidate_effect(&mut self) {
+        self.core_mut().invalidate_effect();
+    }
+
+    /// Advance this emitter by `dt` seconds of frame time against a
+    /// compiled effect. Runs with this play's seed, whatever seed `inputs`
+    /// carries.
     fn simulate_compiled(
         &mut self,
         effect: &CompiledEffect,
         dt: f32,
-        inputs: StepInputs<'_, Self::Vec>,
-    );
+        mut inputs: StepInputs<'_, Self::Vec>,
+    ) {
+        let dt = self.scaled_dt(dt);
+        inputs.seed = self.active_seed();
+        match Self::BACKEND {
+            ParticleBackend::Cpu => {
+                let (parameters, core) = self.parts_mut();
+                simulate_emitter(core, effect, inputs, parameters, dt);
+            }
+            ParticleBackend::Gpu => plan_gpu_step(self, effect, dt, inputs),
+        }
+        let id = self.effect_ref().id();
+        self.core_mut().resolved_effect = Some(id);
+    }
+
+    /// Take on `effect` in a frame that does not simulate this system
+    /// (inactive, disabled or without a transform): its parameters and
+    /// simulation space become current, and `transform`, when the node has
+    /// one, is tracked so that moving while not simulated is not read as
+    /// emitter velocity on the next step.
     fn sync_unsimulated(
         &mut self,
         effect: &CompiledEffect,
         transform: Option<EmitterTransform<Self::Vec>>,
-    );
-    fn sub_emitter_states(&self) -> &[SubEmitterState<Self::Vec>];
+    ) {
+        let id = self.effect_ref().id();
+        let (parameters, core) = self.parts_mut();
+        core.sync_effect(effect, parameters);
+        core.frame_simulated = false;
+        core.gpu.discard_plan();
+        core.resolved_effect = Some(id);
+        if let Some(transform) = transform {
+            core.transform = Some(transform);
+        }
+    }
+
+    fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {
+        self.core_mut().death_events.drain(..)
+    }
+
+    fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent> {
+        self.core_mut().collision_events.drain(..)
+    }
+
+    /// The runtime state of each authored sub-emitter, in authored order
+    /// (empty until the first sub-emitter step).
+    fn sub_emitter_states(&self) -> &[SubEmitterState<Self::Vec>] {
+        &self.core().sub_emitters
+    }
+
+    /// Release and advance this emitter's sub-emitters for one step.
+    ///
+    /// Call once per frame straight after the simulate step and before
+    /// draining the death and collision events, which the release reads.
+    /// `children[i]` is the compiled child of `effect.sub_emitters[i]`
+    /// (`None` while it loads); a shorter slice leaves the remaining entries
+    /// unresolved.
     fn simulate_sub_emitters(
         &mut self,
         effect: &CompiledEffect,
         children: &[Option<Arc<CompiledEffect>>],
         dt: f32,
         budget: Option<&mut crate::budget::VfxBudget>,
-    );
-    fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent>;
-    fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent>;
-    fn take_finished(&mut self) -> bool;
+    ) {
+        let core = self.core_mut();
+        if effect.sub_emitters.is_empty() && core.sub_emitters.is_empty() {
+            return;
+        }
+        sync_states(&mut core.sub_emitters, &effect.sub_emitters);
+        if !core.frame_simulated {
+            return;
+        }
+        let seed = fold_seed(self.active_seed());
+        let dt = self.scaled_dt(dt);
+        match Self::BACKEND {
+            ParticleBackend::Cpu => {
+                release_cpu_children(self.core_mut(), effect, children, seed, dt, budget);
+            }
+            ParticleBackend::Gpu => {
+                plan_gpu_children(self.core_mut(), effect, children, seed, dt, budget);
+            }
+        }
+    }
+
+    /// How many times this emitter has been cleared. The executor compares
+    /// it with the generation its buffers last matched.
+    fn clear_generation(&self) -> u32 {
+        self.core().clear_generation
+    }
+
+    /// Take the plan the GPU executor runs this frame, leaving an empty one.
+    fn take_gpu_plan(&mut self) -> GpuFramePlan {
+        std::mem::take(&mut self.core_mut().gpu.plan)
+    }
+
+    /// Hand a consumed plan back so its allocations are reused.
+    fn return_gpu_plan(&mut self, mut plan: GpuFramePlan) {
+        let gpu = &mut self.core_mut().gpu;
+        if plan.frame > gpu.executed {
+            gpu.cancel_plan(plan.frame);
+        }
+        if gpu.plan.is_empty() {
+            plan.clear();
+            gpu.plan = plan;
+        }
+    }
+
+    /// Record an alive-count readback of this emitter's particles.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn record_gpu_sample(&mut self, sample: AliveSample) {
+        let core = self.core_mut();
+        if sample.clear_generation != core.clear_generation {
+            return;
+        }
+        let gpu = &mut core.gpu;
+        if gpu.sample.is_none_or(|current| current.frame <= sample.frame) {
+            gpu.main_admissions
+                .reconcile(sample.frame, sample.alive, gpu.lifetime_bound);
+            gpu.child_admissions
+                .reconcile(sample.frame, sample.children, gpu.child_lifetime);
+            gpu.sample = Some(sample);
+        }
+    }
+
+    fn record_gpu_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32) {
+        let core = self.core_mut();
+        core.gpu.executed = core.gpu.executed.max(frame);
+        for &dt in steps {
+            core.gpu.main_admissions.advance(frame, dt);
+        }
+        core.gpu.child_admissions.advance(frame, child_dt);
+        if core.is_spent() && frame > core.gpu.last_spawn {
+            let dt = steps.iter().sum::<f32>();
+            // Seeking can advance the parent while its children are paused.
+            // Completion must wait for both device clocks.
+            let dt = if core.gpu.child_lifetime > 0.0 {
+                dt.min(child_dt)
+            } else {
+                dt
+            };
+            core.gpu.idle += dt;
+        }
+    }
 }
 
-/// Define one particle system: the shared halves, then its backend's.
-macro_rules! define_particle_system {
-    (
-        $(#[$meta:meta])*
-        $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident, $half:ident,
-        shadow = $shadow:ident = $shadow_str:literal
-    ) => {
-        define_emitter! {
-            $(#[$meta])*
-            $name, $vec, $doc_dim, $backend,
-            shadow = $shadow = $shadow_str
-        }
-        define_emitter_simulation!($name, $vec, $rot);
-        define_emitter_sub_emitters!($name, $vec);
-        $half!($name, $vec);
+impl<C: ParticleSystemComponent> ParticleSystemExt for C {}
 
-        impl ParticleSystemComponent for $name {
-            type Vec = $vec;
-            const BACKEND: ParticleBackend = ParticleBackend::$backend;
-
-            fn effect_ref(&self) -> AssetRef<ParticleEffect> {
-                self.effect
-            }
-
-            fn authored_seed(&self) -> u64 {
-                self.seed
-            }
-
-            fn finished_action(&self) -> FinishedAction {
-                self.finished_action
-            }
-
-            fn core(&self) -> &EmitterCore<$vec> {
-                &self.core
-            }
-
-            fn invalidate_effect(&mut self) {
-                self.core.invalidate_effect();
-            }
-
-            fn capacity_for(&self, effect_max: u32) -> u32 {
-                $name::capacity_for(self, effect_max)
-            }
-
-            fn simulate_compiled(
-                &mut self,
-                effect: &CompiledEffect,
-                dt: f32,
-                inputs: StepInputs<'_, $vec>,
-            ) {
-                $name::simulate_compiled(self, effect, dt, inputs);
-            }
-
-            fn sync_unsimulated(
-                &mut self,
-                effect: &CompiledEffect,
-                transform: Option<EmitterTransform<$vec>>,
-            ) {
-                $name::sync_unsimulated(self, effect, transform);
-            }
-
-            fn sub_emitter_states(&self) -> &[SubEmitterState<$vec>] {
-                $name::sub_emitter_states(self)
-            }
-
-            fn simulate_sub_emitters(
-                &mut self,
-                effect: &CompiledEffect,
-                children: &[Option<Arc<CompiledEffect>>],
-                dt: f32,
-                budget: Option<&mut crate::budget::VfxBudget>,
-            ) {
-                $name::simulate_sub_emitters(self, effect, children, dt, budget);
-            }
-
-            fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {
-                $name::drain_death_events(self)
-            }
-
-            fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent> {
-                $name::drain_collision_events(self)
-            }
-
-            fn take_finished(&mut self) -> bool {
-                $name::take_finished(self)
-            }
-        }
+/// Release and advance the sub-emitters on the CPU. Children follow the
+/// parent: a paused or stopped emitter neither releases nor advances them.
+fn release_cpu_children<V: SimVec>(
+    core: &mut EmitterCore<V>,
+    effect: &CompiledEffect,
+    children: &[Option<Arc<CompiledEffect>>],
+    seed: u32,
+    dt: f32,
+    mut budget: Option<&mut crate::budget::VfxBudget>,
+) {
+    if core.playback.run != RunState::Running {
+        return;
+    }
+    let sources = TriggerSources {
+        births: &core.births,
+        deaths: &core.death_events,
+        death_seeds: &core.death_seeds,
+        collisions: &core.collision_events,
+        collision_seeds: &core.collision_seeds,
     };
+    for (index, sub) in core.sub_emitters.iter_mut().enumerate() {
+        let Some(Some(child)) = children.get(index) else {
+            continue;
+        };
+        sub.report_nested_chain(child);
+        release(
+            sub,
+            child,
+            effect.sub_emitters[index].count,
+            &sources,
+            seed,
+            index,
+            budget.as_deref_mut(),
+        );
+    }
+    for (index, sub) in core.sub_emitters.iter_mut().enumerate() {
+        if let Some(Some(child)) = children.get(index) {
+            advance(sub, child, dt);
+        }
+    }
 }
 
-#[cfg(feature = "particles3d")]
-define_particle_system! {
-    /// Simulates its particles on the CPU, in the 3D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
-    CpuParticleSystem3D, Vec3, Quat, "3D", Cpu, define_emitter_cpu,
-    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored"
+/// Run a GPU emitter's timeline for this frame and record its steps for the
+/// GPU executor (see [`crate::gpu::GpuFramePlan`]).
+fn plan_gpu_step<C: ParticleSystemComponent + ?Sized>(
+    system: &mut C,
+    effect: &CompiledEffect,
+    dt: f32,
+    inputs: StepInputs<'_, C::Vec>,
+) {
+    let (parameters, core) = system.parts_mut();
+    // Any plan still here was never consumed by the executor.
+    core.gpu.discard_plan();
+    let mut plan = std::mem::take(&mut core.gpu.plan);
+    core.gpu.planned += 1;
+    plan.frame = core.gpu.planned;
+    plan.position = crate::buffer::ParticleVec::to_vec3(inputs.transform.position);
+    plan.rotation = <C::Vec as SimVec>::rotation_quat(inputs.transform.rotation);
+    plan.seed = fold_seed(inputs.seed);
+    let mut runner = GpuRunner {
+        plan: &mut plan,
+        released: false,
+    };
+    drive_emitter(core, effect, inputs, parameters, dt, &mut runner);
+    let released = runner.released;
+    if !plan.steps.is_empty() {
+        plan.parameters.extend_from_slice(&core.parameters);
+        if released {
+            core.gpu.last_spawn = core.gpu.planned;
+        }
+        if released || !core.is_spent() {
+            core.gpu.idle = 0.0;
+        }
+    }
+    core.gpu.plan = plan;
 }
 
-#[cfg(feature = "particles3d")]
-define_particle_system! {
-    /// Simulates its particles on the GPU, in the 3D particle phases. Its
-    /// particles stay on the device.
-    GpuParticleSystem3D, Vec3, Quat, "3D", Gpu, define_emitter_gpu,
-    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored"
-}
-
-#[cfg(feature = "particles2d")]
-define_particle_system! {
-    /// Simulates its particles on the CPU, in the 2D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
-    CpuParticleSystem2D, Vec2, f32, "2D", Cpu, define_emitter_cpu,
-    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored"
-}
-
-#[cfg(feature = "particles2d")]
-define_particle_system! {
-    /// Simulates its particles on the GPU, in the 2D particle phases. Its
-    /// particles stay on the device.
-    GpuParticleSystem2D, Vec2, f32, "2D", Gpu, define_emitter_gpu,
-    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored"
+/// Record each sub-emitter's release and step, which the executor runs
+/// after the parent's steps. Children follow the parent: a paused or
+/// stopped emitter neither releases nor advances them.
+fn plan_gpu_children<V: SimVec>(
+    core: &mut EmitterCore<V>,
+    effect: &CompiledEffect,
+    children: &[Option<Arc<CompiledEffect>>],
+    seed: u32,
+    dt: f32,
+    mut budget: Option<&mut crate::budget::VfxBudget>,
+) {
+    let dt = sanitize_dt(dt);
+    let running = core.playback.run == RunState::Running && dt > 0.0;
+    let mut lifetime = 0.0f32;
+    for (index, sub) in core.sub_emitters.iter_mut().enumerate() {
+        let child = children.get(index).and_then(Option::as_ref);
+        if let Some(child) = child {
+            // A child's program runs with its default parameters.
+            let longest = child
+                .initial
+                .lifetime
+                .max_abs_with(&child.luts, &child.default_parameters);
+            if longest.is_finite() {
+                lifetime = lifetime.max(longest);
+            }
+        }
+        let (Some(child), Some(desc)) = (child, effect.sub_emitters.get(index)) else {
+            continue;
+        };
+        sub.report_nested_chain(child);
+        if !running {
+            continue;
+        }
+        let time = sub.tick(dt);
+        let trail = child
+            .layout
+            .trail
+            .then(|| TrailTick::advance(&mut sub.gpu_trail_clock, dt, child.trail_interval));
+        let events = match desc.event {
+            crate::effect::SubEmitterEventDesc::Birth => core
+                .gpu
+                .plan
+                .steps
+                .iter()
+                .filter(|step| step.capture)
+                .fold(0u32, |sum, step| sum.saturating_add(step.spawn)),
+            crate::effect::SubEmitterEventDesc::Death => core.gpu.main_admissions.count(),
+            // Depth collisions are consumed a frame later, including
+            // collisions that killed their parent on the device.
+            crate::effect::SubEmitterEventDesc::Collision => MAX_PARTICLE_CAPACITY,
+        };
+        let wanted = events
+            .saturating_mul(desc.count)
+            .min(child.lifecycle.max_particles)
+            .min(MAX_PARTICLE_CAPACITY);
+        let spawn = budget
+            .as_deref_mut()
+            .map_or(wanted, |budget| budget.reserve(wanted));
+        let longest = child
+            .initial
+            .lifetime
+            .max_abs_with(&child.luts, &child.default_parameters);
+        core.gpu.child_admissions.admit(
+            core.gpu.planned,
+            spawn,
+            if longest.is_finite() {
+                longest.max(0.0)
+            } else {
+                0.0
+            },
+        );
+        core.gpu.plan.children.push(GpuChildStep {
+            index,
+            effect: Arc::clone(child),
+            event: desc.event,
+            count: desc.count,
+            spawn,
+            seed: sub_emitter_seed(seed, index),
+            dt,
+            time,
+            trail,
+        });
+    }
+    core.gpu.child_lifetime = core.gpu.child_lifetime.max(lifetime);
 }

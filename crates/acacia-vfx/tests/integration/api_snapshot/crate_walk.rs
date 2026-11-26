@@ -303,7 +303,12 @@ fn expand_item(
         out.push(with_attrs(item, outer));
         return;
     };
-    let name = mac.mac.path.get_ident().map(ToString::to_string);
+    let name = mac
+        .mac
+        .path
+        .segments
+        .last()
+        .map(|segment| segment.ident.to_string());
     let Some(rule) = name
         .as_ref()
         .filter(|_| mac.ident.is_none())

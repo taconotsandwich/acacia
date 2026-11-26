@@ -154,6 +154,23 @@ impl CompiledShape {
         Some(form * self.scale.abs().max_element() + self.offset.length())
     }
 
+    /// Sample a `(position, direction)` pair in `V`'s dimension, in the
+    /// emitter's frame, with the shape options applied.
+    pub(crate) fn sample<V: SimVec>(
+        &self,
+        random: ParticleRandom,
+        mesh: Option<&SurfaceSamples>,
+    ) -> (V, V) {
+        let (position, direction) = match V::DIMENSION {
+            ParticleDimension::D3 => self.sample_3d(random, mesh),
+            ParticleDimension::D2 => {
+                let (position, direction) = self.sample_2d(random);
+                (position.extend(0.0), direction.extend(0.0))
+            }
+        };
+        (V::from_vec3(position), V::from_vec3(direction))
+    }
+
     /// Sample a `(position, direction)` pair for a 3D emitter. Shapes with
     /// no 3D form spawn like `Point`.
     pub(crate) fn sample_3d(

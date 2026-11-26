@@ -14,61 +14,61 @@ pub(crate) struct StepScratch<V> {
 /// Everything an emitter tracks at runtime: its particles, its timeline,
 /// and the events its last step produced.
 ///
-/// The 3D and 2D components each embed one and delegate to it, so the
-/// lifecycle is written once.
+/// Each particle system component embeds one and delegates to it, so the
+/// lifecycle is written once. Its state is the engine's own: a component
+/// crate only stores it (see `unstable::component_kit`).
 #[derive(Debug, Clone)]
-pub(crate) struct EmitterCore<V: SimVec> {
-    pub particles: ParticleBuffer<V>,
-    pub playback: Playback,
+pub struct EmitterCore<V: SimVec> {
+    pub(crate) particles: ParticleBuffer<V>,
+    pub(crate) playback: Playback,
     /// Particles queued by `emit` for the next step.
-    pub pending_emit: u32,
+    pub(crate) pending_emit: u32,
     /// Particles queued by `emit_with`, each batch with its overrides.
-    pub emit_requests: Vec<EmitRequest<V>>,
+    pub(crate) emit_requests: Vec<EmitRequest<V>>,
     /// Seconds queued by `simulate`, run at the next step.
-    pub seek: Option<f32>,
+    pub(crate) seek: Option<f32>,
     /// The seed a [`SeedMode::Random`] emitter runs with this play.
-    pub random_seed: u64,
+    pub(crate) random_seed: u64,
     /// The effect's parameters as this instance resolves them.
-    pub parameters: Vec<Vec4>,
+    pub(crate) parameters: Vec<Vec4>,
     /// The parameters the effect declared at the last step.
-    pub declared: Arc<[ParameterDecl]>,
+    pub(crate) declared: Arc<[ParameterDecl]>,
     /// Set once an ignored parameter override has been reported, so the
     /// warning is not repeated every frame.
-    pub override_warned: bool,
+    pub(crate) override_warned: bool,
     /// The emitter's transform at its last step (emitter velocity and
     /// distance travelled are measured against it).
-    pub transform: Option<EmitterTransform<V>>,
+    pub(crate) transform: Option<EmitterTransform<V>>,
     /// Whether the parent's current frame advanced, allowing its children
     /// to release and advance too.
-    pub frame_simulated: bool,
+    pub(crate) frame_simulated: bool,
     /// Whether the particles are stored in the emitter's frame.
-    pub local: bool,
+    pub(crate) local: bool,
     /// The effect's own particle cap, once the effect has resolved.
-    pub effect_max: Option<u32>,
-    pub resolved_effect: Option<acacia_core::AssetId>,
-    pub death_events: Vec<ParticleDeathEvent>,
+    pub(crate) effect_max: Option<u32>,
+    pub(crate) resolved_effect: Option<acacia_core::AssetId>,
+    pub(crate) death_events: Vec<ParticleDeathEvent>,
     /// The seed of the particle behind each death event.
-    pub death_seeds: Vec<u32>,
-    pub collision_events: Vec<ParticleCollisionEvent>,
+    pub(crate) death_seeds: Vec<u32>,
+    pub(crate) collision_events: Vec<ParticleCollisionEvent>,
     /// The seed of the particle behind each collision event.
-    pub collision_seeds: Vec<u32>,
+    pub(crate) collision_seeds: Vec<u32>,
     /// Set by the step that found the emitter finished; taken by the
     /// simulate system, which reports it.
-    pub finished: bool,
+    pub(crate) finished: bool,
     /// What the CPU knows about a GPU emitter's particles, and its next
     /// frame plan.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-    pub gpu: GpuTracking,
+    pub(crate) gpu: GpuTracking,
     /// Particles born in the last step, for `Birth` sub-emitters (world
     /// space).
-    pub births: Vec<TriggerPoint<V>>,
+    pub(crate) births: Vec<TriggerPoint<V>>,
     /// Live particles of each authored sub-emitter.
-    pub sub_emitters: Vec<SubEmitterState<V>>,
+    pub(crate) sub_emitters: Vec<SubEmitterState<V>>,
     /// Bumped by every clear, so the GPU backend can reset its particles.
-    pub clear_generation: u32,
+    pub(crate) clear_generation: u32,
     /// The current step's spawn plan.
-    pub batches: Vec<SpawnBatch>,
-    pub scratch: StepScratch<V>,
+    pub(crate) batches: Vec<SpawnBatch>,
+    pub(crate) scratch: StepScratch<V>,
 }
 
 impl<V: SimVec> Default for EmitterCore<V> {
@@ -100,7 +100,6 @@ impl<V: SimVec> EmitterCore<V> {
             collision_events: Vec::new(),
             collision_seeds: Vec::new(),
             finished: false,
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu: GpuTracking::default(),
             births: Vec::new(),
             sub_emitters: Vec::new(),
@@ -121,14 +120,12 @@ impl<V: SimVec> EmitterCore<V> {
     fn restart_spawn_count(&mut self) {
         if self.playback.run == RunState::Stopped {
             self.clear_generation = self.clear_generation.wrapping_add(1);
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             self.gpu.clear();
         }
     }
 
     /// Drop a GPU emitter's particles: the executor resets the device
     /// buffers before its next step.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     pub(crate) fn clear_gpu_particles(&mut self) {
         self.clear_generation = self.clear_generation.wrapping_add(1);
         self.gpu.clear();
@@ -173,7 +170,6 @@ impl<V: SimVec> EmitterCore<V> {
         for sub in &mut self.sub_emitters {
             sub.clear();
         }
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         self.gpu.clear();
     }
 
@@ -219,10 +215,7 @@ impl<V: SimVec> EmitterCore<V> {
     /// The emitter's own live particles: the CPU buffer's, or what the GPU
     /// backend last read back (a few frames behind the device).
     pub(crate) fn live_count(&self) -> u32 {
-        let count = self.particles.count();
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-        let count = count.max(self.gpu.alive());
-        count
+        self.particles.count().max(self.gpu.alive())
     }
 
     /// Every sub-emitter's live particles, counted like
@@ -232,9 +225,7 @@ impl<V: SimVec> EmitterCore<V> {
             .sub_emitters
             .iter()
             .fold(0u32, |sum, sub| sum.saturating_add(sub.particles().count()));
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-        let count = count.max(self.gpu.sample.map_or(0, |sample| sample.children));
-        count
+        count.max(self.gpu.sample.map_or(0, |sample| sample.children))
     }
 
     pub(crate) fn budget_count(&self) -> u32 {
@@ -244,11 +235,9 @@ impl<V: SimVec> EmitterCore<V> {
             .fold(self.particles.count(), |sum, sub| {
                 sum.saturating_add(sub.particles().count())
             });
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-        let count = count
-            .saturating_add(self.gpu.main_admissions.count())
-            .saturating_add(self.gpu.child_admissions.count());
         count
+            .saturating_add(self.gpu.main_admissions.count())
+            .saturating_add(self.gpu.child_admissions.count())
     }
 
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
@@ -270,7 +259,6 @@ impl<V: SimVec> EmitterCore<V> {
     /// finished so the simulate system reports it.
     pub(crate) fn finish(&mut self) {
         self.playback.stop();
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         self.clear_gpu_particles();
         self.finished = true;
     }
@@ -287,14 +275,12 @@ impl<V: SimVec> EmitterCore<V> {
         if self.local != effect.lifecycle.local {
             self.local = effect.lifecycle.local;
             self.particles.clear();
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             self.clear_gpu_particles();
         }
     }
 
     pub(crate) fn invalidate_effect(&mut self) {
         self.frame_simulated = false;
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         if self.resolved_effect.is_some() {
             // The executor releases a pool whose effect is unavailable.
             // Its old readbacks and admissions cannot describe the next pool.
@@ -305,7 +291,6 @@ impl<V: SimVec> EmitterCore<V> {
         self.declared = Arc::from([]);
         self.parameters.clear();
         self.override_warned = false;
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         self.gpu.plan.clear();
     }
 

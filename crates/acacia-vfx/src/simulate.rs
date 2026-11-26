@@ -48,8 +48,8 @@ use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "particles3d")]
 use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::emitter::{
-    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent, PlanInputs,
-    RunState, StepScratch,
+    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
+    ParticleSystemExt, PlanInputs, RunState, StepScratch,
 };
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
