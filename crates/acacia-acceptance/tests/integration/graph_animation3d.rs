@@ -16,10 +16,12 @@ use acacia_ui::UiDocumentStore;
 
 use crate::editor_driver::{run_until_idle, wait};
 
-// The Graph panel, which registers with the shell from its package editor.
+// The Graph and Animation panels, which register with the shell from their
+// package editors.
+extern crate acacia_animation3d_editor;
 extern crate acacia_graph_editor;
 
-mod support;
+pub(crate) mod support;
 use support::*;
 
 mod ik;
@@ -29,7 +31,7 @@ mod preview;
 
 /// What the plugin answers the host with.
 #[derive(Debug)]
-struct AnimationHooks;
+pub(crate) struct AnimationHooks;
 
 impl GraphSchemaHooks for AnimationHooks {
     fn connections(

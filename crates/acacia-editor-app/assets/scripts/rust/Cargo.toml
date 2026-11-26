@@ -6,8 +6,6 @@ publish = false
 
 [dependencies]
 acacia-app = { path = "../../../../acacia-app" }
-acacia-animation3d = { path = "../../../../acacia-animation3d", default-features = false, optional = true }
-acacia-animation3d-editor = { path = "../../../../acacia-animation3d-editor", optional = true }
 glam.workspace = true
 acacia-core = { path = "../../../../acacia-core" }
 acacia-ecs = { path = "../../../../acacia-ecs" }
@@ -16,7 +14,6 @@ acacia-editor = { path = "../../../../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
-acacia-graph = { path = "../../../../acacia-graph", optional = true }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
@@ -69,9 +66,6 @@ default = [
 editor-package-acacia-animation3d = [
     "acacia-editor/editor-package-acacia-animation3d",
     "acacia-editor-host/editor-package-acacia-animation3d",
-    "dep:acacia-animation3d",
-    "dep:acacia-animation3d-editor",
-    "acacia-animation3d-editor/host",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
@@ -111,7 +105,6 @@ editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-host/editor-package-acacia-animation2d",
-    "acacia-animation3d-editor?/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -163,9 +156,6 @@ editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-editor/editor-package-acacia-graph",
     "acacia-editor-host/editor-package-acacia-graph",
-    "dep:acacia-graph",
-    "acacia-animation3d?/graph-authoring",
-    "acacia-animation3d-editor?/graph",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",

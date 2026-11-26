@@ -270,14 +270,14 @@ animation-inspection-panel-close: import-fixture-worker
 [metadata("id=animation.assets.sprite-clip.frames", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-sprite-clip-frames: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration animation_sprite::authoring::frames_reorder_and_are_added_and_removed_with_undo_and_redo -- --exact
+    cargo test --locked -p acacia-animation3d-editor --features runtime,host,graph,animation2d,shell --test integration shell::animation_sprite::authoring::frames_reorder_and_are_added_and_removed_with_undo_and_redo -- --exact
 
 # Animation assets: sprite clip edits survive saving and reopening the project
 [private, group("animation")]
 [metadata("id=animation.assets.save-reopen.sprite-clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-save-reopen-sprite-clip: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration animation_sprite::authoring::edits_survive_saving_and_reopening_the_project -- --exact
+    cargo test --locked -p acacia-animation3d-editor --features runtime,host,graph,animation2d,shell --test integration shell::animation_sprite::authoring::edits_survive_saving_and_reopening_the_project -- --exact
 
 # Animation assets: a playback channel plays its states from the preview panel
 [private, group("animation")]

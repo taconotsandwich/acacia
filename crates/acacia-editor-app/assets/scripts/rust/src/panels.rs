@@ -217,10 +217,7 @@ pub(crate) struct Panels(Vec<Box<dyn ShellPanel>>);
 
 impl Default for Panels {
     fn default() -> Self {
-        let mut providers: Vec<_> = SHELL_PANELS
-            .iter()
-            .chain(crate::shell_packages::OWN_PANELS.iter().copied())
-            .collect();
+        let mut providers: Vec<_> = SHELL_PANELS.iter().collect();
         providers.sort_by_key(|provider| provider.package);
         Self(
             providers

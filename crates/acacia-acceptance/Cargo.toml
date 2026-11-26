@@ -68,14 +68,14 @@ shell-overlays = [
 ]
 # The package editors' panels in the editor shell, through a live editor host,
 # where a panel's tests span two packages: the Graph panel authoring 3D
-# animation graphs, which the shell's Animation panel previews.
+# animation graphs, which the Animation panel previews.
 shell-panels = [
     "import-worker-fixtures",
     "acacia-graph",
+    "acacia-animation2d",
     "acacia-animation3d",
     "dep:acacia-editor-ui",
-    "acacia-editor-ui/editor-package-acacia-animation2d",
-    "acacia-editor-ui/editor-package-acacia-animation3d",
+    "acacia-animation3d-editor/shell",
     "acacia-graph-editor/shell",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
@@ -280,6 +280,7 @@ acacia-rendering3d = [
     "dep:acacia-material",
     "dep:acacia-render3d",
     "acacia-tween?/camera-3d",
+    "acacia-editor-ui?/editor-package-acacia-rendering3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",

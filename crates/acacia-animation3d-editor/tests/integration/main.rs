@@ -4,6 +4,10 @@ mod inspection;
 
 #[cfg(all(feature = "host", feature = "graph"))]
 mod host;
+// The Animation panel in the editor shell, which registers with the shell from
+// this crate's `shell` module.
+#[cfg(all(feature = "shell", feature = "animation2d", feature = "graph"))]
+mod shell;
 
 fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
     acacia_editor_runtime::INSPECTION_PROVIDERS

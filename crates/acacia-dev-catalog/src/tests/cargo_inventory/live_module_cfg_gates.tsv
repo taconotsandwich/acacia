@@ -3,6 +3,7 @@ acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-ph
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
 acacia-acceptance	integration	animation2d_audio	all(+acacia-animation2d,+acacia-animation3d,+acacia-audio,+acacia-editor)
+acacia-acceptance	integration	animation3d_rendering3d	all(+acacia-rendering3d,+shell-panels)
 acacia-acceptance	integration	animation_physics3d	all(+acacia-animation3d,+acacia-physics3d)
 acacia-acceptance	integration	audio_play	all(+acacia-audio,+acacia-editor,any(+acacia-input,+acacia-rendering))
 acacia-acceptance	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
@@ -28,6 +29,7 @@ acacia-acceptance	integration	timeline_rendering	all(+acacia-editor,+acacia-rend
 acacia-acceptance	integration	tween_camera_targets	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)
 acacia-acceptance	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
 acacia-animation3d-editor	integration	host	all(+graph,+host)
+acacia-animation3d-editor	integration	shell	all(+animation2d,+graph,+shell)
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution
 acacia-audio	integration	source_graph_replacement	+test-support
@@ -50,9 +52,6 @@ acacia-editor-runtime	render_frame	game_view_water	all(+editor-package-acacia-re
 acacia-editor-runtime	render_frame	imported_fbx	all(+editor-package-acacia-animation3d,+editor-package-acacia-import-fbx)
 acacia-editor-runtime	render_frame	player_parity	+editor-package-acacia-rendering2d
 acacia-editor-runtime	render_frame	shared_frames	+editor-package-acacia-rendering2d
-acacia-editor-ui	integration	ik	+editor-package-acacia-animation3d
-acacia-editor-ui	integration	montage	+editor-package-acacia-animation3d
-acacia-editor-ui	integration	skeletal_clip	+editor-package-acacia-animation3d
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host

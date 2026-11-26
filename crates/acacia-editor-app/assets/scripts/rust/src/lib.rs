@@ -14,8 +14,6 @@ use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
 pub mod actions;
-#[cfg(feature = "editor-package-acacia-animation2d")]
-mod animation;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;

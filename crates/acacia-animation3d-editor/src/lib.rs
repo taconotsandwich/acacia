@@ -32,6 +32,9 @@ pub mod retarget_authoring;
 pub mod routes;
 #[cfg(feature = "host")]
 pub mod session;
+// The Animation panel and the asset preview's skeleton in the editor shell.
+#[cfg(feature = "shell")]
+mod shell;
 
 #[cfg(all(test, feature = "host"))]
 #[path = "tests/project/retarget/transaction/fixture.rs"]

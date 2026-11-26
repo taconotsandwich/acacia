@@ -72,6 +72,11 @@ mod tween_camera_targets;
     feature = "acacia-audio"
 ))]
 mod animation2d_audio;
+// The Animation panel's 3D previews in the editor shell, which the 3D renderer
+// draws: a skeletal clip's pose, and an inverse kinematics target dragged in
+// the asset preview.
+#[cfg(all(unix, feature = "shell-panels", feature = "acacia-rendering3d"))]
+mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
 // Audio in Play beside input, and beside the Game View it presents into. The

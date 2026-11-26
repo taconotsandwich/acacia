@@ -87,24 +87,6 @@ impl AssetPreview {
                 self.hovered = None;
             }
         }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            let mode = match event.authored_id() {
-                "preview-skeleton-rest" => Some(acacia_editor::state::SkeletonPreviewMode::Rest),
-                "preview-skeleton-bind" => Some(acacia_editor::state::SkeletonPreviewMode::Bind),
-                "preview-skeleton-overlay" => {
-                    Some(acacia_editor::state::SkeletonPreviewMode::Overlay)
-                }
-                _ => None,
-            };
-            if let Some(mode) = mode {
-                session.with_session(move |session| {
-                    session.presentation_mut().skeleton_preview_mode = mode
-                })?;
-                session.with_services(|services| services.render().request_asset_preview(3));
-                return Some(Ok(()));
-            }
-        }
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let mode = match event.authored_id() {
                 "preview-mode-document" => Some(UiDocumentPreviewMode::Document),
@@ -168,10 +150,7 @@ impl AssetPreview {
         if !self.has_image {
             return Ok(());
         }
-        #[cfg(all(
-            feature = "editor-package-acacia-animation3d",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         if self.skeleton
             && let Event::Move(point) = &transition
         {
@@ -217,47 +196,14 @@ impl AssetPreview {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
+        skeleton: bool,
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let (label, detail, message, has_preview) = asset_preview_context(snapshot, &structure);
         let asset = selected_asset(snapshot);
         let source = asset.and_then(|asset| css_source_preview(snapshot, asset));
         self.selectable = asset.is_some_and(is_ui_document_asset);
-        self.skeleton = snapshot.skeleton_inspection.is_some();
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
-            use acacia_animation3d_editor::motion_database_authoring::MotionDatabaseEditorSnapshot;
-            use acacia_animation3d_editor::retarget_authoring::RetargetEditorSnapshot;
-            self.skeleton |= snapshot
-                .extensions
-                .get::<RetargetEditorSnapshot>()
-                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
-            self.skeleton |=
-                acacia_animation3d_editor::presentation::clip_preview::selected_clip_preview(
-                    snapshot,
-                )
-                .is_some();
-            self.skeleton |= snapshot
-                .extensions
-                .get::<MontageEditorSnapshot>()
-                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
-            self.skeleton |= snapshot
-                .extensions
-                .get::<MotionDatabaseEditorSnapshot>()
-                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
-        }
-        #[cfg(all(
-            feature = "editor-package-acacia-animation3d",
-            feature = "editor-package-acacia-graph"
-        ))]
-        {
-            use acacia_animation3d_editor::ik_authoring::IkPanelView;
-            self.skeleton |= snapshot
-                .extensions
-                .get::<IkPanelView>()
-                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
-        }
+        self.skeleton = skeleton || snapshot.skeleton_inspection.is_some();
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
         self.control.transition(

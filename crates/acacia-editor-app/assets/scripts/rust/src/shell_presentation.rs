@@ -299,8 +299,17 @@ impl EditorShell {
         self.asset_drag.publish(&mut commands);
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
-        self.asset_preview
-            .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
+        let skeleton = self
+            .panels
+            .iter()
+            .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
+        self.asset_preview.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
+            skeleton,
+        );
         for panel in self.panels.iter_mut() {
             panel.publish(
                 &mut commands,

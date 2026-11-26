@@ -1,4 +1,5 @@
-//! The shell's test helpers the Graph panel's 3D animation tests use.
+//! The shell's test helpers the Graph panel's 3D animation tests use, and the
+//! Animation panel's 3D preview tests beside them.
 
 use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;

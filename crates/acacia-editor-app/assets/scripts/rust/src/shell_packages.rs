@@ -49,11 +49,3 @@ impl EditorShell {
 pub(super) fn shows(dock_frame: Option<&dock::DockFrame>, panel: &str) -> bool {
     dock_frame.is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == panel))
 }
-
-/// The package panels the shell still holds. A registration in this crate's
-/// own linkme slice would be unsafe code, so these join the slice's providers
-/// by hand until their package editor crates take them.
-pub(crate) static OWN_PANELS: &[&panels::ShellPanelProvider] = &[
-    #[cfg(feature = "editor-package-acacia-animation2d")]
-    &crate::animation::ANIMATION_PANEL,
-];

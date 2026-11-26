@@ -236,9 +236,6 @@ mod viewport_overlays;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/skeletal_clip.rs"]
-mod skeletal_clip;
 
 #[path = "editor/ui_documents.rs"]
 mod ui_documents;
@@ -269,21 +266,6 @@ mod settings;
 
 #[path = "editor/shell.rs"]
 mod shell;
-
-#[path = "editor/animation.rs"]
-mod animation;
-#[path = "editor/animation_sprite.rs"]
-mod animation_sprite;
-
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/ik.rs"]
-mod ik;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "editor/montage.rs"]
-mod montage;
-
-#[path = "editor/motion_database.rs"]
-mod motion_database;
 
 #[path = "editor/build.rs"]
 mod build;
