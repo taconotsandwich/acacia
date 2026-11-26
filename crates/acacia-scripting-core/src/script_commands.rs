@@ -146,11 +146,6 @@ pub enum CoreCommand {
         entity: Entity,
         rotation: f32,
     },
-    #[cfg(all(feature = "managed", feature = "dimension-2d"))]
-    SetCamera2D {
-        entity: Entity,
-        camera: PendingCamera2D,
-    },
     #[cfg(feature = "managed")]
     SetName {
         entity: Entity,

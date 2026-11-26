@@ -1,9 +1,7 @@
 pub fn register() {
     struct Package;
 
-    acacia_scripting_ffi::package_hooks::register_plugin_build_hook::<Package>(
-        crate::camera2d::install_projection_adapters,
-    );
+    crate::camera2d::register();
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
         crate::component_probe::exists,
     );

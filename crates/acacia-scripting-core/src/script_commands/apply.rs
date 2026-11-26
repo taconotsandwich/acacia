@@ -321,12 +321,6 @@ pub fn apply_core_commands(
                     lt.rotation = rotation;
                 }
             }
-            #[cfg(all(feature = "managed", feature = "dimension-2d"))]
-            CoreCommand::SetCamera2D { entity, camera } => {
-                if world.is_alive(entity) {
-                    crate::ffi::camera_2d::write_camera_2d(world, entity, camera);
-                }
-            }
             #[cfg(feature = "managed")]
             CoreCommand::SetName { entity, name } => {
                 if world.is_alive(entity) {
