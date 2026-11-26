@@ -1,5 +1,6 @@
-//! The systems tests that reach both paint and input: they paint a frame and
-//! route events against what it drew.
+//! The systems tests that reach more than one layer: they paint a frame and
+//! route events against what it drew, or run the frame a script is scheduled
+//! in.
 
 use crate::popup::UiPopupAnchor;
 use crate::systems::input::tests::*;
@@ -10,6 +11,7 @@ use crate::tests::px_value;
 
 mod gallery;
 mod retained_collections;
+mod script;
 include!("interaction_policy.rs");
 mod canvas_mount;
 mod caret_blink;
@@ -35,3 +37,4 @@ include!("scrollbars.rs");
 include!("scrollbar_style.rs");
 include!("scrollbar_buttons.rs");
 include!("split.rs");
+include!("masks.rs");

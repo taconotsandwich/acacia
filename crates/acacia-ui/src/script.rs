@@ -51,4 +51,4 @@ pub use systems::{
 
 #[cfg(test)]
 #[path = "tests/script/mod.rs"]
-mod tests;
+pub(crate) mod tests;

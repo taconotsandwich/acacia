@@ -8,7 +8,7 @@ use acacia_ui_paint::{UiLayerId, UiLayerStep};
 
 /// Paint `html`, with `promoted` naming the elements the compositor is
 /// carrying an opacity for -- which is what asks for a layer today.
-fn layered_canvas(html: &str, promoted: &[(&str, f32)]) -> (World, acacia_core::Entity) {
+pub(in crate::systems) fn layered_canvas(html: &str, promoted: &[(&str, f32)]) -> (World, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(html, 200, 300);
     let carried: Vec<(u32, f32)> = promoted
         .iter()
