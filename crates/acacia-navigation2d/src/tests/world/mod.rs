@@ -1,0 +1,124 @@
+use super::*;
+
+/// Squares at `[0, 1]²` and `[1, 2] x [0, 1]`, the second with area 3.
+fn two_squares(agent_type_id: u32) -> NavMesh2D {
+    let square = |min: Vec2| vec![min, min + Vec2::X, min + Vec2::ONE, min + Vec2::Y];
+    NavMesh2D::from_convex_polygons(
+        agent_type_id,
+        &[(square(Vec2::ZERO), 0), (square(Vec2::X), 3)],
+    )
+    .expect("the test mesh is valid")
+}
+
+const START: Vec2 = Vec2::new(0.5, 0.5);
+const GOAL: Vec2 = Vec2::new(1.5, 0.5);
+
+#[test]
+fn loads_and_unloads_bump_the_generation() {
+    let mut world = NavigationWorld2D::new();
+    assert_eq!(world.navmesh_generation(3), 0);
+
+    world.load_navmesh(3, two_squares(3));
+    world.load_navmesh(1, two_squares(1));
+    assert_eq!(world.navmesh_generation(3), 1);
+    assert_eq!(world.loaded_agent_types(), vec![1, 3]);
+
+    world.load_navmesh(3, two_squares(3));
+    assert_eq!(world.navmesh_generation(3), 2);
+
+    world.unload_navmesh(3);
+    assert_eq!(world.navmesh_generation(3), 3);
+    assert!(world.get_query(3).is_none());
+    assert_eq!(world.loaded_agent_types(), vec![1]);
+    assert_eq!(world.navmesh_generation(1), 1);
+}
+
+#[test]
+fn queries_answer_through_the_agent_type_navmesh() {
+    let mut world = NavigationWorld2D::new();
+    world.load_navmesh(2, two_squares(2));
+    let query = world.get_query(2).expect("loaded");
+
+    assert_eq!(
+        world.find_path(START, GOAL, 2),
+        query.find_path(START, GOAL)
+    );
+    assert_eq!(
+        world.sample_position(Vec2::new(0.5, -0.5), 1.0, 2),
+        query.sample_position(Vec2::new(0.5, -0.5), 1.0)
+    );
+    assert_eq!(
+        world.raycast(START, GOAL, 2),
+        Some(query.raycast(START, GOAL))
+    );
+    assert!(world.is_reachable(START, GOAL, 2));
+}
+
+#[test]
+fn queries_without_a_navmesh_find_nothing() {
+    let world = NavigationWorld2D::new();
+
+    assert!(world.find_path(START, GOAL, 0).is_empty());
+    assert!(world.find_path_async(START, GOAL, 0).wait().is_empty());
+    assert_eq!(world.sample_position(START, 1.0, 0), None);
+    assert_eq!(world.raycast(START, GOAL, 0), None);
+    assert!(!world.is_reachable(START, GOAL, 0));
+}
+
+#[test]
+fn async_paths_match_sync_paths_and_are_taken_once() {
+    let mut world = NavigationWorld2D::new();
+    world.load_navmesh(0, two_squares(0));
+    let expected = world.find_path(START, GOAL, 0);
+    assert!(!expected.is_empty());
+
+    assert_eq!(world.find_path_async(START, GOAL, 0).wait(), expected);
+
+    let mut handle = world.find_path_async(START, GOAL, 0);
+    let path = loop {
+        if let Some(path) = handle.try_take() {
+            break path;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!(path, expected);
+    assert!(!handle.is_complete());
+    assert_eq!(handle.try_take(), None);
+}
+
+#[test]
+fn ready_handles_hold_their_path() {
+    let mut handle = PathHandle2D::ready(NavPath2D::from_waypoints(vec![START, GOAL], GOAL));
+
+    assert!(handle.is_complete());
+    assert_eq!(
+        handle.try_take().map(|path| path.waypoints().len()),
+        Some(2)
+    );
+    assert!(!handle.is_complete());
+    assert!(PathHandle2D::ready_empty().wait().is_empty());
+}
+
+#[test]
+fn synced_area_costs_reach_loaded_and_later_navmeshes() {
+    let mut world = NavigationWorld2D::new();
+    world.load_navmesh(5, two_squares(5));
+    let mut costs = NavAreaCosts::default();
+    costs.set(5, 3, 0.0).expect("area 3 takes a cost");
+
+    world.sync_area_costs(&costs);
+    assert!(world.find_path(START, GOAL, 5).is_empty());
+
+    world.load_navmesh(5, two_squares(5));
+    world.load_navmesh(6, two_squares(6));
+    assert_eq!(
+        world.get_query(5).map(|query| query.area_cost(3)),
+        Some(0.0)
+    );
+    assert_eq!(
+        world.get_query(6).map(|query| query.area_cost(3)),
+        Some(1.0)
+    );
+    assert!(!world.is_reachable(START, GOAL, 5));
+    assert!(world.is_reachable(START, GOAL, 6));
+}
