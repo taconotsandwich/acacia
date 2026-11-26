@@ -49,6 +49,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -95,6 +96,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-import",
  "acacia-import-cli",
@@ -107,6 +109,8 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d",
+ "acacia-particles3d",
  "acacia-paths",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -123,6 +127,8 @@ dependencies = [
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-shader",
+ "acacia-shader-aot",
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
@@ -131,6 +137,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-paint",
  "acacia-validation",
+ "acacia-vfx",
  "acacia-water",
  "acacia-window",
  "base64 0.23.1",
@@ -140,6 +147,7 @@ dependencies = [
  "glam 0.34.2",
  "goblin",
  "libc",
+ "pollster 1.0.1",
  "semver",
  "serde",
  "serde_json",
@@ -151,6 +159,7 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-javascript",
  "wasmparser",
+ "wgpu",
 ]
 
 [[package]]
@@ -1139,6 +1148,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles3d",
  "acacia-paths",
  "acacia-physics2d",
@@ -1841,6 +1851,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -1855,7 +1866,6 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
- "acacia-vfx",
  "acacia-water",
  "serde",
  "serde_json",
@@ -3068,6 +3078,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-particles2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-physics2d",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-vfx",
+ "glam 0.34.2",
+ "serde",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-particles2d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -3077,6 +3109,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-particles2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
@@ -3654,6 +3687,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -3743,6 +3777,7 @@ dependencies = [
  "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles2d-ffi",
  "acacia-particles3d",
  "acacia-particles3d-ffi",
@@ -3965,6 +4000,7 @@ dependencies = [
  "acacia-material",
  "acacia-mesh",
  "acacia-node",
+ "acacia-particles2d",
  "acacia-particles3d",
  "acacia-post",
  "acacia-process-supervisor",
@@ -4539,11 +4575,7 @@ dependencies = [
  "acacia-loader",
  "acacia-module-files",
  "acacia-node",
- "acacia-physics2d",
- "acacia-post",
  "acacia-render",
- "acacia-render2d",
- "acacia-render3d",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-wgsl-minify",
@@ -4562,7 +4594,6 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
- "wgpu",
 ]
 
 [[package]]

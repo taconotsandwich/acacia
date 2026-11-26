@@ -5,12 +5,10 @@ use acacia_node::NodeComponentRegistry;
 /// The particle system components this build registers: name and
 /// descriptor key.
 const EMITTERS: &[(&str, &str)] = &[
-    #[cfg(feature = "particles2d")]
     (
         "CpuParticleSystem2D",
         "acacia.particles2d.CpuParticleSystem2D",
     ),
-    #[cfg(feature = "particles2d")]
     (
         "GpuParticleSystem2D",
         "acacia.particles2d.GpuParticleSystem2D",
@@ -20,7 +18,7 @@ const EMITTERS: &[(&str, &str)] = &[
 #[test]
 fn registers_each_emitter_under_its_particle_key() {
     let mut registry = NodeComponentRegistry::new();
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
 
     for &(name, key) in EMITTERS {
         let descriptor = registry
@@ -33,7 +31,7 @@ fn registers_each_emitter_under_its_particle_key() {
 #[test]
 fn descriptor_exposes_every_authored_field() {
     let mut registry = NodeComponentRegistry::new();
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
 
     for &(name, _) in EMITTERS {
         let descriptor = registry.get_by_name(name).unwrap();
@@ -66,9 +64,9 @@ fn descriptor_exposes_every_authored_field() {
 #[test]
 fn registration_is_idempotent() {
     let mut registry = NodeComponentRegistry::new();
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
     // Re-running must not panic or duplicate.
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
     for &(name, _) in EMITTERS {
         assert!(registry.get_by_name(name).is_some(), "{name}");
     }
@@ -77,11 +75,10 @@ fn registration_is_idempotent() {
 #[test]
 fn each_dimension_groups_its_cpu_and_gpu_systems_under_its_parent_key() {
     let mut registry = NodeComponentRegistry::new();
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
     // Twice, so a re-registration is seen not to repeat a member.
-    register_emitter_descriptors(&mut registry);
+    register_particle_system_2d_descriptors(&mut registry);
 
-    #[cfg(feature = "particles2d")]
     assert_eq!(
         registry.group_members(&DescriptorKey::new("acacia.particles2d.ParticleSystem2D").unwrap()),
         ["CpuParticleSystem2D", "GpuParticleSystem2D"]

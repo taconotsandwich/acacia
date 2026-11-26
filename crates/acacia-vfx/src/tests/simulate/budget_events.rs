@@ -191,9 +191,9 @@ fn death_events_not_captured_when_disabled() {
 struct AlwaysHitProvider;
 
 impl CollisionProvider for AlwaysHitProvider {
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
         assert_eq!(layers, 0xA5A5);
-        Some(ParticleCollisionEvent::new(
+        Some(CollisionHit::new(
             curr,
             (prev - curr).normalize_or_zero(),
             Some(Entity::new(42, 1)),

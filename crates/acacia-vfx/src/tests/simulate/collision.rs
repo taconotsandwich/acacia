@@ -23,7 +23,7 @@ impl PlaneProvider {
         }
     }
 
-        fn with_layers(normal: Vec3, expect_layers: u32) -> Self {
+    fn with_layers(normal: Vec3, expect_layers: u32) -> Self {
         Self {
             normal,
             queries: std::cell::Cell::new(0),
@@ -31,13 +31,13 @@ impl PlaneProvider {
         }
     }
 
-        fn queries(&self) -> u32 {
+    fn queries(&self) -> u32 {
         self.queries.get()
     }
 }
 
 impl CollisionProvider for PlaneProvider {
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
         self.queries.set(self.queries.get() + 1);
         assert_eq!(
             layers, self.expect_layers,
@@ -50,7 +50,7 @@ impl CollisionProvider for PlaneProvider {
         }
         // Fraction of the segment consumed before the plane is reached.
         let t = before / (before - after);
-        Some(ParticleCollisionEvent::new(
+        Some(CollisionHit::new(
             prev + (curr - prev) * t,
             self.normal,
             None,
@@ -79,11 +79,7 @@ fn colliding_effect(speed: f32, mut collision: CollisionConfig) -> ParticleEffec
 }
 
 /// Step a fresh emitter at `+Y` once for a second, aimed along `aim`.
-fn launch(
-    effect: &ParticleEffect,
-    provider: &dyn CollisionProvider,
-    aim: Vec3,
-) -> TestCpuSystem {
+fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vec3) -> TestCpuSystem {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     let mut env = Env::at(Vec3::new(0.0, 1.0, 0.0));
@@ -388,10 +384,9 @@ fn a_ribbon_records_the_bounced_position() {
     assert_eq!(trails[0][0], emitter.particles().positions()[0]);
 }
 
-#[cfg(feature = "particles2d")]
 #[test]
 fn the_response_applies_to_two_dimensional_emitters() {
-    use crate::particles2d::CpuParticleSystem2D;
+    use crate::test_support::components::TestCpuSystem2D;
 
     let mut effect = colliding_effect(
         2.0,
@@ -402,7 +397,7 @@ fn the_response_applies_to_two_dimensional_emitters() {
     );
     effect.shape = EmitterShapeDesc::Edge { length: 0.0 };
     let provider = PlaneProvider::new(Vec3::Y);
-    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem2D::from_ref(AssetRef::new(AssetId::new()));
     emitter.max_particles = 100;
     // Turn the edge's +Y launch half a turn, straight down.
     let mut env = Env::at(Vec2::new(0.0, 1.0));

@@ -342,7 +342,7 @@ acacia-physics2d = [
     "acacia-script-cs?/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
-    "acacia-vfx?/physics-2d",
+    "acacia-particles2d?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -411,7 +411,7 @@ acacia-particles2d = [
     "acacia-rendering2d",
     "internal-particles",
     "acacia-script-cs?/acacia-particles2d",
-    "acacia-vfx/particles2d",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
@@ -628,6 +628,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 # Video UI and audio playback (default features = ui + audio). Decoding is the
 # crate's own AV1 backend -- a player links nothing copyleft, which

@@ -1,4 +1,5 @@
 use super::*;
+use crate::events::CollisionHit;
 mod culling;
 use std::sync::Arc;
 
@@ -8,8 +9,9 @@ use glam::{Quat, Vec2, Vec3};
 use crate::effect::{Burst, SubEmitterEventDesc};
 use crate::emitter::StopBehavior;
 use crate::emitter::{ParticleSystemComponent, ParticleSystemExt};
-use crate::events::{CollisionMode, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::{CollisionMode, CollisionProvider};
 use crate::test_support::components::{TestCpuSystem, TestGpuSystem};
+use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
 use crate::test_support::rate_effect;
 use crate::test_support::step_colliding;
 use crate::value::ParticleValue;
@@ -78,12 +80,8 @@ struct AlwaysHit {
 }
 
 impl CollisionProvider for AlwaysHit {
-    fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<ParticleCollisionEvent> {
-        Some(ParticleCollisionEvent::new(
-            self.position,
-            self.normal,
-            None,
-        ))
+    fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<CollisionHit> {
+        Some(CollisionHit::new(self.position, self.normal, None))
     }
 }
 
@@ -351,15 +349,14 @@ fn a_childs_own_sub_emitters_are_not_released() {
 // 2D
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles2d")]
 #[test]
 fn a_2d_emitter_releases_children_the_same_way() {
-    use crate::particles2d::CpuParticleSystem2D;
+    use crate::test_support::components::TestCpuSystem2D;
 
     let child_id = child_ref();
     let parent = parent_effect(3, vec![sub(SubEmitterEventDesc::Birth, child_id, 2)]);
     let child = child_effect();
-    let mut emitter = CpuParticleSystem2D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem2D::from_ref(AssetRef::nil());
     let origin = Vec2::new(4.0, -1.0);
 
     emitter.simulate_step(&parent, STEP, origin, 0.0);
@@ -430,17 +427,17 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
         velocity: Vec3::Y,
         seed: 5,
     }];
-    let deaths = [ParticleDeathEvent::new(
+    let deaths = [TestDeathEvent::new(
         Vec3::new(1.0, 2.0, 3.0),
         Vec3::new(4.0, 5.0, 6.0),
         1.0,
     )];
-    let collisions = [ParticleCollisionEvent::new(
+    let collisions = [TestCollisionEvent::new(
         Vec3::new(7.0, 8.0, 9.0),
         Vec3::NEG_Z,
         None,
     )];
-    let sources = TriggerSources::<Vec3> {
+    let sources = TriggerSources::<Vec3, crate::test_support::events::TestEvents> {
         births: &births,
         deaths: &deaths,
         death_seeds: &[7],
@@ -471,7 +468,7 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
     .map(|event| sources.get(event, 0).map(|point| point.seed));
     assert_eq!(seeds, [Some(5), Some(7), Some(9)]);
 
-    let empty = TriggerSources::<Vec3> {
+    let empty = TriggerSources::<Vec3, crate::test_support::events::TestEvents> {
         births: &[],
         deaths: &[],
         death_seeds: &[],
@@ -516,11 +513,11 @@ fn advancing_a_child_ignores_a_non_finite_delta() {
         .push(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
 
     let child = CompiledEffect::compile(&child_effect());
-    advance(&mut state, &child, f32::NAN);
+    advance::<_, crate::test_support::events::TestEvents>(&mut state, &child, f32::NAN);
     assert_eq!(state.elapsed(), 0.0);
     assert_eq!(state.particles().positions()[0], Vec3::ZERO);
 
-    advance(&mut state, &child, 0.5);
+    advance::<_, crate::test_support::events::TestEvents>(&mut state, &child, 0.5);
     assert_eq!(state.elapsed(), 0.5);
     assert_eq!(state.particles().positions()[0], Vec3::new(0.5, 0.0, 0.0));
 }

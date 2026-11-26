@@ -29,8 +29,6 @@ mod lod;
 mod mesh_source;
 mod node_descriptors;
 mod parameters;
-#[cfg(feature = "particles2d")]
-mod particles2d;
 mod plugin;
 mod random;
 mod render;
@@ -62,16 +60,11 @@ pub use effect::{
 pub use emitter::{
     EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior,
 };
-pub use events::{
-    CollisionConfig, CollisionMode, EventConfig, ParticleCollisionEvent, ParticleDeathEvent,
-    ParticleDimension, ParticleSystemFinishedEvent,
-};
+pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
 pub use parameters::{
     ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
 };
-#[cfg(feature = "particles2d")]
-pub use particles2d::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::{
     CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget,
@@ -89,10 +82,6 @@ pub mod spec {}
 /// should not depend on it.
 #[doc(hidden)]
 pub mod unstable {
-    pub use crate::node_descriptors::register_emitter_descriptors;
-    #[cfg(feature = "particles2d")]
-    pub use crate::particles2d::register_particle_system_2d_descriptors;
-
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
 
@@ -104,8 +93,8 @@ pub mod unstable {
         pub use crate::compiled::CompiledEffectCache;
         pub use crate::emitter::system;
         pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
-        pub use crate::events::CollisionProvider;
-        pub use crate::events::kit::{ParticleEventRecords, ParticleEvents};
+        pub use crate::events::kit::ParticleEvents;
+        pub use crate::events::{CollisionHit, CollisionProvider};
         pub use crate::geometry::VfxGeometryVertex;
         pub use crate::loader::ParticleEffectLoader;
         pub use crate::mesh_source::{
@@ -145,46 +134,5 @@ pub mod unstable {
         } else {
             world.insert_resource(crate::render_gpu::GpuReadbackOff);
         }
-    }
-
-    /// Live particles for a
-    /// [`GpuParticleSystem2D`](crate::GpuParticleSystem2D).
-    #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
-    pub fn read_gpu_particles_2d(
-        world: &acacia_ecs::world::World,
-        entity: Entity,
-    ) -> Option<Vec<crate::Particle2D>> {
-        crate::render_gpu::read_gpu_particles_2d(world, entity)
-    }
-
-    use crate::{
-        ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
-    };
-    use acacia_core::Entity;
-    use glam::Vec3;
-
-    /// A death event as the simulation reports it, for tests that feed the
-    /// event readers. It names [`Entity::PLACEHOLDER`] as its 3D emitter.
-    pub fn death_event(position: Vec3, velocity: Vec3, lifetime: f32) -> ParticleDeathEvent {
-        ParticleDeathEvent::new(position, velocity, lifetime)
-    }
-
-    /// A collision event as the simulation reports it, for tests that feed
-    /// the event readers. It names [`Entity::PLACEHOLDER`] as its 3D emitter.
-    pub fn collision_event(
-        position: Vec3,
-        normal: Vec3,
-        collided: Option<Entity>,
-    ) -> ParticleCollisionEvent {
-        ParticleCollisionEvent::new(position, normal, collided)
-    }
-
-    /// A finished event as the simulation reports it, for tests that feed
-    /// the event readers.
-    pub fn finished_event(
-        emitter: Entity,
-        dimension: ParticleDimension,
-    ) -> ParticleSystemFinishedEvent {
-        ParticleSystemFinishedEvent::new(emitter, dimension)
     }
 }

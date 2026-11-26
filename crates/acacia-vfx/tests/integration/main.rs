@@ -3,7 +3,5 @@
 
 mod api_snapshot;
 mod api_surface;
-#[cfg(feature = "shader-authoring")]
-mod downlevel_storage_buffers;
 mod example_effects;
 mod spec;

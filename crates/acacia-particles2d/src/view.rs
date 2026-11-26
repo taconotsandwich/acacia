@@ -5,7 +5,7 @@ use acacia_render2d::{
 use glam::{Vec2, Vec3};
 
 use super::{CpuParticleSystem2D, GpuParticleSystem2D};
-use crate::unstable::component_kit::{
+use acacia_vfx::unstable::component_kit::{
     VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view,
 };
 
@@ -38,9 +38,9 @@ pub(crate) fn register(world: &mut World) {
             prepare_draw_order: |world| {
                 if let Some(camera) = camera_position(world) {
                     let mask = camera_mask(world);
-                    crate::unstable::component_kit::prepare_particle_draw_order(
+                    acacia_vfx::unstable::component_kit::prepare_particle_draw_order(
                         world,
-                        crate::ParticleDimension::D2,
+                        acacia_vfx::ParticleDimension::D2,
                         camera,
                         mask,
                     );

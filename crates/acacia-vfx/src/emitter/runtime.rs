@@ -330,7 +330,7 @@ fn release_cpu_children<V: SimVec, E: ParticleEvents>(
     }
     for (index, sub) in core.sub_emitters.iter_mut().enumerate() {
         if let Some(Some(child)) = children.get(index) {
-            advance(sub, child, dt);
+            advance::<V, E>(sub, child, dt);
         }
     }
 }

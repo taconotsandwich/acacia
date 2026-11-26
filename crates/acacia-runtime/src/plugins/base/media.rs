@@ -27,7 +27,10 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
         if config.has_package("acacia-particles3d") {
             app.add_plugin(acacia_particles3d::ParticlePlugin3D);
         }
-        app.add_plugin(acacia_vfx::VfxPlugin);
+        #[cfg(feature = "acacia-particles2d")]
+        if config.has_package("acacia-particles2d") {
+            app.add_plugin(acacia_particles2d::ParticlePlugin2D);
+        }
     }
     // `VideoPlugin` registers the `VideoClip` loader, playback state, and UI
     // video systems before the startup scene begins updating.

@@ -160,6 +160,10 @@ acacia-rendering = [
     "dep:acacia-image",
     "dep:acacia-render",
     "dep:acacia-rendering-ffi",
+    "dep:acacia-gpu-test-support",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
+    "acacia-shader-aot/acacia-rendering",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -412,12 +416,16 @@ acacia-particles2d = [
     "acacia-editor-runtime?/editor-package-acacia-particles2d",
     "acacia-import?/acacia-particles2d",
     "acacia?/acacia-particles2d",
+    "dep:acacia-vfx",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-particles3d",
     "acacia-import?/acacia-particles3d",
     "acacia?/acacia-particles3d",
+    "dep:acacia-vfx",
+    "dep:acacia-particles3d",
 ]
 acacia-water = [
     "acacia-rendering3d",
@@ -440,6 +448,12 @@ acacia-platform-ios-sim = ["acacia-platform-build"]
 acacia-platform-web = ["acacia-platform-build"]
 
 [dependencies]
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"], optional = true }
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", optional = true }
+acacia-particles3d = { path = "../acacia-particles3d", optional = true }
 acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
 acacia = { path = "../acacia", default-features = false, features = ["std"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
@@ -475,11 +489,11 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-pkg = { path = "../acacia-pkg" }
-acacia-post = { path = "../acacia-post", optional = true }
+acacia-post = { path = "../acacia-post", features = ["shader-authoring", "post3d"], optional = true }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
-acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
@@ -520,6 +534,8 @@ libc = "=0.2.191"
 sha2.workspace = true
 
 [dev-dependencies]
+pollster.workspace = true
+wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 goblin = "=0.10.7"
 tree-sitter = "=0.27.1"

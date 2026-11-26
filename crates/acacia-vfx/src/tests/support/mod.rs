@@ -1,6 +1,7 @@
 //! Fixtures and stepping helpers shared by the unit tests.
 
 pub(crate) mod components;
+pub(crate) mod events;
 pub(crate) mod systems;
 
 use crate::budget::VfxBudget;
@@ -60,8 +61,7 @@ macro_rules! impl_test_emitter {
 }
 
 impl_test_emitter!(crate::test_support::components::TestCpuSystem, glam::Vec3);
-#[cfg(feature = "particles2d")]
-impl_test_emitter!(crate::particles2d::CpuParticleSystem2D, glam::Vec2);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem2D, glam::Vec2);
 
 /// What one test step runs against besides the emitter and its effect.
 pub(crate) struct Env<'a, V: SimVec> {

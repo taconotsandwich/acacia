@@ -63,6 +63,7 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
@@ -147,7 +148,7 @@ acacia-physics2d = [
     "acacia-ui?/dimension-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
-    "acacia-vfx?/physics-2d",
+    "acacia-particles2d?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -227,7 +228,7 @@ acacia-particles2d = [
     "acacia-rendering2d",
     "dep:acacia-vfx",
     "acacia-rendering",
-    "acacia-vfx/particles2d",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",

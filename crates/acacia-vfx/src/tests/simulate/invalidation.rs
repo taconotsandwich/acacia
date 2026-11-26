@@ -126,13 +126,3 @@ unresolved_transition!(
     simulate_fixture,
     world_fixture
 );
-
-#[cfg(feature = "particles2d")]
-unresolved_transition!(
-    unresolved_effect_invalidates_2d_metadata,
-    CpuParticleSystem2D,
-    GpuParticleSystem2D,
-    Vec2,
-    particle_simulate_2d,
-    |id, effect: &ParticleEffect| world_2d(id, effect, None)
-);

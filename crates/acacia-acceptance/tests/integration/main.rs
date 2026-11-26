@@ -57,3 +57,6 @@ mod tilemap3d_physics3d;
 mod tilemap_physics2d;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
+
+#[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+mod particle_dimensions;

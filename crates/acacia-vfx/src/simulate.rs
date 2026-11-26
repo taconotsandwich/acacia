@@ -15,23 +15,9 @@
 
 use std::sync::Arc;
 
-#[cfg(feature = "particles2d")]
-use acacia_app::Time;
 use acacia_core::{AssetId, Entity};
-#[cfg(feature = "particles2d")]
-use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "particles2d")]
-use acacia_ecs::{Active, Res};
 use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
 use acacia_loader::{AssetServer, HandleState};
-#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
-use acacia_physics2d::{
-    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
-};
-#[cfg(feature = "particles2d")]
-use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, ScreenSize, viewport_rect};
-#[cfg(feature = "particles2d")]
-use glam::Vec2;
 use glam::{Vec3, Vec4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};
@@ -42,10 +28,8 @@ use crate::emitter::{
     EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
     ParticleSystemExt, PlanInputs, RunState, StepScratch,
 };
-use crate::events::kit::{ParticleEventRecords, ParticleEvents};
-use crate::events::{
-    CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDimension,
-};
+use crate::events::kit::ParticleEvents;
+use crate::events::{CollisionConfig, CollisionHit, CollisionProvider, ParticleDimension};
 use crate::lod::lod_spawn_scale;
 use crate::mesh_source::SurfaceSamples;
 use crate::parameters::ParameterOverrides;
@@ -57,7 +41,6 @@ use crate::validate::ValidationTarget;
 include!("simulate/collision.rs");
 include!("simulate/core.rs");
 include!("simulate/execute.rs");
-include!("simulate/providers.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
 include!("simulate/frame.rs");

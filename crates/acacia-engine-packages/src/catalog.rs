@@ -271,7 +271,6 @@ pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-tilemap",
     "acacia-ui-compiler",
     "acacia-ui-style",
-    "acacia-vfx",
     "acacia-terrain",
 ];
 

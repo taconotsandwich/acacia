@@ -1,9 +1,6 @@
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_vfx::ParticleCollisionEvent;
-use acacia_vfx::unstable::component_kit::{
-    CollisionProvider, ParticleEventRecords, ParticleEvents,
-};
+use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
 use glam::Vec3;
 
 pub(crate) struct PhysicsCollisionProvider3D<'a> {
@@ -11,7 +8,7 @@ pub(crate) struct PhysicsCollisionProvider3D<'a> {
 }
 
 impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
         let delta = curr - prev;
         let max_distance = delta.length();
         if max_distance <= 1.0e-6 || !max_distance.is_finite() {
@@ -28,10 +25,6 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
                 ignore_entity: None,
             },
         )?;
-        Some(ParticleEventRecords::collision(
-            hit.point,
-            hit.normal,
-            Some(hit.entity),
-        ))
+        Some(CollisionHit::new(hit.point, hit.normal, Some(hit.entity)))
     }
 }

@@ -16,11 +16,10 @@ macro_rules! with_cpu_particle_system {
         let backend: u8 = $backend;
         match backend {
             $crate::particle_system::access::CPU => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem2D, _>(
-                    entity,
-                    "entity has no CpuParticleSystem2D",
-                    |$system| $body,
-                )
+                acacia_scripting_core::ffi::access::$access::<
+                    acacia_particles2d::CpuParticleSystem2D,
+                    _,
+                >(entity, "entity has no CpuParticleSystem2D", |$system| $body)
                 .unwrap_or_else(|status| status)
             }
             $crate::particle_system::access::GPU => {
@@ -40,19 +39,17 @@ macro_rules! with_particle_system {
         let backend: u8 = $backend;
         match backend {
             $crate::particle_system::access::CPU => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::CpuParticleSystem2D, _>(
-                    entity,
-                    "entity has no CpuParticleSystem2D",
-                    |$system| $body,
-                )
+                acacia_scripting_core::ffi::access::$access::<
+                    acacia_particles2d::CpuParticleSystem2D,
+                    _,
+                >(entity, "entity has no CpuParticleSystem2D", |$system| $body)
                 .unwrap_or_else(|status| status)
             }
             $crate::particle_system::access::GPU => {
-                acacia_scripting_core::ffi::access::$access::<acacia_vfx::GpuParticleSystem2D, _>(
-                    entity,
-                    "entity has no GpuParticleSystem2D",
-                    |$system| $body,
-                )
+                acacia_scripting_core::ffi::access::$access::<
+                    acacia_particles2d::GpuParticleSystem2D,
+                    _,
+                >(entity, "entity has no GpuParticleSystem2D", |$system| $body)
                 .unwrap_or_else(|status| status)
             }
             _ => $crate::particle_system::access::unknown_backend(),

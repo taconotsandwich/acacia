@@ -1,8 +1,6 @@
 use super::*;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
 
-#[cfg(feature = "particles2d")]
-use crate::particles2d::CpuParticleSystem2D;
 use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
 use glam::Quat;
 
@@ -91,7 +89,7 @@ fn taking_event_buffers_preserves_internal_capacity() {
     emitter
         .core_mut()
         .death_events
-        .push(crate::events::ParticleDeathEvent::new(
+        .push(crate::test_support::events::TestDeathEvent::new(
             Vec3::ONE,
             Vec3::ZERO,
             1.0,
@@ -107,7 +105,7 @@ fn taking_event_buffers_preserves_internal_capacity() {
     emitter
         .core_mut()
         .collision_events
-        .push(crate::events::ParticleCollisionEvent::new(
+        .push(crate::test_support::events::TestCollisionEvent::new(
             Vec3::ZERO,
             Vec3::Y,
             None,
@@ -131,7 +129,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
     emitter
         .core_mut()
         .death_events
-        .push(crate::events::ParticleDeathEvent::new(
+        .push(crate::test_support::events::TestDeathEvent::new(
             Vec3::ONE,
             Vec3::ZERO,
             1.0,
@@ -147,7 +145,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
     emitter
         .core_mut()
         .collision_events
-        .push(crate::events::ParticleCollisionEvent::new(
+        .push(crate::test_support::events::TestCollisionEvent::new(
             Vec3::ZERO,
             Vec3::Y,
             None,
@@ -202,21 +200,6 @@ fn state_machine_play_pause_stop_restart() {
     assert_eq!(emitter.pending_emit(), 2);
 }
 
-#[cfg(feature = "particles2d")]
-#[test]
-fn emit_queues_pending_and_accumulates() {
-    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 5;
-    // emit no longer spawns directly; it accumulates a pending count that
-    // the simulate step drains (and caps at max_particles).
-    emitter.emit(10);
-    assert_eq!(emitter.particle_count(), 0);
-    assert_eq!(emitter.pending_emit(), 10);
-    // Repeated calls in one frame add up.
-    emitter.emit(3);
-    assert_eq!(emitter.pending_emit(), 13);
-}
-
 #[test]
 fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
@@ -236,15 +219,6 @@ fn clear_resets_particles_accumulator_and_pending() {
     emitter.clear();
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(emitter.pending_emit(), 0);
-}
-
-#[cfg(feature = "particles2d")]
-#[test]
-fn emitter_2d_constructs_and_plays() {
-    let id = AssetId::new();
-    let emitter = CpuParticleSystem2D::new(Handle::new(id));
-    assert_eq!(emitter.effect.id(), id);
-    assert!(emitter.is_playing());
 }
 
 #[test]

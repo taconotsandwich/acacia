@@ -69,6 +69,12 @@ pub use acacia_tilemap::tilemap3d;
 pub use acacia_ui as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 pub mod particles {
+    #[cfg(feature = "acacia-particles2d")]
+    pub use acacia_particles2d::{
+        CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D,
+        ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticlePlugin2D, ParticleRenderPlugin2D,
+        ParticleSystemFinishedEvent2D,
+    };
     #[cfg(feature = "acacia-particles3d")]
     pub use acacia_particles3d::{
         CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D,
@@ -84,16 +90,13 @@ pub mod particles {
         InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp, LifecycleConfig,
         LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
         PARTICLE_SIMULATE_SET, ParameterDecl, ParameterId, ParameterKind, ParameterOverrides,
-        ParameterValue, Particle, ParticleBackend, ParticleCollisionEvent, ParticleColor,
-        ParticleDeathEvent, ParticleDimension, ParticleEffect, ParticleSystemFinishedEvent,
-        ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
-        ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig,
-        SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget,
-        ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, spec,
-        unstable, validate_effect, validate_effect_for,
+        ParameterValue, Particle, ParticleBackend, ParticleColor, ParticleDimension,
+        ParticleEffect, ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier,
+        SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior,
+        StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
+        ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin,
+        decode_effect, spec, unstable, validate_effect, validate_effect_for,
     };
-    #[cfg(feature = "acacia-particles2d")]
-    pub use acacia_vfx::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
 }
 #[cfg(feature = "acacia-video")]
 pub use acacia_video as video;

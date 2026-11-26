@@ -1,3 +1,7 @@
+#[derive(Clone)]
+struct OtherFinishedEvent;
+impl acacia_ecs::Event for OtherFinishedEvent {}
+
 use acacia_ecs::World;
 use acacia_particles3d::{
     ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
@@ -12,7 +16,6 @@ use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
 };
-use acacia_vfx::ParticleDimension;
 use glam::Vec3;
 
 const ORIGIN: Vec3 = Vec3::ZERO;
@@ -198,17 +201,14 @@ fn collision_event_drain_copies_front_buffer_once_per_frame() {
 fn finished_event_drain_names_the_system() {
     let mut world = World::new();
     world.register_event::<ParticleSystemFinishedEvent3D>();
-    world.register_event::<acacia_vfx::ParticleSystemFinishedEvent>();
+    world.register_event::<OtherFinishedEvent>();
     world.insert_resource(TimeResource {
         frame_count: 3,
         ..Default::default()
     });
     let emitter = acacia_core::Entity::new(8, 2);
     world.send_event(ParticleSystemFinishedEvent3D::new(emitter));
-    world.send_event(acacia_vfx::unstable::finished_event(
-        emitter,
-        ParticleDimension::D2,
-    ));
+    world.send_event(OtherFinishedEvent);
     world.swap_events();
 
     enter_world(&mut world, |_| {
@@ -220,7 +220,7 @@ fn finished_event_drain_names_the_system() {
         assert_eq!(
             read_finished(&mut out),
             1,
-            "the 2D system's event is not read"
+            "unrelated event types are not read"
         );
         assert_eq!(out[0].emitter, FfiEntity::from(emitter));
         assert_eq!(out[0].dimension, 2);

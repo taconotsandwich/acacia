@@ -44,7 +44,7 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec};
 use crate::compiled::{CompiledEffect, EvalContext};
 use crate::effect::{ParticleEffect, SubEmitterDesc, SubEmitterEventDesc};
 use crate::emitter::StepScratch;
-use crate::events::kit::{ParticleEventRecords, ParticleEvents};
+use crate::events::kit::ParticleEvents;
 use crate::random::{ParticleRandom, channel, hash_u32, particle_seed};
 use crate::simulate::{
     OpContext, finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt,
@@ -131,7 +131,7 @@ pub struct TriggerPoint<V> {
 /// Deaths and collisions reuse the engine's existing event structs (both store
 /// [`Vec3`]); they are projected back onto the emitter's own vector type with
 /// [`ParticleVec::from_vec3`], which round-trips exactly for both dimensions.
-pub struct TriggerSources<'a, V: ParticleVec, E: ParticleEvents = ParticleEventRecords> {
+pub struct TriggerSources<'a, V: ParticleVec, E: ParticleEvents> {
     /// Parent particles spawned this step.
     pub births: &'a [TriggerPoint<V>],
     /// Parent particles that expired this step.
@@ -374,7 +374,11 @@ pub(crate) fn release<V: SimVec, E: ParticleEvents>(
 /// has usually already died), so per-step `InheritVelocity` inherits nothing.
 /// Collision and death events are not captured for children: they would
 /// only feed further releases, and the chain stops here.
-pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &CompiledEffect, dt: f32) {
+pub(crate) fn advance<V: SimVec, E: ParticleEvents>(
+    state: &mut SubEmitterState<V>,
+    child: &CompiledEffect,
+    dt: f32,
+) {
     let dt = sanitize_dt(dt);
     if dt <= 0.0 {
         return;
@@ -400,18 +404,12 @@ pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &Compile
         },
     };
     run_ops(&mut state.particles, child, &cx, &mut state.scratch);
-    integrate::<V, ParticleEventRecords>(
-        &mut state.particles,
-        &state.scratch.offset,
-        &cx,
-        None,
-        None,
-    );
+    integrate::<V, E>(&mut state.particles, &state.scratch.offset, &cx, None, None);
     if child.layout.trail {
         state.particles.enable_trail();
         state.particles.record_trail(dt, child.trail_interval);
     }
-    kill_expired_in::<V, ParticleEventRecords>(&mut state.particles, cx.frame, None);
+    kill_expired_in::<V, E>(&mut state.particles, cx.frame, None);
 }
 
 #[cfg(test)]

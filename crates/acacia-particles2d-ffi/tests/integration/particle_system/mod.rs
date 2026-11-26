@@ -1,4 +1,5 @@
 use acacia_ecs::world::World;
+use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use acacia_particles2d_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -7,7 +8,6 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
 };
-use acacia_vfx::{CpuParticleSystem2D, GpuParticleSystem2D};
 
 mod data;
 

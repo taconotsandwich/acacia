@@ -7,8 +7,7 @@ macro_rules! event_readback_helpers {
             /// keeps its buffer's capacity for the next step.
             // Test helpers; the tests drive one system.
             #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_death_events(&mut self) -> Vec<ParticleDeathEvent> {
+            pub(crate) fn take_death_events(&mut self) -> Vec<TestDeathEvent> {
                 self.core_mut().death_events.drain(..).collect()
             }
 
@@ -16,8 +15,7 @@ macro_rules! event_readback_helpers {
             /// keeps its buffer's capacity for the next step.
             // Test helpers; the tests drive one system.
             #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_collision_events(&mut self) -> Vec<ParticleCollisionEvent> {
+            pub(crate) fn take_collision_events(&mut self) -> Vec<TestCollisionEvent> {
                 self.core_mut().collision_events.drain(..).collect()
             }
 
@@ -25,7 +23,6 @@ macro_rules! event_readback_helpers {
             /// (empty unless the effect releases a sub-emitter on birth).
             // Test helpers; the tests drive one system.
             #[cfg(test)]
-            #[allow(dead_code)]
             pub(crate) fn birth_points(&self) -> &[TriggerPoint<$vec>] {
                 &self.core().births
             }
@@ -33,6 +30,4 @@ macro_rules! event_readback_helpers {
     };
 }
 
-#[cfg(feature = "particles2d")]
-event_readback_helpers!(CpuParticleSystem2D, glam::Vec2);
 event_readback_helpers!(TestCpuSystem, glam::Vec3);

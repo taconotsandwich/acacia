@@ -286,7 +286,7 @@ acacia-particles2d = [
     "acacia-import/acacia-particles2d",
     "acacia-shader-aot/acacia-particles2d",
     "dep:acacia-vfx",
-    "acacia-vfx/particles2d",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
@@ -362,6 +362,7 @@ acacia-water = { path = "../acacia-water", features = ["runtime"], optional = tr
 # A build with a particle package decodes its effects for the shader library
 # and the emitter check; each particle package's feature registers its emitters.
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
 acacia-storage = { path = "../acacia-storage", optional = true }

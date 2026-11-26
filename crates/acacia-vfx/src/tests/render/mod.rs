@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "particles2d")]
 mod registry;
 use crate::test_support::components::TestCpuSystem;
 
@@ -101,7 +100,6 @@ fn despawned_emitter_cache_entry_is_dropped() {
     );
 }
 
-#[cfg(feature = "particles2d")]
 #[test]
 fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
     let entity = Entity::new(4, 0);

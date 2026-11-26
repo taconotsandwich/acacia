@@ -1,15 +1,13 @@
-// ---------------------------------------------------------------------------
-// Physics-backed collision providers
-// ---------------------------------------------------------------------------
+use acacia_physics2d::{PhysicsQuery2D, PhysicsWorld2D, QueryTriggerMode2D};
+use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
+use glam::Vec3;
 
-#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
-struct PhysicsCollisionProvider2D<'a> {
-    world: &'a PhysicsWorld2D,
+pub(crate) struct PhysicsCollisionProvider2D<'a> {
+    pub(crate) world: &'a PhysicsWorld2D,
 }
 
-#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
         let origin = prev.truncate();
         let delta = curr.truncate() - origin;
         let max_distance = delta.length();
@@ -26,7 +24,7 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
                 ignore: None,
             },
         )?;
-        Some(ParticleCollisionEvent::new(
+        Some(CollisionHit::new(
             hit.point.extend(0.0),
             hit.normal.extend(0.0),
             Some(hit.entity),

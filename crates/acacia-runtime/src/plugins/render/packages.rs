@@ -39,7 +39,10 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
         if config.has_package("acacia-particles3d") {
             app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
         }
-        app.add_plugin(acacia_vfx::VfxRenderPlugin);
+        #[cfg(feature = "acacia-particles2d")]
+        if config.has_package("acacia-particles2d") {
+            app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
+        }
     }
 }
 

@@ -61,13 +61,3 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
     }
     Some(out)
 }
-
-/// [`read_gpu_pool`] for a 2D emitter: positions and velocities drop the
-/// z the planar kernels keep at zero.
-#[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
-pub(crate) fn read_gpu_particles_2d(
-    world: &World,
-    entity: Entity,
-) -> Option<Vec<crate::Particle2D>> {
-    read_gpu_pool::<GpuParticleSystem2D>(world, entity)
-}

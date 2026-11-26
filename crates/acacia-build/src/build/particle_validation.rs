@@ -167,14 +167,14 @@ pub(super) fn particle_emitters(
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("CpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_vfx::CpuParticleSystem2D| {
+                    effect_of(value, |system: &acacia_particles2d::CpuParticleSystem2D| {
                         system.effect
                     })
                     .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("GpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_vfx::GpuParticleSystem2D| {
+                    effect_of(value, |system: &acacia_particles2d::GpuParticleSystem2D| {
                         system.effect
                     })
                     .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))

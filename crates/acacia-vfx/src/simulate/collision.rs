@@ -17,7 +17,7 @@ const CONTACT_CLEARANCE: f32 = 1.0e-3;
 /// The reflection is `v' = v - (1 + bounce) * dot(v, n) * n`, then `dampen`
 /// scales the whole reflected velocity. Every knob is per-effect, so nothing
 /// has to survive the kill pass's swap-remove reordering.
-fn bounce(hit: &ParticleCollisionEvent, velocity: Vec3, config: &CollisionConfig) -> (Vec3, Vec3) {
+fn bounce(hit: &CollisionHit, velocity: Vec3, config: &CollisionConfig) -> (Vec3, Vec3) {
     // [`CollisionProvider`] is a public trait and does not contract a
     // unit-length normal; the reflection is only correct for one that is.
     let normal = hit.normal.normalize_or_zero();

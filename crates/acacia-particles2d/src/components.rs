@@ -3,17 +3,16 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::Vec2;
 
-pub(crate) mod view;
-
-use crate::unstable::component_kit::{
-    EmitterCore, ParticleEventRecords, ParticleSystemComponent, ParticleSystemDescriptor,
+use acacia_vfx::unstable::component_kit::{
+    EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
     register_particle_system_descriptor,
 };
-use crate::{
+use acacia_vfx::{
     EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleCollisionEvent, ParticleDeathEvent, ParticleEffect, SeedMode,
-    StopBehavior,
+    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
 };
+
+use crate::events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleEvents2D};
 
 /// A [`Particle`] of a 2D particle system.
 pub type Particle2D = Particle<Vec2>;
@@ -22,7 +21,7 @@ pub type Particle2D = Particle<Vec2>;
 pub type EmitParams2D = EmitParams<Vec2>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
-    crate::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem2D>(
+    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem2D>(
         world,
         |world, entity| {
             world
@@ -70,21 +69,23 @@ const GPU_2D: ParticleSystemDescriptor = ParticleSystemDescriptor {
     dimension: desc::ComponentDimension::Requires2D,
 };
 
-#[cfg(feature = "particles2d")]
-crate::define_particle_system! {
+acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 2D particle phases. Game
     /// code can read and write its particles and receives its death and
     /// collision events.
     CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
     shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored",
-    events = ParticleEventRecords, ParticleDeathEvent, ParticleCollisionEvent
+    events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
 }
 
-#[cfg(feature = "particles2d")]
-crate::define_particle_system! {
+acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 2D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
     shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored",
-    events = ParticleEventRecords, ParticleDeathEvent, ParticleCollisionEvent
+    events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
 }
+
+#[cfg(test)]
+#[path = "tests/node_descriptors/mod.rs"]
+mod tests;

@@ -2,9 +2,9 @@ use super::*;
 use crate::effect::{Burst, EmitterShapeDesc};
 use crate::effect::{GravityModifier, ModifierDesc, RenderMode};
 use crate::events::CollisionMode;
-#[cfg(feature = "particles2d")]
-use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
-use crate::test_support::components::{TestCpuSystem, TestGpuSystem};
+use crate::test_support::components::{
+    TestCpuSystem, TestCpuSystem2D, TestGpuSystem, TestGpuSystem2D,
+};
 use crate::test_support::systems::simulate_fixture;
 use crate::test_support::{Env, step_env};
 use crate::test_support::{step_colliding, step_with};
@@ -14,6 +14,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use glam::Quat;
+use glam::Vec2;
 
 /// Step the helper directly via the emitter's `simulate_step` (no World).
 fn step_3d(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, pos: Vec3) {

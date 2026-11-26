@@ -28,19 +28,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
-use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFinishedEvent};
-use crate::node_descriptors::register_emitter_descriptors;
-#[cfg(feature = "particles2d")]
-use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use crate::render::{VfxBillboardFeature, VfxBillboardTarget, register_vfx_render_systems};
-#[cfg(feature = "particles2d")]
-use crate::simulate::particle_simulate_2d;
-#[cfg(feature = "particles2d")]
-use crate::simulate::vfx_budget_account;
 use crate::simulate::vfx_budget_begin_frame;
 
 /// System-set label for the particle simulation systems within `Update`.
@@ -74,26 +65,6 @@ impl Plugin for VfxPlugin {
             return;
         }
         app.add_resource(VfxInitialized);
-        // Component registration (mirrors acacia-render / acacia-render2d).
-        #[cfg(feature = "particles2d")]
-        {
-            app.world
-                .register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-            app.world
-                .register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
-            crate::particles2d::register_gpu_executor(&mut app.world);
-        }
-        register_particle_views(&mut app.world);
-
-        // Node serialization descriptors so the systems resolve under their
-        // stable keys (acacia.particles3d.CpuParticleSystem3D and the like)
-        // when a scene is saved/loaded/inspected. No-op if the NodeComponentRegistry
-        // resource is absent (e.g. a headless build without NodePlugin), exactly
-        // as the render-domain component plugins guard it.
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_emitter_descriptors(registry);
-        }
-
         // Ensure an AssetServer exists so ParticleEffect handles can be
         // resolved at runtime, then register the effect loader so authored
         // `.acaciadata` particle effects deserialize into ParticleEffect assets.
@@ -131,41 +102,9 @@ impl Plugin for VfxPlugin {
             app.add_resource(crate::compiled::CompiledEffectCache::default());
         }
 
-        // Particle events flow through the engine event bus.
-        app.add_event::<ParticleDeathEvent>();
-        app.add_event::<ParticleCollisionEvent>();
-        app.add_event::<ParticleSystemFinishedEvent>();
-
         // Reset the frame budget before any emitter is stepped.
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_BUDGET_SET, vfx_budget_begin_frame);
-
-        // Simulation runs in Update under the ParticleSimulate set, after
-        // script Update() (see module docs). Each instance queries its own
-        // component, so they never conflict.
-        #[cfg(feature = "particles2d")]
-        {
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_BUDGET_ACCOUNT_SET,
-                vfx_budget_account::<CpuParticleSystem2D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_BUDGET_ACCOUNT_SET,
-                vfx_budget_account::<GpuParticleSystem2D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_SIMULATE_SET,
-                particle_simulate_2d::<CpuParticleSystem2D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_SIMULATE_SET,
-                particle_simulate_2d::<GpuParticleSystem2D>,
-            );
-        }
 
         // The budget reset must run before the simulate systems draw it down.
         app.schedule.configure_set_order(
@@ -209,7 +148,6 @@ impl Plugin for VfxRenderPlugin {
             return;
         }
         app.add_resource(VfxRenderInitialized);
-        register_particle_views(&mut app.world);
         // The billboard feature writes the swapchain graph output by default so
         // particles are visible in a pure-2D pipeline (no material
         // tonemap/composite stage reads an `"hdr"` texture to the screen).
@@ -243,11 +181,6 @@ impl Plugin for VfxRenderPlugin {
         // Includes the GPU executor (PreRender), a no-op without a GPU.
         register_vfx_render_systems(app);
     }
-}
-
-fn register_particle_views(_world: &mut acacia_ecs::world::World) {
-    #[cfg(feature = "particles2d")]
-    crate::particles2d::view::register(_world);
 }
 
 fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {

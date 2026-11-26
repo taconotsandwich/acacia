@@ -10,8 +10,8 @@
 //! have their own entry points, and the death, collision and finished events
 //! drain through per-frame readers (`particle_events`).
 //!
-//! [`CpuParticleSystem2D`]: acacia_vfx::CpuParticleSystem2D
-//! [`GpuParticleSystem2D`]: acacia_vfx::GpuParticleSystem2D
+//! [`CpuParticleSystem2D`]: acacia_particles2d::CpuParticleSystem2D
+//! [`GpuParticleSystem2D`]: acacia_particles2d::GpuParticleSystem2D
 //! [`FfiParticleSystem`]: acacia_scripting_core::FfiParticleSystem
 
 mod access;

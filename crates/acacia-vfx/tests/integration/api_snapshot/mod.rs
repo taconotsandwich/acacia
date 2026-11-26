@@ -23,7 +23,13 @@ fn the_public_api_matches_its_snapshot() {
     let lib = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs");
     let particles3d =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles3d/src/lib.rs");
-    let krate = Crates::load(&[("acacia_vfx", &lib), ("acacia_particles3d", &particles3d)]);
+    let particles2d =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles2d/src/lib.rs");
+    let krate = Crates::load(&[
+        ("acacia_vfx", &lib),
+        ("acacia_particles3d", &particles3d),
+        ("acacia_particles2d", &particles2d),
+    ]);
     insta::assert_snapshot!("public_api", render(&krate));
 }
 

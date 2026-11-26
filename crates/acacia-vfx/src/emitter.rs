@@ -4,7 +4,7 @@
 //! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
 //! There are four concrete components, one per dimension and backend —
 //! `CpuParticleSystem3D` and `GpuParticleSystem3D` (`Vec3`),
-//! [`crate::CpuParticleSystem2D`] and [`crate::GpuParticleSystem2D`] (`Vec2`) — so the
+//! `CpuParticleSystem2D` and `GpuParticleSystem2D` (`Vec2`) — so the
 //! public component API stays free of runtime generics (NativeAOT-safe, per
 //! the engine conventions) and each backend carries only what it supports.
 //!
@@ -23,7 +23,7 @@
 //! ran out, or it was stopped with [`StopBehavior::StopEmitting`]) and live
 //! particles remain, then [`Stopped`](EmitterState::Stopped). Reaching
 //! `Stopped` that way is *finishing*: the simulate system sends a
-//! [`ParticleSystemFinishedEvent`](crate::events::ParticleSystemFinishedEvent)
+//! dimension-owned finished event
 //! and applies the emitter's [`FinishedAction`]. Emitting into a stopped
 //! emitter runs it without its own emission, so it finishes the same way.
 //!
@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
-use crate::events::kit::{ParticleEventRecords, ParticleEvents};
+use crate::events::kit::ParticleEvents;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};

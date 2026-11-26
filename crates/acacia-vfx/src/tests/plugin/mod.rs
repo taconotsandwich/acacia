@@ -6,15 +6,6 @@ fn plugin_registers_emitter_components_and_asset_server() {
     app.add_plugin(VfxPlugin);
     // AssetServer is present for effect resolution.
     assert!(app.world.get_resource::<AssetServer>().is_some());
-    // Components are registered (spawning + adding them does not panic).
-    let e = app.world.spawn();
-    #[cfg(feature = "particles2d")]
-    {
-        app.world.add_component(e, CpuParticleSystem2D::default());
-        assert!(app.world.get_component::<CpuParticleSystem2D>(e).is_some());
-        app.world.add_component(e, GpuParticleSystem2D::default());
-        assert!(app.world.get_component::<GpuParticleSystem2D>(e).is_some());
-    }
 }
 
 #[test]
@@ -44,40 +35,6 @@ fn plugin_registers_effect_loader() {
         effect.initial.speed,
         crate::value::ParticleValue::range(1.0, 2.0)
     );
-}
-
-#[test]
-fn plugin_registers_emitter_node_descriptors() {
-    // VfxPlugin must register node descriptors under the stable particle keys so
-    // a saved scene can resolve the emitter components.
-    use acacia_api_desc::DescriptorKey;
-    use acacia_node::{NodeComponentRegistry, NodePlugin};
-
-    let mut app = App::new();
-    app.add_plugin(NodePlugin);
-    app.add_plugin(VfxPlugin);
-
-    let registry = app
-        .world
-        .get_resource::<NodeComponentRegistry>()
-        .expect("NodePlugin installs the registry");
-    let resolves = |key: &str, name: &str| {
-        let descriptor = registry
-            .get_by_descriptor_key(&DescriptorKey::new(key).unwrap())
-            .unwrap_or_else(|| panic!("{name} resolves by {key}"));
-        assert_eq!(descriptor.name, name);
-    };
-    #[cfg(feature = "particles2d")]
-    {
-        resolves(
-            "acacia.particles2d.CpuParticleSystem2D",
-            "CpuParticleSystem2D",
-        );
-        resolves(
-            "acacia.particles2d.GpuParticleSystem2D",
-            "GpuParticleSystem2D",
-        );
-    }
 }
 
 #[test]

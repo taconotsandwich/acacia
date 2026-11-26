@@ -8,10 +8,9 @@ fn begin_budget(world: &mut World) {
     system.run(world);
     account_budget::<TestCpuSystem>(world);
     account_budget::<TestGpuSystem>(world);
-    #[cfg(feature = "particles2d")]
     {
-        account_budget::<CpuParticleSystem2D>(world);
-        account_budget::<GpuParticleSystem2D>(world);
+        account_budget::<TestCpuSystem2D>(world);
+        account_budget::<TestGpuSystem2D>(world);
     }
 }
 
@@ -23,14 +22,12 @@ fn account_budget<C: ParticleSystemComponent>(world: &mut World) {
 
 fn register_budget_components(world: &mut World) {
     world.register_component::<TestGpuSystem>("TestGpuSystem");
-    #[cfg(feature = "particles2d")]
     {
-        world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-        world.register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+        world.register_component::<TestCpuSystem2D>("TestCpuSystem2D");
+        world.register_component::<TestGpuSystem2D>("TestGpuSystem2D");
     }
 }
 
-#[cfg(feature = "particles2d")]
 #[test]
 fn every_backend_and_dimension_counts_without_a_transform() {
     let effect = point_effect(0.0, 100.0);
@@ -39,13 +36,13 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     let mut cpu_3d = TestCpuSystem::default();
     cpu_3d.emit(2);
     cpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
-    let mut cpu_2d = CpuParticleSystem2D::default();
+    let mut cpu_2d = TestCpuSystem2D::default();
     cpu_2d.emit(3);
     cpu_2d.simulate_step(&effect, DT, Vec2::ZERO, 0.0);
     let mut gpu_3d = TestGpuSystem::default();
     gpu_3d.emit(4);
     gpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
-    let mut gpu_2d = GpuParticleSystem2D::default();
+    let mut gpu_2d = TestGpuSystem2D::default();
     gpu_2d.emit(5);
     gpu_2d.simulate_step(&effect, DT, Vec2::ZERO, 0.0);
     let entity = world.spawn();

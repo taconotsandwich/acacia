@@ -18,7 +18,7 @@ pub(crate) struct StepScratch<V> {
 /// lifecycle is written once. Its state is the engine's own: a component
 /// crate only stores it (see `unstable::component_kit`).
 #[derive(Debug, Clone)]
-pub struct EmitterCore<V: SimVec, E: ParticleEvents = ParticleEventRecords> {
+pub struct EmitterCore<V: SimVec, E: ParticleEvents> {
     pub(crate) particles: ParticleBuffer<V>,
     pub(crate) playback: Playback,
     /// Particles queued by `emit` for the next step.
