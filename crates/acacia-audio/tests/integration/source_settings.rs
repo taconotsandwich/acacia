@@ -2,11 +2,11 @@
 //! refused, the processing defaults round trip, and the deferred writes read
 //! through before they flush.
 
-use acacia_audio::ffi::{
+use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, VoiceId};
+use acacia_audio_ffi::{
     acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get,
     acacia_audio_source3d_set,
 };
-use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, VoiceId};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

@@ -516,6 +516,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-ffi",
  "acacia-loader",
  "acacia-scripting-core",
  "wasm-bindgen",

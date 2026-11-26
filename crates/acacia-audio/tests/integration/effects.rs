@@ -1,7 +1,7 @@
-use acacia_audio::ffi::*;
 use acacia_audio::{
     AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
 };
+use acacia_audio_ffi::*;
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;

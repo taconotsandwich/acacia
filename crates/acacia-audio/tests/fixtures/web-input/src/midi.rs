@@ -1,5 +1,6 @@
 use acacia_app::App;
-use acacia_audio::{ffi::*, AudioClock, AudioPlugin, AudioState};
+use acacia_audio::{AudioClock, AudioPlugin, AudioState};
+use acacia_audio_ffi::*;
 use acacia_loader::plugin::AssetLoaderPlugin;
 use acacia_scripting_core::{
     abi::Out, error_buffer::peek_last_error, ffi::world_ptr::enter_world, FfiMidiAccessStatus,

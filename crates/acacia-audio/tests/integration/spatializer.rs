@@ -1,6 +1,5 @@
-use acacia_audio::{
-    AudioClip, AudioError, AudioState, PlayOptions, ffi::acacia_audio_set_default_spatializer,
-};
+use acacia_audio::{AudioClip, AudioError, AudioState, PlayOptions};
+use acacia_audio_ffi::acacia_audio_set_default_spatializer;
 use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
 use std::{
     ptr,

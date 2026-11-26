@@ -1,7 +1,8 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioPlugin, AudioState, PlayOptions, PlaybackState, Waveform, ffi::*,
+    AudioClip, AudioConfig, AudioPlugin, AudioState, PlayOptions, PlaybackState, Waveform,
 };
+use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     FfiAudioVoiceMarker, FfiAudioVoiceStatus, StatusCode, abi::Out, ffi::world_ptr::enter_world,

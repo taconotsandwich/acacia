@@ -207,6 +207,8 @@ _lint-runtime *args:
         -p acacia-zone \
         --all-targets --locked \
         --features acacia-animation2d/render \
+        --features acacia-audio-ffi/dimension-2d \
+        --features acacia-audio-ffi/dimension-3d \
         --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
         --features acacia-audio/dimension-3d \

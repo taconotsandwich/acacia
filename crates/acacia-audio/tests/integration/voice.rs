@@ -1,13 +1,13 @@
 //! Voice control: the commands each entry point sends and the sentinels the
 //! getters return when the voice is gone.
 
-use acacia_audio::ffi::{
+use acacia_audio::{
+    AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState,
+};
+use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume,
     acacia_audio_voice_is_finished, acacia_audio_voice_pause, acacia_audio_voice_resume,
     acacia_audio_voice_set_playback_rate, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
-};
-use acacia_audio::{
-    AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -183,7 +183,7 @@ fn voice_get_volume_not_found_returns_nan() {
     let (mut world, _rx) = voice_world();
     enter_world(&mut world, |_| {
         assert!(acacia_audio_voice_get_volume(999).is_nan());
-        assert!(acacia_audio::ffi::acacia_audio_voice_get_position(999).is_nan());
+        assert!(acacia_audio_ffi::acacia_audio_voice_get_position(999).is_nan());
     })
     .expect("no world is bound");
 }

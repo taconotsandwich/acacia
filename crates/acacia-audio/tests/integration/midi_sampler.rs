@@ -1,9 +1,8 @@
 use std::ptr::null;
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions, ffi::*,
-};
+use acacia_audio::{AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions};
+use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions,

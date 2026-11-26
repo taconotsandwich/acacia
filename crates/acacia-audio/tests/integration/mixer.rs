@@ -1,6 +1,6 @@
 //! Mixer bus volume, mute and pause.
 
-use acacia_audio::ffi::{
+use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_volume,
     acacia_audio_mixer_set_bus_muted, acacia_audio_mixer_set_bus_volume,
 };
@@ -11,7 +11,7 @@ use super::support::{kept, mixer_world};
 
 #[test]
 fn bus_cost_reads_valid_buses_without_writing_on_failure() {
-    use acacia_audio::ffi::acacia_audio_mixer_get_bus_cost;
+    use acacia_audio_ffi::acacia_audio_mixer_get_bus_cost;
     use acacia_scripting_core::FfiAudioBusCpuCost;
     use acacia_scripting_core::abi::Out;
     let (mut world, _rx) = mixer_world();
@@ -85,7 +85,7 @@ fn bus_mute_set_and_get() {
 
 #[test]
 fn bus_solo_roundtrips_and_failed_commands_do_not_change_the_mirror() {
-    use acacia_audio::ffi::{acacia_audio_mixer_get_bus_soloed, acacia_audio_mixer_set_bus_soloed};
+    use acacia_audio_ffi::{acacia_audio_mixer_get_bus_soloed, acacia_audio_mixer_set_bus_soloed};
     let (mut world, rx) = mixer_world();
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_mixer_get_bus_soloed(1), 0);
@@ -146,7 +146,7 @@ fn disconnected_queue_returns_pool_full() {
 
 #[test]
 fn latency_compensation_round_trips_status_and_rejects_invalid_memory_requests() {
-    use acacia_audio::ffi::{
+    use acacia_audio_ffi::{
         acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_latency_compensation,
     };
     use acacia_scripting_core::FfiAudioLatencyCompensationStatus;

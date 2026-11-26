@@ -1,5 +1,5 @@
 use acacia_audio::AudioCommand;
-use acacia_audio::ffi::*;
+use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

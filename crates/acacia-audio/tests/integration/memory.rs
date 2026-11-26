@@ -1,6 +1,6 @@
 use super::support::{MemoryHandle, audio_world, kept, make_audio_handle, runtime_memory, written};
-use acacia_audio::ffi::*;
 use acacia_audio::{AudioMemoryCategory, AudioState};
+use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

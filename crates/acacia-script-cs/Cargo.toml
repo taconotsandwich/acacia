@@ -42,6 +42,7 @@ acacia-audio = [
     "acacia-scripting-ffi/acacia-audio",
     "dep:acacia-audio",
     "acacia-audio/ffi",
+    "dep:acacia-audio-ffi",
     "dep:acacia-audio-mixer",
 ]
 acacia-animation3d = [
@@ -198,6 +199,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-ffi = { path = "../acacia-audio-ffi", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }

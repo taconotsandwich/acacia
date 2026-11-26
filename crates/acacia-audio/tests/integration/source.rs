@@ -1,14 +1,14 @@
 //! Audio sources: the 2D and 3D halves stay independent. Settings writes live
 //! in `source_settings.rs`.
 
-use acacia_audio::ffi::{
-    acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_stop_all,
-    acacia_audio_source3d_add, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
-    acacia_audio_source3d_resume_all, acacia_audio_source3d_stop_all,
-};
 use acacia_audio::{
     AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
     AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
+};
+use acacia_audio_ffi::{
+    acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_stop_all,
+    acacia_audio_source3d_add, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
+    acacia_audio_source3d_resume_all, acacia_audio_source3d_stop_all,
 };
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_scripting_core::abi::Out;

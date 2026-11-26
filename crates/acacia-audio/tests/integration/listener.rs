@@ -1,13 +1,13 @@
 //! Listener volume, index and weight, including the deferred read-through path.
 
-use acacia_audio::ffi::{
+use acacia_audio::{AudioListener2D, AudioListener3D};
+use acacia_audio_ffi::{
     acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight,
     acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_weight,
     acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
     acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index,
     acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
 };
-use acacia_audio::{AudioListener2D, AudioListener3D};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
