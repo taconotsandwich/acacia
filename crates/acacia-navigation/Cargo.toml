@@ -19,6 +19,8 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 bitflags.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
+i_overlay = "9.2"
+i_triangle = "0.51"
 kiddo = { version = "=6.3.0", default-features = false }
 serde.workspace = true
 thiserror.workspace = true
