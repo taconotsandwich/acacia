@@ -3,13 +3,17 @@ use acacia_editor::{
     state::{EditorPanelSnapshot, TimelinePanelView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_timeline_editor::session::{TimelineGestures, TimelineKeys, TimelineScrub};
+use acacia_editor_ui::{
+    collection_elements::CollectionElements,
+    elements::Elements,
+    panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
+};
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
 
 mod details;
 mod presentation;
@@ -237,7 +241,7 @@ impl Timeline {
                 }
                 _ => return None,
             }?;
-            return Some(crate::actions::result(result));
+            return Some(acacia_editor_ui::actions::result(result));
         }
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
@@ -352,7 +356,7 @@ impl Timeline {
                         session.command(|session| session.commit_timeline_point_drag())?
                     }
                 };
-                Some(crate::actions::result(result))
+                Some(acacia_editor_ui::actions::result(result))
             }
             _ => None,
         }
@@ -407,14 +411,14 @@ fn clip_key(track: &str, clip: &str) -> String {
     format!("{}:{track}{clip}", track.len())
 }
 
-pub(crate) static TIMELINE_PANEL: crate::panels::ShellPanelProvider =
-    crate::panels::ShellPanelProvider {
-        package: "acacia-timeline",
-        create: || Box::new(Timeline::default()),
-    };
+#[linkme::distributed_slice(SHELL_PANELS)]
+static TIMELINE_PANEL: ShellPanelProvider = ShellPanelProvider {
+    package: "acacia-timeline",
+    create: || Box::new(Timeline::default()),
+};
 
-impl crate::panels::ShellPanel for Timeline {
-    fn clone_panel(&self) -> Box<dyn crate::panels::ShellPanel> {
+impl ShellPanel for Timeline {
+    fn clone_panel(&self) -> Box<dyn ShellPanel> {
         Box::new(self.clone())
     }
 

@@ -207,6 +207,7 @@ editor-package-acacia-timeline = [
     "acacia-editor-host/editor-package-acacia-timeline",
     "acacia-editor-runtime/editor-package-acacia-timeline",
     "acacia-editor-ui?/editor-package-acacia-timeline",
+    "acacia-timeline-editor/shell",
     "acacia-audio-editor?/timeline",
     "dep:acacia-timeline-editor",
 ]

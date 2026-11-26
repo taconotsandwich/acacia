@@ -3,17 +3,16 @@ use acacia_editor::{
     presentation::timeline::{TimelinePoint, TimelinePointPreview},
     state::EditorPanelSnapshot,
 };
+use acacia_editor_ui::{
+    collection_elements::SetStyle,
+    elements::Elements,
+    presentation::{flag, text},
+};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
 };
 use std::collections::BTreeMap;
-
-use crate::{
-    collection_elements::SetStyle,
-    elements::Elements,
-    presentation::{flag, text},
-};
 
 impl Timeline {
     pub fn publish(

@@ -1,6 +1,6 @@
-use crate::presentation::{flag, text};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_ui::presentation::{flag, text};
 use acacia_tweening_editor::session::{TweenControls as _, TweenPreviewing};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
@@ -162,7 +162,7 @@ impl TweenControls {
                 .command(move |session| {
                     session.compose_selected_tween(&revision, kind, placement, at)
                 })
-                .map(crate::actions::result)
+                .map(acacia_editor_ui::actions::result)
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         )
     }

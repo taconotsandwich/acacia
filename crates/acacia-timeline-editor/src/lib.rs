@@ -7,3 +7,6 @@
 
 pub mod project;
 pub mod session;
+// The Timeline panel in the editor shell.
+#[cfg(feature = "shell")]
+mod shell;

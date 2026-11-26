@@ -316,6 +316,7 @@ _lint-editor *args:
         --features acacia-audio-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-graph-editor/host \
+        --features acacia-timeline-editor/shell \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

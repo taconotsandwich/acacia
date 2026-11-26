@@ -270,17 +270,6 @@ mod settings;
 #[path = "editor/shell.rs"]
 mod shell;
 
-#[path = "editor/timeline.rs"]
-mod timeline;
-#[path = "editor/timeline_keys.rs"]
-mod timeline_keys;
-
-#[path = "editor/timeline_tracks.rs"]
-mod timeline_tracks;
-
-#[path = "editor/tween.rs"]
-mod tween;
-
 #[path = "editor/animation.rs"]
 mod animation;
 #[path = "editor/animation_sprite.rs"]

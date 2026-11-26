@@ -13,7 +13,7 @@ use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
-mod actions;
+pub mod actions;
 #[cfg(feature = "editor-package-acacia-animation2d")]
 mod animation;
 pub mod authoring;
@@ -26,7 +26,7 @@ mod asset_preview;
 mod asset_structure;
 mod browser;
 mod build;
-mod collection_elements;
+pub mod collection_elements;
 mod combo;
 mod component_guis;
 mod component_icons;
@@ -48,7 +48,7 @@ mod native_context;
 mod notifications;
 pub mod panels;
 pub mod platform;
-mod presentation;
+pub mod presentation;
 pub mod profiler;
 mod projects;
 pub mod reference_field;
@@ -63,8 +63,6 @@ mod shell_surfaces;
 mod slider;
 pub mod surfaces;
 pub mod thumbnails;
-#[cfg(feature = "editor-package-acacia-timeline")]
-mod timeline;
 mod tree_drag;
 mod tree_input;
 mod viewport;

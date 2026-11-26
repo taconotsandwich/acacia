@@ -58,8 +58,6 @@ pub(crate) static OWN_PANELS: &[&panels::ShellPanelProvider] = &[
     &crate::animation::ANIMATION_PANEL,
     #[cfg(feature = "editor-package-acacia-graph")]
     &crate::graph::GRAPH_PANEL,
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    &crate::timeline::TIMELINE_PANEL,
 ];
 
 /// The New asset items the shell still holds, as [`OWN_PANELS`].

@@ -64,6 +64,7 @@ timeline = [
     "shell",
     "dep:acacia-editor",
     "dep:acacia-timeline-editor",
+    "acacia-timeline-editor/shell",
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor-host/editor-package-acacia-timeline",
     "acacia-editor-ui/editor-package-acacia-timeline",

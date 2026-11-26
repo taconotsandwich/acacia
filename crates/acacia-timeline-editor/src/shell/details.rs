@@ -9,11 +9,11 @@ use acacia_editor::{
     state::{EditorPanelSnapshot, TimelineFieldView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_timeline_editor::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
+use acacia_editor_ui::presentation::{flag, text};
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
-use crate::presentation::{flag, text};
+use crate::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 
 #[derive(Clone, Default)]
 pub(super) struct Details {
@@ -230,7 +230,7 @@ impl Details {
                         let value = self.first_key.clone();
                         let result = session
                             .command(move |session| session.timeline_add_key_at_playhead(&value))?;
-                        let result = crate::actions::result(result);
+                        let result = acacia_editor_ui::actions::result(result);
                         if result.is_ok() {
                             self.first_key.clear();
                         }
@@ -288,6 +288,6 @@ impl Details {
                 _ => session.timeline_remove_key(index),
             }
         })?;
-        Some(crate::actions::result(result))
+        Some(acacia_editor_ui::actions::result(result))
     }
 }

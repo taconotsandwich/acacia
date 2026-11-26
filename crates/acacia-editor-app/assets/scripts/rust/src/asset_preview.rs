@@ -226,7 +226,6 @@ impl AssetPreview {
         self.skeleton = snapshot.skeleton_inspection.is_some();
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
-            use acacia_animation3d_editor::ik_authoring::IkPanelView;
             use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
             use acacia_animation3d_editor::motion_database_authoring::MotionDatabaseEditorSnapshot;
             use acacia_animation3d_editor::retarget_authoring::RetargetEditorSnapshot;
@@ -247,6 +246,13 @@ impl AssetPreview {
                 .extensions
                 .get::<MotionDatabaseEditorSnapshot>()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+        }
+        #[cfg(all(
+            feature = "editor-package-acacia-animation3d",
+            feature = "editor-package-acacia-graph"
+        ))]
+        {
+            use acacia_animation3d_editor::ik_authoring::IkPanelView;
             self.skeleton |= snapshot
                 .extensions
                 .get::<IkPanelView>()
