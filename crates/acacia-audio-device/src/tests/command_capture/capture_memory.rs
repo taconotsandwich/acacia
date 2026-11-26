@@ -155,6 +155,7 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     };
     memory.set_limit(Some(Recording), retained).unwrap();
     capture
+        .inner
         .slot
         .submit_graph_input(record.clone(), &mut |receipt: Option<
             std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
@@ -168,6 +169,7 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     memory.set_limit(Some(Recording), u64::MAX).unwrap();
     let mut queued = None;
     capture
+        .inner
         .slot
         .submit_graph_input(record.clone(), &mut |receipt: Option<
             std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
@@ -181,6 +183,7 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     assert!(admitted > retained);
     assert!(
         capture
+            .inner
             .slot
             .submit_graph_input(record, &mut |_: Option<
                 std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,

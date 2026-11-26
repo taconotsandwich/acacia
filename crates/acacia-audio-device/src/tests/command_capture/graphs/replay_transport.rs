@@ -113,7 +113,7 @@ fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     block.dsp_sample = 8;
     // Reserve the second callback explicitly to stop between its admission
     // and the graph's input polling, without a thread-scheduling race.
-    let ticket = capture.shared.timeline.claim().unwrap();
+    let ticket = capture.inner.shared.timeline.claim().unwrap();
     capture.stop();
     assert!(run.audio.capture_commands(Default::default()).is_err());
     run.audio
@@ -122,7 +122,7 @@ fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     assert_eq!(capture.snapshot().status.accepted_graph_inputs, 1);
     assert_eq!(capture.snapshot().status.pending_render_blocks, 1);
     run.render(8);
-    capture.shared.timeline.finish(ticket, block);
+    capture.inner.shared.timeline.finish(ticket, block);
     let log = capture.snapshot();
     assert_eq!(log.status.pending_render_blocks, 0);
     assert_eq!(log.status.applied_graph_inputs, 1);
