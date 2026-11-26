@@ -61,5 +61,9 @@ pub mod testing {
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(any(
+    test,
+    feature = "test-support",
+    all(not(target_arch = "wasm32"), feature = "benchmarks")
+))]
 pub mod workloads;
