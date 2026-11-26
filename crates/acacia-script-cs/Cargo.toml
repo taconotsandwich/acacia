@@ -250,7 +250,10 @@ test-support = [
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]
-acacia-navigation = ["acacia-core"]
+acacia-navigation = [
+    "acacia-core",
+    "dep:acacia-navigation-ffi",
+]
 
 [dependencies]
 acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }
@@ -271,6 +274,7 @@ acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features 
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", default-features = false, optional = true }
+acacia-navigation-ffi = { path = "../acacia-navigation-ffi", default-features = false, optional = true }
 acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
 acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }
 acacia-particles2d-ffi = { path = "../acacia-particles2d-ffi", default-features = false, optional = true }

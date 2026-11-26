@@ -12,10 +12,10 @@ use super::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
     FFI_TRUE, TRUNCATED, ffi_bool,
 };
+use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
-use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
 /// FFI-safe navmesh hit result. Mirrors `acacia_navigation_core::NavMeshHit3D` but

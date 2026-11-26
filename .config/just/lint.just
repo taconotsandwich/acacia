@@ -148,6 +148,7 @@ _lint-runtime *args:
         -p acacia-module-files \
         -p acacia-navigation \
         -p acacia-navigation-core \
+        -p acacia-navigation-ffi \
         -p acacia-navigation2d \
         -p acacia-navigation2d-ffi \
         -p acacia-navigation3d \

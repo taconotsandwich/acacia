@@ -5,7 +5,7 @@ pub mod debug;
 pub mod obstacle;
 pub mod rvo;
 
-pub use config::apply_config_area_costs_system;
+pub use config::sync_area_costs_system_3d;
 pub use debug::nav_debug_draw;
 pub use obstacle::{
     NavigationObstacleObservations, apply_navigation_obstacles_system,

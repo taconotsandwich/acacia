@@ -1,5 +1,6 @@
 //! Runtime navigation world resource. Holds all loaded navmeshes keyed by
-//! agent type, agent type definitions, and area cost overrides.
+//! agent type, agent type definitions, and the area costs copied from the
+//! shared [`NavAreaCosts`].
 
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use crate::query::{NavMeshHit3D, NavMeshQuery3D};
 use crate::tiled::{TiledNavMesh3D, TiledNavMeshQuery3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
+use acacia_navigation::area_costs::NavAreaCosts;
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -40,10 +42,10 @@ pub struct NavigationWorld {
     /// `path_generation` to this value and invalidate the path when it
     /// advances.
     pub(crate) navmesh_generations: HashMap<u32, u32>,
-    /// Per-area-index cost overrides applied to every loaded
-    /// [`NavMeshQuery3D`]. Populated from [`acacia_navigation::config::NavigationConfig`]
-    /// at startup and re-applied when navmeshes load.
-    pub(crate) configured_area_costs: HashMap<u8, f32>,
+    /// Last copy of the shared [`NavAreaCosts`], applied to every loaded
+    /// [`NavMeshQuery3D`] and to each query built later, so navmeshes that
+    /// load after a sync inherit the costs.
+    pub(crate) area_costs: NavAreaCosts,
     /// Per-agent-type tiled navmesh registry. Parallel to `navmeshes`: when a
     /// tiled mesh is registered for an agent type, `find_path` routes through
     /// [`TiledNavMeshQuery3D`] rather than the single-mesh
@@ -67,36 +69,18 @@ impl NavigationWorld {
             obstacle_last_positions: HashMap::new(),
             navmesh_dirty: HashMap::new(),
             navmesh_generations: HashMap::new(),
-            configured_area_costs: HashMap::new(),
+            area_costs: NavAreaCosts::default(),
             tiled_navmeshes: HashMap::new(),
         }
     }
 
-    /// Apply per-area traversal cost overrides from a
-    /// [`acacia_navigation::config::NavigationConfig`]. Costs are remembered on the
-    /// navigation world so freshly-loaded navmeshes inherit them too.
-    pub fn apply_area_costs(&mut self, config: &acacia_navigation::config::NavigationConfig) {
-        for area in &config.areas {
-            self.configured_area_costs.insert(area.index, area.cost);
-        }
-        let costs: Vec<(u8, f32)> = self
-            .configured_area_costs
-            .iter()
-            .map(|(k, v)| (*k, *v))
-            .collect();
-        for query in self.queries.values_mut() {
-            for (idx, cost) in &costs {
-                query.set_area_cost(*idx, *cost);
-            }
-        }
-    }
-
-    /// Apply previously-configured per-area traversal costs to a single
-    /// query. Called by [`Self::load_navmesh`] so freshly-loaded navmeshes
-    /// inherit project costs without an extra startup tick.
-    fn apply_configured_costs_to(&self, query: &mut NavMeshQuery3D) {
-        for (idx, cost) in &self.configured_area_costs {
-            query.set_area_cost(*idx, *cost);
+    /// Copy the shared area costs into every loaded query, each agent type
+    /// getting its own table. The copy is kept so navmeshes loaded later
+    /// inherit the costs without waiting for the next sync.
+    pub fn sync_area_costs(&mut self, costs: &NavAreaCosts) {
+        self.area_costs = costs.clone();
+        for (agent_type_id, query) in &mut self.queries {
+            copy_area_costs(query, self.area_costs.costs(*agent_type_id));
         }
     }
 
@@ -158,12 +142,12 @@ impl NavigationWorld {
     /// Install a baked navmesh for the given agent type. Replaces any
     /// previous navmesh for that type, drops any carved variant, and
     /// constructs a fresh query engine. Bumps `navmesh_generation` so
-    /// cached agent paths are invalidated. Applies any previously-configured
-    /// per-area traversal costs so the new query inherits them.
+    /// cached agent paths are invalidated. Applies the last synced area
+    /// costs for the agent type so the new query inherits them.
     pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh3D) {
         let arc = Arc::new(navmesh);
         let mut query = NavMeshQuery3D::new(arc.clone());
-        self.apply_configured_costs_to(&mut query);
+        copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
         self.queries.insert(agent_type_id, query);
         self.navmeshes.insert(agent_type_id, arc);
         self.carved_meshes.remove(&agent_type_id);
@@ -235,8 +219,8 @@ impl NavigationWorld {
         })
     }
 
-    /// Mutable accessor for the query engine of the given agent type. Used
-    /// by C# scripts to override per-area traversal costs at runtime.
+    /// Mutable accessor for the query engine of the given agent type. Area
+    /// costs written here last until the next [`Self::sync_area_costs`].
     pub fn query_mut(&mut self, agent_type_id: u32) -> Option<&mut NavMeshQuery3D> {
         self.queries.get_mut(&agent_type_id)
     }
@@ -263,7 +247,7 @@ impl NavigationWorld {
         let carved = carve_navmesh(&base, obstacles, 6);
         let arc = Arc::new(carved);
         let mut query = NavMeshQuery3D::new(arc.clone());
-        self.apply_configured_costs_to(&mut query);
+        copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
         self.queries.insert(agent_type_id, query);
         self.carved_meshes.insert(agent_type_id, arc);
         self.bump_generation(agent_type_id);
@@ -278,7 +262,7 @@ impl NavigationWorld {
         }
         if let Some(base) = self.navmeshes.get(&agent_type_id).cloned() {
             let mut query = NavMeshQuery3D::new(base);
-            self.apply_configured_costs_to(&mut query);
+            copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
             self.queries.insert(agent_type_id, query);
         } else {
             self.queries.remove(&agent_type_id);
@@ -436,6 +420,13 @@ impl crate::provider::NavigationQueryProvider for NavigationWorld {
 
     fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath3D {
         NavigationWorld::find_path(self, start, goal, agent_type_id)
+    }
+}
+
+/// Write one agent type's area cost table into a query.
+fn copy_area_costs(query: &mut NavMeshQuery3D, costs: &[f32; MAX_AREAS]) {
+    for (area, cost) in (0..=u8::MAX).zip(costs) {
+        query.set_area_cost(area, *cost);
     }
 }
 

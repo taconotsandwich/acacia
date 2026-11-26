@@ -37,14 +37,11 @@ pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
-pub use runtime::install_navigation_runtime;
+pub use runtime::install_navigation_world;
 pub use serialize::{
     MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
-pub use systems::{
-    NavigationObstacleObservations, apply_config_area_costs_system, nav_debug_draw,
-    update_nav_mesh_obstacles,
-};
+pub use systems::{NavigationObstacleObservations, nav_debug_draw, update_nav_mesh_obstacles};
 pub use tiled::{
     NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh3D,
     TiledNavMeshQuery3D, TiledPoly, read_tile, write_tile,

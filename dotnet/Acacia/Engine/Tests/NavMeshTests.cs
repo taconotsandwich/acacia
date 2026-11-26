@@ -108,6 +108,7 @@ public class NavMeshTests
     public void NavMesh_GetAreaCost_OutOfRange_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(64));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(256));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-1, 0));
     }
@@ -116,6 +117,7 @@ public class NavMeshTests
     public void NavMesh_SetAreaCost_InvalidInput_ThrowsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(-1, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(64, 1.0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(256, 1.0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, -1, 1.0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, 0, -1.0f));
@@ -164,6 +166,7 @@ public class NavMeshTests
             (typeof(NavMesh), "Acacia.Engine.Navigation"),
             (typeof(NavMeshBuilder3D), "Acacia.Engine.Navigation"),
             (typeof(NavDebugFlags), "Acacia.Engine.Navigation"),
+            (typeof(NavDebugConfig), "Acacia.Engine.Navigation"),
             (typeof(NavMeshStats3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshDebug3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit3D), "Acacia.Engine.Navigation"),

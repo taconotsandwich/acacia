@@ -4,18 +4,18 @@ use acacia_ecs::world::World;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation_core::ffi::managed::FfiNavMeshHit;
 use acacia_navigation_core::ffi::managed::path::{
-    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
-    acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
-    acacia_nav_path_handle_try_take, acacia_nav_sample_position, acacia_nav_set_area_cost,
+    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_is_reachable,
+    acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
+    acacia_nav_path_handle_try_take, acacia_nav_sample_position,
 };
 use acacia_navigation_core::ffi::{
     ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED,
 };
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld};
+use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
 mod buffers;
@@ -308,18 +308,6 @@ fn ffi_sample_position_null_returns_false() {
     enter_world(&mut world, |_| {
         let ok = acacia_nav_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, Out::null());
         assert_eq!(ok, FFI_ERROR);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn ffi_set_get_area_cost_roundtrips() {
-    let mut world = setup_world_with_navmesh();
-    enter_world(&mut world, |_| {
-        let status = acacia_nav_set_area_cost(0, 3, 0.5);
-        assert_eq!(status, StatusCode::Ok);
-        let cost = acacia_nav_get_area_cost(0, 3);
-        assert!((cost - 0.5).abs() < 1e-5, "got cost {cost}");
     })
     .expect("no world is bound");
 }

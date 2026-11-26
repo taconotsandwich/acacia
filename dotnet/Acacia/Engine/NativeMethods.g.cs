@@ -28009,8 +28009,8 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Override the traversal cost for the given navmesh area on the given agent type's query.</summary>
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+    /// <summary>Override the traversal cost for the given navmesh area on the given agent type. Shared by every navigation world and kept before a navmesh loads; rejects areas from 64 up and negative or non-finite costs.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_set_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_nav_set_area_cost_native(uint agent_type_id, uint area_index, float cost);
@@ -28033,8 +28033,8 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the current traversal cost for the given navmesh area on the given agent type's query.</summary>
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+    /// <summary>Read the current traversal cost for the given navmesh area on the given agent type. Returns NaN for areas from 64 up or invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_get_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_nav_get_area_cost_native(uint agent_type_id, uint area_index);
@@ -29306,7 +29306,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -29330,7 +29330,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
     /// <summary>Set which navigation debug visualization layers are drawn (bitmask).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -29354,7 +29354,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
     /// <summary>Read which navigation debug visualization layers are currently active.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -29378,7 +29378,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
     /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -29402,7 +29402,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
     /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

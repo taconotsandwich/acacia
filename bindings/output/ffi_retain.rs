@@ -2415,25 +2415,25 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_builder_create();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_builder_destroy();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_get_flags();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_get_overlay_alpha();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_debug_get_stats();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_debug_loaded_agent_types();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_set_enabled();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_set_flags();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_set_overlay_alpha();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_find_path();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_find_path_async();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_get_area_cost();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_is_reachable();
@@ -2447,7 +2447,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_raycast();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_sample_position();
-        #[cfg(feature = "internal-navigation")]
+        #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_set_area_cost();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_world_register_tiled();
@@ -5932,25 +5932,25 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_builder_create as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_builder_destroy as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_get_flags as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_get_overlay_alpha as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_debug_get_stats as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_debug_loaded_agent_types as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_set_enabled as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_set_flags as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_set_overlay_alpha as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_find_path as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_find_path_async as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_get_area_cost as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_is_reachable as *const () as usize);
@@ -5964,7 +5964,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_raycast as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_sample_position as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_set_area_cost as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_world_register_tiled as *const () as usize);

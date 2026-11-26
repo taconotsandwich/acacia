@@ -313,6 +313,12 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-navigation3d");
     }
+    if name == "acacia_nav_set_area_cost"
+        || name == "acacia_nav_get_area_cost"
+        || name.starts_with("acacia_nav_debug_")
+    {
+        return Some("acacia-navigation");
+    }
     if name.starts_with("acacia_nav") {
         return Some("internal-navigation");
     }

@@ -76,10 +76,11 @@ public class NavMeshDebugTests
     {
         // Reflect over the API surface to lock the public shape without
         // invoking any native calls.
+        var config = typeof(NavDebugConfig);
+        Assert.NotNull(config.GetProperty("Enabled"));
+        Assert.NotNull(config.GetProperty("Flags"));
+        Assert.NotNull(config.GetProperty("OverlayAlpha"));
         var t = typeof(NavMeshDebug3D);
-        Assert.NotNull(t.GetProperty("Enabled"));
-        Assert.NotNull(t.GetProperty("Flags"));
-        Assert.NotNull(t.GetProperty("OverlayAlpha"));
         Assert.NotNull(t.GetProperty("LoadedAgentTypes"));
         Assert.NotNull(t.GetMethod("GetStats"));
     }

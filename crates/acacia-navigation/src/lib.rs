@@ -1,9 +1,11 @@
-//! Navigation shared by both dimensions: agent types, areas, project
-//! settings, debug-draw primitives, polygon geometry, local avoidance and the
-//! schedule names the 2D and 3D runtimes order against.
+//! Navigation shared by both dimensions: agent types, areas and their costs,
+//! project settings, debug-draw primitives, polygon geometry, local
+//! avoidance, and the runtime installer and schedule names the 2D and 3D
+//! runtimes order against.
 
 pub mod agent_type;
 pub mod area;
+pub mod area_costs;
 pub mod config;
 pub mod debug;
 pub mod geometry;

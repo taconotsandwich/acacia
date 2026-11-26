@@ -3261,6 +3261,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-navigation-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-navigation",
+ "acacia-scripting-core",
+]
+
+[[package]]
 name = "acacia-navigation2d"
 version = "0.1.0"
 dependencies = [
@@ -4326,6 +4336,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-navigation-core",
+ "acacia-navigation-ffi",
  "acacia-navigation2d-ffi",
  "acacia-navigation3d-ffi",
  "acacia-net",

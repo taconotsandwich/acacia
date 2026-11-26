@@ -121,7 +121,7 @@ params = [
     { name = "area_index", type = "u32" },
     { name = "cost", type = "f32" },
 ]
-doc = "Override the traversal cost for the given navmesh area on the given agent type's query."
+doc = "Override the traversal cost for the given navmesh area on the given agent type. Shared by every navigation world and kept before a navmesh loads; rejects areas from 64 up and negative or non-finite costs."
 
 [[functions]]
 name = "acacia_nav_get_area_cost"
@@ -130,7 +130,7 @@ params = [
     { name = "agent_type_id", type = "u32" },
     { name = "area_index", type = "u32" },
 ]
-doc = "Read the current traversal cost for the given navmesh area on the given agent type's query."
+doc = "Read the current traversal cost for the given navmesh area on the given agent type. Returns NaN for areas from 64 up or invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_set_destination"

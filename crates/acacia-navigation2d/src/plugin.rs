@@ -8,7 +8,7 @@ use acacia_navigation::{
     },
     rvo::RvoAgentRegistry,
 };
-use acacia_navigation_core::install_navigation_runtime;
+use acacia_navigation_core::install_navigation_world;
 use acacia_node::NodeComponentRegistry;
 
 use crate::{
@@ -64,7 +64,7 @@ impl Plugin for NavigationPlugin2D {
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }
-        install_navigation_runtime(app);
+        install_navigation_world(app);
         app.add_resource(RvoAgentRegistry::<NavMeshAgent2D>::default());
 
         app.schedule.add_system_to_set(

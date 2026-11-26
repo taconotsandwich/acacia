@@ -1,9 +1,10 @@
 //! The navigation domain's C ABI surface shared by both dimensions.
 //!
-//! The path queries, the area-cost pair and the debug-config exports that the
-//! 2D and the 3D managed APIs both call, plus the status codes and helpers the
-//! dimension FFI crates build on. The tiled navmesh, builder, tiled bake and
-//! debug-stats exports are 3D-only and live in `acacia-navigation3d-ffi`.
+//! The path queries that the 2D and the 3D managed APIs both call, plus the
+//! status codes and helpers the dimension FFI crates build on. The area-cost
+//! pair and the debug-config exports live in `acacia-navigation-ffi`; the
+//! tiled navmesh, builder, tiled bake and debug-stats exports are 3D-only and
+//! live in `acacia-navigation3d-ffi`.
 //!
 //! The table at the bottom of this module is what keeps the symbols alive
 //! through a link that would otherwise garbage-collect them.
@@ -40,16 +41,9 @@ pub fn ffi_bool(value: bool) -> u8 {
 
 pub mod managed;
 use managed::path::{
-    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
-    acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
+    acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_is_reachable,
+    acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
     acacia_nav_path_handle_try_take, acacia_nav_raycast, acacia_nav_sample_position,
-    acacia_nav_set_area_cost,
-};
-
-mod navigation_debug;
-use navigation_debug::{
-    acacia_nav_debug_get_flags, acacia_nav_debug_get_overlay_alpha, acacia_nav_debug_set_enabled,
-    acacia_nav_debug_set_flags, acacia_nav_debug_set_overlay_alpha,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -63,23 +57,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav_sample_position,
         acacia_nav_raycast,
         acacia_nav_is_reachable,
-        acacia_nav_set_area_cost,
-        acacia_nav_get_area_cost,
-        acacia_nav_debug_set_enabled,
-        acacia_nav_debug_set_flags,
-        acacia_nav_debug_get_flags,
-        acacia_nav_debug_set_overlay_alpha,
-        acacia_nav_debug_get_overlay_alpha,
     ],
 }
 
 pub fn register() {
     retain_domain_ffi_exports();
 }
-
-#[cfg(test)]
-#[path = "tests/ffi/debug.rs"]
-mod debug_tests;
 
 #[cfg(test)]
 #[path = "tests/ffi/managed.rs"]

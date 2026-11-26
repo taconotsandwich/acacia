@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation::{
     agent_type::AgentType,

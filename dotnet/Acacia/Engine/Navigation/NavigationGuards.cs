@@ -55,8 +55,8 @@ internal static class NavigationGuards
 
     internal static uint RequireAreaIndex(int value, string name)
     {
-        if (value < 0 || value > byte.MaxValue)
-            throw new ArgumentOutOfRangeException(name, value, $"Area index must be between 0 and {byte.MaxValue}.");
+        if (value < 0 || value >= 64)
+            throw new ArgumentOutOfRangeException(name, value, "Area index must be between 0 and 63.");
         return (uint)value;
     }
 
