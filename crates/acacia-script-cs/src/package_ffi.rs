@@ -1,4 +1,8 @@
 pub fn register() {
+    #[cfg(feature = "acacia-tweening")]
+    acacia_tween_ffi::register();
+    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
+    crate::test_fixtures::tween::retain_domain_ffi_exports();
     #[cfg(feature = "acacia-behavior")]
     acacia_behavior_ffi::register();
     #[cfg(feature = "acacia-audio")]

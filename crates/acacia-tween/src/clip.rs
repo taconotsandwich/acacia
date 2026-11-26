@@ -114,6 +114,11 @@ pub struct TweenClip {
 }
 
 impl TweenClip {
+    #[doc(hidden)]
+    pub fn prepare(&self) -> Result<(), TweenError> {
+        self.prepared().map(|_| ())
+    }
+
     pub(crate) fn prepared(
         &self,
     ) -> Result<&Arc<crate::runtime::definition::PreparedClip>, TweenError> {

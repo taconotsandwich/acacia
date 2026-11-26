@@ -8,7 +8,7 @@ use crate::{TweenError, TweenRegistry, TweenType, TweenValue, TweenValueKind};
 type Reader = dyn Fn(&World, Entity) -> Option<TweenValue> + Send + Sync;
 type Writer = dyn Fn(&mut World, Entity, TweenValue) -> Option<()> + Send + Sync;
 
-pub(crate) struct RegisteredField {
+pub struct RegisteredField {
     pub component: ComponentTypeId,
     pub byte_offset: u32,
     pub kind: TweenValueKind,
@@ -134,7 +134,7 @@ pub(crate) fn resolve_offset(
     })
 }
 
-pub(crate) fn resolve(
+pub fn resolve(
     world: &World,
     component: ComponentTypeId,
     path: &str,
@@ -198,7 +198,7 @@ fn insert(world: &mut World, path: &str, field: RegisteredField) -> Result<(), T
     Ok(())
 }
 
-pub(crate) fn register_bytes(
+pub fn register_bytes(
     world: &mut World,
     component: ComponentTypeId,
     path: &str,

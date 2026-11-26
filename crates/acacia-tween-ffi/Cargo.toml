@@ -1,0 +1,38 @@
+[package]
+name = "acacia-tween-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+dimension-2d = ["acacia-tween/dimension-2d", "acacia-scripting-core/dimension-2d"]
+dimension-3d = ["acacia-tween/dimension-3d", "acacia-scripting-core/dimension-3d"]
+audio = ["acacia-tween/audio", "dep:acacia-audio"]
+camera-2d = ["dimension-2d", "acacia-tween/camera-2d"]
+camera-3d = ["dimension-3d", "acacia-tween/camera-3d"]
+material = ["acacia-tween/material"]
+ui = ["acacia-tween/ui"]
+measurement = ["acacia-tween/measurement"]
+test-fixtures = []
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-tween = { path = "../acacia-tween", features = ["ffi"] }
+acacia-audio = { path = "../acacia-audio", optional = true }
+glam.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-derive = { path = "../acacia-derive" }
+crossbeam-channel.workspace = true
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[lints]
+workspace = true

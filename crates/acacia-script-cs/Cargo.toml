@@ -23,11 +23,13 @@ dimension-2d = [
     "acacia-scripting-ffi/dimension-2d",
     "acacia-audio-ffi?/dimension-2d",
     "acacia-ui-ffi?/dimension-2d",
+    "acacia-tween-ffi?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-scripting-ffi/dimension-3d",
     "acacia-audio-ffi?/dimension-3d",
     "acacia-ui-ffi?/dimension-3d",
+    "acacia-tween-ffi?/dimension-3d",
 ]
 acacia-ui = [
     "acacia-input",
@@ -35,6 +37,10 @@ acacia-ui = [
     "dep:acacia-ui",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-ffi",
+    "dep:acacia-ui-api",
+    "dep:acacia-ui-style",
+    "dep:acacia-ui-paint",
+    "acacia-tween-ffi?/ui",
 ]
 acacia-physics2d = [
     "acacia-core",
@@ -60,6 +66,7 @@ acacia-audio = [
     "dep:acacia-audio",
     "acacia-audio/ffi",
     "dep:acacia-audio-mixer",
+    "acacia-tween-ffi?/audio",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -156,6 +163,8 @@ acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-rendering2d-ffi",
     "dimension-2d",
+    "dep:acacia-render2d",
+    "acacia-tween-ffi?/camera-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -163,6 +172,11 @@ acacia-rendering3d = [
     "dep:acacia-rendering3d-ffi",
     "dimension-3d",
     "acacia-animation3d-ffi?/rendering3d",
+    "dep:acacia-render3d",
+    "dep:acacia-material",
+    "dep:acacia-shader",
+    "acacia-tween-ffi?/camera-3d",
+    "acacia-tween-ffi?/material",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
@@ -175,7 +189,11 @@ acacia-terrain3d = [
     "acacia-terrain/terrain3d",
 ]
 internal-terrain-authoring = ["acacia-terrain3d", "acacia-terrain3d-ffi/authoring"]
-acacia-tweening = ["acacia-core"]
+acacia-tweening = [
+    "acacia-core",
+    "dep:acacia-tween-ffi",
+    "dep:acacia-tween",
+]
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
@@ -207,6 +225,10 @@ acacia-tilemap3d = [
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = [
+    "acacia-tween-ffi?/test-fixtures",
+    "dep:crossbeam-channel",
+    "dep:uuid",
+    "acacia-ui-compiler?/authoring",
     "dep:acacia-core",
     "dep:acacia-binary",
     "acacia-binary/authoring",
@@ -227,6 +249,16 @@ test-support = [
 ]
 
 [dependencies]
+acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }
+acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-style = { path = "../acacia-ui-style", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+uuid = { workspace = true, optional = true }
+crossbeam-channel = { workspace = true, optional = true }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
 acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features = false, optional = true }
 acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }

@@ -144,7 +144,7 @@ fn domain_export_table_is_read_from_the_owning_crate() {
         "{terrain:#?}"
     );
 
-    let tween = domain_table_exports(&root, "acacia_tween::ffi").expect("read the tween table");
+    let tween = domain_table_exports(&root, "acacia_tween_ffi").expect("read the tween table");
     assert!(
         tween.contains(&"acacia_tween_init".to_owned()),
         "{tween:#?}"

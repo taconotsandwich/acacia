@@ -81,7 +81,7 @@ fn registry_lists_the_core_catalog() {
             ("terrain2d", "crates/acacia-terrain2d-ffi/api"),
             ("tilemap", "crates/acacia-tilemap-ffi/api"),
             ("tilemap3d", "crates/acacia-tilemap3d-ffi/api"),
-            ("tween", "crates/acacia-tween/api"),
+            ("tween", "crates/acacia-tween-ffi/api"),
             ("water", "crates/acacia-water-ffi/api"),
         ],
         "the descriptor source registry is the only enumeration of API locations; \

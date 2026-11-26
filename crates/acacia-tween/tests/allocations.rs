@@ -1,5 +1,3 @@
-#[cfg(feature = "ffi")]
-use acacia_scripting_core::abi::Out;
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
@@ -317,10 +315,6 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     );
 }
 
-#[cfg(all(feature = "ffi", feature = "dimension-3d"))]
-#[path = "allocations/ffi.rs"]
-mod ffi_allocations;
-
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
@@ -449,88 +443,6 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
             assert_eq!(allocations, 0, "capacity={capacity}, live={live}");
         }
     }
-}
-
-#[cfg(feature = "ffi")]
-#[test]
-fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() {
-    use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
-    use acacia_tween::{
-        CompletionQueueFfi, TweenCompletedFfiEntry,
-        ffi::{TweenCompletedFfi, acacia_tween_drain_completions},
-    };
-    let mut world = World::new();
-    let mut queue = CompletionQueueFfi::default();
-    for callback_id in 0..1024 {
-        queue.pending.push_back(TweenCompletedFfiEntry {
-            tween_id_index: 0,
-            tween_id_generation: 0,
-            entity_bits: 0,
-            callback_id,
-            invoke: 1,
-            value_kind: 0,
-            value: [0.; 4],
-        });
-    }
-    let tail_address = &queue.pending[1023] as *const _;
-    world.insert_resource(queue);
-    enter_world(&mut world, |scope| {
-        let mut queued = 0;
-        // Initialize bridge world-borrow bookkeeping without consuming queue entries.
-        assert_eq!(
-            // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
-            unsafe {
-                acacia_tween_drain_completions(std::ptr::null_mut(), 0, Out::from(&mut queued))
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(queued, 1024);
-        let mut records = [TweenCompletedFfi {
-            tween_id_index: 0,
-            tween_id_generation: 0,
-            entity: 0,
-            callback_id: 0,
-            invoke: 0,
-            value_kind: 0,
-            value_x: 0.,
-            value_y: 0.,
-            value_z: 0.,
-            value_w: 0.,
-        }; 64];
-        let (_, allocations) = allocations_during(|| {
-            for batch in 0..16 {
-                let mut count = 0;
-                assert_eq!(
-                    // SAFETY: array and count provide the advertised writable, aligned storage.
-                    unsafe {
-                        acacia_tween_drain_completions(
-                            records.as_mut_ptr(),
-                            64,
-                            Out::from(&mut count),
-                        )
-                    },
-                    StatusCode::Ok
-                );
-                assert_eq!(count, 64);
-                for (index, record) in records.iter().enumerate() {
-                    assert_eq!(record.callback_id, batch * 64 + index as u64);
-                }
-                if batch < 15 {
-                    assert_eq!(
-                        scope.with_mut(|world| world
-                            .resource::<CompletionQueueFfi>()
-                            .pending
-                            .back()
-                            .unwrap() as *const _),
-                        tail_address
-                    );
-                }
-            }
-        });
-        assert_eq!(allocations, 0);
-        assert!(scope.with_mut(|world| world.resource::<CompletionQueueFfi>().pending.is_empty()));
-    })
-    .unwrap();
 }
 
 #[test]

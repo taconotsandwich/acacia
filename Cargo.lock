@@ -3772,6 +3772,7 @@ dependencies = [
  "acacia-input-ffi",
  "acacia-lighting2d-ffi",
  "acacia-loader",
+ "acacia-material",
  "acacia-navigation-core",
  "acacia-navigation2d-ffi",
  "acacia-navigation3d-ffi",
@@ -3786,6 +3787,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-physics3d-ffi",
  "acacia-render2d",
+ "acacia-render3d",
  "acacia-rendering-ffi",
  "acacia-rendering2d-ffi",
  "acacia-rendering3d-ffi",
@@ -3793,15 +3795,21 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-shader",
  "acacia-terrain",
  "acacia-terrain2d-ffi",
  "acacia-terrain3d-ffi",
  "acacia-tilemap",
  "acacia-tilemap-ffi",
  "acacia-tilemap3d-ffi",
+ "acacia-tween",
+ "acacia-tween-ffi",
  "acacia-ui",
+ "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-ffi",
+ "acacia-ui-paint",
+ "acacia-ui-style",
  "acacia-vfx",
  "acacia-video-ffi",
  "acacia-water-ffi",
@@ -4337,7 +4345,6 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
  "acacia-material",
  "acacia-profiler",
@@ -4362,6 +4369,24 @@ dependencies = [
  "smallvec",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-tween-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "acacia-tween",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "serde_json",
 ]
 
 [[package]]

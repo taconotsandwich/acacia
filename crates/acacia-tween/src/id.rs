@@ -1,7 +1,7 @@
 //! Stable generational identity for native lifecycle events.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct SlotId {
+pub struct SlotId {
     pub index: u32,
     pub generation: u32,
 }
@@ -17,8 +17,8 @@ impl SlotId {
 /// Opaque playback identity, unique across slot reuse, resets, and worlds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TweenId {
-    pub(crate) session: u64,
-    pub(crate) slot: SlotId,
+    pub session: u64,
+    pub slot: SlotId,
 }
 
 impl TweenId {
@@ -32,7 +32,7 @@ impl TweenId {
     pub fn is_valid(self) -> bool {
         self.session != 0
     }
-    pub(crate) fn new(session: u64, slot: SlotId) -> Self {
+    pub fn new(session: u64, slot: SlotId) -> Self {
         if session == 0 || slot == SlotId::INVALID {
             Self::INVALID
         } else {

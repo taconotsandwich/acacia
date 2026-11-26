@@ -2,7 +2,7 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use outcomes::reported_outcome;
-#[path = "../src/ffi/fixtures/ui_scene.rs"]
+#[path = "../../acacia-script-cs/src/test_fixtures/tween/ui_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;

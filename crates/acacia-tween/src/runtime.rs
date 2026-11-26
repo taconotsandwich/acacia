@@ -14,13 +14,16 @@ use crate::{
 
 mod admission;
 mod budget;
+#[doc(hidden)]
+pub mod direct;
 pub(crate) use admission::{play, play_local_transform, play_node};
 use budget::ExternalPending;
 mod advancement;
 pub(crate) use advancement::run_manual;
 mod capture;
 mod control;
-pub(crate) use control::{Control, control};
+#[doc(hidden)]
+pub use control::{Control, control};
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
 mod one_shot;
@@ -29,7 +32,8 @@ mod ordering;
 mod ownership;
 mod ownership_index;
 mod sampling;
-pub(crate) mod session;
+#[doc(hidden)]
+pub mod session;
 mod warp;
 mod warped_callbacks;
 mod writes;
@@ -38,7 +42,8 @@ mod callbacks;
 mod events;
 use events::Notification;
 mod playback;
-pub(crate) mod preview;
+#[doc(hidden)]
+pub mod preview;
 mod storage;
 pub use preview::TweenPreview;
 pub(crate) mod schedule;
@@ -208,7 +213,7 @@ impl TweenRuntime {
     pub fn active_count(&self) -> usize {
         self.playbacks.len()
     }
-    pub(crate) fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
+    pub fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
         self.playbacks
             .iter()
             .map(|(_, playback)| playback.current_snapshot())
@@ -558,10 +563,7 @@ fn with_outputs<R>(
 
 /// The lease for a live playback, created on first use. `None` once it has
 /// retired, which is an ordinary answer rather than an error.
-pub(crate) fn observe(
-    world: &mut World,
-    id: TweenId,
-) -> Result<Option<Arc<PlaybackLease>>, TweenError> {
+pub fn observe(world: &mut World, id: TweenId) -> Result<Option<Arc<PlaybackLease>>, TweenError> {
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
     }
@@ -585,7 +587,7 @@ pub(crate) fn is_active(world: &World, id: TweenId) -> bool {
     snapshot(world, id).is_some_and(|snapshot| snapshot.result.is_none())
 }
 
-pub(crate) fn snapshot(world: &World, id: TweenId) -> Option<crate::TweenSnapshot> {
+pub fn snapshot(world: &World, id: TweenId) -> Option<crate::TweenSnapshot> {
     world
         .get_resource::<TweenRuntime>()?
         .live(id)

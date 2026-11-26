@@ -3,7 +3,7 @@ use acacia_ecs::world::World;
 use super::TweenRuntime;
 use crate::{error::TweenError, handle::TweenHandle, lifecycle::TweenOutcome};
 
-pub(crate) enum Control {
+pub enum Control {
     Pause,
     Resume,
     Terminate(TweenOutcome),
@@ -12,7 +12,7 @@ pub(crate) enum Control {
     TimeScale(f64),
 }
 
-pub(crate) fn control(
+pub fn control(
     world: &mut World,
     handle: &TweenHandle,
     control: Control,

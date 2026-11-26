@@ -30,12 +30,11 @@ pub mod dispatch;
 pub mod ease;
 pub mod effects;
 pub mod error;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 pub mod handle;
 pub mod id;
 pub mod lifecycle;
-mod output;
+#[doc(hidden)]
+pub mod output;
 pub mod registry;
 pub mod repeat;
 pub mod runtime;
@@ -48,7 +47,8 @@ pub mod tween;
 pub mod tween_ease;
 pub mod typed_binding;
 pub mod value;
-mod wire;
+#[doc(hidden)]
+pub mod wire;
 
 pub use bindings::TweenBindings;
 pub use capacity::{TweenCapacity, TweenStatistics};
@@ -199,3 +199,7 @@ impl Plugin for TweenPlugin {
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "ffi"))]
+#[path = "tests/output.rs"]
+mod output_tests;

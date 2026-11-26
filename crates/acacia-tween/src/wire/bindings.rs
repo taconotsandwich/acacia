@@ -9,7 +9,7 @@ use crate::{
     target::TargetBinding,
 };
 
-pub(crate) fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenError> {
+pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenError> {
     measure_stage!(Bindings);
     let payload = bytes
         .strip_prefix(b"ATB1")
@@ -186,10 +186,7 @@ impl Reader<'_> {
 
 // Successful FFI admission transfers all submitted callback registrations.
 // Reject unused bindings instead of accepting IDs that no playback will release.
-pub(crate) fn validate_usage(
-    clip: &crate::TweenClip,
-    bindings: &TweenBindings,
-) -> Result<(), TweenError> {
+pub fn validate_usage(clip: &crate::TweenClip, bindings: &TweenBindings) -> Result<(), TweenError> {
     let prepared = clip.prepared()?;
     let targets = &prepared.target_names;
     let callbacks = &prepared.callback_names;

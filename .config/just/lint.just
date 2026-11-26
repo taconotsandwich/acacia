@@ -201,6 +201,7 @@ _lint-runtime *args:
         -p acacia-tilemap3d-ffi \
         -p acacia-tree \
         -p acacia-tween \
+        -p acacia-tween-ffi \
         -p acacia-ufbx \
         -p acacia-ui \
         -p acacia-ui-ffi \
@@ -303,7 +304,7 @@ _lint-runtime *args:
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
         --features acacia-tween/dimension-3d \
-        --features acacia-tween/ffi \
+        --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \

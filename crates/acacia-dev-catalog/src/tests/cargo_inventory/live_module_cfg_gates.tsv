@@ -131,14 +131,12 @@ acacia-tilemap	integration	end_to_end	+render
 acacia-tilemap	integration	headless_asset_server	all(+physics-2d,-render)
 acacia-tilemap	integration	shader_parse	+shader-authoring
 acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
-acacia-tween	allocations	ffi_allocations	all(+dimension-3d,+ffi)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
 acacia-tween	integration	capacity_lifecycle	+dimension-3d
 acacia-tween	integration	channels	+dimension-3d
 acacia-tween	integration	direct_starts	+dimension-3d
 acacia-tween	integration	effects	+dimension-3d
-acacia-tween	integration	ffi	all(+dimension-3d,+ffi)
 acacia-tween	integration	forced_completion	+dimension-3d
 acacia-tween	integration	group_incremental	+dimension-3d
 acacia-tween	integration	helpers	+dimension-3d
@@ -158,5 +156,8 @@ acacia-tween	integration	system_tests	+dimension-3d
 acacia-tween	integration	targets	all(+dimension-2d,+dimension-3d)
 acacia-tween	integration	timeline	+dimension-3d
 acacia-tween	integration	write_failures	+dimension-3d
-acacia-tween	performance	bridge	+ffi
+acacia-tween-ffi	integration	allocations	+dimension-3d
+acacia-tween-ffi	integration	audio	+audio
+acacia-tween-ffi	integration	ffi	+dimension-3d
+acacia-tween-ffi	integration	performance	+dimension-3d
 acacia-ui-paint	integration	shader_registry	+shader-authoring

@@ -8,7 +8,7 @@ tween-native:
 [private, group("tween"), group("general")]
 [metadata("id=tween.native-audio", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-audio")]
 tween-native-audio:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,ffi --test integration -- audio_targets::
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween-ffi --no-default-features --features audio --test integration -- audio::
 
 # Material parameter lifecycle and allocation contracts.
 [private, group("tween"), group("general")]
@@ -32,13 +32,13 @@ tween-native-ui:
 [private, group("tween"), group("general")]
 [metadata("id=tween.allocations", "timeout=1200", "host=per-host", "kind=libtest")]
 tween-allocations:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-3d,ffi --test allocations
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween-ffi --no-default-features --features dimension-2d,dimension-3d,measurement --test integration -- --include-ignored
 
 # Allocation assertions for the audio adapter.
 [private, group("tween"), group("general")]
 [metadata("id=tween.allocations-audio", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-audio")]
 tween-allocations-audio:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio --test allocations -- audio_target_updates_and_completion_allocate_nothing --exact
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,ffi --test allocations --test integration -- audio
 
 # Adapter-capable libraries for the required-native managed acceptance suite.
 [private, group("tween"), group("general")]

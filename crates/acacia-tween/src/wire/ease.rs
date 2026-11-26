@@ -3,14 +3,14 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(crate) enum WireEase {
+pub enum WireEase {
     BuiltIn(u8),
     Definition(EaseDefinition),
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub(crate) enum EaseDefinition {
+pub enum EaseDefinition {
     BuiltIn {
         ease: u8,
     },
@@ -41,7 +41,7 @@ pub(crate) enum EaseDefinition {
     },
 }
 
-pub(crate) fn built_in(value: u8) -> Result<TweenEase, TweenError> {
+pub fn built_in(value: u8) -> Result<TweenEase, TweenError> {
     crate::ease::EaseKind::ALL
         .get(value as usize)
         .copied()
@@ -50,7 +50,7 @@ pub(crate) fn built_in(value: u8) -> Result<TweenEase, TweenError> {
 }
 
 impl WireEase {
-    pub(crate) fn decode(&self) -> Result<TweenEase, TweenError> {
+    pub fn decode(&self) -> Result<TweenEase, TweenError> {
         match self {
             Self::BuiltIn(value) => built_in(*value),
             Self::Definition(definition) => match definition {
@@ -90,7 +90,7 @@ impl WireEase {
     }
 }
 
-pub(crate) fn mode(value: u8) -> Result<TweenCurveInterpolation, TweenError> {
+pub fn mode(value: u8) -> Result<TweenCurveInterpolation, TweenError> {
     match value {
         0 => Ok(TweenCurveInterpolation::Linear),
         1 => Ok(TweenCurveInterpolation::CubicHermite),

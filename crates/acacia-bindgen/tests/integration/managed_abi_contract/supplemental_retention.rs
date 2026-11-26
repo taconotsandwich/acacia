@@ -6,7 +6,7 @@
 //!
 //! - `retain!(acacia_http::ffi::acacia_http_server_start);` retains one
 //!   export. The last segment is the C symbol and must be `acacia_*`.
-//! - `retain!(acacia_tween::ffi::retain_domain_ffi_exports);` retains a whole
+//! - `retain!(acacia_tween_ffi::retain_domain_ffi_exports);` retains a whole
 //!   domain table through the entry point `domain_ffi_exports!` emits under
 //!   that fixed name. The last segment is the entry point rather than a
 //!   symbol, so the exports are read from the owning crate's table and every
@@ -34,7 +34,7 @@ const DOMAIN_TABLE_MACRO: &str = "domain_ffi_exports!";
 
 /// Every symbol the supplemental source retains, with the lines retaining it.
 ///
-/// `domain_table` resolves a domain module path such as `acacia_tween::ffi`
+/// `domain_table` resolves a domain module path such as `acacia_tween_ffi`
 /// to the export names its table declares.
 pub(super) fn parse_supplemental_retention(
     source: &str,
@@ -137,8 +137,8 @@ fn retained_symbols(
 /// The export names the `domain_ffi_exports!` table of `module` declares.
 ///
 /// `module` is a Rust module path rooted at a crate, as it appears in the
-/// supplemental source: `acacia_tween::ffi` resolves to
-/// `crates/acacia-tween/src/ffi.rs`.
+/// supplemental source: `acacia_tween_ffi` resolves to
+/// `crates/acacia-tween-ffi/src/lib.rs`.
 pub(super) fn domain_table_exports(root: &Path, module: &str) -> Result<Vec<String>, String> {
     let path = domain_module_path(root, module)?;
     let source = fs::read_to_string(&path).map_err(|error| {

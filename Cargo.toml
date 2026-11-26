@@ -187,6 +187,7 @@ members = [
     "crates/acacia-water",
     "crates/acacia-water-ffi",
     "crates/acacia-tween",
+    "crates/acacia-tween-ffi",
     "crates/acacia-api-desc",
     "crates/acacia-api-manifest",
     "crates/acacia-render2d",
