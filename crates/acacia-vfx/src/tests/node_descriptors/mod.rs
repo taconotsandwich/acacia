@@ -5,16 +5,6 @@ use acacia_node::NodeComponentRegistry;
 /// The particle system components this build registers: name and
 /// descriptor key.
 const EMITTERS: &[(&str, &str)] = &[
-    #[cfg(feature = "particles3d")]
-    (
-        "CpuParticleSystem3D",
-        "acacia.particles3d.CpuParticleSystem3D",
-    ),
-    #[cfg(feature = "particles3d")]
-    (
-        "GpuParticleSystem3D",
-        "acacia.particles3d.GpuParticleSystem3D",
-    ),
     #[cfg(feature = "particles2d")]
     (
         "CpuParticleSystem2D",
@@ -91,11 +81,6 @@ fn each_dimension_groups_its_cpu_and_gpu_systems_under_its_parent_key() {
     // Twice, so a re-registration is seen not to repeat a member.
     register_emitter_descriptors(&mut registry);
 
-    #[cfg(feature = "particles3d")]
-    assert_eq!(
-        registry.group_members(&DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap()),
-        ["CpuParticleSystem3D", "GpuParticleSystem3D"]
-    );
     #[cfg(feature = "particles2d")]
     assert_eq!(
         registry.group_members(&DescriptorKey::new("acacia.particles2d.ParticleSystem2D").unwrap()),

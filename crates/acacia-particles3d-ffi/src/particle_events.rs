@@ -9,15 +9,15 @@
 use std::mem::MaybeUninit;
 
 use acacia_core::Resource;
+use acacia_particles3d::{
+    ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
+};
 use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
     report,
-};
-use acacia_vfx::{
-    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
 };
 
 /// One event kind's read position in the current frame.
@@ -38,31 +38,31 @@ impl Resource for ParticleEventDrainState {}
 /// The FFI dimension code of a 3D system's events.
 const DIMENSION: u8 = 2;
 
-fn death(event: &ParticleDeathEvent) -> Option<FfiParticleDeathEvent> {
-    (event.dimension == ParticleDimension::D3).then(|| FfiParticleDeathEvent {
+fn death(event: &ParticleDeathEvent3D) -> FfiParticleDeathEvent {
+    FfiParticleDeathEvent {
         emitter: FfiEntity::from(event.emitter),
         position: event.position,
         velocity: event.velocity,
         lifetime: event.lifetime,
         dimension: DIMENSION,
-    })
+    }
 }
 
-fn collision(event: &ParticleCollisionEvent) -> Option<FfiParticleCollisionEvent> {
-    (event.dimension == ParticleDimension::D3).then(|| FfiParticleCollisionEvent {
+fn collision(event: &ParticleCollisionEvent3D) -> FfiParticleCollisionEvent {
+    FfiParticleCollisionEvent {
         emitter: FfiEntity::from(event.emitter),
         collided_entity: event.collided.map(FfiEntity::from).unwrap_or(FfiEntity(0)),
         position: event.position,
         normal: event.normal,
         dimension: DIMENSION,
-    })
+    }
 }
 
-fn finished(event: &ParticleSystemFinishedEvent) -> Option<FfiParticleSystemFinishedEvent> {
-    (event.dimension == ParticleDimension::D3).then(|| FfiParticleSystemFinishedEvent {
+fn finished(event: &ParticleSystemFinishedEvent3D) -> FfiParticleSystemFinishedEvent {
+    FfiParticleSystemFinishedEvent {
         emitter: FfiEntity::from(event.emitter),
         dimension: DIMENSION,
-    })
+    }
 }
 
 /// Copy this frame's unread 3D `E` events into the front of `out`, advancing
@@ -71,7 +71,7 @@ fn finished(event: &ParticleSystemFinishedEvent) -> Option<FfiParticleSystemFini
 fn drain<E: acacia_ecs::Event, F>(
     out: &mut [MaybeUninit<F>],
     cursor: fn(&mut ParticleEventDrainState) -> &mut Cursor,
-    convert: fn(&E) -> Option<F>,
+    convert: fn(&E) -> F,
 ) -> i32 {
     with_world_mut(|world| {
         if world.get_resource::<ParticleEventDrainState>().is_none() {
@@ -80,9 +80,7 @@ fn drain<E: acacia_ecs::Event, F>(
         let frame = world
             .get_resource::<TimeResource>()
             .map_or(0, |time| time.frame_count);
-        let total = world
-            .read_events::<E>()
-            .map_or(0, |events| events.iter().filter_map(convert).count());
+        let total = world.read_events::<E>().map_or(0, |events| events.len());
         let start = {
             let cursor = cursor(world.resource_mut::<ParticleEventDrainState>());
             if cursor.frame != Some(frame) {
@@ -99,7 +97,7 @@ fn drain<E: acacia_ecs::Event, F>(
         }
         let count = remaining.min(out.len());
         if let Some(events) = world.read_events::<E>() {
-            let unread = events.iter().filter_map(convert).skip(start);
+            let unread = events.iter().map(convert).skip(start);
             for (slot, event) in out.iter_mut().zip(unread) {
                 slot.write(event);
             }

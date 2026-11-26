@@ -1,4 +1,7 @@
 use acacia_ecs::World;
+use acacia_particles3d::{
+    ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
+};
 use acacia_particles3d_ffi::{
     acacia_particle_collision3d_events_read, acacia_particle_death3d_events_read,
     acacia_particle_finished3d_events_read,
@@ -9,9 +12,7 @@ use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
 };
-use acacia_vfx::{
-    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
-};
+use acacia_vfx::ParticleDimension;
 use glam::Vec3;
 
 const ORIGIN: Vec3 = Vec3::ZERO;
@@ -54,13 +55,17 @@ fn no_collision() -> FfiParticleCollisionEvent {
 #[test]
 fn death_event_drain_copies_front_buffer_once_per_frame() {
     let mut world = World::new();
-    world.register_event::<ParticleDeathEvent>();
+    world.register_event::<ParticleDeathEvent3D>();
     world.insert_resource(TimeResource {
         frame_count: 7,
         ..Default::default()
     });
-    let mut event =
-        acacia_vfx::unstable::death_event(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0), 0.5);
+    let mut event = ParticleDeathEvent3D::new(
+        acacia_core::Entity::PLACEHOLDER,
+        Vec3::new(1.0, 2.0, 3.0),
+        Vec3::new(4.0, 5.0, 6.0),
+        0.5,
+    );
     event.emitter = acacia_core::Entity::new(5, 1);
     world.send_event(event);
     world.swap_events();
@@ -90,13 +95,14 @@ fn death_event_drain_copies_front_buffer_once_per_frame() {
 #[test]
 fn death_event_drain_supports_chunked_reads() {
     let mut world = World::new();
-    world.register_event::<ParticleDeathEvent>();
+    world.register_event::<ParticleDeathEvent3D>();
     world.insert_resource(TimeResource {
         frame_count: 9,
         ..Default::default()
     });
     for index in 0..3 {
-        world.send_event(acacia_vfx::unstable::death_event(
+        world.send_event(ParticleDeathEvent3D::new(
+            acacia_core::Entity::PLACEHOLDER,
             Vec3::new(index as f32, 0.0, 0.0),
             Vec3::ZERO,
             1.0,
@@ -120,12 +126,13 @@ fn death_event_drain_supports_chunked_reads() {
 #[test]
 fn death_event_drain_reopens_when_frame_changes() {
     let mut world = World::new();
-    world.register_event::<ParticleDeathEvent>();
+    world.register_event::<ParticleDeathEvent3D>();
     world.insert_resource(TimeResource {
         frame_count: 1,
         ..Default::default()
     });
-    world.send_event(acacia_vfx::unstable::death_event(
+    world.send_event(ParticleDeathEvent3D::new(
+        acacia_core::Entity::PLACEHOLDER,
         Vec3::new(3.0, 0.0, 0.0),
         Vec3::ZERO,
         2.0,
@@ -140,7 +147,8 @@ fn death_event_drain_reopens_when_frame_changes() {
     .expect("no world is bound");
 
     world.resource_mut::<TimeResource>().frame_count = 2;
-    world.send_event(acacia_vfx::unstable::death_event(
+    world.send_event(ParticleDeathEvent3D::new(
+        acacia_core::Entity::PLACEHOLDER,
         Vec3::new(4.0, 0.0, 0.0),
         Vec3::ZERO,
         2.0,
@@ -157,12 +165,13 @@ fn death_event_drain_reopens_when_frame_changes() {
 #[test]
 fn collision_event_drain_copies_front_buffer_once_per_frame() {
     let mut world = World::new();
-    world.register_event::<ParticleCollisionEvent>();
+    world.register_event::<ParticleCollisionEvent3D>();
     world.insert_resource(TimeResource {
         frame_count: 11,
         ..Default::default()
     });
-    world.send_event(acacia_vfx::unstable::collision_event(
+    world.send_event(ParticleCollisionEvent3D::new(
+        acacia_core::Entity::PLACEHOLDER,
         Vec3::new(1.0, 2.0, 3.0),
         Vec3::Y,
         Some(acacia_core::Entity::new(2, 3)),
@@ -188,16 +197,14 @@ fn collision_event_drain_copies_front_buffer_once_per_frame() {
 #[test]
 fn finished_event_drain_names_the_system() {
     let mut world = World::new();
-    world.register_event::<ParticleSystemFinishedEvent>();
+    world.register_event::<ParticleSystemFinishedEvent3D>();
+    world.register_event::<acacia_vfx::ParticleSystemFinishedEvent>();
     world.insert_resource(TimeResource {
         frame_count: 3,
         ..Default::default()
     });
     let emitter = acacia_core::Entity::new(8, 2);
-    world.send_event(acacia_vfx::unstable::finished_event(
-        emitter,
-        ParticleDimension::D3,
-    ));
+    world.send_event(ParticleSystemFinishedEvent3D::new(emitter));
     world.send_event(acacia_vfx::unstable::finished_event(
         emitter,
         ParticleDimension::D2,
@@ -228,8 +235,9 @@ fn finished_event_drain_names_the_system() {
 #[test]
 fn event_reads_reject_a_null_buffer_with_a_capacity() {
     let mut world = World::new();
-    world.register_event::<ParticleDeathEvent>();
-    world.send_event(acacia_vfx::unstable::death_event(
+    world.register_event::<ParticleDeathEvent3D>();
+    world.send_event(ParticleDeathEvent3D::new(
+        acacia_core::Entity::PLACEHOLDER,
         Vec3::ZERO,
         Vec3::ZERO,
         1.0,

@@ -119,7 +119,6 @@ impl RenderFeature for VfxBillboardFeature {
             )).collect()).unwrap_or_default();
 
         // GPU particles collide with the scene depth before they draw.
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         crate::render_gpu::add_depth_collision_pass(graph, world);
 
         graph.add_pass("vfx_billboard", move |b| {
@@ -150,7 +149,6 @@ impl RenderFeature for VfxBillboardFeature {
                 if !resources.has_draws() {
                     return;
                 }
-                #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                 let gpu_state = world.get_resource::<GpuParticleState>();
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
@@ -172,7 +170,6 @@ impl RenderFeature for VfxBillboardFeature {
                     let Some(view_bind_group) = view.bind_group(key.view.0) else {
                         continue;
                     };
-                    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                     if let Some(entry) = resources.gpu_draws.get(&key) {
                         if let Some(state) = gpu_state.as_deref() {
                             draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
@@ -272,7 +269,6 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     crate::render_gpu::register_vfx_gpu_systems(app);
     if app.world.get_resource::<acacia_render::RenderOutputPreparers>().is_none() {
         app.add_resource(acacia_render::RenderOutputPreparers::default());

@@ -18,7 +18,7 @@ pub(crate) struct StepScratch<V> {
 /// lifecycle is written once. Its state is the engine's own: a component
 /// crate only stores it (see `unstable::component_kit`).
 #[derive(Debug, Clone)]
-pub struct EmitterCore<V: SimVec> {
+pub struct EmitterCore<V: SimVec, E: ParticleEvents = ParticleEventRecords> {
     pub(crate) particles: ParticleBuffer<V>,
     pub(crate) playback: Playback,
     /// Particles queued by `emit` for the next step.
@@ -47,10 +47,10 @@ pub struct EmitterCore<V: SimVec> {
     /// The effect's own particle cap, once the effect has resolved.
     pub(crate) effect_max: Option<u32>,
     pub(crate) resolved_effect: Option<acacia_core::AssetId>,
-    pub(crate) death_events: Vec<ParticleDeathEvent>,
+    pub(crate) death_events: Vec<E::Death>,
     /// The seed of the particle behind each death event.
     pub(crate) death_seeds: Vec<u32>,
-    pub(crate) collision_events: Vec<ParticleCollisionEvent>,
+    pub(crate) collision_events: Vec<E::Collision>,
     /// The seed of the particle behind each collision event.
     pub(crate) collision_seeds: Vec<u32>,
     /// Set by the step that found the emitter finished; taken by the
@@ -71,13 +71,13 @@ pub struct EmitterCore<V: SimVec> {
     pub(crate) scratch: StepScratch<V>,
 }
 
-impl<V: SimVec> Default for EmitterCore<V> {
+impl<V: SimVec, E: ParticleEvents> Default for EmitterCore<V, E> {
     fn default() -> Self {
         Self::new(true)
     }
 }
 
-impl<V: SimVec> EmitterCore<V> {
+impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     /// Runtime state for an emitter that starts playing or stays stopped.
     pub(crate) fn new(auto_play: bool) -> Self {
         Self {

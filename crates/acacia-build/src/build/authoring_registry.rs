@@ -235,7 +235,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-particles3d"],
         |registry| {
-            acacia_vfx::unstable::register_particle_system_3d_descriptors(registry);
+            acacia_particles3d::unstable::register_particle_system_3d_descriptors(registry);
         },
     );
 

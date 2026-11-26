@@ -8,7 +8,7 @@
 /// Headless runs, unit tests, and worlds whose cameras are all disabled must
 /// behave exactly as they did before any camera was consulted, so "unknown"
 /// resolves to "do not reduce and do not cull" rather than to a guess.
-#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+#[cfg(feature = "particles2d")]
 const NO_CAMERA: (Option<f32>, bool) = (None, true);
 
 /// Radius of an emitter's bounding sphere: the distance from the emitter's
@@ -19,7 +19,10 @@ const NO_CAMERA: (Option<f32>, bool) = (None, true);
 /// measured from the emitter origin they are stored relative to. `f32::max`
 /// drops `NaN`, so a particle whose position went non-finite cannot poison
 /// the radius.
-fn emitter_bounding_radius<V: SimVec>(core: &EmitterCore<V>, world_pos: V) -> f32 {
+fn emitter_bounding_radius<V: SimVec, E: ParticleEvents>(
+    core: &EmitterCore<V, E>,
+    world_pos: V,
+) -> f32 {
     let origin = if core.local { V::zero() } else { world_pos };
     core.particles
         .positions()
@@ -74,54 +77,6 @@ fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
     }
 }
 
-/// The active 3D camera reduced to what the particle simulation needs: the
-/// world position LOD distances are measured from, and the frustum emitters are
-/// tested against.
-#[cfg(feature = "particles3d")]
-pub(crate) struct CameraView3D {
-    position: Vec3,
-    frustum: Frustum,
-}
-
-#[cfg(feature = "particles3d")]
-impl CameraView3D {
-    /// Resolve the camera particle LOD and culling are measured against: the
-    /// highest-priority enabled [`Camera3D`] that also has a world transform.
-    ///
-    /// Deliberately the same selection rule as
-    /// [`acacia_render3d::frustum_cull_system`], so an emitter is culled against
-    /// the very camera the mesh renderers are culled against.
-    pub(crate) fn resolve<'a>(
-        cameras: impl IntoIterator<Item = (&'a Camera3D, &'a GlobalTransform3D)>,
-    ) -> Option<Self> {
-        let (camera, transform) = cameras
-            .into_iter()
-            .max_by_key(|(camera, _)| camera.priority)?;
-        Some(Self {
-            position: transform.position,
-            frustum: camera.frustum(transform),
-        })
-    }
-}
-
-/// LOD distance and frustum visibility for one 3D emitter whose bounding sphere
-/// is `center` (its world position) with `radius` (see
-/// [`emitter_bounding_radius`]).
-#[cfg(feature = "particles3d")]
-pub(crate) fn emitter_lod_inputs_3d(
-    view: Option<&CameraView3D>,
-    center: Vec3,
-    radius: f32,
-) -> (Option<f32>, bool) {
-    let Some(view) = view else {
-        return NO_CAMERA;
-    };
-    (
-        Some((center - view.position).length()),
-        view.frustum.contains_sphere(center, radius),
-    )
-}
-
 /// The camera views that can see a 2D emitter this frame.
 #[cfg(feature = "particles2d")]
 pub(crate) struct CameraView2D {
@@ -137,18 +92,28 @@ impl CameraView2D {
         targets: Option<&acacia_gpu::RenderTextureRegistry>,
     ) -> Option<Self> {
         let ppu = ppu.copied().unwrap_or_default();
-        let views: Vec<_> = cameras.into_iter().map(|(_, camera, transform)| {
-            let target = if camera.target_texture == 0 {
-                screen.copied()
-            } else {
-                let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
-                    acacia_gpu::Handle::from_bits(camera.target_texture);
-                targets.and_then(|targets| targets.get(handle))
-                    .map(|target| ScreenSize { width: target.width, height: target.height })
-            };
-            (camera.culling_mask, transform.position,
-                target.map(|size| viewport_rect(&camera, transform.position, &size, &ppu)))
-        }).collect();
+        let views: Vec<_> = cameras
+            .into_iter()
+            .map(|(_, camera, transform)| {
+                let target = if camera.target_texture == 0 {
+                    screen.copied()
+                } else {
+                    let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
+                        acacia_gpu::Handle::from_bits(camera.target_texture);
+                    targets
+                        .and_then(|targets| targets.get(handle))
+                        .map(|target| ScreenSize {
+                            width: target.width,
+                            height: target.height,
+                        })
+                };
+                (
+                    camera.culling_mask,
+                    transform.position,
+                    target.map(|size| viewport_rect(&camera, transform.position, &size, &ppu)),
+                )
+            })
+            .collect();
         (!views.is_empty()).then_some(Self { views })
     }
 }
@@ -171,7 +136,9 @@ pub(crate) fn emitter_lod_inputs_2d(
         }
         let candidate = center.distance(*position);
         distance = Some(distance.map_or(candidate, |current| current.min(candidate)));
-        visible |= viewport.as_ref().is_none_or(|rect| circle_overlaps_rect(rect, center, radius));
+        visible |= viewport
+            .as_ref()
+            .is_none_or(|rect| circle_overlaps_rect(rect, center, radius));
     }
     (distance, visible)
 }

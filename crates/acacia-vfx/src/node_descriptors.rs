@@ -44,11 +44,9 @@ macro_rules! enum_field {
 /// `register_component` calls. Each registration self-guards against a
 /// duplicate so re-running the plugin (or layering another plugin that already
 /// registered the systems) is a no-op.
-pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
-    #[cfg(feature = "particles3d")]
-    crate::particles3d::register_particle_system_3d_descriptors(registry);
+pub fn register_emitter_descriptors(_registry: &mut NodeComponentRegistry) {
     #[cfg(feature = "particles2d")]
-    crate::particles2d::register_particle_system_2d_descriptors(registry);
+    crate::particles2d::register_particle_system_2d_descriptors(_registry);
 }
 
 /// How one particle system component appears to node files and the editor.

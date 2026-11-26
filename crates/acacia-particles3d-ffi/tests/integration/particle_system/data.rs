@@ -75,7 +75,7 @@ fn particle(x: f32, age: f32) -> FfiParticle {
 /// A headless app with an effect capped at `max_particles` loaded.
 fn effect_app(max_particles: u32) -> (App, AssetId) {
     let mut app = App::new();
-    app.add_plugin(acacia_vfx::VfxPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.world.insert_resource(Time::new());
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");

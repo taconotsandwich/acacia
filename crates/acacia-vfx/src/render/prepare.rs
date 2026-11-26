@@ -61,12 +61,12 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
 
 /// One particle buffer to stage for drawing: an emitter's own particles or
 /// one sub-emitter's.
-struct EmitterStage<'a, V: SimVec> {
+struct EmitterStage<'a, V: SimVec, E: ParticleEvents> {
     key: EmitterKey,
     particles: &'a ParticleBuffer<V>,
     /// The emitter whose frame `particles` may be stored in; `None` for
     /// sub-emitter particles, which always live in world space.
-    core: Option<&'a EmitterCore<V>>,
+    core: Option<&'a EmitterCore<V, E>>,
     effect: &'a ParticleEffect,
     effect_id: AssetId,
     /// The compiled effect, when the draw needs it (trail width).
@@ -79,7 +79,7 @@ struct EmitterStage<'a, V: SimVec> {
 
 /// Move the instances of an emitter whose particles live in its own frame
 /// into world space, using the emitter's transform at its last step.
-fn instances_to_world<V: SimVec>(core: &EmitterCore<V>, instances: &mut [ParticleInstance3D]) {
+fn instances_to_world<V: SimVec, E: ParticleEvents>(core: &EmitterCore<V, E>, instances: &mut [ParticleInstance3D]) {
     if !core.local {
         return;
     }
@@ -104,9 +104,9 @@ fn trail_program(
 
 /// Build one particle buffer's instances (and ribbon), in the effect's draw
 /// order, and record how it draws.
-fn stage_emitter<V: SimVec>(
+fn stage_emitter<V: SimVec, E: ParticleEvents>(
     scratch: &mut VfxInstancePrepScratch,
-    stage: &EmitterStage<'_, V>,
+    stage: &EmitterStage<'_, V, E>,
     camera: VfxViewCamera,
     mesh_source: Option<&VfxMeshSource>,
 ) {
@@ -212,7 +212,7 @@ fn stage_emitters<C: ParticleSystemComponent>(
             let effect = resolved.clone().unwrap_or_else(default_effect);
             let id = effect_ref.id();
             let compiled = trail_program(cache, id, resolved.as_ref());
-            let stage = EmitterStage {
+            let stage = EmitterStage::<C::Vec, C::Events> {
                 key,
                 particles: emitter.particles(),
                 core: Some(emitter.core()),
@@ -238,7 +238,7 @@ fn stage_emitters<C: ParticleSystemComponent>(
             let child = resolved.clone().unwrap_or_else(default_effect);
             let id = sub.effect().id();
             let compiled = trail_program(cache, id, resolved.as_ref());
-            let stage = EmitterStage {
+            let stage = EmitterStage::<C::Vec, C::Events> {
                 key: key.with_sub(index as u32),
                 particles: sub.particles(),
                 core: None,
@@ -305,7 +305,6 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
         if !scratch.gpu.is_empty()
             && let Some(shaders) = world

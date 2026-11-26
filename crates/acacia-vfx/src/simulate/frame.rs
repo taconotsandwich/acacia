@@ -16,7 +16,7 @@ pub fn simulate_particle_system<'a, C: ParticleSystemComponent>(
     emitter: &mut C,
     frame: SimulationInputs<'_, C::Vec>,
     resources: &mut SimulationResources<'_>,
-    outputs: &mut ParticleOutputs<'_>,
+    outputs: &mut ParticleOutputs<'_, C::Events>,
     lod: impl FnOnce(C::Vec, f32) -> (Option<f32>, bool),
     mesh: impl FnOnce(Option<AssetId>) -> Option<&'a dyn SurfaceSamples>,
 ) {

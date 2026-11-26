@@ -3,18 +3,18 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-pub(crate) mod mesh;
-pub(crate) mod view;
-
-use crate::unstable::component_kit::{
+use acacia_vfx::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
     register_particle_system_descriptor,
 };
-use crate::{
+use acacia_vfx::{
     EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleCollisionEvent, ParticleDeathEvent, ParticleEffect, SeedMode,
-    StopBehavior,
+    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
 };
+
+use crate::events::ParticleEvents3D;
+use crate::view;
+use crate::{ParticleCollisionEvent3D, ParticleDeathEvent3D};
 
 /// A [`Particle`] of a 3D particle system.
 pub type Particle3D = Particle<Vec3>;
@@ -23,7 +23,7 @@ pub type Particle3D = Particle<Vec3>;
 pub type EmitParams3D = EmitParams<Vec3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
-    crate::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem3D>(
+    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem3D>(
         world,
         |world, entity| {
             world
@@ -59,19 +59,23 @@ const GPU_3D: ParticleSystemDescriptor = ParticleSystemDescriptor {
     dimension: desc::ComponentDimension::Requires3D,
 };
 
-#[cfg(feature = "particles3d")]
-crate::define_particle_system! {
+acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 3D particle phases. Game
     /// code can read and write its particles and receives its death and
     /// collision events.
     CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
-    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored"
+    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored",
+    events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
 }
 
-#[cfg(feature = "particles3d")]
-crate::define_particle_system! {
+acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 3D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
-    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored"
+    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored",
+    events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
 }
+
+#[cfg(test)]
+#[path = "tests/node_descriptors/mod.rs"]
+mod tests;

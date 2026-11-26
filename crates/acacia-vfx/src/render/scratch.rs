@@ -17,7 +17,7 @@ struct VfxInstanceUpload {
     /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
     /// Empty for every other draw — a mesh's vertices come from the asset, not
     /// from per-frame particle state, so they are uploaded straight from the
-    /// resolved [`Mesh`](acacia_mesh::Mesh) instead of being staged here.
+    /// resolved mesh asset instead of being staged here.
     vertices: Vec<VfxGeometryVertex>,
     /// Index list matching [`Self::vertices`].
     indices: Vec<u32>,
@@ -72,7 +72,6 @@ struct VfxInstancePrepScratch {
     /// The instances being reordered, reused across emitters.
     spare: Vec<ParticleInstance3D>,
     /// This frame's GPU pool draws, merged into the draw order.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     gpu: Vec<GpuStaged>,
     /// Effects already warned about for authoring `Mesh` without a mesh.
     ///
@@ -89,7 +88,6 @@ impl VfxInstancePrepScratch {
         self.upload_count = 0;
         self.existing.clear();
         self.live.clear();
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         self.gpu.clear();
         for upload in &mut self.uploads {
             upload.reset();
@@ -124,7 +122,6 @@ impl VfxInstancePrepScratch {
             .iter()
             .map(|upload| (upload.key, upload.rank, upload.uniform))
             .collect();
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         draws.extend(self.gpu.iter().map(|gpu| (gpu.key, gpu.rank, gpu.uniform)));
         draws.sort_by(|a, b| compare_draws((a.0, a.1), (b.0, b.1)));
         draws

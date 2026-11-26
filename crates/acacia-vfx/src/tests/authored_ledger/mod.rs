@@ -457,10 +457,14 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        #[cfg(feature = "particles3d")]
-        "CpuParticleSystem3D" => document_keys(&crate::CpuParticleSystem3D::default(), subject),
-        #[cfg(feature = "particles3d")]
-        "GpuParticleSystem3D" => document_keys(&crate::GpuParticleSystem3D::default(), subject),
+        "TestCpuSystem" => document_keys(
+            &crate::test_support::components::TestCpuSystem::default(),
+            subject,
+        ),
+        "TestGpuSystem" => document_keys(
+            &crate::test_support::components::TestGpuSystem::default(),
+            subject,
+        ),
         #[cfg(feature = "particles2d")]
         "CpuParticleSystem2D" => document_keys(&crate::CpuParticleSystem2D::default(), subject),
         #[cfg(feature = "particles2d")]

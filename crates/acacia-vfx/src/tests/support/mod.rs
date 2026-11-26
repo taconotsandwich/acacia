@@ -1,9 +1,11 @@
 //! Fixtures and stepping helpers shared by the unit tests.
 
+pub(crate) mod components;
+pub(crate) mod systems;
+
 use crate::budget::VfxBudget;
 use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ParticleEffect};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::emitter::ParticleSystemExt;
 use crate::events::CollisionProvider;
 use crate::mesh_source::SurfaceSamples;
@@ -57,8 +59,7 @@ macro_rules! impl_test_emitter {
     };
 }
 
-#[cfg(feature = "particles3d")]
-impl_test_emitter!(crate::particles3d::CpuParticleSystem3D, glam::Vec3);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem, glam::Vec3);
 #[cfg(feature = "particles2d")]
 impl_test_emitter!(crate::particles2d::CpuParticleSystem2D, glam::Vec2);
 
@@ -109,7 +110,6 @@ pub(crate) fn step_env<E: TestEmitter>(
 }
 
 /// [`step_env`] with the inputs spelled out positionally.
-#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_with<E: TestEmitter>(
     emitter: &mut E,
@@ -130,7 +130,6 @@ pub(crate) fn step_with<E: TestEmitter>(
 }
 
 /// [`step_with`] plus a collision provider.
-#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_colliding<E: TestEmitter>(
     emitter: &mut E,

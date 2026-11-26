@@ -1,73 +1,13 @@
 use super::*;
-#[cfg(all(feature = "particles2d", feature = "particles3d"))]
+#[cfg(feature = "particles2d")]
 mod registry;
-#[cfg(feature = "particles3d")]
-use crate::particles3d::{CpuParticleSystem3D, view::build_view_uniform};
-#[cfg(feature = "particles3d")]
-use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "particles3d")]
-use acacia_render3d::{Camera3D, Projection};
-#[cfg(feature = "particles3d")]
-use glam::Quat;
-
-#[cfg(feature = "particles3d")]
-fn test_camera() -> Camera3D {
-    Camera3D {
-        projection: Projection::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_3,
-            aspect: 1.0,
-            near: 0.1,
-            far: 100.0,
-        },
-        ..Default::default()
-    }
-}
+use crate::test_support::components::TestCpuSystem;
 
 #[test]
 fn view_uniform_layout_matches_shader() {
     // 4x4 mat (64) + right (16) + up (16) + params (16).
     assert_eq!(std::mem::size_of::<VfxViewUniform>(), 112);
     assert_eq!(std::mem::align_of::<VfxViewUniform>() % 4, 0);
-}
-
-#[cfg(feature = "particles3d")]
-#[test]
-fn build_view_uniform_identity_camera_basis() {
-    // Identity transform: right = +X, up = +Y.
-    let cam = test_camera();
-    let xf = GlobalTransform3D::identity();
-    let u = build_view_uniform(&cam, &xf);
-    assert!((u.camera_right[0] - 1.0).abs() < 1e-5);
-    assert!(u.camera_right[1].abs() < 1e-5);
-    assert!(u.camera_up[1] - 1.0 < 1e-5);
-    assert!(u.camera_up[0].abs() < 1e-5);
-}
-
-#[cfg(feature = "particles3d")]
-#[test]
-fn build_view_uniform_rotated_camera_basis() {
-    // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
-    let cam = test_camera();
-    let xf = GlobalTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        scale: Vec3::ONE,
-    };
-    let u = build_view_uniform(&cam, &xf);
-    // right = rot * X = (0, 0, -1).
-    assert!(u.camera_right[0].abs() < 1e-5, "right.x");
-    assert!((u.camera_right[2] + 1.0).abs() < 1e-5, "right.z");
-    // up unchanged (still +Y).
-    assert!((u.camera_up[1] - 1.0).abs() < 1e-5, "up.y");
-}
-
-#[cfg(feature = "particles3d")]
-#[test]
-fn view_uniform_params_are_reserved_zero() {
-    // Per-emitter draw settings live in each emitter's draw uniform; the view
-    // uniform's params stay zero so no emitter's stretch leaks into another.
-    let u = build_view_uniform(&test_camera(), &GlobalTransform3D::identity());
-    assert_eq!(u.params, [0.0; 4]);
 }
 
 #[test]
@@ -111,14 +51,8 @@ fn instances_system_no_op_without_resources() {
 
 /// A cache key for `entity`'s own particles, in a dimension this build
 /// renders; the cache bookkeeping is the same for both.
-#[cfg(feature = "particles3d")]
 fn emitter_key(entity: Entity) -> EmitterKey {
     EmitterKey::new(entity, ParticleDimension::D3)
-}
-
-#[cfg(not(feature = "particles3d"))]
-fn emitter_key(entity: Entity) -> EmitterKey {
-    EmitterKey::new(entity, ParticleDimension::D2)
 }
 
 #[test]
@@ -167,7 +101,7 @@ fn despawned_emitter_cache_entry_is_dropped() {
     );
 }
 
-#[cfg(all(feature = "particles2d", feature = "particles3d"))]
+#[cfg(feature = "particles2d")]
 #[test]
 fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
     let entity = Entity::new(4, 0);
@@ -214,22 +148,20 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
 }
 
 /// A CPU 3D emitter holding one live particle.
-#[cfg(feature = "particles3d")]
-fn emitter_with_a_particle() -> CpuParticleSystem3D {
+fn emitter_with_a_particle() -> TestCpuSystem {
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
     let inputs =
         crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
-    let mut emitter = CpuParticleSystem3D::default();
+    let mut emitter = TestCpuSystem::default();
     emitter.emit(1);
     emitter.simulate_compiled(&effect, 0.1, inputs);
     emitter
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
     let mut world = World::new();
-    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
     let spawn = |world: &mut World| {
         let entity = world.spawn();
         world.add_component(entity, emitter_with_a_particle());
@@ -237,7 +169,7 @@ fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
     };
     let drawn = spawn(&mut world);
     let disabled = spawn(&mut world);
-    world.set_component_enabled::<CpuParticleSystem3D>(disabled, false);
+    world.set_component_enabled::<TestCpuSystem>(disabled, false);
     let inactive = spawn(&mut world);
     world.set_active(inactive, false);
     let mut scratch = VfxInstancePrepScratch::default();
@@ -249,9 +181,7 @@ fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
         mask: u32::MAX,
         depth_view_projection: None,
     };
-    stage_emitters::<CpuParticleSystem3D>(&world, &mut scratch, &mut cache, camera, |_, _| {
-        Vec3::ZERO
-    });
+    stage_emitters::<TestCpuSystem>(&world, &mut scratch, &mut cache, camera, |_, _| Vec3::ZERO);
 
     for entity in [drawn, disabled, inactive] {
         assert!(
@@ -316,18 +246,17 @@ fn resolve_effect_texture_needs_a_resolved_effect() {
     );
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn texture_collection_skips_emitters_with_unresolved_effects() {
     // The upload walk must tolerate an emitter whose effect has not loaded
     // yet (or has no asset server at all) and simply ask for nothing.
     let mut world = World::new();
-    crate::particles3d::view::register(&mut world);
-    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    crate::test_support::components::register_view(&mut world);
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
     let entity = world.spawn();
     world.add_component(
         entity,
-        CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new())),
+        TestCpuSystem::from_ref(AssetRef::new(AssetId::new())),
     );
     let mut wanted = vec![AssetId::new()];
     collect_authored_texture_ids(&world, &mut wanted);
@@ -464,7 +393,6 @@ fn billboard_color_format_follows_target() {
     );
 }
 
-#[cfg(feature = "particles3d")]
 mod draw_order;
 mod draw_uniforms;
 mod particle_order;

@@ -6,7 +6,7 @@ use glam::Vec2;
 pub(crate) mod view;
 
 use crate::unstable::component_kit::{
-    EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
+    EmitterCore, ParticleEventRecords, ParticleSystemComponent, ParticleSystemDescriptor,
     register_particle_system_descriptor,
 };
 use crate::{
@@ -76,7 +76,8 @@ crate::define_particle_system! {
     /// code can read and write its particles and receives its death and
     /// collision events.
     CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
-    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored"
+    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored",
+    events = ParticleEventRecords, ParticleDeathEvent, ParticleCollisionEvent
 }
 
 #[cfg(feature = "particles2d")]
@@ -84,5 +85,6 @@ crate::define_particle_system! {
     /// Simulates its particles on the GPU, in the 2D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
-    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored"
+    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored",
+    events = ParticleEventRecords, ParticleDeathEvent, ParticleCollisionEvent
 }

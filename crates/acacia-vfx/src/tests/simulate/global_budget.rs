@@ -6,8 +6,8 @@ fn begin_budget(world: &mut World) {
     let mut system = vfx_budget_begin_frame.into_system();
     system.initialize(world);
     system.run(world);
-    account_budget::<CpuParticleSystem3D>(world);
-    account_budget::<GpuParticleSystem3D>(world);
+    account_budget::<TestCpuSystem>(world);
+    account_budget::<TestGpuSystem>(world);
     #[cfg(feature = "particles2d")]
     {
         account_budget::<CpuParticleSystem2D>(world);
@@ -22,7 +22,7 @@ fn account_budget<C: ParticleSystemComponent>(world: &mut World) {
 }
 
 fn register_budget_components(world: &mut World) {
-    world.register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
     #[cfg(feature = "particles2d")]
     {
         world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
@@ -34,15 +34,15 @@ fn register_budget_components(world: &mut World) {
 #[test]
 fn every_backend_and_dimension_counts_without_a_transform() {
     let effect = point_effect(0.0, 100.0);
-    let mut world = world_3d(AssetId::new(), &effect);
+    let mut world = world_fixture(AssetId::new(), &effect);
     register_budget_components(&mut world);
-    let mut cpu_3d = CpuParticleSystem3D::default();
+    let mut cpu_3d = TestCpuSystem::default();
     cpu_3d.emit(2);
     cpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
     let mut cpu_2d = CpuParticleSystem2D::default();
     cpu_2d.emit(3);
     cpu_2d.simulate_step(&effect, DT, Vec2::ZERO, 0.0);
-    let mut gpu_3d = GpuParticleSystem3D::default();
+    let mut gpu_3d = TestGpuSystem::default();
     gpu_3d.emit(4);
     gpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
     let mut gpu_2d = GpuParticleSystem2D::default();
@@ -66,21 +66,19 @@ fn repeated_gpu_frames_cannot_spend_unreported_admissions() {
     for readback_delay in [None, Some(4)] {
         let id = AssetId::new();
         let effect = point_effect(400.0, 100.0);
-        let mut world = world_3d(id, &effect);
+        let mut world = world_fixture(id, &effect);
         register_budget_components(&mut world);
         world.insert_resource(VfxBudget::with_global_budget(100));
         let entity = world.spawn();
-        world.add_component(entity, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
-        world.add_component(entity, transform_3d(Vec3::ZERO));
+        world.add_component(entity, TestGpuSystem::from_ref(AssetRef::new(id)));
+        world.add_component(entity, fixture_transform(Vec3::ZERO));
         let mut actual = 0;
         for frame in 1..=12 {
             begin_budget(&mut world);
-            let mut system = particle_simulate_3d::<GpuParticleSystem3D>.into_system();
+            let mut system = simulate_fixture::<TestGpuSystem>.into_system();
             system.initialize(&mut world);
             system.run(&mut world);
-            let emitter = world
-                .get_component_mut::<GpuParticleSystem3D>(entity)
-                .unwrap();
+            let emitter = world.get_component_mut::<TestGpuSystem>(entity).unwrap();
             let plan = emitter.take_gpu_plan();
             actual += plan.steps.iter().map(|step| step.spawn).sum::<u32>();
             assert_eq!(actual, 100, "frame {frame}, delay {readback_delay:?}");
@@ -109,7 +107,7 @@ fn children_and_retained_inactive_particles_share_the_budget() {
         10,
     )];
     let child = point_effect(0.0, 100.0);
-    let mut world = world_3d(child_id, &child);
+    let mut world = world_fixture(child_id, &child);
     register_budget_components(&mut world);
     world.resource_mut::<AssetServer>().add_catalog(
         acacia_loader::catalog::TomlCatalog::from_toml(&format!(
@@ -135,24 +133,27 @@ keys = ["project://assets/child.acaciadata"]
     world.resource_mut::<AssetServer>().process_dependencies();
     assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
     world.insert_resource(VfxBudget::with_global_budget(7));
-    let first = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    let first = spawn_fixture(&mut world, id, Vec3::ZERO);
     begin_budget(&mut world);
-    run_simulate_3d(&mut world);
-    assert_eq!(emitter_3d(&world, first).particle_count(), 2);
-    assert_eq!(emitter_3d(&world, first).sub_emitter_particle_count(), 5);
+    run_simulate_fixture(&mut world);
+    assert_eq!(fixture_emitter(&world, first).particle_count(), 2);
+    assert_eq!(
+        fixture_emitter(&world, first).sub_emitter_particle_count(),
+        5
+    );
 
-    world.set_component_enabled::<CpuParticleSystem3D>(first, false);
+    world.set_component_enabled::<TestCpuSystem>(first, false);
     world.remove_component::<GlobalTransform3D>(first);
-    let second = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    let second = spawn_fixture(&mut world, id, Vec3::ZERO);
     for _ in 0..3 {
         begin_budget(&mut world);
         assert_eq!(
             world.get_resource::<VfxBudget>().unwrap().frame_remaining(),
             0
         );
-        run_simulate_3d(&mut world);
-        assert_eq!(emitter_3d(&world, second).particle_count(), 0);
-        assert_eq!(emitter_3d(&world, first).core().budget_count(), 7);
+        run_simulate_fixture(&mut world);
+        assert_eq!(fixture_emitter(&world, second).particle_count(), 0);
+        assert_eq!(fixture_emitter(&world, first).core().budget_count(), 7);
     }
 }
 
@@ -167,7 +168,7 @@ fn gpu_children_reserve_the_same_headroom_as_their_parent() {
     )];
     let effect = CompiledEffect::compile(&parent);
     let child = Arc::new(CompiledEffect::compile(&point_effect(0.0, 100.0)));
-    let mut emitter = GpuParticleSystem3D::default();
+    let mut emitter = TestGpuSystem::default();
     let mut budget = VfxBudget::with_global_budget(7);
     let mut inputs = StepInputs::standalone(EmitterTransform::default(), 1, 1000);
     inputs.budget = Some(&mut budget);
@@ -188,8 +189,8 @@ fn fixed_steps_obey_the_budget_on_both_backends() {
     effect.lifecycle.duration = Some(1.0);
     let effect = CompiledEffect::compile(&effect);
     let check = |seek: bool| {
-        let mut cpu = CpuParticleSystem3D::default();
-        let mut gpu = GpuParticleSystem3D::default();
+        let mut cpu = TestCpuSystem::default();
+        let mut gpu = TestGpuSystem::default();
         if seek {
             cpu.simulate(1.0, false);
             gpu.simulate(1.0, false);

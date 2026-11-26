@@ -319,7 +319,7 @@ build decodes and validates.
 
 | Surface | Where | Frozen by |
 |---|---|---|
-| Rust | the `acacia_vfx` crate root, re-exported as `acacia::particles` | `tests/integration/api_surface.rs` (compile-time signatures) and the `public_api` snapshot |
+| Rust | `acacia_vfx` and `acacia_particles3d`, re-exported as `acacia::particles` | each crate's `tests/integration/api_surface.rs` and the multi-crate `public_api` snapshot |
 | C# | `Acacia.Engine.Particles`, `.Particles2D`, `.Particles3D` | `ParticleApiSurfaceTests` against `ApiSnapshots/Particles.api.txt` |
 | C ABI | `acacia_particle_system2d_*`, `acacia_particle_system3d_*` and the per-dimension event readers, in acacia-particles2d-ffi and acacia-particles3d-ffi (packages `acacia-particles2d` and `acacia-particles3d`) | the `particle_abi` snapshot in `acacia-bindgen` |
 | Content | effect documents (schema 1) and the components' node-file fields | this document, the authored-field ledger and the example effects |

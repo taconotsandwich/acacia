@@ -52,7 +52,7 @@ acacia-physics3d = [
     "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "acacia-animation3d-ffi?/physics3d",
-    "acacia-vfx?/physics-3d",
+    "acacia-particles3d?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -100,7 +100,7 @@ acacia-particles3d = [
     "acacia-rendering3d",
     "internal-particles",
     "dep:acacia-vfx",
-    "acacia-vfx/particles3d",
+    "dep:acacia-particles3d",
     "dep:acacia-particles3d-ffi",
 ]
 acacia-video = [
@@ -279,6 +279,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 serde = { workspace = true }

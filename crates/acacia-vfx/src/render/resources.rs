@@ -18,7 +18,6 @@ struct EmitterKey {
 
 impl EmitterKey {
     /// The same buffer of the node's GPU system.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     fn on_gpu(self) -> Self {
         Self { gpu: true, ..self }
     }
@@ -163,10 +162,8 @@ pub struct VfxRenderResources {
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
     /// The GPU draw pipelines, built the first frame a GPU pool draws.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     gpu_pipelines: GpuPipelinesState,
     /// This frame's GPU pool draws, keyed like the CPU entries.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
     /// The keys drawn this frame, in draw order (see [`compare_draws`]).
     /// The draw loops walk this list rather than the map, whose iteration
@@ -252,9 +249,7 @@ impl VfxRenderResources {
             default_texture_bind_group,
             texture_bind_groups: HashMap::new(),
             emitter_instances: HashMap::new(),
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu_pipelines: GpuPipelinesState::default(),
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu_draws: HashMap::new(),
             draw_order: Vec::new(),
             color_format,

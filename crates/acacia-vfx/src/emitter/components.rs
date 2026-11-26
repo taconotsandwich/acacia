@@ -18,19 +18,19 @@
 #[doc(hidden)]
 #[macro_export]
 macro_rules! define_particle_system {
-    (@backend Cpu, $name:ident, $vec:ty) => {
+    (@backend Cpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {
         impl $name {
             /// The death events of the most recent step (empty unless the
             /// effect publishes death events or releases a sub-emitter on
             /// death). Positions and velocities are in world space.
-            pub fn death_events(&self) -> &[ParticleDeathEvent] {
+            pub fn death_events(&self) -> &[$death] {
                 $crate::unstable::component_kit::system::death_events(self)
             }
 
             /// The collision events of the most recent step (empty unless the
             /// effect collides with the world and publishes collisions or
             /// releases a sub-emitter on collision).
-            pub fn collision_events(&self) -> &[ParticleCollisionEvent] {
+            pub fn collision_events(&self) -> &[$collision] {
                 $crate::unstable::component_kit::system::collision_events(self)
             }
 
@@ -72,11 +72,12 @@ macro_rules! define_particle_system {
             }
         }
     };
-    (@backend Gpu, $name:ident, $vec:ty) => {};
+    (@backend Gpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {};
     (
         $(#[$meta:meta])*
         $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident,
-        shadow = $shadow:ident = $shadow_str:literal
+        shadow = $shadow:ident = $shadow_str:literal,
+        events = $events:ty, $death:ty, $collision:ty
     ) => {
         /// The authored fields, the `#[serde(from)]` source, so
         /// deserialization runs through the same `auto_play` initialization
@@ -152,7 +153,7 @@ macro_rules! define_particle_system {
 
             /// Particles, timeline and events (runtime-only).
             #[serde(skip)]
-            core: EmitterCore<$vec>,
+            core: EmitterCore<$vec, $events>,
         }
 
         impl Default for $name {
@@ -163,6 +164,7 @@ macro_rules! define_particle_system {
 
         impl ParticleSystemComponent for $name {
             type Vec = $vec;
+            type Events = $events;
             const BACKEND: ParticleBackend = ParticleBackend::$backend;
 
             fn effect_ref(&self) -> AssetRef<ParticleEffect> {
@@ -201,11 +203,11 @@ macro_rules! define_particle_system {
                 &mut self.parameters
             }
 
-            fn core(&self) -> &EmitterCore<$vec> {
+            fn core(&self) -> &EmitterCore<$vec, $events> {
                 &self.core
             }
 
-            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<$vec>) {
+            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<$vec, $events>) {
                 (&self.parameters, &mut self.core)
             }
         }
@@ -440,6 +442,6 @@ macro_rules! define_particle_system {
             }
         }
 
-        $crate::define_particle_system!(@backend $backend, $name, $vec);
+        $crate::define_particle_system!(@backend $backend, $name, $vec, $death, $collision);
     };
 }

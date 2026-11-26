@@ -72,8 +72,6 @@ use crate::mesh_source::{
 };
 #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
 use crate::particles2d::GpuParticleSystem2D;
-#[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
-use crate::particles3d::GpuParticleSystem3D;
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
     try_resolve_effect_ref, vfx_view_camera,

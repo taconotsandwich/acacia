@@ -199,12 +199,12 @@ pub(crate) type EventSink<'a, E> = Option<(&'a mut Vec<E>, &'a mut Vec<u32>)>;
 /// Move every particle by `(velocity + offset) * dt`, then (with a collision
 /// provider) raycast each swept segment in world space, bounce on contact
 /// and report the hit.
-pub(crate) fn integrate<V: SimVec>(
+pub(crate) fn integrate<V: SimVec, E: ParticleEvents>(
     particles: &mut ParticleBuffer<V>,
     offset: &[V],
     cx: &OpContext<'_, V>,
     collision: Option<(&dyn CollisionProvider, &CollisionConfig)>,
-    mut events: EventSink<'_, ParticleCollisionEvent>,
+    mut events: EventSink<'_, E::Collision>,
 ) {
     let lanes = particles.lanes();
     let frame = cx.frame;
@@ -237,7 +237,7 @@ pub(crate) fn integrate<V: SimVec>(
             }
         }
         if let Some((events, seeds)) = events.as_mut() {
-            events.push(hit);
+            events.push(E::collision(hit.position, hit.normal, hit.collided));
             seeds.push(lanes.seed[i]);
         }
     }
@@ -245,16 +245,16 @@ pub(crate) fn integrate<V: SimVec>(
 
 /// Retire every particle with `age >= lifetime`, reporting each in world
 /// space when `deaths` is given.
-pub(crate) fn kill_expired_in<V: SimVec>(
+pub(crate) fn kill_expired_in<V: SimVec, E: ParticleEvents>(
     particles: &mut ParticleBuffer<V>,
     frame: SimFrame<V>,
-    mut deaths: EventSink<'_, ParticleDeathEvent>,
+    mut deaths: EventSink<'_, E::Death>,
 ) {
     let mut i = 0;
     while i < particles.count() as usize {
         if particles.ages()[i] >= particles.lifetimes()[i] {
             if let Some((deaths, seeds)) = deaths.as_mut() {
-                deaths.push(ParticleDeathEvent::new(
+                deaths.push(E::death(
                     frame.point_to_world(particles.positions()[i]).to_vec3(),
                     frame.vector_to_world(particles.velocities()[i]).to_vec3(),
                     particles.lifetimes()[i],

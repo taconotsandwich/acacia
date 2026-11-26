@@ -1,10 +1,8 @@
 use super::*;
+use crate::test_support::components::TestGpuSystem;
 use acacia_loader::AssetServer;
 
-#[cfg(feature = "particles3d")]
-type Emitter = GpuParticleSystem3D;
-#[cfg(not(feature = "particles3d"))]
-type Emitter = GpuParticleSystem2D;
+type Emitter = TestGpuSystem;
 
 fn identity(world: &World, entity: Entity) -> GpuEmitterId {
     GpuEmitterId {
@@ -20,10 +18,7 @@ fn identity(world: &World, entity: Entity) -> GpuEmitterId {
 }
 
 fn register_executor(world: &mut World) {
-    #[cfg(feature = "particles3d")]
-    crate::particles3d::register_gpu_executor(world);
-    #[cfg(not(feature = "particles3d"))]
-    crate::particles2d::register_gpu_executor(world);
+    crate::test_support::components::register_gpu_executor(world);
 }
 
 #[test]

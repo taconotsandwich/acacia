@@ -45,6 +45,7 @@ pub trait ParticleSystemComponent:
 {
     /// The particle vector type: `Vec3` in 3D, `Vec2` in 2D.
     type Vec: SimVec;
+    type Events: ParticleEvents;
     /// The backend the component simulates on.
     const BACKEND: ParticleBackend;
     fn effect_ref(&self) -> AssetRef<ParticleEffect>;
@@ -56,11 +57,16 @@ pub trait ParticleSystemComponent:
     fn finished_action(&self) -> FinishedAction;
     fn parameters(&self) -> &ParameterOverrides;
     fn parameters_mut(&mut self) -> &mut ParameterOverrides;
-    fn core(&self) -> &EmitterCore<Self::Vec>;
+    fn core(&self) -> &EmitterCore<Self::Vec, Self::Events>;
     /// The parameter overrides and the runtime state, borrowed together.
-    fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec>);
+    fn parts_mut(
+        &mut self,
+    ) -> (
+        &ParameterOverrides,
+        &mut EmitterCore<Self::Vec, Self::Events>,
+    );
 
-    fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec> {
+    fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec, Self::Events> {
         self.parts_mut().1
     }
 }
@@ -169,11 +175,15 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
         }
     }
 
-    fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {
+    fn drain_death_events(
+        &mut self,
+    ) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Death> {
         self.core_mut().death_events.drain(..)
     }
 
-    fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent> {
+    fn drain_collision_events(
+        &mut self,
+    ) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Collision> {
         self.core_mut().collision_events.drain(..)
     }
 
@@ -248,7 +258,10 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
             return;
         }
         let gpu = &mut core.gpu;
-        if gpu.sample.is_none_or(|current| current.frame <= sample.frame) {
+        if gpu
+            .sample
+            .is_none_or(|current| current.frame <= sample.frame)
+        {
             gpu.main_admissions
                 .reconcile(sample.frame, sample.alive, gpu.lifetime_bound);
             gpu.child_admissions
@@ -282,8 +295,8 @@ impl<C: ParticleSystemComponent> ParticleSystemExt for C {}
 
 /// Release and advance the sub-emitters on the CPU. Children follow the
 /// parent: a paused or stopped emitter neither releases nor advances them.
-fn release_cpu_children<V: SimVec>(
-    core: &mut EmitterCore<V>,
+fn release_cpu_children<V: SimVec, E: ParticleEvents>(
+    core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     children: &[Option<Arc<CompiledEffect>>],
     seed: u32,
@@ -293,7 +306,7 @@ fn release_cpu_children<V: SimVec>(
     if core.playback.run != RunState::Running {
         return;
     }
-    let sources = TriggerSources {
+    let sources = TriggerSources::<V, E> {
         births: &core.births,
         deaths: &core.death_events,
         death_seeds: &core.death_seeds,
@@ -360,8 +373,8 @@ fn plan_gpu_step<C: ParticleSystemComponent + ?Sized>(
 /// Record each sub-emitter's release and step, which the executor runs
 /// after the parent's steps. Children follow the parent: a paused or
 /// stopped emitter neither releases nor advances them.
-fn plan_gpu_children<V: SimVec>(
-    core: &mut EmitterCore<V>,
+fn plan_gpu_children<V: SimVec, E: ParticleEvents>(
+    core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     children: &[Option<Arc<CompiledEffect>>],
     seed: u32,

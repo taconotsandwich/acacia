@@ -4,9 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::Vec4;
 
-use crate::geometry::VfxGeometryVertex;
-use crate::instance::FULL_UV_RECT;
-use crate::mesh_source::{SurfaceSamples, VfxMeshSource};
+use acacia_vfx::unstable::component_kit::{SurfaceSamples, VfxGeometryVertex, VfxMeshSource};
 
 pub(crate) const SOURCE: VfxMeshSource = VfxMeshSource {
     geometry: resolve_geometry,
@@ -76,11 +74,7 @@ pub fn build_mesh_geometry(
     for (i, position) in mesh.positions.iter().enumerate() {
         vertices.push(VfxGeometryVertex {
             position: *position,
-            uv: mesh
-                .uvs
-                .get(i)
-                .copied()
-                .unwrap_or([FULL_UV_RECT[0], FULL_UV_RECT[1]]),
+            uv: mesh.uvs.get(i).copied().unwrap_or([0.0, 0.0]),
             color: mesh.colors.get(i).copied().unwrap_or(Vec4::ONE.to_array()),
         });
     }
@@ -97,5 +91,5 @@ pub fn build_mesh_geometry(
 }
 
 #[cfg(test)]
-#[path = "../tests/geometry/mesh_tests/mod.rs"]
+#[path = "tests/geometry/mesh_tests/mod.rs"]
 mod tests;

@@ -153,14 +153,14 @@ pub(super) fn particle_emitters(
             let decoded = match (name, value) {
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("CpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_vfx::CpuParticleSystem3D| {
+                    effect_of(value, |system: &acacia_particles3d::CpuParticleSystem3D| {
                         system.effect
                     })
                     .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
                 }
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("GpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_vfx::GpuParticleSystem3D| {
+                    effect_of(value, |system: &acacia_particles3d::GpuParticleSystem3D| {
                         system.effect
                     })
                     .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))

@@ -215,6 +215,7 @@ _lint-runtime *args:
         -p acacia-ui-text \
         -p acacia-validation \
         -p acacia-vfx \
+        -p acacia-particles3d \
         -p acacia-video \
         -p acacia-video-ffi \
         -p acacia-video-ffmpeg \

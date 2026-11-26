@@ -15,26 +15,21 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "particles2d")]
 use acacia_app::Time;
 use acacia_core::{AssetId, Entity};
 #[cfg(feature = "particles2d")]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "particles3d")]
-use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Commands, EventWriter, IncludeInactive, Query, Res, ResMut};
+#[cfg(feature = "particles2d")]
+use acacia_ecs::{Active, Res};
+use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
-#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
-use acacia_physics3d::PhysicsWorld3D;
-#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
-use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(feature = "particles2d")]
 use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, ScreenSize, viewport_rect};
-#[cfg(feature = "particles3d")]
-use acacia_render3d::{Camera3D, Frustum};
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
 use glam::{Vec3, Vec4};
@@ -47,9 +42,9 @@ use crate::emitter::{
     EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
     ParticleSystemExt, PlanInputs, RunState, StepScratch,
 };
+use crate::events::kit::{ParticleEventRecords, ParticleEvents};
 use crate::events::{
-    CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
-    ParticleDimension, ParticleSystemFinishedEvent,
+    CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDimension,
 };
 use crate::lod::lod_spawn_scale;
 use crate::mesh_source::SurfaceSamples;

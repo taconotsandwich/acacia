@@ -13,13 +13,13 @@ use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::{AssetServer, HandleState};
+use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_vfx::{
-    ColorModifier, CpuParticleSystem3D, Curve, DragModifier, EmitParams3D, EmitterShapeDesc,
-    EmitterState, GpuParticleSystem3D, Gradient, GravityModifier, ModifierDesc, Particle3D,
-    ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
-    VfxPlugin,
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, Gradient, GravityModifier,
+    ModifierDesc, ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
+    SizeModifier,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -86,7 +86,7 @@ fn fixture(
     app.add_resource(gpu.clone());
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     app.world.insert_resource(Time::new());
-    app.add_plugin(VfxPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     let id = AssetId::new();
@@ -190,7 +190,7 @@ fn assert_parity(space: SimulationSpace, transform: GlobalTransform3D) {
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));
         let actual = sorted(
-            acacia_vfx::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+            acacia_particles3d::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
                 .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
         );
         assert_eq!(
@@ -265,7 +265,7 @@ fn a_changed_cap_resizes_both_backends_alike() {
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));
         let actual = sorted(
-            acacia_vfx::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+            acacia_particles3d::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
                 .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
         );
         assert_eq!(

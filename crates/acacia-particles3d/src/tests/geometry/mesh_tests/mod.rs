@@ -45,7 +45,7 @@ fn mesh_geometry_defaults_missing_uvs_and_colors() {
     assert_eq!(vertices.len(), 3);
     // Opaque white leaves the emitter's own instance tint untouched.
     assert_eq!(vertices[0].color, [1.0, 1.0, 1.0, 1.0]);
-    assert_eq!(vertices[0].uv, [FULL_UV_RECT[0], FULL_UV_RECT[1]]);
+    assert_eq!(vertices[0].uv, [0.0, 0.0]);
 }
 
 #[test]

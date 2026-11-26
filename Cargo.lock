@@ -49,6 +49,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
+ "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
@@ -1138,6 +1139,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-particles3d",
  "acacia-paths",
  "acacia-physics2d",
  "acacia-physics3d",
@@ -1839,6 +1841,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
@@ -3082,6 +3085,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-particles3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-physics3d",
+ "acacia-render",
+ "acacia-render3d",
+ "acacia-vfx",
+ "glam 0.34.2",
+ "serde",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-particles3d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -3091,6 +3117,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-particles3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
@@ -3627,6 +3654,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
+ "acacia-particles3d",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
@@ -3716,6 +3744,7 @@ dependencies = [
  "acacia-net",
  "acacia-node",
  "acacia-particles2d-ffi",
+ "acacia-particles3d",
  "acacia-particles3d-ffi",
  "acacia-persistence-ffi",
  "acacia-physics2d-ffi",
@@ -3936,6 +3965,7 @@ dependencies = [
  "acacia-material",
  "acacia-mesh",
  "acacia-node",
+ "acacia-particles3d",
  "acacia-post",
  "acacia-process-supervisor",
  "acacia-render",
@@ -4507,11 +4537,9 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-loader",
- "acacia-mesh",
  "acacia-module-files",
  "acacia-node",
  "acacia-physics2d",
- "acacia-physics3d",
  "acacia-post",
  "acacia-render",
  "acacia-render2d",

@@ -5,10 +5,8 @@ use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::AssetServer;
-use acacia_vfx::{
-    EmitParams3D, GpuParticleSystem3D, ParticleEffect, ParticleValue, SimulationSpace, VfxPlugin,
-    VfxRenderPlugin,
-};
+use acacia_particles3d::{EmitParams3D, GpuParticleSystem3D};
+use acacia_vfx::{ParticleEffect, ParticleValue, SimulationSpace};
 use glam::{Vec3, Vec4};
 
 use crate::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
@@ -23,8 +21,8 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
         false,
         &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
     );
-    app.add_plugin(VfxPlugin);
-    app.add_plugin(VfxRenderPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
 
     let mut effect = ParticleEffect::default();
     effect.lifecycle.max_particles = 8;

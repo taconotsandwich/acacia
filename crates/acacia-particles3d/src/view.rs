@@ -2,8 +2,8 @@ use acacia_ecs::{GlobalTransform3D, world::World};
 use acacia_render3d::{Camera3D, main_camera3d};
 use glam::Vec3;
 
-use super::{CpuParticleSystem3D, GpuParticleSystem3D};
-use crate::unstable::component_kit::{
+use crate::{CpuParticleSystem3D, GpuParticleSystem3D};
+use acacia_vfx::unstable::component_kit::{
     VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view,
 };
 
@@ -72,3 +72,7 @@ pub(crate) fn build_view_uniform(
         params: [0.0; 4],
     }
 }
+
+#[cfg(test)]
+#[path = "tests/view/mod.rs"]
+mod tests;

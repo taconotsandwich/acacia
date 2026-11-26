@@ -3,30 +3,17 @@
 //! breaks this file breaks scripts; it needs a deliberate API decision, not a
 //! test fix.
 
-#![allow(unused_imports)]
-
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_vfx::{
-    BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode,
-    ColorModifier, CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES,
-    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, Diagnostic, DragModifier,
-    EffectDecodeError, EffectReport, EmissionConfig, EmitFrom, EmitParams, EmitterShapeDesc,
-    EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient, GravityModifier,
-    InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp, LifecycleConfig,
-    LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier, PARTICLE_SIMULATE_SET,
-    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleCollisionEvent, ParticleColor, ParticleDeathEvent, ParticleDimension,
-    ParticleEffect, ParticleSystemFinishedEvent, ParticleValue, RandomMode, RenderConfig,
-    RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier,
-    SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc,
-    TextureSheetModifier, TrailConfig, ValidationTarget, ValueType, VelocityModifier, VfxBudget,
-    VfxPlugin, VfxRenderPlugin, decode_effect, validate_effect, validate_effect_for,
+    CAPABILITIES, CURRENT_SCHEMA, Capability, Diagnostic, EffectReport, EmitParams, EmitterState,
+    FinishedAction, ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
+    Particle, ParticleBackend, ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension,
+    ParticleEffect, ParticleSystemFinishedEvent, SeedMode, StopBehavior, ValidationTarget,
+    validate_effect, validate_effect_for,
 };
 #[cfg(feature = "particles2d")]
 use acacia_vfx::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
-#[cfg(feature = "particles3d")]
-use acacia_vfx::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
 /// `$rot` its rotation type and `$backend` the backend it runs on.
@@ -137,27 +124,6 @@ macro_rules! lock_records {
             particle.angular_velocity,
         );
     }};
-}
-
-#[test]
-#[cfg(feature = "particles3d")]
-fn the_3d_emitter_api_is_locked() {
-    lock_emitter!(
-        CpuParticleSystem3D,
-        glam::Vec3,
-        glam::Quat,
-        ParticleBackend::Cpu
-    );
-    lock_cpu_emitter!(CpuParticleSystem3D, glam::Vec3);
-    lock_emitter!(
-        GpuParticleSystem3D,
-        glam::Vec3,
-        glam::Quat,
-        ParticleBackend::Gpu
-    );
-    lock_records!(glam::Vec3);
-    let _: EmitParams3D = EmitParams::<glam::Vec3>::new();
-    let _: Particle3D = Particle::<glam::Vec3>::new(glam::Vec3::ZERO, glam::Vec3::ZERO, 1.0);
 }
 
 #[test]

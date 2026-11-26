@@ -68,6 +68,7 @@
 //! order) are unit-tested in [`crate::instance`] and below; the draws are
 //! checked on a software adapter.
 
+use crate::events::kit::ParticleEvents;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -80,7 +81,6 @@ use crate::geometry::{TrailStyle, VfxGeometryVertex, build_trail_ribbons};
 use crate::instance::{self, ParticleInstance3D};
 use crate::mesh_source::{VfxMeshSource, resolve_mesh_geometry};
 use crate::random::{ParticleRandom, channel};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
 use crate::space::SimVec;
 use acacia_app::App;
@@ -109,7 +109,6 @@ include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/output_depth.rs");
 include!("render/feature.rs");
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 include!("render/gpu_draw.rs");
 #[cfg(test)]
 #[path = "tests/render/geometry_tests/mod.rs"]

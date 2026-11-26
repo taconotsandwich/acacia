@@ -5,7 +5,7 @@
 
 use crate::compiled::CompiledEffect;
 use crate::effect::ParticleEffect;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::kit::ParticleEvents;
 use crate::parameters::{ParameterId, ParameterValue};
 use crate::random::fold_seed;
 use crate::simulate::StepInputs;
@@ -18,7 +18,7 @@ use super::{
 
 /// The runtime state of a new system with the authored `seed`: playing when
 /// `auto_play`, stopped otherwise.
-pub fn new_core<V: SimVec>(seed: u64, auto_play: bool) -> EmitterCore<V> {
+pub fn new_core<V: SimVec, E: ParticleEvents>(seed: u64, auto_play: bool) -> EmitterCore<V, E> {
     let mut core = EmitterCore::new(auto_play);
     core.random_seed = draw_random_seed(seed);
     core
@@ -154,11 +154,15 @@ pub fn sub_emitter_particle_count<C: ParticleSystemComponent>(system: &C) -> u32
     system.core().sub_live_count()
 }
 
-pub fn death_events<C: ParticleSystemComponent>(system: &C) -> &[ParticleDeathEvent] {
+pub fn death_events<C: ParticleSystemComponent>(
+    system: &C,
+) -> &[<C::Events as ParticleEvents>::Death] {
     &system.core().death_events
 }
 
-pub fn collision_events<C: ParticleSystemComponent>(system: &C) -> &[ParticleCollisionEvent] {
+pub fn collision_events<C: ParticleSystemComponent>(
+    system: &C,
+) -> &[<C::Events as ParticleEvents>::Collision] {
     &system.core().collision_events
 }
 

@@ -44,7 +44,7 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec};
 use crate::compiled::{CompiledEffect, EvalContext};
 use crate::effect::{ParticleEffect, SubEmitterDesc, SubEmitterEventDesc};
 use crate::emitter::StepScratch;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::kit::{ParticleEventRecords, ParticleEvents};
 use crate::random::{ParticleRandom, channel, hash_u32, particle_seed};
 use crate::simulate::{
     OpContext, finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt,
@@ -131,20 +131,20 @@ pub struct TriggerPoint<V> {
 /// Deaths and collisions reuse the engine's existing event structs (both store
 /// [`Vec3`]); they are projected back onto the emitter's own vector type with
 /// [`ParticleVec::from_vec3`], which round-trips exactly for both dimensions.
-pub struct TriggerSources<'a, V: ParticleVec> {
+pub struct TriggerSources<'a, V: ParticleVec, E: ParticleEvents = ParticleEventRecords> {
     /// Parent particles spawned this step.
     pub births: &'a [TriggerPoint<V>],
     /// Parent particles that expired this step.
-    pub deaths: &'a [ParticleDeathEvent],
+    pub deaths: &'a [E::Death],
     /// The seed of each parent particle in `deaths`.
     pub death_seeds: &'a [u32],
     /// Parent particle collisions recorded this step.
-    pub collisions: &'a [ParticleCollisionEvent],
+    pub collisions: &'a [E::Collision],
     /// The seed of each colliding parent particle in `collisions`.
     pub collision_seeds: &'a [u32],
 }
 
-impl<V: ParticleVec> TriggerSources<'_, V> {
+impl<V: ParticleVec, E: ParticleEvents> TriggerSources<'_, V, E> {
     /// How many times `event` fired this step.
     pub fn len(&self, event: SubEmitterEvent) -> usize {
         match event {
@@ -165,16 +165,16 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
         match event {
             SubEmitterEvent::Birth => self.births.get(index).copied(),
             SubEmitterEvent::Death => self.deaths.get(index).map(|death| TriggerPoint {
-                position: V::from_vec3(death.position),
-                velocity: V::from_vec3(death.velocity),
+                position: V::from_vec3(E::death_vectors(death).0),
+                velocity: V::from_vec3(E::death_vectors(death).1),
                 seed: self.death_seeds.get(index).copied().unwrap_or(0),
             }),
             SubEmitterEvent::Collision => {
                 self.collisions.get(index).map(|hit| TriggerPoint {
-                    position: V::from_vec3(hit.position),
+                    position: V::from_vec3(E::collision_vectors(hit).0),
                     // Debris sprays along the surface normal, not along the
                     // incoming particle's velocity.
-                    velocity: V::from_vec3(hit.normal),
+                    velocity: V::from_vec3(E::collision_vectors(hit).1),
                     seed: self.collision_seeds.get(index).copied().unwrap_or(0),
                 })
             }
@@ -309,11 +309,11 @@ pub fn sync_states<V: ParticleVec>(states: &mut Vec<SubEmitterState<V>>, descs: 
 /// the child's place in its firing they key each child particle's seed, so a
 /// child's values do not depend on the order the events were recorded in
 /// (the GPU backend records them in no particular order).
-pub(crate) fn release<V: SimVec>(
+pub(crate) fn release<V: SimVec, E: ParticleEvents>(
     state: &mut SubEmitterState<V>,
     child: &CompiledEffect,
     count: u32,
-    sources: &TriggerSources<'_, V>,
+    sources: &TriggerSources<'_, V, E>,
     seed: u32,
     index: usize,
     budget: Option<&mut crate::budget::VfxBudget>,
@@ -400,12 +400,18 @@ pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &Compile
         },
     };
     run_ops(&mut state.particles, child, &cx, &mut state.scratch);
-    integrate(&mut state.particles, &state.scratch.offset, &cx, None, None);
+    integrate::<V, ParticleEventRecords>(
+        &mut state.particles,
+        &state.scratch.offset,
+        &cx,
+        None,
+        None,
+    );
     if child.layout.trail {
         state.particles.enable_trail();
         state.particles.record_trail(dt, child.trail_interval);
     }
-    kill_expired_in(&mut state.particles, cx.frame, None);
+    kill_expired_in::<V, ParticleEventRecords>(&mut state.particles, cx.frame, None);
 }
 
 #[cfg(test)]

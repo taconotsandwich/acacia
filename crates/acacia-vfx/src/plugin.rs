@@ -36,14 +36,10 @@ use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFi
 use crate::node_descriptors::register_emitter_descriptors;
 #[cfg(feature = "particles2d")]
 use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::render::{VfxBillboardFeature, VfxBillboardTarget, register_vfx_render_systems};
 #[cfg(feature = "particles2d")]
 use crate::simulate::particle_simulate_2d;
-#[cfg(feature = "particles3d")]
-use crate::simulate::particle_simulate_3d;
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+#[cfg(feature = "particles2d")]
 use crate::simulate::vfx_budget_account;
 use crate::simulate::vfx_budget_begin_frame;
 
@@ -60,6 +56,11 @@ pub const PARTICLE_BUDGET_ACCOUNT_SET: &str = "ParticleBudgetAccount";
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VfxPlugin;
 
+struct VfxInitialized;
+struct VfxRenderInitialized;
+impl acacia_core::Resource for VfxInitialized {}
+impl acacia_core::Resource for VfxRenderInitialized {}
+
 impl VfxPlugin {
     /// Create a new [`VfxPlugin`].
     pub fn new() -> Self {
@@ -69,15 +70,11 @@ impl VfxPlugin {
 
 impl Plugin for VfxPlugin {
     fn build(&self, app: &mut App) {
-        // Component registration (mirrors acacia-render / acacia-render2d).
-        #[cfg(feature = "particles3d")]
-        {
-            app.world
-                .register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
-            app.world
-                .register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
-            crate::particles3d::register_gpu_executor(&mut app.world);
+        if app.world.get_resource::<VfxInitialized>().is_some() {
+            return;
         }
+        app.add_resource(VfxInitialized);
+        // Component registration (mirrors acacia-render / acacia-render2d).
         #[cfg(feature = "particles2d")]
         {
             app.world
@@ -146,29 +143,6 @@ impl Plugin for VfxPlugin {
         // Simulation runs in Update under the ParticleSimulate set, after
         // script Update() (see module docs). Each instance queries its own
         // component, so they never conflict.
-        #[cfg(feature = "particles3d")]
-        {
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_BUDGET_ACCOUNT_SET,
-                vfx_budget_account::<CpuParticleSystem3D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_BUDGET_ACCOUNT_SET,
-                vfx_budget_account::<GpuParticleSystem3D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_SIMULATE_SET,
-                particle_simulate_3d::<CpuParticleSystem3D>,
-            );
-            app.schedule.add_system_to_set(
-                Phase::Update,
-                PARTICLE_SIMULATE_SET,
-                particle_simulate_3d::<GpuParticleSystem3D>,
-            );
-        }
         #[cfg(feature = "particles2d")]
         {
             app.schedule.add_system_to_set(
@@ -231,6 +205,10 @@ impl VfxRenderPlugin {
 
 impl Plugin for VfxRenderPlugin {
     fn build(&self, app: &mut App) {
+        if app.world.get_resource::<VfxRenderInitialized>().is_some() {
+            return;
+        }
+        app.add_resource(VfxRenderInitialized);
         register_particle_views(&mut app.world);
         // The billboard feature writes the swapchain graph output by default so
         // particles are visible in a pure-2D pipeline (no material
@@ -267,14 +245,9 @@ impl Plugin for VfxRenderPlugin {
     }
 }
 
-fn register_particle_views(world: &mut acacia_ecs::world::World) {
-    #[cfg(feature = "particles3d")]
-    {
-        crate::particles3d::view::register(world);
-        world.insert_resource(crate::particles3d::mesh::SOURCE);
-    }
+fn register_particle_views(_world: &mut acacia_ecs::world::World) {
     #[cfg(feature = "particles2d")]
-    crate::particles2d::view::register(world);
+    crate::particles2d::view::register(_world);
 }
 
 fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {

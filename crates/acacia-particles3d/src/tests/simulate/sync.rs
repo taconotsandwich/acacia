@@ -3,13 +3,12 @@
 // ---------------------------------------------------------------------------
 
 #[test]
-#[cfg(feature = "particles3d")]
 fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     let id = AssetId::new();
     let mut effect = point_effect(4.0, 1.0);
-    effect.parameters.push(crate::parameters::ParameterDecl::new(
+    effect.parameters.push(acacia_vfx::ParameterDecl::new(
         "scale",
-        crate::parameters::ParameterValue::Float(2.0),
+        acacia_vfx::ParameterValue::Float(2.0),
     ));
     let mut world = world_3d(id, &effect);
     let stopped = world.spawn();
@@ -32,7 +31,7 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
         let emitter = emitter_3d(&world, entity);
         assert_eq!(
             emitter.parameter("scale"),
-            Some(crate::parameters::ParameterValue::Float(2.0)),
+            Some(acacia_vfx::ParameterValue::Float(2.0)),
             "{name}"
         );
         assert_eq!(emitter.particle_count(), 0, "{name} did not simulate");
@@ -40,7 +39,6 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
 }
 
 #[test]
-#[cfg(feature = "particles3d")]
 fn moving_while_disabled_is_not_distance_travelled() {
     let id = AssetId::new();
     let mut effect = point_effect(0.0, 10.0);

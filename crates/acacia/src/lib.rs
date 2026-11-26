@@ -68,7 +68,33 @@ pub use acacia_tilemap::tilemap3d;
 #[cfg(feature = "acacia-ui")]
 pub use acacia_ui as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-pub use acacia_vfx as particles;
+pub mod particles {
+    #[cfg(feature = "acacia-particles3d")]
+    pub use acacia_particles3d::{
+        CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D,
+        ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticlePlugin3D, ParticleRenderPlugin3D,
+        ParticleSystemFinishedEvent3D,
+    };
+    pub use acacia_vfx::{
+        BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode,
+        ColorModifier, CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES,
+        DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, Diagnostic, DragModifier,
+        EffectDecodeError, EffectReport, EmissionConfig, EmitFrom, EmitParams, EmitterShapeDesc,
+        EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient, GravityModifier,
+        InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp, LifecycleConfig,
+        LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
+        PARTICLE_SIMULATE_SET, ParameterDecl, ParameterId, ParameterKind, ParameterOverrides,
+        ParameterValue, Particle, ParticleBackend, ParticleCollisionEvent, ParticleColor,
+        ParticleDeathEvent, ParticleDimension, ParticleEffect, ParticleSystemFinishedEvent,
+        ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
+        ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig,
+        SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget,
+        ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, spec,
+        unstable, validate_effect, validate_effect_for,
+    };
+    #[cfg(feature = "acacia-particles2d")]
+    pub use acacia_vfx::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
+}
 #[cfg(feature = "acacia-video")]
 pub use acacia_video as video;
 #[cfg(feature = "acacia-water")]

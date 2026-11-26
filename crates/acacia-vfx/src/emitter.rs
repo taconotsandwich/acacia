@@ -3,7 +3,7 @@
 //! Particles are not individual ECS entities. Each particle system component
 //! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
 //! There are four concrete components, one per dimension and backend —
-//! [`crate::CpuParticleSystem3D`] and [`crate::GpuParticleSystem3D`] (`Vec3`),
+//! `CpuParticleSystem3D` and `GpuParticleSystem3D` (`Vec3`),
 //! [`crate::CpuParticleSystem2D`] and [`crate::GpuParticleSystem2D`] (`Vec2`) — so the
 //! public component API stays free of runtime generics (NativeAOT-safe, per
 //! the engine conventions) and each backend carries only what it supports.
@@ -31,7 +31,7 @@
 //! (a typed `AssetId` wrapper), *not* a [`acacia_loader::Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
 //! `acacia-render2d` store asset references in their serde components. The
-//! ergonomic [`new`](crate::CpuParticleSystem3D::new) constructor still accepts a
+//! ergonomic `new` constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::kit::{ParticleEventRecords, ParticleEvents};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
@@ -99,7 +99,7 @@ impl EmitterState {
 
 /// Which simulation backend a particle system runs on.
 ///
-/// The component type decides it ([`crate::CpuParticleSystem3D::BACKEND`] and
+/// The component type decides it (`CpuParticleSystem3D::BACKEND` and
 /// the like), so the same [`ParticleEffect`] asset can drive either path;
 /// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
 /// one.

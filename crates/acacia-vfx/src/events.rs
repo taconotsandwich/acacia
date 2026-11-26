@@ -1,50 +1,13 @@
-//! Particle lifecycle events and their opt-in configuration.
+//! Particle event configuration and world-space simulation records.
 //!
-//! Three events are defined:
+//! The hidden component kit lets a dimension own the event types stored by
+//! the shared emitter. The records here serve the 2D system and neutral
+//! simulation fixtures; 3D systems publish the events owned by their crate.
 //!
-//! - [`ParticleDeathEvent`] — emitted when a particle reaches the end of its
-//!   lifetime (`age >= lifetime`) and is removed. Carries the dying particle's
-//!   last position, velocity, and (total) lifetime.
-//! - [`ParticleCollisionEvent`] — emitted when a particle's swept segment hits a
-//!   collider. Carries the contact position, surface normal, and the collided
-//!   entity (if known).
-//! - [`ParticleSystemFinishedEvent`] — emitted when an emitter finishes: its
-//!   emission ended and its last particle died.
-//!
-//! Each names the emitter it came from ([`emitter`](ParticleDeathEvent::emitter))
-//! and that emitter's [`ParticleDimension`].
-//!
-//! Both events store their vectors as [`Vec3`]. Emitters are dimension-specific
-//! (3D `Vec3` / 2D `Vec2`); the 2D simulate path promotes its `Vec2` data to
-//! `Vec3` (`z = 0`) via [`ParticleVec::to_vec3`](crate::buffer::ParticleVec)
-//! when capturing an event, so a single event type serves both dimensions.
-//!
-//! ## Zero overhead when disabled
-//!
-//! Events are **disabled by default** ([`EventConfig::default`] is all-off). The
-//! hot kill path ([`kill_expired`](crate::kill::kill_expired)) never allocates
-//! or records anything; only when [`EventConfig::death`] is set does the
-//! simulate step switch to
-//! [`kill_expired_with_events`](crate::kill::kill_expired_with_events), which
-//! captures each dying particle *before* the swap-remove.
-//!
-//! The swept collision query is likewise off until something asks for it. Two
-//! independent opt-ins can: [`EventConfig::collision`] (publish the hit) and
-//! [`CollisionConfig::response`] (bounce the particle off it). They share one
-//! query per particle per step, configured by [`CollisionConfig`].
-//!
-//! ## Publishing
-//!
-//! The generic simulate core cannot name the concrete `Event` type for both
-//! dimensions, so captured events are drained into per-emitter runtime buffers
-//! (see
-//! [`CpuParticleSystem3D::death_events`](crate::CpuParticleSystem3D::death_events)
-//! and
-//! [`CpuParticleSystem3D::collision_events`](crate::CpuParticleSystem3D::collision_events)).
-//! The ECS simulate systems (`particle_simulate_3d` /
-//! `particle_simulate_2d`) then forward
-//! those buffers into event writers, so both the in-place buffers and the engine
-//! event bus see the same events.
+//! Event capture and swept collision queries remain opt-in through
+//! [`EventConfig`] and [`CollisionConfig`].
+
+pub(crate) mod kit;
 
 use acacia_core::Entity;
 use acacia_ecs::Event;

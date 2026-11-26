@@ -64,7 +64,6 @@ fn stage_view<C: ParticleSystemComponent>(
 ) {
     let camera = (view.descriptor.camera)(world);
     stage_emitters::<C>(world, scratch, cache, camera, view.descriptor.emitter_position);
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     stage_gpu_draws(world, scratch, &GpuStageView {
         dimension: view.dimension,
         camera: camera.position,

@@ -221,6 +221,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ui-style"
         | "acacia-ui-text"
         | "acacia-vfx"
+        | "acacia-particles3d"
         | "acacia-video"
         | "acacia-video-ffi"
         | "acacia-video-videotoolbox"

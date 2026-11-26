@@ -23,6 +23,10 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
     #[cfg(feature = "internal-particles")]
     if config.has_particles() {
+        #[cfg(feature = "acacia-particles3d")]
+        if config.has_package("acacia-particles3d") {
+            app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+        }
         app.add_plugin(acacia_vfx::VfxPlugin);
     }
     // `VideoPlugin` registers the `VideoClip` loader, playback state, and UI

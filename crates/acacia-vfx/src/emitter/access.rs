@@ -2,8 +2,8 @@
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
 
-/// One particle's state, as [`read_particles`](crate::CpuParticleSystem3D::read_particles)
-/// reports it and [`write_particles`](crate::CpuParticleSystem3D::write_particles)
+/// One particle's state, as `read_particles`
+/// reports it and `write_particles`
 /// takes it. Positions and velocities are in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
@@ -43,7 +43,7 @@ impl<V> Particle<V> {
     }
 }
 
-impl<V: SimVec> EmitterCore<V> {
+impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     /// The live particles in world space, converted one at a time.
     pub(crate) fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<V>> + '_ {
         let buffer = &self.particles;

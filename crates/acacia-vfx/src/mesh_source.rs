@@ -101,3 +101,7 @@ pub(crate) fn resolve_mesh_geometry(
         .get_resource::<VfxMeshSource>()
         .is_some_and(|source| (source.geometry)(world, mesh, vertices, indices))
 }
+
+#[cfg(test)]
+#[path = "tests/mesh_source.rs"]
+mod tests;

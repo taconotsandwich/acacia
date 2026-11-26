@@ -1,10 +1,6 @@
 //! Where particles spawn and which way they head.
 
 use acacia_core::AssetId;
-#[cfg(feature = "particles3d")]
-use acacia_core::AssetRef;
-#[cfg(feature = "particles3d")]
-use acacia_mesh::Mesh;
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -41,20 +37,6 @@ impl MeshRef {
 impl Default for MeshRef {
     fn default() -> Self {
         Self::nil()
-    }
-}
-
-#[cfg(feature = "particles3d")]
-impl From<AssetRef<Mesh>> for MeshRef {
-    fn from(mesh: AssetRef<Mesh>) -> Self {
-        Self(mesh.id())
-    }
-}
-
-#[cfg(feature = "particles3d")]
-impl From<MeshRef> for AssetRef<Mesh> {
-    fn from(mesh: MeshRef) -> Self {
-        AssetRef::new(mesh.0)
     }
 }
 

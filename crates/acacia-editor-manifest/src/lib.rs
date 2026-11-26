@@ -102,6 +102,8 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // headless-safe (descriptor registration is guarded on the registry; the
     // GPU render paths live in separate *RenderPlugin types we don't add here).
     // VFX particles (the CPU and GPU particle systems of each dimension).
+    #[cfg(feature = "editor-package-acacia-particles3d")]
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     #[cfg(any(
         feature = "editor-package-acacia-particles2d",
         feature = "editor-package-acacia-particles3d"

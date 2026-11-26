@@ -5,8 +5,9 @@ use crate::{CpuParticleSystem2D, VfxRenderPlugin};
 fn registered_views_stage_both_components_on_one_node_in_the_existing_draw_order() {
     let mut app = App::new();
     app.add_plugin(VfxRenderPlugin);
+    crate::test_support::components::register_view(&mut app.world);
     app.world
-        .register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+        .register_component::<TestCpuSystem>("TestCpuSystem");
     app.world
         .register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
     let entity = app.world.spawn();

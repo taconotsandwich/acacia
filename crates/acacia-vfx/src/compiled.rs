@@ -100,10 +100,6 @@ pub(crate) struct CompiledEffect {
     pub ops: CompiledOps,
     pub layout: BufferLayout,
     // Only the GPU backend reads it.
-    #[cfg_attr(
-        not(any(feature = "particles2d", feature = "particles3d")),
-        allow(dead_code)
-    )]
     pub render: RenderConfig,
     /// A trail ribbon's width along its length, in multiples of the size.
     pub trail_width: CompiledValue<f32>,
@@ -117,10 +113,6 @@ pub(crate) struct CompiledEffect {
     /// Which particle events the sub-emitters release on.
     pub fires: AuthoredEvents,
     /// The longest a particle can live, or `None` when a parameter decides.
-    #[cfg_attr(
-        not(any(feature = "particles2d", feature = "particles3d")),
-        allow(dead_code)
-    )]
     pub max_lifetime: Option<f32>,
     pub report: EffectReport,
 }

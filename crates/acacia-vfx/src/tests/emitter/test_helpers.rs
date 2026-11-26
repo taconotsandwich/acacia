@@ -35,5 +35,4 @@ macro_rules! event_readback_helpers {
 
 #[cfg(feature = "particles2d")]
 event_readback_helpers!(CpuParticleSystem2D, glam::Vec2);
-#[cfg(feature = "particles3d")]
-event_readback_helpers!(CpuParticleSystem3D, glam::Vec3);
+event_readback_helpers!(TestCpuSystem, glam::Vec3);
