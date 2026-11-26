@@ -17,7 +17,7 @@ pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
-pub(crate) use input::{SplitGrab, collection_focus_step};
+pub(crate) use input::collection_focus_step;
 pub(crate) mod layout;
 mod motion;
 mod motion_events;
@@ -105,9 +105,8 @@ pub use canvas_sync::{
 #[cfg(test)]
 use input::canvas_pointer_position;
 pub(crate) use input::{
-    DragState, FocusHandoff, GestureState, PendingTextSelection, TypedField, apply_text_field_op,
-    focus_step, focus_target, hand_focus, push_focus_change, push_scroll, push_text_changed,
-    seat_focus,
+    FocusHandoff, apply_text_field_op, focus_step, focus_target, hand_focus, push_focus_change,
+    push_scroll, push_text_changed, seat_focus,
 };
 pub use input::{
     UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiPointerCapture,

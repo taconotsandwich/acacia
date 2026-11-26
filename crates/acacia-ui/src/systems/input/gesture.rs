@@ -15,8 +15,7 @@
 //! contacts cancels the pan one of them had already started.
 
 use acacia_ui_api::{
-    UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType,
+    UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerId, UiPointerType,
 };
 use acacia_ui_style::TouchActionPermissions;
 
@@ -24,6 +23,7 @@ use super::frame::RoutedFrame;
 use super::publish::{invoke_pointer as invoke, pointer_facts};
 use super::scrolling::Panned;
 use super::*;
+use crate::mounted::interaction::{Contact, ContactRole, GestureState, Pan, Pinch};
 
 /// How far a contact may travel and still be a tap, in logical window units.
 const TAP_SLOP: f32 = 8.0;
@@ -34,156 +34,6 @@ const PINCH_SLOP: f32 = 8.0;
 /// How far the line between two contacts must turn before they are pinching,
 /// in radians (five degrees).
 const PINCH_ROTATION_SLOP: f32 = 0.087;
-
-/// What one contact has committed to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum ContactRole {
-    /// Still open: it may yet tap, pan or pinch.
-    #[default]
-    Undecided,
-    /// Driving the pan on the element it landed on.
-    Panning,
-    /// One half of the pinch.
-    Pinching,
-    /// It drove a gesture, so its release is not a tap.
-    Spent,
-}
-
-/// One direct pointer gesture recognition is following.
-#[derive(Clone, Copy)]
-struct Contact {
-    pointer: UiPointerId,
-    kind: UiPointerType,
-    /// Element the contact landed on.
-    node: u32,
-    /// Where it landed, in logical window units.
-    origin: [f32; 2],
-    disclosure: bool,
-    /// Where it is now, in logical window units.
-    position: [f32; 2],
-    /// What the element it landed on, and every ancestor above it, permit.
-    permissions: TouchActionPermissions,
-    role: ContactRole,
-}
-
-impl Contact {
-    /// How far the contact has travelled since it landed.
-    fn travel(self) -> [f32; 2] {
-        [
-            self.position[0] - self.origin[0],
-            self.position[1] - self.origin[1],
-        ]
-    }
-
-    /// The travel a permitted axis may see. An axis the element forbids reads
-    /// as no movement at all, so a contact that only moves along a forbidden
-    /// axis never starts a pan.
-    fn permitted(self, movement: [f32; 2]) -> [f32; 2] {
-        [
-            if self.permissions.pan_x() {
-                movement[0]
-            } else {
-                0.0
-            },
-            if self.permissions.pan_y() {
-                movement[1]
-            } else {
-                0.0
-            },
-        ]
-    }
-
-    /// The facts an action reports when the contact itself is not moving: a
-    /// gesture that starts, ends or is cancelled reports where the contact is,
-    /// holding nothing.
-    fn resting_facts(self, button: UiPointerButton) -> UiPointerFacts {
-        UiPointerFacts {
-            pointer: self.pointer,
-            pointer_type: self.kind,
-            button,
-            buttons: UiPointerButtons::EMPTY,
-            window_x: self.position[0],
-            window_y: self.position[1],
-            delta_x: 0.0,
-            delta_y: 0.0,
-            pressure: acacia_ui_api::UiUnitScalar::ZERO,
-            click_count: 1,
-        }
-    }
-}
-
-/// The pan one contact is driving.
-#[derive(Clone, Copy)]
-struct Pan {
-    pointer: UiPointerId,
-    /// Element the pan is addressed to.
-    node: u32,
-}
-
-/// The pinch two contacts are driving.
-#[derive(Clone, Copy)]
-struct Pinch {
-    pointers: [UiPointerId; 2],
-    /// Element the pinch is addressed to: the nearest one containing both
-    /// contacts, so a gesture spanning two children is reported to the parent
-    /// that holds them.
-    node: u32,
-    /// Separation of the contacts when the pinch was recognized. The published
-    /// scale is relative to it, so a pinch starts at exactly one.
-    start_distance: f32,
-    /// Angle of the line between the contacts when the pinch was recognized.
-    start_angle: f32,
-    /// Whether the pair has passed its slop and been published as a pinch.
-    active: bool,
-    /// Last pinch reported, so an end reports where the gesture left off even
-    /// when the window has already dropped a contact.
-    reported: UiActionPinch,
-}
-
-/// Everything gesture recognition remembers between frames on one canvas.
-#[derive(Default)]
-pub(crate) struct GestureState {
-    contacts: Vec<Contact>,
-    pan: Option<Pan>,
-    pinch: Option<Pinch>,
-}
-
-impl GestureState {
-    pub(crate) fn forget_nodes(&mut self, removed: impl Fn(u32) -> bool) {
-        self.contacts.retain(|contact| !removed(contact.node));
-        if self.pan.is_some_and(|pan| removed(pan.node)) {
-            self.pan = None;
-        }
-        if self.pinch.is_some_and(|pinch| {
-            removed(pinch.node)
-                || pinch
-                    .pointers
-                    .iter()
-                    .any(|pointer| self.contact(*pointer).is_none())
-        }) {
-            self.pinch = None;
-        }
-    }
-
-    /// The contact `pointer` is driving, while it is still down.
-    fn contact(&self, pointer: UiPointerId) -> Option<Contact> {
-        self.contacts
-            .iter()
-            .find(|held| held.pointer == pointer)
-            .copied()
-    }
-
-    /// Commit `pointer` to `role`.
-    fn commit(&mut self, pointer: UiPointerId, role: ContactRole) {
-        if let Some(contact) = self
-            .contacts
-            .iter_mut()
-            .find(|contact| contact.pointer == pointer)
-        {
-            contact.role = role;
-        }
-    }
-}
 
 /// Give up the pointer a drag has claimed: it no longer taps, pans or pinches.
 ///

@@ -2,32 +2,7 @@ use acacia_ui_text::{TextComposition, TextFieldChange, TextSelection};
 use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
-
-/// The focused field someone has typed into, and the text its binding asked it
-/// to show since.
-///
-/// Typing into a Slint field ends its binding, and the field takes its bound
-/// text again only while it is not focused, so what a person typed -- and
-/// committed -- stays as they typed it until they leave the field. A binding
-/// written meanwhile waits here instead of replacing it. A focused field
-/// nobody has typed into still follows its binding, as Slint's does.
-pub(crate) struct TypedField {
-    pub(crate) control: u32,
-    pub(crate) bound: Option<String>,
-}
-
-/// A field whose selection something moved since selection changes were last
-/// published, and where the selection stood before the first move.
-///
-/// A selection is published once for all the moves between two flushes, and
-/// only when it ends somewhere other than where it started. One an edit moved
-/// is not published at all: the text change the edit publishes already says
-/// the caret went with the text.
-pub(crate) struct PendingTextSelection {
-    pub(crate) control: u32,
-    pub(crate) before: TextSelection,
-    pub(crate) edited: bool,
-}
+use crate::mounted::interaction::{PendingTextSelection, TypedField};
 
 /// Ask `control` for one thing and carry out what it answers.
 ///

@@ -176,7 +176,7 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     nothing_ends(&world, "a drag");
     assert!(matches!(
         canvas(&world, entity).drag,
-        crate::systems::DragState::Dragging { .. }
+        crate::mounted::interaction::DragState::Dragging { .. }
     ));
 
     drag_frame(&mut world, [130.0, 30.0], false);

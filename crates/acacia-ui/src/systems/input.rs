@@ -48,9 +48,8 @@ mod reduce;
 mod routing;
 mod scrolling;
 mod select;
-mod split;
-pub(crate) use split::SplitGrab;
 mod shortcut;
+mod split;
 mod system;
 mod text_edit;
 mod tree;
@@ -58,10 +57,8 @@ mod window;
 
 pub use capture::UiPointerCapture;
 use clipboard::{ClipboardIntent, apply_clipboard_frame};
-pub(crate) use drag::DragState;
 pub(crate) use focus::settle_state as settle_popup_focus;
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
-pub(crate) use gesture::GestureState;
 #[cfg(test)]
 pub(super) use hit_test::canvas_pointer_position;
 use hit_test::canvas_pointer_positions;
@@ -74,7 +71,7 @@ pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::{push_focus_change, push_scroll, push_text_changed};
 pub(crate) use reduce::{FocusHandoff, focus_target, hand_focus, seat_focus};
 pub use system::ui_input_system;
-pub(crate) use text_edit::{PendingTextSelection, TypedField, apply_op as apply_text_field_op};
+pub(crate) use text_edit::apply_op as apply_text_field_op;
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
     focus::settle(world);
