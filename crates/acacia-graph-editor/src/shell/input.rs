@@ -13,7 +13,7 @@ use acacia_ui_api::{
 use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;
-use crate::elements::Elements;
+use acacia_editor_ui::elements::Elements;
 
 #[derive(Clone)]
 struct Focus {
@@ -448,7 +448,9 @@ impl Graph {
             if end.context_menu {
                 self.menus.open_context(session, point);
             }
-            let result = end.command.map_or(Ok(()), crate::actions::result);
+            let result = end
+                .command
+                .map_or(Ok(()), acacia_editor_ui::actions::result);
             Some(match end.node_click {
                 Some(node) if result.is_ok() => self.node_clicked(node, point, now, session),
                 _ => result,
@@ -472,7 +474,7 @@ impl Graph {
         if let Some((window, _)) = self.input.hovered {
             let window = WindowId(window);
             if let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref()) {
-                let travel = crate::wheel::travel(frame, windows, window)[1];
+                let travel = acacia_editor_ui::wheel::travel(frame, windows, window)[1];
                 // Slint's context menu holds every pointer event, the wheel
                 // included, while it is open.
                 if self.menus.current != Some("graph-context")
@@ -524,7 +526,7 @@ impl Graph {
                 if result.status == EditorCommandStatus::NoOp {
                     return Some(Ok(()));
                 }
-                Some(crate::actions::result(result))
+                Some(acacia_editor_ui::actions::result(result))
             }
             "Keyboard/Space" if !command => {
                 self.menus
@@ -534,7 +536,7 @@ impl Graph {
             "Keyboard/KeyF" if !command => Some(self.frame_selection(session)),
             "Keyboard/KeyA" if command => Some(session.with_services(|services| {
                 let elements = services.graph_surface().selectable_elements();
-                crate::actions::result(
+                acacia_editor_ui::actions::result(
                     services
                         .session()
                         .borrow_mut()
@@ -593,7 +595,7 @@ impl Graph {
         let viewport = [self.bounds[2], self.bounds[3]];
         session
             .with_services(move |services| {
-                crate::actions::result(
+                acacia_editor_ui::actions::result(
                     services
                         .graph_surface()
                         .frame_selection(&mut services.session().borrow_mut(), viewport),
@@ -611,7 +613,8 @@ impl Graph {
                 let Some(zoom) = session.graph_snapshot().map(|graph| graph.view.zoom) else {
                     return Ok(());
                 };
-                zoom_graph_at(session, zoom * step, point).map_or(Ok(()), crate::actions::result)
+                zoom_graph_at(session, zoom * step, point)
+                    .map_or(Ok(()), acacia_editor_ui::actions::result)
             })
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }

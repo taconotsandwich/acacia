@@ -4,24 +4,24 @@
 
 # Animation layers: the stack lists its layers, with additive ones, and moves them as one edit
 [private, group("animation")]
-[metadata("id=animation.layers.ordering", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.layers.ordering", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-layers-ordering: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration graph::pose::layers::a_stack_lists_its_layers_and_moves_them_as_one_edit -- --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features shell-panels --test integration graph_animation3d::layers::a_stack_lists_its_layers_and_moves_them_as_one_edit -- --exact
 
 # Animation layers: bones and weights written from the panel reach the running preview
 [private, group("animation")]
-[metadata("id=animation.layers.mask-weights", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.layers.mask-weights", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-layers-mask-weights: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration graph::pose::layers::a_mask_written_from_the_panel_reaches_the_running_preview -- --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features shell-panels --test integration graph_animation3d::layers::a_mask_written_from_the_panel_reaches_the_running_preview -- --exact
 
 # Animation layers: a mask without a skeleton says what it needs
 [private, group("animation")]
-[metadata("id=animation.layers.mask-needs-skeleton", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.layers.mask-needs-skeleton", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-layers-mask-needs-skeleton: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration graph::pose::layers::a_mask_without_a_skeleton_says_what_it_needs -- --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features shell-panels --test integration graph_animation3d::layers::a_mask_without_a_skeleton_says_what_it_needs -- --exact
 
 # Animation layers: the preview colours each bone by what its mask lets through
 [private, group("animation")]
@@ -281,10 +281,10 @@ animation-assets-save-reopen-sprite-clip: import-fixture-worker
 
 # Animation assets: a playback channel plays its states from the preview panel
 [private, group("animation")]
-[metadata("id=animation.assets.pose-graph.preview-channel", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.assets.pose-graph.preview-channel", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-assets-pose-graph-preview-channel: import-fixture-worker
-    cargo test --locked -p acacia-editor-ui --test integration graph::pose::preview::a_playback_channel_plays_its_states_from_the_preview_panel -- --exact
+    cargo test --locked -p acacia-acceptance --no-default-features --features shell-panels --test integration graph_animation3d::preview::a_playback_channel_plays_its_states_from_the_preview_panel -- --exact
 
 # Animation inspection: in a sprite preview, a reading names the playback, its owner, its clip and how far it got
 [private, group("animation")]

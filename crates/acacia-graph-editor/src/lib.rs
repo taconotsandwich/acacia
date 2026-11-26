@@ -16,6 +16,9 @@ mod behavior_inspector;
 mod inspector_lines;
 #[cfg(feature = "schemas")]
 mod shader;
+// The Graph panel in the editor shell.
+#[cfg(feature = "shell")]
+mod shell;
 
 #[cfg(feature = "animation3d")]
 pub use animation::AnimationGraph;

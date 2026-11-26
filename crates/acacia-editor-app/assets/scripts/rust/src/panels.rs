@@ -204,10 +204,7 @@ pub static ASSET_CREATE_ITEMS: [AssetCreateItems];
 
 /// Every package's New asset items, in package order.
 pub(crate) fn asset_create_items(snapshot: &EditorPanelSnapshot) -> Vec<(String, String)> {
-    let mut providers: Vec<_> = ASSET_CREATE_ITEMS
-        .iter()
-        .chain(crate::shell_packages::OWN_ASSET_ITEMS.iter().copied())
-        .collect();
+    let mut providers: Vec<_> = ASSET_CREATE_ITEMS.iter().collect();
     providers.sort_by_key(|provider| provider.package);
     providers
         .into_iter()

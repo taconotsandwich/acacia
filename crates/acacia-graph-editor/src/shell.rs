@@ -5,7 +5,12 @@ use acacia_editor_host::{
 use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::UiElementId;
 
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use acacia_editor_ui::{
+    collection_elements::CollectionElements,
+    elements::Elements,
+    panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
+    reference_field::ReferenceField,
+};
 
 mod commands;
 mod editing;
@@ -164,13 +169,14 @@ impl Graph {
     }
 }
 
-pub(crate) static GRAPH_PANEL: crate::panels::ShellPanelProvider =
-    crate::panels::ShellPanelProvider {
-        package: "acacia-graph",
-        create: || Box::new(Graph::default()),
-    };
+#[linkme::distributed_slice(SHELL_PANELS)]
+static GRAPH_PANEL: ShellPanelProvider = ShellPanelProvider {
+    package: "acacia-graph",
+    create: || Box::new(Graph::default()),
+};
 
-pub(crate) static GRAPH_ASSETS: crate::panels::AssetCreateItems = crate::panels::AssetCreateItems {
+#[linkme::distributed_slice(ASSET_CREATE_ITEMS)]
+static GRAPH_ASSETS: AssetCreateItems = AssetCreateItems {
     package: "acacia-graph",
     items: |snapshot| {
         snapshot
@@ -188,8 +194,8 @@ pub(crate) static GRAPH_ASSETS: crate::panels::AssetCreateItems = crate::panels:
 
 const CONTEXT: &str = "graph-context";
 
-impl crate::panels::ShellPanel for Graph {
-    fn clone_panel(&self) -> Box<dyn crate::panels::ShellPanel> {
+impl ShellPanel for Graph {
+    fn clone_panel(&self) -> Box<dyn ShellPanel> {
         Box::new(self.clone())
     }
 
@@ -225,7 +231,7 @@ impl crate::panels::ShellPanel for Graph {
         &self,
         event: &acacia_ui::script::UiActionEvent,
         _session: &SessionHandle,
-    ) -> Option<(crate::reference_field::ReferenceField, UiElementId)> {
+    ) -> Option<(ReferenceField, UiElementId)> {
         Graph::reference_field(self, event)
     }
 

@@ -37,6 +37,20 @@ animation3d = [
     "dep:toml",
     "dep:serde_json",
 ]
+# The Graph panel and the graph New asset items in the editor shell, which the
+# editor app links.
+shell = [
+    "dep:acacia-core",
+    "dep:acacia-editor",
+    "dep:acacia-editor-host",
+    "dep:acacia-editor-ui",
+    "acacia-editor-ui/editor-package-acacia-editor",
+    "acacia-editor-ui/editor-package-acacia-graph",
+    "dep:acacia-ui",
+    "dep:acacia-ui-api",
+    "dep:acacia-ui-controls",
+    "dep:acacia-window",
+]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
@@ -45,10 +59,16 @@ linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
 base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse"], optional = true }
@@ -57,10 +77,26 @@ toml = { workspace = true, features = ["parse"], optional = true }
 acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-console = { path = "../acacia-console" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-graph", "test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-graph"] }
+acacia-input = { path = "../acacia-input" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 serde_json.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+toml_edit.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }
 
 [lints]
 workspace = true

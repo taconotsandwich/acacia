@@ -35,12 +35,10 @@ pub mod elements;
 mod extension_keys;
 mod follow_up;
 pub mod game_text;
-#[cfg(feature = "editor-package-acacia-graph")]
-mod graph;
 mod hierarchy;
 mod inspector;
 mod key_claims;
-mod list_field;
+pub mod list_field;
 pub mod managed_windows;
 mod menus;
 mod modal;
@@ -60,13 +58,13 @@ mod shell_lifecycle;
 mod shell_packages;
 mod shell_presentation;
 mod shell_surfaces;
-mod slider;
+pub mod slider;
 pub mod surfaces;
 pub mod thumbnails;
 mod tree_drag;
 mod tree_input;
 mod viewport;
-mod wheel;
+pub mod wheel;
 pub mod workflow;
 
 #[script(access(

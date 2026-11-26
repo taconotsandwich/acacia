@@ -301,6 +301,7 @@ editor-package-acacia-graph = [
     "acacia-editor-runtime/editor-package-acacia-graph",
     "acacia-editor-ui?/editor-package-acacia-graph",
     "acacia-graph-editor/host",
+    "acacia-graph-editor/shell",
     "acacia-animation3d-editor?/graph",
     "acacia-audio-editor?/graph",
     "dep:acacia-graph-editor",

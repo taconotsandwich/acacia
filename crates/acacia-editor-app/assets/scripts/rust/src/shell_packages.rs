@@ -56,12 +56,4 @@ pub(super) fn shows(dock_frame: Option<&dock::DockFrame>, panel: &str) -> bool {
 pub(crate) static OWN_PANELS: &[&panels::ShellPanelProvider] = &[
     #[cfg(feature = "editor-package-acacia-animation2d")]
     &crate::animation::ANIMATION_PANEL,
-    #[cfg(feature = "editor-package-acacia-graph")]
-    &crate::graph::GRAPH_PANEL,
-];
-
-/// The New asset items the shell still holds, as [`OWN_PANELS`].
-pub(crate) static OWN_ASSET_ITEMS: &[&panels::AssetCreateItems] = &[
-    #[cfg(feature = "editor-package-acacia-graph")]
-    &crate::graph::GRAPH_ASSETS,
 ];

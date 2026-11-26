@@ -8,8 +8,8 @@ use acacia_api_desc::DescriptorKey;
 use acacia_core::{Asset, AssetId};
 use acacia_editor::graph_authoring::GraphImportState;
 
-use super::super::super::asset_preview::show;
-use super::super::super::skeletal_clip::rig;
+use crate::rig;
+
 use super::*;
 
 pub(super) fn view(thread: &SessionThread) -> PoseGraphPreviewView {

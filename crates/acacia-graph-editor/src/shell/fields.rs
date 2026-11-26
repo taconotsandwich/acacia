@@ -17,7 +17,7 @@ use super::{
     Graph,
     editing::{Target, commit_edit, commit_value},
 };
-use crate::{
+use acacia_editor_ui::{
     list_field,
     reference_field::{ReferenceField, ReferenceTarget},
 };
@@ -113,7 +113,7 @@ impl Graph {
             return None;
         }
         let asset = self.shown_property(event)?.0.value.clone();
-        Some(crate::actions::result(
+        Some(acacia_editor_ui::actions::result(
             session.command(move |session| session.select_asset(&asset))?,
         ))
     }

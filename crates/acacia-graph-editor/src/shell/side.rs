@@ -21,7 +21,7 @@ use super::{
     rows::property_item,
     sliders::Sliders,
 };
-use crate::elements::Elements;
+use acacia_editor_ui::elements::Elements;
 
 const POINT_RADIUS: f32 = 6.0;
 

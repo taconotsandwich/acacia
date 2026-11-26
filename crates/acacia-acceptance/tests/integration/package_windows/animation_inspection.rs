@@ -332,6 +332,7 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     );
 }
 
+#[cfg(any(feature = "inspection-test-support", feature = "acacia-behavior"))]
 pub(super) fn play_child() -> std::path::PathBuf {
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)

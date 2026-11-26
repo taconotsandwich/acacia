@@ -6,7 +6,7 @@ use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommand
 use acacia_ui_api::UiDocumentInstanceId;
 
 use super::{Graph, geometry, regions, rows, side};
-use crate::{
+use acacia_editor_ui::{
     elements::Elements,
     presentation::{flag, text},
 };
@@ -552,7 +552,7 @@ impl Graph {
 }
 
 struct Frame<'a> {
-    graph: &'a mut crate::collection_elements::CollectionElements,
+    graph: &'a mut acacia_editor_ui::collection_elements::CollectionElements,
     commands: &'a mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     elements: &'a Elements,

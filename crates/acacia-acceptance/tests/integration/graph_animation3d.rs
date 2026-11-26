@@ -5,22 +5,26 @@
 use acacia_animation3d::graph::authoring::{
     AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
 };
+use acacia_app::App;
 use acacia_editor::session::{GraphConnectionProposal, GraphSchemaHooks};
+use acacia_editor_host::session_thread::SessionThread;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
     GraphNode, GraphSchemaProvider, GraphSourceDocument, GraphValue, NodeId, PortId, VariableId,
 };
+use acacia_ui::UiDocumentStore;
 
-use super::super::menu_items::row_text;
-use super::editing::type_at;
-use super::fields::{center, is_open, undo};
-use super::*;
+use crate::editor_driver::{run_until_idle, wait};
 
-#[path = "pose/kinds.rs"]
+// The Graph panel, which registers with the shell from its package editor.
+extern crate acacia_graph_editor;
+
+mod support;
+use support::*;
+
+mod ik;
 mod kinds;
-#[path = "pose/layers.rs"]
 mod layers;
-#[path = "pose/preview.rs"]
 mod preview;
 
 /// What the plugin answers the host with.

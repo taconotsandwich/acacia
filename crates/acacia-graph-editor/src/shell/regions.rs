@@ -44,7 +44,7 @@ impl Graph {
             "graph-region-up" => session.command(|session| session.leave_graph_region())?,
             _ => return None,
         };
-        Some(crate::actions::result(result))
+        Some(acacia_editor_ui::actions::result(result))
     }
 
     /// A node released where it was pressed. The second such click enters it, when
@@ -65,6 +65,6 @@ impl Graph {
             return Ok(());
         }
         let entered = session.command(move |session| session.enter_graph_region(&node));
-        entered.map_or(Ok(()), crate::actions::result)
+        entered.map_or(Ok(()), acacia_editor_ui::actions::result)
     }
 }

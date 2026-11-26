@@ -3,7 +3,7 @@ use super::*;
 const SOURCE: &str = "22222222-2222-4222-8222-222222222222";
 const RICH: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../../acacia-graph/tests/fixtures/rich.acaciadata"
+    "/../acacia-graph/tests/fixtures/rich.acaciadata"
 ));
 
 #[path = "graph/menus.rs"]
@@ -20,8 +20,6 @@ mod hierarchy;
 mod navigation;
 #[path = "graph/parity.rs"]
 mod parity;
-#[path = "graph/pose.rs"]
-mod pose;
 #[path = "graph/sourced.rs"]
 mod sourced;
 #[path = "graph/zoom.rs"]

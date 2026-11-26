@@ -8,7 +8,7 @@ use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId}
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;
-use crate::{
+use acacia_editor_ui::{
     elements::Elements,
     presentation::{flag, text},
 };
@@ -211,11 +211,9 @@ impl Menus {
                 self.open_create(session, [bounds[2] / 2.0, bounds[3] / 2.0]);
                 Some(Ok(()))
             }
-            "graph-delete" => {
-                Some(crate::actions::result(session.command(|session| {
-                    session.delete_selected_graph_elements().0
-                })?))
-            }
+            "graph-delete" => Some(acacia_editor_ui::actions::result(
+                session.command(|session| session.delete_selected_graph_elements().0)?,
+            )),
             "graph-create-option" | "graph-enum-option" => {
                 Some(self.choose(session, event.item_text_key().map(str::to_owned)))
             }
@@ -325,7 +323,7 @@ impl Menus {
             services
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);
-            crate::actions::result(result)
+            acacia_editor_ui::actions::result(result)
         })
     }
 
@@ -355,7 +353,7 @@ impl Menus {
                 services
                     .render()
                     .refresh_editor(&mut session, &result.refresh_hints);
-                crate::actions::result(result)
+                acacia_editor_ui::actions::result(result)
             })
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }

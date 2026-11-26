@@ -187,49 +187,6 @@ fn a_typed_value_saves_a_bad_one_is_refused_and_undo_takes_back_one_step() {
     panel.finish();
 }
 
-/// The panel has no picker of its own because the default dock keeps the graph's
-/// settings on screen beside it.
-#[test]
-fn the_skeleton_is_chosen_in_the_graphs_settings_beside_the_open_panel() {
-    let mut panel = Panel::with_preview();
-    panel.show_graph_over_panel();
-    panel.open(panel.chain);
-    let (row, open) = (
-        panel.skeleton_row("graph-property-asset"),
-        panel.element("ik-panel"),
-    );
-    assert!(panel.shown(row) && panel.shown(open));
-    let (row, open) = (panel.rect(row), panel.rect(open));
-    assert!(row[1] + row[3] <= open[1], "{row:?} {open:?}");
-    assert!(
-        panel
-            .issues()
-            .contains(&"Choose the skeleton in this graph's settings.".to_owned()),
-        "{:?}",
-        panel.issues()
-    );
-    assert_eq!(
-        panel.text_of(panel.skeleton_row("graph-property-reference")),
-        "None"
-    );
-
-    let skeleton = panel.skeleton();
-    panel.choose_skeleton_in_row();
-    assert_eq!(panel.view().skeleton.unwrap().to_string(), skeleton);
-    assert!(
-        panel
-            .text_of(panel.skeleton_row("graph-property-reference"))
-            .contains("rig")
-    );
-    assert!(
-        !panel
-            .issues()
-            .iter()
-            .any(|issue| issue.contains("skeleton"))
-    );
-    panel.finish();
-}
-
 #[test]
 fn effectors_and_bone_limits_are_added_edited_and_removed_from_the_panel() {
     let mut panel = Panel::new();

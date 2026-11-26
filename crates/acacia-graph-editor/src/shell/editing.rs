@@ -299,7 +299,7 @@ pub(super) fn commit_edit(
             services
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);
-            crate::actions::result(result)
+            acacia_editor_ui::actions::result(result)
         })
         .unwrap_or_else(|| Err("Graph services are unavailable".into()))
 }

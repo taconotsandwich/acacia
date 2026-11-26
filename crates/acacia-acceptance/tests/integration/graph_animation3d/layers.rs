@@ -5,8 +5,6 @@ use acacia_animation3d_editor::pose_preview::PoseMaskView;
 use acacia_animation3d_editor::session::PoseMaskEditing;
 use acacia_editor::graph_authoring::GraphImportState;
 
-use super::super::super::activity::rows;
-use super::super::super::asset_preview::show;
 use super::preview::{
     advance, clip_node, import_two_clip_rig, joint_height, port, press_panel, view,
 };

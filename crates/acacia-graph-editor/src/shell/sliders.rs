@@ -9,7 +9,7 @@ use acacia_ui_controls::value_edit::ValueContext;
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
-use crate::{collection_elements::CollectionElements, slider::Slider};
+use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider};
 
 pub(super) const ID: &str = "graph-property-slider";
 pub(super) const ELEMENTS: [&str; 5] = [
@@ -220,7 +220,13 @@ impl Sliders {
             );
         } else {
             let value = property.value.parse().unwrap_or(0.0);
-            crate::slider::paint_value(commands, ID, value, &context(value, ""), element);
+            acacia_editor_ui::slider::paint_value(
+                commands,
+                ID,
+                value,
+                &context(value, ""),
+                element,
+            );
         }
     }
 }

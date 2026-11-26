@@ -285,9 +285,6 @@ mod montage;
 #[path = "editor/motion_database.rs"]
 mod motion_database;
 
-#[path = "editor/graph.rs"]
-mod graph;
-
 #[path = "editor/build.rs"]
 mod build;
 

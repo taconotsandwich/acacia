@@ -93,7 +93,7 @@ impl Graph {
             services
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);
-            crate::actions::result(result)
+            acacia_editor_ui::actions::result(result)
         })
     }
 }

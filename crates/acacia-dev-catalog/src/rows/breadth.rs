@@ -261,7 +261,10 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::ImportWorkerAndManagedEditor => {
             matches!(
                 package,
-                "acacia-audio-editor" | "acacia-editor-ui" | "acacia-timeline-editor"
+                "acacia-audio-editor"
+                    | "acacia-editor-ui"
+                    | "acacia-graph-editor"
+                    | "acacia-timeline-editor"
             )
         }
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",

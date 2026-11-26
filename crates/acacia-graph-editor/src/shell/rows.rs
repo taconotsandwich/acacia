@@ -154,7 +154,7 @@ fn row(
         );
     let index = property.map_or(-1, |property| property.list_index);
     let elements = property.filter(|_| list).map_or("", |row| &row.value);
-    crate::list_field::row(
+    acacia_editor_ui::list_field::row(
         row,
         title,
         list,

@@ -83,6 +83,10 @@ mod animation_physics3d;
     any(feature = "acacia-input", feature = "acacia-rendering")
 ))]
 mod audio_play;
+// The Graph panel authoring 3D animation graphs in the editor shell, through a
+// live editor host, with the Animation panel that previews them.
+#[cfg(all(unix, feature = "shell-panels"))]
+mod graph_animation3d;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]
@@ -90,8 +94,9 @@ mod terrain2d_physics2d;
 // The package editors' overlays in the editor shell, through a live editor host
 // and the managed editor, and the editor driver the shell's own tests use. The
 // overlay tests share it, and with it their turn at the one managed editor
-// session. The shell and the package editors are dependencies on unix only.
-#[cfg(all(unix, feature = "shell-overlays"))]
+// session; the package panels' tests use it too. The shell and the package
+// editors are dependencies on unix only.
+#[cfg(all(unix, any(feature = "shell-overlays", feature = "shell-panels")))]
 #[allow(dead_code)]
 #[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
 mod editor_driver;
