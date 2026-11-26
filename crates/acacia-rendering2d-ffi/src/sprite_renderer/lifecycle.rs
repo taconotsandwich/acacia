@@ -1,11 +1,9 @@
+use crate::overlays::{overlay_record_sprite_renderer_add, overlay_record_sprite_renderer_remove};
 use acacia_render2d::SpriteRenderer;
 use acacia_scripting_core::abi::IdIn;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_record_sprite_renderer_add, overlay_record_sprite_renderer_remove,
-    push_world_command,
-};
+use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{read_sprite_renderer, sprite_handle, sprite_id};

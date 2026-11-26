@@ -1,8 +1,6 @@
+use crate::overlays::{overlay_record_sprite_renderer_color, overlay_record_sprite_renderer_fill};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::script_commands::{
-    overlay_record_sprite_renderer_color, overlay_record_sprite_renderer_fill,
-};
 use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 

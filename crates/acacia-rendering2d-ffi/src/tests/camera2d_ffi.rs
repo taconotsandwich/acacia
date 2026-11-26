@@ -1,11 +1,12 @@
 use super::*;
+use crate::overlays::overlay_get_camera_2d;
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_render::Renderer2DId;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, overlay_get_camera_2d,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
 };
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_ffi::domain_commands::{flush_domain_commands, take_domain_commands};

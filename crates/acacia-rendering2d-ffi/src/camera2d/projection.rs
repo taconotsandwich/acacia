@@ -1,3 +1,4 @@
+use crate::overlays::overlay_get_camera_2d;
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -5,7 +6,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access;
-use acacia_scripting_core::script_commands::{is_deferred, overlay_get_camera_2d};
+use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::{FfiEntity, FfiVec2};
 use glam::Vec2;
 

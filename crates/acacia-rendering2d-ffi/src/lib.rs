@@ -1,5 +1,6 @@
 pub mod camera2d;
 mod component_probe;
+pub mod overlays;
 mod registration;
 mod render_pipeline;
 pub mod sprite;
@@ -64,3 +65,7 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
+
+#[cfg(test)]
+#[path = "tests/overlays.rs"]
+mod overlay_tests;

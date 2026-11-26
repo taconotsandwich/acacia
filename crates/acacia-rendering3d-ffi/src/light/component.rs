@@ -327,7 +327,7 @@ pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) ->
         // pending whole-light write so it observes its own writes within the same
         // callback (even before the deferred command is flushed to the world).
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light(e)
+            && let Some(light) = crate::overlays::overlay_get_light(e)
         {
             out.write(light);
             return StatusCode::Ok;
@@ -379,7 +379,7 @@ pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) ->
         let e = acacia_core::Entity::from(entity);
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
-        acacia_scripting_core::script_commands::overlay_record_light(e, ffi_light);
+        crate::overlays::overlay_record_light(e, ffi_light);
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Render3dCommand::SetLight {
                 entity: e,

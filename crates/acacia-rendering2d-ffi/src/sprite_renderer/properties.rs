@@ -1,9 +1,9 @@
-use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::script_commands::{
+use crate::overlays::{
     overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
     overlay_record_sprite_renderer_order, overlay_record_sprite_renderer_visible,
 };
+use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 use super::{

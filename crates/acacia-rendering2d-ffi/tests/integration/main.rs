@@ -423,7 +423,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
 
         end_script_overlay();
         assert!(
-            acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e).is_none(),
+            acacia_rendering2d_ffi::overlays::overlay_get_sprite_renderer(e).is_none(),
             "overlay must be cleared after the script scope"
         );
 

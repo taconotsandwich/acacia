@@ -21,6 +21,7 @@ mod component_probe;
 pub mod conversions;
 mod dispatch;
 pub mod joints;
+pub mod overlays;
 pub mod physics_debug;
 pub mod physics_query;
 pub mod rigidbody;
@@ -137,3 +138,7 @@ pub fn register() {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
+
+#[cfg(test)]
+#[path = "tests/overlays.rs"]
+mod overlay_tests;

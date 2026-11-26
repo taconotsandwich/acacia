@@ -28,7 +28,7 @@ pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) ->
             return StatusCode::EntityDead;
         }
         if script_commands::is_deferred()
-            && let Some(joint) = script_commands::overlay_get_joint(e)
+            && let Some(joint) = crate::overlays::overlay_get_joint(e)
         {
             return match joint {
                 Some(joint) => {
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) ->
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            script_commands::overlay_record_joint(e, ffi_joint);
+            crate::overlays::overlay_record_joint(e, ffi_joint);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
                     write_joint(world, e, ffi_joint);
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            script_commands::overlay_record_joint_removed(e);
+            crate::overlays::overlay_record_joint_removed(e);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
                     remove_joint(world, e);

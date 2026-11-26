@@ -1,3 +1,4 @@
+use crate::overlays::{overlay_get_camera_2d, overlay_record_camera_2d};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{World, WorldAccess};
 use acacia_render2d::Camera2D;
@@ -5,9 +6,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access;
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_camera_2d, overlay_record_camera_2d,
-};
+use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::{FfiCamera2D, FfiEntity};
 use acacia_scripting_ffi::domain_commands::{push_domain_command, register_domain_command};
 

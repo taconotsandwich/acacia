@@ -1,0 +1,118 @@
+use acacia_core::AssetId;
+use acacia_core::Entity;
+use acacia_scripting_core::script_commands::{
+    overlay_get_value, overlay_record_value, overlay_update_value,
+};
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingCamera2D {
+    pub zoom: f32,
+    pub background_color_r: f32,
+    pub background_color_g: f32,
+    pub background_color_b: f32,
+    pub background_color_a: f32,
+    pub viewport_x: f32,
+    pub viewport_y: f32,
+    pub viewport_width: f32,
+    pub viewport_height: f32,
+    pub target_texture: u64,
+    pub culling_mask: u32,
+    pub zone_layers: u32,
+    pub priority: i32,
+    pub clear_mode: u8,
+    pub renderer_id: [u8; 16],
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingSpriteRenderer {
+    pub present: Option<bool>,
+    pub sprite: Option<AssetId>,
+    pub color: Option<[f32; 4]>,
+    pub fill: Option<[f32; 4]>,
+    pub flip_x: Option<bool>,
+    pub flip_y: Option<bool>,
+    pub visible: Option<bool>,
+    pub order_in_layer: Option<i16>,
+}
+
+pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
+    overlay_record_value(entity, "acacia.camera2d", value);
+}
+
+pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
+    overlay_get_value(entity, "acacia.camera2d")
+}
+
+pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
+    overlay_record_value(
+        entity,
+        "acacia.sprite_renderer",
+        PendingSpriteRenderer {
+            present: Some(true),
+            sprite: Some(sprite),
+            color: Some([1.0; 4]),
+            fill: Some([0.0; 4]),
+            flip_x: Some(false),
+            flip_y: Some(false),
+            visible: Some(true),
+            order_in_layer: Some(0),
+        },
+    );
+}
+
+pub fn overlay_record_sprite_renderer_remove(entity: Entity) {
+    overlay_record_value(
+        entity,
+        "acacia.sprite_renderer",
+        PendingSpriteRenderer {
+            present: Some(false),
+            ..Default::default()
+        },
+    );
+}
+
+pub fn overlay_record_sprite_renderer_sprite(entity: Entity, value: AssetId) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.sprite = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_color(entity: Entity, value: [f32; 4]) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.color = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_fill(entity: Entity, value: [f32; 4]) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.fill = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_flip_x(entity: Entity, value: bool) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.flip_x = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_flip_y(entity: Entity, value: bool) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.flip_y = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_visible(entity: Entity, value: bool) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.visible = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_order(entity: Entity, value: i16) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.order_in_layer = Some(value);
+    });
+}
+
+pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRenderer> {
+    overlay_get_value(entity, "acacia.sprite_renderer")
+}

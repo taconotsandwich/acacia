@@ -7,6 +7,7 @@ mod loaded_assets;
 pub mod material;
 pub mod mesh;
 pub mod mesh_renderer;
+pub mod overlays;
 mod registration;
 mod render_pipeline;
 pub mod trail_renderer;
@@ -189,3 +190,7 @@ mod loaded_assets_tests;
 #[cfg(test)]
 #[path = "tests/catalog.rs"]
 mod catalog_tests;
+
+#[cfg(test)]
+#[path = "tests/overlays.rs"]
+mod overlay_tests;

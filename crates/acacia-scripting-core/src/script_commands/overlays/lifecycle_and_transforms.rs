@@ -10,42 +10,12 @@ pub fn begin_script_overlay() {
 }
 
 fn clear_callback_overlays() {
-    #[cfg(feature = "dimension-3d")]
-    CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    TILEMAP_TILE_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-2d")]
-    SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
     TYPED_OVERLAY.with(|o| o.borrow_mut().clear());
     NAME_OVERLAY.with(|o| o.borrow_mut().clear());
     ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
     COMPONENT_ENABLED_OVERLAY.with(|o| o.borrow_mut().clear());
     PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    JOINT_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
-    #[cfg(feature = "dimension-3d")]
-    BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 fn clear_transform_overlays() {

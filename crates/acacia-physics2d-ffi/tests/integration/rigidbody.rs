@@ -308,7 +308,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
 
         // Overlay cleared at scope end; live component still at the old value.
         assert!(
-            acacia_scripting_core::script_commands::overlay_get_rigidbody_2d(e).is_none(),
+            acacia_physics2d_ffi::overlays::overlay_get_rigidbody_2d(e).is_none(),
             "overlay must be cleared after the script scope"
         );
         scope.with_mut(|world| {

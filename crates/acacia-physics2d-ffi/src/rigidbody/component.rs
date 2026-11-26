@@ -28,7 +28,7 @@ pub extern "C" fn acacia_rigidbody2d_get(
         match world.get_component::<Rigidbody2D>(e) {
             Some(rb) => {
                 let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
-                    acacia_scripting_core::script_commands::overlay_get_rigidbody_2d(e)
+                    crate::overlays::overlay_get_rigidbody_2d(e)
                         .map(rigidbody_from_overlay)
                         .unwrap_or_else(|| rigidbody_to_ffi(*rb))
                 } else {
@@ -93,10 +93,7 @@ pub extern "C" fn acacia_rigidbody2d_set(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = Entity::from(entity);
-        acacia_scripting_core::script_commands::overlay_record_rigidbody_2d(
-            e,
-            rigidbody_to_overlay(ffi),
-        );
+        crate::overlays::overlay_record_rigidbody_2d(e, rigidbody_to_overlay(ffi));
         acacia_scripting_core::script_commands::push_world_command(move |world| {
             if world.is_alive(e) {
                 replace_rigidbody(world, e, new_rb);

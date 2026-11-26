@@ -126,7 +126,7 @@
                 );
             });
             assert_eq!(
-                acacia_scripting_core::script_commands::overlay_get_camera(camera)
+                crate::overlays::overlay_get_camera(camera)
                     .unwrap()
                     .fov,
                 1.2

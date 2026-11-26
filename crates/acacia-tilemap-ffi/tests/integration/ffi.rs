@@ -384,7 +384,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 
         end_script_overlay();
         assert!(
-            acacia_scripting_core::script_commands::overlay_get_tilemap_tile(e, 0, 0).is_none(),
+            acacia_tilemap_ffi::overlays::overlay_get_tilemap_tile(e, 0, 0).is_none(),
             "overlay must be cleared after the script scope"
         );
 

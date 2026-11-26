@@ -18,6 +18,7 @@
 
 mod common;
 mod component_probe;
+pub mod overlays;
 
 mod tile_data_table;
 pub(crate) use tile_data_table::TileDataTable;
@@ -86,3 +87,7 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
+
+#[cfg(test)]
+#[path = "tests/overlays.rs"]
+mod overlay_tests;

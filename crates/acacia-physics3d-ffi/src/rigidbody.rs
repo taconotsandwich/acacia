@@ -52,7 +52,7 @@ pub extern "C" fn acacia_rigidbody3d_get(
                 // script's own pending whole-rigidbody write so it observes its
                 // own writes within the same callback.
                 let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
-                    acacia_scripting_core::script_commands::overlay_get_rigidbody(e)
+                    crate::overlays::overlay_get_rigidbody(e)
                         .unwrap_or_else(|| crate::conversions::rigidbody_to_ffi(*rb))
                 } else {
                     crate::conversions::rigidbody_to_ffi(*rb)
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_rigidbody3d_set(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        acacia_scripting_core::script_commands::overlay_record_rigidbody(e, ffi_rb);
+        crate::overlays::overlay_record_rigidbody(e, ffi_rb);
         acacia_scripting_core::script_commands::push_world_command(move |world| {
             if !world.is_alive(e) {
                 return;

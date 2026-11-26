@@ -4,14 +4,14 @@
 //! During script dispatch the engine defers world mutations to a command buffer
 //! flushed at the phase boundary, so the world stays immutable mid-phase; a
 //! per-script read-through overlay (`PendingRigidbody2D`, in
-//! `acacia-scripting-core`) gives read-your-writes. This mirrors the 3D
+//! this crate) gives read-your-writes. This mirrors the 3D
 //! `acacia_rigidbody3d_*` surface exactly.
 
+use crate::overlays::PendingRigidbody2D;
 use acacia_core::Entity;
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_physics2d::{ForceMode2D, Rigidbody2D, WorldId2D};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 
 use super::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D};
@@ -43,8 +43,7 @@ pub(super) fn force_mode_from_ffi(mode: u8) -> Result<ForceMode2D, StatusCode> {
     }
 }
 
-/// Convert an `FfiRigidbody2D` into the primitive overlay record stored in
-/// `acacia-scripting-core` (which is kept free of `acacia-physics2d` types).
+/// Convert an `FfiRigidbody2D` into this crate's pending overlay record.
 pub(crate) fn rigidbody_to_overlay(ffi: FfiRigidbody2D) -> PendingRigidbody2D {
     PendingRigidbody2D {
         gravity_scale: ffi.gravity_scale,
