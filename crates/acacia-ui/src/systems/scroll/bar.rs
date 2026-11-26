@@ -480,7 +480,7 @@ pub(crate) fn paint(
 /// The linear fill `color` paints, with `auto` painting `fallback`.
 fn fill(color: ScrollbarColor, fallback: [f32; 4]) -> [f32; 4] {
     color.authored().map_or(fallback, |color| {
-        crate::systems::paint::linear_rgba(color, 1.0)
+        crate::systems::geometry::linear_rgba(color, 1.0)
     })
 }
 

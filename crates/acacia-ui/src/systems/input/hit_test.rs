@@ -91,7 +91,7 @@ fn hit_test_node(
         let layout = coordinates.border_box;
         // A clip path cuts the box itself, so the box is only reached inside
         // the shape it states -- the same shape paint pushed before drawing it.
-        let node_clip = match crate::systems::paint::clip_path_shape(
+        let node_clip = match crate::systems::geometry::clip_path::clip_path_shape(
             style,
             [layout.x, layout.y, layout.width, layout.height],
         ) {
@@ -103,7 +103,7 @@ fn hit_test_node(
         let contains_point = point.is_some_and(|point| {
             if fragments.is_empty() {
                 return rect.contains(point)
-                    && super::coverage::is_opaque_at(
+                    && crate::systems::geometry::coverage::is_opaque_at(
                         context.tree,
                         context.coverage,
                         idx,

@@ -15,10 +15,10 @@ use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::{Color, FillRule};
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
-use super::image_values::ui_object_image_layout;
 use super::path::{fill_contours, flatten, parse_path};
 use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
 use crate::mounted::VectorImageSource;
+use crate::systems::geometry::image_values::ui_object_image_layout;
 
 /// Look up what every `<img>`'s `src` names, keep the drawing of each one that
 /// names a vector image, and paint again every element whose drawing changed:

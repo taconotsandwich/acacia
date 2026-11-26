@@ -1,4 +1,10 @@
-use super::*;
+use acacia_ui_paint::ClipShape;
+use acacia_ui_style::{
+    BackgroundPosition, BackgroundPositionAxis, ClipPath, ComputedStyle, Corners, FillRule,
+    LengthPercentage, ShapeRadius, Sides,
+};
+
+use super::resolve_lp;
 
 /// The shape `style`'s `clip-path` cuts a box of `border_box` to, or `None`
 /// when it cuts nothing.

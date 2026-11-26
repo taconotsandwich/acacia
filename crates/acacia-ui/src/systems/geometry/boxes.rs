@@ -1,4 +1,6 @@
-use super::*;
+use acacia_ui_style::{BackgroundBox, ComputedStyle, LengthPercentage, Sides};
+
+use super::resolve_lp;
 
 /// A box a background paints inside, with the corner radii its contour carries.
 ///
@@ -7,18 +9,18 @@ use super::*;
 /// is one rounded rect and the background image is one quad, so emitting both
 /// at the named box *is* the clip. A scissor could not do it -- it is
 /// axis-aligned, and would square off every rounded corner it cut.
-pub(super) struct PaintedBox {
-    pub(super) rect: acacia_ui_layout::LayoutResult,
-    pub(super) corner_radii: [f32; 4],
+pub(crate) struct PaintedBox {
+    pub(crate) rect: acacia_ui_layout::LayoutResult,
+    pub(crate) corner_radii: [f32; 4],
 }
 
 /// The box `style`'s background paints inside, given its border box.
 ///
 /// The insets come from the computed style with the same per-axis basis
-/// [`emit_borders_to_geo`] resolves the painted border with, so the clipped
-/// background meets the inner edge of the border exactly instead of missing it
-/// by whatever a second basis would have produced.
-pub(super) fn background_paint_box(
+/// paint's `emit_borders_to_geo` resolves the painted border with, so the
+/// clipped background meets the inner edge of the border exactly instead of
+/// missing it by whatever a second basis would have produced.
+pub(crate) fn background_paint_box(
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     corner_radii: [f32; 4],
@@ -46,7 +48,7 @@ pub(super) fn background_paint_box(
 /// One definition of that basis, shared by the border ring and by the boxes a
 /// background is clipped to, so a clipped background can never land somewhere
 /// the border it meets did not expect.
-pub(super) fn sides_px(sides: &Sides<LengthPercentage>, w: f32, h: f32) -> [f32; 4] {
+pub(crate) fn sides_px(sides: &Sides<LengthPercentage>, w: f32, h: f32) -> [f32; 4] {
     [
         resolve_lp(&sides.top, h).max(0.0),
         resolve_lp(&sides.right, w).max(0.0),

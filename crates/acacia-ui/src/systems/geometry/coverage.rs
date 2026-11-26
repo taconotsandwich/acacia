@@ -54,7 +54,7 @@ pub(in crate::systems) fn share_coverage<'a>(
 ///
 /// An element that asks for no alpha test, shows no catalog image, or whose
 /// image has no mask yet is hit by its box, as it always was.
-pub(super) fn is_opaque_at(
+pub(crate) fn is_opaque_at(
     tree: MountedDom<'_>,
     masks: &UiCoverageMasks,
     idx: u32,
@@ -70,7 +70,7 @@ pub(super) fn is_opaque_at(
         return true;
     };
     let layout = match tree.image_placement(idx) {
-        None => crate::systems::ui_object_image_layout(style),
+        None => super::image_values::ui_object_image_layout(style),
         Some(UiImagePlacement::Object(layout)) => layout,
         Some(UiImagePlacement::Background(_) | UiImagePlacement::Authored) => return true,
     };

@@ -3,20 +3,15 @@ use std::collections::HashMap;
 use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
-    UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect, UiGradientDrawInstance,
-    UiGradientQuad, UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiLayerId, UiMaskMode, UiObjectFit, UiObjectImageLayout,
-    UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
-    UiWorldSpaceDrawList,
+    BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix,
+    UiDrawList, UiEffect, UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance,
+    UiImagePlacement, UiImageSampler, UiImageSource, UiLayerId, UiMaskMode, UiOverlayDrawList,
+    UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
-    BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis,
-    BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, ClipPath, Color, ComputedStyle, Corners, Display, FillRule, FilterOp,
-    ImageRendering, LengthPercentage, MaskMode, ObjectFit, OutlineStyle, PseudoElement,
-    ShapeRadius, Sides, TextAlign, TextDecorationStyle, Visibility,
+    BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue,
+    BorderImageWidthValue, Color, ComputedStyle, Display, FilterOp, LengthPercentage, MaskMode,
+    OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
@@ -25,27 +20,24 @@ use crate::canvas_state::{TextMeasureKey, UiDebugHighlight};
 use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
 use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
+use crate::systems::geometry::boxes::{PaintedBox, background_paint_box, sides_px};
+use crate::systems::geometry::clip_path::clip_path_shape;
+use crate::systems::geometry::image_values::{
+    image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
+};
+use crate::systems::geometry::{linear_rgba, resolve_lp};
 
 use super::coordinates::ChildSpace;
 use super::{canvas_screen_rect, ui_frame_context};
 
-// Computed styles and the public style ABI keep authored sRGB values. Paint
-// instances and sampled images meet in linear RGB at this boundary.
-pub(super) fn linear_rgba(color: Color, opacity: f32) -> [f32; 4] {
-    acacia_ui_paint::srgb_to_linear([color.r, color.g, color.b, color.a * opacity])
-}
-
 mod background;
-mod boxes;
 mod builder;
 mod cache;
-mod clip_path;
 mod decoration;
 mod draw;
 mod generated_text;
 mod geometry;
 mod glyphs;
-pub(crate) mod image_values;
 mod mount;
 mod nine_slice;
 mod outline;
@@ -55,10 +47,8 @@ mod system;
 mod vector;
 
 use background::emit_background_image;
-use boxes::{PaintedBox, background_paint_box, sides_px};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
-pub(crate) use clip_path::clip_path_shape;
 use generated_text::paint_generated_box;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;
@@ -68,11 +58,7 @@ use geometry::{
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};
-use image_values::{
-    image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
-};
 pub(super) use nine_slice::build_nine_slice;
-use nine_slice::resolve_lp;
 mod world_text;
 use outline::push_outline;
 use selection::push_selection_highlight;

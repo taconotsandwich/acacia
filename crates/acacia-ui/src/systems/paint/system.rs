@@ -57,7 +57,7 @@ pub fn ui_paint_system(world: &mut World) {
         super::vector::resolve_vector_images(&mut store, &server);
     }
     if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UiImageCoverage>() {
-        super::super::input::share_coverage(
+        crate::systems::geometry::coverage::share_coverage(
             store.iter_mut().map(|(_, state)| state),
             &mut coverage,
         );

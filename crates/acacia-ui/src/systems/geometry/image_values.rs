@@ -1,4 +1,14 @@
-use super::*;
+use acacia_ui_paint::{
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
+    UiBackgroundSizeValue, UiImageLength, UiImageSampler, UiObjectFit, UiObjectImageLayout,
+    UiTextInstance,
+};
+use acacia_ui_style::{
+    BackgroundImage, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize,
+    BackgroundSizeValue, ComputedStyle, ImageRendering, LengthPercentage, ObjectFit,
+};
+
+use super::boxes::background_paint_box;
 
 fn ui_image_length(value: LengthPercentage) -> UiImageLength {
     match value {
@@ -35,7 +45,7 @@ fn ui_background_repeat_style(value: BackgroundRepeatStyle) -> UiBackgroundRepea
     }
 }
 
-pub(super) fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+pub(crate) fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
     let size = match style.background_size {
         BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
             width: ui_background_size_value(width),
@@ -80,14 +90,14 @@ pub(crate) fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayo
 /// The quad an image fills: the element's box, whole and unflipped. What the
 /// image does inside it is the placement's business, not the quad's.
 /// The sampler policy an element's images are filtered with.
-pub(super) fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
+pub(crate) fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
     match value {
         ImageRendering::Smooth => UiImageSampler::Smooth,
         ImageRendering::Pixelated => UiImageSampler::Pixelated,
     }
 }
 
-pub(super) fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
+pub(crate) fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
     UiTextInstance {
         position: [layout.x, layout.y],
         size: [layout.width, layout.height],

@@ -1,12 +1,5 @@
 use super::*;
 
-pub(super) fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {
-    match lp {
-        LengthPercentage::Px(px) => *px,
-        LengthPercentage::Percent(pct) => reference * pct / 100.0,
-    }
-}
-
 /// Resolve a single `border-image-width` side to a destination length in pixels.
 ///
 /// `auto` uses the slice's intrinsic size: pixel slices resolve to their pixel

@@ -29,8 +29,6 @@ mod cancel;
 mod capture;
 mod clipboard;
 mod collection;
-mod coverage;
-pub(in crate::systems) use coverage::share_coverage;
 mod dispatch;
 mod drag;
 mod field_input;
