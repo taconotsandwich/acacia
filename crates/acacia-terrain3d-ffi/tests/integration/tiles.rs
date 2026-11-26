@@ -467,7 +467,6 @@ fn get_tile_state_reports_unloaded_then_active_then_unloaded() {
     });
 }
 
-#[cfg(not(feature = "render-3d"))]
 #[test]
 fn release_tile_succeeds_without_gpu_release_queue() {
     let mut world = World::new();
@@ -485,7 +484,6 @@ fn release_tile_succeeds_without_gpu_release_queue() {
     assert_eq!(tile_snapshot(&world, terrain_entity).0, TileState::Unloaded);
 }
 
-#[cfg(feature = "render-3d")]
 #[test]
 fn release_tile_enqueues_render_cleanup_when_queue_is_installed() {
     let mut world = World::new();

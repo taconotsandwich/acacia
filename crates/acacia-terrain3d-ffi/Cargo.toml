@@ -6,17 +6,34 @@ publish = false
 
 [features]
 default = []
+# The `acacia_terrain_editor_*` brush exports. acacia-script-cs selects this
+# through its `internal-terrain-authoring` feature, which only the editor
+# runtime turns on, so a shipped game build carries the sampling ABI without
+# brush tools.
+authoring = ["acacia-terrain/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
-
-[dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
 glam.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-image = { path = "../acacia-image", default-features = false }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+# The export-table completeness scan is textual: the editor exports are in
+# this crate's sources whether or not they compile, so only a build that
+# compiles all of them can prove the table complete.
+[[test]]
+name = "integration"
+required-features = ["authoring"]
 
 [lints]
 workspace = true

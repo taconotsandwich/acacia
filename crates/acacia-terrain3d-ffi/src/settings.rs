@@ -6,15 +6,15 @@
 //! alone. Inside a deferred script callback the write is queued and recorded
 //! in the read-through overlay, so a read later in the same callback sees it.
 
-use crate::{
-    MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
-    Terrain3D,
-};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode, report};
+use acacia_terrain::{
+    MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
+    Terrain3D,
+};
 
 const SETTINGS_KEY: &str = "acacia.terrain3d.settings";
 

@@ -1,11 +1,11 @@
 use super::common::{
     ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain,
 };
-use crate::{HoleMask, TerrainTile, TexelRect, TileData, TileState, write_heights_region};
 use acacia_scripting_core::abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_terrain::{HoleMask, TerrainTile, TexelRect, TileData, TileState, write_heights_region};
 use glam::UVec2;
 
 /// Create a script-owned tile at grid cell `(x, y)`, filling it with the

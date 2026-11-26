@@ -1,12 +1,12 @@
-use crate::authoring::{
-    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
-    SmoothTool, TerrainBrush, TerrainTool,
-};
-use crate::{MAX_LAYERS, Terrain3D, TerrainTile, TexelRect, TileState};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_terrain::authoring::{
+    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
+    SmoothTool, TerrainBrush, TerrainTool,
+};
+use acacia_terrain::{MAX_LAYERS, Terrain3D, TerrainTile, TexelRect, TileState};
 use glam::{UVec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -341,7 +341,12 @@ fn apply_tool_to_overlapping_tiles(
     world_x: f32,
     world_z: f32,
     brush_radius: f32,
-    mut apply: impl FnMut(&mut crate::TileData, &crate::TerrainData, f32, f32) -> Option<TexelRect>,
+    mut apply: impl FnMut(
+        &mut acacia_terrain::TileData,
+        &acacia_terrain::TerrainData,
+        f32,
+        f32,
+    ) -> Option<TexelRect>,
 ) -> StatusCode {
     let Some(status) = with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -414,7 +419,7 @@ fn apply_tool_to_overlapping_tiles(
                 // Race: tile unloaded between collection and apply.
                 continue;
             };
-            let mut working_copy: crate::TileData = (*current).clone();
+            let mut working_copy: acacia_terrain::TileData = (*current).clone();
             // The tool reads `tile_data.coord`, but the asset's
             // coord field may have been authored at (0, 0) when the
             // tile is loaded from a generic blob. Override with the
@@ -479,5 +484,5 @@ fn tile_overlaps_brush(
 struct TileEditCandidate {
     child: acacia_core::Entity,
     coord: UVec2,
-    handle: acacia_loader::Handle<crate::TileData>,
+    handle: acacia_loader::Handle<acacia_terrain::TileData>,
 }

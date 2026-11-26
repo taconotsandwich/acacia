@@ -1,7 +1,7 @@
-use crate::{HeightmapFormat, Terrain3D, TerrainData, TerrainTile, TileData, TileState};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_terrain::{HeightmapFormat, Terrain3D, TerrainData, TerrainTile, TileData, TileState};
 use glam::UVec2;
 
 pub(super) fn coord_in_grid(coord: UVec2, grid_size: UVec2) -> bool {

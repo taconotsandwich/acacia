@@ -406,6 +406,7 @@ acacia-navigation3d = [
 internal-terrain-authoring = [
     "acacia-terrain3d",
     "acacia-terrain-runtime/authoring",
+    "acacia-script-cs?/internal-terrain-authoring",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering", "acacia-script-cs?/internal-particles"]
 acacia-particles2d = [

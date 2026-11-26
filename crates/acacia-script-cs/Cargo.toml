@@ -176,8 +176,8 @@ acacia-terrain3d = [
     "dep:acacia-terrain3d-ffi",
     "dep:acacia-terrain",
     "acacia-terrain/terrain3d",
-    "acacia-terrain/ffi",
 ]
+internal-terrain-authoring = ["acacia-terrain3d", "acacia-terrain3d-ffi/authoring"]
 acacia-tweening = ["acacia-core"]
 acacia-networking = [
     "acacia-core",

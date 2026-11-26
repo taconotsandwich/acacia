@@ -130,7 +130,7 @@ fn domain_export_table_is_read_from_the_owning_crate() {
     let root = acacia_bindgen::api_sources::workspace_root();
 
     let terrain =
-        domain_table_exports(&root, "acacia_terrain::ffi").expect("read the terrain table");
+        domain_table_exports(&root, "acacia_terrain3d_ffi").expect("read the terrain table");
     assert!(
         terrain.contains(&"acacia_terrain_create_tile".to_owned()),
         "{terrain:#?}"

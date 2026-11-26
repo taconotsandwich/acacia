@@ -1,15 +1,15 @@
 //! FFI-surface tests for the terrain component.
 //!
 //! Each test installs the thread-local World pointer, exercises the
-//! `extern "C"` entry points exposed by `acacia_terrain::ffi`, and clears the
-//! pointer on the way out so other tests start clean. One further test holds
-//! the domain FFI contract: the export table names every `#[unsafe(no_mangle)]` item
-//! this crate declares.
+//! `extern "C"` entry points this crate exports, and clears the pointer on the
+//! way out so other tests start clean. One further test holds the domain FFI
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this
+//! crate declares.
 //!
-//! The target requires `authoring` as well as `ffi` because the completeness
-//! scan is textual: the `acacia_terrain_editor_*` exports are in this crate's
-//! sources whether or not they are compiled, so only the configuration that
-//! compiles all of them can prove the table complete.
+//! The target requires `authoring` because the completeness scan is textual:
+//! the `acacia_terrain_editor_*` exports are in this crate's sources whether or
+//! not they are compiled, so only the configuration that compiles all of them
+//! can prove the table complete.
 
 use std::path::Path;
 
@@ -22,11 +22,11 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
-use acacia_terrain::ffi::*;
 use acacia_terrain::{
     HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData,
     TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, write_heights_region,
 };
+use acacia_terrain3d_ffi::*;
 use glam::UVec2;
 
 fn register_components(world: &mut World) {
@@ -250,20 +250,20 @@ fn tile_snapshot(world: &World, terrain_entity: Entity) -> (TileState, bool, Opt
     (tile.state, tile.scripted, tile.dirty_region)
 }
 
-include!("ffi/sampling.rs");
-include!("ffi/editor.rs");
-include!("ffi/tiles.rs");
-include!("ffi/settings.rs");
-include!("ffi/arguments.rs");
+include!("sampling.rs");
+include!("editor.rs");
+include!("tiles.rs");
+include!("settings.rs");
+include!("arguments.rs");
 
 /// The domain FFI contract: the export table is complete by construction, so
 /// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
-    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ffi");
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the terrain sources are readable");
+        .expect("the acacia-terrain3d-ffi sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered terrain FFI exports: {unregistered:?}"

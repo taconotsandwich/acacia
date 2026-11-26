@@ -1,9 +1,9 @@
 use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
-use crate::{Terrain3D, TerrainGpuReleaseQueue, TerrainTile, TileState};
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_terrain::{Terrain3D, TerrainGpuReleaseQueue, TerrainTile, TileState};
 use glam::UVec2;
 
 /// Evict a script-created tile at `(x, y)`: drop its CPU data, queue its GPU

@@ -6,8 +6,6 @@ mod directory_loader;
 mod end_to_end;
 #[cfg(all(feature = "authoring", feature = "terrain3d"))]
 mod end_to_end_asset_io;
-#[cfg(all(feature = "ffi", feature = "authoring", feature = "terrain3d"))]
-mod ffi;
 #[cfg(all(feature = "render-3d", feature = "physics-3d"))]
 mod multi_terrain;
 #[cfg(all(feature = "authoring", feature = "terrain3d"))]
