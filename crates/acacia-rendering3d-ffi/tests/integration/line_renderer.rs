@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_line::LineRendererData;
-use acacia_line::ffi::{
+use acacia_rendering3d_ffi::line_renderer::{
     acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment,
     acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
     acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,

@@ -1,13 +1,14 @@
-//! FFI-surface tests for the line and trail renderer components.
+//! The crate's one integration test binary: FFI-surface tests for the line and
+//! trail renderer components.
 //!
 //! Each test binds a World only while it calls the `extern "C"` entry points
-//! exposed by `acacia_line::ffi`, so other tests start clean. One further test
-//! holds the domain FFI contract: the export table names every
+//! exposed by `acacia_rendering3d_ffi`, so other tests start clean. One further
+//! test holds the domain FFI contract: the export table names every
 //! `#[unsafe(no_mangle)]` item this crate declares.
 
 use std::path::Path;
 
-use acacia_line::ffi::DOMAIN_FFI_EXPORTS;
+use acacia_rendering3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 // Two descriptor domains share this target, so the cases stay in a module
@@ -23,10 +24,10 @@ mod trail_renderer;
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the acacia-line sources are readable");
+        .expect("the acacia-rendering3d-ffi sources are readable");
     assert!(
         unregistered.is_empty(),
-        "unregistered line FFI exports: {unregistered:?}"
+        "unregistered rendering3d FFI exports: {unregistered:?}"
     );
-    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "line");
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "rendering3d");
 }

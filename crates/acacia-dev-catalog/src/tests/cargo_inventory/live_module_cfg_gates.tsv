@@ -57,7 +57,6 @@ acacia-import	integration	worker_process	+import-worker-fixtures
 acacia-input	integration	input_phase_gate	+authoring
 acacia-input	integration	provider_conformance_feature	+test-support
 acacia-light2d	integration	shader_compile	+shader-authoring
-acacia-line	integration	ffi	+ffi
 acacia-line	integration	shader_registry	+shader-authoring
 acacia-loader	integration	dlc	+authoring
 acacia-loader	integration	eviction_contract	+std

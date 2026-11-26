@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_line::TrailRendererData;
-use acacia_line::ffi::{
+use acacia_rendering3d_ffi::trail_renderer::{
     acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
     acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
     acacia_trail_renderer3d_set_min_vertex_distance, acacia_trail_renderer3d_set_start_color,

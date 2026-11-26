@@ -263,7 +263,6 @@ _lint-runtime *args:
         --features acacia-input/authoring \
         --features acacia-light2d/shader-authoring \
         --features acacia-light3d/shader-authoring \
-        --features acacia-line/ffi \
         --features acacia-line/shader-authoring \
         --features acacia-loader/authoring \
         --features acacia-material/shader-authoring \
