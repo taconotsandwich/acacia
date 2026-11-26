@@ -35,8 +35,9 @@ impl Workspace {
         script
     }
 
-    fn run(&self, script: &Path, args: &[&str]) -> Output {
-        Command::new("/bin/bash")
+    fn command(&self, script: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new("/bin/bash");
+        command
             .arg(self.path(".config/just/profile"))
             .arg("demo")
             .arg(script)
@@ -44,9 +45,12 @@ impl Workspace {
             .env("ACACIA_PROFILE_INTERVAL", "0.2")
             .env_remove("CARGO_TARGET_DIR")
             .env_remove("ACACIA_PROFILE")
-            .stdin(Stdio::null())
-            .output()
-            .unwrap()
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn run(&self, script: &Path, args: &[&str]) -> Output {
+        self.command(script, args).output().unwrap()
     }
 
     /// The one profile folder a run left.
@@ -153,24 +157,47 @@ fn counts_server_compiles_of_units_a_client_in_the_run_asked_for_toward_its_step
         ("-C metadata=b2 --out-dir /lane/deps", false),
     ] {
         let workspace = Workspace::new();
-        // Shells named sccache stand in for a client and the server. The
-        // script lists itself as the worker of a step and starts the client,
-        // which waits for its unit. The subshell around the server exits at
-        // once, so it and its busy compile run outside the runner's tree, and
-        // only the unit on the compile's command line ties it to the client.
+        // The snapshot puts a client below the step's worker and a compiler
+        // below an unrelated server. Its two CPU seconds are independent of
+        // host load; only the unit on its command line ties it to the client.
         fs::create_dir(workspace.path("bin")).unwrap();
-        std::os::unix::fs::symlink("/bin/bash", workspace.path("bin/sccache")).unwrap();
-        let script = workspace.script(&format!(
-            r#"bin=${{0%/*}}/bin
+        let ps = workspace.path("bin/ps");
+        fs::write(
+            &ps,
+            format!(
+                r#"#!/bin/sh
+while ! read -r worker step < "$ACACIA_PROFILE/workers"; do sleep 0.01; done
+read -r runner < "$ACACIA_PROFILE/runner"
+printf '%s\n' \
+    "$runner 1 1 00:00 /bin/bash profile" \
+    "$worker $runner 1 00:00 /bin/sh recipe" \
+    "900000001 $worker 1 00:00 sccache rustc --crate-name demo -C metadata=a1 --out-dir /lane/deps" \
+    "900000002 1 1 00:00 sccache --server" \
+    "900000003 900000002 1 00:02 rustc --crate-name demo {unit}"
+"#
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(ps, fs::Permissions::from_mode(0o755)).unwrap();
+        let script = workspace.script(
+            r#"printf '%s\n' "$PPID" > "$ACACIA_PROFILE/runner"
 printf '%s\t%s\n' "$$" demo.step >> "$ACACIA_PROFILE/workers"
 printf '%s\t%s\t%s\n' demo.step 3 0.00 >> "$ACACIA_PROFILE/step-cpu"
-"$bin/sccache" -c 'sleep 2; :' sccache rustc --crate-name demo -C metadata=a1 --out-dir /lane/deps &
-( "$bin/sccache" -c 'sh -c "while :; do :; done" rustc --crate-name demo {unit} & busy=$!; sleep 1.5; kill $busy' & )
-wait
-sleep 0.5
-"#
-        ));
-        let output = workspace.run(&script, &[]);
+while ! grep -q '^demo[.]step' "$ACACIA_PROFILE/.peaks"; do sleep 0.01; done
+"#,
+        );
+        let output = workspace
+            .command(&script, &[])
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    workspace.path("bin").display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            )
+            .output()
+            .unwrap();
         assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
         let compiled = sampled_compile_seconds(&stderr(&output));
         let steps = fs::read_to_string(workspace.profile().join("steps.tsv")).unwrap();
@@ -180,8 +207,8 @@ sleep 0.5
         assert_eq!(step, "demo.step", "{steps}");
         let step_cpu = step_cpu.parse::<f64>().unwrap();
         if counted {
-            assert!(compiled >= 1.0, "{}", stderr(&output));
-            assert!(step_cpu >= 1.0, "{steps}");
+            assert_eq!(compiled, 2.0, "{}", stderr(&output));
+            assert_eq!(step_cpu, 2.0, "{steps}");
         } else {
             assert_eq!(compiled, 0.0, "{}", stderr(&output));
             assert_eq!(step_cpu, 0.0, "{steps}");

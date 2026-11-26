@@ -37,7 +37,7 @@ internal static class NativeFfiFixture
                 requiredExports,
                 NativeLibraryProbe));
 
-    private static NativeFfiRuntimeState ProbeRuntime()
+    private static unsafe NativeFfiRuntimeState ProbeRuntime()
     {
         string? assemblyDirectory = Path.GetDirectoryName(
             typeof(NativeFfiFixture).Assembly.Location);
@@ -86,12 +86,14 @@ internal static class NativeFfiFixture
         // scripting plugin. This host loads the runtime without building an
         // app, so it runs that registration itself. A runtime built without
         // test fixtures, such as the network profile's, has no such export.
+        // Call the loaded export directly: browser contract assemblies do
+        // not install the acacia_ffi resolver.
         if (NativeLibraryProbe.TryGetExport(
                 state.Handle,
-                nameof(NativeTestFixtures.acacia_test_package_ffi_register),
-                out _))
+                "acacia_test_package_ffi_register",
+                out IntPtr registerPackageFfi))
         {
-            NativeTestFixtures.acacia_test_package_ffi_register();
+            ((delegate* unmanaged[Cdecl]<void>)registerPackageFfi)();
         }
 
         return state;
