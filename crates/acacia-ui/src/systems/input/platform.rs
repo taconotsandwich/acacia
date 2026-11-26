@@ -17,7 +17,7 @@ use acacia_window::{
     WindowAccessibilityRequest,
 };
 
-use super::publish::{invoke, push_focus_change, push_number_changed, push_text_changed};
+use super::publish::{invoke, push_number_changed};
 use super::reduce;
 use super::*;
 
@@ -45,7 +45,7 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some((entity, node)) = addressed(&store, &action) else {
             continue;
         };
-        let covered = focus::covered(&store, entity);
+        let covered = focus::settle::covered(&store, entity);
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
@@ -99,13 +99,12 @@ fn apply(
     let modifiers = UiActionModifiers::EMPTY;
     match request {
         WindowAccessibilityRequest::Focus => {
-            let target = reduce::focus_target(state.view(), node);
+            let target = focus_target(state.view(), node);
             // A modal scope keeps focus wherever the ask came from.
             if covered || !focus::may_take(state.view(), target) {
                 return;
             }
-            if let Some(previous) =
-                reduce::seat_focus(state, target, focus::UiFocusModality::Programmatic)
+            if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic)
             {
                 push_focus_change(
                     stream,

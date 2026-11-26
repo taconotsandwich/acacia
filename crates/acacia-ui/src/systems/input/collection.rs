@@ -1,6 +1,6 @@
 use super::*;
 use crate::MountedSelection;
-use acacia_ui_api::{UiFocusDirection, UiSelectionMode};
+use acacia_ui_api::UiSelectionMode;
 
 pub(super) fn select(
     state: &mut MountedUiInstance,
@@ -91,46 +91,6 @@ pub(super) fn select(
     crate::systems::selection_actions::flush(state, stream, canvas, modifiers);
 }
 
-pub(crate) fn direction(
-    state: &mut MountedUiInstance,
-    step: UiFocusDirection,
-) -> Option<Option<u32>> {
-    if !matches!(step, UiFocusDirection::Up | UiFocusDirection::Down) {
-        return None;
-    }
-    let focus = state
-        .focused_node
-        .and_then(|node| state.collection_focus_at(node))
-        .or_else(|| state.logical_focus.clone())?;
-    if state.focused_node.is_some_and(|node| {
-        state
-            .value_at(
-                node,
-                if step == UiFocusDirection::Up {
-                    "navigation-up"
-                } else {
-                    "navigation-down"
-                },
-            )
-            .is_some()
-    }) {
-        return None;
-    }
-    let keys = state.logical_keys(focus.view);
-    let at = keys.iter().position(|key| key == &focus.key)?;
-    let target = if step == UiFocusDirection::Up {
-        at.checked_sub(1)
-    } else {
-        (at + 1 < keys.len()).then_some(at + 1)
-    };
-    Some(target.and_then(|index| {
-        state
-            .materialize_collection_target(focus.view, &keys[index], focus.local)
-            .ok()
-            .and_then(|node| focus_target(state.view(), node))
-    }))
-}
-
 pub(super) fn jump(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
@@ -180,10 +140,10 @@ pub(super) fn jump(
     let Some(target) = focus_target(state.view(), target) else {
         return true;
     };
-    reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard);
+    seat_focus(state, Some(target), UiFocusModality::Keyboard);
     let next = UiActionSource::new(state, target);
     if previous.as_ref().map(|source| source.element) != Some(next.element) {
-        publish::push_focus_change(
+        push_focus_change(
             stream.as_deref_mut(),
             canvas,
             state.target_window,

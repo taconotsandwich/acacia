@@ -8,8 +8,8 @@
 //! decides which of them a frame means.
 
 use acacia_ui_api::{
-    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiActionScroll, UiOptionElementId,
-    UiOptionValue, UiPointerButton, UiPointerFacts, UiValue, UiValueData,
+    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton,
+    UiPointerFacts, UiValue, UiValueData,
 };
 
 use super::frame::PointerFrame;
@@ -260,82 +260,6 @@ fn select_radio(
     );
 }
 
-/// Publish the blur/focus pair one focus move produces. Each side names the
-/// other, so a consumer sees where focus went without correlating two frames.
-pub(crate) fn push_focus_change(
-    mut stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    previous: Option<UiActionSource>,
-    next: Option<UiActionSource>,
-) {
-    // Each side names the other by the handle the instance already minted for
-    // it, so the pair is consistent without asking anything else who that node
-    // is.
-    let related = |source: Option<&UiActionSource>| match source {
-        Some(source) => UiOptionElementId::some(source.element),
-        None => UiOptionElementId::none(),
-    };
-    let previous_element = related(previous.as_ref());
-    let next_element = related(next.as_ref());
-    if let Some(previous) = previous {
-        push_ui_event(
-            stream.as_deref_mut(),
-            canvas,
-            previous,
-            window,
-            UiEventId::Focus.at(UiEventPhase::End),
-            modifiers,
-            UiActionPayloadData::Focus(next_element),
-        );
-    }
-    if let Some(next) = next {
-        push_ui_event(
-            stream,
-            canvas,
-            next,
-            window,
-            UiEventId::Focus.at(UiEventPhase::Start),
-            modifiers,
-            UiActionPayloadData::Focus(previous_element),
-        );
-    }
-}
-
-/// Publish what the box `node` took from a scroll, and leave it unsettled
-/// until it says it came to rest.
-///
-/// A wheel, a pan, a scrollbar, a stepping key and a scroll into view all end
-/// up here, so what reaches a consumer is the pixels a box moved by rather than
-/// the movement something asked of it -- and a programmatic scroll is reported
-/// the way a person's is, as every other programmatic move already is. Every
-/// box published here is followed by one `End` once nothing moves or holds
-/// it.
-pub(crate) fn push_scroll(
-    stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
-    state: &mut MountedUiInstance,
-    node: u32,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    delta: [f32; 2],
-) {
-    push_ui_event(
-        stream,
-        canvas,
-        UiActionSource::new(state, node),
-        window,
-        UiEventId::Scroll.at(UiEventPhase::Update),
-        modifiers,
-        UiActionPayloadData::Scroll(UiActionScroll {
-            delta_x: delta[0],
-            delta_y: delta[1],
-        }),
-    );
-    super::scroll::wheel::rest::moved(state, node);
-}
-
 /// Publish a control's new numeric value.
 pub(super) fn push_number_changed(
     stream: Option<&mut UiActionStream>,
@@ -353,30 +277,5 @@ pub(super) fn push_number_changed(
         UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
         UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(value)))),
-    );
-}
-
-/// Publish a control's new text. The text is copied into the producing frame's
-/// arena; a frame whose arena is full publishes no action rather than one
-/// naming bytes it does not hold.
-pub(crate) fn push_text_changed(
-    stream: &mut UiActionStream,
-    canvas: acacia_core::Entity,
-    source: UiActionSource,
-    window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    text: &str,
-) {
-    let Some(text) = stream.push_text(text) else {
-        return;
-    };
-    push_ui_event(
-        Some(stream),
-        canvas,
-        source,
-        window,
-        UiEventKey::change(UiPropertyId::TEXT),
-        modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
     );
 }

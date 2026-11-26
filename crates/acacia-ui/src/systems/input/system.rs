@@ -23,13 +23,13 @@ pub fn ui_input_system(world: &mut World) {
     // A modal scope that has appeared takes focus, and one that has gone away
     // gives it back. That happens whether or not a window reported anything, so
     // it is settled before the frame's input is routed rather than inside it.
-    focus::settle(world);
+    focus::settle::settle(world);
     let frame_context = ui_frame_context(world);
     let now = world
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |time| time.total_secs());
 
-    let order = frame::routing_order(world);
+    let order = crate::systems::mount::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
     for (window, canvases) in &order {
         if let Some(answer) = route_window(world, &frame_context, *window, canvases, now) {
@@ -47,7 +47,7 @@ pub fn ui_input_system(world: &mut World) {
         .iter()
         .filter_map(|answer| Some((answer.window, answer.focus_took?)))
         .collect();
-    focus::settle_owners(world, &order, &took);
+    focus::settle::settle_owners(world, &order, &took);
 
     let still_held: Vec<(WindowId, &[UiPointerId])> = answers
         .iter()

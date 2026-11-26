@@ -190,13 +190,13 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
     let Some(focused) = state.focused_node else {
         return;
     };
-    if !crate::systems::input::focus::contains(state.view(), owner, focused)
+    if !crate::systems::focus::contains(state.view(), owner, focused)
         || shown(state.view(), focused)
     {
         return;
     }
     let fallback = fallback.filter(|&node| !super::is_within_disabled_control(state.view(), node));
-    crate::systems::input::seat_focus(state, fallback, state.focus_modality);
+    crate::systems::focus::seat_focus(state, fallback, state.focus_modality);
 }
 
 pub(crate) fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBindingValue)> {
@@ -240,7 +240,7 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
     };
     let eligible = tabs(view, owner)
         .into_iter()
-        .filter(|&node| crate::systems::input::focus::is_focusable(view, node))
+        .filter(|&node| crate::systems::focus::is_focusable(view, node))
         .collect::<Vec<_>>();
     selected(view, owner)
         .filter(|node| eligible.contains(node))
@@ -258,7 +258,7 @@ pub(crate) fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirecti
     };
     let members = tabs(view, owner)
         .into_iter()
-        .filter(|&node| crate::systems::input::focus::is_focusable(view, node))
+        .filter(|&node| crate::systems::focus::is_focusable(view, node))
         .collect::<Vec<_>>();
     let index = members.iter().position(|&node| node == tab)?;
     let next = (index as isize + delta).rem_euclid(members.len() as isize) as usize;

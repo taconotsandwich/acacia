@@ -16,7 +16,9 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirec
 
 use super::{element_of, element_owner};
 use crate::action_stream::{UiActionSource, UiActionStream};
-use crate::systems::{UiFocusModality, focus_step, focus_target, push_focus_change, seat_focus};
+use crate::systems::UiFocusModality;
+use crate::systems::focus::order::focus_step;
+use crate::systems::focus::{focus_target, push_focus_change, seat_focus};
 use crate::{MountedUiInstance, UiDocumentStore};
 
 /// Whether `element` contains UI focus, including canvases mounted inside it.
@@ -144,7 +146,7 @@ pub fn move_presentation_focus(
     let previous = state
         .focused_node
         .map(|node| UiActionSource::new(state, node));
-    let target = crate::systems::collection_focus_step(state, direction)
+    let target = crate::systems::focus::order::collection_focus_step(state, direction)
         .unwrap_or_else(|| focus_step(state, direction))?;
     seat_focus(state, Some(target), UiFocusModality::Programmatic);
     let next = UiActionSource::new(state, target);

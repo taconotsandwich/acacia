@@ -1,5 +1,5 @@
 use super::frame::KeyboardFrame;
-use super::publish::{push_number_changed, push_text_changed};
+use super::publish::push_number_changed;
 use super::*;
 use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
 use controls::field_variant;
@@ -34,7 +34,7 @@ pub(super) fn keyboard(
     // After the text, which arrived before the key: what was just typed is
     // part of everything.
     if keyboard.select_all {
-        text_edit::apply_op(state, focused, TextFieldOp::SelectAll);
+        field_edit::apply_op(state, focused, TextFieldOp::SelectAll);
     }
     report_text(
         state,
@@ -58,7 +58,7 @@ pub(super) fn keyboard(
     );
     let stepped = keyboard
         .history
-        .and_then(|step| text_edit::edit(state, focused, TextFieldOp::History(step)));
+        .and_then(|step| field_edit::edit(state, focused, TextFieldOp::History(step)));
     report_text(
         state,
         focused,
@@ -118,7 +118,7 @@ pub(super) fn keyboard(
             if multiline && !modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL) {
                 let delivered = keyboard.text_events.iter().any(|event| matches!(event, acacia_window::WindowTextEvent::Committed(text) if text.contains(['\r', '\n'])));
                 if !delivered {
-                    let changed = text_edit::edit(state, focused, TextFieldOp::Commit("\n"));
+                    let changed = field_edit::edit(state, focused, TextFieldOp::Commit("\n"));
                     report_text(
                         state,
                         focused,
@@ -242,8 +242,8 @@ fn clear(
     {
         return;
     }
-    text_edit::apply_op(state, control, TextFieldOp::SelectAll);
-    let changed = text_edit::edit(
+    field_edit::apply_op(state, control, TextFieldOp::SelectAll);
+    let changed = field_edit::edit(
         state,
         control,
         TextFieldOp::Keys(TextEditKeys {

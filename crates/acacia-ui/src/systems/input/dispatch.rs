@@ -92,12 +92,12 @@ pub(super) fn route_step(
         for &entity in canvases {
             // A canvas a modal scope up on one of its hosts covers takes no
             // focus from a press.
-            let covered = focus::covered(&store, entity);
+            let covered = focus::settle::covered(&store, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
             let modifiers = keyboard.modifiers;
-            focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
+            focus::settle::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
             // What every pointer on this canvas is over. Depth-first order
             // means the deepest node under a pointer is the one it is over.

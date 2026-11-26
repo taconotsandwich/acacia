@@ -1,0 +1,401 @@
+//! Who may hold keyboard focus, and what keeps hold of it.
+//!
+//! Focus is one element per window rather than one per canvas. Keys are a
+//! single application-wide fact, so the element they reach is a single answer:
+//! the canvases on a window compete for focus instead of each keeping one of
+//! their own, and the canvas that took it last is the one that has it.
+//!
+//! What may hold it is authored. `focusable` states it outright, `tab-index`
+//! implies it, and an enabled native control has it without being asked. A
+//! subtree written as a `focus-scope` groups what is inside it: `default-focus`
+//! names the element the scope starts on, and a scope written `modal` keeps
+//! focus inside itself for as long as it is there, off every canvas mounted
+//! outside it as well, handing focus back to wherever it took it from once it
+//! goes away.
+//!
+//! How focus arrived is a fact of its own, kept apart from where focus is. A
+//! ring belongs to focus a person navigated to rather than to focus a pointer
+//! put somewhere, so the two are never the same field.
+
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId,
+};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::{Display, Visibility};
+
+use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::mounted::{MountedDom, MountedUiInstance};
+
+use super::controls::{self, ControlKind, control_kind, field_edit, is_within_disabled_control};
+use super::push_ui_event;
+
+pub(crate) mod order;
+pub(crate) mod settle;
+
+/// Whether an element takes keyboard focus at all.
+const FOCUSABLE: &str = "focusable";
+
+/// Where an element sits in the authored order.
+const TAB_INDEX: &str = "tab-index";
+
+/// The element a scope starts focus on.
+const DEFAULT_FOCUS: &str = "default-focus";
+
+/// The subtree that is a focus scope of its own.
+const FOCUS_SCOPE: &str = "focus-scope";
+
+/// What moved focus to where it is.
+///
+/// Focus and the reason for it are separate facts: `:focus` follows the first,
+/// a focus ring follows the second, and an element focused by a press is
+/// focused without being navigated to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UiFocusModality {
+    /// A pointer press seated it.
+    Pointer,
+    /// A key moved it.
+    Keyboard,
+    /// Code, a focus scope, or an assistive client asked for it.
+    #[default]
+    Programmatic,
+}
+
+/// What a focus scope does with the focus inside it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UiFocusScopeKind {
+    /// Focus may leave it for anything outside.
+    #[default]
+    Normal,
+    /// Focus may not leave it while it is there.
+    Modal,
+}
+
+/// A modal scope focus has been moved into, and where to give focus back when
+/// that scope goes away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiFocusScopeFrame {
+    /// The scope's element.
+    pub scope: u32,
+    /// The element focus was on when the scope took it, if any.
+    pub restore: Option<u32>,
+}
+
+/// Whether `node` may hold keyboard focus.
+///
+/// An author states it with `focusable`; failing that an element that names its
+/// place in the tab order is asking for focus, and so is every enabled native
+/// control. Nothing inside a disabled control takes focus whatever it states.
+pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
+    if (node as usize) >= view.len()
+        || !shown(view, node)
+        || !controls::panels::shown(view, node)
+        || !controls::split::shown(view, node)
+        || is_within_disabled_control(view, node)
+    {
+        return false;
+    }
+    match boolean(view, node, FOCUSABLE) {
+        Some(stated) => stated,
+        None => {
+            tab_index(view, node).is_some()
+                || view.nodes[node as usize].item_depth.is_some()
+                || (view.nodes[node as usize].item_key.is_some()
+                    && view.parent(node).is_some_and(|parent| {
+                        matches!(view.node(parent).tag.as_str(), "list-view" | "table-view")
+                    }))
+                || (view.node(node).tag == "table-column"
+                    && matches!(view.value(node, "sortable"), Some("" | "true")))
+                || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
+        }
+    }
+}
+
+/// Whether the author wrote `node` to take no focus, with `focusable="false"`.
+pub(crate) fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
+    (node as usize) < view.len() && boolean(view, node, FOCUSABLE) == Some(false)
+}
+
+/// Where `node` sits in the authored tab order, when it names a place.
+///
+/// A negative order is focusable without being reachable by tabbing, which is
+/// how an element only a pointer or a scope's default focus should reach is
+/// written.
+pub(crate) fn tab_index(view: MountedDom<'_>, node: u32) -> Option<i32> {
+    view.value(node, TAB_INDEX)?.trim().parse().ok()
+}
+
+/// What kind of scope `node` is written as, when it is written as one. A value
+/// the closed set does not name is not a scope at all.
+pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UiFocusScopeKind> {
+    match view.value(node, FOCUS_SCOPE)?.trim() {
+        "" | "normal" => Some(UiFocusScopeKind::Normal),
+        "modal" => Some(UiFocusScopeKind::Modal),
+        _ => None,
+    }
+}
+
+/// The element a scope starts focus on: the first focusable element inside it
+/// that says so, or failing that the first focusable element inside it at all.
+pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
+    let mut fallback = None;
+    let mut stack = vec![scope];
+    while let Some(node) = stack.pop() {
+        if is_focusable(view, node) {
+            if boolean(view, node, DEFAULT_FOCUS).unwrap_or(false) {
+                return Some(node);
+            }
+            fallback = fallback.or(Some(node));
+        }
+        stack.extend(view.children(node).iter().rev().copied());
+    }
+    fallback
+}
+
+/// The modal scope nothing outside may take focus from.
+///
+/// A modal popup that is open outranks every authored scope, because it was
+/// opened over the document rather than written into it, and the last one
+/// opened outranks the ones under it. Failing that the innermost written scope
+/// holds focus: a dialog opened over a dialog owns the keys. Where several nest
+/// inside no other, the last one written owns them, so the answer never depends
+/// on the order a search happened to walk.
+pub(crate) fn active_trap(view: MountedDom<'_>) -> Option<u32> {
+    // A modal popup is over everything it was opened from, a modal scope
+    // included, so the last one opened owns the keys whatever the document
+    // says about the boxes underneath it. It is the same trap either way: what
+    // makes a subtree own focus is that it is modal and up, and a popup that
+    // is open is up wherever it was written.
+    if let Some(popup) = view.modal_popups().rev().find(|&node| shown(view, node)) {
+        return Some(popup);
+    }
+    let mut trapped: Option<(usize, u32)> = None;
+    for node in 0..view.len() as u32 {
+        if scope_kind(view, node) != Some(UiFocusScopeKind::Modal) || !shown(view, node) {
+            continue;
+        }
+        let ranked = (depth(view, node), node);
+        if trapped.is_none_or(|current| ranked >= current) {
+            trapped = Some(ranked);
+        }
+    }
+    trapped.map(|(_, node)| node)
+}
+
+/// Whether focus may move to `target` on this canvas.
+///
+/// A modal scope keeps focus inside itself, so a press that lands anywhere else
+/// moves focus nowhere -- not even to nothing.
+pub(crate) fn may_take(view: MountedDom<'_>, target: Option<u32>) -> bool {
+    match active_trap(view) {
+        Some(trap) => target.is_some_and(|node| contains(view, trap, node)),
+        None => true,
+    }
+}
+
+/// Whether `node` is `ancestor` or sits somewhere under it.
+pub(crate) fn contains(view: MountedDom<'_>, ancestor: u32, node: u32) -> bool {
+    if (node as usize) >= view.len() || (ancestor as usize) >= view.len() {
+        return false;
+    }
+    let mut current = Some(node);
+    while let Some(idx) = current {
+        if idx == ancestor {
+            return true;
+        }
+        current = view.parent(idx);
+    }
+    false
+}
+
+/// The element focus settles on when the interaction started at `from`: the
+/// nearest one able to hold focus, so a press inside a control's part focuses
+/// the control rather than the part, and a press on decoration inside a
+/// focusable panel focuses the panel.
+pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
+    let mut current = Some(from);
+    while let Some(node) = current {
+        if is_focusable(view, node) {
+            return Some(node);
+        }
+        current = view.parent(node);
+    }
+    None
+}
+
+/// What a focus move keeps of the selections on either side of it.
+///
+/// Slint's text input keeps its selection and caret through focus a popup
+/// takes and hands back. A modal scope is that popup here: the field it takes
+/// focus from is set aside, and the field it hands focus back to finds its
+/// selection and caret where it left them. Any other move clears both, so a
+/// field focused anew starts with nothing selected.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FocusHandoff {
+    /// The field focus leaves is set aside for a scope that hands it back.
+    pub(crate) set_aside: bool,
+    /// The field focus lands on is one a scope handed it back to.
+    pub(crate) handed_back: bool,
+}
+
+impl FocusHandoff {
+    /// Focus leaves for a scope that hands it back.
+    pub(crate) const SET_ASIDE: Self = Self {
+        set_aside: true,
+        handed_back: false,
+    };
+    /// Focus comes back from a scope that took it.
+    pub(crate) const HANDED_BACK: Self = Self {
+        set_aside: false,
+        handed_back: true,
+    };
+}
+
+/// Seat keyboard focus on `target`, or clear it with `None`, as a new focus:
+/// nothing stays selected in the field focus leaves, and the field it lands
+/// on starts with nothing selected.
+pub(crate) fn seat_focus(
+    state: &mut MountedUiInstance,
+    target: Option<u32>,
+    modality: UiFocusModality,
+) -> Option<Option<u32>> {
+    hand_focus(state, target, modality, FocusHandoff::default())
+}
+
+/// Seat keyboard focus on `target`, or clear it with `None`, keeping what
+/// `handoff` says of the selections on either side.
+///
+/// Reports the focus it replaced when focus actually moved, so a caller
+/// publishes one blur and one focus per move rather than one per frame. An open
+/// composition belongs to the control that was focused, so it is closed here.
+///
+/// `modality` records what moved focus, which is what tells focus a person
+/// navigated to from focus a pointer put somewhere. Whether focus may move
+/// here at all is the caller's question: `may_take` answers it for an
+/// interaction, while a scope settling its own focus is never refused.
+pub(crate) fn hand_focus(
+    state: &mut MountedUiInstance,
+    target: Option<u32>,
+    modality: UiFocusModality,
+    handoff: FocusHandoff,
+) -> Option<Option<u32>> {
+    let logical = target.and_then(|node| state.collection_focus_at(node));
+    let logical_changed = state.logical_focus != logical;
+    state.logical_focus = logical;
+    if state.focused_node == target {
+        return logical_changed.then_some(target);
+    }
+    state.focus_modality = modality;
+    if let Some(previous) = state.focused_node {
+        // Whatever was being typed there is finished, and nothing stays
+        // selected in a field that is not focused unless focus is coming back
+        // to it; coming back to it later starts a transaction of its own.
+        if handoff.set_aside {
+            field_edit::set_aside_field(state, previous);
+        } else {
+            field_edit::blur_field(state, previous);
+        }
+        state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
+    }
+    // A control that gains focus anew starts with nothing selected and waiting
+    // for nothing; whatever seats the caret afterwards -- the press that
+    // focused it, or a caret write -- places it.
+    state.pending_paste = None;
+    if let Some(next) = target {
+        if handoff.handed_back {
+            field_edit::resume_field(state, next);
+        } else {
+            field_edit::blur_field(state, next);
+        }
+        state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
+    }
+    let previous = state.focused_node;
+    state.focused_node = target;
+    // Focus anything but a pointer seated is always worth advertising:
+    // whoever moved it cannot see where it went. Focus a pointer seated is
+    // not, because the press said where -- except on a control that is about
+    // to receive typed characters, which has to show where they will go.
+    state.focus_visible = target.is_some_and(|node| {
+        modality != UiFocusModality::Pointer
+            || control_kind(state.view(), node) == Some(ControlKind::TextInput)
+    });
+    Some(previous)
+}
+
+/// Publish the blur/focus pair one focus move produces. Each side names the
+/// other, so a consumer sees where focus went without correlating two frames.
+pub(crate) fn push_focus_change(
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    previous: Option<UiActionSource>,
+    next: Option<UiActionSource>,
+) {
+    // Each side names the other by the handle the instance already minted for
+    // it, so the pair is consistent without asking anything else who that node
+    // is.
+    let related = |source: Option<&UiActionSource>| match source {
+        Some(source) => UiOptionElementId::some(source.element),
+        None => UiOptionElementId::none(),
+    };
+    let previous_element = related(previous.as_ref());
+    let next_element = related(next.as_ref());
+    if let Some(previous) = previous {
+        push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            previous,
+            window,
+            UiEventId::Focus.at(UiEventPhase::End),
+            modifiers,
+            UiActionPayloadData::Focus(next_element),
+        );
+    }
+    if let Some(next) = next {
+        push_ui_event(
+            stream,
+            canvas,
+            next,
+            window,
+            UiEventId::Focus.at(UiEventPhase::Start),
+            modifiers,
+            UiActionPayloadData::Focus(previous_element),
+        );
+    }
+}
+
+/// Whether `node` is on screen at all.
+///
+/// A dialog an author has hidden rather than unmounted is not up, so it neither
+/// takes focus nor keeps anything else from taking it. The runtime's own hidden
+/// gate resolves to `display: none`, so this one answer covers both.
+pub(crate) fn shown(view: MountedDom<'_>, node: u32) -> bool {
+    if view.style(node).visibility == Visibility::Hidden {
+        return false;
+    }
+    let mut current = Some(node);
+    while let Some(idx) = current {
+        if view.style(idx).display == Display::None {
+            return false;
+        }
+        current = view.parent(idx);
+    }
+    true
+}
+
+/// How far `node` sits below the root.
+fn depth(view: MountedDom<'_>, node: u32) -> usize {
+    let mut depth = 0;
+    let mut current = view.parent(node);
+    while let Some(idx) = current {
+        depth += 1;
+        current = view.parent(idx);
+    }
+    depth
+}
+
+/// Whether `node` states a boolean attribute. A bare attribute is on, the way
+/// `disabled` is, and only an explicit `false` turns one off.
+fn boolean(view: MountedDom<'_>, node: u32, name: &str) -> Option<bool> {
+    Some(view.value(node, name)?.trim() != "false")
+}

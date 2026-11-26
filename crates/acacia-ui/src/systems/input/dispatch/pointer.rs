@@ -5,9 +5,7 @@
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
 use super::super::frame::{PointerFrame, RoutedFrame};
-use super::super::publish::{
-    invoke_pointer, pointer_facts, push_focus_change, push_number_changed,
-};
+use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed};
 use super::super::{field_input, reduce, split};
 use super::*;
 
@@ -139,7 +137,7 @@ pub(super) fn press(
         let target = target.filter(|&node| !covered && focus::may_take(state.view(), Some(node)));
         if let Some(target) = target
             && let Some(previous) =
-                reduce::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
+                focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
         {
             focused = true;
             push_focus_change(

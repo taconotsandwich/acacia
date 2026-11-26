@@ -32,7 +32,7 @@ pub(super) fn keyboard(world: &World, canvases: &[acacia_core::Entity]) {
             .focused_node
             .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::TextInput))
         {
-            text_edit::clear_text_composition(state, focused);
+            field_edit::clear_text_composition(state, focused);
         }
         state.pending_paste = None;
     }

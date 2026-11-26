@@ -96,7 +96,7 @@ fn finish_step(
                         .is_some_and(|state| node_accepts_input(state, capture.node)))
         });
     }
-    focus::settle_window_owner(
+    focus::settle::settle_window_owner(
         &mut store,
         stream.as_deref_mut(),
         answer.window,

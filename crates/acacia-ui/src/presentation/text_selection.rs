@@ -14,8 +14,9 @@ use acacia_ui_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 
 use super::element_of;
 use crate::action_stream::UiActionStream;
+use crate::systems::controls::field_edit;
 use crate::systems::controls::is_text_input;
-use crate::systems::{apply_text_field_op, push_text_changed};
+use crate::systems::push_text_changed;
 use crate::{MountedUiInstance, UiActionSource};
 
 /// The anchor and the focus of a text field's selection.
@@ -75,7 +76,7 @@ pub fn set_presentation_text_selection(
             affinity: TextAffinity::Downstream,
             extend,
         };
-        apply_text_field_op(state, node, op);
+        field_edit::apply_op(state, node, op);
     }
     Ok(selection(state) != before)
 }
@@ -104,7 +105,7 @@ pub fn try_presentation_replace_selection(
     {
         return Ok(false);
     }
-    let Some(value) = apply_text_field_op(state, node, TextFieldOp::Commit(text)).value else {
+    let Some(value) = field_edit::apply_op(state, node, TextFieldOp::Commit(text)).value else {
         return Ok(false);
     };
     if let Some(stream) = stream {

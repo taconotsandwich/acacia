@@ -31,7 +31,7 @@ pub(super) fn flush(state: &mut MountedUiInstance, stream: &mut UiActionStream, 
     {
         return;
     }
-    super::push_focus_change(
+    super::focus::push_focus_change(
         Some(stream),
         canvas,
         state.target_window,

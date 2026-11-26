@@ -2,12 +2,14 @@ use super::{
     ClipboardIntent,
     frame::{KeyPress, KeyboardFrame},
 };
-use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
+use acacia_ui_api::UiFocusDirection;
 use acacia_ui_controls::StepOp;
 use acacia_ui_text::{HistoryStep, TextEditKeys};
 use acacia_window::{
     WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent,
 };
+
+use crate::systems::action_modifiers;
 
 /// A focused element can reserve whitespace-separated device key names with
 /// `key-claims`, or `*` for every key, regardless of modifiers. The consumer
@@ -215,25 +217,6 @@ fn step(
             .into_iter()
             .collect(),
     }
-}
-
-pub(super) fn modifiers(input: &WindowInputFrame) -> UiActionModifiers {
-    action_modifiers(input.modifiers())
-}
-
-fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionModifiers {
-    let mut modifiers = UiActionModifiers::EMPTY;
-    for (active, bit) in [
-        (facts.shift, UiActionModifiers::SHIFT),
-        (facts.control, UiActionModifiers::CONTROL),
-        (facts.alt, UiActionModifiers::ALT),
-        (facts.meta, UiActionModifiers::META),
-    ] {
-        if active {
-            modifiers = modifiers.with(bit);
-        }
-    }
-    modifiers
 }
 
 #[cfg(test)]

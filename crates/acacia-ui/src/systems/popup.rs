@@ -52,7 +52,7 @@ pub fn ui_popup_placement_system(world: &mut World) {
         state.place_open_popups();
     }
     drop(store);
-    super::input::settle_focus_after_layout(world);
+    super::focus::settle::settle_focus_after_layout(world);
 }
 
 /// Bring one canvas's layer into line with what its popup elements say, and
@@ -248,6 +248,6 @@ pub(crate) fn close(
             }),
         );
     }
-    super::input::settle_popup_focus(state, stream, canvas, modifiers);
+    super::focus::settle::settle_state(state, stream, canvas, modifiers);
     !closed.is_empty()
 }
