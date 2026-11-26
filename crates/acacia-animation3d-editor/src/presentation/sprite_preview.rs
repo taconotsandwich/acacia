@@ -10,14 +10,19 @@
 //! hot reload does, keeping its place. Readings settle on a frame of no time after
 //! every change, so what was asked shows without moving the clock.
 
-use std::cell::{Ref, RefCell};
+#[cfg(feature = "graph")]
+use std::cell::Ref;
+use std::cell::RefCell;
 
 use acacia_animation2d::clip::{PlaybackDirection, SpriteAnimationClip};
 use acacia_animation2d::inspection::SpriteAnimationPreview;
 use acacia_animation2d::{SpritePlayOptions, SpriteReplacement};
 use acacia_core::AssetId;
-use acacia_core::playback::{PlaybackHistoryEntry, PlaybackOwner, PlaybackRow};
+use acacia_core::playback::PlaybackOwner;
+#[cfg(feature = "graph")]
+use acacia_core::playback::{PlaybackHistoryEntry, PlaybackRow};
 use acacia_loader::{Handle, HandleState};
+#[cfg(feature = "graph")]
 use uuid::Uuid;
 
 use acacia_editor::presentation::animation::animation_keys;
@@ -230,7 +235,7 @@ impl Player {
     }
 
     /// End what plays, holding the frame it reached. Its result reads `Cancelled`.
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn interrupt(&mut self) {
         let animator = self.run.animator_mut();
         animator.stop_playback(animator.current_playback());
@@ -281,22 +286,22 @@ impl Player {
         Some(self.timing.frame_start(frame))
     }
 
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn frame(&self) -> u64 {
         self.run.frame()
     }
 
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn entity(&self) -> Uuid {
         self.run.entity()
     }
 
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn rows(&self) -> Vec<PlaybackRow> {
         self.run.rows()
     }
 
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn history(&self) -> Vec<PlaybackHistoryEntry> {
         self.run.history()
     }
@@ -363,7 +368,7 @@ impl FollowingPlayer {
         self.player.get_mut()
     }
 
-    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+    #[cfg(feature = "graph")]
     pub(crate) fn get(&self) -> Ref<'_, Player> {
         self.player.borrow()
     }
