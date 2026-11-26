@@ -209,22 +209,11 @@ fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
     })
 }
 
-/// The mesh an effect authored for [`RenderMode::Mesh`], `None` when it
-/// authored none. A nil id counts as none, exactly like [`effect_texture`].
-///
-/// Always `None` without the 3D feature: `Mesh` only exists when
-/// `acacia-mesh` is in the build.
-fn effect_mesh(effect: &ParticleEffect) -> Option<AssetId> {
-    #[cfg(feature = "particles3d")]
-    {
-        let mesh = effect.render.mesh;
-        (!mesh.is_nil()).then(|| mesh.id())
-    }
-    #[cfg(not(feature = "particles3d"))]
-    {
-        let _ = effect;
-        None
-    }
+/// The mesh an effect authored, when a mesh source is registered.
+fn effect_mesh(effect: &ParticleEffect, source: Option<&VfxMeshSource>) -> Option<AssetId> {
+    source?;
+    let mesh = effect.render.mesh;
+    (!mesh.is_nil()).then(|| mesh.id())
 }
 
 /// The draw an emitter issues for its effect's `mode`, given the `mesh` that
@@ -252,9 +241,10 @@ fn emitter_draw_for_mode(mode: RenderMode, mesh: Option<AssetId>) -> EmitterDraw
 fn draw_for_effect(
     effect: &ParticleEffect,
     effect_id: AssetId,
+    source: Option<&VfxMeshSource>,
     warned: &mut HashSet<AssetId>,
 ) -> EmitterDraw {
-    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect));
+    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect, source));
     if effect.render.mode == RenderMode::Mesh
         && draw == EmitterDraw::Billboard
         && warned.insert(effect_id)
@@ -265,39 +255,6 @@ fn draw_for_effect(
         );
     }
     draw
-}
-
-/// Resolve `mesh` through the [`AssetServer`] and build its instanced geometry.
-///
-/// Returns `false` (leaving the buffers empty) when the mesh id is unknown or
-/// still loading, so the emitter simply draws nothing this frame and the upload
-/// is retried next — the same "wait for the asset" behaviour the particle
-/// texture path has. Mirrors [`resolve_effect_texture`]'s resolution chain:
-/// prefer an existing handle, else start a load that lands on a later frame.
-#[cfg(feature = "particles3d")]
-pub(crate) fn resolve_mesh_geometry(
-    world: &World,
-    mesh: AssetId,
-    vertices: &mut Vec<VfxGeometryVertex>,
-    indices: &mut Vec<u32>,
-) -> bool {
-    vertices.clear();
-    indices.clear();
-    let Some(server) = world.get_resource::<AssetServer>() else {
-        return false;
-    };
-    let Some(handle) = server.get_handle::<Mesh>(mesh).or_else(|| {
-        server
-            .has_catalog_entry(mesh)
-            .then(|| server.load::<Mesh>(mesh))
-    }) else {
-        return false;
-    };
-    let Some(asset) = handle.get() else {
-        return false;
-    };
-    crate::geometry::build_mesh_geometry(&asset, vertices, indices);
-    !indices.is_empty()
 }
 
 #[inline]

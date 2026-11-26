@@ -108,9 +108,15 @@ fn stage_emitter<V: SimVec>(
     scratch: &mut VfxInstancePrepScratch,
     stage: &EmitterStage<'_, V>,
     camera: VfxViewCamera,
+    mesh_source: Option<&VfxMeshSource>,
 ) {
     let render = &stage.effect.render;
-    let draw = draw_for_effect(stage.effect, stage.effect_id, &mut scratch.warned_meshless);
+    let draw = draw_for_effect(
+        stage.effect,
+        stage.effect_id,
+        mesh_source,
+        &mut scratch.warned_meshless,
+    );
     let mut order = std::mem::take(&mut scratch.order);
     let mut spare = std::mem::take(&mut scratch.spare);
     let upload = scratch.next_upload(stage.key);
@@ -217,7 +223,12 @@ fn stage_emitters<C: ParticleSystemComponent>(
                 emitter_pos,
                 sorting_order: emitter.sorting_order(),
             };
-            stage_emitter(scratch, &stage, camera);
+            stage_emitter(
+                scratch,
+                &stage,
+                camera,
+                world.get_resource::<VfxMeshSource>().as_deref(),
+            );
         }
         for (index, sub) in subs.iter().enumerate() {
             if sub.particles().count() == 0 {
@@ -239,7 +250,12 @@ fn stage_emitters<C: ParticleSystemComponent>(
                 emitter_pos,
                 sorting_order: emitter.sorting_order(),
             };
-            stage_emitter(scratch, &stage, camera);
+            stage_emitter(
+                scratch,
+                &stage,
+                camera,
+                world.get_resource::<VfxMeshSource>().as_deref(),
+            );
         }
     });
 }
@@ -313,9 +329,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Reused across the mesh uploads in this loop; a mesh is copied out of its
     // asset only when the emitter's mesh id actually changes, so these stay
     // empty on the common frame.
-    #[cfg(feature = "particles3d")]
     let mut mesh_vertices: Vec<VfxGeometryVertex> = Vec::new();
-    #[cfg(feature = "particles3d")]
     let mut mesh_indices: Vec<u32> = Vec::new();
     for up in scratch.active_uploads() {
         let entry = resources.ensure_emitter_buffer(up.key);
@@ -346,7 +360,6 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             // A mesh is static: upload it the first time this emitter names it
             // (and again only if it names a different one).
             EmitterDraw::Mesh(mesh) => {
-                #[cfg(feature = "particles3d")]
                 if resources.geometry_source(up.key) != Some(mesh)
                     && resolve_mesh_geometry(world, mesh, &mut mesh_vertices, &mut mesh_indices)
                 {
@@ -357,10 +370,6 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         &mesh_indices,
                         Some(mesh),
                     );
-                }
-                #[cfg(not(feature = "particles3d"))]
-                {
-                    let _ = mesh;
                 }
             }
         }

@@ -18,7 +18,7 @@ pub fn simulate_particle_system<'a, C: ParticleSystemComponent>(
     resources: &mut SimulationResources<'_>,
     outputs: &mut ParticleOutputs<'_>,
     lod: impl FnOnce(C::Vec, f32) -> (Option<f32>, bool),
-    mesh: impl FnOnce(Option<AssetId>) -> Option<&'a SurfaceSamples>,
+    mesh: impl FnOnce(Option<AssetId>) -> Option<&'a dyn SurfaceSamples>,
 ) {
     let Some(server) = resources.server else {
         emitter.invalidate_effect();

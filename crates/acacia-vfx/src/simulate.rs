@@ -52,9 +52,10 @@ use crate::events::{
     ParticleDimension, ParticleSystemFinishedEvent,
 };
 use crate::lod::lod_spawn_scale;
+use crate::mesh_source::SurfaceSamples;
 use crate::parameters::ParameterOverrides;
 use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
-use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
+use crate::space::{EmitterTransform, SimFrame, SimVec};
 use crate::sub_emitter::TriggerPoint;
 use crate::validate::ValidationTarget;
 

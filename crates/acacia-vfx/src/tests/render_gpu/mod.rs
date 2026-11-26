@@ -217,15 +217,28 @@ fn sub_emitters_add_their_pools_and_event_space() {
 fn draw_shapes_follow_the_render_mode() {
     let mut effect = ParticleEffect::default();
     assert_eq!(
-        GpuDrawShape::of(&compiled(&effect)),
+        GpuDrawShape::of(&compiled(&effect), true),
         GpuDrawShape::Billboard
     );
     effect.render.mode = RenderMode::Trail;
-    assert_eq!(GpuDrawShape::of(&compiled(&effect)), GpuDrawShape::Trail);
+    assert_eq!(
+        GpuDrawShape::of(&compiled(&effect), true),
+        GpuDrawShape::Trail
+    );
     // A mesh mode without a mesh keeps drawing billboards, as on the CPU.
     effect.render.mode = RenderMode::Mesh;
     assert_eq!(
-        GpuDrawShape::of(&compiled(&effect)),
+        GpuDrawShape::of(&compiled(&effect), true),
+        GpuDrawShape::Billboard
+    );
+    let mesh = AssetId::new();
+    effect.render.mesh = crate::MeshRef::new(mesh);
+    assert_eq!(
+        GpuDrawShape::of(&compiled(&effect), true),
+        GpuDrawShape::Mesh(mesh)
+    );
+    assert_eq!(
+        GpuDrawShape::of(&compiled(&effect), false),
         GpuDrawShape::Billboard
     );
 }

@@ -2,20 +2,19 @@
 //!
 //! A `MeshSurface` shape spawns particles on a mesh, area-weighted. The
 //! triangle list and its cumulative-area prefix sums are built once per mesh
-//! ([`MeshSampleData`]), cached per mesh id ([`MeshSampleDataCache`]) and
+//! ([`MeshSampleData`]), cached per mesh id ([`MeshSampleDataCache`](crate::mesh_source::MeshSampleDataCache)) and
 //! uploaded once for the GPU spawn kernel ([`MeshTriangleGpu`]). Both
 //! backends pick the triangle and the barycentric point from the same hashed
 //! draws, so a particle lands on the same spot on either.
 
-use std::collections::{HashMap, hash_map::Entry};
-
-use acacia_core::{AssetId, Resource};
+use acacia_core::AssetId;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
-use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-use crate::random::ParticleRandom;
+#[cfg(test)]
+use crate::mesh_source::MESH_TRIANGLE_GPU_STRIDE;
+use crate::mesh_source::{MeshTriangleGpu, SurfaceSamples};
 
 /// The axis an interpolated normal falls back to when it cancels out.
 const UP_3D: Vec3 = Vec3::Y;
@@ -30,48 +29,6 @@ struct SampleTriangle {
     /// Cumulative area up to and including this triangle (for weighted pick).
     cumulative_area: f32,
 }
-
-/// One triangle packed for the GPU spawn kernel's mesh-surface sampler.
-///
-/// Mirrors `MeshTriangle` in `shaders/vfx/particle_spawn.wgsl` byte-for-byte (96
-/// bytes, six `vec4` lanes). Each `vec4` carries one `vec3` payload plus a scalar
-/// tail; the `.w` of the first lane holds the running [`cumulative_area`] so the
-/// kernel can binary-search a single storage buffer for the area-weighted
-/// triangle. All three vertex positions AND all three vertex normals are stored
-/// so the GPU reproduces the CPU's barycentric position + interpolated-normal
-/// formula exactly (not just a face normal): authored per-vertex normals are
-/// honored, and a mesh without normals stores the face normal triplicated (the
-/// CPU `SampleTriangle::normals` convention), so the interpolation collapses to
-/// the face normal as the CPU does.
-///
-/// `cumulative_area` is the inclusive prefix sum of triangle area up to and
-/// including this triangle (identical to the CPU [`SampleTriangle::cumulative_area`]).
-///
-/// [`cumulative_area`]: MeshTriangleGpu::p0_area
-#[repr(C, align(16))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-pub struct MeshTriangleGpu {
-    /// `xyz` = vertex 0 position; `w` = cumulative area through this triangle.
-    pub p0_area: [f32; 4],
-    /// `xyz` = vertex 1 position; `w` = padding.
-    pub p1: [f32; 4],
-    /// `xyz` = vertex 2 position; `w` = padding.
-    pub p2: [f32; 4],
-    /// `xyz` = vertex 0 normal; `w` = padding.
-    pub n0: [f32; 4],
-    /// `xyz` = vertex 1 normal; `w` = padding.
-    pub n1: [f32; 4],
-    /// `xyz` = vertex 2 normal; `w` = padding.
-    pub n2: [f32; 4],
-}
-
-/// Stride of one [`MeshTriangleGpu`] in bytes (must match the WGSL struct).
-pub const MESH_TRIANGLE_GPU_STRIDE: u64 = std::mem::size_of::<MeshTriangleGpu>() as u64;
-
-const _: () = assert!(
-    MESH_TRIANGLE_GPU_STRIDE == 96,
-    "MeshTriangleGpu must be 96 bytes to match the WGSL MeshTriangle struct"
-);
 
 /// Precomputed mesh data for area-weighted surface sampling.
 ///
@@ -175,14 +132,16 @@ impl MeshSampleData {
     pub fn total_area(&self) -> f32 {
         self.total_area
     }
+}
 
+impl SurfaceSamples for MeshSampleData {
     /// Pack the triangle list into the GPU storage-buffer layout
     /// ([`MeshTriangleGpu`]): one record per triangle carrying its three vertex
     /// positions, three vertex normals, and the inclusive cumulative-area prefix
     /// sum. This is the single storage buffer the spawn pass binds for a
     /// mesh-surface emitter (keeping the pass within the 4-storage-buffer cap);
     /// upload it once per unique mesh and cache it.
-    pub fn gpu_triangles(&self) -> Vec<MeshTriangleGpu> {
+    fn gpu_triangles(&self) -> Vec<MeshTriangleGpu> {
         self.triangles
             .iter()
             .map(|t| MeshTriangleGpu {
@@ -203,9 +162,9 @@ impl MeshSampleData {
 
     /// Sample a `(position, unit_normal)` pair on the mesh surface from a
     /// particle's hashed draws (salts `0x91..=0x93`, as the GPU kernel).
-    pub(crate) fn sample_hashed(&self, random: ParticleRandom) -> (Vec3, Vec3) {
+    fn sample(&self, draws: [f32; 3]) -> (Vec3, Vec3) {
         // Area-weighted triangle selection via the cumulative-area prefix sum.
-        let target = random.unit(0x91) * self.total_area;
+        let target = draws[0] * self.total_area;
         let idx = self
             .triangles
             .partition_point(|t| t.cumulative_area < target)
@@ -213,8 +172,8 @@ impl MeshSampleData {
         let tri = &self.triangles[idx];
 
         // Uniform barycentric coordinates over the triangle.
-        let mut u = random.unit(0x92);
-        let mut v = random.unit(0x93);
+        let mut u = draws[1];
+        let mut v = draws[2];
         if u + v > 1.0 {
             u = 1.0 - u;
             v = 1.0 - v;
@@ -239,8 +198,7 @@ impl MeshSampleData {
 /// fallback until it is ready (`MeshSurface`-without-data parity).
 ///
 /// This is the single resolution chokepoint shared by the CPU simulate system
-/// and the GPU prepare system (`render_gpu::resolve_mesh_sample_data` is a thin
-/// wrapper over it), so both backends resolve the same mesh the same way and
+/// and the GPU prepare system through the registered mesh source, so both backends resolve the same mesh the same way and
 /// take the identical Point fallback before it loads. It only *builds*
 /// [`MeshSampleData`]; callers cache it (CPU via [`MeshSampleDataCache`], GPU via
 /// its packed-buffer cache) so the triangle/area-CDF build is not repeated every
@@ -259,67 +217,6 @@ pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Optio
     }
     let mesh = handle.get()?;
     MeshSampleData::from_mesh(&mesh)
-}
-
-/// Per-mesh cache of built [`MeshSampleData`], keyed by mesh [`AssetId`].
-///
-/// The CPU simulate system inserts this resource lazily and consults it before
-/// rebuilding a mesh's sampling data: the triangle list + cumulative-area prefix
-/// sums are computed once per unique mesh (via [`resolve_mesh_sample_data`] →
-/// [`MeshSampleData::from_mesh`]) and reused every frame, mirroring how the GPU
-/// path caches its uploaded packed-triangle buffer per mesh id in
-/// [`GpuParticleState`](crate::gpu::GpuParticleState). A mesh that has not
-/// resolved yet (still loading) is not cached, so the emitter keeps taking the
-/// Point fallback until the mesh is `Loaded` — then the built data is cached and
-/// the emitter spawns on the surface.
-#[derive(Debug, Default)]
-pub struct MeshSampleDataCache {
-    entries: HashMap<AssetId, MeshSampleData>,
-}
-
-impl Resource for MeshSampleDataCache {}
-
-impl MeshSampleDataCache {
-    /// Create an empty cache.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Get the cached [`MeshSampleData`] for `mesh_id`, resolving + building it
-    /// on a cache miss via [`resolve_mesh_sample_data`].
-    ///
-    /// Returns `None` (and caches nothing) while the mesh is unresolved / still
-    /// loading, so the caller takes the Point fallback until it is `Loaded`.
-    /// Once built, the data is cached and reused every frame.
-    pub fn get_or_build(
-        &mut self,
-        server: &AssetServer,
-        mesh_id: AssetId,
-    ) -> Option<&MeshSampleData> {
-        if let Entry::Vacant(entry) = self.entries.entry(mesh_id) {
-            let data = resolve_mesh_sample_data(server, mesh_id)?;
-            entry.insert(data);
-        }
-        self.entries.get(&mesh_id)
-    }
-
-    /// Number of distinct meshes with cached sampling data.
-    #[cfg(test)]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    /// Whether the cache holds no entries.
-    #[cfg(test)]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    /// Whether a mesh id already has cached sampling data.
-    #[cfg(test)]
-    pub fn contains(&self, mesh_id: AssetId) -> bool {
-        self.entries.contains_key(&mesh_id)
-    }
 }
 
 #[cfg(test)]

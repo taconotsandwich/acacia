@@ -45,7 +45,6 @@ use acacia_core::{AssetId, Entity, Resource};
 use acacia_ecs::world::World;
 use acacia_ecs::{IncludeInactive, Phase};
 use acacia_gpu::{GpuDevice, GpuError};
-#[cfg(feature = "particles3d")]
 use acacia_loader::AssetServer;
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
@@ -57,7 +56,6 @@ use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
 use crate::effect::{RenderMode, SubEmitterEventDesc};
 use crate::emitter::{EmitterState, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, ParticleDimension};
-#[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
@@ -69,23 +67,18 @@ use crate::gpu::{
     GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
     decide_admission, lut_texels, sort_mode, step_frame,
 };
+use crate::mesh_source::{
+    MeshSampleDataCache, SurfaceSamples, VfxMeshSource, resolve_mesh_geometry,
+};
 #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
 use crate::particles2d::GpuParticleSystem2D;
 #[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
 use crate::particles3d::GpuParticleSystem3D;
-#[cfg(feature = "particles3d")]
-use crate::render::resolve_mesh_geometry;
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
     try_resolve_effect_ref, vfx_view_camera,
 };
-#[cfg(feature = "particles3d")]
-use crate::shape::MeshSampleDataCache;
 use crate::space::SimVec;
-
-/// The spawn-mesh samples the executor reads; 2D-only builds sample none.
-#[cfg(not(feature = "particles3d"))]
-type MeshSampleDataCache = ();
 
 include!("render_gpu/pipelines.rs");
 include!("render_gpu/upload.rs");

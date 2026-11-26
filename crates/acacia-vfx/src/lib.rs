@@ -44,6 +44,7 @@ mod instance;
 mod kill;
 mod loader;
 mod lod;
+mod mesh_source;
 mod node_descriptors;
 mod parameters;
 #[cfg(feature = "particles2d")]
@@ -131,6 +132,10 @@ pub mod unstable {
         pub use crate::emitter::system;
         pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
         pub use crate::events::CollisionProvider;
+        pub use crate::geometry::VfxGeometryVertex;
+        pub use crate::mesh_source::{
+            MeshSampleDataCache, MeshTriangleGpu, SurfaceSamples, VfxMeshSource,
+        };
         pub use crate::node_descriptors::{
             ParticleSystemDescriptor, register_particle_system_descriptor,
         };
@@ -144,7 +149,7 @@ pub mod unstable {
             ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system,
             vfx_budget_account,
         };
-        pub use crate::space::{SimVec, SurfaceSamples};
+        pub use crate::space::SimVec;
     }
 
     /// Run the GPU particle executor once, as `PreRender` does: replay every

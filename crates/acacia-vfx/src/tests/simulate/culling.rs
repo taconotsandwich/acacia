@@ -83,7 +83,8 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world.register_event::<ParticleCollisionEvent>();
     world.register_event::<crate::events::ParticleSystemFinishedEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
-    world.insert_resource(crate::shape::MeshSampleDataCache::new());
+    world.insert_resource(crate::mesh_source::MeshSampleDataCache::new());
+    world.insert_resource(crate::particles3d::mesh::SOURCE);
     world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
     world

@@ -10,17 +10,6 @@ use crate::buffer::ParticleVec;
 use crate::curve::Lerp;
 use crate::events::ParticleDimension;
 
-/// Precomputed surface data a `MeshSurface` shape samples. Only 3D builds can
-/// produce it; in a 2D-only build the type is uninhabited.
-#[cfg(feature = "particles3d")]
-pub use crate::shape::MeshSampleData as SurfaceSamples;
-
-/// Precomputed surface data a `MeshSurface` shape samples. Only 3D builds can
-/// produce it; in a 2D-only build the type is uninhabited.
-#[cfg(not(feature = "particles3d"))]
-#[derive(Debug)]
-pub enum SurfaceSamples {}
-
 /// A particle vector type the simulation can run in.
 pub trait SimVec: ParticleVec + Lerp + PartialEq + std::fmt::Debug + Send + Sync + 'static {
     /// How an emitter in this dimension is oriented.

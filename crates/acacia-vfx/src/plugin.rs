@@ -117,13 +117,12 @@ impl Plugin for VfxPlugin {
         // simulate system so a mesh's triangle/area-CDF data is built once per
         // unique mesh and reused every frame (the CPU analogue of the GPU
         // per-mesh triangle-buffer cache in GpuParticleState).
-        #[cfg(feature = "particles3d")]
         if app
             .world
-            .get_resource::<crate::shape::MeshSampleDataCache>()
+            .get_resource::<crate::mesh_source::MeshSampleDataCache>()
             .is_none()
         {
-            app.add_resource(crate::shape::MeshSampleDataCache::new());
+            app.add_resource(crate::mesh_source::MeshSampleDataCache::new());
         }
 
         // Every loaded effect's compiled form, shared by all emitters using it.
@@ -270,7 +269,10 @@ impl Plugin for VfxRenderPlugin {
 
 fn register_particle_views(world: &mut acacia_ecs::world::World) {
     #[cfg(feature = "particles3d")]
-    crate::particles3d::view::register(world);
+    {
+        crate::particles3d::view::register(world);
+        world.insert_resource(crate::particles3d::mesh::SOURCE);
+    }
     #[cfg(feature = "particles2d")]
     crate::particles2d::view::register(world);
 }

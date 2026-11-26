@@ -3,6 +3,7 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
+pub(crate) mod mesh;
 pub(crate) mod view;
 
 use crate::unstable::component_kit::{

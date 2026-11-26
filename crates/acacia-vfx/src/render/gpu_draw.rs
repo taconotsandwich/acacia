@@ -54,7 +54,6 @@ pub(crate) fn gpu_emitter_bind_group_layout(
 pub(crate) struct GpuDrawPipelines {
     emitter_layout: acacia_gpu::api::BindGroupLayout,
     billboard: Vec<acacia_gpu::api::RenderPipeline>,
-    #[cfg(feature = "particles3d")]
     mesh: Vec<acacia_gpu::api::RenderPipeline>,
     trail: Vec<acacia_gpu::api::RenderPipeline>,
 }
@@ -90,7 +89,6 @@ impl GpuDrawPipelines {
             ..*inputs
         };
         let quad = [quad_vertex_buffer_layout()];
-        #[cfg(feature = "particles3d")]
         let mesh = [geometry_vertex_buffer_layout()];
         let build = |label, vertex_entry, buffers| {
             let stage = ParticleStage {
@@ -106,7 +104,6 @@ impl GpuDrawPipelines {
         Ok(Self {
             emitter_layout: emitter_layout.clone(),
             billboard: build("acacia.particles.gpu.billboard", "vs_billboard", &quad)?,
-            #[cfg(feature = "particles3d")]
             mesh: build("acacia.particles.gpu.mesh", "vs_mesh", &mesh)?,
             trail: build("acacia.particles.gpu.trail", "vs_trail", &[])?,
         })
@@ -116,7 +113,6 @@ impl GpuDrawPipelines {
     fn get(&self, shape: GpuDrawShape, blend: BlendMode) -> &acacia_gpu::api::RenderPipeline {
         let pipelines = match shape {
             GpuDrawShape::Billboard => &self.billboard,
-            #[cfg(feature = "particles3d")]
             GpuDrawShape::Mesh(_) => &self.mesh,
             GpuDrawShape::Trail => &self.trail,
         };
@@ -295,7 +291,6 @@ fn draw_gpu_pool(
             state.trail_index_buffer().slice(..),
             acacia_gpu::api::IndexFormat::Uint16,
         ),
-        #[cfg(feature = "particles3d")]
         GpuDrawShape::Mesh(mesh) => {
             let Some(geometry) = state.mesh_geometry(mesh) else {
                 return;

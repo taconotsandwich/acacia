@@ -77,7 +77,7 @@ pub(crate) struct StepInputs<'a, V: SimVec> {
     /// The frame's global particle budget, if any.
     pub budget: Option<&'a mut VfxBudget>,
     /// Surface data for a `MeshSurface` shape (`None`: spawn at the origin).
-    pub mesh: Option<&'a SurfaceSamples>,
+    pub mesh: Option<&'a dyn SurfaceSamples>,
     /// Swept collision queries, used when the effect collides with the world.
     pub collision: Option<&'a dyn CollisionProvider>,
 }
@@ -111,7 +111,7 @@ pub(crate) struct StepContext<'a, V: SimVec> {
     pub emitter_velocity: V,
     pub moved: f32,
     pub lod_scale: f32,
-    pub mesh: Option<&'a SurfaceSamples>,
+    pub mesh: Option<&'a dyn SurfaceSamples>,
     pub collision: Option<&'a dyn CollisionProvider>,
     /// Whether this step reports events (prewarm and seek steps do not).
     pub capture: bool,

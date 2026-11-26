@@ -78,6 +78,7 @@ use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, Particl
 use crate::events::ParticleDimension;
 use crate::geometry::{TrailStyle, VfxGeometryVertex, build_trail_ribbons};
 use crate::instance::{self, ParticleInstance3D};
+use crate::mesh_source::{VfxMeshSource, resolve_mesh_geometry};
 use crate::random::{ParticleRandom, channel};
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
@@ -90,8 +91,6 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
-#[cfg(feature = "particles3d")]
-use acacia_mesh::Mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;

@@ -22,9 +22,10 @@ use crate::effect::{
 };
 use crate::events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 use crate::lod::LodConfig;
+use crate::mesh_source::SurfaceSamples;
 use crate::parameters::ParameterDecl;
 use crate::random::{ParticleRandom, channel};
-use crate::space::{SimVec, SurfaceSamples};
+use crate::space::SimVec;
 use crate::sub_emitter::{AuthoredEvents, authored_events};
 use crate::validate::{EffectReport, ValidationTarget, capability_errors, validate_effect};
 use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};

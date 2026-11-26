@@ -17,14 +17,12 @@ fn trail_indices() -> Vec<u16> {
 }
 
 /// A `MeshSurface` shape's triangles, uploaded once per mesh.
-#[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
 struct SpawnMesh {
     buffer: acacia_gpu::api::Buffer,
     triangles: u32,
 }
 
 /// A `Mesh` render mode's geometry, uploaded once per mesh.
-#[cfg(feature = "particles3d")]
 pub(crate) struct DrawMesh {
     pub vertices: acacia_gpu::api::Buffer,
     pub indices: acacia_gpu::api::Buffer,
@@ -38,20 +36,18 @@ pub(crate) enum GpuDrawShape {
     Billboard,
     /// A ribbon through each particle's trail history.
     Trail,
-    /// The named mesh, once per particle. Meshes exist only in builds with
-    /// 3D particles; elsewhere a `Mesh` effect draws billboards, as on the
-    /// CPU backend.
-    #[cfg(feature = "particles3d")]
+    /// The named mesh, once per particle, when a mesh source is registered.
     Mesh(AssetId),
 }
 
 impl GpuDrawShape {
     /// The shape `effect` draws with.
-    pub(crate) fn of(effect: &CompiledEffect) -> Self {
+    pub(crate) fn of(effect: &CompiledEffect, mesh_source: bool) -> Self {
         match effect.render.mode {
             RenderMode::Trail => Self::Trail,
-            #[cfg(feature = "particles3d")]
-            RenderMode::Mesh if !effect.render.mesh.is_nil() => Self::Mesh(effect.render.mesh.id()),
+            RenderMode::Mesh if mesh_source && !effect.render.mesh.is_nil() => {
+                Self::Mesh(effect.render.mesh.id())
+            }
             _ => Self::Billboard,
         }
     }
@@ -101,7 +97,6 @@ pub(crate) struct GpuParticleState {
     /// Bound as the mesh of a pool that samples none.
     no_mesh: acacia_gpu::api::Buffer,
     spawn_meshes: HashMap<AssetId, SpawnMesh>,
-    #[cfg(feature = "particles3d")]
     draw_meshes: HashMap<AssetId, DrawMesh>,
     trail_indices: acacia_gpu::api::Buffer,
     #[cfg(not(target_arch = "wasm32"))]
@@ -147,7 +142,6 @@ impl GpuParticleState {
             no_events,
             no_mesh,
             spawn_meshes: HashMap::new(),
-            #[cfg(feature = "particles3d")]
             draw_meshes: HashMap::new(),
             trail_indices,
             #[cfg(not(target_arch = "wasm32"))]
@@ -177,12 +171,11 @@ impl GpuParticleState {
     }
 
     /// The `MeshSurface` triangles of `mesh`, uploaded on first use.
-    #[cfg(feature = "particles3d")]
     fn spawn_mesh(
         &mut self,
         gpu: &GpuDevice,
         mesh: AssetId,
-        samples: &crate::shape::MeshSampleData,
+        samples: &dyn SurfaceSamples,
     ) -> Option<&SpawnMesh> {
         if let std::collections::hash_map::Entry::Vacant(entry) = self.spawn_meshes.entry(mesh) {
             let triangles = samples.gpu_triangles();
@@ -207,7 +200,6 @@ impl GpuParticleState {
 
     /// The `Mesh` draw geometry of `mesh`, uploaded on first use once it
     /// loaded.
-    #[cfg(feature = "particles3d")]
     fn draw_mesh(&mut self, gpu: &GpuDevice, world: &World, mesh: AssetId) -> Option<&DrawMesh> {
         if let std::collections::hash_map::Entry::Vacant(entry) = self.draw_meshes.entry(mesh) {
             let mut vertices: Vec<VfxGeometryVertex> = Vec::new();
@@ -255,12 +247,9 @@ impl GpuParticleState {
     /// Indices one particle of `effect` draws (`indirect_args[0]`); `0`
     /// while a `Mesh` draw's mesh loads.
     fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
-        #[cfg(not(feature = "particles3d"))]
-        let _ = (gpu, world);
-        match GpuDrawShape::of(effect) {
+        match GpuDrawShape::of(effect, world.get_resource::<VfxMeshSource>().is_some()) {
             GpuDrawShape::Billboard => 6,
             GpuDrawShape::Trail => TRAIL_INDEX_COUNT,
-            #[cfg(feature = "particles3d")]
             GpuDrawShape::Mesh(mesh) => self
                 .draw_mesh(gpu, world, mesh)
                 .map_or(0, |mesh| mesh.index_count),
@@ -292,7 +281,6 @@ impl GpuParticleState {
     }
 
     /// The uploaded geometry of a `Mesh` draw.
-    #[cfg(feature = "particles3d")]
     pub(crate) fn mesh_geometry(&self, mesh: AssetId) -> Option<&DrawMesh> {
         self.draw_meshes.get(&mesh)
     }

@@ -159,7 +159,7 @@ impl CompiledShape {
     pub(crate) fn sample<V: SimVec>(
         &self,
         random: ParticleRandom,
-        mesh: Option<&SurfaceSamples>,
+        mesh: Option<&dyn SurfaceSamples>,
     ) -> (V, V) {
         let (position, direction) = match V::DIMENSION {
             ParticleDimension::D3 => self.sample_3d(random, mesh),
@@ -176,7 +176,7 @@ impl CompiledShape {
     pub(crate) fn sample_3d(
         &self,
         random: ParticleRandom,
-        mesh: Option<&SurfaceSamples>,
+        mesh: Option<&dyn SurfaceSamples>,
     ) -> (Vec3, Vec3) {
         let volume = self.emit_from == EmitFrom::Volume;
         let (position, direction) = match self.form {
@@ -362,12 +362,6 @@ fn pick_weighted(weights: &[f32], u: f32) -> usize {
     weights.len() - 1
 }
 
-#[cfg(feature = "particles3d")]
-fn sample_mesh(mesh: &SurfaceSamples, random: ParticleRandom) -> (Vec3, Vec3) {
-    mesh.sample_hashed(random)
-}
-
-#[cfg(not(feature = "particles3d"))]
-fn sample_mesh(mesh: &SurfaceSamples, _random: ParticleRandom) -> (Vec3, Vec3) {
-    match *mesh {}
+fn sample_mesh(mesh: &dyn SurfaceSamples, random: ParticleRandom) -> (Vec3, Vec3) {
+    mesh.sample([random.unit(0x91), random.unit(0x92), random.unit(0x93)])
 }

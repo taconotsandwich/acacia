@@ -161,7 +161,7 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
     let mesh = quad_mesh();
     let server = server_with_loaded_mesh(mesh_id, &mesh);
 
-    let mut cache = crate::shape::MeshSampleDataCache::new();
+    let mut cache = crate::mesh_source::MeshSampleDataCache::new();
     let effect = mesh_surface_effect(mesh_id);
 
     let mut emitter = CpuParticleSystem3D::new(Handle::new(mesh_id));
@@ -174,7 +174,7 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
         let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
             unreachable!("effect is MeshSurface");
         };
-        let mesh_data = cache.get_or_build(&server, mesh.id());
+        let mesh_data = cache.get_or_build(&server, mesh.id(), &crate::particles3d::mesh::SOURCE);
         assert!(
             mesh_data.is_some(),
             "loaded mesh must resolve to sampling data"
@@ -240,7 +240,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     // begins sampling the surface.
     let mesh_id = AssetId::new();
     let server = AssetServer::new(); // mesh never loaded / unknown
-    let mut cache = crate::shape::MeshSampleDataCache::new();
+    let mut cache = crate::mesh_source::MeshSampleDataCache::new();
     let effect = mesh_surface_effect(mesh_id);
 
     let mut emitter = CpuParticleSystem3D::new(Handle::new(mesh_id));
@@ -249,7 +249,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
         unreachable!("effect is MeshSurface");
     };
-    let mesh_data = cache.get_or_build(&server, mesh.id());
+    let mesh_data = cache.get_or_build(&server, mesh.id(), &crate::particles3d::mesh::SOURCE);
     assert!(
         mesh_data.is_none(),
         "an unresolved mesh must not yield sampling data"

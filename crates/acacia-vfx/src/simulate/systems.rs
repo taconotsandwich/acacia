@@ -244,9 +244,10 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
-    (mut mesh_cache, mut effect_cache): (
-        ResMut<'_, crate::shape::MeshSampleDataCache>,
+    (mut mesh_cache, mut effect_cache, mesh_source): (
+        ResMut<'_, crate::mesh_source::MeshSampleDataCache>,
         ResMut<'_, CompiledEffectCache>,
+        Option<Res<'_, crate::mesh_source::VfxMeshSource>>,
     ),
     mut outputs: ParticleOutputs<'_>,
 ) {
@@ -282,6 +283,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
                 .map(|(_, camera, transform)| (camera, transform)),
         )
     });
+    let mesh_source = mesh_source.as_deref();
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let mesh_cache = &mut *mesh_cache;
         simulate_particle_system(
@@ -296,7 +298,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
             &mut resources,
             &mut outputs,
             |center, radius| emitter_lod_inputs_3d(camera.as_ref(), center, radius),
-            move |mesh| mesh_cache.get_or_build(server?, mesh?),
+            move |mesh| mesh_cache.get_or_build(server?, mesh?, mesh_source?),
         );
     }
 }

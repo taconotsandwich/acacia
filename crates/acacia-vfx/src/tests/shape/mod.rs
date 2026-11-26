@@ -1,4 +1,5 @@
 use super::*;
+use crate::random::ParticleRandom;
 use acacia_mesh::{BoundingBox, VertexFormat};
 
 fn quad_mesh() -> Mesh {
@@ -51,8 +52,8 @@ fn mesh_surface_samples_on_quad() {
     let data = MeshSampleData::from_mesh(&mesh).expect("two triangles");
     assert_eq!(data.triangle_count(), 2);
     for seed in 0..1000 {
-        let (pos, dir) =
-            data.sample_hashed(ParticleRandom::new(crate::random::particle_seed(3, seed)));
+        let random = ParticleRandom::new(crate::random::particle_seed(3, seed));
+        let (pos, dir) = data.sample([random.unit(0x91), random.unit(0x92), random.unit(0x93)]);
         // On the quad: y == 0, x and z within [0, 1].
         assert!(pos.y.abs() < 1e-4);
         assert!((0.0..=1.0).contains(&pos.x));

@@ -6,8 +6,9 @@ use crate::effect::{EmitterShapeDesc, ParticleEffect};
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::emitter::ParticleSystemExt;
 use crate::events::CollisionProvider;
+use crate::mesh_source::SurfaceSamples;
 use crate::simulate::StepInputs;
-use crate::space::{EmitterTransform, SimVec, SurfaceSamples};
+use crate::space::{EmitterTransform, SimVec};
 use crate::value::ParticleValue;
 
 /// A `Point` effect emitting `rate` particles per second, each living
@@ -67,7 +68,7 @@ pub(crate) struct Env<'a, V: SimVec> {
     pub distance: Option<f32>,
     pub visible: bool,
     pub budget: Option<&'a mut VfxBudget>,
-    pub mesh: Option<&'a SurfaceSamples>,
+    pub mesh: Option<&'a dyn SurfaceSamples>,
     pub collision: Option<&'a dyn CollisionProvider>,
 }
 
@@ -118,7 +119,7 @@ pub(crate) fn step_with<E: TestEmitter>(
     distance: Option<f32>,
     visible: bool,
     budget: Option<&mut VfxBudget>,
-    mesh: Option<&SurfaceSamples>,
+    mesh: Option<&dyn SurfaceSamples>,
 ) {
     let mut env = Env::at(position);
     env.distance = distance;
@@ -139,7 +140,7 @@ pub(crate) fn step_colliding<E: TestEmitter>(
     distance: Option<f32>,
     visible: bool,
     budget: Option<&mut VfxBudget>,
-    mesh: Option<&SurfaceSamples>,
+    mesh: Option<&dyn SurfaceSamples>,
     collision: Option<&dyn CollisionProvider>,
 ) {
     let mut env = Env::at(position);

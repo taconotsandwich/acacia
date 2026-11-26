@@ -151,7 +151,6 @@ struct SlotInputs<'a> {
 /// The `MeshSurface` triangles `frame`'s spawn kernel samples, uploaded on
 /// first use: the mesh and its triangle count. A 2D emitter samples none
 /// (its shapes are the planar ones).
-#[cfg(feature = "particles3d")]
 fn spawn_mesh_of(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
@@ -164,21 +163,11 @@ fn spawn_mesh_of(
     }
     let mesh = frame.effect.shape.mesh?;
     let server = world.get_resource::<AssetServer>()?;
-    let samples = mesh_cache.get_or_build(&server, mesh)?;
+    let source = world.get_resource::<VfxMeshSource>()?;
+    let samples = mesh_cache.get_or_build(&server, mesh, &source)?;
     state
         .spawn_mesh(gpu, mesh, samples)
         .map(|uploaded| (mesh, uploaded.triangles))
-}
-
-#[cfg(not(feature = "particles3d"))]
-fn spawn_mesh_of(
-    _gpu: &GpuDevice,
-    _state: &mut GpuParticleState,
-    _mesh_cache: &mut MeshSampleDataCache,
-    _world: &World,
-    _frame: &EmitterFrame,
-) -> Option<(AssetId, u32)> {
-    None
 }
 
 /// Get `frame`'s slot ready for this frame (admitted, its sub-emitter pools
@@ -390,7 +379,10 @@ fn prepare_slot(
             id,
             sub: None,
             effect: Arc::clone(effect),
-            shape: GpuDrawShape::of(effect),
+            shape: GpuDrawShape::of(
+                effect,
+                inputs.world.get_resource::<VfxMeshSource>().is_some(),
+            ),
             position: frame.position,
             sorting_order: frame.sorting_order,
         });
@@ -411,7 +403,10 @@ fn prepare_slot(
                 id,
                 sub: Some(index as u32),
                 effect: Arc::clone(child_effect),
-                shape: GpuDrawShape::of(child_effect),
+                shape: GpuDrawShape::of(
+                    child_effect,
+                    inputs.world.get_resource::<VfxMeshSource>().is_some(),
+                ),
                 position: frame.position,
                 sorting_order: frame.sorting_order,
             });

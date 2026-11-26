@@ -10,20 +10,17 @@
 //! * **Trail** — [`build_trail_geometry`] turns each particle's recorded
 //!   position history into a connected ribbon strip in *world* space, so the
 //!   draw issues a single identity instance over the whole emitter's ribbons.
-//! * **Mesh** — [`build_mesh_geometry`] copies an authored [`Mesh`] into the
+//! * **Mesh** — the mesh source copies an authored mesh into the
 //!   same vertex form in *local* space, and the draw issues one instance per
 //!   particle, each placing the mesh at that particle's position/size/rotation.
 //!
-//! Both builders are pure functions over plain data, so the geometry each mode
-//! produces is unit-testable without a GPU.
+//! Geometry builders consume plain data and are testable without a GPU.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 
 use crate::buffer::{ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
 use crate::instance::{DEFAULT_PARTICLE_SIZE, FULL_UV_RECT};
-#[cfg(feature = "particles3d")]
-use acacia_mesh::Mesh;
 
 /// One vertex of a CPU-built geometry stream, bound at slot 0 of the geometry
 /// pipeline: `@location(0) position`, `@location(1) uv`, `@location(7) color`.
@@ -182,56 +179,6 @@ pub(crate) fn build_trail_ribbons<V: ParticleVec>(
     }
 }
 
-/// Copy an authored [`Mesh`] into the geometry vertex form the instanced
-/// `Mesh` render mode draws.
-///
-/// Positions are kept in mesh-local space: the vertex stage places each copy
-/// using the per-particle instance (position, size, rotation), which is what
-/// makes this instancing rather than a per-particle CPU expansion. Missing UVs
-/// default to the origin of the texture rect and missing vertex colors to
-/// opaque white, so an untextured/uncolored mesh takes the emitter's own tint.
-///
-/// A mesh with no index buffer is drawn as a sequential triangle list. An index
-/// buffer that references vertices the mesh does not have is discarded in
-/// favour of that sequential list rather than handed to the GPU. The index
-/// count is truncated to a whole number of triangles.
-///
-/// `vertices` / `indices` are cleared first.
-#[cfg(feature = "particles3d")]
-pub fn build_mesh_geometry(
-    mesh: &Mesh,
-    vertices: &mut Vec<VfxGeometryVertex>,
-    indices: &mut Vec<u32>,
-) {
-    vertices.clear();
-    indices.clear();
-    vertices.reserve(mesh.positions.len());
-    for (i, position) in mesh.positions.iter().enumerate() {
-        vertices.push(VfxGeometryVertex {
-            position: *position,
-            uv: mesh
-                .uvs
-                .get(i)
-                .copied()
-                .unwrap_or([FULL_UV_RECT[0], FULL_UV_RECT[1]]),
-            color: mesh.colors.get(i).copied().unwrap_or(Vec4::ONE.to_array()),
-        });
-    }
-    let count = vertices.len() as u32;
-    // An index that names a vertex the mesh does not have would make the GPU
-    // read past the uploaded buffer, so a mesh with any such index is drawn as
-    // a plain sequential list instead of being trusted.
-    if mesh.indices.is_empty() || mesh.indices.iter().any(|index| *index >= count) {
-        indices.extend(0..count);
-    } else {
-        indices.extend_from_slice(&mesh.indices);
-    }
-    indices.truncate(indices.len() - indices.len() % 3);
-}
-
-#[cfg(all(test, feature = "particles3d"))]
-#[path = "tests/geometry/mesh_tests/mod.rs"]
-mod mesh_tests;
 #[cfg(test)]
 #[path = "tests/geometry/mod.rs"]
 mod tests;
