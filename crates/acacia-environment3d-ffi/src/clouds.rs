@@ -1,5 +1,5 @@
 use super::*;
-use crate::VolumetricClouds;
+use acacia_environment::VolumetricClouds;
 use acacia_scripting_core::FfiVec2;
 
 impl ScriptedComponent for FfiVolumetricClouds {

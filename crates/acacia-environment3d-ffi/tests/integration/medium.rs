@@ -1,6 +1,14 @@
-use acacia_environment::ffi::{FfiAtmosphere, acacia_environment_atmosphere_medium};
-use acacia_environment::ffi_medium::*;
 use acacia_environment::{Atmosphere, AtmosphereMedium};
+use acacia_environment3d_ffi::{
+    FfiAtmosphere, FfiAtmosphereMedium, FfiMediumSample, acacia_environment_atmosphere_medium,
+    acacia_environment_medium_distance_to_ground, acacia_environment_medium_distance_to_top,
+    acacia_environment_medium_earth, acacia_environment_medium_mie_density,
+    acacia_environment_medium_optical_depth, acacia_environment_medium_ozone_density,
+    acacia_environment_medium_ray_hits_ground, acacia_environment_medium_rayleigh_density,
+    acacia_environment_medium_sample, acacia_environment_medium_thickness,
+    acacia_environment_medium_transmittance, acacia_environment_medium_transmittance_to_top,
+    acacia_environment_mie_phase, acacia_environment_rayleigh_phase,
+};
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};

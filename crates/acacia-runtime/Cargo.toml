@@ -72,7 +72,6 @@ scripting = [
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
     "acacia-audio?/ffi",
-    "acacia-environment?/ffi",
     "acacia-http?/ffi",
     "acacia-line?/ffi",
     "acacia-navigation-core?/ffi",

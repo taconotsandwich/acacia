@@ -1,5 +1,5 @@
 use super::*;
-use crate::VolumetricFog;
+use acacia_environment::VolumetricFog;
 
 impl ScriptedComponent for FfiVolumetricFog {
     type Component = VolumetricFog;

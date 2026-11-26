@@ -2,8 +2,9 @@ use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
-use crate::ffi::{FfiAtmosphere, ffi_vec3, vec3};
-use crate::{Atmosphere, AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
+use acacia_environment::{Atmosphere, AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
+
+use crate::{FfiAtmosphere, ffi_vec3, vec3};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

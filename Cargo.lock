@@ -2120,7 +2120,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -2131,7 +2130,6 @@ dependencies = [
  "acacia-post",
  "acacia-render",
  "acacia-render3d",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-zone",
@@ -2142,7 +2140,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -2152,7 +2149,11 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "uuid",
 ]
 
 [[package]]
