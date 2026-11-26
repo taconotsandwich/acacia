@@ -39,7 +39,7 @@ pub use types::{
 pub use voice::{FadeState, RecordedFade, RecordedGroupGate};
 
 pub trait AudioCommandCaptureInternal: Sized {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     fn memory(&self) -> &acacia_audio_core::AudioMemory;
 }
 

@@ -384,7 +384,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             acacia_ecs::Phase::EarlyUpdate,
             acacia_audio_device::mixer::audio_pcm_update,
         );
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         if app
             .world
             .get_resource::<acacia_audio_pcm::managed::ManagedSubscriptions>()

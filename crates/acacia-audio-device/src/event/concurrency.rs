@@ -26,7 +26,7 @@ pub use decisions::{
 pub use decisions::{DecisionCause, PlanError, Rejection, Victims};
 pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub const MAX_POLLED_DECISIONS: usize =
     2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -88,7 +88,7 @@ impl SharedConcurrency {
             acacia_audio_core::memory::arc_storage_bytes::<Mutex<Concurrency>>() as u64,
         )?;
         let decisions = super::notices::Notices::new(memory)?;
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         let polled_decisions = {
             let mut values = acacia_audio_core::memory::vector::DspVec::retaining_capacity();
             let growth = values.prepare_growth(MAX_POLLED_DECISIONS, memory)?;
@@ -110,7 +110,7 @@ impl SharedConcurrency {
             decisions,
             rejected: 0,
             stolen: 0,
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             polled_decisions,
             listeners: Default::default(),
         }))))
@@ -129,7 +129,7 @@ pub struct Concurrency {
     pub decisions: super::notices::Notices,
     pub rejected: u64,
     pub stolen: u64,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub polled_decisions: acacia_audio_core::memory::vector::DspVec<(
         ConcurrencyDecision,
         Option<acacia_audio_core::memory::MemoryReservation>,

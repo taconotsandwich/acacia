@@ -1,4 +1,4 @@
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 use super::MidiSchedulerInternal as _;
 use super::{MidiPortInfo, MidiQueueStatus, MidiScheduleId, MidiScheduler};
 use crate::MidiHost;
@@ -217,14 +217,14 @@ impl MidiOutput {
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub trait MidiOutputInternal: Sized {
     fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8])
     -> Result<MidiScheduleId, AudioError>;
     fn send_bytes(&self, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 impl MidiOutputInternal for MidiOutput {
     fn schedule_bytes(
         &self,

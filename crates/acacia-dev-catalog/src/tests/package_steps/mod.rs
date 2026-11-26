@@ -17,7 +17,7 @@ const MEMBERS: &[(&str, &str)] = &[
 [features]
 audio = ["dep:acacia-audio"]
 ui = ["dep:acacia-ui"]
-ffi = ["acacia-audio?/ffi"]
+ffi = ["acacia-audio?/script-bridge"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -29,7 +29,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
         "acacia-audio",
         r#"
 [features]
-ffi = []
+script-bridge = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

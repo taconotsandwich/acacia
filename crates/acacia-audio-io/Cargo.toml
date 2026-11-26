@@ -16,7 +16,7 @@ jack = ["acacia-audio-mixer/jack", "cpal/jack"]
 pipewire = ["acacia-audio-mixer/pipewire", "cpal/pipewire"]
 pulseaudio = ["acacia-audio-mixer/pulseaudio", "cpal/pulseaudio"]
 # Capture sessions the managed bridge retains by id.
-ffi = []
+script-bridge = []
 # AudioWorklet output; see the `web-worklet` feature of acacia-audio-device.
 web-worklet = ["acacia-audio-mixer/web-worklet"]
 

@@ -503,7 +503,7 @@ impl acacia_audio_capture_api::CommandRecorder<AudioCommand> for CaptureSlot {
 }
 
 impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCapture {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     fn memory(&self) -> &acacia_audio_core::AudioMemory {
         &self.shared.memory
     }

@@ -62,7 +62,7 @@ acacia-audio = [
     "acacia-core",
     "dep:acacia-audio-ffi",
     "dep:acacia-audio",
-    "acacia-audio/ffi",
+    "acacia-audio/script-bridge",
     "dep:acacia-audio-mixer",
 ]
 acacia-animation3d = [

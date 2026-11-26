@@ -173,7 +173,7 @@ impl AudioEvents {
         Ok(())
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn marker(
         &self,
         id: AudioEventId,

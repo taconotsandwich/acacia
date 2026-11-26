@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-ffi = []
+script-bridge = []
 test-support = []
 
 [dependencies]

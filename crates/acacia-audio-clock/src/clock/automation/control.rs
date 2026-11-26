@@ -119,7 +119,7 @@ pub trait ClockAutomationTargetInternal: Sized + Copy {
         send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>,
     ) -> Result<usize, AudioError>;
 
-    #[cfg(any(feature = "ffi", test, feature = "test-support"))]
+    #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
 }
 
@@ -156,7 +156,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
         }
     }
 
-    #[cfg(any(feature = "ffi", test, feature = "test-support"))]
+    #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool {
         matches!(
             self,

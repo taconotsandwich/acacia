@@ -26,7 +26,7 @@ authoring = ["acacia-audio-event/authoring"]
 graph-authoring = ["acacia-audio-event/graph-authoring", "acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-event/dimension-2d"]
 dimension-3d = ["acacia-audio-event/dimension-3d"]
-ffi = ["acacia-audio-event/ffi", "acacia-audio-device/ffi"]
+script-bridge = ["acacia-audio-event/script-bridge", "acacia-audio-device/script-bridge"]
 web-worklet = ["acacia-audio-event/web-worklet"]
 server = ["acacia-audio-event/server"]
 

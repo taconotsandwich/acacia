@@ -74,7 +74,7 @@ pub struct Notices {
     managed: VecDeque<StoredNotice>,
     memory: acacia_audio_core::AudioMemory,
     dropped: u64,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub polled_device_changes: Vec<acacia_audio_io::AudioDeviceListChange>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
@@ -84,7 +84,7 @@ impl Notices {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let bytes = 2 * MAX_PENDING_NOTICES * size_of::<StoredNotice>();
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         let bytes =
             bytes + MAX_PENDING_NOTICES * size_of::<acacia_audio_io::AudioDeviceListChange>();
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
@@ -93,7 +93,7 @@ impl Notices {
             managed: VecDeque::with_capacity(MAX_PENDING_NOTICES),
             dropped: 0,
             memory: memory.clone(),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             polled_device_changes: Vec::with_capacity(MAX_PENDING_NOTICES),
             _storage: storage,
         })

@@ -53,7 +53,7 @@ impl AudioState {
             Ok(message)
         })
     }
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn send_midi_bytes(
         &self,
         voice_id: VoiceId,

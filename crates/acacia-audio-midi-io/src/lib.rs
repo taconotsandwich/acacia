@@ -39,10 +39,10 @@ pub use file::{
     MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackInternal, MidiFilePlaybackStatus,
 };
 pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub use output::MidiOutputInternal;
 pub use output::{MidiOutput, MidiOutputStatus};
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub use schedule::MidiScheduleIdInternal;
 pub use schedule::{
     MidiDispatch, MidiQueueStatus, MidiScheduleId, MidiScheduler, MidiSchedulerInternal,

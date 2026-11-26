@@ -24,24 +24,24 @@ dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-event/dimensio
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
-acacia-audio-clock = { path = "../acacia-audio-clock", features = ["ffi"] }
-acacia-audio-capture-api = { path = "../acacia-audio-capture-api", features = ["ffi"] }
+acacia-audio-clock = { path = "../acacia-audio-clock", features = ["script-bridge"] }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api", features = ["script-bridge"] }
 acacia-audio-midi = { path = "../acacia-audio-midi" }
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
-acacia-audio-pcm = { path = "../acacia-audio-pcm", features = ["ffi"] }
+acacia-audio-pcm = { path = "../acacia-audio-pcm", features = ["script-bridge"] }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
-acacia-audio-io = { path = "../acacia-audio-io", features = ["ffi"] }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["script-bridge"] }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-audio-bank = { path = "../acacia-audio-bank" }
-acacia-audio-midi-io = { path = "../acacia-audio-midi-io", features = ["ffi"] }
+acacia-audio-midi-io = { path = "../acacia-audio-midi-io", features = ["script-bridge"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
-acacia-audio-device = { path = "../acacia-audio-device", features = ["ffi"] }
-acacia-audio-event = { path = "../acacia-audio-event", features = ["ffi"] }
+acacia-audio-device = { path = "../acacia-audio-device", features = ["script-bridge"] }
+acacia-audio-event = { path = "../acacia-audio-event", features = ["script-bridge"] }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
@@ -64,11 +64,11 @@ acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 [dev-dependencies]
 acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-audio-device = { path = "../acacia-audio-device", features = ["ffi", "test-support"] }
-acacia-audio-event = { path = "../acacia-audio-event", features = ["ffi", "test-support"] }
+acacia-audio-device = { path = "../acacia-audio-device", features = ["script-bridge", "test-support"] }
+acacia-audio-event = { path = "../acacia-audio-event", features = ["script-bridge", "test-support"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", features = ["test-support"] }
-acacia-audio-io = { path = "../acacia-audio-io", features = ["ffi", "test-support"] }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["script-bridge", "test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }

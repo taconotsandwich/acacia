@@ -13,7 +13,7 @@ test-support = [
 ]
 wav = ["dep:hound"]
 # The id registry the managed bridge reads subscriptions through.
-ffi = ["dep:acacia-ecs"]
+script-bridge = ["dep:acacia-ecs"]
 
 [dependencies]
 acacia-audio-analysis = { path = "../acacia-audio-analysis" }
