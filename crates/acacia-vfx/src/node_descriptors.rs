@@ -37,9 +37,9 @@ macro_rules! enum_field {
 }
 
 #[cfg(feature = "particles2d")]
-use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
+use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
+use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 
 /// Register node descriptors for every particle system component.
 ///

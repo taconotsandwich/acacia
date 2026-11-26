@@ -55,10 +55,6 @@ use glam::{Mat4, Quat, Vec3};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
 use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
-#[cfg(feature = "particles2d")]
-use crate::emitter::GpuParticleSystem2D;
-#[cfg(feature = "particles3d")]
-use crate::emitter::GpuParticleSystem3D;
 use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, ParticleDimension};
 #[cfg(feature = "particles3d")]
@@ -73,6 +69,10 @@ use crate::gpu::{
     GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
     decide_admission, lut_texels, sort_mode, step_frame,
 };
+#[cfg(feature = "particles2d")]
+use crate::particles2d::GpuParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::particles3d::GpuParticleSystem3D;
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
     try_resolve_effect_ref,

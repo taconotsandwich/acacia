@@ -407,7 +407,7 @@ fn a_ribbon_records_the_bounced_position() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn the_response_applies_to_two_dimensional_emitters() {
-    use crate::emitter::CpuParticleSystem2D;
+    use crate::particles2d::CpuParticleSystem2D;
 
     let mut effect = colliding_effect(
         2.0,

@@ -38,12 +38,7 @@
 use std::sync::Arc;
 
 use acacia_core::AssetRef;
-use acacia_loader::Handle;
-#[cfg(feature = "particles2d")]
-use glam::Vec2;
 use glam::Vec4;
-#[cfg(feature = "particles3d")]
-use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
@@ -53,7 +48,7 @@ use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
-use crate::parameters::{ParameterDecl, ParameterOverrides, ParameterValue, resolve_parameters};
+use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
 use crate::random::{ParticleRandom, channel, event_seed, fold_seed, particle_seed};
 use crate::simulate::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
 use crate::space::{EmitterTransform, SimVec};
@@ -125,40 +120,6 @@ include!("emitter/playback.rs");
 include!("emitter/core.rs");
 include!("emitter/access.rs");
 include!("emitter/runtime.rs");
-
-#[cfg(feature = "particles3d")]
-crate::define_particle_system! {
-    /// Simulates its particles on the CPU, in the 3D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
-    CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
-    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored"
-}
-
-#[cfg(feature = "particles3d")]
-crate::define_particle_system! {
-    /// Simulates its particles on the GPU, in the 3D particle phases. Its
-    /// particles stay on the device.
-    GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
-    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored"
-}
-
-#[cfg(feature = "particles2d")]
-crate::define_particle_system! {
-    /// Simulates its particles on the CPU, in the 2D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
-    CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
-    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored"
-}
-
-#[cfg(feature = "particles2d")]
-crate::define_particle_system! {
-    /// Simulates its particles on the GPU, in the 2D particle phases. Its
-    /// particles stay on the device.
-    GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
-    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored"
-}
 
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]

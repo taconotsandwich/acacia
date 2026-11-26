@@ -32,17 +32,19 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-#[cfg(feature = "particles2d")]
-use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFinishedEvent};
 use crate::node_descriptors::register_emitter_descriptors;
+#[cfg(feature = "particles2d")]
+use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
+#[cfg(feature = "particles3d")]
+use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::render::{VfxBillboardFeature, VfxBillboardTarget, register_vfx_render_systems};
 #[cfg(feature = "particles2d")]
 use crate::simulate::particle_simulate_2d;
 #[cfg(feature = "particles3d")]
 use crate::simulate::particle_simulate_3d;
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::simulate::vfx_budget_account;
 use crate::simulate::vfx_budget_begin_frame;
 
 /// System-set label for the particle simulation systems within `Update`.
@@ -51,6 +53,8 @@ pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
 /// System-set label for the per-frame budget reset, ordered before
 /// [`PARTICLE_SIMULATE_SET`].
 pub const PARTICLE_BUDGET_SET: &str = "ParticleBudgetReset";
+
+pub const PARTICLE_BUDGET_ACCOUNT_SET: &str = "ParticleBudgetAccount";
 
 /// Plugin that wires the CPU particle subsystem into the engine.
 #[derive(Debug, Clone, Copy, Default)]
@@ -144,6 +148,16 @@ impl Plugin for VfxPlugin {
         {
             app.schedule.add_system_to_set(
                 Phase::Update,
+                PARTICLE_BUDGET_ACCOUNT_SET,
+                vfx_budget_account::<CpuParticleSystem3D>,
+            );
+            app.schedule.add_system_to_set(
+                Phase::Update,
+                PARTICLE_BUDGET_ACCOUNT_SET,
+                vfx_budget_account::<GpuParticleSystem3D>,
+            );
+            app.schedule.add_system_to_set(
+                Phase::Update,
                 PARTICLE_SIMULATE_SET,
                 particle_simulate_3d::<CpuParticleSystem3D>,
             );
@@ -157,6 +171,16 @@ impl Plugin for VfxPlugin {
         {
             app.schedule.add_system_to_set(
                 Phase::Update,
+                PARTICLE_BUDGET_ACCOUNT_SET,
+                vfx_budget_account::<CpuParticleSystem2D>,
+            );
+            app.schedule.add_system_to_set(
+                Phase::Update,
+                PARTICLE_BUDGET_ACCOUNT_SET,
+                vfx_budget_account::<GpuParticleSystem2D>,
+            );
+            app.schedule.add_system_to_set(
+                Phase::Update,
                 PARTICLE_SIMULATE_SET,
                 particle_simulate_2d::<CpuParticleSystem2D>,
             );
@@ -168,8 +192,16 @@ impl Plugin for VfxPlugin {
         }
 
         // The budget reset must run before the simulate systems draw it down.
-        app.schedule
-            .configure_set_order(Phase::Update, PARTICLE_BUDGET_SET, PARTICLE_SIMULATE_SET);
+        app.schedule.configure_set_order(
+            Phase::Update,
+            PARTICLE_BUDGET_SET,
+            PARTICLE_BUDGET_ACCOUNT_SET,
+        );
+        app.schedule.configure_set_order(
+            Phase::Update,
+            PARTICLE_BUDGET_ACCOUNT_SET,
+            PARTICLE_SIMULATE_SET,
+        );
     }
 }
 

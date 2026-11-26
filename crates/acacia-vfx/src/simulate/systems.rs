@@ -62,10 +62,9 @@ fn release_sub_emitters<C: ParticleSystemComponent>(
 // ECS systems
 // ---------------------------------------------------------------------------
 
-/// `Update`-phase system: reset the global particle budget for the new frame
-/// and account every emitter's existing live particles against it.
+/// `Update`-phase system: reset the global particle budget for the new frame.
 ///
-/// Runs before the 3D/2D simulate systems (ordered in [`VfxPlugin`]). Resetting
+/// Runs before the per-type accounting systems (ordered in [`VfxPlugin`]). Resetting
 /// to the full [`VfxBudget::global_particle_budget`] and then subtracting *all*
 /// emitters' current live counts up front is what makes the global cap correct:
 /// by the time any emitter spawns, `frame_remaining` already reflects every
@@ -78,50 +77,22 @@ fn release_sub_emitters<C: ParticleSystemComponent>(
 /// GPU admissions are charged independently of delayed readback statistics.
 ///
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
-pub fn vfx_budget_begin_frame(
-    budget: Option<ResMut<'_, VfxBudget>>,
-    #[cfg(feature = "particles3d")] cpu_3d: Query<
-        '_,
-        &'static CpuParticleSystem3D,
-        IncludeInactive,
-    >,
-    #[cfg(feature = "particles3d")] gpu_3d: Query<
-        '_,
-        &'static GpuParticleSystem3D,
-        IncludeInactive,
-    >,
-    #[cfg(feature = "particles2d")] cpu_2d: Query<
-        '_,
-        &'static CpuParticleSystem2D,
-        IncludeInactive,
-    >,
-    #[cfg(feature = "particles2d")] gpu_2d: Query<
-        '_,
-        &'static GpuParticleSystem2D,
-        IncludeInactive,
-    >,
-) {
+pub fn vfx_budget_begin_frame(budget: Option<ResMut<'_, VfxBudget>>) {
     let Some(mut budget) = budget else {
         return;
     };
     budget.begin_frame();
-    #[cfg(feature = "particles3d")]
-    {
-        for (_, emitter) in cpu_3d.iter() {
-            budget.account(emitter.core().budget_count());
-        }
-        for (_, emitter) in gpu_3d.iter() {
-            budget.account(emitter.core().budget_count());
-        }
-    }
-    #[cfg(feature = "particles2d")]
-    {
-        for (_, emitter) in cpu_2d.iter() {
-            budget.account(emitter.core().budget_count());
-        }
-        for (_, emitter) in gpu_2d.iter() {
-            budget.account(emitter.core().budget_count());
-        }
+}
+
+pub fn vfx_budget_account<C: ParticleSystemComponent>(
+    budget: Option<ResMut<'_, VfxBudget>>,
+    emitters: Query<'_, &'static C, IncludeInactive>,
+) {
+    let Some(mut budget) = budget else {
+        return;
+    };
+    for (_, emitter) in emitters.iter() {
+        budget.account(emitter.core().budget_count());
     }
 }
 

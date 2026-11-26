@@ -26,13 +26,6 @@ pub struct Particle<V> {
     pub angular_velocity: f32,
 }
 
-/// A [`Particle`] of a 3D particle system.
-#[cfg(feature = "particles3d")]
-pub type Particle3D = Particle<Vec3>;
-/// A [`Particle`] of a 2D particle system.
-#[cfg(feature = "particles2d")]
-pub type Particle2D = Particle<Vec2>;
-
 impl<V> Particle<V> {
     /// A newborn particle at `position` moving at `velocity` for `lifetime`
     /// seconds: white, size one, unrotated.

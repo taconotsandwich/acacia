@@ -20,10 +20,8 @@ fn default_emitter_takes_its_cap_from_the_effect() {
 
 #[test]
 fn a_non_zero_component_cap_overrides_the_effect() {
-    let mut emitter = CpuParticleSystem3D {
-        max_particles: 12,
-        ..Default::default()
-    };
+    let mut emitter = CpuParticleSystem3D::default();
+    emitter.max_particles = 12;
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 12);
     // Overriding upward is allowed too: the component is the instance's say.
     emitter.max_particles = 96;

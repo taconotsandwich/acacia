@@ -1,10 +1,21 @@
 use super::*;
 
+#[cfg(feature = "particles2d")]
+use crate::particles2d::CpuParticleSystem2D;
+#[cfg(all(feature = "particles2d", not(feature = "particles3d")))]
+use crate::particles2d::GpuParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
+#[cfg(feature = "particles3d")]
+use glam::Quat;
+
 mod test_helpers;
 use acacia_core::AssetId;
+use acacia_loader::Handle;
 use glam::Vec3;
 
 use crate::effect::Burst;
+use crate::parameters::ParameterValue;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
 
@@ -84,10 +95,10 @@ fn new_records_effect_id_and_starts_playing() {
 fn taking_event_buffers_preserves_internal_capacity() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.core.death_events.reserve(4);
-    let death_capacity = emitter.core.death_events.capacity();
+    emitter.core_mut().death_events.reserve(4);
+    let death_capacity = emitter.core().death_events.capacity();
     emitter
-        .core
+        .core_mut()
         .death_events
         .push(crate::events::ParticleDeathEvent::new(
             Vec3::ONE,
@@ -97,13 +108,13 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
     let deaths = emitter.take_death_events();
     assert_eq!(deaths.len(), 1);
-    assert!(emitter.core.death_events.is_empty());
-    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
+    assert!(emitter.core().death_events.is_empty());
+    assert_eq!(emitter.core().death_events.capacity(), death_capacity);
 
-    emitter.core.collision_events.reserve(4);
-    let collision_capacity = emitter.core.collision_events.capacity();
+    emitter.core_mut().collision_events.reserve(4);
+    let collision_capacity = emitter.core().collision_events.capacity();
     emitter
-        .core
+        .core_mut()
         .collision_events
         .push(crate::events::ParticleCollisionEvent::new(
             Vec3::ZERO,
@@ -113,18 +124,21 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
     let collisions = emitter.take_collision_events();
     assert_eq!(collisions.len(), 1);
-    assert!(emitter.core.collision_events.is_empty());
-    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core().collision_events.is_empty());
+    assert_eq!(
+        emitter.core().collision_events.capacity(),
+        collision_capacity
+    );
 }
 
 #[test]
 fn draining_event_buffers_preserves_internal_capacity() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.core.death_events.reserve(4);
-    let death_capacity = emitter.core.death_events.capacity();
+    emitter.core_mut().death_events.reserve(4);
+    let death_capacity = emitter.core().death_events.capacity();
     emitter
-        .core
+        .core_mut()
         .death_events
         .push(crate::events::ParticleDeathEvent::new(
             Vec3::ONE,
@@ -134,13 +148,13 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
     let deaths = emitter.drain_death_events().count();
     assert_eq!(deaths, 1);
-    assert!(emitter.core.death_events.is_empty());
-    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
+    assert!(emitter.core().death_events.is_empty());
+    assert_eq!(emitter.core().death_events.capacity(), death_capacity);
 
-    emitter.core.collision_events.reserve(4);
-    let collision_capacity = emitter.core.collision_events.capacity();
+    emitter.core_mut().collision_events.reserve(4);
+    let collision_capacity = emitter.core().collision_events.capacity();
     emitter
-        .core
+        .core_mut()
         .collision_events
         .push(crate::events::ParticleCollisionEvent::new(
             Vec3::ZERO,
@@ -150,8 +164,11 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
     let collisions = emitter.drain_collision_events().count();
     assert_eq!(collisions, 1);
-    assert!(emitter.core.collision_events.is_empty());
-    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core().collision_events.is_empty());
+    assert_eq!(
+        emitter.core().collision_events.capacity(),
+        collision_capacity
+    );
 }
 
 #[test]
@@ -274,10 +291,8 @@ fn auto_play_true_default_starts_playing() {
 /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
 /// back in.
 fn deserialize_emitter_with_auto_play(auto_play: bool) -> Emitter {
-    let emitter = Emitter {
-        auto_play,
-        ..Default::default()
-    };
+    let mut emitter = Emitter::default();
+    emitter.auto_play = auto_play;
     let json = serde_json::to_string(&emitter).expect("serialize");
     serde_json::from_str(&json).expect("deserialize")
 }
@@ -365,7 +380,7 @@ fn gpu_plans_release_the_cpu_rate() {
     }
     assert_eq!(total, 100);
     assert_eq!(
-        emitter.core.particles.count(),
+        emitter.core().particles.count(),
         0,
         "the CPU buffer stays empty"
     );
@@ -480,9 +495,9 @@ fn a_gpu_emitter_counts_what_the_device_reported() {
 
 /// [`EmitParams3D`](crate::EmitParams3D) or its 2D twin, for [`GpuEmitter`].
 #[cfg(feature = "particles3d")]
-type GpuEmitParams = crate::emitter::EmitParams3D;
+type GpuEmitParams = crate::particles3d::EmitParams3D;
 #[cfg(not(feature = "particles3d"))]
-type GpuEmitParams = crate::emitter::EmitParams2D;
+type GpuEmitParams = crate::particles2d::EmitParams2D;
 
 /// A one-shot effect: `count` particles at the start, living `lifetime`.
 fn burst_once(count: u32, lifetime: f32) -> ParticleEffect {

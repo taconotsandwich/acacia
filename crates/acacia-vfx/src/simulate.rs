@@ -43,10 +43,6 @@ use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext, Op, sheet_frame};
 use crate::effect::ParticleEffect;
-#[cfg(feature = "particles2d")]
-use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::emitter::{
     EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
     ParticleSystemExt, PlanInputs, RunState, StepScratch,

@@ -23,7 +23,7 @@ fn skipped_device_steps_cannot_finish_retained_particles_or_release_their_budget
         emitter.return_gpu_plan(plan);
     }
     assert_eq!(emitter.state(), EmitterState::Finishing);
-    assert_eq!(emitter.core.budget_count(), 5);
+    assert_eq!(emitter.core().budget_count(), 5);
     for _ in 0..10 {
         let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);
         submit(&mut emitter, plan);
@@ -67,7 +67,7 @@ fn seeking_the_parent_does_not_expire_its_paused_children() {
     emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
     let plan = emitter.take_gpu_plan();
     submit(&mut emitter, plan);
-    assert_eq!(emitter.core.gpu.child_admissions.count(), 1);
+    assert_eq!(emitter.core().gpu.child_admissions.count(), 1);
 
     emitter.simulate(5.0, false);
     emitter.simulate_compiled(&effect, 0.1, inputs());
@@ -80,5 +80,5 @@ fn seeking_the_parent_does_not_expire_its_paused_children() {
     emitter.play();
     emitter.simulate_compiled(&effect, 0.1, inputs());
     assert_eq!(emitter.state(), EmitterState::Finishing);
-    assert_eq!(emitter.core.gpu.child_admissions.count(), 1);
+    assert_eq!(emitter.core().gpu.child_admissions.count(), 1);
 }

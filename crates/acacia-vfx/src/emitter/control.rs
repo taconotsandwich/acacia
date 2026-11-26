@@ -81,13 +81,6 @@ pub struct EmitParams<V> {
     pub apply_shape_to_position: bool,
 }
 
-/// [`EmitParams`] for a 3D particle system.
-#[cfg(feature = "particles3d")]
-pub type EmitParams3D = EmitParams<Vec3>;
-/// [`EmitParams`] for a 2D particle system.
-#[cfg(feature = "particles2d")]
-pub type EmitParams2D = EmitParams<Vec2>;
-
 impl<V> Default for EmitParams<V> {
     fn default() -> Self {
         Self::new()

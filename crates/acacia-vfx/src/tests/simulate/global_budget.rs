@@ -6,6 +6,19 @@ fn begin_budget(world: &mut World) {
     let mut system = vfx_budget_begin_frame.into_system();
     system.initialize(world);
     system.run(world);
+    account_budget::<CpuParticleSystem3D>(world);
+    account_budget::<GpuParticleSystem3D>(world);
+    #[cfg(feature = "particles2d")]
+    {
+        account_budget::<CpuParticleSystem2D>(world);
+        account_budget::<GpuParticleSystem2D>(world);
+    }
+}
+
+fn account_budget<C: ParticleSystemComponent>(world: &mut World) {
+    let mut system = vfx_budget_account::<C>.into_system();
+    system.initialize(world);
+    system.run(world);
 }
 
 fn register_budget_components(world: &mut World) {

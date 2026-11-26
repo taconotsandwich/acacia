@@ -46,6 +46,10 @@ mod loader;
 mod lod;
 mod node_descriptors;
 mod parameters;
+#[cfg(feature = "particles2d")]
+mod particles2d;
+#[cfg(feature = "particles3d")]
+mod particles3d;
 mod plugin;
 mod random;
 mod render;
@@ -77,10 +81,6 @@ pub use effect::{
     ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
     SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
-#[cfg(feature = "particles2d")]
-pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
-#[cfg(feature = "particles3d")]
-pub use emitter::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 pub use emitter::{
     EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior,
 };
@@ -92,6 +92,10 @@ pub use lod::LodConfig;
 pub use parameters::{
     ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
 };
+#[cfg(feature = "particles2d")]
+pub use particles2d::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
+#[cfg(feature = "particles3d")]
+pub use particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::{
     CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget,
@@ -125,6 +129,8 @@ pub mod unstable {
         pub use crate::buffer::ParticleVec;
         pub use crate::emitter::system;
         pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
+        pub use crate::plugin::PARTICLE_BUDGET_ACCOUNT_SET;
+        pub use crate::simulate::vfx_budget_account;
         pub use crate::space::SimVec;
     }
 

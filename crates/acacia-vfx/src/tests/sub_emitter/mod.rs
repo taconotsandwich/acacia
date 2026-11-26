@@ -7,10 +7,12 @@ use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
 #[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D, StopBehavior};
+use crate::emitter::StopBehavior;
 use crate::emitter::{ParticleSystemComponent, ParticleSystemExt};
 #[cfg(feature = "particles3d")]
 use crate::events::{CollisionMode, CollisionProvider};
+#[cfg(feature = "particles3d")]
+use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::test_support::rate_effect;
 #[cfg(feature = "particles3d")]
 use crate::test_support::step_colliding;
@@ -373,7 +375,7 @@ fn a_childs_own_sub_emitters_are_not_released() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn a_2d_emitter_releases_children_the_same_way() {
-    use crate::emitter::CpuParticleSystem2D;
+    use crate::particles2d::CpuParticleSystem2D;
 
     let child_id = child_ref();
     let parent = parent_effect(3, vec![sub(SubEmitterEventDesc::Birth, child_id, 2)]);

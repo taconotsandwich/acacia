@@ -2,9 +2,11 @@ use super::*;
 use crate::effect::{Burst, EmitterShapeDesc};
 #[cfg(feature = "particles3d")]
 use crate::effect::{GravityModifier, MeshRef, ModifierDesc, RenderMode};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::events::CollisionMode;
+#[cfg(feature = "particles2d")]
+use crate::particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
+#[cfg(feature = "particles3d")]
+use crate::particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::test_support::{Env, step_env};
 #[cfg(feature = "particles3d")]
 use crate::test_support::{step_colliding, step_with};
