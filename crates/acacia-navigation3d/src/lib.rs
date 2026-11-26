@@ -5,6 +5,7 @@
 pub mod bake;
 pub mod bvh;
 mod cluster;
+pub mod config;
 pub mod events;
 pub mod navmesh;
 pub mod obstacle;

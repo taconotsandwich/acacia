@@ -15,39 +15,6 @@ use serde::Serialize;
 use crate::agent_type::AgentType;
 use crate::area::NavMeshArea;
 
-/// Bake defaults shared by all agent types. Mirrors `[navigation.bake]` in
-/// `acacia.toml`. These are the engine's voxel bake defaults: the 3D bake
-/// settings take their default from this value.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct NavigationBakeDefaults {
-    /// Voxel cell size (horizontal).
-    pub cell_size: f32,
-    /// Voxel cell height (vertical).
-    pub cell_height: f32,
-    /// Minimum region area in voxel cells.
-    pub min_region_area: u32,
-    /// Merge threshold for small regions.
-    pub merge_region_area: u32,
-    /// Maximum edge length in the polygon mesh.
-    pub max_edge_length: f32,
-    /// Maximum simplification error during contour tracing.
-    pub max_simplification_error: f32,
-}
-
-impl Default for NavigationBakeDefaults {
-    fn default() -> Self {
-        Self {
-            cell_size: 0.3,
-            cell_height: 0.2,
-            min_region_area: 8,
-            merge_region_area: 20,
-            max_edge_length: 12.0,
-            max_simplification_error: 1.3,
-        }
-    }
-}
-
 /// RVO defaults shared by all agents. Mirrors `[navigation.avoidance]` in
 /// `acacia.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -80,9 +47,6 @@ pub struct NavigationConfig {
     /// User-defined area types (indices 3-63).
     #[serde(default)]
     pub areas: Vec<NavMeshArea>,
-    /// Default bake settings applied when a surface does not override them.
-    #[serde(default)]
-    pub bake: NavigationBakeDefaults,
     /// Default RVO parameters.
     #[serde(default)]
     pub avoidance: NavigationAvoidanceDefaults,

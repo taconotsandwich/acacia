@@ -36,12 +36,12 @@ pub use incremental::{Aabb3D, rebake_region};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationBakeDefaults;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::bvh::NavBvh;
+use crate::config::NavigationBakeDefaults;
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
@@ -146,27 +146,7 @@ pub struct NavMeshBakeSettings3D {
 
 impl Default for NavMeshBakeSettings3D {
     fn default() -> Self {
-        Self::from(&NavigationBakeDefaults::default())
-    }
-}
-
-impl From<&NavigationBakeDefaults> for NavMeshBakeSettings3D {
-    /// The project's `[navigation.bake]` defaults, with the built-in values
-    /// for the fields the project table does not carry.
-    fn from(defaults: &NavigationBakeDefaults) -> Self {
-        Self {
-            cell_size: defaults.cell_size,
-            cell_height: defaults.cell_height,
-            min_region_area: defaults.min_region_area,
-            merge_region_area: defaults.merge_region_area,
-            max_edge_length: defaults.max_edge_length,
-            max_simplification_error: defaults.max_simplification_error,
-            max_verts_per_poly: 6,
-            detail_sample_distance: 6.0,
-            detail_sample_max_error: 1.0,
-            bounds: None,
-            two_sided_surfaces: false,
-        }
+        NavigationBakeDefaults::default().to_bake_settings()
     }
 }
 

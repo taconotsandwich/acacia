@@ -586,7 +586,7 @@
     <Compile Include="Enablement/NavMeshSurface2D.g.cs" />
     <Compile Include="Navigation2D/NavPath2D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION'))))">
     <Compile Include="Navigation/NavDebugConfig.cs" />
     <Compile Include="Navigation/NavAreaCosts.cs" />
     <Compile Include="Navigation/NavigationGuards.cs" />

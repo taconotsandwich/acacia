@@ -665,7 +665,7 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-navigation2d", "acacia-navigation3d"]]
+requirements = [["acacia-navigation"]]
 files = [
   "Navigation/NavDebugConfig.cs",
   "Navigation/NavAreaCosts.cs",

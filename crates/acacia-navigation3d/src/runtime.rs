@@ -8,6 +8,7 @@ use acacia_navigation::runtime::{
     NAV_RVO_STEP_SET, install_navigation_runtime,
 };
 
+use crate::config::NavigationConfig3D;
 use crate::events::OffMeshLinkTraversal;
 use crate::obstacle::{
     NavigationObstacleObservations, apply_navigation_obstacles_system,
@@ -29,6 +30,7 @@ pub(crate) fn install_navigation_world(app: &mut App) {
         return;
     }
 
+    app.register_settings::<NavigationConfig3D>();
     app.add_resource(NavigationWorld3D::new());
     app.add_resource(Avoidance3D::default());
     app.add_resource(NavigationObstacleObservations::default());
