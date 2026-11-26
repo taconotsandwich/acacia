@@ -1,23 +1,21 @@
 //! The systems tests that reach input and not paint: they route pointer, key
-//! or accessibility events, or hit test.
+//! or accessibility events.
 
-use super::hit_test::canvas_pointer_position;
 use crate::popup::UiPopupAnchor;
 use crate::systems::tests::*;
 use crate::systems::*;
+use crate::tests::px_value;
+use acacia_ui_api::UiPointerType;
 
 pub(in crate::systems) mod keyed;
 mod pointer_order;
 pub(in crate::systems) mod table;
-include!("layout_and_cache.rs");
-include!("pointer.rs");
 include!("pointer_scale.rs");
 include!("pointer_identity.rs");
 include!("gestures.rs");
 include!("drag.rs");
 include!("cursor.rs");
 include!("cursor_picture.rs");
-include!("interaction_policy.rs");
 include!("window_routing.rs");
 pub(in crate::systems) mod event_delivery;
 pub(in crate::systems) mod key_claims;
@@ -57,7 +55,4 @@ include!("popup_authored.rs");
 pub(in crate::systems) mod popup_tooltip;
 include!("inline_layout.rs");
 include!("accessibility.rs");
-include!("presentation_geometry.rs");
-include!("transforms.rs");
-include!("transforms_3d.rs");
 include!("panels.rs");

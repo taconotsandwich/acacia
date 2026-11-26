@@ -1,14 +1,12 @@
 //! The systems tests that reach both paint and input: they paint a frame and
-//! route events or hit test against what it drew.
+//! route events against what it drew.
 
+use crate::popup::UiPopupAnchor;
 use crate::systems::input::tests::*;
 use crate::systems::paint::tests::*;
 use crate::systems::tests::*;
 use crate::systems::*;
 use crate::tests::px_value;
-
-mod grid_placement;
-mod stacking_tests;
 
 mod gallery;
 mod retained_collections;
@@ -36,12 +34,4 @@ include!("scrolling.rs");
 include!("scrollbars.rs");
 include!("scrollbar_style.rs");
 include!("scrollbar_buttons.rs");
-include!("overflow.rs");
-include!("clip_tree.rs");
-include!("clip_path.rs");
-include!("popups.rs");
-include!("visual_order.rs");
-include!("inline_layout.rs");
-include!("transforms.rs");
-include!("hit_test_alpha.rs");
 include!("split.rs");

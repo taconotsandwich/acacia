@@ -391,7 +391,7 @@ pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<sc
 /// the bar of a box outside it, the pointer is on the popup, not on the bar.
 fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
     let view = state.view();
-    super::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
+    crate::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
         state.popups.iter().any(|popup| {
             super::focus::contains(view, popup.node, top)
                 && !super::focus::contains(view, popup.node, node)

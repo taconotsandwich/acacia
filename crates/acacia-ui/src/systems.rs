@@ -21,6 +21,7 @@ pub(crate) mod coordinates;
 pub(crate) mod focus;
 mod focus_actions;
 pub(crate) mod geometry;
+mod hit_test;
 pub(crate) mod inline_layout;
 mod input;
 pub(crate) mod layout;
@@ -106,10 +107,8 @@ pub use canvas_sync::{
     ui_canvas_sync_system,
 };
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
-pub use input::{
-    UiPointerCapture, canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
-    ui_accessibility_action_system, ui_input_system,
-};
+pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use input::{UiPointerCapture, ui_accessibility_action_system, ui_input_system};
 pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect,

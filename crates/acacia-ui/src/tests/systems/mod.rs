@@ -1,5 +1,7 @@
 //! The systems tests that need neither paint nor input: they mount, style,
-//! lay out and animate documents.
+//! lay out, animate and hit test documents.
+
+use crate::systems::hit_test::canvas_pointer_position;
 
 pub(super) mod draw_list;
 mod inline_spans;
@@ -11,6 +13,7 @@ include!("frame_scope_and_scratch.rs");
 include!("pointer.rs");
 include!("style.rs");
 include!("gestures.rs");
+include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
@@ -32,6 +35,7 @@ mod snapshot;
 pub(super) mod tree;
 pub(super) mod virtual_list;
 include!("scroll_into_view.rs");
+include!("overflow.rs");
 include!("popups.rs");
 include!("visual_order.rs");
 include!("inline_layout.rs");

@@ -4,7 +4,7 @@
 // twice.
 
 /// Paint `body` over a canvas that paints nothing of its own.
-pub(in crate::systems) fn clipped_canvas(body: &str) -> (World, acacia_core::Entity) {
+fn clipped_canvas(body: &str) -> (World, acacia_core::Entity) {
     let html = format!(
         concat!(
             "<style>",
@@ -31,7 +31,7 @@ const CLIP_RULES: &str = concat!(
     " overflow: hidden; background-color: #00ff00; }"
 );
 
-pub(in crate::systems) const NESTED: &str = r#"<div id="outer"><div id="inner"></div></div>"#;
+const NESTED: &str = r#"<div id="outer"><div id="inner"></div></div>"#;
 
 /// A box nests its clip inside whatever already clipped it, and says only its
 /// own rectangle: the chain behind it is the tree, and the scissor a batch is
@@ -121,6 +121,41 @@ fn an_unclipped_document_leaves_every_batch_at_the_root() {
     for batch in &draw_list.batches {
         assert_eq!(batch.clip, ClipId::ROOT);
         assert_eq!(draw_list.scissor(batch), None);
+    }
+}
+
+/// Hit testing walks the same tree the batches name, so the pointer reaches a
+/// box exactly where its scissor lets it paint and nowhere else.
+#[test]
+fn the_pointer_stops_where_the_scissor_does() {
+    let (world, entity) = clipped_canvas(NESTED);
+    let inner = node_index(&world, entity, "#inner");
+    let scissor = {
+        let draw_list = world.resource::<UiDrawList>();
+        draw_list
+            .scissor(&draw_list.batches[1])
+            .expect("the inner box is clipped")
+    };
+
+    let state = canvas(&world, entity);
+    // Every probe is inside the inner box's own border box, so the only thing
+    // that can turn one away is the clip it sits under.
+    for point in [
+        [60.0, 60.0],
+        [95.0, 95.0],
+        [120.0, 60.0],
+        [60.0, 120.0],
+        [140.0, 140.0],
+    ] {
+        let painted = point[0] > scissor[0] as f32
+            && point[0] < (scissor[0] + scissor[2]) as f32
+            && point[1] > scissor[1] as f32
+            && point[1] < (scissor[1] + scissor[3]) as f32;
+        assert_eq!(
+            hit_test_canvas_at(&state, point) == Some(inner),
+            painted,
+            "{point:?} against scissor {scissor:?}"
+        );
     }
 }
 

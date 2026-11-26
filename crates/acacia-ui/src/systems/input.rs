@@ -2,11 +2,10 @@ use std::collections::HashMap;
 
 use acacia_ecs::World;
 use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase, UiPropertyId};
-use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_paint::{ClipId, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
-use acacia_ui_style::{Display, PseudoState, UserSelect, Visibility};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_paint::UiScreenCameraAuthoringPreview;
+use acacia_ui_style::{PseudoState, UserSelect};
 use acacia_window::WindowId;
-use glam::{Mat4, Vec3, Vec4};
 
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
@@ -19,10 +18,11 @@ use super::controls::{
     nearest_interactive_control,
 };
 use super::focus::{self, UiFocusModality, focus_target, push_focus_change, seat_focus};
+use super::hit_test::{hit_test_canvas_at, window_position_from_canvas};
 use super::scroll;
 use super::{
-    UiActionSource, UiFrameContext, authoring_screen_camera_target, canvas_layout_size,
-    push_text_changed, push_ui_event, screen_camera_viewport_for_state, ui_frame_context,
+    UiActionSource, UiFrameContext, push_text_changed, push_ui_event,
+    screen_camera_viewport_for_state, ui_frame_context,
 };
 
 mod cancel;
@@ -55,10 +55,8 @@ mod window;
 
 pub use capture::UiPointerCapture;
 use clipboard::{ClipboardIntent, apply_clipboard_frame};
-use hit_test::canvas_pointer_positions;
-pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 use hit_test::{
-    node_accepts_input, release_lands, window_position_from_canvas, world_space_pointer_positions,
+    canvas_pointer_positions, node_accepts_input, release_lands, world_space_pointer_positions,
 };
 pub use platform::ui_accessibility_action_system;
 pub use system::ui_input_system;

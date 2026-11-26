@@ -16,9 +16,9 @@
 use acacia_core::Entity;
 
 use super::frame::{PointerFrame, PointerFrames};
-use super::hit_test::on_open_popup;
 use super::scroll::wheel::Reach;
 use super::*;
+use crate::systems::hit_test::on_open_popup;
 
 /// Where every pointer is on each canvas of one window, in that canvas's own
 /// space, and `None` where the canvas does not see it.

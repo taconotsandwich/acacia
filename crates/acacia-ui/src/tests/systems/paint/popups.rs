@@ -19,7 +19,7 @@ use crate::popup::{OpenPopup, UiPopupAnchor};
 /// drawn under `#cover` and takes 30 pixels of the column's flow, and it is
 /// cut off at the column's own edge. `#anchor` is what it opens against, and
 /// `#cover` is 200x150 so that it lies over where the popup opens.
-pub(in crate::systems) const POPUP_DOC: &str = r#"<html><head><style>
+const POPUP_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #column {
   position: absolute; left: 0; top: 0;
@@ -39,12 +39,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// The size of each box in [`POPUP_DOC`] that paints, which is how a test
 /// names one in the draw list: no two of them are the same size.
-pub(in crate::systems) const MENU: [f32; 2] = [60.0, 30.0];
+const MENU: [f32; 2] = [60.0, 30.0];
 const AFTER: [f32; 2] = [10.0, 10.0];
 const COVER: [f32; 2] = [200.0, 150.0];
 
 /// A canvas holding [`POPUP_DOC`], placed and painted once.
-pub(in crate::systems) fn popup_canvas() -> (World, acacia_core::Entity) {
+fn popup_canvas() -> (World, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(POPUP_DOC, 200, 200);
     ui_popup_placement_system(&mut world);
     ui_paint_system(&mut world);
@@ -54,7 +54,7 @@ pub(in crate::systems) fn popup_canvas() -> (World, acacia_core::Entity) {
 /// Everything a frame does after a popup opened or closed, in schedule order:
 /// the styles the change made stale, the layout those change, the placement
 /// that reads the settled boxes, and the paint that draws the answer.
-pub(in crate::systems) fn popup_frame(world: &mut World) {
+fn popup_frame(world: &mut World) {
     ui_style_resolution_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);
@@ -63,7 +63,7 @@ pub(in crate::systems) fn popup_frame(world: &mut World) {
 }
 
 /// Open `#menu` against `anchor` and run the frame that shows it.
-pub(in crate::systems) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UiPopupAnchor) -> u32 {
+fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UiPopupAnchor) -> u32 {
     let menu = node_index(world, entity, "#menu");
     world
         .resource_mut::<UiDocumentStore>()
@@ -76,7 +76,7 @@ pub(in crate::systems) fn open_menu(world: &mut World, entity: acacia_core::Enti
 
 /// Where the one rect of `size` was drawn, and how far into the draw list it
 /// is. Order is what a later box being over an earlier one means.
-pub(in crate::systems) fn drawn(world: &World, size: [f32; 2]) -> (usize, [f32; 2]) {
+fn drawn(world: &World, size: [f32; 2]) -> (usize, [f32; 2]) {
     let list = world.resource::<UiDrawList>();
     let mut found = None;
     for (index, rect) in list.rect_instances.iter().enumerate() {
@@ -86,6 +86,15 @@ pub(in crate::systems) fn drawn(world: &World, size: [f32; 2]) -> (usize, [f32; 
         }
     }
     found.unwrap_or_else(|| panic!("a box of {size:?} should be drawn"))
+}
+
+/// Whether any box of `size` was drawn at all.
+fn was_drawn(world: &World, size: [f32; 2]) -> bool {
+    world
+        .resource::<UiDrawList>()
+        .rect_instances
+        .iter()
+        .any(|rect| rect.size == size)
 }
 
 /// The scissor the batch holding rect `index` carries.
@@ -139,6 +148,31 @@ pub(in crate::systems) fn an_open_popup_is_placed_against_the_anchor_it_was_give
 }
 
 #[test]
+fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
+    let markup = POPUP_DOC.replace(
+        "overflow: hidden;",
+        "overflow: hidden; transform: scale(2);",
+    );
+    let (mut world, entity) = input_canvas(&markup, 200, 200);
+    let anchor = node_index(&world, entity, "#anchor");
+    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let state = canvas(&world, entity);
+    let rect = crate::systems::coordinates::absolute_layout_rect(
+        state.view(),
+        &state.layout_tree,
+        &state.inline_layout,
+        menu,
+    )
+    .expect("the popup has a layout box");
+    assert_eq!(
+        [rect.x, rect.y, rect.width, rect.height],
+        [80.0, 110.0, 60.0, 30.0]
+    );
+    assert_eq!(hit_test_canvas_at(&state, [90.0, 120.0]), Some(menu));
+    assert_eq!(drawn(&world, MENU).1, [80.0, 110.0]);
+}
+
+#[test]
 fn an_open_popup_is_drawn_over_the_boxes_it_was_written_among() {
     let (mut world, entity) = popup_canvas();
 
@@ -171,6 +205,34 @@ fn an_open_popup_is_drawn_over_the_boxes_it_was_written_among() {
         None,
         "outside the clip of the column it was written in, which it is now \
          drawn well past the bottom of"
+    );
+}
+
+#[test]
+fn an_open_popup_is_hit_before_the_boxes_it_covers() {
+    let (mut world, entity) = popup_canvas();
+    let cover = node_index(&world, entity, "#cover");
+
+    assert_eq!(
+        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        Some(cover),
+        "closed, nothing of the popup is there: the point is 80 pixels below \
+         the column that holds it and clipped out of it besides"
+    );
+
+    let anchor = node_index(&world, entity, "#anchor");
+    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+
+    assert_eq!(
+        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        Some(menu),
+        "open, the popup is over the box that covers it and outside the clip \
+         it was written inside, so the pointer reaches it"
+    );
+    assert_eq!(
+        hit_test_canvas_at(&canvas(&world, entity), [100.0, 20.0]),
+        Some(cover),
+        "and the place it used to be is the document's again"
     );
 }
 
@@ -218,5 +280,32 @@ fn a_popup_anchored_to_a_point_opens_at_it() {
         [10.0, 40.0],
         "a point is a box of no size, so below it is at it: what a popup opened \
          where a pointer was has to anchor to, once the pointer has moved on"
+    );
+}
+
+#[test]
+fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
+    let (mut world, entity) = popup_canvas();
+    let anchor = node_index(&world, entity, "#anchor");
+    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let column = node_index(&world, entity, "#column");
+
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted")
+        .set_visible_at(column, false);
+    popup_frame(&mut world);
+
+    assert!(
+        !was_drawn(&world, MENU),
+        "a popup is projected out of its author's flow and not out of its \
+         author's document, so a subtree that is not showing takes the popups \
+         opened inside it with it"
+    );
+    assert_ne!(
+        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        Some(menu),
+        "and what is not drawn is not pointed at"
     );
 }
