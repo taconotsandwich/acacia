@@ -3315,6 +3315,8 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "glam 0.34.2",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

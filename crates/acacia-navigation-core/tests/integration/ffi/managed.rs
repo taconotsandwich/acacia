@@ -3,9 +3,6 @@ use std::time::{Duration, Instant};
 use acacia_ecs::world::World;
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::ffi::managed::FfiNavMeshHit;
-use acacia_navigation_core::ffi::managed::bake::{
-    FfiNavMeshBakeSettings, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
-};
 use acacia_navigation_core::ffi::managed::path::{
     acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
     acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
@@ -343,25 +340,4 @@ fn ffi_layout_size_align() {
     // FfiNavMeshHit = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
     assert_eq!(std::mem::size_of::<FfiNavMeshHit>(), 36);
     assert_eq!(std::mem::align_of::<FfiNavMeshHit>(), 4);
-}
-
-#[test]
-fn ffi_bake_settings_layout() {
-    // Must match the bindgen-generated struct on the C# side, 40 bytes
-    // total with explicit padding bytes so the layout is identical
-    // across alignment boundaries.
-    assert_eq!(std::mem::size_of::<FfiNavMeshBakeSettings>(), 40);
-    assert_eq!(std::mem::align_of::<FfiNavMeshBakeSettings>(), 4);
-}
-
-#[test]
-fn ffi_bake_tiled_count_invalid_handle_returns_minus_one() {
-    assert_eq!(acacia_nav_bake_tiled_count(0), -1);
-    assert_eq!(acacia_nav_bake_tiled_count(u64::MAX), -1);
-}
-
-#[test]
-fn ffi_bake_tiled_destroy_invalid_handle_is_safe() {
-    assert!(!acacia_nav_bake_tiled_destroy(0));
-    assert!(!acacia_nav_bake_tiled_destroy(u64::MAX));
 }

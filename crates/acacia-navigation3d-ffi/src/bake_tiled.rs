@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use crate::TileCoord;
-use crate::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_navigation_core::TileCoord;
+use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 
-use super::{ERROR_INVALID_ARG, TRUNCATED};
+use acacia_navigation_core::ffi::{ERROR_INVALID_ARG, TRUNCATED};
 
 // =========================================================================
 // Tile-aware bake FFI (wrap-and-split, iterator-handle pattern).
@@ -107,7 +107,7 @@ fn insert_bake_tiled_output(output: TiledBakeOutput3D) -> u64 {
 }
 
 /// Sibling of [`insert_bake_tiled_output`] reachable from
-/// [`crate::ffi::navigation_builder`]. The two callers funnel through the
+/// [`crate::navigation_builder`]. The two callers funnel through the
 /// same registry so the existing `_count` / `_get_tile` / `_copy_bytes` /
 /// `_destroy` exports work uniformly regardless of whether the iterator
 /// handle came from the flat bake export or the builder bake export.

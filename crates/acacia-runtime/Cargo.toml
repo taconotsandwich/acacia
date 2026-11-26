@@ -23,7 +23,7 @@ profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-test-fixtures = ["acacia-navigation-core?/test-fixtures", "acacia-script-cs?/test-fixtures"]
+test-fixtures = ["acacia-script-cs?/test-fixtures"]
 # The test surfaces of whichever packages are on: renderer configs written back
 # out, standalone mixers, and UI documents compiled from markup. Windowed tests
 # select Linux backends through weak forwards, like the window host's defaults.

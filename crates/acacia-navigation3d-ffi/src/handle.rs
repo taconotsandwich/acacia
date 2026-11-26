@@ -3,7 +3,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, report};
 use glam::Vec3;
 
-use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool, registry};
+use crate::registry;
+use acacia_navigation_core::ffi::{
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool,
+};
 
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)

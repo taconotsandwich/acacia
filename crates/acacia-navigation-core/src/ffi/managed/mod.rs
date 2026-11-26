@@ -68,5 +68,3 @@ pub fn write_path_into_buffer(
 }
 
 pub mod path;
-
-pub mod bake;

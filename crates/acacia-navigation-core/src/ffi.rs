@@ -1,23 +1,9 @@
-//! The navigation domain's C ABI surface.
+//! The navigation domain's C ABI surface shared by both dimensions.
 //!
-//! Minimal FFI for [`crate::TiledNavMesh3D`]. Exposes the small surface needed
-//! for a script-side host to drive a tiled navmesh: create a container, stream
-//! tile blobs in/out, pathfind across the loaded set, and register the
-//! container with the world's [`crate::NavigationWorld`] so dimension-owned
-//! agents pathfind against it.
-//!
-//! Tiled navmesh instances are tracked in a process-global registry keyed
-//! by an opaque `u64` handle so the C# side can hold a single integer
-//! reference. The registry uses a [`std::sync::Mutex`] for thread safety;
-//! lookups are short-lived so contention is negligible. Each entry owns an
-//! `Arc<TiledNavMeshQuery3D>` so finds are cheap and lock-free outside the
-//! registry boundary.
-//!
-//! Registration with the engine's [`crate::NavigationWorld`] shares the same
-//! `Arc<TiledNavMesh3D>` as the handle registry, so tile load/unload events
-//! on either side are visible to ECS agents without re-registration. The
-//! [`crate::TiledNavMesh3D`] generation counter drives per-agent path
-//! invalidation.
+//! The path queries, the area-cost pair and the debug-config exports that the
+//! 2D and the 3D managed APIs both call, plus the status codes and helpers the
+//! dimension FFI crates build on. The tiled navmesh, builder, tiled bake and
+//! debug-stats exports are 3D-only and live in `acacia-navigation3d-ffi`.
 //!
 //! The table at the bottom of this module is what keeps the symbols alive
 //! through a link that would otherwise garbage-collect them.
@@ -53,10 +39,6 @@ pub fn ffi_bool(value: bool) -> u8 {
 }
 
 pub mod managed;
-use managed::bake::{
-    acacia_nav_bake_tiled_copy_bytes, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
-    acacia_nav_bake_tiled_get_tile,
-};
 use managed::path::{
     acacia_nav_find_path, acacia_nav_find_path_async, acacia_nav_get_area_cost,
     acacia_nav_is_reachable, acacia_nav_path_handle_destroy, acacia_nav_path_handle_is_complete,
@@ -64,50 +46,15 @@ use managed::path::{
     acacia_nav_set_area_cost,
 };
 
-mod navigation_builder;
-use navigation_builder::{
-    acacia_nav_builder_add_area_modifier, acacia_nav_builder_add_obstacle_box,
-    acacia_nav_builder_add_obstacle_capsule, acacia_nav_builder_add_off_mesh_link,
-    acacia_nav_builder_add_surface, acacia_nav_builder_bake_tiled, acacia_nav_builder_clear,
-    acacia_nav_builder_create, acacia_nav_builder_destroy,
-};
-
 mod navigation_debug;
 use navigation_debug::{
-    acacia_nav_debug_get_flags, acacia_nav_debug_get_overlay_alpha, acacia_nav_debug_get_stats,
-    acacia_nav_debug_loaded_agent_types, acacia_nav_debug_set_enabled, acacia_nav_debug_set_flags,
-    acacia_nav_debug_set_overlay_alpha,
-};
-
-mod handle;
-mod registry;
-pub use handle::{
-    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
-    acacia_tiled_nav_load_tile_from_bytes, acacia_tiled_nav_unload_tile,
-};
-
-mod streaming;
-pub use streaming::{
-    acacia_tiled_nav_set_filesystem_source, acacia_tiled_nav_set_streaming_policy,
-    acacia_tiled_nav_set_streaming_policy_with_retry, acacia_tiled_nav_tick_streaming,
-};
-
-mod world;
-pub use world::{acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled};
-
-#[cfg(feature = "test-fixtures")]
-mod test_fixtures;
-#[cfg(feature = "test-fixtures")]
-pub use test_fixtures::{
-    acacia_test_world_install, acacia_test_world_register_component, acacia_test_world_uninstall,
-    acacia_tiled_nav_bake_test_grid_tile, acacia_tiled_nav_free_test_bytes,
+    acacia_nav_debug_get_flags, acacia_nav_debug_get_overlay_alpha, acacia_nav_debug_set_enabled,
+    acacia_nav_debug_set_flags, acacia_nav_debug_set_overlay_alpha,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "navigation",
     exports: [
-        acacia_nav_world_register_tiled,
-        acacia_nav_world_unregister_tiled,
         acacia_nav_find_path,
         acacia_nav_find_path_async,
         acacia_nav_path_handle_is_complete,
@@ -118,55 +65,17 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav_is_reachable,
         acacia_nav_set_area_cost,
         acacia_nav_get_area_cost,
-        acacia_nav_bake_tiled_count,
-        acacia_nav_bake_tiled_get_tile,
-        acacia_nav_bake_tiled_copy_bytes,
-        acacia_nav_bake_tiled_destroy,
-        acacia_nav_builder_create,
-        acacia_nav_builder_destroy,
-        acacia_nav_builder_clear,
-        acacia_nav_builder_add_surface,
-        acacia_nav_builder_add_obstacle_box,
-        acacia_nav_builder_add_obstacle_capsule,
-        acacia_nav_builder_add_area_modifier,
-        acacia_nav_builder_add_off_mesh_link,
-        acacia_nav_builder_bake_tiled,
         acacia_nav_debug_set_enabled,
         acacia_nav_debug_set_flags,
         acacia_nav_debug_get_flags,
         acacia_nav_debug_set_overlay_alpha,
         acacia_nav_debug_get_overlay_alpha,
-        acacia_nav_debug_loaded_agent_types,
-        acacia_nav_debug_get_stats,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_world_install,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_world_register_component,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_world_uninstall,
-        #[cfg(feature = "test-fixtures")]
-        acacia_tiled_nav_bake_test_grid_tile,
-        acacia_tiled_nav_create,
-        acacia_tiled_nav_destroy,
-        acacia_tiled_nav_find_path,
-        #[cfg(feature = "test-fixtures")]
-        acacia_tiled_nav_free_test_bytes,
-        acacia_tiled_nav_load_tile_from_bytes,
-        acacia_tiled_nav_set_filesystem_source,
-        acacia_tiled_nav_set_streaming_policy,
-        acacia_tiled_nav_set_streaming_policy_with_retry,
-        acacia_tiled_nav_tick_streaming,
-        acacia_tiled_nav_unload_tile,
     ],
 }
 
 pub fn register() {
     retain_domain_ffi_exports();
 }
-
-#[cfg(test)]
-#[path = "tests/ffi/builder.rs"]
-mod builder_tests;
 
 #[cfg(test)]
 #[path = "tests/ffi/debug.rs"]

@@ -237,6 +237,7 @@ test-fixtures = [
     "acacia-binary/authoring",
     "dep:acacia-loader",
     "acacia-loader/authoring",
+    "acacia-navigation3d-ffi?/test-fixtures",
 ]
 # What this crate's own tests and benches need from the package crates its
 # package features link. Off in shipped builds, and kept apart from

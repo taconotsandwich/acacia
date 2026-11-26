@@ -1,7 +1,7 @@
-use crate::AreaModifierShape;
-use crate::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
-use crate::obstacle::ObstacleShape3D;
-use crate::off_mesh_link::OffMeshLink;
+use acacia_navigation_core::AreaModifierShape;
+use acacia_navigation_core::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
+use acacia_navigation_core::obstacle::ObstacleShape3D;
+use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, report};

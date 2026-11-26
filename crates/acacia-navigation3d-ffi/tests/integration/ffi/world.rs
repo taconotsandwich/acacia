@@ -1,9 +1,10 @@
 //! Registration of tiled navmeshes onto the world's `NavigationWorld`.
 
 use acacia_navigation_core::NavigationWorld;
-use acacia_navigation_core::ffi::{
-    FFI_ERROR, FFI_FALSE, FFI_TRUE, acacia_nav_world_register_tiled,
-    acacia_nav_world_unregister_tiled, acacia_tiled_nav_create, acacia_tiled_nav_destroy,
+use acacia_navigation_core::ffi::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
+use acacia_navigation3d_ffi::{
+    acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled, acacia_tiled_nav_create,
+    acacia_tiled_nav_destroy,
 };
 
 #[test]

@@ -1,8 +1,8 @@
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
-use crate::ffi::managed::bake::FfiNavMeshBakeSettings;
-use crate::ffi::navigation_builder::{
+use crate::bake_tiled::FfiNavMeshBakeSettings;
+use crate::navigation_builder::{
     acacia_nav_builder_add_area_modifier, acacia_nav_builder_add_obstacle_box,
     acacia_nav_builder_add_obstacle_capsule, acacia_nav_builder_add_off_mesh_link,
     acacia_nav_builder_add_surface, acacia_nav_builder_bake_tiled, acacia_nav_builder_clear,
@@ -205,7 +205,7 @@ fn bake_tiled_rejects_bad_tile_size() {
 /// expect a non-zero iterator handle with a positive tile count.
 #[test]
 fn bake_tiled_round_trip() {
-    use crate::ffi::managed::bake::{acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
+    use crate::bake_tiled::{acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
     let h = acacia_nav_builder_create();
     let verts = [
         FfiVec3 {

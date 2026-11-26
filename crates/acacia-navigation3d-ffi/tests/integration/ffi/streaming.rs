@@ -1,6 +1,6 @@
 //! Streaming policy, tile source installation and the streaming tick.
 
-use acacia_navigation_core::ffi::{
+use acacia_navigation3d_ffi::{
     acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_set_filesystem_source,
     acacia_tiled_nav_set_streaming_policy, acacia_tiled_nav_tick_streaming,
 };

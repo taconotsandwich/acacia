@@ -1,31 +1,114 @@
-//! FFI bridge for navigation debug controls and runtime stats. Mirrors
+//! FFI bridge for the navigation debug controls. Mirrors
 //! `crates/acacia-bindgen/api/navigation_debug.toml`. Used by the
-//! (future) editor host to drive the navigation overlay and the
-//! Navigation window's loaded-navmesh table.
+//! (future) editor host to drive the navigation overlay.
 
-use acacia_scripting_core::FfiVec3;
+use crate::{NavDebugConfig, NavDebugFlags};
+use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::{StatusCode, report};
 
-/// FFI-safe mirror of [`acacia_navigation_core::NavMeshStats3D`]. Matches the
-/// `NavMeshStatsFfi` shape declared in
-/// `crates/acacia-bindgen/api/navigation_debug.toml`; bindgen's layout
-/// assertions verify the wire format against this Rust struct.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshStats {
-    pub estimated_bytes: u64,
-    pub vertex_count: u32,
-    pub polygon_count: u32,
-    pub off_mesh_link_count: u32,
-    pub _padding: u32,
-    pub bounds_min: FfiVec3,
-    pub bounds_max: FfiVec3,
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
+    match write_resource_optional::<NavDebugConfig, _>(|config| {
+        config.enabled = enabled != 0;
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
-mod config;
-pub use config::{
-    acacia_nav_debug_get_flags, acacia_nav_debug_get_overlay_alpha, acacia_nav_debug_set_enabled,
-    acacia_nav_debug_set_flags, acacia_nav_debug_set_overlay_alpha,
-};
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
+    match write_resource_optional::<NavDebugConfig, _>(|config| {
+        config.flags = NavDebugFlags::from_bits_truncate(flags);
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
 
-mod stats;
-pub use stats::{acacia_nav_debug_get_stats, acacia_nav_debug_loaded_agent_types};
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusCode {
+    if out_flags.is_null() {
+        return report("out_flags", ArgError::Null { len: None });
+    }
+    match read_resource_optional::<NavDebugConfig, _>(|config| {
+        out_flags.write(config.flags.bits());
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
+    if !alpha.is_finite() {
+        set_last_error("overlay alpha must be finite");
+        return StatusCode::InternalError;
+    }
+    match write_resource_optional::<NavDebugConfig, _>(|config| {
+        config.overlay_alpha = alpha.clamp(0.0, 1.0);
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: Out<'_, f32>) -> StatusCode {
+    if out_alpha.is_null() {
+        return report("out_alpha", ArgError::Null { len: None });
+    }
+    match read_resource_optional::<NavDebugConfig, _>(|config| {
+        out_alpha.write(config.overlay_alpha);
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
