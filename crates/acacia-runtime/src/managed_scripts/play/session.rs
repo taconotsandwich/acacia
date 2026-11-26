@@ -22,12 +22,7 @@ struct PackagedManagedPlayShutdownRegistered;
 impl acacia_ecs::Resource for PackagedManagedPlayShutdownRegistered {}
 
 pub(crate) fn begin_managed_play_session() -> Result<u64, String> {
-    #[cfg(feature = "acacia-networking")]
-    let result = acacia_net::ffi::begin_managed_play_session();
-    #[cfg(not(feature = "acacia-networking"))]
-    let result = acacia_scripting_core::dispatch::try_begin_managed_play_and_block_service_starts()
-        .ok_or_else(|| "a managed play generation is already active".to_string());
-    let previously_blocked = result?;
+    let previously_blocked = acacia_scripting_core::dispatch::begin_managed_play_session()?;
     MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(previously_blocked, Ordering::SeqCst);
     let owner = loop {
         let candidate = NEXT_MANAGED_PLAY_OWNER.fetch_add(1, Ordering::SeqCst);
@@ -104,10 +99,7 @@ pub(super) fn finish_managed_play_shutdown(world: &mut acacia_ecs::World) -> Res
         .map_err(|_| "managed play owner changed during shutdown".to_string())?;
     world.remove_resource::<ManagedPlaySessionOwner>();
     MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(false, Ordering::SeqCst);
-    #[cfg(feature = "acacia-networking")]
-    acacia_net::ffi::finish_managed_play_session();
-    #[cfg(not(feature = "acacia-networking"))]
-    acacia_scripting_core::dispatch::finish_managed_play();
+    acacia_scripting_core::dispatch::finish_managed_play_session();
     Ok(())
 }
 
@@ -115,10 +107,7 @@ pub(super) fn finish_managed_play_shutdown(world: &mut acacia_ecs::World) -> Res
 pub(super) fn reset_managed_play_for_tests() {
     ACTIVE_MANAGED_PLAY_OWNER.store(0, Ordering::SeqCst);
     MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(false, Ordering::SeqCst);
-    #[cfg(feature = "acacia-networking")]
-    acacia_net::ffi::finish_managed_play_session();
-    #[cfg(not(feature = "acacia-networking"))]
-    acacia_scripting_core::dispatch::finish_managed_play();
+    acacia_scripting_core::dispatch::finish_managed_play_session();
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
 }
 
@@ -187,7 +176,6 @@ fn invoke_managed_play_begin_generation(
 }
 
 pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Result<(), String> {
-    #[allow(unused_mut)]
     let mut errors: Vec<String> = Vec::new();
     #[cfg(feature = "acacia-networking")]
     if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>()
@@ -197,12 +185,11 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
             "failed to stop managed play network session: {error}"
         ));
     }
-    #[cfg(feature = "acacia-networking")]
-    if let Err(error) =
-        acacia_net::ffi::stop_and_destroy_all_standalone_sessions(std::time::Duration::from_secs(5))
-    {
+    if let Err(error) = acacia_scripting_core::dispatch::stop_managed_play_sessions(
+        std::time::Duration::from_secs(5),
+    ) {
         errors.push(format!(
-            "failed to stop standalone managed play network session: {error}"
+            "failed to stop standalone managed play sessions: {error}"
         ));
     }
     #[cfg(feature = "internal-server-http")]

@@ -43,7 +43,8 @@ mod teardown;
 #[path = "../tests/ffi/standalone/mod.rs"]
 mod tests;
 
-pub use teardown::{acacia_net_standalone_destroy, stop_and_destroy_all_standalone_sessions};
+pub use teardown::acacia_net_standalone_destroy;
+pub(super) use teardown::stop_and_destroy_all_standalone_sessions;
 
 /// Process-wide monotonically allocated registry identity. IDs are never raw
 /// addresses and are never intentionally reused, so stale values cannot alias
@@ -197,7 +198,7 @@ pub(super) fn restore_standalone_session(handle: u64, session: StandaloneSession
     });
 }
 
-pub fn begin_managed_play_session() -> Result<bool, String> {
+pub(super) fn begin_managed_play_session() -> Result<bool, String> {
     let _lifecycle = STANDALONE_LIFECYCLE_GATE
         .lock()
         .map_err(|_| "standalone network lifecycle gate is poisoned".to_string())?;
@@ -222,11 +223,23 @@ pub fn begin_managed_play_session() -> Result<bool, String> {
     }
 }
 
-pub fn finish_managed_play_session() {
+pub(super) fn finish_managed_play_session() {
     let _lifecycle = STANDALONE_LIFECYCLE_GATE
         .lock()
         .unwrap_or_else(|poison| poison.into_inner());
     acacia_scripting_core::dispatch::finish_managed_play();
+}
+
+/// Makes managed play and standalone sessions mutually exclusive: managed play
+/// admission and teardown go through the standalone session accounting.
+pub fn register() {
+    acacia_scripting_core::dispatch::install_managed_play_hooks(
+        acacia_scripting_core::dispatch::ManagedPlayHooks {
+            begin: begin_managed_play_session,
+            finish: finish_managed_play_session,
+            stop_sessions: stop_and_destroy_all_standalone_sessions,
+        },
+    );
 }
 
 fn standalone_panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
