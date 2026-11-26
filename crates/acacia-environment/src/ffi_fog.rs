@@ -1,7 +1,8 @@
 use super::*;
 use crate::VolumetricFog;
 
-impl ScriptedComponent for VolumetricFog {
+impl ScriptedComponent for FfiVolumetricFog {
+    type Component = VolumetricFog;
     const OVERLAY: &'static str = "acacia.environment.VolumetricFog";
     const MISSING: &'static str = "entity does not have a VolumetricFog component";
 }
@@ -43,7 +44,7 @@ pub extern "C" fn acacia_environment_fog_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiVolumetricFog>,
 ) -> StatusCode {
-    get_component::<VolumetricFog, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Validate and atomically replace the entity's fog medium.

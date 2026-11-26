@@ -19,9 +19,14 @@ use crate::script_commands;
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
 
-/// A component scripts read and write whole through [`get_component`] and
-/// [`set_component`].
-pub trait ScriptedComponent: Component + Clone {
+/// The FFI form of a component scripts read and write whole through
+/// [`get_component`] and [`set_component`].
+///
+/// The crate that defines the form implements this, so the component's own
+/// crate needs no scripting dependency.
+pub trait ScriptedComponent: Copy {
+    /// The component this is the FFI form of.
+    type Component: Component + Clone;
     /// Script overlay key of a deferred write.
     const OVERLAY: &'static str;
     /// The error a script gets for an entity without the component.
@@ -33,60 +38,63 @@ fn no_world() -> StatusCode {
     StatusCode::InternalError
 }
 
-fn missing<C: ScriptedComponent>() -> StatusCode {
-    set_last_error(C::MISSING);
+fn missing<F: ScriptedComponent>() -> StatusCode {
+    set_last_error(F::MISSING);
     StatusCode::ComponentNotFound
 }
 
 /// The component a script sees: its own deferred write if it made one this
 /// dispatch, the component otherwise.
-fn read_component<C: ScriptedComponent>(entity: Entity) -> Result<C, StatusCode> {
+fn read_component<F: ScriptedComponent>(entity: Entity) -> Result<F::Component, StatusCode> {
     read_world(|world| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if let Some(pending) = script_commands::overlay_get_value::<C>(entity, C::OVERLAY) {
+        if let Some(pending) =
+            script_commands::overlay_get_value::<F::Component>(entity, F::OVERLAY)
+        {
             return Ok(pending);
         }
         world
-            .get_component::<C>(entity)
+            .get_component::<F::Component>(entity)
             .map(|component| component.clone())
-            .ok_or_else(missing::<C>)
+            .ok_or_else(missing::<F>)
     })
     .unwrap_or_else(|| Err(no_world()))
 }
 
-fn write_component<C: ScriptedComponent>(entity: Entity, value: C) -> StatusCode {
+fn write_component<F: ScriptedComponent>(entity: Entity, value: F::Component) -> StatusCode {
     if script_commands::is_deferred() {
-        script_commands::overlay_record_value(entity, C::OVERLAY, value.clone());
+        script_commands::overlay_record_value(entity, F::OVERLAY, value.clone());
         script_commands::push_world_command(move |world| {
-            if let Some(component) = world.get_component_mut::<C>(entity) {
+            if let Some(component) = world.get_component_mut::<F::Component>(entity) {
                 *component = value;
             }
         });
         return StatusCode::Ok;
     }
-    write_world(|world| match world.get_component_mut::<C>(entity) {
-        Some(component) => {
-            *component = value;
-            StatusCode::Ok
-        }
-        None => missing::<C>(),
-    })
+    write_world(
+        |world| match world.get_component_mut::<F::Component>(entity) {
+            Some(component) => {
+                *component = value;
+                StatusCode::Ok
+            }
+            None => missing::<F>(),
+        },
+    )
     .unwrap_or_else(no_world)
 }
 
-/// Writes the entity's `C` to `out_data` in its FFI form `F`.
-pub fn get_component<C, F>(entity: FfiEntity, out_data: Out<'_, F>) -> StatusCode
+/// Writes the entity's component to `out_data` in its FFI form `F`.
+pub fn get_component<F>(entity: FfiEntity, out_data: Out<'_, F>) -> StatusCode
 where
-    C: ScriptedComponent,
-    F: for<'a> From<&'a C>,
+    F: ScriptedComponent + for<'a> From<&'a F::Component>,
 {
     if out_data.is_null() {
         return report("out_data", ArgError::Null { len: None });
     }
-    match read_component::<C>(Entity::from(entity)) {
+    match read_component::<F>(Entity::from(entity)) {
         Ok(component) => {
             out_data.write(F::from(&component));
             StatusCode::Ok
@@ -95,16 +103,15 @@ where
     }
 }
 
-/// Replaces the entity's `C` with the one `decode` makes from `data`, once
-/// `decode` accepts it.
-pub fn set_component<C, F, E>(
+/// Replaces the entity's component with the one `decode` makes from its FFI
+/// form `data`, once `decode` accepts it.
+pub fn set_component<F, E>(
     entity: FfiEntity,
     data: In<'_, F>,
-    decode: impl FnOnce(F) -> Result<C, E>,
+    decode: impl FnOnce(F) -> Result<F::Component, E>,
 ) -> StatusCode
 where
-    C: ScriptedComponent,
-    F: Copy,
+    F: ScriptedComponent,
     E: Display,
 {
     let data = match required(data) {
@@ -119,8 +126,8 @@ where
         }
     };
     let entity = Entity::from(entity);
-    if let Err(status) = read_component::<C>(entity) {
+    if let Err(status) = read_component::<F>(entity) {
         return status;
     }
-    write_component(entity, value)
+    write_component::<F>(entity, value)
 }

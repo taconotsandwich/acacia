@@ -2,7 +2,8 @@ use super::*;
 use crate::VolumetricClouds;
 use acacia_scripting_core::FfiVec2;
 
-impl ScriptedComponent for VolumetricClouds {
+impl ScriptedComponent for FfiVolumetricClouds {
+    type Component = VolumetricClouds;
     const OVERLAY: &'static str = "acacia.environment.VolumetricClouds";
     const MISSING: &'static str = "entity does not have a VolumetricClouds component";
 }
@@ -64,7 +65,7 @@ pub extern "C" fn acacia_environment_clouds_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiVolumetricClouds>,
 ) -> StatusCode {
-    get_component::<VolumetricClouds, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Validate and replace the entity's cloud layer atomically.

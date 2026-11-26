@@ -21,12 +21,14 @@ use glam::{Vec2, Vec3};
 
 use crate::{Buoyancy, Water, WaterKind, WaterSample, WaterSurface};
 
-impl ScriptedComponent for WaterSurface {
+impl ScriptedComponent for FfiWaterSurface {
+    type Component = WaterSurface;
     const OVERLAY: &'static str = "acacia.water.WaterSurface";
     const MISSING: &'static str = "entity does not have a WaterSurface component";
 }
 
-impl ScriptedComponent for Buoyancy {
+impl ScriptedComponent for FfiBuoyancy {
+    type Component = Buoyancy;
     const OVERLAY: &'static str = "acacia.water.Buoyancy";
     const MISSING: &'static str = "entity does not have a Buoyancy component";
 }
@@ -172,7 +174,7 @@ pub extern "C" fn acacia_water_surface_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiWaterSurface>,
 ) -> StatusCode {
-    get_component::<WaterSurface, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Replace the entity's [`WaterSurface`] with `data`, after checking it
@@ -193,7 +195,7 @@ pub extern "C" fn acacia_water_buoyancy_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiBuoyancy>,
 ) -> StatusCode {
-    get_component::<Buoyancy, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Replace the entity's [`Buoyancy`] with `data`, after checking it the

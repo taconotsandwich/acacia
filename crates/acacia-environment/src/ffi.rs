@@ -29,12 +29,14 @@ pub use clouds::*;
 mod fog;
 pub use fog::*;
 
-impl ScriptedComponent for Atmosphere {
+impl ScriptedComponent for FfiAtmosphere {
+    type Component = Atmosphere;
     const OVERLAY: &'static str = "acacia.environment.Atmosphere";
     const MISSING: &'static str = "entity does not have an Atmosphere component";
 }
 
-impl ScriptedComponent for SkyCubemap {
+impl ScriptedComponent for FfiSkyCubemap {
+    type Component = SkyCubemap;
     const OVERLAY: &'static str = "acacia.environment.SkyCubemap";
     const MISSING: &'static str = "entity does not have a SkyCubemap component";
 }
@@ -164,7 +166,7 @@ pub extern "C" fn acacia_environment_atmosphere_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiAtmosphere>,
 ) -> StatusCode {
-    get_component::<Atmosphere, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Replace the entity's [`Atmosphere`] with `data`, after checking it the
@@ -185,7 +187,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiSkyCubemap>,
 ) -> StatusCode {
-    get_component::<SkyCubemap, _>(entity, out_data)
+    get_component(entity, out_data)
 }
 
 /// Replace the entity's [`SkyCubemap`] with `data`, after checking it the
