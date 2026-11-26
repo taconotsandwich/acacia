@@ -4,3 +4,8 @@
 pub mod processor;
 pub use processor::NativeDspFactoryInternal;
 pub use processor::spatializer::NativeSpatializerFactoryInternal;
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
