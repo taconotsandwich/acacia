@@ -1,5 +1,5 @@
 use super::types::{vec2_from_ffi_checked, vec2_to_ffi};
-use crate::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
+use acacia_physics2d::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};

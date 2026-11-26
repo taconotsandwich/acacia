@@ -1,10 +1,9 @@
+use acacia_physics2d::{
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::with_world_mut;
-
-use crate::{
-    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D,
-};
 
 /// Register physics components in a world installed by the native test fixture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

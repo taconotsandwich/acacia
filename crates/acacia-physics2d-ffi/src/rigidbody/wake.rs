@@ -1,10 +1,10 @@
 use acacia_core::Entity;
+use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{defer_body_write, entity_world_id};
-use crate::resources::PhysicsWorlds2D;
 
 /// Wake a sleeping rigid body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

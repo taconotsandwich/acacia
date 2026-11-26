@@ -3,13 +3,12 @@
 //! colliders live in [`super::extended_colliders`].
 
 use acacia_core::Entity;
+use acacia_physics2d::components::{Collider2D, ColliderProps2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-
-use crate::components::{Collider2D, ColliderProps2D};
 
 use super::types::{
     COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY, COLLIDER_2D_TYPE_BOX,

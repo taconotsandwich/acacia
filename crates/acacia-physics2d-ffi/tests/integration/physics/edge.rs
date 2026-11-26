@@ -1,10 +1,10 @@
 use super::*;
-use acacia_physics2d::ffi::extended_colliders::{
+use acacia_physics2d_ffi::extended_colliders::{
     acacia_edge_collider_2d_get_point_count, acacia_edge_collider_2d_get_points,
     acacia_edge_collider_2d_set_points, acacia_polygon_collider_2d_get_vertices,
     acacia_polygon_collider_2d_set,
 };
-use acacia_physics2d::ffi::types::COLLIDER_2D_TYPE_EDGE;
+use acacia_physics2d_ffi::types::COLLIDER_2D_TYPE_EDGE;
 
 #[test]
 fn deferred_edge_points_read_through_and_flush() {

@@ -1,12 +1,11 @@
 use acacia_core::Entity;
+use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
-
-use crate::components::{Joint2D, JointMotor2D, JointType2D};
 
 use super::types::{
     JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED, JOINT_TYPE_2D_PRISMATIC,

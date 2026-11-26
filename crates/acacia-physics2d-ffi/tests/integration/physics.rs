@@ -2,27 +2,27 @@
 //!
 //! None of these cases needs a live physics body, so the world is built with a
 //! backend factory that is never invoked; the gravity setter, which does create
-//! a world, is tested in `acacia-physics2d-rapier`.
+//! a world, is tested in `gravity.rs`.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::{CharacterController2D, Joint2D, JointType2D};
-use acacia_physics2d::ffi::colliders::{
-    acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set,
-    acacia_collider_2d_get_type, acacia_collider_props_2d_get, acacia_collider_props_2d_set,
-};
-use acacia_physics2d::ffi::joints::{FfiJoint2D, acacia_joint_2d_get, acacia_joint_2d_set};
-use acacia_physics2d::ffi::queries::{
-    acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
-};
-use acacia_physics2d::ffi::types::{
-    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D,
-    FfiColliderProps2D, FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE,
-    JOINT_TYPE_2D_PRISMATIC,
-};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{
     Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D,
+};
+use acacia_physics2d_ffi::colliders::{
+    acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set,
+    acacia_collider_2d_get_type, acacia_collider_props_2d_get, acacia_collider_props_2d_set,
+};
+use acacia_physics2d_ffi::joints::{FfiJoint2D, acacia_joint_2d_get, acacia_joint_2d_set};
+use acacia_physics2d_ffi::queries::{
+    acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
+};
+use acacia_physics2d_ffi::types::{
+    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D,
+    FfiColliderProps2D, FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE,
+    JOINT_TYPE_2D_PRISMATIC,
 };
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;

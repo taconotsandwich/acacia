@@ -1,12 +1,12 @@
 use acacia_core::Entity;
+use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
 use super::{defer_body_write, entity_world_id, finite_scalar, vec2_from_ffi_checked};
-use crate::ffi::types::vec2_to_ffi;
-use crate::resources::PhysicsWorlds2D;
+use crate::types::vec2_to_ffi;
 
 /// Read the linear velocity from the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

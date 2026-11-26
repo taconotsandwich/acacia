@@ -1,13 +1,13 @@
 use acacia_core::Entity;
+use acacia_physics2d::Rigidbody2D;
+use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::{rigidbody_from_overlay, rigidbody_to_overlay};
-use crate::Rigidbody2D;
-use crate::ffi::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
-use crate::resources::PhysicsWorlds2D;
+use crate::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
 
 /// Copy the entity's `Rigidbody2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -1,13 +1,12 @@
 use acacia_core::Entity;
+use acacia_physics2d::components::CharacterController2D;
+use acacia_physics2d::systems::CharacterMotionBuffer2D;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
-
-use crate::components::CharacterController2D;
-use crate::systems::CharacterMotionBuffer2D;
 
 use super::types::vec2_to_ffi;
 

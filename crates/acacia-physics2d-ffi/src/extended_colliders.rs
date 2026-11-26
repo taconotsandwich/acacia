@@ -3,6 +3,7 @@
 //! [`super::colliders`].
 
 use acacia_core::Entity;
+use acacia_physics2d::components::Collider2D;
 use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -10,8 +11,6 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 use std::mem::MaybeUninit;
-
-use crate::components::Collider2D;
 
 use super::types::{
     COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,

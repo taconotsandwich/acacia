@@ -3,23 +3,23 @@
 //!
 //! No case here needs a live physics body -- the velocity and wake-up setters
 //! are only asserted to route through the deferred queue without touching the
-//! live world, which is exactly what a world with no bodies observes. The cases
-//! that do need a body live in `acacia-physics2d-rapier`.
+//! live world, which is exactly what a world with no bodies observes. The one
+//! case that needs a live world, the gravity setter, is in `gravity.rs`.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_physics2d::ffi::rigidbody::{
+use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
+use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point,
     acacia_rigidbody2d_apply_impulse, acacia_rigidbody2d_apply_impulse_at_point,
     acacia_rigidbody2d_apply_torque, acacia_rigidbody2d_apply_torque_impulse,
     acacia_rigidbody2d_get, acacia_rigidbody2d_set, acacia_rigidbody2d_set_angular_velocity,
     acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
-use acacia_physics2d::ffi::types::{
+use acacia_physics2d_ffi::types::{
     FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D, rigidbody_from_ffi,
 };
-use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

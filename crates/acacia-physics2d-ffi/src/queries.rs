@@ -1,16 +1,15 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_physics2d::components::WorldId2D;
+use acacia_physics2d::queries::{
+    OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
+};
+use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode, report};
 use std::mem::MaybeUninit;
-
-use crate::components::WorldId2D;
-use crate::queries::{
-    OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
-};
-use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
 use super::types::{
     FfiPhysicsQuery2D, FfiRaycastHit2D, invalid_ffi, nonzero_vec2_from_ffi_checked,

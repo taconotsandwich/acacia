@@ -8,12 +8,13 @@
 //! already carries (see `collider_props_from_ffi`).
 
 use acacia_core::Entity;
+use acacia_physics2d::components::{
+    BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
-
-use crate::components::{BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types for this domain

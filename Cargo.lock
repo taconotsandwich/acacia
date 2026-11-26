@@ -3122,9 +3122,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-node",
- "acacia-scripting-core",
  "bitflags 2.13.2",
  "glam 0.34.2",
  "hashbrown 0.17.1",
@@ -3142,9 +3140,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-physics2d",
+ "acacia-physics2d-rapier",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "glam 0.34.2",
 ]
 
 [[package]]

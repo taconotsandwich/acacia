@@ -111,10 +111,10 @@ pub struct PendingCamera3D {
 /// The only deferred 2D-rigidbody value-write (`acacia_rigidbody2d_set`) always
 /// replaces the *whole* component, so the overlay mirrors that granularity:
 /// presence of an entry means this script replaced the entire `Rigidbody2D`.
-/// `Rigidbody2D`/`FfiRigidbody2D` live in the `acacia-physics2d` crate, so the
-/// fields are stored here as primitives (mirroring [`PendingCamera3D`]) to keep
-/// this module free of those types; the FFI boundary converts to/from
-/// `FfiRigidbody2D`.
+/// `Rigidbody2D` lives in `acacia-physics2d` and `FfiRigidbody2D` in
+/// `acacia-physics2d-ffi`, so the fields are stored here as primitives
+/// (mirroring [`PendingCamera3D`]) to keep this module free of those types; the
+/// FFI boundary converts to/from `FfiRigidbody2D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-2d")]
 pub struct PendingRigidbody2D {

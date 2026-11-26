@@ -1,11 +1,11 @@
 use acacia_core::Entity;
+use acacia_physics2d::resources::ForceBuffer2D;
 use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
 use super::{finite_scalar, force_mode_from_ffi, vec2_from_ffi_checked};
-use crate::resources::ForceBuffer2D;
 
 fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
     match with_world_mut(|world| {
