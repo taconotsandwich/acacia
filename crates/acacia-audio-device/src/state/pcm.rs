@@ -2,9 +2,9 @@ use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::pcm::AudioPcmFormat;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::pcm::AudioPcmSubscription;
+use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::AudioPcmSubscription;
 
 impl AudioState {
     /// Observe the voice after its effects, gain and spatialization, before
@@ -16,7 +16,7 @@ impl AudioState {
     ) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory();
         self.attach_pcm(voice, |format, clock| {
-            acacia_audio_mixer::pcm::subscribe(format, clock, options, Some(&memory))
+            acacia_audio_pcm::subscribe(format, clock, options, Some(&memory))
         })
     }
 
@@ -24,14 +24,14 @@ impl AudioState {
     pub fn start_voice_recording(
         &mut self,
         voice: VoiceId,
-        options: acacia_audio_mixer::pcm::recording::AudioRecordingOptions,
-    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecording, AudioError> {
+        options: acacia_audio_pcm::recording::AudioRecordingOptions,
+    ) -> Result<acacia_audio_pcm::recording::AudioRecording, AudioError> {
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
         let memory = self.memory();
         self.attach_pcm(voice, |format, _clock| {
-            acacia_audio_mixer::pcm::recording::start(format, options, Some(layout), Some(&memory))
+            acacia_audio_pcm::recording::start(format, options, Some(layout), Some(&memory))
         })
     }
 
@@ -40,8 +40,8 @@ impl AudioState {
         voice: VoiceId,
         create: impl FnOnce(
             AudioPcmFormat,
-            std::sync::Arc<acacia_audio_mixer::clock::DspClock>,
-        ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
+            std::sync::Arc<acacia_audio_clock::DspClock>,
+        ) -> Result<(acacia_audio_pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let tracked = self
             .tracked_voices
@@ -88,28 +88,25 @@ impl AudioState {
             .pcm[slot] = Some(shared);
         Ok(reader)
     }
-    test_access! {
-
-        pub(crate) fn reap_pcm(&mut self) {
-            let sender = self.command_sink();
-            for (voice_id, voice) in self.tracked_voices.iter_mut() {
-                for (slot, entry) in voice.pcm.iter_mut().enumerate() {
-                    if entry
-                        .as_ref()
-                        .is_some_and(|shared| shared.closed() || shared.finished())
+    pub(crate) fn reap_pcm(&mut self) {
+        let sender = self.command_sink();
+        for (voice_id, voice) in self.tracked_voices.iter_mut() {
+            for (slot, entry) in voice.pcm.iter_mut().enumerate() {
+                if entry
+                    .as_ref()
+                    .is_some_and(|shared| shared.closed() || shared.finished())
+                {
+                    if sender
+                        .send(AudioCommand::SetVoiceAnalyzer {
+                            voice_id: *voice_id,
+                            slot,
+                            analyzer: None,
+                        })
+                        .is_err()
                     {
-                        if sender
-                            .send(AudioCommand::SetVoiceAnalyzer {
-                                voice_id: *voice_id,
-                                slot,
-                                analyzer: None,
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
-                        *entry = None;
+                        return;
                     }
+                    *entry = None;
                 }
             }
         }

@@ -1,18 +1,15 @@
 use super::registry::AudioProcessorRegistry;
-use crate::ports::ControlHost;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::{Arc, Mutex, MutexGuard};
-test_access! {
-
-struct Shared<H: ControlHost> {
-#[cfg(feature="test-support")]
+pub struct Shared<H: ControlHost> {
+    #[cfg(feature = "test-support")]
     pub registry: Mutex<AudioProcessorRegistry<H>>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     registry: Mutex<AudioProcessorRegistry<H>>,
     _storage: MemoryReservation,
-}
 }
 
 /// The runtime's processor registrations, shared by playback, buses and scripting.
@@ -34,6 +31,19 @@ impl<H: ControlHost> AudioProcessors<H> {
             registry: Mutex::new(AudioProcessorRegistry::default()),
             _storage: storage,
         })))
+    }
+
+    /// The registry in `slot`, prepared on first use.
+    pub fn get_or_prepare<'a>(
+        slot: &'a std::sync::OnceLock<Self>,
+        memory: &AudioMemory,
+    ) -> Result<&'a Self, AudioError> {
+        if slot.get().is_none() {
+            // Prepare before publishing. Concurrent callers may prepare a second
+            // owner, which is released if another caller initialized first.
+            let _ = slot.set(Self::new(memory)?);
+        }
+        Ok(slot.get().expect("processor registry initialized"))
     }
 
     pub fn dsp(
@@ -63,10 +73,7 @@ impl<H: ControlHost> AudioProcessorsInternal for AudioProcessors<H> {
     }
 }
 
-pub trait DspLookup {
-    fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError>;
-}
-impl<H: ControlHost> DspLookup for AudioProcessors<H> {
+impl<H: ControlHost> acacia_audio_source_graph::DspLookup for AudioProcessors<H> {
     fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
         self.dsp(name)
     }

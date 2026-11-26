@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 use acacia_loader::HandleState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventTick};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::{clock::ScheduledTime, voice::fade::Fade};
 
 /// The child a container wants next.
 pub(in crate::event) struct ChildRequest<'a> {

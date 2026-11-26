@@ -7,13 +7,13 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::source_graph::GraphPin;
-use acacia_audio_mixer::source_graph::GraphSignal;
-use acacia_audio_mixer::source_graph::GraphValue;
-use acacia_audio_mixer::source_graph::SourceGraph;
-use acacia_audio_mixer::source_graph::SourceGraphOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_source_graph::GraphPin;
+use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::SourceGraph;
+use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use super::*;
 
@@ -111,7 +111,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut renderer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let old = graph(&audio.memory(), 0.125);
     let new = graph(&audio.memory(), 0.5);
@@ -180,7 +180,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut renderer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     let old = graph(&memory, 0.125);

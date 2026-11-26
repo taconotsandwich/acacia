@@ -2,24 +2,16 @@ use super::*;
 use acacia_audio_mixer::{state::AudioCommandSender, state::command_sink::CommandSink};
 
 impl AudioState {
-    test_access! {
-
-        pub(crate) fn command_sink(&self) -> CommandSink {
-            CommandSink {
-                sender: self.command_tx.clone(),
-                diagnostics: self.diagnostics.clone(),
-                runtime: self.runtime_control.as_ref().map(|control| {
-                    acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
-                        generation: Arc::clone(&control.generation),
-                        keepalive: control.0.clone(),
-                    }
-                }),
-                generation: self.runtime_generation,
-                clock: Arc::clone(&self.clock),
-                memory: self.memory(),
-                capture: Arc::clone(&self.command_capture),
-            }
-        }
+    pub(crate) fn command_sink(&self) -> CommandSink {
+        build_sink(
+            &self.command_tx,
+            &self.diagnostics,
+            self.runtime_control.as_ref(),
+            self.runtime_generation,
+            &self.clock,
+            self.memory(),
+            &self.command_capture,
+        )
     }
 
     pub(crate) fn render_resources(
@@ -30,15 +22,48 @@ impl AudioState {
             .and_then(AudioRuntimeControl::render_resources)
     }
 }
-impl acacia_audio_mixer::ports::ScheduleHost for AudioState {
+impl acacia_audio_clock::ports::ScheduleHost for AudioState {
     fn clock_handle(&self) -> Arc<DspClock> {
         self.clock_handle()
     }
-    fn command_sink(&self) -> CommandSink {
-        self.command_sink()
+    fn deadline_sink(&self) -> Arc<dyn acacia_audio_clock::ports::DeadlineSink> {
+        Arc::<CommandSink>::clone(&self.deadline_sink)
     }
     fn schedule_generation(&self) -> u64 {
-        AudioStateInternal::schedule_generation(self)
+        self.runtime_generation
+    }
+}
+impl acacia_audio_midi_io::MidiHost for AudioState {
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        AudioState::memory(self)
+    }
+    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+        AudioState::runtime_lifecycle(self)
+    }
+}
+
+pub(super) fn build_sink(
+    sender: &AudioCommandSender,
+    diagnostics: &AudioDiagnostics,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    clock: &Arc<DspClock>,
+    memory: acacia_audio_core::AudioMemory,
+    capture: &Arc<acacia_audio_capture::CaptureSlot>,
+) -> CommandSink {
+    CommandSink {
+        sender: sender.clone(),
+        diagnostics: diagnostics.clone(),
+        runtime: runtime.map(|control| {
+            acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
+                generation: Arc::clone(&control.generation),
+                keepalive: control.0.clone(),
+            }
+        }),
+        generation,
+        clock: Arc::clone(clock),
+        memory,
+        capture: Arc::<acacia_audio_capture::CaptureSlot>::clone(capture),
     }
 }
 
@@ -49,7 +74,7 @@ pub(super) fn send_command(
     runtime: Option<&AudioRuntimeControl>,
     generation: u64,
     clock: &DspClock,
-    capture: &acacia_audio_mixer::command_capture::CaptureSlot,
+    capture: &acacia_audio_capture::CaptureSlot,
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
     acacia_audio_mixer::state::command_sink::send_command(
@@ -75,14 +100,4 @@ pub(super) fn send_uncaptured(
         generation,
         command,
     )
-}
-
-pub trait AudioStateInternal: Sized {
-    fn schedule_generation(&self) -> u64;
-}
-
-impl AudioStateInternal for AudioState {
-    fn schedule_generation(&self) -> u64 {
-        self.runtime_generation
-    }
 }

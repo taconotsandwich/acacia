@@ -9,10 +9,10 @@ use acacia_loader::HandleState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
 use crate::event::tick::VoiceControls;
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::{AudioEventDefinition, EventLayer};
-use acacia_audio_mixer::clock::ScheduledTime;
-use acacia_audio_mixer::command::MAX_GROUP_VOICES;
+use acacia_audio_event_model::{AudioEventDefinition, EventLayer};
+use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
 
 #[derive(Clone, Copy)]
 pub(in crate::event) struct LayerChild {

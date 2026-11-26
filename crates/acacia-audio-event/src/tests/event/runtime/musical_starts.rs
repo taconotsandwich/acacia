@@ -1,11 +1,11 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::SelectionMode;
 
 fn level(output: &[f32], amplitude: f32) {
     let expected = amplitude * std::f32::consts::FRAC_1_SQRT_2;
@@ -77,13 +77,13 @@ fn all_layers_follow_one_grid_and_begin_together_after_a_tempo_edit() {
         &mut h,
         Instrument::Layered {
             layers: vec![
-                acacia_audio_device::EventLayer {
+                acacia_audio_event_model::EventLayer {
                     clip: "tone".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
                     ..Default::default()
                 },
-                acacia_audio_device::EventLayer {
+                acacia_audio_event_model::EventLayer {
                     clip: "tone".into(),
                     volume: 0.5,
                     playback_rate: 1.0,

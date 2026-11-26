@@ -1,16 +1,16 @@
-use crate::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, SnapshotCover};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SnapshotRamp {
     pub from_weight: f32,
     pub to_weight: f32,
-    pub start_at: crate::ScheduledTime,
+    pub start_at: acacia_audio_clock::ScheduledTime,
     pub duration_samples: u64,
-    pub shape: crate::FadeShape,
+    pub shape: acacia_audio_clock::FadeShape,
 }
 
 impl Default for SnapshotRamp {
@@ -41,47 +41,6 @@ impl SnapshotRamp {
     }
 }
 
-/// How snapshot layers mix one value, laid from the highest down. Each layer
-/// takes its weight out of what the layers above it left, so a falling layer
-/// under a rising one sums to a straight crossfade, and what no layer covers
-/// keeps the base. The mixer and [`crate::blend`] both mix by this one rule.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SnapshotCover {
-    /// Each layer's value times its share.
-    sum: f32,
-    /// What the layers so far leave to the base.
-    remaining: f32,
-}
-
-impl Default for SnapshotCover {
-    fn default() -> Self {
-        Self {
-            sum: 0.0,
-            remaining: 1.0,
-        }
-    }
-}
-
-impl SnapshotCover {
-    /// Lay the next layer down. False once nothing below it shows through.
-    pub(crate) fn lay(&mut self, value: f32, weight: f32) -> bool {
-        let share = weight.min(self.remaining);
-        self.sum += value * share;
-        self.remaining -= share;
-        self.remaining > 0.0
-    }
-
-    /// The mixed value, `base` showing through what the layers leave.
-    pub fn over(&self, base: f32) -> f32 {
-        self.sum + base * self.remaining
-    }
-
-    /// How much of the base the layers replace.
-    pub(crate) fn covered(&self) -> f32 {
-        1.0 - self.remaining
-    }
-}
-
 #[derive(Debug, PartialEq, serde::Serialize)]
 pub struct SnapshotLayer {
     pub volume_db: f32,
@@ -97,19 +56,17 @@ fn serialize_ramps<S: serde::Serializer>(
 }
 
 impl SnapshotLayer {
-    test_access! {
-        pub(crate) fn new(
-            volume_db: f32,
-            mut ramps: impl ExactSizeIterator<Item = Result<SnapshotRamp, AudioError>>,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            Ok(Self {
-                volume_db,
-                ramps: DspBuffer::try_from_fn(ramps.len(), memory, |_| {
-                    ramps.next().expect("exact ramp count")
-                })?,
-            })
-        }
+    pub fn new(
+        volume_db: f32,
+        mut ramps: impl ExactSizeIterator<Item = Result<SnapshotRamp, AudioError>>,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            volume_db,
+            ramps: DspBuffer::try_from_fn(ramps.len(), memory, |_| {
+                ramps.next().expect("exact ramp count")
+            })?,
+        })
     }
 }
 
@@ -122,7 +79,7 @@ struct Layers {
 #[derive(Debug, Clone, Default)]
 pub struct SnapshotMix {
     layers: Option<Arc<Layers>>,
-    pub(crate) enabled: bool,
+    pub enabled: bool,
 }
 
 impl PartialEq for SnapshotMix {
@@ -142,31 +99,29 @@ impl serde::Serialize for SnapshotMix {
 }
 
 impl SnapshotMix {
-    test_access! {
-        pub(crate) fn new(
-            mut layers: impl ExactSizeIterator<Item = Result<SnapshotLayer, AudioError>>,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let layers = if layers.len() == 0 {
-                None
-            } else {
-                let storage = memory.reserve(
-                    AudioMemoryCategory::Dsp,
-                    arc_storage_bytes::<Layers>() as u64,
-                )?;
-                let values = DspBuffer::try_from_fn(layers.len(), memory, |_| {
-                    layers.next().expect("exact layer count")
-                })?;
-                Some(Arc::new(Layers {
-                    values,
-                    _storage: storage,
-                }))
-            };
-            Ok(Self {
-                layers,
-                enabled: true,
-            })
-        }
+    pub fn new(
+        mut layers: impl ExactSizeIterator<Item = Result<SnapshotLayer, AudioError>>,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let layers = if layers.len() == 0 {
+            None
+        } else {
+            let storage = memory.reserve(
+                AudioMemoryCategory::Dsp,
+                arc_storage_bytes::<Layers>() as u64,
+            )?;
+            let values = DspBuffer::try_from_fn(layers.len(), memory, |_| {
+                layers.next().expect("exact layer count")
+            })?;
+            Some(Arc::new(Layers {
+                values,
+                _storage: storage,
+            }))
+        };
+        Ok(Self {
+            layers,
+            enabled: true,
+        })
     }
 
     pub fn layers(&self) -> &[SnapshotLayer] {
@@ -174,11 +129,8 @@ impl SnapshotMix {
             .as_ref()
             .map_or(&[], |layers| &layers.values[..])
     }
-    test_access! {
-
-        pub(crate) fn disable(&mut self) {
-            self.enabled = false;
-        }
+    pub fn disable(&mut self) {
+        self.enabled = false;
     }
 
     pub(crate) fn valid(&self) -> bool {
@@ -189,37 +141,34 @@ impl SnapshotMix {
                 })
         })
     }
-    test_access! {
-
-        pub(crate) fn gain_at(&self, sample: u64) -> f32 {
-            if !self.enabled {
-                return 1.0;
+    pub fn gain_at(&self, sample: u64) -> f32 {
+        if !self.enabled {
+            return 1.0;
+        }
+        // Covered layers still advance. A delayed tempo command must not
+        // retime their fades after the renderer has crossed the boundary.
+        for ramp in self.layers().iter().flat_map(|layer| &layer.ramps) {
+            if ramp.start_at.dsp_sample() <= sample {
+                ramp.start_at.trigger();
             }
-            // Covered layers still advance. A delayed tempo command must not
-            // retime their fades after the renderer has crossed the boundary.
-            for ramp in self.layers().iter().flat_map(|layer| &layer.ramps) {
-                if ramp.start_at.dsp_sample() <= sample {
-                    ramp.start_at.trigger();
-                }
+        }
+        // The uncovered rest stays at the 0 dB identity.
+        let mut cover = SnapshotCover::default();
+        for layer in self.layers().iter().rev() {
+            let weight = layer
+                .ramps
+                .iter()
+                .map(|ramp| ramp.weight_at(sample))
+                .fold(0.0, f32::max);
+            if !cover.lay(layer.volume_db, weight) {
+                break;
             }
-            // The uncovered rest stays at the 0 dB identity.
-            let mut cover = SnapshotCover::default();
-            for layer in self.layers().iter().rev() {
-                let weight = layer
-                    .ramps
-                    .iter()
-                    .map(|ramp| ramp.weight_at(sample))
-                    .fold(0.0, f32::max);
-                if !cover.lay(layer.volume_db, weight) {
-                    break;
-                }
-            }
-            let db = cover.over(0.0);
-            if db == 0.0 {
-                1.0
-            } else {
-                crate::config::db_to_linear(db)
-            }
+        }
+        let db = cover.over(0.0);
+        if db == 0.0 {
+            1.0
+        } else {
+            crate::config::db_to_linear(db)
         }
     }
 }

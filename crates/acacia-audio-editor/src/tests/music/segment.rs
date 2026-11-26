@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{AudioBankAsset, AudioEventDefinition, AudioState, Quantization};
-use acacia_audio_device::{event::tempo::SegmentCues, event::tempo::TimelineTempo};
+use acacia_audio_event_model::{tempo::SegmentCues, tempo::TimelineTempo};
 use acacia_script_rs::editor::AssetId;
 
 use super::super::fields::{holds_voices, refusal};

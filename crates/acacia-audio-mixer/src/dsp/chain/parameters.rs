@@ -1,37 +1,28 @@
 use super::*;
 
-use crate::voice::effect_modulation::Modulators;
+use acacia_audio_voice::voice::effect_modulation::Modulators;
 
-use crate::voice::modulation::block::ModulationBlock;
+use acacia_audio_voice::voice::modulation::block::ModulationBlock;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::DspSidechainInternal;
+use acacia_audio_effects::DspSidechainInternal;
 
 #[derive(Debug)]
 pub(super) struct ParameterState {
     base: Option<f32>,
     modulated: bool,
-    curve: crate::AutomationCurve,
+    curve: acacia_audio_clock::AutomationCurve,
 }
 
 /// Processor and its control state, prepared together outside the callback.
 #[derive(Debug)]
 pub struct PreparedEffect {
-    #[cfg(feature = "test-support")]
     pub processor: Box<dyn DspEffect>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) processor: Box<dyn DspEffect>,
     pub(super) parameters: DspBuffer<ParameterState>,
-    pub(crate) reload: bool,
-    #[cfg(feature = "test-support")]
+    pub reload: bool,
     pub preparation: Option<super::preparation::RetainedPreparation>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) preparation: Option<super::preparation::RetainedPreparation>,
-    #[cfg(feature = "test-support")]
     pub processed: bool,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) processed: bool,
 }
 
 impl PreparedEffect {
@@ -56,20 +47,20 @@ impl PreparedEffect {
         self.processor.as_ref()
     }
 
-    pub(crate) fn parameter_states(
+    pub fn parameter_states(
         &self,
-    ) -> impl Iterator<Item = (Option<f32>, bool, &crate::AutomationCurve)> {
+    ) -> impl Iterator<Item = (Option<f32>, bool, &acacia_audio_clock::AutomationCurve)> {
         self.parameters
             .iter()
             .map(|parameter| (parameter.base, parameter.modulated, &parameter.curve))
     }
 
-    pub(crate) fn restore_parameter_state(
+    pub fn restore_parameter_state(
         &mut self,
         index: usize,
         base: f32,
         modulated: bool,
-        curve: crate::AutomationCurve,
+        curve: acacia_audio_clock::AutomationCurve,
     ) {
         self.parameters[index] = ParameterState {
             base: Some(base),
@@ -97,17 +88,18 @@ impl PreparedEffect {
         }
         self.reload = false;
     }
-    test_access! {
-
-        pub(crate) fn replace_automation(&mut self, index: usize, curve: &mut crate::AutomationCurve) {
-            if let Some(parameter) = self.parameters.get_mut(index) {
-                std::mem::swap(&mut parameter.curve, curve);
-                if parameter.curve.bounds().is_none()
-                    && !parameter.modulated
-                    && let Some(value) = parameter.base
-                {
-                    self.processor.set_param(index, value.into());
-                }
+    pub fn replace_automation(
+        &mut self,
+        index: usize,
+        curve: &mut acacia_audio_clock::AutomationCurve,
+    ) {
+        if let Some(parameter) = self.parameters.get_mut(index) {
+            std::mem::swap(&mut parameter.curve, curve);
+            if parameter.curve.bounds().is_none()
+                && !parameter.modulated
+                && let Some(value) = parameter.base
+            {
+                self.processor.set_param(index, value.into());
             }
         }
     }
@@ -126,7 +118,7 @@ impl PreparedEffect {
     pub(crate) fn sync_modulation(&mut self, slot: usize, modulators: &Modulators) {
         for (index, parameter) in self.parameters.iter_mut().enumerate() {
             let modulated = parameter.base.is_some()
-                && crate::voice::effect_modulation::has_target(
+                && acacia_audio_voice::voice::effect_modulation::has_target(
                     modulators,
                     slot,
                     self.processor.kind(),
@@ -143,12 +135,16 @@ impl PreparedEffect {
         }
     }
 
-    pub fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
+    pub fn set_param(
+        &mut self,
+        index: usize,
+        value: acacia_audio_effects::dsp::DspValue<'_>,
+    ) -> bool {
         let Some(parameter) = self.parameters.get_mut(index) else {
             return false;
         };
         if let Some(base) =
-            acacia_audio_dsp::dsp::clamp_param(self.processor.params(), index, value.borrowed())
+            acacia_audio_effects::dsp::clamp_param(self.processor.params(), index, value.borrowed())
         {
             parameter.base = Some(base);
             if parameter.modulated || parameter.curve.bounds().is_some() {
@@ -157,75 +153,72 @@ impl PreparedEffect {
         }
         self.processor.set_param(index, value)
     }
-    test_access! {
-
-        pub(crate) fn process(
-            &mut self,
-            buffer: &mut [f32],
-            block: ProcessBlock,
-            modulation: Option<(usize, &ModulationBlock)>,
-            sidechain: Option<acacia_audio_dsp::DspSidechain<'_>>,
-        ) {
-            self.processed = true;
-            let ProcessBlock {
-                frames,
-                channels,
-                sample_rate: rate,
-                dsp_sample,
-            } = block;
-            if !self
+    pub fn process(
+        &mut self,
+        buffer: &mut [f32],
+        block: ProcessBlock,
+        modulation: Option<(usize, &ModulationBlock)>,
+        sidechain: Option<acacia_audio_effects::DspSidechain<'_>>,
+    ) {
+        self.processed = true;
+        let ProcessBlock {
+            frames,
+            channels,
+            sample_rate: rate,
+            dsp_sample,
+        } = block;
+        if !self
+            .parameters
+            .iter()
+            .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
+        {
+            self.processor
+                .process(buffer, frames, channels, rate, sidechain);
+            return;
+        }
+        for (frame, samples) in buffer[..frames * channels]
+            .chunks_exact_mut(channels)
+            .enumerate()
+        {
+            for (index, parameter) in self
                 .parameters
                 .iter()
-                .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
-            {
-                self.processor
-                    .process(buffer, frames, channels, rate, sidechain);
-                return;
-            }
-            for (frame, samples) in buffer[..frames * channels]
-                .chunks_exact_mut(channels)
                 .enumerate()
+                .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
             {
-                for (index, parameter) in self
-                    .parameters
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
-                {
-                    let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
-                        continue;
-                    };
-                    let base = parameter
-                        .curve
-                        .value_at(dsp_sample.saturating_add(frame as u64))
-                        .or(parameter.base)
-                        .expect("float automation or modulation");
-                    let value = modulation
-                        .map_or(f64::from(base), |(slot, block)| {
-                            block.apply_effect(slot, self.processor.kind(), index, frame, base)
-                        })
-                        .clamp(f64::from(min), f64::from(max)) as f32;
-                    if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
-                        self.processor.set_param(index, value.into());
-                    }
+                let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
+                    continue;
+                };
+                let base = parameter
+                    .curve
+                    .value_at(dsp_sample.saturating_add(frame as u64))
+                    .or(parameter.base)
+                    .expect("float automation or modulation");
+                let value = modulation
+                    .map_or(f64::from(base), |(slot, block)| {
+                        block.apply_effect(slot, self.processor.kind(), index, frame, base)
+                    })
+                    .clamp(f64::from(min), f64::from(max)) as f32;
+                if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
+                    self.processor.set_param(index, value.into());
                 }
-                self.processor.process(
-                    samples,
-                    1,
-                    channels,
-                    rate,
-                    sidechain.map(|input| input.at(frame)),
-                );
             }
+            self.processor.process(
+                samples,
+                1,
+                channels,
+                rate,
+                sidechain.map(|input| input.at(frame)),
+            );
         }
     }
 
     pub(crate) fn tail_samples(&self, slot: usize, modulators: &Modulators) -> usize {
-        let mut ranges = [acacia_audio_dsp::dsp::DspParamRange {
+        let mut ranges = [acacia_audio_effects::dsp::DspParamRange {
             index: 0,
             min: 0.0,
             max: 0.0,
-        }; acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS];
+        }; acacia_audio_effects::dsp::MAX_DSP_PARAMETERS];
         let mut count = 0;
         for (index, parameter) in self
             .parameters
@@ -237,14 +230,14 @@ impl PreparedEffect {
                 continue;
             };
             let base = parameter.base.expect("float automation or modulation");
-            let (low, high) = crate::voice::effect_modulation::bounds(
+            let (low, high) = acacia_audio_voice::voice::effect_modulation::bounds(
                 modulators,
                 slot,
                 self.processor.kind(),
                 index,
                 parameter.curve.bounds().unwrap_or((base, base)),
             );
-            ranges[count] = acacia_audio_dsp::dsp::DspParamRange {
+            ranges[count] = acacia_audio_effects::dsp::DspParamRange {
                 index,
                 min: low.clamp(f64::from(min), f64::from(max)) as f32,
                 max: high.clamp(f64::from(min), f64::from(max)) as f32,

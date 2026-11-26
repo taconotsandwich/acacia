@@ -4,7 +4,7 @@
 //! used leaves the last good settings in force and says why, and a live edit
 //! holds until the document next changes.
 
-use acacia_audio_device::state::reflect::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -13,7 +13,7 @@ use acacia_ecs::system::param::{EventReader, Res, ResMut};
 use acacia_loader::{AssetEvent, AssetServer, Handle, HandleState};
 
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 
 struct ReflectDocument {
     key: String,

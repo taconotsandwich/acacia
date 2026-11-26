@@ -1,21 +1,21 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::Region;
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
-use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 fn layered() -> AudioEventDefinition {
     definition(Instrument::Layered {
@@ -218,7 +218,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
     // Model a decoder that has opened its stream but has not primed it yet.
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let gate = Arc::new(
-        acacia_audio_mixer::voice::group::GroupStart::new(
+        acacia_audio_voice::voice::group::GroupStart::new(
             vec![stream.priming_signal()],
             &acacia_audio_core::AudioMemory::default(),
         )

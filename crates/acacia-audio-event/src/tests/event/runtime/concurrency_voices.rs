@@ -1,11 +1,9 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::VoiceId;
-use acacia_audio_device::Instrument;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_dsp::spatial::listeners::AudioListener;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::event::concurrency::ConcurrencyOptions;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
@@ -13,7 +11,9 @@ use acacia_audio_mixer::event::ducking::DuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn options() -> PlayOptions {
     PlayOptions {
@@ -312,7 +312,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         h.events
             .set_placement(event, Placement::At3D(glam::Vec3::X * 11.0))
             .unwrap();
-        let listener = acacia_audio_dsp::spatial::ListenerState {
+        let listener = acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 13.0,
             ..Default::default()
         };
@@ -330,8 +330,8 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
             h.audio
                 .try_send(AudioCommand::SetListener {
                     index: 0,
-                    listener: Some(acacia_audio_dsp::spatial::listeners::AudioListener {
-                        state: acacia_audio_dsp::spatial::ListenerState {
+                    listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
+                        state: acacia_audio_spatial::spatial::ListenerState {
                             position: listener.position,
                             forward: listener.forward,
                             up: listener.up,
@@ -363,8 +363,8 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         h.audio
             .try_send(AudioCommand::SetListener {
                 index: 0,
-                listener: Some(acacia_audio_dsp::spatial::listeners::AudioListener {
-                    state: acacia_audio_dsp::spatial::ListenerState {
+                listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
+                    state: acacia_audio_spatial::spatial::ListenerState {
                         position: glam::Vec3::X * 18.0,
                         forward: listener.forward,
                         up: listener.up,

@@ -1,6 +1,5 @@
-use acacia_audio::{
-    AudioClip, AudioClipData, AudioCommand, Waveform, ffi::acacia_audio_clip_generated,
-};
+use acacia_audio::{AudioClip, AudioClipData, AudioCommand, Waveform};
+use acacia_audio_ffi::acacia_audio_clip_generated;
 use acacia_scripting_core::{
     StatusCode,
     abi::Out,
@@ -13,13 +12,13 @@ use acacia_scripting_core::{
 fn cue_text(handle: u64, kind: u8, out: Option<&mut [u8]>, capacity: i32) -> i32 {
     let out = out.map_or(std::ptr::null_mut(), <[u8]>::as_mut_ptr);
     // SAFETY: `out` is null or a live buffer of at least `capacity` bytes.
-    unsafe { acacia_audio::ffi::acacia_audio_clip_get_cue_text(handle, 0, kind, out, capacity) }
+    unsafe { acacia_audio_ffi::acacia_audio_clip_get_cue_text(handle, 0, kind, out, capacity) }
 }
 
 #[test]
 fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
     use acacia_audio::SpeakerLayout;
-    use acacia_audio::ffi::{
+    use acacia_audio_ffi::{
         acacia_audio_clip_get_speaker_layout, acacia_audio_clip_with_speaker_layout,
     };
     use acacia_loader::handle::{Handle, UntypedHandle};
@@ -112,8 +111,8 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
 
 #[test]
 fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_outputs() {
-    use acacia_audio::ffi::*;
     use acacia_audio::{AudioClipMetadata, AudioCue, AudioSampleLoop};
+    use acacia_audio_ffi::*;
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;
     use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop};

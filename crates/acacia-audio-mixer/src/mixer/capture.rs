@@ -12,9 +12,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::analysis::AudioAnalyzer;
-use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
+use acacia_audio_analysis::AudioAnalyzer;
+use acacia_audio_capture_api::{AnalyzerRecording, RecordedFileWrite};
 use acacia_audio_core::AudioError;
+use acacia_audio_pcm::AudioCaptureFormat;
+use acacia_audio_pcm::wave::{self, wav_error, write_samples};
 
 #[cfg(feature = "test-support")]
 pub mod manual;
@@ -24,32 +26,15 @@ mod manual;
 pub mod memory;
 #[cfg(not(feature = "test-support"))]
 mod memory;
-#[cfg(feature = "test-support")]
-pub mod replay;
-#[cfg(not(feature = "test-support"))]
 mod replay;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
-#[cfg(feature = "test-support")]
-pub mod wave;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod wave;
-pub(crate) use replay::ReplayCapture;
+pub use replay::ReplayCapture;
 
 /// How long the writer sleeps when the ring is empty.
 const WRITER_NAP: Duration = Duration::from_millis(5);
-
-/// The sample format of a captured file.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum AudioCaptureFormat {
-    /// 16-bit PCM, which every player reads; the mix clips at full scale.
-    #[default]
-    Int16,
-    /// 32-bit float, the mix as rendered.
-    Float32,
-}
 
 /// How to capture a bus.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -114,9 +99,19 @@ impl CaptureShared {
     }
 }
 
+/// What a replay needs to rebuild a file capture tap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordedFileCaptureDefinition {
+    pub layout: acacia_audio_core::SpeakerLayout,
+    pub sample_rate: u32,
+    pub options: AudioCaptureOptions,
+}
+
+pub type FileCaptureRecording = AnalyzerRecording<RecordedFileCaptureDefinition>;
+
 /// The analyzer that copies the bus into the ring.
 pub struct CaptureTap {
-    recording: AnalyzerRecording,
+    recording: FileCaptureRecording,
     producer: rtrb::Producer<f32>,
     channels: usize,
     sample_rate: u32,
@@ -190,22 +185,27 @@ impl AudioAnalyzer for CaptureTap {
     fn name(&self) -> &'static str {
         "capture"
     }
-    fn recording(&self) -> Option<&AnalyzerRecording> {
+    fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(&mut self) -> Option<&mut AnalyzerRecording> {
+    fn recording_mut(
+        &mut self,
+    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
-    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
+    fn restore_snapshot(
+        &mut self,
+        input: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
 }
@@ -259,7 +259,7 @@ impl Drop for CaptureHandle {
 pub fn start(
     path: &Path,
     layout: &acacia_audio_core::SpeakerLayout,
-    clock: Arc<crate::DspClock>,
+    clock: Arc<acacia_audio_clock::DspClock>,
     options: &AudioCaptureOptions,
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {
@@ -308,9 +308,7 @@ pub fn start(
         },
     ))
 }
-test_access! {
-
-fn pair(
+pub fn pair(
     layout: &acacia_audio_core::SpeakerLayout,
     sample_rate: u32,
     options: &AudioCaptureOptions,
@@ -328,7 +326,7 @@ fn pair(
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     Ok((
         CaptureTap {
-            recording: AnalyzerRecording::new(RecordedAnalyzerDefinition::FileCapture {
+            recording: FileCaptureRecording::new(RecordedFileCaptureDefinition {
                 layout: layout.clone(),
                 sample_rate,
                 options: options.clone(),
@@ -350,10 +348,7 @@ fn pair(
         },
     ))
 }
-}
-test_access! {
-
-pub(crate) fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
+pub fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
     if options.buffer_ms == 0 {
         return Err(AudioError::InvalidParameter {
             name: "buffer_ms",
@@ -368,9 +363,6 @@ pub(crate) fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Resul
     }
     Ok(())
 }
-}
-
-test_access! {
 
 fn storage_error() -> AudioError {
     AudioError::InvalidParameter {
@@ -378,18 +370,6 @@ fn storage_error() -> AudioError {
         reason: "capture storage size overflow",
     }
 }
-}
-test_access! {
-
-
-fn wav_error(error: hound::Error) -> AudioError {
-    match error {
-        hound::Error::IoError(error) => AudioError::Io(error),
-        other => AudioError::UnsupportedFormat(other.to_string()),
-    }
-}
-}
-
 /// The writer thread: drain the ring into the file until told to stop or
 /// the tap is gone, then write the header.
 fn write_all(
@@ -424,24 +404,4 @@ fn write_all(
         *shared.error.lock().unwrap_or_else(PoisonError::into_inner) = Some(error.to_string());
     }
     shared.finished.store(true, Ordering::Release);
-}
-test_access! {
-
-pub(crate) fn write_samples(
-    writer: &mut wave::Writer,
-    samples: &[f32],
-    format: AudioCaptureFormat,
-    order: &[usize],
-) -> hound::Result<()> {
-    let mut samples = samples
-        .chunks_exact(order.len())
-        .flat_map(|frame| order.iter().map(move |index| frame[*index]));
-    match format {
-        AudioCaptureFormat::Float32 => samples.try_for_each(|sample| writer.write_sample(sample)),
-        AudioCaptureFormat::Int16 => samples.try_for_each(|sample| {
-            let scaled = (sample * 32_768.0).round().clamp(-32_768.0, 32_767.0);
-            writer.write_sample(scaled as i16)
-        }),
-    }
-}
 }

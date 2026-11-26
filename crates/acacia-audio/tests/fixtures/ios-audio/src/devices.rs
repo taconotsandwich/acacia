@@ -9,7 +9,7 @@ use objc2_avf_audio::{
 use objc2_foundation::NSNotificationCenter;
 
 // Exercise the actual notification owner inside a packaged iOS process.
-use acacia_audio_device::devices::ios as notifications;
+use acacia_audio_io::devices::ios as notifications;
 
 fn post(index: usize) {
     // SAFETY: the framework owns these constants and the shared audio session.

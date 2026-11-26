@@ -7,13 +7,12 @@ use acacia_audio::{
     CurveShape, EventCommand, EventLayer, EventTransition, Instrument, ParameterDefinition,
     ParameterFlags, ParameterKind, TimelineAction,
 };
-use acacia_audio_device::{
-    event::child_options::ChildOptions, event::dialogue::DIALOGUE_WILDCARD,
-    event::dialogue::DialogueEntry, event::dialogue::DialogueEvent,
-    event::layer_crossfade::LayerCrossfade, event::music_switch::MusicRuleMatch,
-    event::music_switch::MusicSwitchContainer, event::music_switch::MusicTransitionRule,
-    event::playlist::MusicPlaylist, event::playlist::PlaylistItem, event::stinger::Stinger,
-    event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
+use acacia_audio_event_model::{
+    child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry,
+    dialogue::DialogueEvent, layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch,
+    music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule, playlist::MusicPlaylist,
+    playlist::PlaylistItem, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
+    switch::SwitchContainer,
 };
 
 use super::catalog::uses_of;

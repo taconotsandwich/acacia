@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind as Kind, ffi::*,
+    GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind as Kind,
 };
+
+use acacia_audio_ffi::*;
 
 fn encode(value: &impl serde::Serialize) -> Vec<u8> {
     acacia_binary::binary_value::encode(&acacia_binary::to_value(value).unwrap()).unwrap()

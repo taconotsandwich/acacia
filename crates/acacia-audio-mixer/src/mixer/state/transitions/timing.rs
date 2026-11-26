@@ -1,24 +1,22 @@
 use super::*;
-use crate::clock::deadline::ScheduledTimeInternal;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
 impl MixerEngine {
-    test_access! {
-        pub(in crate::mixer::state) fn refresh_transition_times(&mut self, sample: u64) {
-            for group in self.transitions.iter_mut().flatten() {
-                if !group.stopping && group.fade_at.is_some() {
-                    refresh(
-                        group,
-                        &self.active_voices,
-                        &self.scheduled_voices,
-                        sample,
-                        self.output_sample_rate,
-                    );
-                } else if !group.stopping && group.bridge.is_some() {
-                    super::bridge::refresh(group, &self.graph, sample);
-                }
+    pub fn refresh_transition_times(&mut self, sample: u64) {
+        for group in self.transitions.iter_mut().flatten() {
+            if !group.stopping && group.fade_at.is_some() {
+                refresh(
+                    group,
+                    &self.active_voices,
+                    &self.scheduled_voices,
+                    sample,
+                    self.output_sample_rate,
+                );
+            } else if !group.stopping && group.bridge.is_some() {
+                super::bridge::refresh(group, &self.graph, sample);
             }
         }
     }
@@ -43,7 +41,7 @@ pub(super) fn refresh(
         .iter()
         .flatten()
         .filter_map(|voice| voice.start_at.as_ref())
-        .map(crate::ScheduledTime::dsp_sample)
+        .map(acacia_audio_clock::ScheduledTime::dsp_sample)
         .max()
         .unwrap_or(group.at);
     for source in scheduled.slots().iter().flatten() {

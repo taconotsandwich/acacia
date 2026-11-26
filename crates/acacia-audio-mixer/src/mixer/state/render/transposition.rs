@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::voice::effect_modulation::Modulators;
+use acacia_audio_voice::voice::effect_modulation::Modulators;
 
 /// Controls follow emitted DSP frames, including silent frames during tape
 /// stops or source starvation. Source reads may consume many native frames
@@ -12,12 +12,12 @@ pub(super) fn prepare(
 ) -> Option<Modulators> {
     scratch.transpositions.clear();
     let base = voice.time_stretch.as_ref()?.options.transpose_semitones;
-    let before = if voice
-        .modulators
-        .iter()
-        .flatten()
-        .any(|m| matches!(m.target(), crate::ModulationTarget::Transposition { .. }))
-    {
+    let before = if voice.modulators.iter().flatten().any(|m| {
+        matches!(
+            m.target(),
+            acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { .. }
+        )
+    }) {
         Some(voice.modulators)
     } else {
         None
@@ -34,7 +34,9 @@ pub(super) fn prepare(
         );
         for (slot, modulator) in voice.modulators.iter_mut().enumerate() {
             let Some(modulator) = modulator else { continue };
-            let crate::ModulationTarget::Transposition { amount } = modulator.target() else {
+            let acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { amount } =
+                modulator.target()
+            else {
                 continue;
             };
             let source = modulator.next(

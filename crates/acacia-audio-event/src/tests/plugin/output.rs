@@ -1,5 +1,4 @@
-use acacia_audio_device::state::AudioStateInternal as _;
-use acacia_audio_device::state::output::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -7,15 +6,15 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::{AudioPlugin, switch_audio_output_device};
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioOutputFormat;
-use acacia_audio_device::state::AudioRuntimeControl;
 use acacia_audio_device::{AudioNotice, AudioState};
-use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
+use acacia_audio_io::AudioOutputFormat;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 use super::audio_output_switch;
 
@@ -60,7 +59,12 @@ fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default()
 /// An app whose state owns a runtime that never opened a device, the way
 /// the plugin leaves it when the host has no output. The receiver keeps
 /// the command channel connected.
-pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, RuntimeReceiver) {
+pub(crate) fn app_with_dead_runtime() -> (
+    App,
+    AudioRuntimeControl,
+    u64,
+    RuntimeReceiver<acacia_audio_mixer::state::RuntimeAudioCommand>,
+) {
     let config = AudioConfig::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();

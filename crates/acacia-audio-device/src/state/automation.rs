@@ -1,14 +1,15 @@
 use super::AudioState;
-use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::automation::AutomationCurveInternal;
-use acacia_audio_mixer::clock::automation::AutomationTrack;
-use acacia_audio_mixer::clock::automation::control::AutomationHandleInternal;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationValidationInternal;
-use acacia_audio_mixer::{
-    clock::AutomationCurve, clock::AutomationHandle, clock::AutomationPoint,
-    clock::ClockAutomationTarget, command::AudioCommand,
+use acacia_audio_clock::clock::automation::AutomationCurveInternal;
+use acacia_audio_clock::clock::automation::AutomationTrack;
+use acacia_audio_clock::clock::automation::control::AutomationHandleInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::{
+    AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget,
 };
+use acacia_audio_core::AudioError;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
 use std::ops::RangeInclusive;
 
 impl AudioState {
@@ -81,14 +82,16 @@ impl AudioState {
                 reason: "effect handle is stale or belongs to another target",
             })?;
             control.automation_bounds(index)?;
-            return Ok(&control.automation[index]);
+            return Ok(&control.automation()[index]);
         }
         let tracked = self.tracked(target.voice()?)?;
         if matches!(target, ClockAutomationTarget::VoiceTransposition(_)) {
             super::time_stretch::require_format(tracked)?;
             return Ok(&tracked.transpose_automation);
         }
-        Ok(&tracked.automation[target.voice_slot(&tracked.sends)?])
+        Ok(&tracked.automation[target.voice_slot(|bus, tap| {
+            acacia_audio_voice::voice::routing::send_slot(&tracked.sends, bus, tap)
+        })?])
     }
 
     fn install_automation(
@@ -140,11 +143,13 @@ impl AudioState {
             tracked.effects[effect.slot]
                 .as_mut()
                 .expect("validated effect")
-                .automation[index] = track;
+                .automation_mut()[index] = track;
         } else {
             let slot = handle
                 .target()
-                .voice_slot(&tracked.sends)
+                .voice_slot(|bus, tap| {
+                    acacia_audio_voice::voice::routing::send_slot(&tracked.sends, bus, tap)
+                })
                 .expect("validated target");
             tracked.automation[slot] = track;
         }

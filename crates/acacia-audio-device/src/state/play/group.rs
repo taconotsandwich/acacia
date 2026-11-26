@@ -2,45 +2,29 @@ use super::*;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_mixer::command::VoiceGroupInternal;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use std::sync::Arc;
 
-impl AudioState {}
-
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     /// Prepare every layer before submitting a single render command. Failed
     /// preparation or submission restores all game-side voice allocations.
-    fn play_event_group(
+    pub(crate) fn play_event_group(
         &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<
         (
             DspVec<VoiceId>,
-            Arc<acacia_audio_mixer::voice::group::GroupStart>,
-        ),
-        AudioError,
-    >;
-}
-
-impl AudioStateInternal for AudioState {
-    /// Prepare every layer before submitting a single render command. Failed
-    /// preparation or submission restores all game-side voice allocations.
-    fn play_event_group(
-        &mut self,
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
-        key_off: bool,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_mixer::voice::group::GroupStart>,
+            Arc<acacia_audio_voice::voice::group::GroupStart>,
         ),
         AudioError,
     > {
-        if layers.is_empty() || layers.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES {
+        if layers.is_empty() || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
             return Err(AudioError::InvalidEvent(
                 "a group needs one to sixteen voices".into(),
             ));
@@ -58,7 +42,7 @@ impl AudioStateInternal for AudioState {
         let commands_storage =
             acacia_audio_mixer::command::VoiceGroup::reserve(layers.len(), &self.memory())?;
         let start =
-            acacia_audio_mixer::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
+            acacia_audio_voice::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
         let mut prepared = DspVec::default();
         let preparation = prepared.prepare_growth(layers.len(), &self.memory())?;
         let mut voices = DspVec::default();

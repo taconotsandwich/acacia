@@ -1,9 +1,9 @@
 use super::*;
 
-use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_effects::cost::Stopwatch;
 
-use acacia_audio_dsp::spatial::doppler::doppler_pitch;
-use acacia_audio_dsp::spatial::panning::constant_power_pan;
+use acacia_audio_spatial::spatial::doppler::doppler_pitch;
+use acacia_audio_spatial::spatial::panning::constant_power_pan;
 #[cfg(feature = "test-support")]
 pub mod bus_pass;
 #[cfg(not(feature = "test-support"))]
@@ -53,7 +53,7 @@ mod transposition;
 pub mod voice_pass;
 #[cfg(not(feature = "test-support"))]
 mod voice_pass;
-use crate::voice::stream::StreamingReadStatus;
+use acacia_audio_voice::voice::stream::StreamingReadStatus;
 
 use acacia_audio_core::resample;
 use resample::{ResampleSpec, convert_source_format_into, streaming_input_frames};
@@ -66,8 +66,6 @@ fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
         .then_some(voice.seek_ramp.remaining_samples() as usize);
     stop.into_iter().chain(transition).fold(frames, usize::min)
 }
-test_access! {
-
 #[derive(Clone, Copy)]
 struct RenderCallbackShape {
     render_samples: bool,
@@ -80,7 +78,6 @@ struct RenderCallbackShape {
     dsp_sample: u64,
     compensation_tail: usize,
     control_frame: usize,
-}
 }
 
 impl MixerEngine {

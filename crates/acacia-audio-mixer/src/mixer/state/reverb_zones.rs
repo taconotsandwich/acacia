@@ -1,36 +1,24 @@
 use super::{ActiveVoice, MixerEngine, RenderScratch};
-use crate::voice::fade::FadeInternal;
-use acacia_audio_dsp::reverb_zone::runtime::ZoneMix;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_spatial::reverb_zone::runtime::ZoneMix;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
-use crate::Fade;
-use crate::FadeShape;
-use crate::SendTap;
-use crate::VoiceSend;
-use crate::voice::routing::MAX_VOICE_SENDS;
-use acacia_audio_dsp::ListenerSet;
-use acacia_audio_dsp::MAX_REVERB_BUSES;
-use acacia_audio_dsp::PreparedReverbZonesInternal;
-test_access! {
-
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
+use acacia_audio_spatial::ListenerSet;
+use acacia_audio_spatial::MAX_REVERB_BUSES;
+use acacia_audio_spatial::PreparedReverbZonesInternal;
+use acacia_audio_voice::voice::routing::MAX_VOICE_SENDS;
+use acacia_audio_voice::voice::routing::VoiceSend;
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;
-}
-
-test_access! {
 
 #[derive(Debug)]
-pub(crate) struct ReverbSends {
+pub struct ReverbSends {
     pub level: f32,
-#[cfg(feature="test-support")]
     pub sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
-#[cfg(not(feature="test-support"))]
-    pub(crate) sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
-#[cfg(feature="test-support")]
     pub fades: [FadeState; MAX_REVERB_BUSES],
-#[cfg(not(feature="test-support"))]
-    pub(crate) fades: [FadeState; MAX_REVERB_BUSES],
-}
 }
 
 impl Default for ReverbSends {

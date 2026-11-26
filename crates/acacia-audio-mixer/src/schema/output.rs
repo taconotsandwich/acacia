@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{invalid, non_empty};
 use crate::AudioBackend;
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::Spatializer;
+use acacia_audio_spatial::Spatializer;
 
 /// A second device fed from one bus, independent of the main output.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

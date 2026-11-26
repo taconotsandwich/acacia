@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_failed_worker_releases_a_waiting_manual_producer() {
-    let clock = Arc::new(crate::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     clock.set_manual_output(true);
     let (progress, ready) = std::sync::mpsc::sync_channel(1);
     let (mut producer, consumer) = rtrb::RingBuffer::new(2);

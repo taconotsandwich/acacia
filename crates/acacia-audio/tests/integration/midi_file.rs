@@ -1,5 +1,6 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState, ffi::*};
+use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState};
+use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     FfiAudioMemoryUsage, FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo,

@@ -10,29 +10,8 @@
     feature(stdarch_wasm_atomic_wait)
 )]
 
-#[cfg(all(test, feature = "ffi"))]
-extern crate self as acacia_audio_event;
-
-#[cfg(test)]
-mod analysis;
-
-#[cfg(test)]
-mod bank;
-
-#[cfg(test)]
-mod clock;
-#[cfg(test)]
-mod config;
-#[cfg(test)]
-mod dsp;
 pub mod event;
-#[cfg(test)]
-mod schema;
 
-#[cfg(feature = "ffi")]
-pub mod ffi;
-#[cfg(test)]
-mod input;
 pub mod inspection;
 pub use inspection::{
     AudioBeatInspection, AudioBuiltinParameterInspection, AudioEventInspection,
@@ -51,31 +30,9 @@ pub use live_update::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use live_update::{AudioLiveUpdate, AudioLiveUpdateOptions, AudioLiveUpdateStatus};
-#[cfg(test)]
-mod command_capture;
 
-#[cfg(test)]
-mod midi;
-#[cfg(test)]
-mod mixer;
-
-#[cfg(test)]
-mod pcm;
 pub mod plugin;
-#[cfg(test)]
-mod preset;
-#[cfg(test)]
-mod processor;
 mod session;
-#[cfg(test)]
-mod source_graph;
-#[cfg(test)]
-mod state;
-
-#[cfg(test)]
-mod stream;
-#[cfg(test)]
-mod voice;
 
 #[cfg(test)]
 #[global_allocator]
@@ -123,7 +80,7 @@ pub use plugin::{
 };
 
 #[cfg(test)]
-use acacia_audio_mixer::voice::fade::state::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 #[cfg(test)]
 #[path = "tests/integration/mod.rs"]
@@ -139,3 +96,63 @@ pub(crate) mod integration;
     )
 ))]
 pub(crate) mod workloads;
+
+#[cfg(test)]
+#[path = "tests/banks/language.rs"]
+mod banks_language_tests;
+
+#[cfg(test)]
+#[path = "tests/event/schema/loaders.rs"]
+mod event_schema_loaders_tests;
+
+#[cfg(test)]
+#[path = "tests/modulator_handles.rs"]
+mod modulator_handles_tests;
+
+#[cfg(test)]
+#[path = "tests/output_haptics.rs"]
+mod output_haptics_tests;
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "tests/output_objects.rs"]
+mod output_objects_tests;
+
+#[cfg(all(test, not(any(target_os = "ios", target_arch = "wasm32"))))]
+#[path = "tests/output_secondary.rs"]
+mod output_secondary_tests;
+
+#[cfg(test)]
+#[path = "tests/clock/beat_clock/mod.rs"]
+mod clock_beat_clock_tests;
+
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
+#[path = "tests/mixer/state/realtime.rs"]
+mod mixer_state_realtime_tests;
+
+#[cfg(test)]
+#[path = "tests/input/inspection.rs"]
+mod input_inspection_tests;
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[path = "tests/processor/plugin_inspection.rs"]
+mod processor_plugin_inspection_tests;
+
+#[cfg(test)]
+#[path = "tests/command_capture/container.rs"]
+mod command_capture_container_tests;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/mixer/capture_manual.rs"]
+mod mixer_capture_manual_tests;
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "tests/command_capture/reflect_inspection.rs"]
+mod command_capture_reflect_inspection_tests;
+
+#[cfg(test)]
+#[path = "tests/mixer/hdr_live_edit.rs"]
+mod mixer_hdr_live_edit_tests;
+
+#[cfg(test)]
+#[path = "tests/source_graph_cost.rs"]
+mod source_graph_cost_tests;

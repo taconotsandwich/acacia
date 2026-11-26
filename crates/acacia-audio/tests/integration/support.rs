@@ -11,13 +11,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_audio::AudioCodec;
-use acacia_audio::ffi::{
-    FfiAudioPlayOptions, acacia_audio_memory_create, acacia_audio_memory_from_runtime,
-    acacia_audio_memory_release, acacia_audio_play,
-};
 use acacia_audio::{
     AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
     AudioState,
+};
+use acacia_audio_ffi::{
+    FfiAudioPlayOptions, acacia_audio_memory_create, acacia_audio_memory_from_runtime,
+    acacia_audio_memory_release, acacia_audio_play,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
@@ -62,7 +62,7 @@ pub fn voice_world() -> (World, Receiver<AudioCommand>) {
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
     let config = AudioConfig::default();
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     (world, rx)
 }
@@ -82,7 +82,7 @@ pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Audi
 
 pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     let clock = world.resource::<AudioState>().clock_handle();
     world.insert_resource(AudioClock(clock));

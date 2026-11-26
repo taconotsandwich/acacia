@@ -1,21 +1,22 @@
 use acacia_app::App;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_loader::AssetLoaderPlugin;
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
-use acacia_audio_device::state::output::objects::AudioStateInternal;
-use acacia_audio_dsp::spatial::hrtf::HrtfSpatializer;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::{
-    config::AudioConfig, state::options::Placement, state::options::PlayOptions, voice::fade::Fade,
+    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
 };
+use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 /// Rendered differently from panning, so a mix says which voice took which path.
@@ -64,7 +65,7 @@ impl Engine {
         audio.set_default_spatializer(default).unwrap();
         let mut mixer = MixerEngine::new_from_config(&config);
         mixer.clock = audio.clock_handle();
-        let control = AudioMixer::new(&audio, &config).unwrap();
+        let control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         Self {
             audio,
             mixer,

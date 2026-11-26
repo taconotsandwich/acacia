@@ -1,9 +1,10 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 use super::*;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_mixer::{
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_voice::{
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
     voice::modulation::Modulator, voice::modulation::ModulatorSource,
 };
 
@@ -347,7 +348,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
     for prepared in [
         None,
         Some(
-            acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+            acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
                 TimeStretchOptions::default(),
                 2,
                 RATE,
@@ -356,7 +357,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
             .unwrap(),
         ),
         Some(
-            acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
+            acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
                 TimeStretchOptions::default(),
                 1,
                 RATE / 2,

@@ -1,5 +1,5 @@
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 use std::path::Path;
 
 use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};

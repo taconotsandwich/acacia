@@ -1,7 +1,7 @@
 use super::runtime::AudioEvents;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::event::parameter_value::{invalid, label_index};
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
+use acacia_audio_event_model::parameter_value::{invalid, label_index};
 use acacia_audio_mixer::{
     event::parameter::BuiltinParameter, event::parameter::ParameterFlags,
     event::parameter::ParameterKind,

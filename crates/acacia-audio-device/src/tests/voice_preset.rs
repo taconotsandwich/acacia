@@ -1,9 +1,10 @@
 use crate::*;
+use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_mixer::{
-    config::AudioConfig, config::SendTap, state::options::PlayOptions,
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,
     voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
@@ -40,7 +41,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let modulator = Modulator::volume(
-        acacia_audio_mixer::voice::modulation::ModulatorSource::Lfo {
+        acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
             waveform: LfoWaveform::Saw,
             frequency_hz: 100.0,
             phase: 0.0,
@@ -104,7 +105,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     for modulators in [
         vec![Some(modulator); 9],
         vec![Some(Modulator::volume(
-            acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr {
+            acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
                 attack: -1.0,
                 hold: 0.0,
                 decay: 0.0,

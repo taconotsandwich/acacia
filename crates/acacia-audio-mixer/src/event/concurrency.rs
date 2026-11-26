@@ -1,4 +1,4 @@
-use crate::Fade;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 pub const MAX_CONCURRENCY_GROUPS: usize = 64;
@@ -15,30 +15,6 @@ pub enum ConcurrencyRule {
     /// Compare playback volume, including inherited parent volume for events.
     StopQuietest,
     StopLowestPriorityThenPreventNew,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ConcurrencyOptions {
-    pub groups: Vec<String>,
-    pub owner: u64,
-    /// Exclude this voice from group and engine-capacity stealing. It still
-    /// counts toward limits, may become virtual, and can be stopped explicitly.
-    pub protected: bool,
-}
-
-impl ConcurrencyOptions {
-    pub fn validate(&self) -> Result<(), AudioError> {
-        if self.groups.len() > 8 {
-            return Err(invalid("at most eight concurrency groups are supported"));
-        }
-        for (index, name) in self.groups.iter().enumerate() {
-            validate_name(name)?;
-            if self.groups[..index].contains(name) {
-                return Err(invalid("duplicate concurrency group"));
-            }
-        }
-        Ok(())
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

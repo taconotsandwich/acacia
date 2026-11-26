@@ -1,0 +1,56 @@
+[package]
+name    = "acacia-audio-midi-io"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+# Internal access for cross-crate integration tests only.
+test-support = []
+# The byte-level scheduling the audio domain's C ABI drives.
+ffi = []
+
+[dependencies]
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-io = { path = "../acacia-audio-io" }
+acacia-audio-midi = { path = "../acacia-audio-midi" }
+rtrb.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
+midir.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.22.4"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+    "DomException",
+    "Event",
+    "EventTarget",
+    "MidiAccess",
+    "MidiInput",
+    "MidiInputMap",
+    "MidiMessageEvent",
+    "MidiOptions",
+    "MidiOutput",
+    "MidiOutputMap",
+    "MidiPort",
+    "MidiPortConnectionState",
+    "MidiPortDeviceState",
+    "Navigator",
+    "Window",
+] }
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
+crossbeam-channel.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

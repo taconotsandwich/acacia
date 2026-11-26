@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, Region, SelectionMode};
-use acacia_audio_device::{event::sequence::SequenceMode, event::sequence::SequenceSettings};
+use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 
 use crate::document::{DOCUMENT_CHECKS, Diagnostic};
 

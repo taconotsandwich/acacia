@@ -2,8 +2,8 @@
 //! and the event's next tick finds its sample and starts it. The stinger plays
 //! beside the music, not under it, so neither one ends the other.
 
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 
 use acacia_loader::{Handle, HandleState};
@@ -11,13 +11,14 @@ use acacia_loader::{Handle, HandleState};
 use super::boundary::music_boundary;
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_device::{
-    AudioEventDefinition, Instrument, event::stinger::MusicSync, event::stinger::Stinger,
+use acacia_audio_event_model::{
+    AudioEventDefinition, Instrument, stinger::MusicSync, stinger::Stinger,
 };
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::Quantization, clock::ScheduledTime, voice::fade::Fade};
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

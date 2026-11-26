@@ -2,8 +2,8 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_dsp::CurveShape;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -14,8 +14,8 @@ use acacia_audio_mixer::state::options::PlayOptions;
 
 use super::*;
 use crate::live_update::AudioLiveEdit;
-use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
-use acacia_audio_mixer::config::SendTap;
+use acacia_audio_clock::SendTap;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn level(flags: ParameterFlags) -> ParameterDefinition {

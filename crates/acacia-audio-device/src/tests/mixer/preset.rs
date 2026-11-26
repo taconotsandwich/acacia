@@ -1,14 +1,21 @@
-use super::*;
 use crate::*;
 #[cfg(feature = "convolution")]
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
+#[cfg(feature = "convolution")]
 use acacia_audio_mixer::event::snapshot::SnapshotData;
+#[cfg(feature = "convolution")]
+use acacia_audio_mixer_control::control::EffectLoadState;
 
-use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_mixer::{
-    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
-    config::AudioConfig, config::SendTap, mixer::RenderLimits, state::options::PlayOptions,
-    voice::fade::FadeShape, voice::modulation::LfoWaveform, voice::modulation::Modulator,
+use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
+use acacia_audio_core::{
+    AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip,
+};
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
+    voice::modulation::LfoWaveform, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 
@@ -40,7 +47,7 @@ impl Harness {
         };
         let (tx, queue) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(tx, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let dry = mixer.find_bus("dry").unwrap();
         let wet = mixer.find_bus("wet").unwrap();
         let mut engine = MixerEngine::new_from_config(&config);

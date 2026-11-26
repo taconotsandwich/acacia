@@ -1,40 +1,29 @@
 use acacia_audio_core::VoiceId;
-use acacia_audio_dsp::PreparedSpatialParams;
-use acacia_audio_dsp::PreparedSpatializersInternal;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::spatial::hrtf;
-use acacia_audio_dsp::spatial::hrtf::HrtfSpatializer;
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
-use acacia_audio_dsp::spatial::listeners::ListenerMix;
-use acacia_audio_dsp::spatial::listeners::MAX_LISTENERS;
-use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
-use acacia_audio_dsp::spatial::renderers::PreparedSpatializers;
-#[cfg(feature = "test-support")]
-pub mod state;
-#[cfg(not(feature = "test-support"))]
-mod state;
-pub use state::{RecordedSpatialListener, RecordedSpatialVoice};
-test_access! {
-
+use acacia_audio_spatial::PreparedSpatialParams;
+use acacia_audio_spatial::PreparedSpatializersInternal;
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::hrtf;
+use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::listeners::ListenerMix;
+use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
+use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
+use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
 #[derive(Debug)]
-pub(crate) struct SpatialVoiceState {
+pub struct SpatialVoiceState {
     pub voice: Option<VoiceId>,
     pub listeners: [SpatialListenerState; MAX_LISTENERS],
-    kind: Spatializer,
+    pub kind: Spatializer,
 }
-}
-test_access! {
-
 
 #[derive(Debug)]
-pub(crate) struct SpatialListenerState {
+pub struct SpatialListenerState {
     pub renderer: Box<dyn HrtfSpatializer>,
     pub filter: OcclusionFilter,
-    path_filter: OcclusionFilter,
-    path_enabled: bool,
+    pub path_filter: OcclusionFilter,
+    pub path_enabled: bool,
     pub direction: glam::Vec3,
-    active: bool,
-}
+    pub active: bool,
 }
 
 impl SpatialVoiceState {
@@ -43,7 +32,7 @@ impl SpatialVoiceState {
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let renderers = acacia_audio_dsp::spatial::renderers::prepare_renderers(|| {
+        let renderers = acacia_audio_spatial::spatial::renderers::prepare_renderers(|| {
             hrtf::build(kind, rate, memory)
         })?;
         Ok(Self {
@@ -78,7 +67,7 @@ impl SpatialVoiceState {
         &mut self,
         spatial: &PreparedSpatialParams,
         mix: &ListenerMix<'_>,
-        occlusion: &[Option<acacia_audio_dsp::OcclusionParams>; MAX_LISTENERS],
+        occlusion: &[Option<acacia_audio_spatial::OcclusionParams>; MAX_LISTENERS],
         rate: u32,
         mut custom: Option<&mut PreparedSpatializers>,
     ) -> [f32; MAX_LISTENERS] {
@@ -100,7 +89,7 @@ impl SpatialVoiceState {
                 .configure(occlusion[index].unwrap_or_default(), rate);
             gains[index] = weight
                 * listener.volume
-                * acacia_audio_dsp::spatial::listeners::listener_gain(listener, spatial);
+                * acacia_audio_spatial::spatial::listeners::listener_gain(listener, spatial);
         }
         self.retain(selected, custom);
         gains

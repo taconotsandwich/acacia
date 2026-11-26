@@ -1,17 +1,15 @@
 #[cfg(feature = "analysis")]
-use acacia_audio_mixer::analysis::{
-    ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot,
-};
-use acacia_audio_mixer::analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
+use acacia_audio_analysis::{ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot};
+use acacia_audio_analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 
 use super::AudioCommandCaptureLog;
 use crate::control_host::DeviceHost;
 
+use acacia_audio_capture::host::Rehost;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_mixer::command_capture::host::Rehost;
 
 pub struct AudioCommandCapture {
-    pub(crate) inner: acacia_audio_mixer::AudioCommandCapture,
+    pub(crate) inner: acacia_audio_capture::AudioCommandCapture,
 }
 impl AudioCommandCapture {
     pub fn stop(&self) {
@@ -21,19 +19,19 @@ impl AudioCommandCapture {
         self.inner.snapshot().rehost::<DeviceHost>()
     }
 }
-impl acacia_audio_mixer::command_capture::AudioCommandCaptureInternal for AudioCommandCapture {
+impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCapture {
     #[cfg(feature = "ffi")]
     fn memory(&self) -> &AudioMemory {
-        acacia_audio_mixer::command_capture::AudioCommandCaptureInternal::memory(&self.inner)
+        acacia_audio_capture_api::AudioCommandCaptureInternal::memory(&self.inner)
     }
 }
 pub struct AudioCommandReplay {
-    inner: acacia_audio_mixer::AudioCommandReplay,
+    inner: acacia_audio_capture::AudioCommandReplay,
 }
 impl AudioCommandReplay {
     pub fn new(log: AudioCommandCaptureLog, memory: &AudioMemory) -> Result<Self, AudioError> {
-        acacia_audio_mixer::AudioCommandReplay::new(
-            log.rehost::<acacia_audio_mixer::ports::RuntimeHost>(),
+        acacia_audio_capture::AudioCommandReplay::new(
+            log.rehost::<acacia_audio_source_graph::MixerHost>(),
             memory,
         )
         .map(|inner| Self { inner })
@@ -78,23 +76,22 @@ impl AudioCommandReplay {
     pub fn recording_status(
         &self,
         analyzer: u64,
-    ) -> Option<acacia_audio_mixer::pcm::recording::AudioRecordingStatus> {
+    ) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
         self.inner.recording_status(analyzer)
     }
 
     pub fn take_recording(
         &mut self,
         analyzer: u64,
-    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError>
-    {
+    ) -> Result<acacia_audio_pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError> {
         self.inner.take_recording(analyzer)
     }
 
-    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmFormat> {
+    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmFormat> {
         self.inner.pcm_format(analyzer)
     }
 
-    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmStatus> {
+    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_pcm::AudioPcmStatus> {
         self.inner.pcm_status(analyzer)
     }
 
@@ -102,8 +99,7 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         output: &mut [f32],
-    ) -> Result<acacia_audio_mixer::input::timestamp::AudioPcmRead, acacia_audio_core::AudioError>
-    {
+    ) -> Result<acacia_audio_pcm::AudioPcmRead, acacia_audio_core::AudioError> {
         self.inner.read_pcm(analyzer, output)
     }
     #[cfg(feature = "analysis")]
@@ -138,7 +134,7 @@ impl AudioCommandReplay {
 
 #[cfg(feature = "test-support")]
 impl std::ops::Deref for AudioCommandCapture {
-    type Target = acacia_audio_mixer::AudioCommandCapture;
+    type Target = acacia_audio_capture::AudioCommandCapture;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }

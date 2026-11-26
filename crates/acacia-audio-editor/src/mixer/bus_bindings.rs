@@ -13,7 +13,7 @@ use acacia_audio::{
     AudioBusBindings, AudioBusMeter, AudioConfig, Automation, AutomationTarget, EnvelopeMode,
     EnvelopeOptions, ParameterDefinition, ParameterFlags, ParameterKind,
 };
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 
 use crate::document::FieldEdit;
 

@@ -2,21 +2,15 @@ use super::AudioSourceKey;
 use super::AudioState;
 use acacia_audio_core::memory::{table::Table, vector::DspVec, vector::Growth};
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
-test_access! {
-
 type Entry = (AudioSourceKey, DspVec<VoiceId>);
-}
 
-const MAX_STARTS: usize = acacia_audio_mixer::command::MAX_GROUP_VOICES + 1;
+const MAX_STARTS: usize = acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1;
 
 #[derive(Default)]
 pub struct AudioSourceTracking(Table<AudioSourceKey, DspVec<VoiceId>>);
-test_access! {
-
 pub(super) struct PreparedSources {
     entries: Growth<Entry>,
     lists: [Option<(AudioSourceKey, Growth<VoiceId>)>; MAX_STARTS],
-}
 }
 
 impl AudioSourceTracking {
@@ -47,38 +41,35 @@ impl AudioSourceTracking {
     pub fn iter(&self) -> impl Iterator<Item = (&AudioSourceKey, &[VoiceId])> {
         self.0.iter().map(|(key, voices)| (key, &**voices))
     }
-    test_access! {
-
-        pub(super) fn prepare(
-            &self,
-            keys: impl Iterator<Item = AudioSourceKey>,
-            memory: &AudioMemory,
-        ) -> Result<PreparedSources, AudioError> {
-            let mut counts: [Option<(AudioSourceKey, usize)>; MAX_STARTS] = [None; MAX_STARTS];
-            for key in keys {
-                if let Some((_, count)) = counts.iter_mut().flatten().find(|(seen, _)| *seen == key) {
-                    *count += 1;
-                } else {
-                    *counts
-                        .iter_mut()
-                        .find(|entry| entry.is_none())
-                        .expect("bounded source group") = Some((key, 1));
-                }
+    pub(super) fn prepare(
+        &self,
+        keys: impl Iterator<Item = AudioSourceKey>,
+        memory: &AudioMemory,
+    ) -> Result<PreparedSources, AudioError> {
+        let mut counts: [Option<(AudioSourceKey, usize)>; MAX_STARTS] = [None; MAX_STARTS];
+        for key in keys {
+            if let Some((_, count)) = counts.iter_mut().flatten().find(|(seen, _)| *seen == key) {
+                *count += 1;
+            } else {
+                *counts
+                    .iter_mut()
+                    .find(|entry| entry.is_none())
+                    .expect("bounded source group") = Some((key, 1));
             }
-            let new_keys = counts
-                .iter()
-                .flatten()
-                .filter(|(key, _)| !self.0.contains_key(key))
-                .count();
-            let entries = self.0.prepare_growth(new_keys, memory)?;
-            let mut lists = std::array::from_fn(|_| None);
-            for (slot, (key, count)) in counts.into_iter().flatten().enumerate() {
-                let empty = DspVec::default();
-                let voices = self.0.get(&key).unwrap_or(&empty);
-                lists[slot] = Some((key, voices.prepare_growth(count, memory)?));
-            }
-            Ok(PreparedSources { entries, lists })
         }
+        let new_keys = counts
+            .iter()
+            .flatten()
+            .filter(|(key, _)| !self.0.contains_key(key))
+            .count();
+        let entries = self.0.prepare_growth(new_keys, memory)?;
+        let mut lists = std::array::from_fn(|_| None);
+        for (slot, (key, count)) in counts.into_iter().flatten().enumerate() {
+            let empty = DspVec::default();
+            let voices = self.0.get(&key).unwrap_or(&empty);
+            lists[slot] = Some((key, voices.prepare_growth(count, memory)?));
+        }
+        Ok(PreparedSources { entries, lists })
     }
 
     pub(super) fn commit(&mut self, prepared: PreparedSources) {
@@ -93,14 +84,11 @@ impl AudioSourceTracking {
             }
         }
     }
-    test_access! {
-
-        pub(super) fn push(&mut self, key: &AudioSourceKey, voice: VoiceId) {
-            self.0
-                .get_mut(key)
-                .expect("prepared source list")
-                .push_reserved(voice);
-        }
+    pub(super) fn push(&mut self, key: &AudioSourceKey, voice: VoiceId) {
+        self.0
+            .get_mut(key)
+            .expect("prepared source list")
+            .push_reserved(voice);
     }
 
     pub(crate) fn clear(&mut self) {
@@ -114,9 +102,6 @@ impl std::ops::Index<&AudioSourceKey> for AudioSourceTracking {
         self.get(key).expect("tracked source")
     }
 }
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-impl AudioState {}
 
 #[cfg(test)]
 #[path = "../tests/state/source_tracking.rs"]
@@ -160,14 +145,9 @@ impl AudioSourceTrackingBoundary2Internal for AudioSourceTracking {
     }
 }
 
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool;
-}
-
-impl AudioStateInternal for AudioState {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool {
+    pub(crate) fn stop_source_voices(&mut self, key: AudioSourceKey) -> bool {
         let mut index = 0;
         while let Some(voice) = self
             .tracked_audio_sources
@@ -175,10 +155,7 @@ impl AudioStateInternal for AudioState {
             .and_then(|voices| voices.get(index))
             .copied()
         {
-            if self
-                .stop(voice, acacia_audio_mixer::voice::fade::Fade::NONE)
-                .is_err()
-            {
+            if self.stop(voice, acacia_audio_clock::Fade::NONE).is_err() {
                 index += 1;
                 continue;
             }

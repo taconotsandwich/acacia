@@ -1,23 +1,17 @@
 use super::*;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
-use acacia_audio_dsp::dsp::snapshot::Reader;
-use acacia_audio_dsp::dsp::snapshot::Sequence;
+use acacia_audio_effects::dsp::snapshot::Reader;
+use acacia_audio_effects::dsp::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 pub(super) struct History<S> {
     timeline: KeyHistory,
     samples: S,
 }
-}
-
-test_access! {
 
 pub(super) struct Histories<'a>(pub &'a LatencyCompensation);
-}
 
 impl Serialize for Histories<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -34,8 +28,6 @@ impl Serialize for Histories<'_> {
         sequence.end()
     }
 }
-test_access! {
-
 pub(super) fn validate<'a>(
     reader: &mut Reader<'a>,
     preparation: CompensationPreparation,
@@ -48,7 +40,6 @@ pub(super) fn validate<'a>(
         read(reader, preparation)?;
     }
     Ok(&start[..start.len() - reader.remaining().len()])
-}
 }
 
 fn read<'a>(

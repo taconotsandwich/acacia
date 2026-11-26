@@ -4,7 +4,7 @@ use acacia_audio::{
     AudioEventDefinition, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument,
     Quantization, TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
 };
-use acacia_audio_device::event::stinger::MusicSync;
+use acacia_audio_event_model::stinger::MusicSync;
 
 use super::super::fields::{
     fade_text, parse_fade, parse_quantization, parse_sync, quantization_text, rows, sync_text,

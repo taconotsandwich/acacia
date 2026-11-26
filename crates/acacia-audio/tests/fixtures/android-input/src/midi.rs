@@ -146,19 +146,19 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
         max_message_bytes: 8192,
     };
     require(
-        MidiInput::open(&state, "missing", options).is_err(),
+        MidiInput::open(&*state, "missing", options).is_err(),
         "missing MIDI port opened",
     )?;
-    let mut first = MidiInput::open(&state, &input_id, options).map_err(error)?;
-    let mut second = MidiInput::open(&state, &input_id, options).map_err(error)?;
+    let mut first = MidiInput::open(&*state, &input_id, options).map_err(error)?;
+    let mut second = MidiInput::open(&*state, &input_id, options).map_err(error)?;
     ready_input(&first)?;
     ready_input(&second)?;
     let mut output =
-        MidiOutput::open(&state, &output_id, MidiQueueOptions::default()).map_err(error)?;
+        MidiOutput::open(&*state, &output_id, MidiQueueOptions::default()).map_err(error)?;
     ready_output(&output)?;
     until(|| Ok(open_ports(env)? == 3))?;
     let duplicate =
-        MidiOutput::open(&state, &output_id, MidiQueueOptions::default()).map_err(error)?;
+        MidiOutput::open(&*state, &output_id, MidiQueueOptions::default()).map_err(error)?;
     until(|| Ok(duplicate.status().closed))?;
     require(
         duplicate.status().last_error.is_some(),
@@ -216,7 +216,7 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
     until(|| Ok(open_ports(env)? == 0 && device_owners(env)? == 0))?;
     hold(env, true)?;
     for _ in 0..4 {
-        let mut pending = MidiInput::open(&state, &input_id, options).map_err(error)?;
+        let mut pending = MidiInput::open(&*state, &input_id, options).map_err(error)?;
         require(
             !pending.status().connected,
             "MIDI open callback bypassed the delivery gate",
@@ -225,8 +225,8 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
     }
     hold(env, false)?;
     until(|| Ok(open_ports(env)? == 0 && device_owners(env)? == 0))?;
-    second = MidiInput::open(&state, &input_id, options).map_err(error)?;
-    output = MidiOutput::open(&state, &output_id, MidiQueueOptions::default()).map_err(error)?;
+    second = MidiInput::open(&*state, &input_id, options).map_err(error)?;
+    output = MidiOutput::open(&*state, &output_id, MidiQueueOptions::default()).map_err(error)?;
     ready_input(&second)?;
     ready_output(&output)?;
     output
@@ -251,7 +251,7 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
     enabled(env, true)?;
     until(|| Ok(self::input_id()?.is_some()))?;
     let fresh_id = self::input_id()?.ok_or("reconnected input missing")?;
-    let mut fresh = MidiInput::open(&state, &fresh_id, options).map_err(error)?;
+    let mut fresh = MidiInput::open(&*state, &fresh_id, options).map_err(error)?;
     ready_input(&fresh)?;
     require(state.request_stop_all(), "runtime retirement failed")?;
     require(
@@ -259,7 +259,7 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
         "retired MIDI input still active",
     )?;
     require(
-        MidiInput::open(&state, &fresh_id, options).is_err(),
+        MidiInput::open(&*state, &fresh_id, options).is_err(),
         "retired runtime opened MIDI",
     )?;
     fresh.close();

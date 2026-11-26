@@ -5,7 +5,7 @@
 //! document closing, the game starting, or the window closing, and each of those
 //! lets go of the notes it holds.
 
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;

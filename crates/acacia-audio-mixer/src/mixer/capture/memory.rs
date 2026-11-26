@@ -6,12 +6,9 @@ use super::{CaptureShared, CaptureTap, storage_error};
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-test_access! {
-
-pub(super) struct Consumer {
+pub struct Consumer {
     pub(super) inner: rtrb::Consumer<f32>,
     pub(super) _reservation: Option<Arc<MemoryReservation>>,
-}
 }
 
 impl Deref for Consumer {

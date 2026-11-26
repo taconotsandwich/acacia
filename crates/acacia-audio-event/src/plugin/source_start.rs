@@ -1,7 +1,6 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_device::state::source_pose::AudioStateInternal as _;
-use acacia_audio_device::state::source_tracking::AudioStateInternal as _;
-use acacia_audio_dsp::AttenuationModelInternal;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_spatial::AttenuationModelInternal;
 use std::collections::HashSet;
 
 use acacia_app::App;
@@ -10,13 +9,14 @@ use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 
 use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
 #[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioSource2D;
+use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioSource3D;
-use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState};
-use acacia_audio_dsp::spatial::attenuation::Attenuation;
+use acacia_audio_mixer::components::AudioSource3D;
+use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_spatial::spatial::attenuation::Attenuation;
 
 #[derive(Default)]
 struct SourceStarts {

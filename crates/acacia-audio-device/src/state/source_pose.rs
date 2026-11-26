@@ -17,21 +17,9 @@ impl SourcePose {
     }
 }
 
-impl AudioState {}
-
-pub trait AudioStateInternal: Sized {
+impl AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn observe_source_pose(
-        &mut self,
-        key: super::AudioSourceKey,
-        position: Vec3,
-        rotation: Quat,
-    ) -> Result<(), acacia_audio_core::AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn observe_source_pose(
+    pub(crate) fn observe_source_pose(
         &mut self,
         key: super::AudioSourceKey,
         position: Vec3,
@@ -56,15 +44,11 @@ impl AudioStateInternal for AudioState {
     }
 }
 
-pub trait AudioStateSourcePoseAccessInternal {
-    fn source_pose_internal(&self, key: super::AudioSourceKey) -> Option<SourcePose>;
-    fn retain_source_poses_internal(&mut self, alive: impl FnMut(&super::AudioSourceKey) -> bool);
-}
-impl AudioStateSourcePoseAccessInternal for AudioState {
-    fn source_pose_internal(&self, key: super::AudioSourceKey) -> Option<SourcePose> {
+impl AudioState {
+    pub(crate) fn source_pose_internal(&self, key: super::AudioSourceKey) -> Option<SourcePose> {
         self.source_poses.get(&key).copied()
     }
-    fn retain_source_poses_internal(
+    pub(crate) fn retain_source_poses_internal(
         &mut self,
         mut alive: impl FnMut(&super::AudioSourceKey) -> bool,
     ) {

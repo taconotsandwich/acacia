@@ -1,8 +1,8 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
-use crate::voice::granular::engine::GranulatorInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 impl MixerEngine {
     pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
@@ -73,7 +73,7 @@ impl MixerEngine {
                 let result = match self.voice_mut(&voice_id) {
                     Some(voice) => {
                         if voice.key_off {
-                            replacement.renderer.begin_tail();
+                            replacement.begin_tail();
                         }
                         match &mut voice.sample_source {
                             VoiceSampleSource::Graph(graph) => graph.replace(replacement),
@@ -112,9 +112,9 @@ impl MixerEngine {
             } => {
                 let voice = self.new_active_voice(
                     voice_id,
-                    VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
-                        oscillator,
-                    )),
+                    VoiceSampleSource::Oscillator(
+                        acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator),
+                    ),
                     self.output_sample_rate,
                     1,
                     start,

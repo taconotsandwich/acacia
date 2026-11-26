@@ -1,4 +1,4 @@
-use acacia_audio_dsp::spatial::occlusion::OcclusionParams;
+use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
 use acacia_ecs::World;
 
 use super::*;

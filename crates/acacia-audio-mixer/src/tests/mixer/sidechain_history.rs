@@ -1,7 +1,8 @@
-use crate::mixer::sidechain::{RecordedSidechainHistory, SidechainHistory};
+use crate::mixer::sidechain::SidechainHistory;
+use acacia_audio_capture_api::RecordedSidechainHistory;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::DspSidechainInternal;
-use acacia_audio_dsp::dsp::DspSidechain;
+use acacia_audio_effects::DspSidechainInternal;
+use acacia_audio_effects::dsp::DspSidechain;
 
 #[test]
 fn detector_history_keeps_channel_polarity_and_a_fixed_clock_delay() {
@@ -64,7 +65,7 @@ fn detector_history_replay_validates_pcm_shape_and_preserves_the_clock() {
     malformed.pcm.pop();
     assert!(malformed.validate(4, 2).is_err());
     assert!(recorded.validate(4, 1).is_err());
-    let history = recorded.prepare(&AudioMemory::default()).unwrap();
+    let history = SidechainHistory::from_recorded(recorded, &AudioMemory::default()).unwrap();
     assert_eq!(history.input(20).frame(0), Some([0.5, -0.5].as_slice()));
     assert!(history.input(16).frame(0).is_none());
 }

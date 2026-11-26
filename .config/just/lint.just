@@ -51,12 +51,28 @@ _lint-runtime *args:
         -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
+        -p acacia-audio-codec \
         -p acacia-audio-core \
+        -p acacia-audio-io \
+        -p acacia-audio-event-model \
+        -p acacia-audio-bank \
+        -p acacia-audio-midi-io \
+        -p acacia-audio-mixer-control \
+        -p acacia-audio-ffi \
         -p acacia-audio-device \
         -p acacia-audio-dsp \
+        -p acacia-audio-effects \
+        -p acacia-audio-spatial \
+        -p acacia-audio-clock \
+        -p acacia-audio-capture-api \
+        -p acacia-audio-analysis \
+        -p acacia-audio-pcm \
+        -p acacia-audio-voice \
+        -p acacia-audio-source-graph \
+        -p acacia-audio-midi \
         -p acacia-audio-event \
-        -p acacia-audio-ffi \
         -p acacia-audio-mixer \
+        -p acacia-audio-capture \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
         -p acacia-behavior-ffi \
@@ -218,6 +234,8 @@ _lint-runtime *args:
         -p acacia-zone \
         --all-targets --locked \
         --features acacia-animation2d/render \
+        --features acacia-audio-ffi/dimension-2d \
+        --features acacia-audio-ffi/dimension-3d \
         --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
         --features acacia-audio/dimension-3d \

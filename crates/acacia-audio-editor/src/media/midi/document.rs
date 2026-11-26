@@ -2,7 +2,7 @@
 //! typed asset that holds the runtime's own bank and sampler types, with its
 //! samples and MIDI file as asset references.
 
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio::{

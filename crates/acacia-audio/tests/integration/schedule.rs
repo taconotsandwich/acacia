@@ -1,7 +1,8 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId, ffi::*,
+    AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId,
 };
+use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
 use acacia_scripting_core::{

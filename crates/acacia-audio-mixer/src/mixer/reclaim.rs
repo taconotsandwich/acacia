@@ -11,14 +11,12 @@ pub struct ReclaimSender {
 }
 
 impl ReclaimSender {
-    test_access! {
-        #[allow(
-            clippy::result_large_err,
-            reason = "a full queue must return ownership without allocating on the callback"
-        )]
-        pub(crate) fn push(&mut self, value: Reclaim) -> Result<(), rtrb::PushError<Reclaim>> {
-            self.producer.push(value)
-        }
+    #[allow(
+        clippy::result_large_err,
+        reason = "a full queue must return ownership without allocating on the callback"
+    )]
+    pub fn push(&mut self, value: Reclaim) -> Result<(), rtrb::PushError<Reclaim>> {
+        self.producer.push(value)
     }
 
     fn is_abandoned(&self) -> bool {
@@ -52,50 +50,46 @@ impl ReclaimReceiver {
     }
 }
 
-use super::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 use super::state::ActiveVoice;
 
 use super::voice_table::MAX_VIRTUAL_VOICES;
 
 use crate::command::AudioCommand;
-use acacia_audio_dsp::PreparedSpatialParams;
+use acacia_audio_spatial::PreparedSpatialParams;
 
 const RECLAIM_QUEUE_SPARE: usize = 64;
-test_access! {
-
 #[derive(Debug)]
 #[allow(
     clippy::large_enum_variant,
     reason = "retiring a voice must not allocate a box on the callback"
 )]
-pub(crate) enum Reclaim {
-    Midi(Box<crate::midi::sampler::Sampler>),
-    CommandTimeline(Arc<crate::command_capture::timeline::Timeline>),
-    ReverbZones(Box<acacia_audio_dsp::PreparedReverbZones>),
+pub enum Reclaim {
+    Midi(Box<acacia_audio_midi::sampler::Sampler>),
+    CommandTimeline(Arc<acacia_audio_capture_api::Timeline>),
+    ReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),
-    TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
-    TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),
+    TimeStretch(Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>),
+    TimeStretchRoutes([Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2]),
     Voice(ActiveVoice),
     Command(AudioCommand),
     Spatial(PreparedSpatialParams),
-    AutomationCurve(crate::AutomationCurve),
+    AutomationCurve(acacia_audio_clock::AutomationCurve),
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
         effects: crate::dsp::chain::EffectChain,
-        send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+        send_automation: [acacia_audio_clock::AutomationCurve;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
-    Analyzer(Box<dyn crate::mixer::analysis::AudioAnalyzer>),
+    Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
-    SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
+    SourceGraph(Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),
-    StreamSource(crate::voice::stream::StreamingVoiceSource),
-    RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
+    StreamSource(acacia_audio_voice::voice::stream::StreamingVoiceSource),
+    RuntimeUpdate(Box<crate::mixer::runtime_update::RuntimeUpdate>),
 }
-}
-
-test_access! {
 
 #[derive(Debug)]
 pub(crate) struct Reclaimer {
@@ -104,7 +98,6 @@ pub(crate) struct Reclaimer {
     diagnostics: AudioDiagnostics,
     voice_reserve: usize,
     _storage: MemoryReservation,
-}
 }
 
 impl Reclaimer {
@@ -266,6 +259,12 @@ pub fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
         drained += 1;
     }
     drained
+}
+
+impl acacia_audio_voice::stream::reclaim::ReclaimDrainer for ReclaimReceiver {
+    fn drain(&self) -> usize {
+        drain_reclaims(self)
+    }
 }
 
 fn reclaim_capacity(virtual_voices: usize) -> usize {

@@ -1,11 +1,11 @@
 use super::*;
+use acacia_audio_clock::FadeInternal;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::command::transition::VoiceTransitionInternal;
-use acacia_audio_mixer::voice::fade::FadeInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
-use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use std::sync::Arc;
 
 impl AudioState {
@@ -13,7 +13,10 @@ impl AudioState {
     fn prepare_transition(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -60,7 +63,7 @@ impl AudioState {
             _ => None,
         });
         let start = Arc::new(
-            acacia_audio_mixer::voice::group::GroupStart::new(signals, &self.memory())?
+            acacia_audio_voice::voice::group::GroupStart::new(signals, &self.memory())?
                 .with_presets(
                     prepared
                         .iter()
@@ -93,7 +96,7 @@ impl AudioState {
                     .borrow()
                     .start_at
                     .as_ref()
-                    .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample)
+                    .map(acacia_audio_clock::ScheduledTime::dsp_sample)
             })
             .max()
             .unwrap_or(self.clock.current_samples());
@@ -111,7 +114,7 @@ impl AudioState {
                     slot,
                     voice: voices[slot].as_ref().expect("prepared instrument").id,
                     start: Arc::new(
-                        acacia_audio_mixer::voice::group::GroupStart::new(
+                        acacia_audio_voice::voice::group::GroupStart::new(
                             instrument_signals,
                             &self.memory(),
                         )?
@@ -157,37 +160,8 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn cancel_event_group(
-        &mut self,
-        old: impl Iterator<Item = VoiceId> + Clone,
-        replacements: impl Iterator<Item = VoiceId> + Clone,
-        progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
-    ) -> Result<bool, AudioError>;
-
-    #[allow(clippy::too_many_arguments)]
-    fn transition_event_group(
-        &mut self,
-        old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
-        key_off: bool,
-        paused: bool,
-        fade: Fade,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
-        overlap: bool,
-        bridge_frames: Option<u64>,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
-        ),
-        AudioError,
-    >;
-}
-
-impl AudioStateInternal for AudioState {
-    fn cancel_event_group(
+impl AudioState {
+    pub(crate) fn cancel_event_group(
         &mut self,
         old: impl Iterator<Item = VoiceId> + Clone,
         replacements: impl Iterator<Item = VoiceId> + Clone,
@@ -271,10 +245,13 @@ impl AudioStateInternal for AudioState {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn transition_event_group(
+    pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
+        layers: &[(
+            &AudioClip,
+            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
+        )],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -290,8 +267,8 @@ impl AudioStateInternal for AudioState {
         AudioError,
     > {
         if layers.is_empty()
-            || layers.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES + 1
-            || old.len() > acacia_audio_mixer::command::MAX_GROUP_VOICES
+            || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1
+            || old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
         {
             return Err(AudioError::InvalidEvent(
                 "a transition needs one to sixteen layers and at most one transition instrument"

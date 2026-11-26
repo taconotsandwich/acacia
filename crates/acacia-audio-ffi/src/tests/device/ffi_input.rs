@@ -1,0 +1,102 @@
+use super::*;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
+use acacia_audio_io::input::inspection::AudioInputInternal as _;
+use acacia_audio_io::input::session::SessionState;
+use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
+use acacia_audio_mixer::input::types::AudioInputFormat;
+use std::sync::Arc;
+
+fn clock(sample_rate: u32) -> Arc<DspClock> {
+    Arc::new(DspClock::new(sample_rate))
+}
+fn ring(
+    capacity_frames: usize,
+    channels: usize,
+    clock: &Arc<DspClock>,
+) -> (CaptureWriter, CaptureReader) {
+    capture_ring(
+        capacity_frames,
+        channels,
+        clock.sample_rate(),
+        Arc::clone(clock),
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap()
+}
+fn format(
+    device_sample_rate: u32,
+    device_channels: u16,
+    sample_rate: u32,
+    channels: u16,
+) -> AudioInputFormat {
+    AudioInputFormat {
+        buffering: Default::default(),
+        device_id: "test:mic".into(),
+        device_name: "Test Microphone".into(),
+        device_sample_rate,
+        device_channels,
+        capture_sample_rate: device_sample_rate,
+        capture_channels: device_channels,
+        sample_rate,
+        channels,
+    }
+}
+fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
+    let (writer, reader) = ring(16, 1, &clock(48_000));
+    let session = AudioInputSession::new(
+        SessionState::from_capture(None, reader, format(48_000, 1, 48_000, 1)).unwrap(),
+        Arc::clone(&input.retired),
+    );
+    input.track(&session);
+    (writer, session)
+}
+
+#[test]
+fn releasing_a_managed_session_rejects_stale_ids_without_touching_another_capture() {
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
+    let mut input = AudioInput::new();
+    let (_, first) = attach(&mut input);
+    let (_, second) = attach(&mut input);
+    let first = input.retain_managed(first);
+    let second = input.retain_managed(second);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(input);
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_input_release(first.0), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_input_release(first.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_input_is_capturing(first.0), FFI_ERROR_BOOL);
+        assert_eq!(acacia_audio_input_is_capturing(second.0), 1);
+        assert_eq!(acacia_audio_input_close_all(), StatusCode::Ok);
+        assert_eq!(acacia_audio_input_is_capturing(second.0), 0);
+        assert_eq!(acacia_audio_input_release(second.0), StatusCode::Ok);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn suspension_crosses_the_abi_and_inspection_without_losing_the_session() {
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
+    let clock = clock(48_000);
+    let (_, reader) = ring(16, 1, &clock);
+    let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut input = AudioInput::new();
+    input.track(&session);
+    let id = input.retain_managed(session).0;
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(input);
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_audio_input_is_suspended(id), 0);
+        clock.set_manual_output(true);
+        assert_eq!(acacia_audio_input_is_suspended(id), 1);
+        let snapshot = scope.with_mut(|world| world.resource::<AudioInput>().inspect());
+        assert!(snapshot.sessions[0].capturing && snapshot.sessions[0].suspended);
+        clock.set_manual_output(false);
+        assert_eq!(acacia_audio_input_is_suspended(id), 0);
+        assert_eq!(acacia_audio_input_is_suspended(u64::MAX), FFI_ERROR_BOOL);
+    })
+    .expect("no world is bound");
+}

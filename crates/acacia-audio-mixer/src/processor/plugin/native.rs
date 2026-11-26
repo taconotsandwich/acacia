@@ -1,13 +1,12 @@
 use super::*;
-use crate::ports::SpatializerInsertion;
-use crate::ports::{ControlHost, SpatializerHost};
+use acacia_audio_clock::ports::SpatializerInsertion;
+use acacia_audio_clock::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_dsp::NativeDspFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
 use acacia_audio_dsp::processor::NativeDspFactory;
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
-use acacia_audio_dsp::processor::validate_name;
 use acacia_audio_plugin_api as sdk;
 use acacia_dylib::{DynamicLibrary, format_error_chain};
 use manifest::{Entry, MAX_PROCESSORS, Manifest};
@@ -80,8 +79,6 @@ unsafe fn factory(
     }
     result
 }
-test_access! {
-
 /// # Safety
 /// Loading runs the library's initializers. The library and its callbacks
 /// must satisfy the processor SDK's pointer and lifetime contracts.
@@ -89,7 +86,10 @@ pub(super) unsafe fn load<H: ControlHost>(
     registry: &mut AudioProcessorRegistry<H>,
     audio: &mut H::State,
     path: &Path,
-) -> Result<AudioPluginId, AudioError> {
+) -> Result<AudioPluginId, AudioError>
+where
+    H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+{
     let memory = audio.memory();
     let library_storage = memory.reserve(
         acacia_audio_core::AudioMemoryCategory::Dsp,
@@ -183,5 +183,4 @@ pub(super) unsafe fn load<H: ControlHost>(
         },
     )));
     Ok(id)
-}
 }

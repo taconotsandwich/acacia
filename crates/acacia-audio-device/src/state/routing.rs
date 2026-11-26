@@ -1,8 +1,10 @@
 use super::AudioState;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::voice::routing::update_send;
-use acacia_audio_mixer::{command::AudioCommand, config::SendTap, voice::routing::VoiceSend};
+use acacia_audio_voice::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::routing::update_send;
 
 impl AudioState {
     fn validate_send_voice(&self, voice: VoiceId, target: BusId) -> Result<(), AudioError> {
@@ -36,7 +38,7 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         self.validate_send_voice(voice, target)?;
         let mut sends = self.tracked_voices[&voice].sends;
-        let previous = acacia_audio_mixer::voice::routing::send_slot(&sends, target, tap);
+        let previous = acacia_audio_voice::voice::routing::send_slot(&sends, target, tap);
         let send = VoiceSend {
             bus: target,
             level,

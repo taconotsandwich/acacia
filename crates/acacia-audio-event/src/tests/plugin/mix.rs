@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 #[test]
 fn late_update_takes_a_rewind_request() {

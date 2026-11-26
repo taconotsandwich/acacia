@@ -1,23 +1,79 @@
 [package]
-name = "acacia-audio-ffi"
+name    = "acacia-audio-ffi"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The generated bindings/output/ffi_types_audio.rs included by device/types.rs
+# re-export the plugin ABI types; cargo-machete does not follow include!.
+[package.metadata.cargo-machete]
+ignored = ["acacia-audio-plugin-api"]
+
 [features]
 default = []
-dimension-2d = ["acacia-audio/dimension-2d"]
-dimension-3d = ["acacia-audio/dimension-3d"]
+wav = ["acacia-audio-device/wav", "acacia-audio-event/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-analysis/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-mixer-control/wav", "acacia-audio-io/wav", "acacia-audio-midi/wav", "acacia-audio-core/wav", "acacia-audio-bank/wav", "acacia-audio-codec/wav"]
+convolution = ["acacia-audio-device/convolution", "acacia-audio-event/convolution", "acacia-audio-mixer/convolution", "acacia-audio-voice/convolution", "acacia-audio-effects/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-mixer-control/convolution", "acacia-audio-event-model/convolution"]
+analysis = ["acacia-audio-device/analysis", "acacia-audio-event/analysis", "acacia-audio-mixer/analysis", "acacia-audio-analysis/analysis", "acacia-audio-mixer-control/analysis"]
+dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-event/dimension-2d", "acacia-audio-mixer/dimension-2d", "acacia-audio-spatial/dimension-2d"]
+dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-event/dimension-3d", "acacia-audio-mixer/dimension-3d", "acacia-audio-spatial/dimension-3d"]
 
 [dependencies]
-acacia-audio = { path = "../acacia-audio" }
-acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-clock = { path = "../acacia-audio-clock", features = ["ffi"] }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api", features = ["ffi"] }
+acacia-audio-midi = { path = "../acacia-audio-midi" }
+acacia-audio-analysis = { path = "../acacia-audio-analysis" }
+acacia-audio-pcm = { path = "../acacia-audio-pcm", features = ["ffi"] }
+acacia-audio-voice = { path = "../acacia-audio-voice", features = ["ffi"] }
+acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["ffi"] }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["ffi"] }
+acacia-audio-event-model = { path = "../acacia-audio-event-model" }
+acacia-audio-bank = { path = "../acacia-audio-bank" }
+acacia-audio-midi-io = { path = "../acacia-audio-midi-io", features = ["ffi"] }
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial", features = ["ffi"] }
+acacia-audio-core = { path = "../acacia-audio-core", features = ["ffi"] }
+acacia-audio-device = { path = "../acacia-audio-device", features = ["ffi"] }
+acacia-audio-event = { path = "../acacia-audio-event", features = ["ffi"] }
+acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core   = { path = "../acacia-core" }
+acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+glam.workspace       = true
+serde.workspace      = true
+serde_json.workspace = true
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["Window"] }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-audio-device = { path = "../acacia-audio-device", features = ["ffi", "test-support"] }
+acacia-audio-event = { path = "../acacia-audio-event", features = ["ffi", "test-support"] }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["ffi", "test-support"] }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", features = ["test-support"] }
+acacia-audio-io = { path = "../acacia-audio-io", features = ["ffi", "test-support"] }
+acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+crossbeam-channel.workspace = true
+hound.workspace    = true
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+required-features = ["dimension-2d", "dimension-3d"]
 
 [lints]
 workspace = true

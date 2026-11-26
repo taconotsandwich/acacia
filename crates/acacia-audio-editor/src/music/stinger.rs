@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use acacia_audio::{AudioEventDefinition, Instrument};
-use acacia_audio_device::{
-    Timeline, event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
+use acacia_audio_event_model::{
+    Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable,
 };
 use acacia_editor_rs::UiAction;
 

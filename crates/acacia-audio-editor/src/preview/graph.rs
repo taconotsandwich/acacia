@@ -12,13 +12,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState,
     Fade, GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition,
     SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
-use acacia_audio_mixer::source_graph::authoring::AudioGraphCompiler;
+use acacia_audio_codec::stream::source::StreamSource;
+use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
 
 use super::{PreviewOutput, SESSION, codec_of};
@@ -157,7 +157,10 @@ impl AuditionEngine {
             .definition
             .prepare(
                 &state.memory(),
-                state.processors().ok(),
+                state
+                    .processors()
+                    .ok()
+                    .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
                 state.clock_handle().sample_rate(),
                 SourceGraphOptions::default(),
                 |key| clips.get(key).cloned(),

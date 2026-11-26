@@ -2,18 +2,16 @@ use super::*;
 
 use crate::mixer::reclaim::{Reclaim, Reclaimer};
 
-use crate::voice::fade::FadeShape;
-use crate::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
+use acacia_audio_clock::FadeShape;
+use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
 
 /// Gain ramp on either side of a seek. Two milliseconds keeps the jump
 /// inaudible on sustained material and costs less latency than one small
 /// render block.
 const SEEK_RAMP_SECONDS: f64 = 0.002;
-test_access! {
-
 /// A freshly opened stream waiting to take over a streamed voice.
 #[derive(Debug)]
-pub(crate) struct StreamReplacement {
+pub struct StreamReplacement {
     pub stream: StreamingVoiceSource,
     pub release: Option<StreamingVoiceSource>,
     pub start_frame: u64,
@@ -21,29 +19,22 @@ pub(crate) struct StreamReplacement {
     pub loop_region: Option<std::ops::Range<u64>>,
     pub offset_seconds: f64,
 }
-}
-
-test_access! {
 
 #[derive(Debug)]
 #[allow(
     clippy::large_enum_variant,
     reason = "queuing a stream replacement must not allocate a box on the callback"
 )]
-pub(crate) enum SeekTarget {
+pub enum SeekTarget {
     Frame(u64),
-    Midi(Box<crate::midi::sampler::Sampler>),
+    Midi(Box<acacia_audio_midi::sampler::Sampler>),
     Stream(StreamReplacement),
 }
-}
-
-test_access! {
 
 #[derive(Debug)]
-pub(crate) struct PendingSeek {
+pub struct PendingSeek {
     pub target: SeekTarget,
     pub at: u64,
-}
 }
 
 pub(super) fn seek_ramp_frames(sample_rate: u32) -> u32 {
@@ -66,7 +57,7 @@ fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
 }
 
 impl ActiveVoice {
-    pub(super) fn midi_source_mut(&mut self) -> Option<&mut crate::midi::sampler::Sampler> {
+    pub(super) fn midi_source_mut(&mut self) -> Option<&mut acacia_audio_midi::sampler::Sampler> {
         if let Some(PendingSeek {
             target: SeekTarget::Midi(sampler),
             ..
@@ -82,7 +73,7 @@ impl ActiveVoice {
 
     fn replace_midi(
         &mut self,
-        mut sampler: Box<crate::midi::sampler::Sampler>,
+        mut sampler: Box<acacia_audio_midi::sampler::Sampler>,
         reclaimer: &mut Reclaimer,
     ) {
         if let VoiceSampleSource::Midi(current) = &mut self.sample_source {
@@ -111,7 +102,7 @@ impl ActiveVoice {
     }
     pub(super) fn install_time_stretch(
         &mut self,
-        prepared: &mut Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        prepared: &mut Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     ) {
         if self.time_stretch.is_none()
             && let Some(mut next) = prepared.take()
@@ -329,7 +320,7 @@ impl MixerEngine {
     pub(super) fn queue_midi_replacement(
         &mut self,
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
     ) {
         if self
             .voice_mut(&voice_id)

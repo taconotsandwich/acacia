@@ -3,9 +3,10 @@
 //! handle for the whole chain and later hops start under that same event, so a
 //! long chain stays one level deep and each predecessor is released as it ends.
 
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::event::transition::TransitionDestinationInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -15,18 +16,15 @@ use super::boundary::music_boundary;
 use super::instrument::{destination_start, instrument_ready};
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::{
-    AudioEventDefinition, EventTransition, Instrument, TransitionDestination,
-    event::stinger::MusicSync,
+use acacia_audio_event_model::{
+    AudioEventDefinition, EventTransition, Instrument, TransitionDestination, stinger::MusicSync,
 };
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{
-    clock::Quantization, clock::ScheduledTime, event::TransitionLatePolicy,
-    event::transition_status::TransitionPhase, voice::fade::Fade,
-};
+use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.
 pub(in crate::event) struct EventJump {

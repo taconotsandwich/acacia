@@ -1,9 +1,9 @@
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::reverb_zone::ReverbZoneBounds;
-use acacia_audio_dsp::schema::AudioRoom;
-use acacia_audio_dsp::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
+use acacia_audio_spatial::reverb_zone::ReverbZoneBounds;
+use acacia_audio_spatial::schema::AudioRoom;
+use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
 use acacia_benchmark_support::reflection_fixture::mirrored;
 use glam::Quat;
 

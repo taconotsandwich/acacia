@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio_device::state::mix::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 
 pub(super) fn install_mix(app: &mut App) {
     app.add_system(acacia_ecs::Phase::LateUpdate, audio_virtual_rewinds);

@@ -8,8 +8,10 @@ pub use spatializer::NativeSpatializerFactory;
 #[path = "../tests/processor/mod.rs"]
 mod tests;
 
-use crate::{DspEffect, DspEffectKind, DspParam, DspValue};
 use acacia_audio_core::AudioError;
+use acacia_audio_effects::{
+    DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue, validate_processor_name,
+};
 
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
@@ -104,7 +106,7 @@ impl DspEffect for NativeDsp {
         frames: usize,
         channels: usize,
         sample_rate: u32,
-        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+        _sidechain: Option<DspSidechain<'_>>,
     ) {
         self.instance.process(buffer, frames, channels, sample_rate);
     }
@@ -153,16 +155,6 @@ impl DspEffect for NativeDsp {
     }
 }
 
-pub fn validate_name(name: &str) -> Result<(), AudioError> {
-    if name.trim().is_empty() || name.len() > 256 || name.contains('\0') {
-        Err(invalid(
-            "processor name must contain 1..256 bytes without NUL",
-        ))
-    } else {
-        Ok(())
-    }
-}
-
 pub fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "native audio processor",
@@ -196,7 +188,7 @@ impl NativeDspFactoryInternal for NativeDspFactory {
         owner: Option<Arc<dyn Send + Sync>>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
-        validate_name(name)?;
+        validate_processor_name(name)?;
         Registration::validate(&descriptor.processor)?;
         // SAFETY: the caller keeps the descriptor pointers valid for this call.
         let parameter_bytes = unsafe { parameters::storage_bytes(descriptor)? };

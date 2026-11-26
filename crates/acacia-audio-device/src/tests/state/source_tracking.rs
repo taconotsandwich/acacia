@@ -1,14 +1,12 @@
 #[cfg(feature = "dimension-3d")]
 use crate::state::AudioState;
-#[cfg(feature = "dimension-3d")]
-use crate::state::play::group::AudioStateInternal as _;
-#[cfg(feature = "dimension-3d")]
-use crate::state::play::transition::AudioStateInternal as _;
 use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 
 fn key(index: u32) -> AudioSourceKey {
     AudioSourceKey {
@@ -166,7 +164,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                         &layers,
                         false,
                         false,
-                        acacia_audio_mixer::voice::fade::Fade::NONE,
+                        acacia_audio_clock::Fade::NONE,
                         Default::default(),
                         acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                         false,

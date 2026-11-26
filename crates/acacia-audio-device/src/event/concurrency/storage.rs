@@ -1,16 +1,12 @@
 use super::*;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table, vector::DspVec};
-use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencySettings,
-};
-test_access! {
-
+use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 pub(in crate::event) struct GroupSettings {
     pub id: u64,
     pub value: ConcurrencySettings,
     pub _name: MemoryReservation,
-}
 }
 
 pub struct AdmissionUndo {

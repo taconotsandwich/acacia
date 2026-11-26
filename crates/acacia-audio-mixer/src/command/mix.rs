@@ -12,14 +12,18 @@ pub enum MixCommand {
 impl MixCommand {
     pub(super) fn route_delivery(
         &mut self,
-        _queue: crate::voice::monitor::delivery::DeliveryQueue,
+        _queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
     ) {
         match self {
             Self::SetBusHdr { .. } => {}
         }
     }
 
-    pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {
+    pub(super) fn report_retired(
+        &self,
+        _state: acacia_audio_voice::voice::monitor::PlaybackState,
+        _sample: u64,
+    ) {
         match self {
             Self::SetBusHdr { .. } => {}
         }

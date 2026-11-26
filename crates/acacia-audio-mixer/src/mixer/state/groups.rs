@@ -22,7 +22,10 @@ impl MixerEngine {
                     .is_some_and(|group| group.cancelled())
             }) {
                 let voice = slot.take().expect("cancelled group member");
-                voice.report(crate::PlaybackState::Stopped, sample);
+                voice.report(
+                    acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
+                    sample,
+                );
                 self.reclaimer.defer(Reclaim::Voice(voice));
                 removed += 1;
             }
@@ -50,7 +53,10 @@ impl MixerEngine {
         }
         for id in scheduled.into_iter().flatten() {
             if let Some(entry) = self.scheduled_voices.take(&id) {
-                entry.voice.report(crate::PlaybackState::Stopped, sample);
+                entry.voice.report(
+                    acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
+                    sample,
+                );
                 self.reclaimer.defer(Reclaim::Voice(entry.voice));
             }
         }

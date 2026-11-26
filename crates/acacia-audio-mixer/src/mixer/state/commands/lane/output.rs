@@ -17,7 +17,7 @@ impl MixerEngine {
     fn set_voice_spatializer(
         &mut self,
         voice_id: VoiceId,
-        mut spatializer: Option<Box<acacia_audio_dsp::PreparedSpatializers>>,
+        mut spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     ) {
         let ramp = playhead::seek_ramp_frames(self.output_sample_rate);
         let mut sounding = None;
@@ -25,7 +25,8 @@ impl MixerEngine {
             std::mem::swap(&mut voice.spatializer, &mut spatializer);
             sounding = voice.physical_slot;
             if sounding.is_some() && !voice.transition_out && voice.pending_seek.is_none() {
-                voice.seek_ramp = FadeState::new_fade_in(ramp, crate::FadeShape::Linear);
+                voice.seek_ramp =
+                    FadeState::new_fade_in(ramp, acacia_audio_clock::FadeShape::Linear);
             }
         }
         if let Some(state) = sounding.and_then(|slot| self.spatial_voices.get_mut(slot)) {

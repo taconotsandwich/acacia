@@ -1,4 +1,5 @@
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
+use acacia_audio_clock::Fade;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -6,11 +7,12 @@ use acacia_loader::Handle;
 
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_device::{AudioEventDefinition, Instrument};
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::ScheduledTime, state::options::Placement, voice::fade::Fade};
+use acacia_audio_core::AudioEventId;
+use acacia_audio_event_model::parameter_value::invalid;
+use acacia_audio_event_model::{AudioEventDefinition, Instrument};
+use acacia_audio_mixer::state::options::Placement;
 
 mod layers;
 pub(super) mod parameters;
@@ -79,7 +81,7 @@ pub(super) struct NestedState {
 }
 
 pub(super) struct InheritedControls {
-    pub listeners: Option<acacia_audio_dsp::spatial::listeners::ListenerSelection>,
+    pub listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     pub ducking: acacia_audio_mixer::event::ducking::DuckEnvelope,
     pub volume: f32,
     pub playback_rate: f32,
@@ -172,11 +174,11 @@ impl AudioEvents {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn marker(
+    pub fn marker(
         &self,
         id: AudioEventId,
         index: u32,
-    ) -> Option<&acacia_audio_device::Marker> {
+    ) -> Option<&acacia_audio_event_model::Marker> {
         self.instance(id)
             .filter(|instance| !instance.released)
             .map(|instance| instance.definition.as_ref())

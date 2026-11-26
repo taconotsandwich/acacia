@@ -2,10 +2,10 @@
 //! bridge or beside the destination. The instrument belongs to the source, which
 //! keeps it after the hand-over as the tail of a shell.
 
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::state::play::AudioStateInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_loader::HandleState;
 
 use super::jump::inherited_controls;
@@ -16,10 +16,11 @@ use crate::event::transition_runtime::PendingTransition;
 use crate::event::update::offset_placement;
 use crate::event::voice_options::EventVoiceOptions;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::ScheduledTime, voice::fade::Fade};
 
 /// Where the destination starts: after the bridge, when there is one.
 pub(super) fn destination_start(request: &PendingTransition, rate: u32) -> ScheduledTime {

@@ -1,12 +1,12 @@
 use super::*;
-use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::EventLayer;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn single() -> AudioEventDefinition {
     definition(Instrument::Single {
@@ -227,7 +227,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
             parameters: Default::default(),
         },
         Instrument::Command {
-            command: acacia_audio_device::EventCommand::StartEvent {
+            command: acacia_audio_event_model::EventCommand::StartEvent {
                 event: "leaf".into(),
                 parameters: Default::default(),
             },

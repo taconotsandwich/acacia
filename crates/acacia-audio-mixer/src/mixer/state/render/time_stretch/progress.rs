@@ -1,6 +1,6 @@
 use super::*;
-use crate::voice::monitor::RenderProgress;
-use crate::voice::time_stretch::mapping::{SourceFrame, StreamFrame};
+use acacia_audio_voice::voice::monitor::RenderProgress;
+use acacia_audio_voice::voice::time_stretch::mapping::{SourceFrame, StreamFrame};
 
 #[derive(Default)]
 pub(super) struct Publication {

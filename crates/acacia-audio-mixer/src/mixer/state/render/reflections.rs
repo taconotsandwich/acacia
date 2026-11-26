@@ -6,27 +6,27 @@
 //! Taps change only at commands and advance by the frame, so what they render
 //! does not depend on how a callback is cut into blocks.
 
-use acacia_audio_dsp::VoicePathInternal;
-use acacia_audio_dsp::VoicePathsInternal;
+use acacia_audio_spatial::VoicePathInternal;
+use acacia_audio_spatial::VoicePathsInternal;
 use serde::{Deserialize, Serialize};
 
 use super::*;
-use acacia_audio_dsp::spatial::listeners::ListenerMix;
-use acacia_audio_dsp::spatial::listeners::listener_gain;
-use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
-use acacia_audio_dsp::spatial::paths::VoicePath;
-use acacia_audio_dsp::spatial::paths::VoiceTap;
-use acacia_audio_dsp::spatial::paths::accumulate;
-use acacia_audio_dsp::spatial::speaker_output::SpeakerOutput;
+use acacia_audio_spatial::spatial::listeners::ListenerMix;
+use acacia_audio_spatial::spatial::listeners::listener_gain;
+use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
+use acacia_audio_spatial::spatial::paths::VoicePath;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
+use acacia_audio_spatial::spatial::paths::accumulate;
+use acacia_audio_spatial::spatial::speaker_output::SpeakerOutput;
 
 use crate::spatial::voice::SpatialVoiceState;
 
-use crate::ModulationTarget;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::ListenerState;
-use acacia_audio_dsp::OcclusionParams;
+use acacia_audio_spatial::ListenerState;
+use acacia_audio_spatial::OcclusionParams;
+use acacia_audio_voice::voice::modulation::ModulationTarget;
 
 #[cfg(feature = "test-support")]
 pub mod checkpoint;
@@ -58,22 +58,20 @@ pub struct ReflectionLimits {
 }
 
 impl ReflectionLimits {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            let positive = [self.slots, self.entries, self.taps, self.max_frames];
-            if positive
-                .iter()
-                .chain([&self.delay_frames])
-                .any(|value| *value > MAX_LIMIT)
-                || positive.contains(&0)
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "reflection limits",
-                    reason: "must be positive and within the addressable range",
-                });
-            }
-            Ok(())
+    pub fn validate(&self) -> Result<(), AudioError> {
+        let positive = [self.slots, self.entries, self.taps, self.max_frames];
+        if positive
+            .iter()
+            .chain([&self.delay_frames])
+            .any(|value| *value > MAX_LIMIT)
+            || positive.contains(&0)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "reflection limits",
+                reason: "must be positive and within the addressable range",
+            });
         }
+        Ok(())
     }
 }
 
@@ -82,8 +80,6 @@ struct VoiceEntry {
     voice: VoiceId,
     taps: Box<[VoiceTap]>,
 }
-test_access! {
-
 #[derive(Debug)]
 struct TapState {
     id: u32,
@@ -95,7 +91,6 @@ struct TapState {
     target_level: f32,
     occlusion: Option<OcclusionParams>,
     filter: OcclusionFilter,
-}
 }
 
 impl TapState {
@@ -153,36 +148,33 @@ impl ReflectionLine {
         self.voice = voice;
         self.seen = 0;
     }
-    test_access! {
-
-        /// Bring the taps in line with `taps`. A tap that stays keeps its state and
-        /// glides, one that left fades out. A line with no sound yet has nothing to
-        /// click on, so its new taps start at full level.
-        fn load(&mut self, taps: &[VoiceTap], max_delay: u32) {
-            for state in self.taps.iter_mut() {
-                state.target_level = 0.0;
-            }
-            let level = if self.written { 0.0 } else { 1.0 };
-            for tap in taps {
-                let target_delay = tap.delay_frames.min(max_delay) as f32;
-                if let Some(state) = self.taps.iter_mut().find(|state| state.id == tap.id) {
-                    state.listener = tap.listener;
-                    state.path = tap.path;
-                    state.target_delay = target_delay;
-                    state.target_level = 1.0;
-                } else if self.taps.len() < self.taps.capacity() {
-                    self.taps.push_reserved(TapState {
-                        id: tap.id,
-                        listener: tap.listener,
-                        path: tap.path,
-                        delay: target_delay,
-                        target_delay,
-                        level,
-                        target_level: 1.0,
-                        occlusion: None,
-                        filter: OcclusionFilter::default(),
-                    });
-                }
+    /// Bring the taps in line with `taps`. A tap that stays keeps its state and
+    /// glides, one that left fades out. A line with no sound yet has nothing to
+    /// click on, so its new taps start at full level.
+    fn load(&mut self, taps: &[VoiceTap], max_delay: u32) {
+        for state in self.taps.iter_mut() {
+            state.target_level = 0.0;
+        }
+        let level = if self.written { 0.0 } else { 1.0 };
+        for tap in taps {
+            let target_delay = tap.delay_frames.min(max_delay) as f32;
+            if let Some(state) = self.taps.iter_mut().find(|state| state.id == tap.id) {
+                state.listener = tap.listener;
+                state.path = tap.path;
+                state.target_delay = target_delay;
+                state.target_level = 1.0;
+            } else if self.taps.len() < self.taps.capacity() {
+                self.taps.push_reserved(TapState {
+                    id: tap.id,
+                    listener: tap.listener,
+                    path: tap.path,
+                    delay: target_delay,
+                    target_delay,
+                    level,
+                    target_level: 1.0,
+                    occlusion: None,
+                    filter: OcclusionFilter::default(),
+                });
             }
         }
     }
@@ -330,7 +322,7 @@ pub struct ReflectionStorage {
 }
 
 impl ReflectionStorage {
-    pub(crate) fn limits(&self) -> ReflectionLimits {
+    pub fn limits(&self) -> ReflectionLimits {
         self.limits
     }
 
@@ -476,7 +468,7 @@ impl ReflectionPass<'_> {
             let base = f64::from(volume_fade.advance())
                 * f64::from(voice.gain_automation.value_at(sample).unwrap_or(1.0));
             let volume = if volume_modulated {
-                crate::voice::modulation::evaluate(
+                acacia_audio_voice::voice::modulation::evaluate(
                     &mut modulators,
                     ModulationTarget::Volume,
                     base,

@@ -3,8 +3,8 @@ use std::hint::black_box;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
     voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};

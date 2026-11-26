@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioCodec};
+use acacia_audio_core::clip::{AudioClip, AudioCodec};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;

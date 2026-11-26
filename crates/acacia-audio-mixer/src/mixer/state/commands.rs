@@ -1,15 +1,15 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceStart};
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use crate::mixer::reclaim::Reclaim;
 
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 #[cfg(feature = "test-support")]
 pub mod capture;
@@ -81,7 +81,7 @@ impl MixerEngine {
             {
                 let now = self.clock.current_samples();
                 for &id in &group.old {
-                    self.stop_voice(id, crate::Fade::NONE, now);
+                    self.stop_voice(id, acacia_audio_clock::Fade::NONE, now);
                 }
             }
             self.diagnostics.reject_voice();

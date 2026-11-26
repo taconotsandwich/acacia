@@ -1,19 +1,22 @@
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, clip::AudioClip};
 
+use acacia_audio_bank::AudioBankAssetKind;
+use acacia_audio_clock::BeatClock;
 use acacia_audio_device::{
-    AudioBankAsset, AudioBankAssetKind, AudioEventDefinition, AudioMixer, AudioState, Instrument,
-    StealingMode, Timeline, clock::beat_clock::BeatClock, source_graph::SourceGraphDefinition,
+    AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition,
     source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_dsp::{
+use acacia_audio_effects::{
     dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue,
 };
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind, source_graph::GraphPin, source_graph::GraphSignal,
-    source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::PlaybackState,
+    event::parameter::ParameterKind, state::options::PlayOptions,
 };
+use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
+use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::sync::Arc;
 
 use crate::*;
@@ -23,7 +26,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clip = AudioClip::buffered(vec![0.25; 128].into(), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
     let effect = audio
@@ -136,7 +139,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(64);
     let audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
     let mut definition = AudioEventDefinition {
         listeners: None,
@@ -221,7 +224,7 @@ fn inspection_encoding_rejects_oversized_snapshots_and_nonfinite_meter_data() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut snapshot = AudioInspection::capture(&audio, &mixer, None, None);
     snapshot.buses[0].meter.peak[0] = f32::INFINITY;
     assert!(snapshot.to_json().is_err());
@@ -235,7 +238,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut graph = SourceGraphDefinition::default();
     graph
         .node(

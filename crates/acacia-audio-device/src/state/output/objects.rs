@@ -10,9 +10,9 @@ use std::cmp::Reverse;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::memory::{AudioMemoryCategory, MemoryReservation};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::command::OutputCommand;
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
 #[derive(Default)]
 pub(crate) struct AudioObjects {
@@ -22,27 +22,19 @@ pub(crate) struct AudioObjects {
     folded: Vec<(VoiceId, Spatializer)>,
     error: Option<String>,
 }
-test_access! {
-
 /// The spatializer a play asked for by name.
-pub(crate) struct NamedSpatializer {
+pub struct NamedSpatializer {
     name: String,
     _storage: MemoryReservation,
 }
-}
 
 impl NamedSpatializer {
-    test_access! {
-        pub(crate) fn new(
-            name: &str,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let storage = memory.reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
-            Ok(Self {
-                name: name.into(),
-                _storage: storage,
-            })
-        }
+    pub fn new(name: &str, memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+        Ok(Self {
+            name: name.into(),
+            _storage: storage,
+        })
     }
 }
 
@@ -169,8 +161,10 @@ impl AudioState {
     fn prepare_restored(
         &self,
         named: Option<&str>,
-    ) -> Result<Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>, AudioError>
-    {
+    ) -> Result<
+        Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
+        AudioError,
+    > {
         let (sample_rate, memory) = (self.clock.sample_rate(), self.memory());
         match self.spatializers.prepare(named, sample_rate, &memory) {
             Err(AudioError::InvalidParameter {
@@ -201,41 +195,34 @@ impl AudioState {
         }
         Ok(())
     }
-    test_access! {
-
-        fn prepare_fallback(
-            &self,
-            kind: Spatializer,
-        ) -> Result<Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>, AudioError> {
-            self.spatializers.prepare(
-                Some(builtin_name(kind)),
-                self.clock.sample_rate(),
-                &self.memory(),
-            )
-        }
+    pub fn prepare_fallback(
+        &self,
+        kind: Spatializer,
+    ) -> Result<
+        Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
+        AudioError,
+    > {
+        self.spatializers.prepare(
+            Some(builtin_name(kind)),
+            self.clock.sample_rate(),
+            &self.memory(),
+        )
     }
 
-    test_access! {
-
-        fn send_voice_spatializer(
-            &self,
-            voice_id: VoiceId,
-            spatializer: Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>,
-        ) -> Result<(), AudioError> {
-            self.send_control(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
-                voice_id,
-                spatializer,
-            }))
-        }
+    pub fn send_voice_spatializer(
+        &self,
+        voice_id: VoiceId,
+        spatializer: Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
+    ) -> Result<(), AudioError> {
+        self.send_control(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
+            voice_id,
+            spatializer,
+        }))
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn service_audio_objects(&mut self);
-}
-
-impl AudioStateInternal for AudioState {
-    fn service_audio_objects(&mut self) {
+impl AudioState {
+    pub(crate) fn service_audio_objects(&mut self) {
         let idle = {
             let objects = &self.lanes.output.objects;
             objects.routing.is_none() && objects.folded.is_empty()

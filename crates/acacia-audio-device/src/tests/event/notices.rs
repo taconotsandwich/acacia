@@ -1,7 +1,7 @@
 use super::*;
+use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
-use acacia_audio_mixer::event::AudioEventId;
 
 fn decision() -> crate::ConcurrencyDecision {
     crate::ConcurrencyDecision {
@@ -130,3 +130,6 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     assert_eq!(notices.dropped(), 10);
     assert_eq!(memory.usage(None).reserved_bytes, used);
 }
+
+#[path = "watch.rs"]
+mod watch;

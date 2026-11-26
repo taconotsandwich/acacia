@@ -351,18 +351,33 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
- "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-event",
+ "acacia-audio-event-model",
+ "acacia-audio-ffi",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-file-lock",
  "acacia-loader",
  "acacia-node",
@@ -379,6 +394,107 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-audio-analysis"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "hound",
+ "postcard",
+ "realfft",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-audio-bank"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-loader",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-audio-capture"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-midi",
+ "acacia-audio-mixer",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-capture-api"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-clock"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "acacia-ecs",
+ "acacia-scripting-core",
+ "crossbeam-utils",
+ "proptest",
+ "rtrb",
+ "serde",
+]
+
+[[package]]
+name = "acacia-audio-codec"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-loader",
+ "hound",
+ "lewton",
+ "ogg 0.9.2",
+ "ropus",
+ "serde",
+ "symphonia",
+ "symphonia-bundle-mp3",
+ "tempfile",
 ]
 
 [[package]]
@@ -401,91 +517,58 @@ dependencies = [
 name = "acacia-audio-device"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-event-model",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-audio-midi-io",
  "acacia-audio-mixer",
- "acacia-audio-plugin-api",
+ "acacia-audio-mixer-control",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
+ "acacia-graph",
  "acacia-loader",
- "acacia-node",
- "acacia-scripting-core",
- "block2 0.6.2",
- "coreaudio-rs",
  "cpal",
  "crossbeam-channel",
- "crossbeam-utils",
  "glam 0.34.2",
  "hound",
  "insta",
- "jni 0.22.4",
- "js-sys",
  "libc",
- "mach2 0.6.0",
- "midir",
- "objc2 0.6.5",
- "objc2-audio-toolbox",
- "objc2-avf-audio",
- "objc2-core-audio",
- "objc2-core-audio-types",
- "objc2-foundation 0.3.2",
- "proptest",
+ "postcard",
+ "realfft",
  "rtrb",
- "serde",
  "serde_json",
  "tempfile",
  "toml",
  "uuid",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "windows",
- "windows-core 0.62.2",
 ]
 
 [[package]]
 name = "acacia-audio-dsp"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
- "acacia-asset",
  "acacia-audio-core",
+ "acacia-audio-effects",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-loader",
- "acacia-node",
- "acacia-scripting-core",
- "criterion",
- "glam 0.34.2",
- "hound",
- "insta",
- "lewton",
- "libc",
- "ogg 0.9.2",
- "postcard",
- "proptest",
- "realfft",
- "ropus",
- "serde",
- "serde_json",
- "symphonia",
- "symphonia-bundle-mp3",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "uuid",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -494,9 +577,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio",
- "acacia-audio-device",
- "acacia-audio-dsp",
+ "acacia-audio-codec",
+ "acacia-audio-effects",
+ "acacia-audio-event-model",
  "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-source-graph",
  "acacia-benchmark-support",
  "acacia-bindgen",
  "acacia-editor",
@@ -520,29 +606,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-effects"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "criterion",
+ "postcard",
+ "proptest",
+ "realfft",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "acacia-audio-event"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
- "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-event-model",
+ "acacia-audio-io",
+ "acacia-audio-midi",
  "acacia-audio-mixer",
- "acacia-audio-plugin-api",
+ "acacia-audio-mixer-control",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-graph",
  "acacia-loader",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
- "acacia-scripting-core",
  "cpal",
  "criterion",
  "crossbeam-channel",
@@ -555,11 +668,9 @@ dependencies = [
  "objc2-core-audio-types",
  "postcard",
  "proptest",
- "realfft",
  "rtrb",
  "serde",
  "serde_json",
- "symphonia",
  "tempfile",
  "toml",
  "uuid",
@@ -571,26 +682,162 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-event-model"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-midi",
+ "acacia-audio-mixer",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-loader",
+ "insta",
+ "proptest",
+ "serde",
+]
+
+[[package]]
 name = "acacia-audio-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-audio",
+ "acacia-app",
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-device",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-event",
+ "acacia-audio-event-model",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-audio-midi-io",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-pcm",
+ "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "hound",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "acacia-audio-io"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-mixer",
+ "acacia-audio-pcm",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "acacia-ecs",
+ "block2 0.6.2",
+ "coreaudio-rs",
+ "cpal",
+ "crossbeam-channel",
+ "crossbeam-utils",
+ "glam 0.34.2",
+ "jni 0.22.4",
+ "js-sys",
+ "libc",
+ "mach2 0.6.0",
+ "objc2 0.6.5",
+ "objc2-audio-toolbox",
+ "objc2-avf-audio",
+ "objc2-core-audio",
+ "objc2-core-audio-types",
+ "objc2-foundation 0.3.2",
+ "rtrb",
+ "serde",
+ "tempfile",
+ "uuid",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows",
+ "windows-core 0.62.2",
+]
+
+[[package]]
+name = "acacia-audio-midi"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-midi-io"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-io",
+ "acacia-audio-midi",
+ "acacia-benchmark-support",
+ "crossbeam-channel",
+ "jni 0.22.4",
+ "js-sys",
+ "midir",
+ "proptest",
+ "rtrb",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
 name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-midi",
+ "acacia-audio-pcm",
  "acacia-audio-plugin-api",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -598,7 +845,6 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-graph",
  "acacia-loader",
  "acacia-node",
  "acacia-scripting-core",
@@ -606,14 +852,12 @@ dependencies = [
  "cpal",
  "criterion",
  "crossbeam-channel",
- "crossbeam-utils",
  "glam 0.34.2",
  "hound",
  "insta",
  "objc2 0.6.5",
  "postcard",
  "proptest",
- "realfft",
  "rtrb",
  "serde",
  "serde_json",
@@ -623,8 +867,116 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-mixer-control"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-bank",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-mixer",
+ "acacia-audio-pcm",
+ "acacia-audio-source-graph",
+ "acacia-audio-spatial",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "crossbeam-channel",
+ "serde",
+]
+
+[[package]]
+name = "acacia-audio-pcm"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-analysis",
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "acacia-ecs",
+ "crossbeam-channel",
+ "hound",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-source-graph"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-effects",
+ "acacia-audio-voice",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-graph",
+ "acacia-loader",
+ "postcard",
+ "rtrb",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "acacia-audio-spatial"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam 0.34.2",
+ "postcard",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-voice"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-capture-api",
+ "acacia-audio-clock",
+ "acacia-audio-codec",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-audio-spatial",
+ "acacia-benchmark-support",
+ "acacia-scripting-core",
+ "crossbeam-channel",
+ "glam 0.34.2",
+ "hound",
+ "postcard",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "acacia-behavior"
@@ -1681,8 +2033,8 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
- "acacia-audio-device",
  "acacia-audio-editor",
+ "acacia-audio-event-model",
  "acacia-audio-mixer",
  "acacia-benchmark-support",
  "acacia-binary",
@@ -2033,9 +2385,12 @@ dependencies = [
  "acacia-aseprite",
  "acacia-asset",
  "acacia-audio",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
+ "acacia-audio-event-model",
  "acacia-audio-mixer",
+ "acacia-audio-source-graph",
  "acacia-behavior",
  "acacia-binary",
  "acacia-core",

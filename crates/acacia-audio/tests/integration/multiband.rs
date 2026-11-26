@@ -1,6 +1,6 @@
-use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
-use acacia_audio_dsp::dsp::MultibandDynamics;
+use acacia_audio_effects::dsp::MultibandDynamics;
+use acacia_audio_ffi::*;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
@@ -16,7 +16,7 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
     let (tx, rx) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
     let blank = FfiAudioEffectHandle {
         generation: 0,

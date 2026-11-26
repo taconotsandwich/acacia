@@ -1,13 +1,14 @@
 use super::AudioEvents;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::preset::effect::EffectPresetInternal;
-use acacia_audio_mixer::preset::effect::PresetParameters;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
+use acacia_audio_effects::{
+    dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue,
+};
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 pub(super) struct EventEffect {
     pub(super) schema: PresetParameters,
@@ -27,13 +28,15 @@ pub(super) fn prepare(
     processors: &acacia_audio_device::processor::AudioProcessors,
     memory: &AudioMemory,
 ) -> Result<DspBuffer<EventEffect>, AudioError> {
-    if definition.effects.len() > acacia_audio_mixer::dsp::chain::MAX_EFFECTS {
+    if definition.effects.len() > acacia_audio_effects::MAX_EFFECTS {
         return Err(invalid());
     }
-    let mut schemas: [Option<PresetParameters>; acacia_audio_mixer::dsp::chain::MAX_EFFECTS] =
+    let mut schemas: [Option<PresetParameters>; acacia_audio_effects::MAX_EFFECTS] =
         std::array::from_fn(|_| None);
     for (slot, effect) in definition.effects.iter().enumerate() {
-        schemas[slot] = Some(effect.resolve_parameters(Some(processors))?);
+        schemas[slot] = Some(effect.resolve_parameters(Some(
+            processors as &dyn acacia_audio_source_graph::DspLookup,
+        ))?);
     }
     for modulator in &definition.modulators {
         modulator.validate_custom_target(|slot| {
@@ -66,7 +69,7 @@ impl AudioEvents {
             .filter(|instance| !instance.is_released())
             .map(|instance| instance.effects.as_ref())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })
     }
 

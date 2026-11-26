@@ -2,12 +2,11 @@ use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioPlugin;
+use acacia_audio_clock::AudioClock;
 use acacia_audio_core::VoiceId;
-use acacia_audio_device::AudioClock;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, voice::source::VoiceSource,
-};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_voice::voice::source::VoiceSource;
 
 #[cfg(feature = "wav")]
 #[path = "offline/streams.rs"]
@@ -96,9 +95,8 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
 fn an_offline_render_is_captured_to_a_file() {
     use acacia_audio_core::BusId;
     use acacia_audio_device::AudioMixer;
-    use acacia_audio_mixer::{
-        mixer::capture::AudioCaptureFormat, mixer::capture::AudioCaptureOptions,
-    };
+    use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
+    use acacia_audio_pcm::AudioCaptureFormat;
 
     let mut app = offline_app();
     play_ramp(&app);

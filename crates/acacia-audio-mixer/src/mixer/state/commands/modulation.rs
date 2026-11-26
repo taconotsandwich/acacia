@@ -1,6 +1,6 @@
 use super::*;
-use crate::voice::fade::FadeInternal;
-use crate::voice::modulation::ModulatorInternal;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 impl MixerEngine {
     pub(super) fn apply_modulation_command(&mut self, command: AudioCommand) {
@@ -52,13 +52,13 @@ impl MixerEngine {
                 initial_control,
                 mut prepared,
             } => {
-                if slot < crate::MAX_MODULATORS
+                if slot < acacia_audio_voice::voice::modulation::MAX_MODULATORS
                     && modulator.is_none_or(|m| m.validate().is_ok())
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
                     voice.install_time_stretch(&mut prepared);
                     voice.modulators[slot] =
-                        modulator.map(crate::voice::modulation::ModulatorState::new);
+                        modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
                     voice.effects.sync_modulation(&voice.modulators);
                     if let Some(modulator) = &mut voice.modulators[slot] {
                         if voice.key_off {
@@ -91,12 +91,12 @@ impl MixerEngine {
                 slot,
                 modulator,
             } => {
-                if slot < crate::MAX_MODULATORS
+                if slot < acacia_audio_voice::voice::modulation::MAX_MODULATORS
                     && modulator.is_none_or(|m| m.validate_bus().is_ok())
                     && let Some(bus) = self.graph.find_bus_mut(bus)
                 {
                     bus.modulators[slot] =
-                        modulator.map(crate::voice::modulation::ModulatorState::new);
+                        modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
                     bus.effects.sync_modulation(&bus.modulators);
                 }
             }

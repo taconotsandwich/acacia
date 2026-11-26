@@ -52,7 +52,7 @@ fn probe(
 }
 
 fn retain_exports() {
-    acacia_audio::ffi::retain_domain_ffi_exports();
+    acacia_audio_ffi::retain_domain_ffi_exports();
     std::hint::black_box(
         acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
     );

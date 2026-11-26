@@ -5,10 +5,11 @@ use super::{
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
 use serde::Serialize;
-test_access! {
-
 #[derive(Deserialize)]
-#[cfg_attr(any(feature = "authoring", test, feature="test-support"), derive(Serialize))]
+#[cfg_attr(
+    any(feature = "authoring", test, feature = "test-support"),
+    derive(Serialize)
+)]
 #[serde(default)]
 pub(super) struct AudioConfigTable {
     sample_rate: u32,
@@ -25,7 +26,7 @@ pub(super) struct AudioConfigTable {
     max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
-    spatializer: acacia_audio_dsp::spatial::hrtf::Spatializer,
+    spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
     buses: Vec<BusConfig>,
     retired_buses: Vec<RetiredBusConfig>,
     master: MasterConfig,
@@ -40,7 +41,6 @@ pub(super) struct AudioConfigTable {
     output_backend: Option<crate::AudioBackend>,
     output_fallback_backend: Option<crate::AudioBackend>,
     output_mode: crate::AudioOutputMode,
-}
 }
 
 /// A mixer without bus bindings says nothing about them in its file.

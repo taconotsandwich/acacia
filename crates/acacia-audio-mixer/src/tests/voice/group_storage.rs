@@ -1,7 +1,11 @@
-use super::*;
 use crate::event::transition_status::TransitionProgress;
-use crate::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_voice::voice::{
+    group::{GroupStart, MAX_GROUP_VOICES},
+    stream::streaming_voice_with_latency,
+};
+use std::sync::Arc;
 
 #[test]
 fn gate_admission_retains_its_charge_until_the_last_owner_releases_it() {
@@ -63,8 +67,8 @@ fn producer_prerequisites_use_admitted_owner_storage() {
     let memory = AudioMemory::default();
     let mut producers = Vec::new();
     let mut signals = Vec::new();
-    for _ in 0..crate::command::MAX_GROUP_VOICES + 1 {
-        let (producer, stream) = crate::streaming_voice_with_latency(48_000, 1, 10).unwrap();
+    for _ in 0..MAX_GROUP_VOICES + 1 {
+        let (producer, stream) = streaming_voice_with_latency(48_000, 1, 10).unwrap();
         signals.push(stream.priming_signal());
         producers.push((producer, stream));
     }

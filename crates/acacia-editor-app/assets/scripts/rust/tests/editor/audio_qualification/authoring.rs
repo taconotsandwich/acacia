@@ -63,7 +63,9 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
         definition
             .prepare(
                 &state.memory(),
-                state.processors().ok(),
+                state.processors().ok().map(|processors| {
+                    processors as &dyn acacia_audio_editor::audio::source_graph::DspLookup
+                }),
                 state.clock_handle().sample_rate(),
                 SourceGraphOptions::default(),
                 |_| None,

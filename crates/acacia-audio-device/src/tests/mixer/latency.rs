@@ -1,8 +1,8 @@
-use crate::mixer::control::AudioMixerInternal as _;
 use crate::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
 use acacia_audio_core::{BusId, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 
 fn limiter(frames: f32) -> DspEffectConfig {
@@ -22,13 +22,13 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     };
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     engine
         .apply_command(AudioCommand::SetBusGraph {
-            graph: AudioMixer::reset_graph(
+            graph: <AudioMixer as AudioMixerInternal>::reset_graph(
                 &config,
-                &mixer.resources,
+                mixer.render_resources(),
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap(),

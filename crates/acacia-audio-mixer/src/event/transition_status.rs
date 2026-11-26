@@ -1,6 +1,6 @@
 use super::TransitionLatePolicy;
 
-use crate::voice::group::GroupStart;
+use acacia_audio_voice::voice::group::GroupStart;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -44,14 +44,8 @@ pub struct RecordedTransitionProgress {
 /// This observation owns no musical deadline and cannot retain scheduling quota.
 #[derive(Debug)]
 pub struct TransitionProgress {
-    #[cfg(feature = "test-support")]
-    pub cancellation: crate::command_capture::decision::DecisionTrace,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) cancellation: crate::command_capture::decision::DecisionTrace,
-    #[cfg(feature = "test-support")]
-    pub fade_commit: crate::command_capture::decision::DecisionTrace,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) fade_commit: crate::command_capture::decision::DecisionTrace,
+    pub cancellation: acacia_audio_capture_api::DecisionTrace,
+    pub fade_commit: acacia_audio_capture_api::DecisionTrace,
     replaying: bool,
     _storage: acacia_audio_core::memory::MemoryReservation,
     pub start: Arc<GroupStart>,
@@ -61,7 +55,7 @@ pub struct TransitionProgress {
 }
 
 impl TransitionProgress {
-    pub(crate) fn checkpoint(&self) -> RecordedTransitionProgress {
+    pub fn checkpoint(&self) -> RecordedTransitionProgress {
         let departure = self.departure.load(Ordering::Acquire);
         RecordedTransitionProgress {
             phase: self.phase.load(Ordering::Acquire),
@@ -70,10 +64,7 @@ impl TransitionProgress {
         }
     }
 
-    pub(crate) fn restore_checkpoint(
-        &self,
-        state: RecordedTransitionProgress,
-    ) -> Result<(), AudioError> {
+    pub fn restore_checkpoint(&self, state: RecordedTransitionProgress) -> Result<(), AudioError> {
         if state.phase > TransitionPhase::Rejected as u8
             || state.phase == TransitionPhase::Started as u8
             || (state.phase == TransitionPhase::Fading as u8 && state.departure.is_none())
@@ -134,7 +125,7 @@ impl TransitionProgress {
     pub fn try_cancel(&self) -> bool {
         if !matches!(
             self.start.state(),
-            crate::voice::group::GroupStartState::Waiting
+            acacia_audio_voice::voice::group::GroupStartState::Waiting
         ) {
             return false;
         }
@@ -154,63 +145,54 @@ impl TransitionProgress {
             }
         }
     }
-    test_access! {
-
-        pub(crate) fn cancellation_won(&self) -> bool {
-            let cancelled = self
-                .cancellation
-                .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
-            if cancelled && self.replaying {
-                self.phase
-                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
-            }
-            cancelled
+    pub fn cancellation_won(&self) -> bool {
+        let cancelled = self
+            .cancellation
+            .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
+        if cancelled && self.replaying {
+            self.phase
+                .store(TransitionPhase::Cancelled as u8, Ordering::Release);
         }
+        cancelled
     }
 
     pub fn fade_sample(&self) -> Option<u64> {
         (self.phase.load(Ordering::Acquire) == TransitionPhase::Fading as u8)
             .then(|| self.departure.load(Ordering::Relaxed))
     }
-    test_access! {
-
-        pub(crate) fn commit_fade(&self, departure: u64, destination: u64) -> bool {
-            self.departure.store(departure, Ordering::Relaxed);
-            let committed = self
-                .fade_commit
-                .query(|| self.publish(TransitionPhase::Fading, destination));
-            if self.replaying {
-                if committed {
-                    self.publish(TransitionPhase::Fading, destination);
-                } else {
-                    self.phase
-                        .store(TransitionPhase::Cancelled as u8, Ordering::Release);
-                }
+    pub fn commit_fade(&self, departure: u64, destination: u64) -> bool {
+        self.departure.store(departure, Ordering::Relaxed);
+        let committed = self
+            .fade_commit
+            .query(|| self.publish(TransitionPhase::Fading, destination));
+        if self.replaying {
+            if committed {
+                self.publish(TransitionPhase::Fading, destination);
+            } else {
+                self.phase
+                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
             }
-            committed
         }
+        committed
     }
 
-    test_access! {
-
-        pub(crate) fn replay(
-            start: Arc<GroupStart>,
-            sample: u64,
-            cancellation: crate::command_capture::RecordedDecision,
-            fade: crate::command_capture::RecordedDecision,
-            failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, AudioError> {
-            Ok(Self {
-                cancellation: crate::command_capture::decision::DecisionTrace::replay(
-                    cancellation,
-                    Arc::clone(&failed),
-                )?,
-                fade_commit: crate::command_capture::decision::DecisionTrace::replay(fade, failed)?,
-                replaying: true,
-                ..Self::new(start, sample, memory)?
-            })
-        }
+    pub fn replay(
+        start: Arc<GroupStart>,
+        sample: u64,
+        cancellation: acacia_audio_capture_api::RecordedDecision,
+        fade: acacia_audio_capture_api::RecordedDecision,
+        failed: Arc<acacia_audio_capture_api::ReplayFailure>,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            cancellation: acacia_audio_capture_api::DecisionTrace::replay(
+                cancellation,
+                Arc::clone(&failed),
+            )?,
+            fade_commit: acacia_audio_capture_api::DecisionTrace::replay(fade, failed)?,
+            replaying: true,
+            ..Self::new(start, sample, memory)?
+        })
     }
 
     pub(crate) fn update_destination(&self, sample: u64) {
@@ -228,12 +210,16 @@ impl TransitionProgress {
         };
         let sample = self.sample.load(Ordering::Relaxed);
         match self.start.state() {
-            crate::voice::group::GroupStartState::Started(sample) => {
+            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => {
                 (TransitionPhase::Started, sample)
             }
-            crate::voice::group::GroupStartState::Cancelled => (TransitionPhase::Cancelled, sample),
-            crate::voice::group::GroupStartState::Rejected => (TransitionPhase::Rejected, sample),
-            crate::voice::group::GroupStartState::Waiting => (phase, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Cancelled => {
+                (TransitionPhase::Cancelled, sample)
+            }
+            acacia_audio_voice::voice::group::GroupStartState::Rejected => {
+                (TransitionPhase::Rejected, sample)
+            }
+            acacia_audio_voice::voice::group::GroupStartState::Waiting => (phase, sample),
         }
     }
 }

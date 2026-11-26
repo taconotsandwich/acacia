@@ -1,6 +1,6 @@
 use super::*;
-use crate::ClockAutomationTarget;
 use crate::mixer::topology::GraphRoutingInternal;
+use acacia_audio_clock::ClockAutomationTarget;
 
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
@@ -22,10 +22,10 @@ impl MixerEngine {
                 let slot = match target {
                     ClockAutomationTarget::EffectParameter { effect, index } => {
                         let chain = match effect.target {
-                            crate::EffectTarget::Voice(voice) => {
+                            acacia_audio_clock::EffectTarget::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
                             }
-                            crate::EffectTarget::Bus(bus) => {
+                            acacia_audio_clock::EffectTarget::Bus(bus) => {
                                 self.find_bus_mut(bus).map(|bus| &mut bus.effects)
                             }
                         };
@@ -54,7 +54,7 @@ impl MixerEngine {
                     }
                     ClockAutomationTarget::VoiceSend { voice, bus, tap } => {
                         self.voice_mut(&voice).and_then(|voice| {
-                            crate::voice::routing::send_slot(&voice.sends, bus, tap)
+                            acacia_audio_voice::voice::routing::send_slot(&voice.sends, bus, tap)
                                 .map(|slot| &mut voice.send_automation[slot])
                         })
                     }
@@ -81,9 +81,13 @@ impl MixerEngine {
                 if self.graph.find_bus_mut(send.bus).is_some()
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
-                    let previous =
-                        crate::voice::routing::send_slot(&voice.sends, send.bus, send.tap);
-                    if crate::voice::routing::update_send(&mut voice.sends, send).is_ok()
+                    let previous = acacia_audio_voice::voice::routing::send_slot(
+                        &voice.sends,
+                        send.bus,
+                        send.tap,
+                    );
+                    if acacia_audio_voice::voice::routing::update_send(&mut voice.sends, send)
+                        .is_ok()
                         && send.level == 0.0
                     {
                         retired =

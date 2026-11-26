@@ -2,8 +2,8 @@
 //! one starts ahead of time and waits for the exit cue of the one playing, so
 //! the two meet on a sample whatever blocks render them.
 
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::sync::Arc;
 
 use acacia_loader::HandleState;
@@ -15,13 +15,12 @@ use crate::event::music::{
 use crate::event::nested::ChildRequest;
 use crate::event::reference::refuse_cycle;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::{
-    AudioEventDefinition, event::playlist::MusicPlaylist, event::stinger::MusicSync,
-};
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
+use acacia_audio_event_model::{AudioEventDefinition, playlist::MusicPlaylist, stinger::MusicSync};
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
 /// rarely meets a stop already sent, long enough for a stream to get ready.

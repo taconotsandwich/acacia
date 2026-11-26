@@ -1,11 +1,11 @@
-use crate::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_dsp::PreparedSpatialParams;
+use acacia_audio_spatial::PreparedSpatialParams;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
-use crate::voice::fade::Fade;
-use crate::voice::source::VoiceSource;
-use crate::voice::stream::StreamingVoiceConsumer;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_voice::voice::source::VoiceSource;
+use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "test-support")]
@@ -38,23 +38,25 @@ pub struct VoiceStart {
     pub resample_history: acacia_audio_core::PreparedResampleHistory,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     pub default_mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
-    pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    pub time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     pub ducking: DuckingRamp,
     pub key_off: bool,
     pub preset_pending: bool,
-    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
-    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub spatializer: Option<Box<acacia_audio_dsp::PreparedSpatializers>>,
-    pub listeners: acacia_audio_dsp::ListenerSelection,
-    pub monitor: Option<crate::VoiceMonitor>,
+    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
+    pub listeners: acacia_audio_spatial::ListenerSelection,
+    pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
     pub virtualization: crate::event::VirtualSettings,
     /// Retire the controller-selected capacity victim when accepting this start.
     pub evicted_voice: Option<VoiceId>,
-    pub start_at: Option<crate::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -96,9 +98,9 @@ impl Default for VoiceStart {
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             preset_pending: false,
-            modulators: [None; crate::MAX_MODULATORS],
+            modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
             effects: Default::default(),
-            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
+            sends: [None; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
             monitor: None,
             spatializer: None,
             listeners: Default::default(),
@@ -120,23 +122,12 @@ impl Default for VoiceStart {
     }
 }
 
-pub const MAX_GROUP_VOICES: usize = 16;
-
 /// Prepared starts owned by one event. Constructed by the event runtime.
 #[derive(Debug)]
 pub struct VoiceGroup {
-    #[cfg(feature = "test-support")]
     pub commands: Box<[Option<AudioCommand>]>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) commands: Box<[Option<AudioCommand>]>,
-    #[cfg(feature = "test-support")]
-    pub start: Arc<crate::voice::group::GroupStart>,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) start: Arc<crate::voice::group::GroupStart>,
-    #[cfg(feature = "test-support")]
+    pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     pub _storage: acacia_audio_core::memory::MemoryReservation,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 #[cfg(feature = "test-support")]
@@ -145,7 +136,10 @@ pub mod storage;
 mod storage;
 
 impl AudioCommand {
-    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+    pub(crate) fn route_delivery(
+        &mut self,
+        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
+    ) {
         match self {
             Self::Mix(command) => return command.route_delivery(queue),
             Self::Spatial(command) => return command.route_delivery(queue),
@@ -184,52 +178,55 @@ impl AudioCommand {
             monitor.route_delivery(queue);
         }
     }
-    test_access! {
-        pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
-            match self {
-                Self::Mix(command) => return command.report_retired(state, sample),
-                Self::Spatial(command) => return command.report_retired(state, sample),
-                Self::Reflect(command) => return command.report_retired(state, sample),
-                Self::Output(command) => return command.report_retired(state, sample),
-                _ => {}
+    pub fn report_retired(
+        &self,
+        state: acacia_audio_voice::voice::monitor::PlaybackState,
+        sample: u64,
+    ) {
+        match self {
+            Self::Mix(command) => return command.report_retired(state, sample),
+            Self::Spatial(command) => return command.report_retired(state, sample),
+            Self::Reflect(command) => return command.report_retired(state, sample),
+            Self::Output(command) => return command.report_retired(state, sample),
+            _ => {}
+        }
+        if let Self::Captured(captured) = self {
+            captured.receipt.discarded();
+            if let Some(command) = &captured.command {
+                command.report_retired(state, sample);
             }
-            if let Self::Captured(captured) = self {
-                captured.receipt.discarded();
-                if let Some(command) = &captured.command {
-                    command.report_retired(state, sample);
-                }
+        }
+        if let Self::ReplaceSourceGraph { replacement, .. } = self {
+            replacement.reject();
+        }
+        if let Self::TransitionGroup(group) = self {
+            group.report(state, sample);
+        }
+        if let Self::PlayGroup(group) = self {
+            group.start.cancel();
+            for command in group.commands.iter().flatten() {
+                command.report_retired(state, sample);
             }
-            if let Self::ReplaceSourceGraph { replacement, .. } = self {
-                replacement.reject();
-            }
-            if let Self::TransitionGroup(group) = self {
-                group.report(state, sample);
-            }
-            if let Self::PlayGroup(group) = self {
-                group.start.cancel();
-                for command in group.commands.iter().flatten() {
-                    command.report_retired(state, sample);
-                }
-            }
-            if let Self::PlayVoice { start, .. }
-            | Self::PlayStream { start, .. }
-            | Self::PlayGranular { start, .. }
-            | Self::PlayMidi { start, .. }
-            | Self::PlaySourceGraph { start, .. }
-            | Self::PlayOscillator { start, .. } = self
-                && let Some(monitor) = &start.monitor
-            {
-                monitor.update(state, sample);
-            }
+        }
+        if let Self::PlayVoice { start, .. }
+        | Self::PlayStream { start, .. }
+        | Self::PlayGranular { start, .. }
+        | Self::PlayMidi { start, .. }
+        | Self::PlaySourceGraph { start, .. }
+        | Self::PlayOscillator { start, .. } = self
+            && let Some(monitor) = &start.monitor
+        {
+            monitor.update(state, sample);
         }
     }
 }
 
 #[derive(Debug)]
-#[non_exhaustive]
 pub enum AudioCommand {
     #[doc(hidden)]
-    Captured(Box<crate::command_capture::CapturedCommand>),
+    Captured(
+        Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>,
+    ),
     SetAmbisonicRotation {
         voice_id: VoiceId,
         rotation: glam::Quat,
@@ -238,35 +235,35 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     },
-    UpdateMusicalDeadlines(crate::clock::deadline::DeadlineUpdate),
+    UpdateMusicalDeadlines(acacia_audio_clock::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
         voice_id: VoiceId,
-        options: crate::TimeStretchOptions,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
     PlaySourceGraph {
         voice_id: VoiceId,
-        graph: Box<crate::source_graph::runtime::replacement::GraphVoice>,
+        graph: Box<acacia_audio_source_graph::runtime::replacement::GraphVoice>,
         start: VoiceStart,
     },
     ReplaceSourceGraph {
         voice_id: VoiceId,
-        replacement: Box<crate::source_graph::runtime::replacement::GraphReplacement>,
+        replacement: Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>,
     },
     PlayMidi {
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
         start: VoiceStart,
     },
     ReplaceMidi {
         voice_id: VoiceId,
-        sampler: Box<crate::midi::sampler::Sampler>,
+        sampler: Box<acacia_audio_midi::sampler::Sampler>,
     },
     SendMidi {
         voice_id: VoiceId,
-        packet: crate::midi::sampler::queue::Packet,
+        packet: acacia_audio_midi::sampler::queue::Packet,
     },
     ClearMidiMessages {
         voice_id: VoiceId,
@@ -277,12 +274,12 @@ pub enum AudioCommand {
     },
     PlayGranular {
         voice_id: VoiceId,
-        granular: Box<crate::voice::granular::Granulator>,
+        granular: Box<acacia_audio_voice::voice::granular::Granulator>,
         start: VoiceStart,
     },
     SetGranular {
         voice_id: VoiceId,
-        options: crate::GranularOptions,
+        options: acacia_audio_voice::voice::granular::GranularOptions,
     },
     SeekGranular {
         voice_id: VoiceId,
@@ -291,12 +288,12 @@ pub enum AudioCommand {
     },
     PlayOscillator {
         voice_id: VoiceId,
-        oscillator: crate::OscillatorOptions,
+        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
         start: VoiceStart,
     },
     SetOscillator {
         voice_id: VoiceId,
-        oscillator: crate::OscillatorOptions,
+        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
     },
     ResetOscillatorPhase {
         voice_id: VoiceId,
@@ -333,7 +330,7 @@ pub enum AudioCommand {
     /// apply immediately; future musical positions follow accepted tempo edits.
     StopVoiceAt {
         voice_id: VoiceId,
-        at: crate::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
         fade: Fade,
     },
     PauseVoice {
@@ -354,31 +351,31 @@ pub enum AudioCommand {
         dsp_sample: u64,
     },
     SetAutomation {
-        target: crate::ClockAutomationTarget,
-        curve: crate::AutomationCurve,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        target: acacia_audio_clock::ClockAutomationTarget,
+        curve: acacia_audio_clock::AutomationCurve,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetBusModulator {
         bus: BusId,
         slot: usize,
-        modulator: Option<crate::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
     },
     ControlBusModulator {
         bus: BusId,
         slot: usize,
-        action: crate::ModulatorAction,
+        action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        modulator: Option<crate::Modulator>,
-        initial_control: Option<crate::ModulatorAction>,
-        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
+        prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     ControlVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        action: crate::ModulatorAction,
+        action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,
@@ -404,25 +401,26 @@ pub enum AudioCommand {
     },
     SetVoiceCone {
         voice_id: VoiceId,
-        cone: Option<acacia_audio_dsp::DirectionalCone>,
+        cone: Option<acacia_audio_spatial::DirectionalCone>,
     },
     SetVoiceOcclusion {
         voice_id: VoiceId,
-        occlusion: acacia_audio_dsp::OcclusionParams,
+        occlusion: acacia_audio_spatial::OcclusionParams,
     },
     SetVoiceListenerOcclusion {
         voice_id: VoiceId,
         listener: usize,
-        occlusion: Option<acacia_audio_dsp::OcclusionParams>,
+        occlusion: Option<acacia_audio_spatial::OcclusionParams>,
     },
     SetVoiceListenerOcclusions {
         voice_id: VoiceId,
-        occlusion: [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
+        occlusion:
+            [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
     },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
         voice_id: VoiceId,
-        listeners: acacia_audio_dsp::ListenerSelection,
+        listeners: acacia_audio_spatial::ListenerSelection,
         volume: f32,
         playback_rate: f32,
         pan: f32,
@@ -438,28 +436,30 @@ pub enum AudioCommand {
         mix: crate::mixer::snapshot_ramp::SnapshotMix,
     },
     SetVoicePreset {
-        time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
-        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+        time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
+        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         voice_id: VoiceId,
         effects: crate::dsp::chain::EffectChain,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     SetVoiceSend {
         voice_id: VoiceId,
-        send: crate::VoiceSend,
+        send: acacia_audio_voice::voice::routing::VoiceSend,
     },
-    SetReverbZones(Box<acacia_audio_dsp::PreparedReverbZones>),
+    SetReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     SetVoiceReverbLevel {
         voice_id: VoiceId,
         level: f32,
     },
     SetEffectSidechain {
-        target: crate::EffectTarget,
+        target: acacia_audio_clock::EffectTarget,
         slot: usize,
         key: Option<BusId>,
     },
     MoveEffect {
-        target: crate::EffectTarget,
+        target: acacia_audio_clock::EffectTarget,
         slot: usize,
         position: usize,
     },
@@ -472,13 +472,13 @@ pub enum AudioCommand {
     SetVoiceAnalyzer {
         voice_id: VoiceId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetVoiceEffectParam {
         voice_id: VoiceId,
         slot: usize,
         index: usize,
-        value: acacia_audio_dsp::PreparedDspValue,
+        value: acacia_audio_effects::PreparedDspValue,
     },
     SetVoiceEffectBypass {
         voice_id: VoiceId,
@@ -488,9 +488,12 @@ pub enum AudioCommand {
     SetBusPreset {
         bus: BusId,
         effects: crate::dsp::chain::EffectChain,
-        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
-        retired_sends: acacia_audio_core::memory::buffer::DspBuffer<crate::AutomationCurve>,
+        sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+            acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+        retired_sends:
+            acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },
     SetBusEffect {
         bus: BusId,
@@ -502,7 +505,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         index: usize,
-        value: acacia_audio_dsp::PreparedDspValue,
+        value: acacia_audio_effects::PreparedDspValue,
     },
     SetBusEffectBypass {
         bus: BusId,
@@ -514,17 +517,17 @@ pub enum AudioCommand {
     SetBusAnalyzer {
         bus: BusId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetBusSend {
         source: BusId,
         target: BusId,
         level: f32,
-        tap: crate::config::SendTap,
+        tap: acacia_audio_clock::SendTap,
     },
     SetBusSidechain {
         bus: BusId,
-        sidechain: Option<crate::mixer::topology::SidechainDuck>,
+        sidechain: Option<crate::config::SidechainDuck>,
     },
     SetVcaVolume {
         vca: u32,
@@ -545,11 +548,11 @@ pub enum AudioCommand {
     },
     SetListener {
         index: usize,
-        listener: Option<acacia_audio_dsp::AudioListener>,
+        listener: Option<acacia_audio_spatial::AudioListener>,
     },
     SetVoiceListeners {
         voice_id: VoiceId,
-        selection: acacia_audio_dsp::ListenerSelection,
+        selection: acacia_audio_spatial::ListenerSelection,
     },
     SetMasterVolume {
         volume: f32,
@@ -601,14 +604,14 @@ mod tests;
 pub trait VoiceGroupInternal {
     fn from_parts(
         commands: Box<[Option<AudioCommand>]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         _storage: acacia_audio_core::memory::MemoryReservation,
     ) -> Self;
 }
 impl VoiceGroupInternal for VoiceGroup {
     fn from_parts(
         commands: Box<[Option<AudioCommand>]>,
-        start: Arc<crate::voice::group::GroupStart>,
+        start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         _storage: acacia_audio_core::memory::MemoryReservation,
     ) -> Self {
         Self {

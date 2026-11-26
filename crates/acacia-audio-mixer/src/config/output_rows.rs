@@ -19,5 +19,5 @@ pub struct HapticBusRow {
     pub device: u32,
     pub low_gain: f32,
     pub high_gain: f32,
-    pub envelope: crate::EnvelopeOptions,
+    pub envelope: acacia_audio_analysis::EnvelopeOptions,
 }

@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::ops::Deref;
 
 use crate::AudioConfig;
-use acacia_audio_dsp::DspEffectConfig;
+use acacia_audio_effects::DspEffectConfig;
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -70,32 +70,27 @@ impl Deref for PreparedConfig {
 struct MetadataBytes(usize);
 
 impl MetadataBytes {
-    test_access! {
-        fn count<T>(&mut self, count: usize) -> Result<(), AudioError> {
-            self.0 = count
-                .checked_mul(size_of::<T>())
-                .and_then(|bytes| self.0.checked_add(bytes))
-                .filter(|bytes| *bytes <= isize::MAX as usize)
-                .ok_or(AudioError::InvalidParameter {
-                    name: "graph configuration",
-                    reason: "metadata exceeds the addressable range",
-                })?;
-            Ok(())
-        }
+    fn count<T>(&mut self, count: usize) -> Result<(), AudioError> {
+        self.0 = count
+            .checked_mul(size_of::<T>())
+            .and_then(|bytes| self.0.checked_add(bytes))
+            .filter(|bytes| *bytes <= isize::MAX as usize)
+            .ok_or(AudioError::InvalidParameter {
+                name: "graph configuration",
+                reason: "metadata exceeds the addressable range",
+            })?;
+        Ok(())
     }
 
-    test_access! {
-
-        fn effects(&mut self, effects: &[DspEffectConfig]) -> Result<(), AudioError> {
-            self.count::<DspEffectConfig>(effects.len())?;
-            #[cfg(feature = "convolution")]
-            for effect in effects {
-                if let DspEffectConfig::ConvolutionReverb { ir, .. } = effect {
-                    self.count::<u8>(ir.len())?;
-                }
+    fn effects(&mut self, effects: &[DspEffectConfig]) -> Result<(), AudioError> {
+        self.count::<DspEffectConfig>(effects.len())?;
+        #[cfg(feature = "convolution")]
+        for effect in effects {
+            if let DspEffectConfig::ConvolutionReverb { ir, .. } = effect {
+                self.count::<u8>(ir.len())?;
             }
-            Ok(())
         }
+        Ok(())
     }
 }
 

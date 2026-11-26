@@ -8,10 +8,9 @@ use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
+use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_mixer::{
-    analysis::EnvelopeOptions, config::AudioConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {
@@ -196,7 +195,7 @@ fn the_bus_fader_moves_the_level_with_it() {
     {
         let mixer = app.world.resource_mut::<AudioMixer>();
         mixer
-            .set_bus_volume(music, 0.5, acacia_audio_mixer::voice::fade::Fade::default())
+            .set_bus_volume(music, 0.5, acacia_audio_clock::Fade::default())
             .unwrap();
     }
     step(&mut app, 48_000);
@@ -219,7 +218,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
 
     app.world
         .resource_mut::<AudioState>()
-        .stop(voice, acacia_audio_mixer::voice::fade::Fade::default())
+        .stop(voice, acacia_audio_clock::Fade::default())
         .unwrap();
     step(&mut app, 4_096);
     step(&mut app, 4_096);

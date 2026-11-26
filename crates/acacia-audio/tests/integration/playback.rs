@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::AudioCodec;
-use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
 use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
+use acacia_audio_ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::abi::Out;
@@ -27,12 +27,12 @@ fn play_returns_voice_id_and_command_uses_clip_data() {
         let handle = make_audio_handle();
         let voice_id = play(handle, None).unwrap();
         assert_eq!(
-            acacia_audio::ffi::acacia_audio_voice_get_state(voice_id),
+            acacia_audio_ffi::acacia_audio_voice_get_state(voice_id),
             1,
             "a queued managed voice stays controllable before rendering"
         );
         assert_eq!(
-            acacia_audio::ffi::acacia_audio_voice_get_position(voice_id),
+            acacia_audio_ffi::acacia_audio_voice_get_position(voice_id),
             0.0
         );
         let command = rx.try_recv().unwrap();

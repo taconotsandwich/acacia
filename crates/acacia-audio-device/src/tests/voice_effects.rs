@@ -1,11 +1,13 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
+use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_dsp::cost::CpuCost;
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_mixer::{
-    EffectTarget, command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
+use acacia_audio_effects::cost::CpuCost;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
     voice::stream::streaming_voice_with_latency,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -147,7 +149,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
         .audio
         .play_stream(
             consumer,
-            crate::state::stream::StreamPlay {
+            acacia_audio_io::input::StreamPlay {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),
@@ -302,7 +304,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
 #[cfg(feature = "convolution")]
 #[test]
 fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure() {
-    use crate::mixer::control::EffectLoadState;
+    use acacia_audio_mixer_control::control::EffectLoadState;
     let mut h = Harness::with_layout(1, SpeakerLayout::stereo());
     let voice = h.play(&[1.0], false);
     h.drain();

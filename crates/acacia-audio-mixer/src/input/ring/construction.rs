@@ -22,27 +22,6 @@ pub fn capture_ring(
         Some(memory),
     )
 }
-test_access! {
-
-pub(crate) fn pcm_ring(
-    capacity_frames: usize,
-    capacity_blocks: usize,
-    channels: usize,
-    sample_rate: u32,
-    clock: Arc<DspClock>,
-    memory: Option<&AudioMemory>,
-) -> Result<(CaptureWriter, CaptureReader), AudioError> {
-    ring(
-        capacity_frames,
-        capacity_blocks,
-        channels,
-        sample_rate,
-        clock,
-        false,
-        memory,
-    )
-}
-}
 
 fn ring(
     capacity_frames: usize,
@@ -86,8 +65,8 @@ fn ring(
         .map(|memory| memory.reserve(category, bytes as u64))
         .transpose()?;
     let (control, subscriptions) = if subscribable {
-        let (control, writer) = crate::pcm::input::channel(
-            crate::AudioPcmFormat {
+        let (control, writer) = acacia_audio_pcm::input::channel(
+            acacia_audio_pcm::AudioPcmFormat {
                 sample_rate,
                 channels: channels as u16,
             },
@@ -144,12 +123,9 @@ fn ring(
     };
     Ok((writer, reader))
 }
-test_access! {
-
 fn storage_error() -> AudioError {
     AudioError::InvalidParameter {
         name: "PCM ring memory",
         reason: "allocation capacity overflows",
     }
-}
 }

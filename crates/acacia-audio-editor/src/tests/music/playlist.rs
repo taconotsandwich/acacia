@@ -6,9 +6,9 @@ mod engine;
 use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
-use acacia_audio_device::{
-    event::child_options::ChildOptions, event::playlist::MusicPlaylist,
-    event::playlist::PlaylistItem, event::stinger::StingerTable,
+use acacia_audio_event_model::{
+    child_options::ChildOptions, playlist::MusicPlaylist, playlist::PlaylistItem,
+    stinger::StingerTable,
 };
 
 use super::super::fields::refusal;

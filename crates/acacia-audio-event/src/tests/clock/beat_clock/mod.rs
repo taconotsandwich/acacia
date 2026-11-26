@@ -1,8 +1,9 @@
-use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_clock::BeatClock;
 #[cfg(test)]
-use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::clock::beat_clock::floor_sample;
-use acacia_audio_mixer::{clock::beat_clock::TempoMap, clock::beat_clock::TempoSegment};
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::beat_clock::floor_sample;
+use acacia_audio_clock::{TempoMap, TempoSegment};
+
 use proptest::prelude::*;
 use std::sync::Arc;
 
@@ -79,7 +80,7 @@ fn audio_plugin_registers_a_beat_clock_using_the_audio_clock() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(crate::AudioPlugin::without_output());
 
-    let dsp_clock = Arc::clone(&app.world.resource::<acacia_audio_device::AudioClock>().0);
+    let dsp_clock = Arc::clone(&app.world.resource::<acacia_audio_clock::AudioClock>().0);
     dsp_clock.advance(24_000);
 
     let beat_clock = app.world.resource::<BeatClock>();
@@ -109,9 +110,7 @@ fn reinstalling_after_the_audio_clock_changes_rebuilds_the_beat_clock() {
 
     let replacement = Arc::new(DspClock::new(44_100));
     replacement.advance(123);
-    app.world
-        .resource_mut::<acacia_audio_device::AudioClock>()
-        .0 = Arc::clone(&replacement);
+    app.world.resource_mut::<acacia_audio_clock::AudioClock>().0 = Arc::clone(&replacement);
     app.add_plugin(crate::AudioPlugin::without_output());
 
     let beat_clock = app.world.resource::<BeatClock>();

@@ -2,7 +2,7 @@ use super::{AudioState, TrackedVoice};
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 #[cfg(feature = "convolution")]
 #[cfg(feature = "test-support")]
@@ -11,17 +11,18 @@ pub mod loading;
 #[cfg(feature = "convolution")]
 #[cfg(not(feature = "test-support"))]
 pub(super) mod loading;
-use crate::preset::PreparedPreset;
-#[cfg(feature = "convolution")]
-use crate::preset::needs_assets;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::{command::AudioCommand, voice::preset::AudioPreset};
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::preset::PreparedPreset;
+#[cfg(feature = "convolution")]
+use acacia_audio_mixer_control::preset::needs_assets;
+use acacia_audio_voice::voice::preset::AudioPreset;
 
 impl AudioState {
     pub(super) fn prepare_voice_preset(
         &self,
         preset: &AudioPreset,
-        parameters: Option<&[acacia_audio_mixer::preset::effect::PresetParameters]>,
+        parameters: Option<&[acacia_audio_source_graph::PresetParameters]>,
     ) -> Result<PreparedPreset, AudioError> {
         let (limits, rate) = self.effect_format();
         PreparedPreset::new(
@@ -113,18 +114,16 @@ impl AudioState {
     pub fn preset_load_state(
         &self,
         voice: VoiceId,
-    ) -> Option<&crate::mixer::control::EffectLoadState> {
+    ) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
         self.tracked_voices
             .get(&voice)
-            .map(|_| &crate::mixer::control::EffectLoadState::Ready)
+            .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
     }
 }
-test_access! {
-
 pub(in crate::state) struct PresetApplication {
     pub(in crate::state) prepared: PreparedPreset,
-    pub(in crate::state) time_stretch: Option<Box<acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch>>,
-}
+    pub(in crate::state) time_stretch:
+        Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
 }
 
 impl PresetApplication {
@@ -161,9 +160,9 @@ impl PresetApplication {
         tracked.effects = std::mem::take(&mut prepared.controls);
         tracked.time_stretch_prepared |= prepared_now;
         tracked.modulators = prepared.modulators.map(|value| {
-            value.map(acacia_audio_mixer::voice::modulation::control::ModulatorSlot::new)
+            value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)
         });
-        let automation = acacia_audio_mixer::voice::routing::remap_send_values(
+        let automation = acacia_audio_voice::voice::routing::remap_send_values(
             &tracked.sends,
             &prepared.sends,
             &mut tracked.automation[2..],

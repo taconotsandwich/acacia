@@ -1,14 +1,15 @@
-use acacia_audio_device::event::reference::MAX_EVENT_NESTING;
-use acacia_audio_device::event::reference::REFUSED_NESTING;
+use acacia_audio_event_model::reference::MAX_EVENT_NESTING;
+use acacia_audio_event_model::reference::REFUSED_NESTING;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::{AudioEvents, EventInstance};
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterFlags};
+use acacia_audio_core::AudioEventId;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::parameter_value::invalid;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 /// Refuse to nest an event under itself.
 pub(super) fn refuse_cycle(
@@ -34,7 +35,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         refuse_cycle(source, &definition)?;
         self.start_reference(source, definition, reference, parameters, start_at)
@@ -49,7 +50,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         // The child nests below the source, which nests below its ancestors.
         if source.nested.ancestors.len() + 2 > MAX_EVENT_NESTING {
@@ -91,7 +92,7 @@ impl AudioEvents {
         }
         if matches!(
             source.definition.instrument,
-            acacia_audio_device::Instrument::Nested { .. }
+            acacia_audio_event_model::Instrument::Nested { .. }
         ) {
             let time_stretch = self.effective_time_stretch(source);
             let child = self.instances.get_mut(&child).expect("created child");

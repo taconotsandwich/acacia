@@ -1,6 +1,6 @@
 kind	step_id	name	package	args	targets	timeout	fixture	capability
 explicit	breadth.acacia-audio.convolution	acacia-audio.convolution breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,convolution|--test|integration|--|convolution::|effects::convolution_exposes_waiting_loading_and_failed_states	test:integration	600	none	none
-explicit	breadth.acacia-audio-device.device	acacia-audio-device.device breadth tests	acacia-audio-device	test|-p|acacia-audio-device|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact	lib	600	none	audio-output-device
+explicit	breadth.acacia-audio-io.device	acacia-audio-io.device breadth tests	acacia-audio-io	test|-p|acacia-audio-io|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact	lib	600	none	audio-output-device
 explicit	breadth.acacia-audio.ffi	acacia-audio ffi breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,wav,vorbis,test-support,physics-2d,physics-3d|--test|integration	test:integration	600	none	none
 explicit	breadth.acacia-behavior.graph	acacia-behavior.graph breadth tests	acacia-behavior	test|-p|acacia-behavior|--features|graph-authoring|--lib	lib	600	none	none
 explicit	breadth.acacia-build.nativeaot	acacia-build.nativeaot breadth tests	acacia-build	test|-p|acacia-build|--lib|build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig|--|--ignored|--exact	lib	600	sibling-import-worker	dotnet-toolchain
@@ -112,7 +112,24 @@ default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3
 variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
 variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none
 variant	breadth.acacia-audio-core.ffi-hrtf	-	acacia-audio-core	test|-p|acacia-audio-core|--features|ffi,hrtf,wav	-	600	none	none
+variant	breadth.acacia-audio-codec.full	-	acacia-audio-codec	test|-p|acacia-audio-codec|--all-features	-	600	none	none
 variant	breadth.acacia-audio-dsp.full	-	acacia-audio-dsp	test|-p|acacia-audio-dsp|--all-features	-	600	none	none
+variant	breadth.acacia-audio-effects.full	-	acacia-audio-effects	test|-p|acacia-audio-effects|--all-features	-	600	none	none
+variant	breadth.acacia-audio-spatial.full	-	acacia-audio-spatial	test|-p|acacia-audio-spatial|--all-features	-	600	none	none
+variant	breadth.acacia-audio-clock.full	-	acacia-audio-clock	test|-p|acacia-audio-clock|--all-features	-	600	none	none
+variant	breadth.acacia-audio-capture-api.full	-	acacia-audio-capture-api	test|-p|acacia-audio-capture-api|--all-features	-	600	none	none
+variant	breadth.acacia-audio-analysis.full	-	acacia-audio-analysis	test|-p|acacia-audio-analysis|--all-features	-	600	none	none
+variant	breadth.acacia-audio-pcm.full	-	acacia-audio-pcm	test|-p|acacia-audio-pcm|--all-features	-	600	none	none
+variant	breadth.acacia-audio-voice.full	-	acacia-audio-voice	test|-p|acacia-audio-voice|--all-features	-	600	none	none
+variant	breadth.acacia-audio-source-graph.full	-	acacia-audio-source-graph	test|-p|acacia-audio-source-graph|--all-features	-	600	none	none
+variant	breadth.acacia-audio-midi.full	-	acacia-audio-midi	test|-p|acacia-audio-midi|--all-features	-	600	none	none
 variant	breadth.acacia-audio-mixer.full	-	acacia-audio-mixer	test|-p|acacia-audio-mixer|--all-features	-	600	none	none
+variant	breadth.acacia-audio-capture.full	-	acacia-audio-capture	test|-p|acacia-audio-capture|--all-features	-	600	none	none
+variant	breadth.acacia-audio-io.full	-	acacia-audio-io	test|-p|acacia-audio-io|--all-features	-	600	none	none
+variant	breadth.acacia-audio-event-model.full	-	acacia-audio-event-model	test|-p|acacia-audio-event-model|--all-features	-	600	none	none
+variant	breadth.acacia-audio-bank.full	-	acacia-audio-bank	test|-p|acacia-audio-bank|--all-features	-	600	none	none
+variant	breadth.acacia-audio-midi-io.full	-	acacia-audio-midi-io	test|-p|acacia-audio-midi-io|--all-features	-	600	none	none
+variant	breadth.acacia-audio-mixer-control.full	-	acacia-audio-mixer-control	test|-p|acacia-audio-mixer-control|--all-features	-	600	none	none
+variant	breadth.acacia-audio-ffi.full	-	acacia-audio-ffi	test|-p|acacia-audio-ffi|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none

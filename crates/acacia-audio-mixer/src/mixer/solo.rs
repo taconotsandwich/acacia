@@ -1,8 +1,4 @@
 use super::{graph::BusGraph, topology::GraphLayout, voice_table::VoiceTable};
-test_access! {
-
-
-
 /// Routing masks for additive bus solo. Unselected paths keep processing for
 /// sidechains, meters, and uninterrupted playback, but cannot enter the solo
 /// output paths. Shared effect tails retain their normal history.
@@ -11,7 +7,6 @@ pub(crate) struct SoloRouting {
     selected: u64,
     upstream: u64,
     downstream: u64,
-}
 }
 
 impl SoloRouting {

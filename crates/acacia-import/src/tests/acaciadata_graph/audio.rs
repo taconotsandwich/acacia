@@ -4,7 +4,7 @@
 use acacia_asset::Importer;
 use acacia_audio::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_device::source_graph::SourceGraphLoader;
-use acacia_audio_mixer::source_graph::authoring::AudioGraphCompiler;
+use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::Asset;
 use acacia_loader::{AssetLoader, LoadContext};
 

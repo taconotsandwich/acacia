@@ -1,64 +1,52 @@
 //! The capture ring between the device callback and the game thread.
 
-use crate::clock::dsp_clock::DspClockInternal;
-use crate::input::timestamp::AudioPcmReadInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_pcm::{
+    AudioPcmFormat, AudioPcmRead, AudioPcmReadInternal, CaptureBlock, CaptureTimestamp,
+};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::clock::DspClock;
-use crate::voice::stream::StreamingVoiceProducer;
+use acacia_audio_clock::DspClock;
+use acacia_audio_voice::{drift::AudioInputDriftStatus, voice::stream::StreamingVoiceProducer};
 
+use super::{AudioInputDiagnostics, AudioInputPosition};
 #[cfg(feature = "test-support")]
-use super::AudioTimestampSource;
-use super::timestamp::{CaptureBlock, CaptureTimestamp};
-use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
-#[cfg(feature = "test-support")]
-pub mod checkpoint;
-#[cfg(not(feature = "test-support"))]
-mod checkpoint;
-pub(crate) use checkpoint::PcmWriterCheckpoint;
-test_access! {
-
+use acacia_audio_pcm::AudioTimestampSource;
 /// The pair (frames captured, DSP sample at that moment) written by the
 /// device callback and read by the game. A sequence lock keeps the two
 /// values of one write together without blocking the callback.
 #[derive(Default)]
-pub(crate) struct ClockStamp {
+pub struct ClockStamp {
     sequence: AtomicU64,
     captured: AtomicU64,
     dsp_sample: AtomicU64,
 }
-}
 
 impl ClockStamp {
-    test_access! {
-        pub(crate) fn store(&self, captured: u64, dsp_sample: u64) {
-            let sequence = self.sequence.load(Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(1), Ordering::Relaxed);
-            fence(Ordering::Release);
-            self.captured.store(captured, Ordering::Relaxed);
-            self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-            self.sequence
-                .store(sequence.wrapping_add(2), Ordering::Release);
-        }
+    pub fn store(&self, captured: u64, dsp_sample: u64) {
+        let sequence = self.sequence.load(Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        fence(Ordering::Release);
+        self.captured.store(captured, Ordering::Relaxed);
+        self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
+        self.sequence
+            .store(sequence.wrapping_add(2), Ordering::Release);
     }
 
-    test_access! {
-
-        pub(crate) fn load(&self) -> (u64, u64) {
-            loop {
-                let before = self.sequence.load(Ordering::Acquire);
-                if before & 1 == 1 {
-                    std::hint::spin_loop();
-                    continue;
-                }
-                let captured = self.captured.load(Ordering::Relaxed);
-                let dsp_sample = self.dsp_sample.load(Ordering::Relaxed);
-                fence(Ordering::Acquire);
-                if self.sequence.load(Ordering::Relaxed) == before {
-                    return (captured, dsp_sample);
-                }
+    pub fn load(&self) -> (u64, u64) {
+        loop {
+            let before = self.sequence.load(Ordering::Acquire);
+            if before & 1 == 1 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let captured = self.captured.load(Ordering::Relaxed);
+            let dsp_sample = self.dsp_sample.load(Ordering::Relaxed);
+            fence(Ordering::Acquire);
+            if self.sequence.load(Ordering::Relaxed) == before {
+                return (captured, dsp_sample);
             }
         }
     }
@@ -70,7 +58,7 @@ pub struct CaptureShared {
     capture_clock: Option<Arc<DspClock>>,
     #[cfg(target_os = "ios")]
     processing: Mutex<(super::AudioInputProcessingStatus, bool)>,
-    subscriptions: Option<Mutex<crate::pcm::input::Control>>,
+    subscriptions: Option<Mutex<acacia_audio_pcm::input::Control>>,
     stamp: ClockStamp,
     overflow_frames: AtomicU64,
     overflows: AtomicU64,
@@ -183,9 +171,10 @@ impl CaptureShared {
     pub fn attach_pcm<T>(
         &self,
         create: impl FnOnce(
-            crate::AudioPcmFormat,
+            AudioPcmFormat,
             Arc<DspClock>,
-        ) -> Result<(crate::pcm::Tap, T), acacia_audio_core::AudioError>,
+        )
+            -> Result<(acacia_audio_pcm::Tap, T), acacia_audio_core::AudioError>,
     ) -> Result<T, acacia_audio_core::AudioError> {
         self.subscriptions
             .as_ref()
@@ -213,7 +202,7 @@ impl CaptureShared {
                 .finish();
         }
     }
-    pub fn monitor_drift(&self) -> Option<super::AudioInputDriftStatus> {
+    pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
         self.monitor
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -279,7 +268,7 @@ impl CaptureShared {
 /// The device callback's end of the ring.
 pub struct CaptureWriter {
     capture_epoch: u64,
-    subscriptions: Option<crate::pcm::input::Writer>,
+    subscriptions: Option<acacia_audio_pcm::input::Writer>,
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
     device_frames: u64,
@@ -299,47 +288,41 @@ pub struct CaptureWriter {
 
 impl CaptureWriter {
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
-    pub fn format(&self) -> crate::AudioPcmFormat {
-        crate::AudioPcmFormat {
+    pub fn format(&self) -> AudioPcmFormat {
+        AudioPcmFormat {
             sample_rate: self.sample_rate,
             channels: self.channels as u16,
         }
     }
-    test_access! {
-        /// Push the whole frames of `block`, hand them to the monitor voice when
-        /// one is installed, and stamp the ring with the DSP clock. Frames that
-        /// find no room are dropped and counted. Nothing here allocates or
-        /// blocks: a monitor being installed or taken at this moment misses the
-        /// block, which counts as monitor overflow.
-        #[cfg(feature = "test-support")]
-        pub(crate) fn write(&mut self, block: &[f32]) {
-            self.write_at(
-                block,
-                CaptureTimestamp {
-                    host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
-                        / u128::from(self.sample_rate)) as u64,
-                    callback_delay_nanos: 0,
-                    source: AudioTimestampSource::Estimated,
-                },
-            );
-        }
+    /// Push the whole frames of `block`, hand them to the monitor voice when
+    /// one is installed, and stamp the ring with the DSP clock. Frames that
+    /// find no room are dropped and counted. Nothing here allocates or
+    /// blocks: a monitor being installed or taken at this moment misses the
+    /// block, which counts as monitor overflow.
+    #[cfg(feature = "test-support")]
+    pub fn write(&mut self, block: &[f32]) {
+        self.write_at(
+            block,
+            CaptureTimestamp {
+                host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
+                    / u128::from(self.sample_rate)) as u64,
+                callback_delay_nanos: 0,
+                source: AudioTimestampSource::Estimated,
+            },
+        );
     }
-    test_access! {
-
-
-        /// Account for frames lost before reaching the ring, such as a stalled
-        /// browser receiver exhausting the worklet's transfer buffer pool.
-        #[cfg(any(test,feature="test-support", target_arch = "wasm32"))]
-        pub fn skip_frames(&mut self, frames: u64) {
-            if frames == 0 {
-                return;
-            }
-            self.device_frames = self.device_frames.saturating_add(frames);
-            self.shared
-                .overflow_frames
-                .fetch_add(frames, Ordering::Relaxed);
-            self.shared.report_discontinuity(true);
+    /// Account for frames lost before reaching the ring, such as a stalled
+    /// browser receiver exhausting the worklet's transfer buffer pool.
+    #[cfg(any(test, feature = "test-support", target_arch = "wasm32"))]
+    pub fn skip_frames(&mut self, frames: u64) {
+        if frames == 0 {
+            return;
         }
+        self.device_frames = self.device_frames.saturating_add(frames);
+        self.shared
+            .overflow_frames
+            .fetch_add(frames, Ordering::Relaxed);
+        self.shared.report_discontinuity(true);
     }
 
     pub fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
@@ -438,13 +421,10 @@ impl CaptureWriter {
     pub fn shared(&self) -> Arc<CaptureShared> {
         Arc::clone(&self.shared)
     }
-    test_access! {
-
-        /// Whether the reader has gone, with whatever session held it.
-        #[cfg(feature = "test-support")]
-        pub(super) fn abandoned(&self) -> bool {
-            self.producer.is_abandoned()
-        }
+    /// Whether the reader has gone, with whatever session held it.
+    #[cfg(feature = "test-support")]
+    pub fn abandoned(&self) -> bool {
+        self.producer.is_abandoned()
     }
 }
 
@@ -548,5 +528,3 @@ pub mod construction;
 #[cfg(not(feature = "test-support"))]
 mod construction;
 pub use construction::capture_ring;
-
-pub(crate) use construction::pcm_ring;

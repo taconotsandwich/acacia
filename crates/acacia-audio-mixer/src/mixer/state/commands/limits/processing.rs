@@ -1,11 +1,11 @@
-use crate::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
 
-use crate::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
-use crate::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 
 use super::*;
-use crate::voice::time_stretch::TimeStretchOptionsInternal;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptionsInternal;
 
 impl MixerEngine {
     /// Automation, tempo processing and modulator checks.
@@ -41,14 +41,14 @@ impl MixerEngine {
     /// reads; any other curve carries none.
     fn automation_exceeds_render_limits(
         &self,
-        target: crate::ClockAutomationTarget,
-        curve: &crate::AutomationCurve,
-        prepared: Option<&crate::voice::time_stretch::PreparedTimeStretch>,
+        target: acacia_audio_clock::ClockAutomationTarget,
+        curve: &acacia_audio_clock::AutomationCurve,
+        prepared: Option<&acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>,
     ) -> bool {
         if target.validate(curve).is_err() {
             return true;
         }
-        let crate::ClockAutomationTarget::VoiceTransposition(id) = target else {
+        let acacia_audio_clock::ClockAutomationTarget::VoiceTransposition(id) = target else {
             return prepared.is_some();
         };
         self.transposition_preparation_exceeds_limits(&id, curve.bounds().is_some(), prepared)
@@ -66,7 +66,7 @@ impl MixerEngine {
                 initial_control,
                 prepared,
             } => {
-                if *slot >= crate::MAX_MODULATORS
+                if *slot >= acacia_audio_voice::voice::modulation::MAX_MODULATORS
                     || modulator.is_some_and(|m| m.validate().is_err())
                     || initial_control.is_some_and(|action| {
                         modulator.is_none_or(|value| action.validate(value).is_err())
@@ -111,7 +111,7 @@ impl MixerEngine {
         &self,
         id: &VoiceId,
         required: bool,
-        prepared: Option<&crate::voice::time_stretch::PreparedTimeStretch>,
+        prepared: Option<&acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>,
     ) -> bool {
         let Some(voice) = self.pending_voice(id) else {
             return false;

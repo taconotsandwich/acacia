@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 impl MixerEngine {
     pub(super) fn apply_playback_command(&mut self, command: AudioCommand) {

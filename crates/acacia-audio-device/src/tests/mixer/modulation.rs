@@ -1,12 +1,17 @@
 use crate::*;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
 
+use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
-    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
-    config::AudioConfig, config::BusConfig, config::SendTap, event::snapshot::SnapshotData,
-    state::options::PlayOptions, voice::fade::Fade, voice::fade::FadeShape,
+    command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
+    state::options::PlayOptions,
+};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
     voice::modulation::ModulationCombination, voice::modulation::Modulator,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
@@ -63,10 +68,10 @@ impl Harness {
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(4, 1), 1000)
+            .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
         engine.clock = audio.clock_handle();
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut result = Self {
             audio,
             mixer,
@@ -272,7 +277,7 @@ fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
         release: 0.004,
     });
     let handle = h.install(0, definition);
-    assert_eq!(handle.owner(), ModulatorOwner::Bus(BusId(1)));
+    assert_eq!(handle.owner, ModulatorOwner::Bus(BusId(1)));
     close_samples(h.samples::<2>(), [0.0, 0.25]);
     h.mixer.release_modulator(handle).unwrap();
     close_samples(h.samples::<2>(), [0.5, 0.375]);

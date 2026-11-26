@@ -8,12 +8,12 @@ use acacia_scripting_ffi::ffi::asset::acacia_asset_type_compatible_ref;
 /// entry is pinned to the const it copies.
 #[test]
 fn every_request_id_is_the_id_its_rust_type_declares() {
-    assert_requestable::<acacia_audio::AudioClip>();
-    assert_requestable::<acacia_audio::AudioEventDefinition>();
-    assert_requestable::<acacia_audio::SnapshotData>();
-    assert_requestable::<acacia_audio::AudioSurfaceMaterial>();
-    assert_requestable::<acacia_audio::SourceGraphDefinition>();
-    assert_requestable::<acacia_audio::AudioLanguageVariants>();
+    assert_requestable::<acacia_audio_core::clip::AudioClip>();
+    assert_requestable::<acacia_audio_event_model::AudioEventDefinition>();
+    assert_requestable::<acacia_audio_mixer::event::snapshot::SnapshotData>();
+    assert_requestable::<acacia_audio_spatial::schema::AudioSurfaceMaterial>();
+    assert_requestable::<acacia_audio_device::source_graph::SourceGraphDefinition>();
+    assert_requestable::<acacia_audio_event_model::schema::AudioLanguageVariants>();
 }
 
 fn assert_requestable<T: Asset>() {

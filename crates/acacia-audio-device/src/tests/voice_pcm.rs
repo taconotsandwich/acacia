@@ -1,15 +1,14 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{
     BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip,
     clip::AudioClipData,
 };
 
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
-};
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
@@ -34,7 +33,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         };
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &config);
-        let mut control = AudioMixer::new(&audio, &config).unwrap();
+        let mut control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         let samples: Vec<f32> = (0..8)
             .flat_map(|_| (0..channels).map(|c| (c + 1) as f32 / 128.0))
@@ -126,7 +125,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
         buffer_size: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixer::new(&h.audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     let options = AudioRecordingOptions { max_frames: 8 };
     let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
     let bus_take = mixer.start_recording(BusId(0), options).unwrap();
@@ -311,50 +310,4 @@ fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_reader
     h.render(4);
     assert_eq!(replacement.read(&mut [0.0; 8]).unwrap().dsp_sample, 4);
     assert_eq!(readers[3].status().available_frames, 8);
-}
-
-#[cfg(feature = "ffi")]
-#[test]
-fn managed_voice_subscriptions_share_the_reader_abi() {
-    use acacia_scripting_core::abi::Out;
-    use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioPcmRead, StatusCode};
-    let mut h = Harness::new();
-    let voice = h.play(4, PlayOptions::default());
-    let mut world = acacia_ecs::World::new();
-    world.insert_resource(h.audio);
-    world.insert_resource(crate::pcm::ManagedSubscriptions::default());
-    let mut info = FfiAudioPcmRead {
-        source_frame: 0,
-        host_time_nanos: 0,
-        dsp_sample: 0,
-        dropped_frames: 0,
-        frames: 0,
-        dsp_sample_rate: 0,
-        discontinuous: 0,
-        timestamp_source: 0,
-    };
-    let mut out = [0.0; 8];
-    enter_world(&mut world, |_| {
-        let mut id = 0;
-        assert_eq!(
-            crate::ffi::acacia_audio_voice_subscribe_pcm(voice.0, 8, Out::from(&mut id)),
-            StatusCode::Ok
-        );
-        while let Ok(command) = h.receiver.try_recv() {
-            h.engine.apply_command(command).unwrap();
-        }
-        h.engine.render(&mut out, 4, 2, 1000);
-        assert_eq!(
-            // SAFETY: `out` is writable for the 8 floats passed with it.
-            unsafe {
-                crate::ffi::acacia_audio_pcm_read(id, out.as_mut_ptr(), 8, Out::from(&mut info))
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(crate::ffi::acacia_audio_pcm_release(id), StatusCode::Ok);
-    })
-    .expect("no world is bound");
-    assert_eq!(info.frames, 4);
-    assert!(out.iter().all(|sample| *sample > 0.0));
 }

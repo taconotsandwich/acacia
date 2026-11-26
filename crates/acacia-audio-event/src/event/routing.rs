@@ -1,9 +1,10 @@
 use super::AudioEvents;
+use acacia_audio_clock::SendTap;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::routing::{MAX_VOICE_SENDS, update_send};
-use acacia_audio_mixer::{config::SendTap, voice::routing::VoiceSend};
+use acacia_audio_voice::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
 
 impl AudioEvents {
     /// Set a route for current and future voices. Changes survive stop/start;
@@ -37,7 +38,7 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })?;
         Ok(instance
             .sends

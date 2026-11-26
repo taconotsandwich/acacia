@@ -1,20 +1,23 @@
 use super::bus_path;
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::SpatialParams;
+use acacia_audio_spatial::SpatialParams;
 
-use acacia_audio_dsp::{dsp::DspEffectConfig, spatial::listeners::AudioListener};
+use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
-    voice::fade::Fade, voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions,
-    voice::source::VoiceSource,
+};
+use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::{
+    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::source::VoiceSource,
 };
 use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -44,7 +47,7 @@ impl Mix {
         };
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         Self {

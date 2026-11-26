@@ -15,11 +15,11 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer,
     AudioOutputMode, AudioState, Fade, PlayOptions, VoiceId, VoiceState,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
 use crate::document::host;

@@ -1,20 +1,20 @@
 use super::{AudioState, TrackedVoice};
-use crate::mixer::control::EffectControl;
-use crate::mixer::control::effect_control::EffectControlInternal as _;
+use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::EffectTarget;
+use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::cost::CpuCost;
-use acacia_audio_dsp::dsp::DspEffect;
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_dsp::dsp::DspEffectKind;
-use acacia_audio_mixer::EffectHandle;
-use acacia_audio_mixer::EffectTarget;
+use acacia_audio_effects::MAX_EFFECTS;
+use acacia_audio_effects::cost::CpuCost;
+use acacia_audio_effects::dsp::DspEffect;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
-use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_mixer_control::control::EffectControl;
+use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 impl AudioState {
     fn effect_voice(&self, voice: VoiceId) -> Option<&TrackedVoice> {
@@ -99,11 +99,11 @@ impl AudioState {
         &self,
         handle: EffectHandle,
         index: usize,
-    ) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    ) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_dsp::dsp::PreparedDspValue::borrowed)
+            .map(acacia_audio_effects::dsp::PreparedDspValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
@@ -241,7 +241,7 @@ impl AudioState {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = build(limits.max_frames, limits.out_channels, rate)?;
-        acacia_audio_dsp::dsp::parameter::validate_effect(effect.as_ref())?;
+        acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(
                 "effect",
@@ -294,7 +294,7 @@ impl AudioState {
             .expect("validated voice");
         tracked.effect_order.install(slot, control.is_some());
         if let Some(previous) = &tracked.effects[slot] {
-            acacia_audio_mixer::voice::effect_modulation::retire_effect(
+            acacia_audio_voice::voice::effect_modulation::retire_effect(
                 &mut tracked.modulators,
                 slot,
                 previous.kind,
@@ -317,7 +317,7 @@ impl AudioState {
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: impl Into<acacia_audio_dsp::dsp::DspValue<'a>>,
+        value: impl Into<acacia_audio_effects::dsp::DspValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = self.tracked_voices[&voice].effects[handle.slot]
@@ -424,11 +424,8 @@ impl AudioState {
         ))
     }
 }
-test_access! {
-
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
-}
 }
 
 #[cfg(feature = "convolution")]

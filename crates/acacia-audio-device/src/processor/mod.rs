@@ -12,14 +12,18 @@ pub mod shared;
 mod shared;
 pub use shared::AudioProcessors;
 
-#[cfg(all(target_arch = "wasm32", feature = "ffi"))]
-#[cfg(feature = "test-support")]
-pub mod web;
-
-#[cfg(all(target_arch = "wasm32", feature = "ffi"))]
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod web;
-
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 #[path = "../tests/processor/plugin.rs"]
 mod plugin_tests;
+
+#[cfg(test)]
+#[path = "../tests/processor/registry.rs"]
+mod registry_tests;
+
+#[cfg(test)]
+#[path = "../tests/processor/registry_memory.rs"]
+mod registry_memory_tests;
+
+#[cfg(test)]
+#[path = "../tests/processor/shared.rs"]
+mod shared_tests;

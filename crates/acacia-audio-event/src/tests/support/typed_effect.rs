@@ -1,4 +1,4 @@
-use acacia_audio_dsp::{
+use acacia_audio_effects::{
     dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspSidechain, dsp::DspValue,
 };
 

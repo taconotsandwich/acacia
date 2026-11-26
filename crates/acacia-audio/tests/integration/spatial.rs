@@ -2,8 +2,8 @@ use super::support::{
     audio_world_with_queue_capacity, blank_source_data, kept, make_audio_handle, play,
     reset_dispatch_state, source_world, written,
 };
-use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
+use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferred};

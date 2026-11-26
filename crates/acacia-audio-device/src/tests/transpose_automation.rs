@@ -1,12 +1,13 @@
 use crate::*;
+use acacia_audio_clock::FadeShape;
 
+use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
-use acacia_audio_mixer::{
-    clock::AutomationHandle, clock::AutomationPoint, clock::ClockAutomationTarget,
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::FadeShape, voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
+use acacia_audio_voice::{
+    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
     voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
     voice::time_stretch::TimeStretchQuality,
 };
@@ -50,9 +51,10 @@ impl Fixture {
         let mut audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(64, 1), RATE)
+            .prepare_render(acacia_audio_core::RenderLimits::new(64, 1), RATE)
             .unwrap();
-        let runtime = crate::state::AudioRuntimeControl::new(Default::default());
+        let runtime =
+            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
         engine.clock = audio.clock_handle();
@@ -286,7 +288,7 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
     assert!((frequency(&output[6_000..15_000]) / 750.0 - 1.0).abs() < 0.03);
     assert!(output[16_001..].iter().all(|sample| *sample == 0.0));
     assert!(stream.status().voice_finished);
-    assert!((stream.monitor().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
+    assert!((stream.completion().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
     assert_eq!(stream.status().underrun_frames, 0);
 }
 

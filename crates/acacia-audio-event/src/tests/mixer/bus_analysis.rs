@@ -1,18 +1,15 @@
 //! A bus's analyzers, started by a live edit and read back from the inspection
 //! the way a client reads it: over the session, through JSON.
 
+#[cfg(feature = "analysis")]
+use acacia_audio_analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-#[cfg(feature = "analysis")]
-use acacia_audio_mixer::{
-    analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
-};
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
@@ -44,7 +41,7 @@ impl Game {
         };
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let mut game = Self {

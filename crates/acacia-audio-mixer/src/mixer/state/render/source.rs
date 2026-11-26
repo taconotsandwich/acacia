@@ -1,8 +1,6 @@
 use super::*;
-use crate::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_core::ChannelMixMatrixInternal;
-test_access! {
-
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 pub(super) enum SourceRenderResult {
     Finished,
     Skipped,
@@ -11,9 +9,6 @@ pub(super) enum SourceRenderResult {
         underrun_frames: u64,
     },
 }
-}
-
-test_access! {
 
 pub(super) fn voice_doppler(
     voice: &ActiveVoice,
@@ -36,9 +31,6 @@ pub(super) fn voice_doppler(
         None => 1.0,
     }
 }
-}
-
-test_access! {
 
 pub(super) fn render_source(
     voice: &mut ActiveVoice,
@@ -319,7 +311,7 @@ pub(super) fn render_source(
     // a fade tail. Do not advance the departed timeline or fire its markers.
     if let Some(monitor) = voice.monitor.as_ref().filter(|_| !voice.transition_out) {
         let rate = f64::from(voice.clip_sample_rate);
-        let progress = crate::voice::monitor::RenderProgress {
+        let progress = acacia_audio_voice::voice::monitor::RenderProgress {
             start: progress_start / rate,
             end: ((voice.playback_position / frame_channels) as f64 + voice.resample_phase) / rate,
             step: effective_src_rate / f64::from(shape.sample_rate) / rate,
@@ -348,7 +340,6 @@ pub(super) fn render_source(
         finished: source_finished,
         underrun_frames,
     }
-}
 }
 
 fn mix_generated_frame(
@@ -405,20 +396,17 @@ fn copy_buffer_frames(
         copied += count;
     }
 }
-test_access! {
-
 pub(super) fn effective_source_rate(clip_sample_rate: u32, playback_rate: f32) -> f64 {
     (f64::from(clip_sample_rate) * f64::from(playback_rate)).clamp(1.0, f64::from(u32::MAX))
 }
-}
 
 fn record_playback_rate_progress(
-    monitor: &crate::VoiceMonitor,
-    progress: crate::voice::monitor::RenderProgress,
+    monitor: &acacia_audio_voice::voice::monitor::VoiceMonitor,
+    progress: acacia_audio_voice::voice::monitor::RenderProgress,
     rates: &[f64],
     output_rate: u32,
     clip_rate: f64,
-    mut writer: Option<&mut crate::voice::monitor::MarkerWriter>,
+    mut writer: Option<&mut acacia_audio_voice::voice::monitor::MarkerWriter>,
 ) {
     let mut position = progress.start * clip_rate;
     for (frame, rate) in rates.iter().take(progress.frames).enumerate() {
@@ -434,7 +422,7 @@ fn record_playback_rate_progress(
             next = next.min(progress.end * clip_rate);
         }
         monitor.record_progress(
-            crate::voice::monitor::RenderProgress {
+            acacia_audio_voice::voice::monitor::RenderProgress {
                 start: position / clip_rate,
                 end: if frame + 1 == progress.frames {
                     progress.end

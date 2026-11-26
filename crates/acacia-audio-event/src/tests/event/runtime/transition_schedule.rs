@@ -2,14 +2,14 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
-use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::layer_seek::{begin, level};
 use super::*;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
-use acacia_audio_mixer::voice::fade::FadeInternal;
-use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 fn replace(
     h: &mut Harness,
@@ -18,7 +18,7 @@ fn replace(
     fade: Fade,
 ) -> (
     acacia_audio_core::memory::vector::DspVec<VoiceId>,
-    Arc<acacia_audio_mixer::voice::group::GroupStart>,
+    Arc<acacia_audio_voice::voice::group::GroupStart>,
 ) {
     let clip = AudioClip::buffered(vec![0.25; 4800].into(), 48_000, 1, 4800, 0.1);
     let options = PlayOptions {
@@ -109,7 +109,7 @@ fn a_nearby_future_boundary_shortens_the_fade_instead_of_moving_the_jump() {
 
 #[test]
 fn pending_transition_validates_processing_format_and_quality_before_mutating() {
-    use acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch;
+    use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
     let mut h = Harness::new(8);
     let old = start(&mut h);
     let (next, gate) = replace(&mut h, &old, 2400, Fade::NONE);

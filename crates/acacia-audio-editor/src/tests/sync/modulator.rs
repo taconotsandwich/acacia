@@ -4,7 +4,7 @@ use acacia_audio::{
     AudioEventDefinition, BusId, DspEffectKind, EventCommand, Instrument, LfoWaveform,
     ModulationCombination, ModulationTarget, Modulator, ModulatorSource, SendTap, VoiceSend,
 };
-use acacia_audio_dsp::{dsp::Limiter, dsp::MultibandDynamics};
+use acacia_audio_effects::{dsp::Limiter, dsp::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use super::modulator_form::{ModulatorForm, parse_target, target_text};

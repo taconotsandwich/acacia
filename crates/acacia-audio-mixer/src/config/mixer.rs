@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::SecondaryOutputRow;
 
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_clock::SendTap;
+use acacia_audio_effects::dsp::DspEffectConfig;
 
 use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
 
@@ -70,13 +71,6 @@ pub struct RetiredBusConfig {
 pub struct VcaConfig {
     pub name: String,
     pub volume_db: f32,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SendTap {
-    PreFader,
-    #[default]
-    PostFader,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

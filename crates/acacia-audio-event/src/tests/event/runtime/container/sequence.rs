@@ -1,12 +1,12 @@
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_device::schema::SequenceMode;
-use acacia_audio_device::schema::SequenceSettings;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::SelectionMode;
+use acacia_audio_event_model::schema::SequenceMode;
+use acacia_audio_event_model::schema::SequenceSettings;
 
 #[path = "sequence_events.rs"]
 mod events;
@@ -408,7 +408,7 @@ fn a_continuous_sequence_refuses_a_seek_and_a_loop_region() {
     let id = begin(&mut h, continuous(&["a"], 1, Fade::NONE));
     assert!(h.events.set_timeline_position(id, 0.01).is_err());
 
-    let region = Some(acacia_audio_device::Region {
+    let region = Some(acacia_audio_event_model::Region {
         name: "loop".into(),
         start: 0.0,
         end: 0.05,
@@ -531,7 +531,7 @@ fn a_marker_fires_on_the_sequence_timeline() {
     tone(&mut h, "a", 4_800, A);
     tone(&mut h, "b", 4_800, B);
     let mut event = continuous(&["a", "b"], 1, Fade::NONE);
-    event.timeline.markers = vec![acacia_audio_device::Marker {
+    event.timeline.markers = vec![acacia_audio_event_model::Marker {
         name: "second".into(),
         position_seconds: 0.15,
     }];

@@ -1,14 +1,14 @@
 use crate::*;
+use acacia_audio_clock::FadeShape;
 
+use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget, EffectHandle};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
-use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{
-    EffectHandle, clock::AutomationHandle, clock::AutomationPoint, clock::ClockAutomationTarget,
-    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::FadeShape, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::PlaybackState,
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_voice::{
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
 };
 use std::sync::Arc;
 
@@ -53,12 +53,13 @@ impl Harness {
         let mut audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(4, 1), 1000)
+            .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
-        let runtime = crate::state::AudioRuntimeControl::new(Default::default());
+        let runtime =
+            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
-        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         engine.clock = audio.clock_handle();
         let clip = AudioClip::buffered(
             Arc::from(samples),
@@ -258,11 +259,11 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
         for (kind, index) in [
             (
                 DspEffectKind::Limiter,
-                acacia_audio_dsp::dsp::Limiter::LOOKAHEAD_MS,
+                acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
             ),
             (
                 DspEffectKind::MultibandDynamics,
-                acacia_audio_dsp::dsp::MultibandDynamics::LOOKAHEAD_MS,
+                acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             ),
         ] {
             let mut h = Harness::new(
@@ -290,7 +291,7 @@ fn effect_clock_tail_bounds_keep_a_later_delay_echo_alive() {
             false,
         );
         h.schedule(
-            acacia_audio_dsp::dsp::Delay::TIME_MS,
+            acacia_audio_effects::dsp::Delay::TIME_MS,
             &[point(0, 21.0), point(10, 41.0)],
         )
         .unwrap();
@@ -323,7 +324,7 @@ fn effect_clock_does_not_reset_gate_hold_at_each_callback() {
             &samples,
             false,
         );
-        h.schedule(acacia_audio_dsp::dsp::Gate::HOLD_MS, &[point(0, 20.0)])
+        h.schedule(acacia_audio_effects::dsp::Gate::HOLD_MS, &[point(0, 20.0)])
             .unwrap();
         let mut out = [0.0; 64];
         for block in out.chunks_mut(chunk) {

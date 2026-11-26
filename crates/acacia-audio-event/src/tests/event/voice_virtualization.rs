@@ -1,21 +1,26 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{
-    AudioEventDefinition, AudioMixer, AudioState, EventLayer, EventTransition, Instrument, Marker,
-    Region, StealingMode, TransitionDestination, clock::beat_clock::BeatClock,
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, Marker, Region, StealingMode,
+    TransitionDestination,
 };
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    clock::Quantization, command::AudioCommand, config::AudioConfig, event::AudioEventId,
-    event::TransitionLatePolicy, state::options::PlayOptions, voice::fade::Fade,
-    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
+    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
+    state::options::PlayOptions,
 };
 use acacia_audio_mixer::{
     event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
 };
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
@@ -44,7 +49,7 @@ impl Harness {
         };
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());

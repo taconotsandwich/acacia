@@ -1,5 +1,5 @@
-use acacia_audio::ffi::*;
 use acacia_audio::{AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioState};
+use acacia_audio_ffi::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,

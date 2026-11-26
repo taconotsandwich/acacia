@@ -8,8 +8,8 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_mixer::{
     AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart,
-    voice::monitor::PlaybackState, voice::source::VoiceSource,
 };
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::source::VoiceSource};
 
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
     crate::workloads::wait::wait_until("process output recovery timed out", None, || {
@@ -25,7 +25,7 @@ fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
 #[test]
 #[ignore = "opens silent PHASE/CoreAudio output; injects process output loss in an acceptance app bundle"]
 fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effective_backend() {
-    assert!(acacia_audio_device::output::phase::available());
+    assert!(acacia_audio_io::output::phase::available());
     let sample_rate = cpal::default_host()
         .default_output_device()
         .unwrap()
@@ -46,7 +46,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert_eq!(state.output_fallback_backend(), None);
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
-    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     state
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -73,7 +73,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         runtime.handles.effective_config.output_backend = Some(AudioBackend::Wasapi);
         runtime.handles.effective_config.output_device = None;
     }
-    acacia_audio_device::session::Session::for_clock(&clock).route_changed(false);
+    acacia_audio_io::session::Session::for_clock(&clock).route_changed(false);
     until(&mut app, |state| {
         state.output_format().is_none()
             && state

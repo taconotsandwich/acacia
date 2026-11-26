@@ -2,13 +2,14 @@ use super::instance::EventVoice;
 use super::tick::{EventTick, VoiceControls};
 use super::voice_options::EventVoiceOptions;
 use super::{AudioEvents, EventInstance};
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::event::layer_crossfade::LayerCrossfadeInternal as _;
-use acacia_audio_device::state::play::group::AudioStateInternal as _;
-use acacia_audio_device::{EventLayer, Instrument};
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::command::MAX_GROUP_VOICES;
-use acacia_audio_mixer::{event::AudioEventId, event::automation::AutomationTarget};
+use acacia_audio_core::AudioEventId;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_event_model::layer_crossfade::LayerCrossfadeInternal as _;
+use acacia_audio_event_model::{EventLayer, Instrument};
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
 use acacia_loader::HandleState;
 
 /// What the event's parameters do to one layer this tick, on top of its authored
@@ -103,7 +104,7 @@ impl AudioEvents {
                 .pending_layers
                 .push_reserved((tick.resolve_clip)(&layer.clip)?);
         }
-        let mut clips = [const { None }; acacia_audio_mixer::command::MAX_GROUP_VOICES];
+        let mut clips = [const { None }; acacia_audio_voice::voice::group::MAX_GROUP_VOICES];
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
             if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
                 return Err(AudioError::InvalidEvent(handle.error().map_or_else(

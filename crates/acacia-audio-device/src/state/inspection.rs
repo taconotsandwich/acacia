@@ -1,16 +1,11 @@
 use crate::AudioState;
-use crate::inspection::{AudioVoiceInspection, effect_snapshot};
-use acacia_audio_dsp::ListenerSelectionInternal;
-use acacia_audio_mixer::{EffectHandle, EffectTarget};
+use acacia_audio_clock::{EffectHandle, EffectTarget};
+use acacia_audio_mixer_control::inspection::{AudioVoiceInspection, effect_snapshot};
 
-impl AudioState {}
+use acacia_audio_spatial::ListenerSelectionInternal;
 
-pub trait AudioStateInternal: Sized {
-    fn inspect_voices(&self) -> Vec<AudioVoiceInspection>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn inspect_voices(&self) -> Vec<AudioVoiceInspection> {
+impl AudioState {
+    pub(crate) fn inspect_voices(&self) -> Vec<AudioVoiceInspection> {
         let mut voices: Vec<_> = self
             .voice_pool
             .virtual_voices
@@ -53,9 +48,10 @@ impl AudioStateInternal for AudioState {
                     dropped_markers: tracked.monitor.dropped_markers(),
                     looping: tracked.looping,
                     loop_region: tracked.loop_region.clone(),
-                    listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection::from_bits(
-                        tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
-                    ),
+                    listeners:
+                        acacia_audio_spatial::spatial::listeners::ListenerSelection::from_bits(
+                            tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
+                        ),
                     sends: tracked.sends.iter().flatten().copied().collect(),
                     effects,
                     graph_inputs: graph.map(|(_, inputs)| inputs.to_vec()),

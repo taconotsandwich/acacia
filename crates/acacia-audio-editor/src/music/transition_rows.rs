@@ -11,7 +11,7 @@ use acacia_audio::{
     EventLayer, EventTransition, Fade, Quantization, TransitionCondition, TransitionDestination,
     TransitionLatePolicy,
 };
-use acacia_audio_device::event::stinger::MusicSync;
+use acacia_audio_event_model::stinger::MusicSync;
 
 use crate::document::Diagnostic;
 

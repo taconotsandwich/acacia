@@ -3,19 +3,19 @@
 //! the game drives, and an impact the game strikes on a collision.
 
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::Instrument;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use std::f64::consts::TAU;
 
 use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_dsp::dsp::DspEffectKind;
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
-use acacia_audio_mixer::{
-    source_graph::GraphPin, source_graph::GraphSignal, source_graph::GraphValue,
-    source_graph::ModalMode, source_graph::ModalOptions, source_graph::SourceGraph,
-    source_graph::SourceGraphOptions, source_graph::WindOptions, state::options::PlayOptions,
+use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_source_graph::{
+    GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions,
+    WindOptions,
 };
 
 const RATE: f64 = 48_000.0;

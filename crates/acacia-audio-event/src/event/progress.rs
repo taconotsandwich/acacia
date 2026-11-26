@@ -1,9 +1,10 @@
 use super::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::{AudioNotice, Instrument};
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
 mod layered;
 
 impl AudioEvents {
@@ -119,7 +120,7 @@ impl AudioEvents {
                 || request.start.as_ref().is_some_and(|gate| {
                     matches!(
                         gate.state(),
-                        acacia_audio_mixer::voice::group::GroupStartState::Cancelled
+                        acacia_audio_voice::voice::group::GroupStartState::Cancelled
                     )
                 })
             {

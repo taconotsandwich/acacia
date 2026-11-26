@@ -14,11 +14,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition,
     AudioEventId, AudioEvents, AudioNotice, AudioState, EventState, Fade, Quantization,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 

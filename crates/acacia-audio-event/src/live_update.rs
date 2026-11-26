@@ -1,4 +1,4 @@
-use acacia_audio_device::state::command_sink::AudioStateInternal as _;
+use acacia_audio_clock::ports::ScheduleHost as _;
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc, Weak,
@@ -6,8 +6,8 @@ use std::sync::{
 };
 
 use crate::AudioInspection;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::DspClock;
 
 mod edit;
 pub use edit::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};

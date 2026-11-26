@@ -1,9 +1,9 @@
 //! A move on its way to the sample it happens on. What comes next starts ahead of
 //! that sample and waits for it, and the stops go once it is certain to sound.
 
-use acacia_audio_device::event::instrument::InstrumentInternal as _;
-use acacia_audio_device::event::music_switch::MusicSwitchContainerInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_event_model::instrument::InstrumentInternal as _;
+use acacia_audio_event_model::music_switch::MusicSwitchContainerInternal as _;
 use acacia_loader::Handle;
 
 use super::SwitchTick;
@@ -11,11 +11,12 @@ use crate::event::music::boundary::music_boundary;
 use crate::event::music::jump::{MusicEntry, stop_event_voices_at};
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::event::stinger::MusicSync;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::Quantization, clock::ScheduledTime, voice::fade::Fade};
+use acacia_audio_event_model::stinger::MusicSync;
 
 pub(super) struct Handover {
     /// Position in `rules` of the rule it follows.

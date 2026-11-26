@@ -3,7 +3,7 @@
 //! panel's and are dispatched here.
 
 use acacia_audio::{AudioEventDefinition, BuiltinParameter, ParameterKind};
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiAction,

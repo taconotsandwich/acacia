@@ -1,14 +1,14 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::state::modulation::AudioStateInternal as _;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_mixer::voice::modulation::control::{
+use acacia_audio_core::AudioEventId;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
+use acacia_audio_voice::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
 };
-use acacia_audio_mixer::{
+use acacia_audio_voice::{
     voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
@@ -26,29 +26,29 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| {
-                acacia_audio_device::event::parameter_value::invalid("unknown or released event")
+                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
             })?;
         Ok(instance.modulators[slot].map(|value| value.handle(ModulatorOwner::Event(event), slot)))
     }
 
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        validate_slot(handle.slot())?;
+        validate_slot(handle.slot)?;
         let instance = self
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(invalid_handle)?;
-        handle.resolve(instance.modulators[handle.slot()])
+        handle.resolve(instance.modulators[handle.slot])
     }
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
         self.modulator(handle)?;
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.set_modulator(event, handle.slot(), None).map(|_| ())
+        self.set_modulator(event, handle.slot, None).map(|_| ())
     }
 
     /// Restart this slot on current voices, preserving source transport and the
@@ -70,10 +70,10 @@ impl AudioEvents {
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Event(event) = handle.owner() else {
+        let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.voice_instance_mut(event)?.modulators[handle.slot()]
+        self.voice_instance_mut(event)?.modulators[handle.slot]
             .as_mut()
             .expect("validated modulator")
             .request(action);
@@ -95,16 +95,14 @@ impl AudioEvents {
                 .instance(event)
                 .filter(|instance| !instance.is_released())
                 .ok_or_else(|| {
-                    acacia_audio_device::event::parameter_value::invalid(
-                        "unknown or released event",
-                    )
+                    acacia_audio_event_model::parameter_value::invalid("unknown or released event")
                 })?;
             modulator.validate_custom_target(|slot| {
                 instance
                     .effects
                     .get(slot)
                     .filter(|effect| {
-                        effect.schema.kind() == acacia_audio_dsp::dsp::DspEffectKind::Custom
+                        effect.schema.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom
                     })
                     .map(|effect| effect.schema.descriptors())
             })?;
@@ -121,7 +119,7 @@ impl super::EventInstance {
         for value in self.modulators.iter_mut().flatten() {
             if matches!(
                 value.definition.source,
-                acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr { .. }
+                acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr { .. }
             ) {
                 value.request(ModulatorAction::Release);
             }
@@ -131,7 +129,7 @@ impl super::EventInstance {
 
 pub(super) fn sync_modulators(
     voice: &mut super::instance::EventVoice,
-    desired: &[Option<ModulatorSlot>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
+    desired: &[Option<ModulatorSlot>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     audio: &mut acacia_audio_device::AudioState,
 ) -> Result<(), AudioError> {
     for (slot, &desired) in desired.iter().enumerate() {

@@ -1,8 +1,8 @@
 use std::{ptr, sync::Arc};
 
-use acacia_audio::{
-    AudioClip, AudioClipData, MidiArticulation, MidiBankOptions, MidiEnvelope, ffi::*,
-};
+use acacia_audio::{AudioClip, AudioClipData, MidiArticulation, MidiBankOptions, MidiEnvelope};
+
+use acacia_audio_ffi::*;
 use acacia_scripting_core::{
     FfiMidiArticulation, FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiEnvelope, FfiMidiInstrument,
     FfiMidiRegion, FfiMidiSampleOptions, StatusCode,

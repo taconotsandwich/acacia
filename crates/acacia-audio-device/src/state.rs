@@ -1,33 +1,31 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::state::AudioCommandSender;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 
 use acacia_core::Entity;
 use crossbeam_channel::Sender;
 use glam::Vec3;
 
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_core::VoiceId;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_dsp::PreparedSpatialParams;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
-use acacia_audio_mixer::transport::{RuntimeMailbox, RuntimeSender};
-use acacia_audio_mixer::voice::pool::VoicePool;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_spatial::PreparedSpatialParams;
+use acacia_audio_voice::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use acacia_audio_voice::voice::pool::VoicePool;
 
 pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
-
-pub struct AudioClock(pub Arc<DspClock>);
-
-impl acacia_ecs::Resource for AudioClock {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AudioSourceDomain {
@@ -40,22 +38,22 @@ pub struct AudioSourceKey {
     pub entity: Entity,
     pub domain: AudioSourceDomain,
 }
-test_access! {
-
 /// Game-side facts about a playing voice that the mixer never reports back.
-pub(crate) struct TrackedVoice {
+pub struct TrackedVoice {
     #[cfg(feature = "convolution")]
     pub(crate) preset_load: preset::loading::PresetLoad,
     pub(crate) reverb_level: f32,
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
-    pub(crate) geometry: Option<acacia_audio_dsp::geometry::GeometryVoice>,
-    pub(crate) listener_occlusion:
-        std::sync::Mutex<[Option<acacia_audio_dsp::spatial::occlusion::OcclusionParams>; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS]>,
-    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>>,
-#[cfg(feature="test-support")]
+    pub(crate) geometry: Option<acacia_audio_spatial::geometry::GeometryVoice>,
+    pub(crate) listener_occlusion: std::sync::Mutex<
+        [Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>;
+            acacia_audio_spatial::spatial::listeners::MAX_LISTENERS],
+    >,
+    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AmbisonicOptions>>,
+    #[cfg(feature = "test-support")]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub named_spatializer: Option<output::objects::NamedSpatializer>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub(crate) named_spatializer: Option<output::objects::NamedSpatializer>,
     pub(crate) mix_channels: u16,
@@ -63,31 +61,32 @@ pub(crate) struct TrackedVoice {
     pub(crate) listeners: std::sync::atomic::AtomicU16,
     pub(crate) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,
-    pub(crate) transition_source: Option<acacia_audio_mixer::voice::scoring::VirtualVoice>,
-    pub(crate) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub(crate) transition_source: Option<acacia_audio_voice::voice::scoring::VirtualVoice>,
+    pub(crate) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
-    pub(crate) transpose_automation: acacia_audio_mixer::clock::automation::AutomationTrack,
-    pub(crate) modulators:
-        [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
-    pub(crate) oscillator: Option<acacia_audio_mixer::voice::oscillator::OscillatorOptions>,
-    pub(crate) graph: Option<acacia_audio_mixer::source_graph::runtime::replacement_control::VoiceGraphControl>,
+    pub(crate) transpose_automation: acacia_audio_clock::clock::automation::AutomationTrack,
+    pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
+        acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
+    pub(crate) graph:
+        Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
-    pub(crate) automation:
-        [acacia_audio_mixer::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
-    pub(crate) pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
-    pub(crate) monitor: acacia_audio_mixer::voice::monitor::VoiceMonitor,
-    pub(crate) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) automation: [acacia_audio_clock::clock::automation::AutomationTrack;
+        2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
+    pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
+    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
+        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
-    pub(crate) effects:
-        [Option<crate::mixer::control::EffectControl>; acacia_audio_mixer::dsp::chain::MAX_EFFECTS],
+    pub(crate) effects: [Option<acacia_audio_mixer_control::control::EffectControl>;
+        acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
-}
 }
 
 pub struct AudioState {
@@ -101,7 +100,7 @@ pub struct AudioState {
     #[cfg(feature = "convolution")]
     pending_voice_impulses: std::collections::BTreeMap<
         (u32, usize),
-        crate::mixer::control::impulse_response::PendingImpulse,
+        acacia_audio_mixer_control::control::impulse_response::PendingImpulse,
     >,
     spatializers: spatializers::Spatializers,
     #[cfg(feature = "test-support")]
@@ -109,7 +108,9 @@ pub struct AudioState {
     #[cfg(not(feature = "test-support"))]
     tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
-    command_capture: Arc<acacia_audio_mixer::command_capture::CaptureSlot>,
+    command_capture: Arc<acacia_audio_capture::CaptureSlot>,
+    /// Musical deadlines share this sink, so scheduling one never allocates.
+    deadline_sink: Arc<acacia_audio_mixer::state::command_sink::CommandSink>,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: AudioSourceTracking,
     #[cfg(feature = "test-support")]
@@ -127,8 +128,8 @@ pub struct AudioState {
     runtime_generation: u64,
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
-    streams: Option<Arc<acacia_audio_mixer::stream::worker::StreamDriver>>,
-    output: Option<crate::output::AudioOutputFormat>,
+    streams: Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>,
+    output: Option<acacia_audio_io::output::AudioOutputFormat>,
     /// A device asked for and not yet applied: `Some(None)` is the host
     /// default.
     pending_output_device: Option<output::OutputRequest>,
@@ -139,11 +140,9 @@ pub struct AudioState {
     #[cfg(not(feature = "test-support"))]
     pub(crate) lanes: AudioLaneStates,
 }
-test_access! {
-
 /// State owned by each audio domain, added in `state/<domain>.rs`.
 #[derive(Default)]
-pub(crate) struct AudioLaneStates {
+pub struct AudioLaneStates {
     pub(crate) spatial: spatial::SpatialState,
     pub(crate) reflect: reflect::ReflectState,
     pub(crate) delivery: delivery::DeliveryState,
@@ -151,7 +150,6 @@ pub(crate) struct AudioLaneStates {
     pub output: output::OutputState,
     #[cfg(not(feature = "test-support"))]
     pub(crate) output: output::OutputState,
-}
 }
 
 impl AudioState {
@@ -197,10 +195,21 @@ impl AudioState {
         );
         let concurrency =
             crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock), &memory)?;
+        let command_capture = Arc::default();
+        let deadline_sink = Arc::new(command_sink::build_sink(
+            &command_tx,
+            &diagnostics,
+            runtime_control.as_ref(),
+            runtime_generation,
+            &clock,
+            memory.clone(),
+            &command_capture,
+        ));
         Ok(Self {
             processors: Default::default(),
             command_tx,
-            command_capture: Arc::default(),
+            command_capture,
+            deadline_sink,
             banks: crate::AudioBanks::new(memory),
             reverb_zones: Default::default(),
             concurrency,
@@ -303,6 +312,27 @@ impl AudioState {
     pub fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
     }
+
+    /// Concurrency groups and the decisions published outside the event queue.
+    #[cfg(feature = "ffi")]
+    pub fn concurrency(&self) -> &crate::event::concurrency::SharedConcurrency {
+        &self.concurrency
+    }
+
+    /// The memory, render resources, processors, banks, clock and command
+    /// sink a mixer control is built from.
+    pub fn mixer_parts(
+        &self,
+    ) -> acacia_audio_mixer_control::control::MixerParts<'_, crate::control_host::DeviceHost> {
+        acacia_audio_mixer_control::control::MixerParts {
+            memory: self.memory(),
+            resources: self.render_resources(),
+            processors: &self.processors,
+            banks: &self.banks,
+            clock: self.clock_handle(),
+            sender: self.command_sink(),
+        }
+    }
 }
 
 impl acacia_ecs::Resource for AudioState {}
@@ -354,6 +384,8 @@ pub mod granular;
 mod granular;
 
 pub mod inspection;
+
+pub mod internal;
 
 #[cfg(feature = "test-support")]
 pub mod listeners;
@@ -448,7 +480,7 @@ pub mod time_stretch;
 #[cfg(not(feature = "test-support"))]
 mod time_stretch;
 
-pub(crate) use stream::StreamPlay;
+mod session;
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
@@ -464,49 +496,14 @@ pub mod spatializers;
 #[cfg(not(feature = "test-support"))]
 mod spatializers;
 
-pub trait AudioStateInternal: Sized {
-    fn drain_reclaims(&self) -> usize;
-
-    #[allow(clippy::too_many_arguments)]
-    fn from_runtime(
-        command_tx: RuntimeSender,
-        clock: Arc<DspClock>,
-        diagnostics: AudioDiagnostics,
-        reclaim_rx: ReclaimReceiver,
-        runtime_control: AudioRuntimeControl,
-        runtime_generation: u64,
-        runtime_config_frozen: bool,
-        config: &AudioConfig,
-    ) -> Result<Self, acacia_audio_core::AudioError>;
-
-    #[allow(clippy::too_many_arguments)]
-    fn replace_runtime(
-        &mut self,
-        command_tx: RuntimeSender,
-        clock: Arc<DspClock>,
-        diagnostics: AudioDiagnostics,
-        reclaim_rx: ReclaimReceiver,
-        runtime_control: AudioRuntimeControl,
-        runtime_generation: u64,
-        runtime_config_frozen: bool,
-        config: &AudioConfig,
-    );
-
-    fn runtime_config(&self) -> &AudioConfig;
-
-    fn runtime_config_is_frozen(&self) -> bool;
-
-    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn drain_reclaims(&self) -> usize {
+impl AudioState {
+    pub(crate) fn drain_reclaims(&self) -> usize {
         drain_reclaims(&self.reclaim_rx)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_runtime(
-        command_tx: RuntimeSender,
+    pub(crate) fn from_runtime(
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
@@ -528,9 +525,9 @@ impl AudioStateInternal for AudioState {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn replace_runtime(
+    pub(crate) fn replace_runtime(
         &mut self,
-        command_tx: RuntimeSender,
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
@@ -577,38 +574,32 @@ impl AudioStateInternal for AudioState {
         self.runtime_config_frozen = runtime_config_frozen;
         self.pending_output_device = None;
         self.pending_output_mode = None;
+        self.deadline_sink = Arc::new(self.command_sink());
     }
 
-    fn runtime_config(&self) -> &AudioConfig {
+    pub(crate) fn runtime_config(&self) -> &AudioConfig {
         &self.runtime_config
     }
 
-    fn runtime_config_is_frozen(&self) -> bool {
+    pub(crate) fn runtime_config_is_frozen(&self) -> bool {
         self.runtime_config_frozen
     }
 
-    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+    pub(crate) fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
         self.runtime_control
             .clone()
             .map(|control| (control, self.runtime_generation))
     }
 }
 
-pub mod runtime_control;
-pub use runtime_control::{AudioRuntimeControl, RuntimeControlInner};
 pub mod source_velocity;
 pub use source_velocity::{AudioSourceVelocityCache, velocity_from_delta};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use source_velocity::{AudioSourceVelocityCacheAccessInternal, CachedVoiceUpdate};
 
-pub trait AudioStateWebInternal: Sized {
+impl AudioState {
     #[cfg(target_arch = "wasm32")]
-    fn pump_streams(&mut self);
-}
-
-impl AudioStateWebInternal for AudioState {
-    #[cfg(target_arch = "wasm32")]
-    fn pump_streams(&mut self) {
+    pub(crate) fn pump_streams(&mut self) {
         if let Some(streams) = &mut self.streams {
             streams.pump();
         }

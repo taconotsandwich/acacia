@@ -1,13 +1,14 @@
-use acacia_audio_device::state::mix::AudioStateInternal as _;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::BusHdrInspection;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
+use acacia_audio_analysis::LoudnessSnapshot;
 use acacia_audio_core::{BusId, VoiceId};
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::spatial::paths::VoicePath;
-use acacia_audio_mixer::analysis::LoudnessSnapshot;
-use acacia_audio_mixer::voice::monitor::VoiceContribution;
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_spatial::spatial::paths::VoicePath;
+use acacia_audio_voice::voice::monitor::VoiceContribution;
 
 /// The most bands a [`SpectrumInspection`] carries, so that a bus's reading
 /// stays small however long its window is.
@@ -113,8 +114,8 @@ impl SpectrumInspection {
 }
 
 #[cfg(feature = "analysis")]
-impl From<&acacia_audio_mixer::analysis::SpectrumSnapshot> for SpectrumInspection {
-    fn from(snapshot: &acacia_audio_mixer::analysis::SpectrumSnapshot) -> Self {
+impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
+    fn from(snapshot: &acacia_audio_analysis::SpectrumSnapshot) -> Self {
         let bins = snapshot
             .magnitudes
             .len()

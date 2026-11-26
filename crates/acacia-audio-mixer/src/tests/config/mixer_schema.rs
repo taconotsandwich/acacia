@@ -14,7 +14,7 @@ use crate::ParameterKind;
 use crate::config::{
     AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
 };
-use acacia_audio_dsp::DspEffectConfig;
+use acacia_audio_effects::DspEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
     ParameterDefinition {

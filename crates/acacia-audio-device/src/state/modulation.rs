@@ -1,13 +1,14 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
-use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_mixer::voice::modulation::control::{
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
+use acacia_audio_voice::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
 };
-use acacia_audio_mixer::{
-    command::AudioCommand, voice::modulation::Modulator, voice::modulation::ModulatorAction,
+use acacia_audio_voice::{
+    voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
 
@@ -38,19 +39,19 @@ impl AudioState {
 
     /// Read the accepted definition, rejecting replaced or retired handles.
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Voice(voice) = handle.owner() else {
+        let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
         };
-        validate_slot(handle.slot())?;
-        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot()])
+        validate_slot(handle.slot)?;
+        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot])
     }
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
         self.modulator(handle)?;
-        let ModulatorOwner::Voice(voice) = handle.owner() else {
+        let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
         };
-        self.set_modulator(voice, handle.slot(), None).map(|_| ())
+        self.set_modulator(voice, handle.slot, None).map(|_| ())
     }
 
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
@@ -78,40 +79,24 @@ impl AudioState {
     }
 }
 
-pub trait AudioStateInternal: Sized {
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError>;
-
-    fn install_modulator(
-        &mut self,
-        voice: VoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-        initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<ModulatorHandle>, AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn control_modulator(
+impl AudioState {
+    pub(crate) fn control_modulator(
         &mut self,
         handle: ModulatorHandle,
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Voice(voice_id) = handle.owner() else {
+        let ModulatorOwner::Voice(voice_id) = handle.owner else {
             return Err(invalid_handle());
         };
         self.send_control(AudioCommand::ControlVoiceModulator {
             voice_id,
-            slot: handle.slot(),
+            slot: handle.slot,
             action,
         })
     }
 
-    fn install_modulator(
+    pub(crate) fn install_modulator(
         &mut self,
         voice: VoiceId,
         slot: usize,
@@ -125,7 +110,9 @@ impl AudioStateInternal for AudioState {
             modulator.validate_custom_target(|slot| {
                 self.tracked_voices[&voice].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == acacia_audio_dsp::dsp::DspEffectKind::Custom)
+                    .filter(|effect| {
+                        effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom
+                    })
                     .map(|effect| &effect.parameters[..])
             })?;
             if let Some(action) = initial_control {

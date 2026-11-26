@@ -1,14 +1,13 @@
-use acacia_audio_device::{
+use acacia_audio_effects::CurveShape;
+use acacia_audio_event_model::{
     AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode,
-    Timeline, TransitionDestination, event::child_options::ChildOptions,
-    event::dialogue::DIALOGUE_WILDCARD, event::dialogue::DialogueEntry,
-    event::dialogue::DialogueEvent, event::layer_crossfade::LayerCrossfade,
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
-    event::music_switch::MusicTransitionRule, event::playlist::MusicPlaylist,
-    event::playlist::PlaylistItem, event::stinger::MusicSync, event::stinger::Stinger,
-    event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
+    Timeline, TransitionDestination, child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD,
+    dialogue::DialogueEntry, dialogue::DialogueEvent, layer_crossfade::LayerCrossfade,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
+    music_switch::MusicTransitionRule, playlist::MusicPlaylist, playlist::PlaylistItem,
+    stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
+    switch::SwitchContainer,
 };
-use acacia_audio_dsp::CurveShape;
 
 use acacia_audio_mixer::{
     event::TransitionLatePolicy, event::parameter::ParameterDefinition,
@@ -22,8 +21,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::voice::fade::Fade;
 
 mod automation;
 mod compatibility;
@@ -272,7 +271,7 @@ fn transition(destination: TransitionDestination) -> EventTransition {
         source_region: None,
         conditions: Vec::new(),
         automatic: false,
-        quantization: acacia_audio_mixer::clock::Quantization::Immediate,
+        quantization: acacia_audio_clock::Quantization::Immediate,
         fade: Fade::linear(0.1),
         late_policy: TransitionLatePolicy::default(),
     }

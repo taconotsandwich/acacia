@@ -2,7 +2,7 @@
 //! target means.
 
 use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget};
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
 use crate::document::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis, smooth_axis};

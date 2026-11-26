@@ -1,8 +1,8 @@
 use super::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::AudioError;
-use acacia_audio_device::event::music_switch::MusicSwitchContainer;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
+use acacia_audio_event_model::music_switch::MusicSwitchContainer;
 
 impl AudioEvents {
     pub(super) fn update_music_switch(

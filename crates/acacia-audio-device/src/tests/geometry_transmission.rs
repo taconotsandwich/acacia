@@ -1,15 +1,13 @@
-use crate::state::geometry::AudioStateInternal as _;
-use crate::state::spatial::rooms::AudioStateInternal as _;
 use crate::*;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_dsp::{
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_spatial::{
     geometry::GeometryDimension, geometry::GeometryOcclusionOptions,
     geometry::GeometryOcclusionState, geometry::GeometryOcclusionStatus,
     reverb_zone::ReverbZoneBounds, schema::AudioRoom, spatial::ListenerState,
     spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
     spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
 };
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use glam::Vec3;
 
 const THIN: OcclusionParams = OcclusionParams {
@@ -207,7 +205,7 @@ fn a_listener_with_a_room_route_casts_no_ray() {
         room_tone_volume: 1.0,
         wall_material: None,
     };
-    let graph = acacia_audio_dsp::spatial::rooms::RoomGraph::new(&[(&room, room.bounds)], &[]);
+    let graph = acacia_audio_spatial::spatial::rooms::RoomGraph::new(&[(&room, room.bounds)], &[]);
     h.audio.update_room_paths(&graph);
     assert!(h.audio.voice_paths(h.voice).0[0].is_some());
     assert!(h.audio.voice_paths(h.voice).0[7].is_none());

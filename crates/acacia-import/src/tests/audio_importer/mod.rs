@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::stream::imported::{ImportedAudioBytes, parse_imported_audio};
+use acacia_audio_codec::stream::imported::{ImportedAudioBytes, parse_imported_audio};
 use acacia_core::AssetId;
 
 mod ambisonics;
@@ -7,11 +7,11 @@ mod conversion;
 
 const TONE_FLAC: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../acacia-audio-dsp/src/tests/stream/fixtures/tone.flac"
+    "/../acacia-audio-codec/src/tests/stream/fixtures/tone.flac"
 ));
 const TONE_OPUS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../acacia-audio-dsp/src/tests/stream/fixtures/tone.opus"
+    "/../acacia-audio-codec/src/tests/stream/fixtures/tone.opus"
 ));
 const TONE_QOA: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -192,7 +192,7 @@ fn import_wav_writes_header() {
     let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
     assert_eq!(
         version,
-        acacia_audio::stream::imported::IMPORTED_AUDIO_VERSION
+        acacia_audio_codec::stream::imported::IMPORTED_AUDIO_VERSION
     );
     let codec = u32::from_le_bytes(cached[8..12].try_into().unwrap());
     assert_eq!(codec, 0);
@@ -433,7 +433,7 @@ fn import_rejects_empty_audio() {
 fn mp3_import_preserves_encoded_bytes_and_gapless_metadata_for_both_load_types() {
     let source = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+        "/../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3"
     ));
     for (setting, load_type) in [
         ("buffer", AudioClipLoadType::Buffer),
@@ -453,7 +453,7 @@ fn mp3_import_preserves_encoded_bytes_and_gapless_metadata_for_both_load_types()
 fn mp3_extension_rejects_other_codecs_and_truncated_frames() {
     let mp3 = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-cbr.mp3"
+        "/../acacia-audio-codec/src/tests/stream/fixtures/tone-cbr.mp3"
     ));
     for bytes in [TONE_FLAC, &mp3[..mp3.len() - 1], b"ID3broken"] {
         let source_dir = tempfile::tempdir().unwrap();

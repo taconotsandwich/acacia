@@ -170,9 +170,7 @@ fn place(
 /// The spatial components, as an editor that links the audio package has them.
 fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
     use acacia_audio_editor::audio::{
-        node_descriptors::{
-            register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
-        },
+        register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
         spatial::rooms::descriptors::{
             register_audio_portal_descriptor, register_audio_room_descriptor,
             register_audio_surface_descriptor, register_multi_position_emitter_descriptor,

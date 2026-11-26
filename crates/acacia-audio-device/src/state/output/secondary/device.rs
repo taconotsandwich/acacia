@@ -7,8 +7,8 @@ use std::sync::Arc;
 use cpal::traits::{DeviceTrait, StreamTrait};
 
 use super::renderer::{SecondaryRenderer, SecondaryShared};
-pub(crate) use crate::output::{AudioOutputFormat, ThreadOwner};
 use acacia_audio_core::{AudioMemory, SpeakerLayout};
+use acacia_audio_io::output::{AudioOutputFormat, ThreadOwner};
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 
 pub(super) fn open(
@@ -25,9 +25,9 @@ pub(super) fn open(
         "audio-secondary-output",
         move || {
             let host = acacia_audio_mixer::backend::host_for(backend, device.as_deref())?;
-            let device = crate::devices::find_native_device(
+            let device = acacia_audio_io::devices::find_native_device(
                 &host,
-                crate::AudioDeviceKind::Output,
+                acacia_audio_io::AudioDeviceKind::Output,
                 device.as_deref(),
             )?;
             let default = device
@@ -39,15 +39,19 @@ pub(super) fn open(
                 .unwrap_or_default();
             let sample_rate = renderer.sample_rate();
             let channels = layout.channels() as u16;
-            let selected =
-                crate::device_config::config_at_rate(sample_rate, channels, default, &supported)
-                    .ok_or_else(|| {
-                        format!("device has no PCM configuration at the {sample_rate} Hz mix rate")
-                    })?;
+            let selected = acacia_audio_io::device_config::config_at_rate(
+                sample_rate,
+                channels,
+                default,
+                &supported,
+            )
+            .ok_or_else(|| {
+                format!("device has no PCM configuration at the {sample_rate} Hz mix rate")
+            })?;
             renderer
                 .convert_to(&layout, selected.channels(), &memory)
                 .map_err(|error| error.to_string())?;
-            let mut pcm = crate::device_pcm::DevicePcm::new(
+            let mut pcm = acacia_audio_io::device_pcm::DevicePcm::new(
                 selected.channels(),
                 selected.sample_format(),
                 Some(&memory),
@@ -87,13 +91,10 @@ pub(super) fn open(
     )?;
     Ok((owner, format))
 }
-test_access! {
-
 /// The same split the main stream makes: an xrun or a route change does not
 /// end a stream, and anything else needs a new one. A secondary stops here.
-pub(super) fn stream_error(shared: &SecondaryShared, error: &cpal::Error) {
-    if crate::output::requires_rebuild(error.kind()) {
+pub fn stream_error(shared: &SecondaryShared, error: &cpal::Error) {
+    if acacia_audio_io::output::requires_rebuild(error.kind()) {
         shared.report_lost(error.to_string());
     }
-}
 }

@@ -3,9 +3,7 @@
 
 use std::cmp::Reverse;
 
-use acacia_audio_device::{
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicTransitionRule,
-};
+use acacia_audio_event_model::{music_switch::MusicRuleMatch, music_switch::MusicTransitionRule};
 
 use super::super::super::matrix::order::{answer, applicable};
 use super::super::super::matrix::rows::{parse_rules, rules_text};

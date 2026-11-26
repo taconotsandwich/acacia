@@ -1,10 +1,9 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::{
-    channels::soundfield::AmbisonicOptions, channels::soundfield::PreparedAmbisonic,
-    command::AudioCommand, voice::source::VoiceState,
-};
+use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::AudioCommand};
+use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_voice::voice::source::VoiceState;
 
 impl AudioState {
     pub(crate) fn prepare_ambisonic(

@@ -1,14 +1,14 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::BusId;
-use acacia_audio_device::AudioEventDefinition;
-use acacia_audio_device::Instrument;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
-use acacia_audio_mixer::config::SendTap;
-use acacia_audio_mixer::voice::modulation::Modulator;
-use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::routing::VoiceSend;
+use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn harness(capacity: usize) -> Harness {
     let config = AudioConfig {

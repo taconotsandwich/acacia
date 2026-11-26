@@ -1,19 +1,14 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
+use acacia_audio_effects::validate_processor_name;
 use std::ops::Deref;
-test_access! {
-
 pub(super) const MAX_PROCESSORS: usize = 64;
-}
-
-test_access! {
 
 pub(super) struct Entry {
     pub name: String,
     pub dsp: sdk::FfiAudioPluginCreateDsp,
     pub spatializer: sdk::FfiAudioPluginCreateSpatializer,
-}
 }
 
 #[derive(Clone, Copy)]
@@ -22,12 +17,9 @@ struct BorrowedEntry<'a> {
     dsp: sdk::FfiAudioPluginCreateDsp,
     spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
-test_access! {
-
 pub(super) struct Entries {
     values: DspBuffer<Entry>,
     _names: MemoryReservation,
-}
 }
 
 impl Deref for Entries {
@@ -36,13 +28,10 @@ impl Deref for Entries {
         &self.values
     }
 }
-test_access! {
-
 pub(super) struct Manifest {
     pub name: String,
     pub entries: Entries,
     pub name_storage: MemoryReservation,
-}
 }
 
 /// # Safety
@@ -56,7 +45,7 @@ unsafe fn name<'a>(pointer: *const u8, length: u32) -> Result<&'a str, AudioErro
     let bytes = unsafe { std::slice::from_raw_parts(pointer, length as usize) };
     let name =
         std::str::from_utf8(bytes).map_err(|_| invalid("audio plugin names must be UTF-8"))?;
-    validate_name(name)?;
+    validate_processor_name(name)?;
     Ok(name)
 }
 

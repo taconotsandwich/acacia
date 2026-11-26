@@ -27,8 +27,8 @@ pub(super) fn mix_voice_routes(
                 continue;
             };
             let source = match send.tap {
-                crate::SendTap::PreFader => &scratch.pre_fader,
-                crate::SendTap::PostFader => &scratch.processed,
+                acacia_audio_clock::SendTap::PreFader => &scratch.pre_fader,
+                acacia_audio_clock::SendTap::PostFader => &scratch.processed,
             };
             (bus, source, send.level)
         };
@@ -77,15 +77,15 @@ pub(super) fn prepare_send_modulation(
     shape: RenderCallbackShape,
     scratch: &mut RenderScratch,
 ) {
-    if voice
-        .modulators
+    if voice.modulators.iter().flatten().any(|m| {
+        matches!(
+            m.target(),
+            acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { .. }
+        )
+    }) || voice
+        .send_automation
         .iter()
-        .flatten()
-        .any(|m| matches!(m.target(), crate::ModulationTarget::SendLevel { .. }))
-        || voice
-            .send_automation
-            .iter()
-            .any(|curve| curve.bounds().is_some())
+        .any(|curve| curve.bounds().is_some())
     {
         scratch.send_gains.resize(
             shape.frames,
@@ -111,7 +111,9 @@ pub(super) fn prepare_send_modulation(
         .enumerate()
         .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
     {
-        let crate::ModulationTarget::SendLevel { bus, tap } = modulator.target() else {
+        let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus, tap } =
+            modulator.target()
+        else {
             continue;
         };
         let route = voice

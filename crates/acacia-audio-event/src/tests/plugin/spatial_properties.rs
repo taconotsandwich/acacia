@@ -1,7 +1,9 @@
 use super::*;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
-use acacia_audio_device::{AudioSource3D, AudioSourceSettings, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, voice::fade::Fade};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 
 #[test]
 fn spatial_update_sends_component_runtime_properties() {
@@ -31,7 +33,7 @@ fn spatial_update_sends_component_runtime_properties() {
                 min_distance: 4.0,
                 max_distance: 64.0,
                 attenuation_model:
-                    acacia_audio_dsp::spatial::attenuation::AttenuationModel::Logarithmic,
+                    acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
                 ..Default::default()
             },
         },
@@ -67,7 +69,7 @@ fn spatial_update_sends_component_runtime_properties() {
     assert_eq!(spatial.max_distance, 64.0);
     assert!(matches!(
         *spatial.attenuation_model,
-        acacia_audio_dsp::spatial::attenuation::AttenuationModel::Logarithmic
+        acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic
     ));
     assert!(rx.try_recv().is_err(), "first update must emit one command");
 
@@ -111,7 +113,7 @@ fn component_cleanup_frees_voices() {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
-        let voice = acacia_audio_mixer::voice::scoring::VirtualVoice {
+        let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
             id: VoiceId(0),
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
@@ -123,7 +125,7 @@ fn component_cleanup_frees_voices() {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
-            state: acacia_audio_mixer::voice::source::VoiceState::Playing,
+            state: acacia_audio_voice::voice::source::VoiceState::Playing,
             bus: acacia_audio_core::BusId(1),
             playback_position: 0,
         };

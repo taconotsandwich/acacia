@@ -1,22 +1,22 @@
 use super::EventInstance;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId};
-use acacia_audio_device::EventLayer;
-use acacia_audio_mixer::voice::preset::EffectDefinitionInternal;
-use acacia_audio_mixer::{state::options::PlayOptions, voice::fade::Fade};
+use acacia_audio_event_model::EventLayer;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
     options: PlayOptions,
-    parameters: acacia_audio_core::memory::buffer::DspBuffer<
-        acacia_audio_mixer::preset::effect::PresetParameters,
-    >,
+    parameters:
+        acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
     virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
     _storage: MemoryReservation,
 }
 
-impl acacia_audio_device::preset::PlayPresetOptions for PreparedEventVoiceOptions {
-    fn preset_parameters(&self) -> Option<&[acacia_audio_mixer::preset::effect::PresetParameters]> {
+impl acacia_audio_mixer_control::preset::PlayPresetOptions for PreparedEventVoiceOptions {
+    fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         Some(&self.parameters)
     }
     fn virtualization(&self) -> acacia_audio_mixer::event::virtual_behavior::VirtualSettings {
@@ -47,9 +47,9 @@ pub(super) struct EventVoiceOptions {
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,
-    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub seconds: f64,
-    pub at: acacia_audio_mixer::clock::ScheduledTime,
+    pub at: acacia_audio_clock::ScheduledTime,
     pub fade: Fade,
 }
 
@@ -76,7 +76,7 @@ impl EventVoiceOptions {
             for (index, value) in effect.values.iter().enumerate() {
                 parameters.push((index, value.borrowed().into_owned()));
             }
-            effects.push(acacia_audio_mixer::voice::preset::EffectPreset {
+            effects.push(acacia_audio_voice::voice::preset::EffectPreset {
                 effect: definition.effect.clone(),
                 parameters,
                 bypass: effect.bypass,
@@ -114,7 +114,7 @@ impl EventVoiceOptions {
             listeners: instance.effective_listeners(),
             concurrency: Default::default(),
             time_stretch,
-            preset: Some(acacia_audio_mixer::voice::preset::AudioPreset {
+            preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
                 effects,
                 sends,
                 modulators: instance
@@ -168,11 +168,11 @@ impl EventVoiceOptions {
 
 fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioError> {
     let mut bytes = instance.effects.len()
-        * size_of::<acacia_audio_mixer::voice::preset::EffectPreset>()
+        * size_of::<acacia_audio_voice::voice::preset::EffectPreset>()
         + instance.sends.iter().flatten().count()
-            * size_of::<acacia_audio_mixer::voice::routing::VoiceSend>()
-        + acacia_audio_mixer::voice::modulation::MAX_MODULATORS
-            * size_of::<Option<acacia_audio_mixer::voice::modulation::Modulator>>()
+            * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
+        + acacia_audio_voice::voice::modulation::MAX_MODULATORS
+            * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>()
         + instance
             .definition
             .spatializer
@@ -189,12 +189,12 @@ fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioEr
             .and_then(|bytes| {
                 bytes.checked_add(
                     effect.values.len()
-                        * size_of::<(usize, acacia_audio_dsp::dsp::DspValue<'static>)>(),
+                        * size_of::<(usize, acacia_audio_effects::dsp::DspValue<'static>)>(),
                 )
             })
             .ok_or_else(invalid_storage)?;
         for value in &effect.values {
-            if let acacia_audio_dsp::dsp::DspValue::Data(data) = value.borrowed() {
+            if let acacia_audio_effects::dsp::DspValue::Data(data) = value.borrowed() {
                 bytes = bytes.checked_add(data.len()).ok_or_else(invalid_storage)?;
             }
         }

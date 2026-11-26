@@ -1,8 +1,7 @@
 use super::*;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_mixer::{
-    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle,
-};
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle};
 
 fn constant(value: f32) -> ModulatorSource {
     ModulatorSource::Random {
@@ -52,7 +51,7 @@ fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
         assert_eq!(
-            h.mixer.modulator_handle(BusId(0), handle.slot()).unwrap(),
+            h.mixer.modulator_handle(BusId(0), handle.slot).unwrap(),
             None
         );
         [
@@ -62,7 +61,7 @@ fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
         ]
     } else {
         assert_eq!(
-            h.audio.modulator_handle(h.voice, handle.slot()).unwrap(),
+            h.audio.modulator_handle(h.voice, handle.slot).unwrap(),
             None
         );
         [
@@ -190,7 +189,7 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
             Modulator::effect_parameter(
                 0,
                 DspEffectKind::ConvolutionReverb,
-                acacia_audio_dsp::dsp::ConvolutionReverb::GAIN_DB,
+                acacia_audio_effects::dsp::ConvolutionReverb::GAIN_DB,
                 6.0,
                 constant(1.0),
             ),

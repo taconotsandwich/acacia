@@ -3,7 +3,7 @@ use super::*;
 impl AudioState {
     pub fn capture_commands(
         &self,
-        options: acacia_audio_mixer::command_capture::AudioCommandCaptureOptions,
+        options: acacia_audio_capture_api::AudioCommandCaptureOptions,
     ) -> Result<crate::AudioCommandCapture, acacia_audio_core::AudioError> {
         self.command_capture
             .start(

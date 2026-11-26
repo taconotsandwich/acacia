@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_device::EventCommand;
-use acacia_audio_device::Instrument;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_clock::Quantization;
+use acacia_audio_event_model::EventCommand;
+use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 fn global(h: &mut Harness) {

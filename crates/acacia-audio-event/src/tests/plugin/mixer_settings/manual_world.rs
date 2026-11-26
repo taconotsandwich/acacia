@@ -9,7 +9,7 @@ fn settings_reach_controls_in_a_world_without_the_audio_plugin() {
     let initial = mixer(None, None);
     let (sender, receiver) = crossbeam_channel::bounded(64);
     let state = AudioState::new(sender, &initial);
-    let control = AudioMixer::new(&state, &initial).unwrap();
+    let control = AudioMixer::new(state.mixer_parts(), &initial).unwrap();
     let music = control.find_bus("Music").unwrap();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(initial.clone());

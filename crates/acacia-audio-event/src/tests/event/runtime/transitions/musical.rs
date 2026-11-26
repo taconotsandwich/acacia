@@ -1,14 +1,14 @@
 use super::*;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Quantization;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::clock::beat_clock::BeatClock;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;
 
-fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_mixer::clock::ScheduledTime {
+fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::ScheduledTime {
     h.events
         .instance(id)
         .unwrap()

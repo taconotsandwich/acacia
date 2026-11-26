@@ -3,10 +3,10 @@ use std::sync::Arc;
 
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
-use acacia_audio_dsp::stream::source::StreamSource;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::stream::worker::StreamOpen;
+use acacia_audio_voice::stream::worker::StreamOpen;
 
 const LOOP_REGION_REASON: &str = "must be a non-empty source-frame range within the clip";
 

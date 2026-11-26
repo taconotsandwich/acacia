@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::options::PlayOptions;
 
@@ -37,7 +37,7 @@ fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
     let config = AudioConfig::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
-    let (command_tx, command_rx) = acacia_audio_mixer::transport::runtime_channel(1);
+    let (command_tx, command_rx) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(
         config.physical_voices as usize,
         &acacia_audio_core::AudioMemory::default(),
@@ -76,7 +76,7 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
 
     let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
-    let (runtime_tx, _runtime_rx) = acacia_audio_mixer::transport::runtime_channel(1);
+    let (runtime_tx, _runtime_rx) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(
         config.physical_voices as usize,
         &acacia_audio_core::AudioMemory::default(),
@@ -96,6 +96,31 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
 
     assert!(state.request_stop_all());
     assert_ne!(runtime_control.current_generation(), generation);
+}
+
+#[test]
+fn autoplay_status_is_shared_with_the_audio_resource() {
+    let config = AudioConfig::default();
+    let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
+    let control = AudioRuntimeControl::new(Default::default());
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
+    let generation = control.begin_generation();
+    let state = AudioState::from_runtime(
+        sender,
+        Arc::new(DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        control.clone(),
+        generation,
+        true,
+        &config,
+    )
+    .unwrap();
+    assert!(!state.web_autoplay_resumed());
+    control.autoplay_resumed.store(true, Ordering::Release);
+    assert!(state.web_autoplay_resumed());
+    control.autoplay_resumed.store(false, Ordering::Release);
+    assert!(!state.web_autoplay_resumed());
 }
 
 #[test]
@@ -120,7 +145,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     state
         .set_listener(
             7,
-            Some(acacia_audio_dsp::spatial::listeners::AudioListener::default()),
+            Some(acacia_audio_spatial::spatial::listeners::AudioListener::default()),
         )
         .unwrap();
 
@@ -130,7 +155,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
         speed_of_sound: 330.0,
         ..AudioConfig::default()
     };
-    let (new_tx, _new_rx) = acacia_audio_mixer::transport::runtime_channel(1);
+    let (new_tx, _new_rx) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(
         replacement_config.physical_voices as usize,
         &acacia_audio_core::AudioMemory::default(),
@@ -156,7 +181,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     assert_eq!(state.speed_of_sound(), 330.0);
     assert_eq!(
         state.listeners(),
-        acacia_audio_dsp::spatial::listeners::ListenerSet::default()
+        acacia_audio_spatial::spatial::listeners::ListenerSet::default()
     );
 }
 
@@ -244,4 +269,5 @@ fn velocity_tiny_dt_is_zero() {
     assert_eq!(v, Vec3::ZERO);
 }
 
+mod banks;
 mod storage;

@@ -1,6 +1,7 @@
 use super::*;
-use acacia_audio_dsp::AttenuationModel;
-use acacia_audio_dsp::SpatialParams;
+use acacia_audio_clock::Fade;
+use acacia_audio_spatial::AttenuationModel;
+use acacia_audio_spatial::SpatialParams;
 
 #[test]
 fn spatial_params_default_position_is_zero() {
@@ -88,8 +89,8 @@ fn audio_command_set_speed_of_sound_fields() {
 fn audio_command_set_listener_state_fields() {
     let cmd = AudioCommand::SetListener {
         index: 0,
-        listener: Some(acacia_audio_dsp::AudioListener {
-            state: acacia_audio_dsp::ListenerState {
+        listener: Some(acacia_audio_spatial::AudioListener {
+            state: acacia_audio_spatial::ListenerState {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 forward: Vec3::new(0.0, 0.0, -1.0),
                 up: Vec3::Y,

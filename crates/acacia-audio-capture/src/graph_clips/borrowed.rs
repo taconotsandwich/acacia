@@ -1,0 +1,95 @@
+use super::*;
+
+use acacia_audio_source_graph::runtime::GraphRenderer;
+use acacia_audio_source_graph::runtime::clip::{GraphClip, GraphClipSource};
+use serde::{Serializer, ser::SerializeMap, ser::SerializeSeq};
+use std::collections::BTreeMap;
+pub(crate) struct BorrowedClips<'a> {
+    clips: &'a BTreeMap<String, Arc<AudioClip>>,
+    pub(crate) include_pcm: bool,
+}
+
+impl<'a> BorrowedClips<'a> {
+    pub(crate) fn new(clips: &'a BTreeMap<String, Arc<AudioClip>>) -> Self {
+        Self {
+            clips,
+            include_pcm: true,
+        }
+    }
+}
+
+impl Serialize for BorrowedClips<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.clips.len()))?;
+        for (name, clip) in self.clips {
+            let mut recorded = RecordedGraphClip::capture(clip);
+            if !self.include_pcm
+                && let RecordedGraphAsset::Buffer { samples } = &mut recorded.data
+            {
+                *samples = &[];
+            }
+            map.serialize_entry(name, &recorded)?;
+        }
+        map.end()
+    }
+}
+pub(crate) struct BorrowedClipNodes<'a> {
+    renderer: &'a GraphRenderer,
+    history: bool,
+    count: usize,
+    pub(crate) include_pcm: bool,
+}
+
+impl<'a> BorrowedClipNodes<'a> {
+    pub(crate) fn new(renderer: &'a GraphRenderer, history: bool) -> Option<Self> {
+        let mut result = Self {
+            renderer,
+            history,
+            count: 0,
+            include_pcm: true,
+        };
+        for (id, clip) in renderer.recording_clips() {
+            result.count += usize::from(result.capture(id, clip)?.is_some());
+        }
+        Some(result)
+    }
+    fn capture(
+        &self,
+        id: u32,
+        clip: &'a dyn GraphClip,
+    ) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
+        let name = self.renderer.recording_clip_name(id)?;
+        let clip_asset = self.renderer.recording_clip(name)?;
+        if !matches!(clip_asset.data, AudioClipData::Streaming { .. }) {
+            return Some(None);
+        }
+        Some(Some(match clip.source() {
+            GraphClipSource::Buffer(samples) => RecordedGraphClipSource::Buffer {
+                samples: if self.include_pcm { samples } else { &[] },
+            },
+            GraphClipSource::Stream(stream) => RecordedGraphClipSource::Stream {
+                stream: if self.history {
+                    stream.recorded_stream()?
+                } else {
+                    stream.recorded_initial_stream()?
+                },
+            },
+            GraphClipSource::Unsupported => return None,
+        }))
+    }
+}
+
+impl Serialize for BorrowedClipNodes<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.count))?;
+        for (id, clip) in self.renderer.recording_clips() {
+            if let Some(source) = self
+                .capture(id, clip)
+                .ok_or_else(|| serde::ser::Error::custom("graph source cannot be captured"))?
+            {
+                sequence.serialize_element(&(id, source))?;
+            }
+        }
+        sequence.end()
+    }
+}

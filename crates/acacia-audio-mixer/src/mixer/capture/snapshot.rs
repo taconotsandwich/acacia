@@ -1,12 +1,10 @@
 use super::*;
 
-use crate::analysis::snapshot;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_analysis::snapshot;
+use acacia_audio_effects::DspSnapshotError;
 
 use acacia_audio_core::Speaker;
 use serde::{Deserialize, Serialize};
-test_access! {
-
 #[derive(Serialize, Deserialize)]
 struct State<O = AudioCaptureOptions, S = Vec<Speaker>> {
     options: O,
@@ -18,35 +16,26 @@ struct State<O = AudioCaptureOptions, S = Vec<Speaker>> {
     stopped: bool,
     finished: bool,
 }
-}
 
 impl CaptureTap {
-    test_access! {
-        fn definition(&self) -> (&AudioCaptureOptions, &acacia_audio_core::SpeakerLayout) {
-            let RecordedAnalyzerDefinition::FileCapture {
-                options, layout, ..
-            } = self.recording.definition()
-            else {
-                unreachable!("file capture recipe");
-            };
-            (options, layout)
-        }
+    fn definition(&self) -> (&AudioCaptureOptions, &acacia_audio_core::SpeakerLayout) {
+        let RecordedFileCaptureDefinition {
+            options, layout, ..
+        } = self.recording.definition();
+        (options, layout)
     }
 
-    test_access! {
-
-        fn snapshot(&self) -> State<&AudioCaptureOptions, &[Speaker]> {
-            let (options, layout) = self.definition();
-            State {
-                options,
-                channels: self.channels,
-                sample_rate: self.sample_rate,
-                speakers: layout.speakers(),
-                dropped_frames: self.shared.dropped_frames.load(Ordering::Relaxed),
-                paused: self.shared.paused.load(Ordering::Acquire),
-                stopped: self.shared.stop.load(Ordering::Acquire),
-                finished: self.shared.finished.load(Ordering::Acquire),
-            }
+    fn snapshot(&self) -> State<&AudioCaptureOptions, &[Speaker]> {
+        let (options, layout) = self.definition();
+        State {
+            options,
+            channels: self.channels,
+            sample_rate: self.sample_rate,
+            speakers: layout.speakers(),
+            dropped_frames: self.shared.dropped_frames.load(Ordering::Relaxed),
+            paused: self.shared.paused.load(Ordering::Acquire),
+            stopped: self.shared.stop.load(Ordering::Acquire),
+            finished: self.shared.finished.load(Ordering::Acquire),
         }
     }
 

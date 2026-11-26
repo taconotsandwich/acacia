@@ -1,6 +1,6 @@
 fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-audio")]
-    acacia_audio::ffi::retain_domain_ffi_exports();
+    acacia_audio_ffi::retain_domain_ffi_exports();
 
     #[cfg(feature = "acacia-behavior")]
     behavior_lifecycle::retain_exports();

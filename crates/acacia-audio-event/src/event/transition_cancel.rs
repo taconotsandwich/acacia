@@ -1,8 +1,9 @@
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::state::play::transition::AudioStateInternal as _;
-use acacia_audio_mixer::{event::AudioEventId, event::transition_status::TransitionPhase};
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 impl AudioEvents {
     /// Request cancellation of a pending transition or seek. True queues an

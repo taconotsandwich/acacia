@@ -1,19 +1,20 @@
 use super::*;
 pub(crate) use crate::state::output::objects::NamedSpatializer;
-use acacia_audio_dsp::ListenerSelectionInternal;
+use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_mixer::sampler::SamplerInternal;
-use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
-use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
-use acacia_audio_mixer::voice::modulation::ModulatorInternal;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_spatial::ListenerSelectionInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal;
+use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 
 pub(super) struct PreparedVoice {
-    pub allocation: acacia_audio_mixer::voice::pool::VoiceAllocation,
+    pub allocation: acacia_audio_voice::voice::pool::VoiceAllocation,
     pub tracked: TrackedVoice,
     pub tracked_source: Option<AudioSourceKey>,
     pub command: Option<AudioCommand>,
@@ -22,7 +23,7 @@ pub(super) struct PreparedVoice {
 impl PreparedVoice {
     pub(super) fn preset_monitor(
         &self,
-    ) -> Option<acacia_audio_mixer::voice::monitor::VoiceMonitor> {
+    ) -> Option<acacia_audio_voice::voice::monitor::VoiceMonitor> {
         (!self.tracked.monitor.preset_ready()).then(|| self.tracked.monitor.clone())
     }
 
@@ -43,7 +44,7 @@ impl AudioState {
     pub(super) fn prepare_source(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
     ) -> Result<PreparedVoice, AudioError> {
         self.prepare_source_mode(source, options, key_off, false)
@@ -52,7 +53,7 @@ impl AudioState {
     pub(super) fn prepare_source_mode(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         replacement: bool,
     ) -> Result<PreparedVoice, AudioError> {
@@ -79,12 +80,10 @@ impl AudioState {
                 source
                     .clip()
                     .and_then(|clip| clip.ambisonic_format())
-                    .map(
-                        |format| acacia_audio_mixer::channels::soundfield::AmbisonicOptions {
-                            format,
-                            ..Default::default()
-                        },
-                    )
+                    .map(|format| acacia_audio_spatial::AmbisonicOptions {
+                        format,
+                        ..Default::default()
+                    })
             }),
             source.mix_channels(),
         )?;
@@ -148,7 +147,8 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let default_attenuation = acacia_audio_dsp::spatial::attenuation::Attenuation::default();
+        let default_attenuation =
+            acacia_audio_spatial::spatial::attenuation::Attenuation::default();
         let attenuation =
             position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
         let (min_distance, max_distance, model) = attenuation
@@ -162,10 +162,10 @@ impl AudioState {
             .unwrap_or((
                 1.0,
                 100.0,
-                &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
+                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
             ));
         let attenuation_model =
-            acacia_audio_dsp::spatial::PreparedAttenuation::copy(model, &self.memory())?;
+            acacia_audio_spatial::spatial::PreparedAttenuation::copy(model, &self.memory())?;
         let spatial = position.map(|position| SpatialParams {
             position,
             velocity: Vec3::ZERO,
@@ -239,16 +239,19 @@ impl AudioState {
             options
                 .preset
                 .as_ref()
-                .unwrap_or(&acacia_audio_mixer::voice::preset::AudioPreset::default()),
+                .unwrap_or(&acacia_audio_voice::voice::preset::AudioPreset::default()),
             parameters,
         )?;
         #[cfg(feature = "convolution")]
         let (preset, pending_preset) = if options
             .preset
             .as_ref()
-            .is_some_and(crate::preset::needs_assets)
+            .is_some_and(acacia_audio_mixer_control::preset::needs_assets)
         {
-            (crate::preset::PreparedPreset::default(), Some(preset))
+            (
+                acacia_audio_mixer_control::preset::PreparedPreset::default(),
+                Some(preset),
+            )
         } else {
             (preset, None)
         };
@@ -268,14 +271,14 @@ impl AudioState {
             0.0
         };
         let monitor = match cue_markers {
-            Some(cues) => acacia_audio_mixer::voice::monitor::VoiceMonitor::from_cues(
+            Some(cues) => acacia_audio_voice::voice::monitor::VoiceMonitor::from_cues(
                 cues,
                 sample_rate,
                 start_seconds,
                 offset,
                 &self.memory(),
             ),
-            None => acacia_audio_mixer::voice::monitor::VoiceMonitor::new(
+            None => acacia_audio_voice::voice::monitor::VoiceMonitor::new(
                 &options.marker_positions,
                 sample_rate,
                 start_seconds,
@@ -316,7 +319,7 @@ impl AudioState {
             midi: None,
             tape_speed: 1.0,
             modulators: preset.modulators.map(|value| {
-                value.map(acacia_audio_mixer::voice::modulation::control::ModulatorSlot::new)
+                value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)
             }),
             oscillator: source.oscillator(),
             automation: Default::default(),
@@ -393,7 +396,7 @@ impl AudioState {
         };
         if let AudioCommand::PlaySourceGraph { graph, .. } = &mut command {
             tracked.graph = graph.take_control().map(|control| {
-                acacia_audio_mixer::source_graph::runtime::replacement_control::VoiceGraphControl::new(
+                acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl::new(
                     control,
                     graph.channels(),
                 )

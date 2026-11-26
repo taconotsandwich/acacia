@@ -4,7 +4,7 @@
 //! Only `MidiCommand::Load` takes the output, and whatever ends the audition
 //! lets go of its notes first, so nothing hangs on after the window has gone.
 
-use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
 use std::path::PathBuf;
@@ -14,13 +14,13 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioState,
     MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput,
     MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor,
     MidiSamplerStatus, PlayOptions, VoiceId, VoiceState,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 
 use crate::media::worker::{Rig, Worker};
 use crate::mixer::load_mixer;
@@ -424,7 +424,7 @@ impl MidiRig {
             return;
         };
         let state = audition.app.world.resource::<AudioState>();
-        match MidiInput::open(&state, port, MidiInputOptions::default()) {
+        match MidiInput::open(&*state, port, MidiInputOptions::default()) {
             Ok(input) => audition.input = Some(input),
             Err(error) => self.message = format!("MIDI input '{port}': {error}"),
         }

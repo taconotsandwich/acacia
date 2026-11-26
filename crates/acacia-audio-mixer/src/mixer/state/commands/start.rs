@@ -1,9 +1,9 @@
-use crate::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
 
 impl MixerEngine {
     pub(super) fn new_active_voice(
@@ -48,7 +48,7 @@ impl ActiveVoice {
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             reverb: Default::default(),
-            listener_occlusion: [None; acacia_audio_dsp::MAX_LISTENERS],
+            listener_occlusion: [None; acacia_audio_spatial::MAX_LISTENERS],
             paths: Default::default(),
             ambisonic: start.ambisonic,
             mix_matrix: start.mix_matrix,
@@ -62,7 +62,7 @@ impl ActiveVoice {
             key_off: false,
             modulators: start
                 .modulators
-                .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
+                .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new)),
             pcm: std::array::from_fn(|_| None),
             sends: start.sends,
             send_automation: Default::default(),
@@ -75,7 +75,7 @@ impl ActiveVoice {
             marker_writer: start
                 .monitor
                 .as_ref()
-                .and_then(crate::VoiceMonitor::take_marker_writer),
+                .and_then(acacia_audio_voice::voice::monitor::VoiceMonitor::take_marker_writer),
             monitor: start.monitor,
             id,
             sample_source,

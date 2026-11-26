@@ -1,7 +1,7 @@
 //! Global audio state: master volume, pause, speed of sound and DSP time.
 
 use acacia_audio::AudioCommand;
-use acacia_audio::ffi::{
+use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_get_dsp_time, acacia_audio_get_master_volume,
     acacia_audio_get_paused, acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume,
     acacia_audio_set_paused, acacia_audio_set_speed_of_sound,

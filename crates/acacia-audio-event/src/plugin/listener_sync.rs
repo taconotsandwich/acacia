@@ -1,5 +1,5 @@
 use acacia_app::{App, Time};
-use acacia_audio_device::state::command_sink::AudioStateInternal as _;
+use acacia_audio_clock::ports::ScheduleHost as _;
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::GlobalTransform2D;
@@ -7,12 +7,12 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut};
 
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioListener2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioListener3D;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::AudioListener2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::AudioListener3D;
+use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::MAX_LISTENERS,
 };
 

@@ -4,21 +4,15 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{
     AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation,
 };
-test_access! {
-
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
-}
 
 pub const MAX_VIRTUAL_VOICES: usize = 4096;
-test_access! {
-
 #[derive(Debug)]
-pub(crate) enum TableInsert<T> {
+pub enum TableInsert<T> {
     Inserted,
     Replaced(T),
     Evicted(T),
     Rejected(T),
-}
 }
 
 pub struct VoiceTable {
@@ -29,11 +23,11 @@ pub struct VoiceTable {
 }
 
 impl VoiceTable {
-    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+    pub fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
         reserve_slots::<ActiveVoice>(&self.memory, self.slots.len())
     }
 
-    pub(crate) fn restore_slots(
+    pub fn restore_slots(
         &mut self,
         slots: Vec<Option<ActiveVoice>>,
         reservation: MemoryReservation,
@@ -63,43 +57,40 @@ impl VoiceTable {
             _reservation: reservation,
         })
     }
-    test_access! {
-
-        pub(crate) fn insert(&mut self, voice: ActiveVoice) -> TableInsert<ActiveVoice> {
-            if let Some(slot) = self
-                .slots
-                .iter_mut()
-                .find(|slot| slot.as_ref().is_some_and(|active| active.id == voice.id))
-            {
-                let replaced = slot.replace(voice).expect("matched slot contains a voice");
-                return TableInsert::Replaced(replaced);
-            }
-
-            if let Some(slot) = self.slots.iter_mut().find(|slot| slot.is_none()) {
-                *slot = Some(voice);
-                self.len += 1;
-                return TableInsert::Inserted;
-            }
-
-            let Some((index, lowest)) = self
-                .slots
-                .iter()
-                .enumerate()
-                .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
-                .filter(|(_, voice)| !voice.protected)
-                .min_by_key(|(_, voice)| voice.priority)
-            else {
-                return TableInsert::Rejected(voice);
-            };
-            if voice.priority <= lowest.priority {
-                return TableInsert::Rejected(voice);
-            }
-
-            let evicted = self.slots[index]
-                .replace(voice)
-                .expect("full table slot contains a voice");
-            TableInsert::Evicted(evicted)
+    pub fn insert(&mut self, voice: ActiveVoice) -> TableInsert<ActiveVoice> {
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|active| active.id == voice.id))
+        {
+            let replaced = slot.replace(voice).expect("matched slot contains a voice");
+            return TableInsert::Replaced(replaced);
         }
+
+        if let Some(slot) = self.slots.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(voice);
+            self.len += 1;
+            return TableInsert::Inserted;
+        }
+
+        let Some((index, lowest)) = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, voice)| !voice.protected)
+            .min_by_key(|(_, voice)| voice.priority)
+        else {
+            return TableInsert::Rejected(voice);
+        };
+        if voice.priority <= lowest.priority {
+            return TableInsert::Rejected(voice);
+        }
+
+        let evicted = self.slots[index]
+            .replace(voice)
+            .expect("full table slot contains a voice");
+        TableInsert::Evicted(evicted)
     }
 
     pub fn get(&self, id: &VoiceId) -> Option<&ActiveVoice> {
@@ -108,14 +99,11 @@ impl VoiceTable {
             .filter_map(Option::as_ref)
             .find(|voice| voice.id == *id)
     }
-    test_access! {
-
-        pub(crate) fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ActiveVoice> {
-            self.slots
-                .iter_mut()
-                .filter_map(Option::as_mut)
-                .find(|voice| voice.id == *id)
-        }
+    pub fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ActiveVoice> {
+        self.slots
+            .iter_mut()
+            .filter_map(Option::as_mut)
+            .find(|voice| voice.id == *id)
     }
 
     pub(crate) fn take(&mut self, id: &VoiceId) -> Option<ActiveVoice> {
@@ -126,18 +114,15 @@ impl VoiceTable {
         self.len -= 1;
         slot.take()
     }
-    test_access! {
-
-        pub(crate) fn slots(&self) -> &[Option<ActiveVoice>] {
-            &self.slots
-        }
+    pub fn slots(&self) -> &[Option<ActiveVoice>] {
+        &self.slots
     }
 
     pub(crate) fn free_slots(&self) -> usize {
         self.slots.len() - self.len
     }
 
-    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
+    pub fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
         &mut self.slots
     }
 
@@ -199,7 +184,7 @@ impl ScheduledVoice {
         self.voice
             .start_at
             .as_ref()
-            .map_or(0, crate::ScheduledTime::dsp_sample)
+            .map_or(0, acacia_audio_clock::ScheduledTime::dsp_sample)
     }
 
     fn priority(&self) -> u8 {
@@ -215,11 +200,11 @@ pub struct ScheduledTable {
 }
 
 impl ScheduledTable {
-    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+    pub fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
         reserve_slots::<ScheduledVoice>(&self.memory, self.slots.len())
     }
 
-    pub(crate) fn restore_slots(
+    pub fn restore_slots(
         &mut self,
         slots: Vec<Option<ScheduledVoice>>,
         reservation: MemoryReservation,
@@ -249,44 +234,41 @@ impl ScheduledTable {
             _reservation: reservation,
         })
     }
-    test_access! {
-
-        pub(crate) fn insert(&mut self, scheduled: ScheduledVoice) -> TableInsert<ScheduledVoice> {
-            if let Some(slot) = self.slots.iter_mut().find(|slot| {
-                slot.as_ref()
-                    .is_some_and(|active| active.voice.id == scheduled.voice.id)
-            }) {
-                let replaced = slot
-                    .replace(scheduled)
-                    .expect("matched slot contains a scheduled voice");
-                return TableInsert::Replaced(replaced);
-            }
-
-            if let Some(slot) = self.slots.iter_mut().find(|slot| slot.is_none()) {
-                *slot = Some(scheduled);
-                self.len += 1;
-                return TableInsert::Inserted;
-            }
-
-            let Some((index, lowest)) = self
-                .slots
-                .iter()
-                .enumerate()
-                .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
-                .filter(|(_, scheduled)| !scheduled.voice.protected)
-                .min_by_key(|(_, voice)| voice.priority())
-            else {
-                return TableInsert::Rejected(scheduled);
-            };
-            if scheduled.priority() <= lowest.priority() {
-                return TableInsert::Rejected(scheduled);
-            }
-
-            let evicted = self.slots[index]
+    pub(crate) fn insert(&mut self, scheduled: ScheduledVoice) -> TableInsert<ScheduledVoice> {
+        if let Some(slot) = self.slots.iter_mut().find(|slot| {
+            slot.as_ref()
+                .is_some_and(|active| active.voice.id == scheduled.voice.id)
+        }) {
+            let replaced = slot
                 .replace(scheduled)
-                .expect("full table slot contains a scheduled voice");
-            TableInsert::Evicted(evicted)
+                .expect("matched slot contains a scheduled voice");
+            return TableInsert::Replaced(replaced);
         }
+
+        if let Some(slot) = self.slots.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(scheduled);
+            self.len += 1;
+            return TableInsert::Inserted;
+        }
+
+        let Some((index, lowest)) = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, scheduled)| !scheduled.voice.protected)
+            .min_by_key(|(_, voice)| voice.priority())
+        else {
+            return TableInsert::Rejected(scheduled);
+        };
+        if scheduled.priority() <= lowest.priority() {
+            return TableInsert::Rejected(scheduled);
+        }
+
+        let evicted = self.slots[index]
+            .replace(scheduled)
+            .expect("full table slot contains a scheduled voice");
+        TableInsert::Evicted(evicted)
     }
 
     pub(crate) fn take(&mut self, id: &VoiceId) -> Option<ScheduledVoice> {
@@ -297,14 +279,11 @@ impl ScheduledTable {
         self.len -= 1;
         slot.take()
     }
-    test_access! {
-
-        pub(crate) fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ScheduledVoice> {
-            self.slots
-                .iter_mut()
-                .filter_map(Option::as_mut)
-                .find(|scheduled| scheduled.voice.id == *id)
-        }
+    pub(crate) fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ScheduledVoice> {
+        self.slots
+            .iter_mut()
+            .filter_map(Option::as_mut)
+            .find(|scheduled| scheduled.voice.id == *id)
     }
 
     pub(crate) fn take_next_ready(&mut self, current_sample: u64) -> Option<ScheduledVoice> {
@@ -340,14 +319,11 @@ impl ScheduledTable {
         self.len -= 1;
         self.slots[index].take()
     }
-    test_access! {
-
-        pub(crate) fn slots(&self) -> &[Option<ScheduledVoice>] {
-            &self.slots
-        }
+    pub fn slots(&self) -> &[Option<ScheduledVoice>] {
+        &self.slots
     }
 
-    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
+    pub fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
         &mut self.slots
     }
 
@@ -380,13 +356,10 @@ impl ScheduledTable {
         self.len == 0
     }
 }
-test_access! {
-
 fn empty_slots<T>(capacity: usize) -> Box<[Option<T>]> {
     let mut slots = Vec::with_capacity(capacity);
     slots.resize_with(capacity, || None);
     slots.into_boxed_slice()
-}
 }
 
 fn reserve_slots<T>(

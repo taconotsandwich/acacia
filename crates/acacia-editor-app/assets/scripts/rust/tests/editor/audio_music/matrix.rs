@@ -2,9 +2,9 @@
 //! refuses, the runtime's answer for a chosen pair, and the very file it saved
 //! played in a real engine, heard moving at the rule's sync point.
 
-use acacia_audio_device::event::music_switch::{MusicRuleMatch, MusicTransitionRule};
-use acacia_audio_device::event::stinger::MusicSync;
 use acacia_audio_editor::audio::{Fade, FadeShape, Instrument};
+use acacia_audio_event_model::music_switch::{MusicRuleMatch, MusicTransitionRule};
+use acacia_audio_event_model::stinger::MusicSync;
 
 use super::stage::Stage;
 use crate::audio_authoring::audio_event::stage::parse;

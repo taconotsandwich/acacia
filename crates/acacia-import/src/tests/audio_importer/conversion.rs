@@ -6,11 +6,11 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportRole, ImportTarget};
-use acacia_audio::stream::decoder::open_bytes;
-use acacia_audio::stream::wav::WavLoader;
 use acacia_audio::{
     AudioClipData, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
 };
+use acacia_audio_codec::stream::decoder::open_bytes;
+use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::{channels::ChannelMixMatrix, channels::SpeakerLayout};
 use acacia_core::Asset;
 use acacia_loader::{AssetLoader, LoadContext};
@@ -163,7 +163,7 @@ fn rms_distance(left: &[f32], right: &[f32]) -> f32 {
     (sum / left.len() as f64).sqrt() as f32
 }
 
-fn decode_to_end(decoder: &mut dyn acacia_audio::AudioDecoder) -> Vec<f32> {
+fn decode_to_end(decoder: &mut dyn acacia_audio_codec::AudioDecoder) -> Vec<f32> {
     let width = usize::from(decoder.channels());
     let mut block = vec![0.0; 4_096 * width];
     let mut pcm = Vec::new();
@@ -396,7 +396,7 @@ fn a_clip_without_a_profile_imports_byte_identically() {
     let wav = generate_wav_bytes(48_000, 2, 256);
     let mp3 = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+        "/../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3"
     ));
     for (file_name, source) in [
         ("clip.wav", wav.as_slice()),

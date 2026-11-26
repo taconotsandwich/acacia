@@ -1,8 +1,10 @@
 use crate::{AudioMixer, AudioState};
-use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_mixer::mixer::{RenderLimits, state::MixerEngine};
-use acacia_audio_mixer::pcm::AudioPcmOptions;
-use acacia_audio_mixer::{AudioCommand, AudioConfig, Fade, VoiceSource, VoiceStart};
+use acacia_audio_clock::Fade;
+use acacia_audio_core::{AudioError, BusId, RenderLimits, VoiceId};
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{AudioCommand, AudioConfig, VoiceStart};
+use acacia_audio_pcm::AudioPcmOptions;
+use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
@@ -14,7 +16,10 @@ fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCo
     };
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(sender, &config);
-    (AudioMixer::new(&audio, &config).unwrap(), receiver)
+    (
+        AudioMixer::new(audio.mixer_parts(), &config).unwrap(),
+        receiver,
+    )
 }
 
 #[test]

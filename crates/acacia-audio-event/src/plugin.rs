@@ -1,13 +1,8 @@
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
-use acacia_audio_device::state::AudioStateInternal as _;
-#[cfg(target_arch = "wasm32")]
-use acacia_audio_device::state::AudioStateWebInternal as _;
-use acacia_audio_device::state::output::AudioStateInternal as _;
-use acacia_audio_device::state::output::soundfield::AudioStateInternal as _;
-use acacia_audio_device::state::processors::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -15,42 +10,48 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
+use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
+#[cfg(feature = "opus")]
+use acacia_audio_codec::stream::opus::OpusLoader;
+#[cfg(feature = "qoa")]
+use acacia_audio_codec::stream::qoa::QoaLoader;
+#[cfg(any(feature = "flac", feature = "mp3"))]
+use acacia_audio_codec::stream::symphonia::SymphoniaLoader;
+#[cfg(feature = "vorbis")]
+use acacia_audio_codec::stream::vorbis::VorbisLoader;
+#[cfg(feature = "wav")]
+use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::clock::beat_clock::BeatClock;
-use acacia_audio_device::event::definition::AudioEventLoader;
-use acacia_audio_device::output::OutputLifetime;
-use acacia_audio_device::state::AudioRuntimeControl;
-use acacia_audio_device::{AudioClock, AudioState};
+use acacia_audio_device::AudioState;
+use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_io::output::OutputLifetime;
+use acacia_audio_io::runtime_control::AudioRuntimeControl;
 #[cfg(feature = "dimension-2d")]
-use acacia_audio_device::{AudioListener2D, AudioSource2D};
+use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_device::{AudioListener3D, AudioSource3D};
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::{
-    register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
-};
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::{
-    register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
-};
-#[cfg(feature = "opus")]
-use acacia_audio_dsp::stream::opus::OpusLoader;
-#[cfg(feature = "qoa")]
-use acacia_audio_dsp::stream::qoa::QoaLoader;
-#[cfg(any(feature = "flac", feature = "mp3"))]
-use acacia_audio_dsp::stream::symphonia::SymphoniaLoader;
-#[cfg(feature = "vorbis")]
-use acacia_audio_dsp::stream::vorbis::VorbisLoader;
-#[cfg(feature = "wav")]
-use acacia_audio_dsp::stream::wav::WavLoader;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
-use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
-use acacia_audio_mixer::voice::fade::Fade;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::AudioListener2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::AudioListener3D;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 mod geometry;
@@ -67,7 +68,7 @@ use spatial_systems::{
 
 mod mix;
 mod mixer_settings;
-pub(crate) mod output;
+pub mod output;
 mod output_mode;
 mod reflect;
 mod spatial;
@@ -129,14 +130,14 @@ impl Drop for ApplicationAudioRuntime {
 
 #[derive(Clone)]
 struct AudioRuntimeHandles {
-    command_tx: RuntimeSender,
+    command_tx: RuntimeSender<RuntimeAudioCommand>,
     clock: Arc<DspClock>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,
     runtime_control: AudioRuntimeControl,
     generation: u64,
     effective_config: AudioConfig,
-    output: Option<acacia_audio_device::AudioOutputFormat>,
+    output: Option<acacia_audio_io::AudioOutputFormat>,
     output_error: Option<String>,
 }
 
@@ -193,12 +194,12 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         server.register_loader(AudioEventLoader);
         server.register_loader(acacia_audio_device::source_graph::SourceGraphLoader);
         server.register_loader(AudioSnapshotLoader);
-        server.register_loader(acacia_audio_device::schema::AudioStateGroupLoader);
-        server.register_loader(acacia_audio_device::schema::AudioSurfaceMaterialLoader);
-        server.register_loader(acacia_audio_device::schema::AudioConversionProfileLoader);
-        server.register_loader(acacia_audio_device::schema::AudioLanguageVariantsLoader);
-        server.register_loader(acacia_audio_device::schema::AudioReflectSettingsLoader);
-        server.register_loader(acacia_audio_device::schema::MidiSamplerDocumentLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioStateGroupLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioSurfaceMaterialLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioConversionProfileLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioLanguageVariantsLoader);
+        server.register_loader(acacia_audio_event_model::schema::AudioReflectSettingsLoader);
+        server.register_loader(acacia_audio_event_model::schema::MidiSamplerDocumentLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]
@@ -334,26 +335,26 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         if app
             .world
-            .get_resource::<acacia_audio_device::AudioDevices>()
+            .get_resource::<acacia_audio_io::AudioDevices>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::AudioDevices::new());
+            app.add_resource(acacia_audio_io::AudioDevices::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::devices::audio_device_watch,
+            acacia_audio_device::notices::audio_device_watch,
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
         if app
             .world
-            .get_resource::<acacia_audio_device::AudioInput>()
+            .get_resource::<acacia_audio_io::AudioInput>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::AudioInput::new());
+            app.add_resource(acacia_audio_io::AudioInput::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::input::audio_input_watch,
+            acacia_audio_device::notices::audio_input_watch,
         );
         app.add_system(
             acacia_ecs::Phase::Update,
@@ -368,7 +369,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         #[cfg(feature = "convolution")]
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::mixer::control::audio_impulse_response_update,
+            acacia_audio_device::mixer::audio_impulse_response_update,
         );
         app.add_system(
             acacia_ecs::Phase::LateUpdate,
@@ -381,15 +382,15 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
-            acacia_audio_device::mixer::control::pcm::audio_pcm_update,
+            acacia_audio_device::mixer::audio_pcm_update,
         );
         #[cfg(feature = "ffi")]
         if app
             .world
-            .get_resource::<acacia_audio_device::pcm::ManagedSubscriptions>()
+            .get_resource::<acacia_audio_pcm::managed::ManagedSubscriptions>()
             .is_none()
         {
-            app.add_resource(acacia_audio_device::pcm::ManagedSubscriptions::default());
+            app.add_resource(acacia_audio_pcm::managed::ManagedSubscriptions::default());
         }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
@@ -454,7 +455,7 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
                 .bind_processors(&processors)
                 .expect("shared audio processor registry");
         }
-        AudioMixer::new(&state, config).expect("validated audio mixer controls")
+        AudioMixer::new(state.mixer_parts(), config).expect("validated audio mixer controls")
     };
     world.insert_resource(mixer.processors().clone());
     world.insert_resource(mixer);
@@ -507,7 +508,7 @@ fn audio_runtime(
                 .store(true, std::sync::atomic::Ordering::Release);
             let generation = runtime_control.begin_generation();
             let diagnostics = AudioDiagnostics::default();
-            let (output, resources) = acacia_audio_device::output::open_output(
+            let (output, resources) = acacia_audio_io::output::open_output(
                 &config,
                 diagnostics.clone(),
                 runtime_control.clone(),

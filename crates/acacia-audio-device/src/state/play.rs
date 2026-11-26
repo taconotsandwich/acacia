@@ -1,21 +1,21 @@
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
-use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::AudioSourceDomain;
 use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
+use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
-use acacia_audio_dsp::SpatialParams;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::voice::fade::Fade;
-use acacia_audio_mixer::voice::scoring::VirtualVoice;
-use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_spatial::SpatialParams;
+use acacia_audio_voice::voice::scoring::VirtualVoice;
+use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(feature = "test-support")]
 pub mod command;
@@ -83,7 +83,7 @@ impl AudioState {
     fn play_source_with_gate(
         &mut self,
         source: StartSource<'_>,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
@@ -140,7 +140,7 @@ impl AudioState {
     pub fn stop_at(
         &self,
         voice_id: VoiceId,
-        at: acacia_audio_mixer::clock::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
         at.validate(self)?;
@@ -223,7 +223,7 @@ impl AudioState {
             if state.is_terminal() {
                 return VoiceState::Inactive;
             }
-            if state == acacia_audio_mixer::voice::monitor::PlaybackState::Virtualized
+            if state == acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
                 && self
                     .find_voice(voice_id)
                     .is_some_and(|voice| voice.state == VoiceState::Playing)
@@ -290,7 +290,7 @@ impl AudioState {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn has_voice(&self, voice_id: VoiceId) -> bool {
+    pub fn has_voice(&self, voice_id: VoiceId) -> bool {
         self.voice_state(voice_id) != VoiceState::Inactive
     }
 
@@ -378,7 +378,7 @@ impl AudioState {
 fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     options.cone.map_or(
         Ok(()),
-        acacia_audio_dsp::spatial::cone::DirectionalCone::validate,
+        acacia_audio_spatial::spatial::cone::DirectionalCone::validate,
     )?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
@@ -397,8 +397,6 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     }
     Ok(())
 }
-test_access! {
-
 pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
     if value.is_finite() && value >= 0.0 {
         Ok(())
@@ -408,7 +406,6 @@ pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<()
             reason: "must be non-negative and finite",
         })
     }
-}
 }
 
 fn validate_positive(value: f32, name: &'static str) -> Result<(), AudioError> {
@@ -454,34 +451,18 @@ fn placement_details(placement: Option<Placement>) -> (Option<Vec3>, Option<Audi
 #[path = "../tests/state_play.rs"]
 pub(crate) mod tests;
 
-pub trait AudioStateInternal: Sized {
-    fn play_event_voice(
+impl AudioState {
+    pub(crate) fn play_event_voice(
         &mut self,
         clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
-        key_off: bool,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError>;
-
-    fn set_event_ducking(
-        &self,
-        voice_id: VoiceId,
-        ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<(), AudioError>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn play_event_voice(
-        &mut self,
-        clip: &AudioClip,
-        options: &impl crate::preset::PlayPresetOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
         self.play_source_with_gate(StartSource::Clip(clip), options, key_off, ducking)
     }
 
-    fn set_event_ducking(
+    pub(crate) fn set_event_ducking(
         &self,
         voice_id: VoiceId,
         ducking: acacia_audio_mixer::command::DuckingRamp,

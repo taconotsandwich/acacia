@@ -3,8 +3,8 @@
 //! an edit stays one field.
 
 use acacia_audio::{AudioEventDefinition, Instrument, Quantization, SelectionMode};
-use acacia_audio_device::{
-    event::sequence::SequenceMode, event::sequence::SequenceSettings, event::stinger::MusicSync,
+use acacia_audio_event_model::{
+    sequence::SequenceMode, sequence::SequenceSettings, stinger::MusicSync,
 };
 
 use crate::document::Diagnostic;

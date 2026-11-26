@@ -10,7 +10,7 @@ use super::{BusGraph, RenderLimits};
 
 use crate::mixer::topology::BusRoute;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use crate::{BusHdrInspection, HdrConfig, HdrReleaseMode};
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -51,11 +51,8 @@ impl HdrMeter {
         self.reduction_db
             .store(reduction_db.to_bits(), Ordering::Relaxed);
     }
-    test_access! {
-
-        pub(crate) fn reset(&self) {
-            self.publish(None, 0.0);
-        }
+    pub(crate) fn reset(&self) {
+        self.publish(None, 0.0);
     }
 
     pub fn read(&self, bus: BusId) -> Option<BusHdrInspection> {
@@ -174,13 +171,10 @@ fn approach(current: f32, target: f32, seconds: f32, time_constant: f32) -> f32 
 fn reduction_gain(reduction_db: f32) -> f32 {
     10.0_f32.powf(-reduction_db / 20.0)
 }
-test_access! {
-
 /// The value a fade reaches `frames` from now, leaving the fade where it is.
 pub(crate) fn fade_after(fade: &FadeState, frames: usize) -> f32 {
     fade.clone()
         .advance_frames(u32::try_from(frames).unwrap_or(u32::MAX))
-}
 }
 
 fn hop_count(frames: usize) -> usize {
@@ -190,26 +184,20 @@ fn hop_count(frames: usize) -> usize {
 fn hop_end(hop: usize, frames: usize) -> usize {
     ((hop + 1) * HOP_FRAMES).min(frames)
 }
-test_access! {
-
 /// Each hop of a chunk, with the frames from the chunk's start to the hop's end.
 pub(crate) fn hop_ends(frames: usize) -> impl Iterator<Item = (usize, usize)> {
     (0..hop_count(frames)).map(move |hop| (hop, hop_end(hop, frames)))
-}
 }
 
 fn hop_stride(limits: RenderLimits) -> usize {
     hop_count(limits.max_frames) + 1
 }
-test_access! {
-
 /// One row per bus, one column per hop of the largest chunk.
 #[derive(Debug)]
 pub(super) struct HopTables {
     knots: DspBuffer<f32>,
     levels: DspBuffer<f32>,
     stride: usize,
-}
 }
 
 impl HopTables {
@@ -230,16 +218,13 @@ impl HopTables {
         &self.knots[bus * self.stride..][..self.stride]
     }
 }
-test_access! {
-
 #[derive(Debug)]
-pub(crate) struct HdrWindows {
+pub struct HdrWindows {
     windows: DspBuffer<Window>,
     tables: HopTables,
     frames: usize,
     active: bool,
     engaged: bool,
-}
 }
 
 impl HdrWindows {
@@ -260,53 +245,35 @@ impl HdrWindows {
     pub(super) fn install_tables(&mut self, tables: HopTables) {
         self.tables = tables;
     }
-    test_access! {
-
-        pub(super) fn reset(&mut self) {
-            self.windows.fill(Window::OFF);
-            self.active = false;
-            self.engaged = false;
-        }
+    pub(super) fn reset(&mut self) {
+        self.windows.fill(Window::OFF);
+        self.active = false;
+        self.engaged = false;
     }
 
-    test_access! {
-
-        #[cfg(feature = "test-support")]
-        pub(crate) fn chunk_frames(&self) -> usize {
-            self.frames
-        }
+    #[cfg(feature = "test-support")]
+    pub fn chunk_frames(&self) -> usize {
+        self.frames
     }
 
-    test_access! {
-
-        /// Whether the pre-pass has work this chunk.
-        pub(crate) fn active(&self) -> bool {
-            self.active
-        }
+    /// Whether the pre-pass has work this chunk.
+    pub fn active(&self) -> bool {
+        self.active
     }
 
-    test_access! {
-
-        pub(crate) fn config(&self, bus: usize) -> Option<HdrConfig> {
-            self.windows[bus].config
-        }
+    pub fn config(&self, bus: usize) -> Option<HdrConfig> {
+        self.windows[bus].config
     }
 
-    test_access! {
-
-        pub(crate) fn reduction_db(&self, bus: usize) -> f32 {
-            self.windows[bus].reduction_db
-        }
+    pub fn reduction_db(&self, bus: usize) -> f32 {
+        self.windows[bus].reduction_db
     }
-    test_access! {
 
-
-        pub(crate) fn restore(&mut self, bus: usize, config: Option<HdrConfig>, reduction_db: f32) {
-            let window = &mut self.windows[bus];
-            window.config = config;
-            window.reduction_db = reduction_db;
-            self.active |= config.is_some() || reduction_db != 0.0;
-        }
+    pub fn restore(&mut self, bus: usize, config: Option<HdrConfig>, reduction_db: f32) {
+        let window = &mut self.windows[bus];
+        window.config = config;
+        window.reduction_db = reduction_db;
+        self.active |= config.is_some() || reduction_db != 0.0;
     }
 
     /// Pair the windows with the routes their voices climb.
@@ -324,7 +291,7 @@ impl HdrWindows {
 
     /// Note a voice's level on its own bus at the end of a hop. The loudest
     /// voice sets the level, not the sum.
-    pub(crate) fn observe(&mut self, bus: usize, hop: usize, level: f32) {
+    pub fn observe(&mut self, bus: usize, hop: usize, level: f32) {
         let slot = &mut self.tables.levels[bus * self.tables.stride + hop];
         *slot = slot.max(level);
     }
@@ -343,36 +310,30 @@ impl HdrWindows {
         }
     }
 }
-test_access! {
-
 #[derive(Clone, Copy)]
 pub(crate) struct VoiceWindows<'a> {
     windows: &'a HdrWindows,
     routes: &'a [BusRoute],
-}
 }
 
 impl VoiceWindows<'_> {
     pub(crate) fn engaged(&self) -> bool {
         self.windows.engaged
     }
-    test_access! {
-
-        /// Scale one voice's block by every window above its bus. The block starts
-        /// at the chunk's first frame and may end before its last.
-        pub(crate) fn apply(&self, bus: usize, samples: &mut [f32], channels: usize) {
-            let mut index = bus;
-            loop {
-                match self.windows.windows[index].gain {
-                    WindowGain::Unity => {}
-                    WindowGain::Steady(gain) => samples.iter_mut().for_each(|sample| *sample *= gain),
-                    WindowGain::Ramp => self.windows.ramp(index, samples, channels),
-                }
-                let Some(parent) = self.routes[index].parent else {
-                    return;
-                };
-                index = parent as usize;
+    /// Scale one voice's block by every window above its bus. The block starts
+    /// at the chunk's first frame and may end before its last.
+    pub fn apply(&self, bus: usize, samples: &mut [f32], channels: usize) {
+        let mut index = bus;
+        loop {
+            match self.windows.windows[index].gain {
+                WindowGain::Unity => {}
+                WindowGain::Steady(gain) => samples.iter_mut().for_each(|sample| *sample *= gain),
+                WindowGain::Ramp => self.windows.ramp(index, samples, channels),
             }
+            let Some(parent) = self.routes[index].parent else {
+                return;
+            };
+            index = parent as usize;
         }
     }
 }

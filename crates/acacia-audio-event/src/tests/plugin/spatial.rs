@@ -12,9 +12,9 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     let voice = state.play(&clip, &Default::default()).unwrap();
     let mut settings = AudioSourceSettings {
         instances: vec![voice],
-        listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 0x80,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
         },
         ..Default::default()
     };
@@ -38,7 +38,7 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     update(&mut state, &settings);
     assert_eq!(
         state.voice_listeners(voice).unwrap(),
-        acacia_audio_dsp::spatial::listeners::ListenerSelection::default()
+        acacia_audio_spatial::spatial::listeners::ListenerSelection::default()
     );
     assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { .. }));
     update(&mut state, &settings);
@@ -150,7 +150,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
     let mut cache = AudioSourceVelocityCache::default();
     let settings = AudioSourceSettings {
         instances: vec![VoiceId(1)],
-        cone: Some(acacia_audio_dsp::spatial::cone::DirectionalCone::default()),
+        cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
         ..Default::default()
     };
     acacia_audio_device::state::track_source(

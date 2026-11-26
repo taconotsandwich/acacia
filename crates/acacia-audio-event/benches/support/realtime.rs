@@ -1,16 +1,17 @@
+use acacia_audio_clock::Fade;
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_dsp::stream::source::StreamSource;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
 use acacia_audio_mixer::mixer::{
-    diagnostics::AudioDiagnostics,
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
 };
-use acacia_audio_mixer::stream::worker::StreamDriver;
-use acacia_audio_mixer::stream::worker::StreamOpen;
-use acacia_audio_mixer::voice::{fade::Fade, source::VoiceSource};
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_voice::stream::worker::StreamDriver;
+use acacia_audio_voice::stream::worker::StreamOpen;
+use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -136,7 +137,7 @@ fn wav(timed: bool) -> StreamSource {
 pub fn run(timed: bool) {
     #[cfg(all(target_os = "macos", feature = "test-support"))]
     if timed {
-        acacia_audio_device::testing::configure_render_thread()
+        acacia_audio_io::testing::configure_render_thread()
             .expect("the benchmark must use the production render-thread QoS");
     }
     for matrix in [false, true] {
@@ -175,8 +176,8 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
             PLAYS / 2,
             diagnostics.clone(),
             reclaim_rx,
-            Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
-            acacia_audio_mixer::mixer::RenderLimits::new(FRAMES, 2),
+            Arc::new(acacia_audio_clock::DspClock::new(RATE)),
+            acacia_audio_core::RenderLimits::new(FRAMES, 2),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -193,7 +194,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                     )
                     .unwrap()
                 }),
-                monitor: Some(acacia_audio_mixer::voice::monitor::VoiceMonitor::default()),
+                monitor: Some(acacia_audio_voice::voice::monitor::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,
                 volume: 0.01,
@@ -222,7 +223,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                         codec: acacia_audio_core::AudioCodec::Wav,
                         source_rate: 44_100,
                         channels: 2,
-                        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+                        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                             ring_ms: 1_500,
                             decode_frames: 1024,
                             ..Default::default()
@@ -344,7 +345,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
 }
 
 fn wait_for_buffers(
-    monitors: &[acacia_audio_mixer::voice::stream::StreamingVoiceMonitor],
+    monitors: &[acacia_audio_voice::voice::stream::StreamingVoiceMonitor],
     frames: usize,
 ) {
     for _ in 0..10_000_000 {

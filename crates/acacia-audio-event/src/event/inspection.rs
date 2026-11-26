@@ -6,7 +6,7 @@ use crate::inspection::{
 use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterFlags};
 
 impl AudioEvents {
-    pub(crate) fn inspect_events(&self) -> AudioEventsInspection {
+    pub fn inspect_events(&self) -> AudioEventsInspection {
         let instances = self
             .instances
             .iter()

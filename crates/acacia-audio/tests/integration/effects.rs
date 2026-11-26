@@ -1,7 +1,7 @@
-use acacia_audio::ffi::*;
 use acacia_audio::{
     AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
 };
+use acacia_audio_ffi::*;
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -42,7 +42,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         )
         .unwrap();
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
     let blank = FfiAudioEffectHandle { slot: 0, ..UNSET };
     let effect = enter_world(&mut world, |_| {
@@ -181,7 +181,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
     enter_world(&mut world, |_| {
         assert_eq!(
@@ -296,7 +296,7 @@ fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_out
     let (tx, _rx) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     let slot = enter_world(&mut world, |_| {
         assert_eq!(
             kept(UNSET, |out| acacia_audio_bus_add_effect(0, 255, out)),
@@ -342,7 +342,7 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     let untouched = FfiAudioCpuCost {
         avg_micros: 7,
         max_micros: 7,
@@ -416,7 +416,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_effect(
             BusId(0),
@@ -479,7 +479,7 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
                 let Some(value) = value.float() else {
@@ -494,7 +494,7 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         ((index == 0).then_some(self.0)).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {
@@ -514,7 +514,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
-    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     enter_world(&mut world, |scope| {
         assert_eq!(
             kept(UNSET, |out| acacia_audio_bus_add_effect(
@@ -560,7 +560,7 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let waiting = mixer
         .add_effect(
             acacia_audio::BusId(0),

@@ -1,5 +1,6 @@
 use super::support::audio_world;
-use acacia_audio::{AudioInspection, AudioState, ffi::*};
+use acacia_audio::{AudioInspection, AudioState};
+use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

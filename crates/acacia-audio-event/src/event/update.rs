@@ -1,14 +1,15 @@
 use super::runtime::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::BeatNotice;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_mixer::clock::BeatNotice;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_loader::Handle;
 
 impl AudioEvents {
@@ -21,7 +22,7 @@ impl AudioEvents {
         mut resolve_event: impl FnMut(
             &str,
         ) -> Result<
-            Handle<acacia_audio_device::AudioEventDefinition>,
+            Handle<acacia_audio_event_model::AudioEventDefinition>,
             AudioError,
         >,
         mut resolve_snapshot: impl FnMut(
@@ -189,7 +190,7 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
-                .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample);
+                .map(acacia_audio_clock::ScheduledTime::dsp_sample);
             if observation.status.phase
                 == acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing
             {

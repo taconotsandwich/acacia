@@ -1,6 +1,6 @@
 use super::*;
-use crate::voice::time_stretch::mapping::{SourceFrame, StreamFrame};
-use crate::voice::time_stretch::processor::InputFrame;
+use acacia_audio_voice::voice::time_stretch::mapping::{SourceFrame, StreamFrame};
+use acacia_audio_voice::voice::time_stretch::processor::InputFrame;
 
 pub(super) fn frame(
     voice: &mut ActiveVoice,

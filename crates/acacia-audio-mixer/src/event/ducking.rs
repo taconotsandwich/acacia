@@ -1,4 +1,4 @@
-use crate::Fade;
+use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

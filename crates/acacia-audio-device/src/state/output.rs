@@ -1,8 +1,8 @@
 //! The output device behind the state: what is open, and requests to move
 //! it that the plugin applies between frames.
 
-use crate::output::AudioOutputFormat;
 use acacia_audio_core::AudioError;
+use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::backend::AudioBackend;
 use acacia_audio_mixer::backend::AudioBackendInternal;
 
@@ -106,9 +106,9 @@ impl AudioState {
     /// The renderer's fixed rate and channel count, including offline output.
     /// Device switches convert from this format; DSP samples and PCM taps keep
     /// using it. `None` when no renderer has been installed.
-    pub fn mix_format(&self) -> Option<acacia_audio_mixer::pcm::AudioPcmFormat> {
+    pub fn mix_format(&self) -> Option<acacia_audio_pcm::AudioPcmFormat> {
         self.render_resources()
-            .map(|resources| acacia_audio_mixer::pcm::AudioPcmFormat {
+            .map(|resources| acacia_audio_pcm::AudioPcmFormat {
                 sample_rate: resources.sample_rate,
                 channels: resources.limits.out_channels as u16,
             })
@@ -136,7 +136,7 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         validate_device_request(device, backend)?;
         if cfg!(target_arch = "wasm32") && !self.output_device_selection_supported() {
-            return Err(web_error());
+            return Err(acacia_audio_mixer::backend::web_error());
         }
         if self.runtime_control.is_none() {
             return Err(AudioError::Device("audio has no output runtime".into()));
@@ -187,40 +187,22 @@ pub fn validate_device_request(
     Ok(())
 }
 
-pub fn web_error() -> AudioError {
-    AudioError::Device("output device selection is not supported by this browser output".into())
-}
-test_access! {
-
 #[derive(Default)]
-pub(crate) struct OutputState {
+pub struct OutputState {
     haptics: haptics::HapticBuses,
     objects: objects::AudioObjects,
-#[cfg(feature="test-support")]
+    #[cfg(feature = "test-support")]
     pub secondaries: Vec<secondary::SecondaryOutput>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     secondaries: Vec<secondary::SecondaryOutput>,
 }
-}
 
-pub trait AudioStateInternal: Sized {
-    fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool);
-
-    fn output_access(&self) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError>;
-
-    fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode>;
-
-    fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend);
-
-    fn set_output_error(&mut self, error: Option<String>);
-
-    fn set_output_format(&mut self, output: Option<AudioOutputFormat>);
-
-    fn take_output_request(&mut self) -> Option<OutputRequest>;
-}
-
-impl AudioStateInternal for AudioState {
-    fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool) {
+impl AudioState {
+    pub(crate) fn finish_output_mode(
+        &mut self,
+        mode: acacia_audio_mixer::AudioOutputMode,
+        succeeded: bool,
+    ) {
         if self.pending_output_mode == Some(mode) {
             self.pending_output_mode = None;
         }
@@ -229,7 +211,9 @@ impl AudioStateInternal for AudioState {
         }
     }
 
-    fn output_access(&self) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError> {
+    pub(crate) fn output_access(
+        &self,
+    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
         self.runtime_control
             .as_ref()
             .filter(|control| control.current_generation() == self.runtime_generation)
@@ -237,25 +221,25 @@ impl AudioStateInternal for AudioState {
             .ok_or_else(|| AudioError::Device("audio renderer is unavailable or retired".into()))
     }
 
-    fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode> {
+    pub(crate) fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode> {
         self.pending_output_mode
     }
 
-    fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend) {
+    pub(crate) fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend) {
         self.runtime_config.output_device = device;
         self.runtime_config.output_backend = Some(backend);
         self.runtime_config.output_mode = acacia_audio_mixer::AudioOutputMode::Realtime;
     }
 
-    fn set_output_error(&mut self, error: Option<String>) {
+    pub(crate) fn set_output_error(&mut self, error: Option<String>) {
         self.output_error = error;
     }
 
-    fn set_output_format(&mut self, output: Option<AudioOutputFormat>) {
+    pub(crate) fn set_output_format(&mut self, output: Option<AudioOutputFormat>) {
         self.output = output;
     }
 
-    fn take_output_request(&mut self) -> Option<OutputRequest> {
+    pub(crate) fn take_output_request(&mut self) -> Option<OutputRequest> {
         self.pending_output_device.take()
     }
 }

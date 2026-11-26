@@ -1,24 +1,23 @@
 use super::*;
-use crate::test_effect::TypedEffect;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
 fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
-    let mut h = Harness::new();
+    let (mut h, mut audio) = harness(SpeakerLayout::mono());
     let bus = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-    let voice = h._audio.play(&clip, &PlayOptions::default()).unwrap();
-    let voice_effect = h
-        ._audio
+    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice_effect = audio
         .add_custom_effect(voice, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     h.drain();
-    let memory = h._audio.memory();
+    let memory = audio.memory();
     for category in [None, Some(AudioMemoryCategory::Dsp)] {
         let baseline = memory.usage(category).reserved_bytes;
         memory.set_limit(category, baseline).unwrap();
@@ -28,7 +27,7 @@ fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
                 Err(AudioError::MemoryBudget { available: 0, .. })
             ));
             assert!(matches!(
-                h._audio.set_effect_param(voice_effect, 3, &[2; 16][..]),
+                audio.set_effect_param(voice_effect, 3, &[2; 16][..]),
                 Err(AudioError::MemoryBudget { available: 0, .. })
             ));
         });
@@ -36,32 +35,24 @@ fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
         assert_eq!(memory.usage(category).reserved_bytes, baseline);
         assert!(h.receiver.is_empty());
         assert_eq!(h.mixer.effect_param(bus, 3), Some((&[1][..]).into()));
-        assert_eq!(
-            h._audio.effect_param(voice_effect, 3),
-            Some((&[1][..]).into())
-        );
+        assert_eq!(audio.effect_param(voice_effect, 3), Some((&[1][..]).into()));
         memory.set_limit(category, u64::MAX).unwrap();
     }
-    h._audio
-        .set_effect_param(voice_effect, 3, &[3][..])
-        .unwrap();
+    audio.set_effect_param(voice_effect, 3, &[3][..]).unwrap();
     h.mixer.set_effect_param(bus, 3, &[4][..]).unwrap();
-    assert_eq!(
-        h._audio.effect_param(voice_effect, 3),
-        Some((&[3][..]).into())
-    );
+    assert_eq!(audio.effect_param(voice_effect, 3), Some((&[3][..]).into()));
     assert_eq!(h.mixer.effect_param(bus, 3), Some((&[4][..]).into()));
 }
 
 #[test]
 fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
-    let mut h = Harness::new();
+    let (mut h, audio) = harness(SpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     h.drain();
-    let memory = h._audio.memory();
+    let memory = audio.memory();
     let original = h.mixer.effect(effect).unwrap().values[3].clone();
     let baseline = memory.usage(None).reserved_bytes;
     let mut bytes = [3; 16];
@@ -102,7 +93,7 @@ fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
 
 #[test]
 fn rejected_effect_data_queue_updates_release_new_storage() {
-    let mut h = Harness::new();
+    let (mut h, audio) = harness(SpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -111,7 +102,7 @@ fn rejected_effect_data_queue_updates_release_new_storage() {
     for _ in 0..32 {
         h.mixer.set_effect_param(effect, 0, 0.5).unwrap();
     }
-    let memory = h._audio.memory();
+    let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     assert!(matches!(
         h.mixer.set_effect_param(effect, 3, &[7; 16][..]),

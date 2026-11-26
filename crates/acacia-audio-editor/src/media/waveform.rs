@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use acacia_audio::stream::decoder::{AudioDecoder, open_bytes};
+use acacia_audio_codec::stream::decoder::{AudioDecoder, open_bytes};
 
 use crate::preview::codec_of;
 

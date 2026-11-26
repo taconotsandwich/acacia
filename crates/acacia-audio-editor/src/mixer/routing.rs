@@ -2,11 +2,11 @@
 //! taps, its sidechain, and its VCA. Each is checked whole against the rules
 //! of the mixer before the first edit reaches the file.
 
-use acacia_audio::AudioConfig;
+use acacia_audio::{AudioConfig, SendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
-    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SendTap,
-    config::SidechainConfig, config::VcaConfig,
+    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SidechainConfig,
+    config::VcaConfig,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;

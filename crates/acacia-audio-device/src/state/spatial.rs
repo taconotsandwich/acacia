@@ -2,12 +2,13 @@ use std::collections::HashMap;
 
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::spatial::paths::VoicePaths;
-use acacia_audio_dsp::{
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_spatial::spatial::paths::VoicePaths;
+use acacia_audio_spatial::{
     schema::AudioDiffractionSettings, spatial::cone::DirectionalCone,
     spatial::occlusion::OcclusionParams,
 };
-use acacia_audio_mixer::{command::AudioCommand, voice::source::VoiceState};
+use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod rooms;
@@ -137,7 +138,7 @@ pub(crate) struct SpatialState {
     /// Only voices with a route; absent means no route was published.
     paths: HashMap<VoiceId, VoicePaths>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    zones: HashMap<acacia_core::Entity, acacia_audio_dsp::reverb_zone::ReverbZoneId>,
+    zones: HashMap<acacia_core::Entity, acacia_audio_spatial::reverb_zone::ReverbZoneId>,
     issues: Vec<String>,
     diffraction: AudioDiffractionSettings,
 }

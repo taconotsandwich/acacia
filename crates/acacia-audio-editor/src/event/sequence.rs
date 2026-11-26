@@ -2,7 +2,7 @@
 //! it nests among them.
 
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
-use acacia_audio_device::{event::sequence::SequenceMode, event::sequence::SequenceSettings};
+use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

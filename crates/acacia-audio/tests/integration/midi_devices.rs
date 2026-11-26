@@ -1,4 +1,4 @@
-use acacia_audio::ffi::*;
+use acacia_audio_ffi::*;
 use acacia_scripting_core::{
     FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus,
     FfiMidiOutputStatus, FfiMidiQueueStatus, StatusCode, abi::Out,

@@ -7,10 +7,16 @@ impl MixerEngine {
             AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
             AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
             AudioCommand::TransitionGroup(group) => {
-                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES + 1)
+                2 + group
+                    .old
+                    .len()
+                    .min(acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1)
             }
             AudioCommand::PlayGroup(group) => {
-                1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
+                1 + 2 * group
+                    .commands
+                    .len()
+                    .min(acacia_audio_voice::voice::group::MAX_GROUP_VOICES)
             }
             AudioCommand::Captured(captured) => captured
                 .command
@@ -23,7 +29,7 @@ impl MixerEngine {
     #[allow(clippy::result_large_err)]
     pub(super) fn apply_captured_command(
         &mut self,
-        mut captured: Box<crate::command_capture::CapturedCommand>,
+        mut captured: Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, MixerEngine>>,
     ) -> Result<(), AudioCommand> {
         if captured.command.is_none() {
             if !self.reclaimer.prepare_objects(2) {

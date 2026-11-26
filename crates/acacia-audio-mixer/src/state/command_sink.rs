@@ -4,7 +4,8 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use crate::{DspClock, mixer::diagnostics::AudioDiagnostics};
+use acacia_audio_clock::DspClock;
+use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[derive(Clone)]
 pub struct CommandSink {
@@ -14,7 +15,7 @@ pub struct CommandSink {
     pub generation: u64,
     pub clock: Arc<DspClock>,
     pub memory: acacia_audio_core::AudioMemory,
-    pub capture: Arc<crate::command_capture::CaptureSlot>,
+    pub capture: Arc<dyn acacia_audio_capture_api::CommandRecorder<AudioCommand>>,
 }
 
 impl CommandSink {
@@ -37,9 +38,22 @@ impl CommandSink {
                 .map(|control| control.generation.as_ref()),
             self.generation,
             &self.clock,
-            &self.capture,
+            self.capture.as_ref(),
             command,
         )
+    }
+}
+
+impl acacia_audio_clock::ports::DeadlineSink for CommandSink {
+    fn memory(&self) -> &acacia_audio_core::AudioMemory {
+        self.memory()
+    }
+
+    fn publish_deadline_update(
+        &self,
+        update: acacia_audio_clock::clock::deadline::DeadlineUpdate,
+    ) -> Result<(), acacia_audio_core::AudioError> {
+        self.send(AudioCommand::UpdateMusicalDeadlines(update))
     }
 }
 
@@ -50,10 +64,10 @@ pub fn send_command(
     runtime: Option<&AtomicU64>,
     generation: u64,
     clock: &DspClock,
-    capture: &crate::command_capture::CaptureSlot,
+    capture: &dyn acacia_audio_capture_api::CommandRecorder<AudioCommand>,
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
-    let result = capture.submit(command, clock.current_samples(), |command| {
+    let result = capture.submit(command, clock.current_samples(), &mut |command| {
         send_uncaptured(sender, runtime, generation, command)
     });
     if result.is_err() {

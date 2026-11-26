@@ -1,20 +1,18 @@
 use super::*;
-use crate::PlaybackState;
-use crate::clock::deadline::ScheduledTimeInternal;
-use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::FadeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use crate::mixer::reclaim::Reclaim;
 
-use crate::voice::fade::{Fade, FadeShape};
-test_access! {
-
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::FadeShape;
 /// A stop waiting for its sample on the output clock.
 #[derive(Debug)]
-pub(crate) struct PendingStop {
-    pub at: crate::ScheduledTime,
+pub struct PendingStop {
+    pub at: acacia_audio_clock::ScheduledTime,
     pub fade: Fade,
     pub started: bool,
-}
 }
 
 impl ActiveVoice {
@@ -73,7 +71,7 @@ impl MixerEngine {
     pub(super) fn stop_voice_at(
         &mut self,
         voice_id: VoiceId,
-        at: crate::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
         fade: Fade,
     ) {
         let now = self.clock.current_samples();
@@ -81,10 +79,10 @@ impl MixerEngine {
             .scheduled_voices
             .get_mut(&voice_id)
             .and_then(|scheduled| match scheduled.voice.start_at.as_ref() {
-                Some(crate::ScheduledTime::DspSample(sample)) => Some(*sample),
+                Some(acacia_audio_clock::ScheduledTime::DspSample(sample)) => Some(*sample),
                 _ => None,
             });
-        let fixed_cancel = matches!(&at, crate::ScheduledTime::DspSample(_))
+        let fixed_cancel = matches!(&at, acacia_audio_clock::ScheduledTime::DspSample(_))
             && fixed_start.is_some_and(|start| at.dsp_sample() <= start);
         if at.dsp_sample() <= now || fixed_cancel {
             if self.voice_mut(&voice_id).is_some() {
@@ -107,8 +105,13 @@ impl MixerEngine {
         }
     }
 
-    fn retire_stop(&mut self, voice_id: VoiceId, at: crate::ScheduledTime, fade: Fade) {
-        if matches!(&at, crate::ScheduledTime::Musical(_)) {
+    fn retire_stop(
+        &mut self,
+        voice_id: VoiceId,
+        at: acacia_audio_clock::ScheduledTime,
+        fade: Fade,
+    ) {
+        if matches!(&at, acacia_audio_clock::ScheduledTime::Musical(_)) {
             self.reclaimer
                 .defer(Reclaim::Command(crate::AudioCommand::StopVoiceAt {
                     voice_id,

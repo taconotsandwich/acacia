@@ -38,33 +38,33 @@ pub(crate) fn exists(
         1 => gated_component_exists!(
             1,
             feature = "dimension-3d",
-            acacia_audio::AudioSource3D,
+            acacia_audio_mixer::components::AudioSource3D,
             world
-                .get_component::<acacia_audio::AudioSource3D>(entity)
+                .get_component::<acacia_audio_mixer::components::AudioSource3D>(entity)
                 .is_some()
         ),
         2 => gated_component_exists!(
             2,
             feature = "dimension-3d",
-            acacia_audio::AudioListener3D,
+            acacia_audio_spatial::AudioListener3D,
             world
-                .get_component::<acacia_audio::AudioListener3D>(entity)
+                .get_component::<acacia_audio_spatial::AudioListener3D>(entity)
                 .is_some()
         ),
         54 => gated_component_exists!(
             54,
             feature = "dimension-2d",
-            acacia_audio::AudioSource2D,
+            acacia_audio_mixer::components::AudioSource2D,
             world
-                .get_component::<acacia_audio::AudioSource2D>(entity)
+                .get_component::<acacia_audio_mixer::components::AudioSource2D>(entity)
                 .is_some()
         ),
         55 => gated_component_exists!(
             55,
             feature = "dimension-2d",
-            acacia_audio::AudioListener2D,
+            acacia_audio_spatial::AudioListener2D,
             world
-                .get_component::<acacia_audio::AudioListener2D>(entity)
+                .get_component::<acacia_audio_spatial::AudioListener2D>(entity)
                 .is_some()
         ),
         _ => None,

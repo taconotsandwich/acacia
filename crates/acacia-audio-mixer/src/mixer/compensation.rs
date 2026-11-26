@@ -8,7 +8,7 @@ use super::topology::{GraphLayout, MAX_BUSES};
 
 use super::voice_table::{MAX_PHYSICAL_VOICES, VoiceTable};
 
-use crate::SendTap;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -43,13 +43,10 @@ pub mod delay;
 #[cfg(not(feature = "test-support"))]
 mod delay;
 use delay::{DelayLine, RouteKey};
-test_access! {
-
 pub(crate) struct MixBuffers<'a> {
     pub input: &'a [f32],
     pub output: &'a mut [f32],
     pub gain: f32,
-}
 }
 
 impl MixBuffers<'_> {
@@ -150,21 +147,18 @@ pub struct LatencyCompensation {
 }
 
 impl LatencyCompensation {
-    pub(crate) fn disable(&mut self) {
+    pub fn disable(&mut self) {
         self.enabled = false;
         self.active = false;
         self.meter.report(LatencyCompensationState::Disabled, 0);
         self.reset();
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            for history in &mut self.key_history {
-                history.range = 0..0;
-            }
-            for line in &mut self.lines {
-                line.reset();
-            }
+    pub(crate) fn reset(&mut self) {
+        for history in &mut self.key_history {
+            history.range = 0..0;
+        }
+        for line in &mut self.lines {
+            line.reset();
         }
     }
 
@@ -180,13 +174,7 @@ impl LatencyCompensation {
         }
     }
 
-    pub(crate) fn prepare(
-        &mut self,
-        graph: &BusGraph,
-        voices: &VoiceTable,
-        channels: usize,
-        rate: u32,
-    ) {
+    pub fn prepare(&mut self, graph: &BusGraph, voices: &VoiceTable, channels: usize, rate: u32) {
         self.processed = true;
         if !self.enabled {
             return;

@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_core::BusId;
-#[cfg(feature = "dimension-2d")]
-use acacia_audio_device::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
-use acacia_audio_device::AudioSourceSettings;
 use acacia_audio_device::AudioState;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_mixer::components::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::components::AudioSource3D;
+use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -60,7 +60,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let settings = AudioSourceSettings {
             sound: Some(handle),
             play_on_start: true,
-            cone: Some(acacia_audio_dsp::spatial::cone::DirectionalCone::default()),
+            cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
             ..Default::default()
         };
         if dimension == 3 {
@@ -118,18 +118,18 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         AudioSource3D {
             settings: AudioSourceSettings {
                 sound: Some(handle.clone()),
-                listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection {
+                listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
                     mask: 0x80,
-                    blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
+                    blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
                 },
                 play_on_start: true,
                 volume: 0.3,
                 playback_rate: 1.5,
-                time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+                time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
                     tempo: 0.75,
                     transpose_semitones: 7.0,
                     quality:
-                        acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
+                        acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
                 },
                 pan: -0.25,
                 loop_enabled: true,
@@ -157,17 +157,17 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     assert!(start.looping);
     assert_eq!(
         start.listeners,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 0x80,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
         }
     );
     assert_eq!(
         start.time_stretch.as_ref().unwrap().options,
-        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
+        acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
         }
     );
     let spatial = start.spatial.unwrap();
@@ -429,7 +429,7 @@ fn authored_id_only_handle_resolves_through_the_asset_server() {
     }
     let id = AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_audio_dsp::stream::wav::WavLoader);
+    server.register_loader(acacia_audio_codec::stream::wav::WavLoader);
     let registered = server.load_from_bytes::<AudioClip>(id, bytes.get_ref());
     assert_eq!(registered.state(), HandleState::Loaded);
     app.add_resource(server);

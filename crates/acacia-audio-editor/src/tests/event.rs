@@ -18,12 +18,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand,
     AudioConfig, AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection,
     AudioMixer, AudioPlugin, AudioState, BeatClock, Quantization, SnapshotData,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_script_rs::editor::AssetId;
 
@@ -70,7 +70,7 @@ impl Runtime {
         let config = AudioConfig::default();
         let (sender, commands) = crossbeam_channel::bounded(1024);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let beat = BeatClock::new(audio.clock_handle());
         let events = AudioEvents::new(&audio, 512, seed).unwrap();
         Self {

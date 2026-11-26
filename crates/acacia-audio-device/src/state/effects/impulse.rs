@@ -1,12 +1,9 @@
 use super::*;
-use crate::mixer::control::EffectLoadState;
-use crate::{
-    mixer::control::impulse_response::PendingImpulse,
-    mixer::control::impulse_response::next_pending,
-};
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
+use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next_pending};
 use acacia_loader::Handle;
 
 impl AudioState {

@@ -1,19 +1,22 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{
-    AudioEventDefinition, AudioMixer, AudioNotice, AudioState, Instrument, Marker, SelectionMode,
-    StealingMode, clock::beat_clock::BeatClock,
+use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{
+    AudioEventDefinition, Instrument, Marker, SelectionMode, StealingMode,
 };
 
+use acacia_audio_clock::Quantization;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    clock::Quantization, command::AudioCommand, config::AudioConfig, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData, voice::fade::Fade,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation,
+    event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
@@ -38,9 +41,6 @@ mod ducking;
 mod effects;
 #[path = "runtime/every_instrument.rs"]
 mod every_instrument;
-#[cfg(feature = "ffi")]
-#[path = "runtime/ffi_notices.rs"]
-mod ffi_notices;
 #[path = "runtime/language.rs"]
 mod language;
 #[path = "runtime/layer_seek.rs"]
@@ -101,7 +101,7 @@ impl Harness {
     fn with_config(config: AudioConfig, queue_capacity: usize) -> Self {
         let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
@@ -561,7 +561,7 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip() {
-    use acacia_audio_dsp::spatial::hrtf::PanningSpatializer;
+    use acacia_audio_spatial::spatial::hrtf::PanningSpatializer;
     let mut h = Harness::new(32);
     h.clip("tone", 4);
     h.audio

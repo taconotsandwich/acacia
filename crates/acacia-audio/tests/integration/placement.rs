@@ -1,8 +1,8 @@
-use acacia_audio::ffi::{
+use acacia_audio::{AudioClip, AudioCommand, AudioState, PlayOptions, VoiceId};
+use acacia_audio_ffi::{
     acacia_audio_voice_attach, acacia_audio_voice_key_off, acacia_audio_voice_set_position2d,
     acacia_audio_voice_set_position3d,
 };
-use acacia_audio::{AudioClip, AudioCommand, AudioState, PlayOptions, VoiceId};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

@@ -1,6 +1,7 @@
 use std::ops::DerefMut;
 
-use crate::config::SendTap;
+use crate::config::{BusSend, SidechainDuck};
+use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, BusId};
@@ -12,35 +13,6 @@ pub const MAX_BUSES: usize = 64;
 pub const MAX_DYNAMIC_SENDS: usize = 32;
 pub const MAX_CONFIG_SENDS: usize = 256;
 
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SidechainDuck {
-    pub key_bus: BusId,
-    pub threshold_db: f32,
-    pub ratio: f32,
-    pub attack_ms: f32,
-    pub release_ms: f32,
-}
-
-impl SidechainDuck {
-    fn valid(self) -> bool {
-        self.threshold_db.is_finite()
-            && self.ratio.is_finite()
-            && self.ratio >= 1.0
-            && self.attack_ms.is_finite()
-            && self.attack_ms >= 0.0
-            && self.release_ms.is_finite()
-            && self.release_ms >= 0.0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct BusSend {
-    pub source: u16,
-    pub target: u16,
-    pub level: f32,
-    pub tap: SendTap,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BusRoute {
     pub id: BusId,
@@ -51,18 +23,9 @@ pub struct BusRoute {
 
 #[derive(Debug, PartialEq)]
 pub struct GraphLayout<R = DspBuffer<BusRoute>, S = DspBuffer<Option<BusSend>>> {
-    #[cfg(feature = "test-support")]
     pub routes: R,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) routes: R,
-    #[cfg(feature = "test-support")]
     pub sends: S,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) sends: S,
-    #[cfg(feature = "test-support")]
     pub order: [u16; MAX_BUSES],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) order: [u16; MAX_BUSES],
 }
 
 impl<R, S> GraphLayout<R, S>
@@ -73,63 +36,60 @@ where
     pub fn index(&self, id: BusId) -> Option<usize> {
         self.routes.iter().position(|r| r.id == id)
     }
-    test_access! {
-
-        pub(crate) fn restore_recorded(
-            &mut self,
-            sends: &[Option<BusSend>],
-            sidechains: &[Option<SidechainDuck>],
-        ) -> Result<(), AudioError> {
-            if sends.len() != self.sends.len() || sidechains.len() != self.routes.len() {
-                return Err(invalid("invalid recorded routing shape"));
-            }
-            for (index, send) in sends.iter().enumerate() {
-                let Some(send) = send else { continue };
-                if send.source as usize >= self.routes.len()
-                    || send.target as usize >= self.routes.len()
-                    || !send.level.is_finite()
-                    || send.level < 0.0
-                    || sends[..index].iter().flatten().any(|other| {
-                        other.source == send.source
-                            && other.target == send.target
-                            && other.tap == send.tap
-                    })
-                {
-                    return Err(invalid("invalid or duplicate recorded send"));
-                }
-            }
-            if sidechains
-                .iter()
-                .flatten()
-                .any(|duck| !duck.valid() || self.index(duck.key_bus).is_none())
-            {
-                return Err(invalid("invalid recorded sidechain"));
-            }
-            let mut routes = [BusRoute {
-                id: BusId(0),
-                parent: None,
-                vca: None,
-                sidechain: None,
-            }; MAX_BUSES];
-            let mut candidate_sends = [None; MAX_CONFIG_SENDS + MAX_DYNAMIC_SENDS];
-            let mut restored = GraphLayout {
-                routes: &mut routes[..self.routes.len()],
-                sends: &mut candidate_sends[..self.sends.len()],
-                order: self.order,
-            };
-            restored.routes.copy_from_slice(&self.routes);
-            restored.sends.copy_from_slice(sends);
-            for (route, sidechain) in restored.routes.iter_mut().zip(sidechains) {
-                route.sidechain = *sidechain;
-            }
-            if !restored.reorder() {
-                return Err(invalid("recorded routing contains a cycle"));
-            }
-            self.routes.copy_from_slice(restored.routes);
-            self.sends.copy_from_slice(restored.sends);
-            self.order = restored.order;
-            Ok(())
+    pub fn restore_recorded(
+        &mut self,
+        sends: &[Option<BusSend>],
+        sidechains: &[Option<SidechainDuck>],
+    ) -> Result<(), AudioError> {
+        if sends.len() != self.sends.len() || sidechains.len() != self.routes.len() {
+            return Err(invalid("invalid recorded routing shape"));
         }
+        for (index, send) in sends.iter().enumerate() {
+            let Some(send) = send else { continue };
+            if send.source as usize >= self.routes.len()
+                || send.target as usize >= self.routes.len()
+                || !send.level.is_finite()
+                || send.level < 0.0
+                || sends[..index].iter().flatten().any(|other| {
+                    other.source == send.source
+                        && other.target == send.target
+                        && other.tap == send.tap
+                })
+            {
+                return Err(invalid("invalid or duplicate recorded send"));
+            }
+        }
+        if sidechains
+            .iter()
+            .flatten()
+            .any(|duck| !duck.valid() || self.index(duck.key_bus).is_none())
+        {
+            return Err(invalid("invalid recorded sidechain"));
+        }
+        let mut routes = [BusRoute {
+            id: BusId(0),
+            parent: None,
+            vca: None,
+            sidechain: None,
+        }; MAX_BUSES];
+        let mut candidate_sends = [None; MAX_CONFIG_SENDS + MAX_DYNAMIC_SENDS];
+        let mut restored = GraphLayout {
+            routes: &mut routes[..self.routes.len()],
+            sends: &mut candidate_sends[..self.sends.len()],
+            order: self.order,
+        };
+        restored.routes.copy_from_slice(&self.routes);
+        restored.sends.copy_from_slice(sends);
+        for (route, sidechain) in restored.routes.iter_mut().zip(sidechains) {
+            route.sidechain = *sidechain;
+        }
+        if !restored.reorder() {
+            return Err(invalid("recorded routing contains a cycle"));
+        }
+        self.routes.copy_from_slice(restored.routes);
+        self.sends.copy_from_slice(restored.sends);
+        self.order = restored.order;
+        Ok(())
     }
 
     // This runs on both sides of the queue. Every temporary is fixed on the stack.
@@ -230,11 +190,8 @@ where
         }
     }
 }
-test_access! {
-
 fn invalid(message: &str) -> AudioError {
     AudioError::InvalidBus(message.into())
-}
 }
 
 fn validate_gain(db: f32) -> Result<(), AudioError> {

@@ -86,7 +86,7 @@ impl AudioEvents {
         let timeline = &instance.definition.timeline;
         let entries = timeline.markers.len() + timeline.actions.len();
         // Bound scanning work as well as queue size after a delayed game update.
-        let keep = acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES
+        let keep = acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES
             .checked_div(entries)
             .unwrap_or(0) as u64;
         let skipped = cycles.saturating_sub(keep);

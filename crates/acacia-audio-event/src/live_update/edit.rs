@@ -1,14 +1,16 @@
-use acacia_audio_device::state::source_graph::AudioStateInternal as _;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::SendTap;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
+use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspValue};
-use acacia_audio_mixer::{
-    EffectHandle, EffectTarget, clock::Quantization, config::SendTap, event::AudioEventId,
-    source_graph::GraphValue, voice::fade::Fade,
-};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
+use acacia_audio_source_graph::GraphValue;
 
 mod delivery;
 mod mix;
@@ -26,7 +28,7 @@ pub enum AudioLiveEdit {
         voice: VoiceId,
         graph_id: u64,
         definition: Box<acacia_audio_device::source_graph::SourceGraphDefinition>,
-        options: acacia_audio_mixer::source_graph::SourceGraphOptions,
+        options: acacia_audio_source_graph::SourceGraphOptions,
         at: u64,
         fade: Fade,
     },
@@ -198,7 +200,7 @@ pub struct AudioLiveContext<'a> {
     pub mixer: &'a mut AudioMixer,
     pub events: Option<&'a mut AudioEvents>,
     pub beat: Option<&'a mut BeatClock>,
-    pub input: Option<&'a acacia_audio_device::AudioInput>,
+    pub input: Option<&'a acacia_audio_io::AudioInput>,
     pub processors: Option<&'a acacia_audio_device::processor::AudioProcessors>,
     /// Who keeps this game's command captures, if anyone does.
     pub capture: Option<&'a mut (dyn AudioLiveCaptureHost + 'a)>,
@@ -257,7 +259,9 @@ impl AudioLiveEdit {
                 context.audio.check_graph_replacement(*voice, *graph_id)?;
                 let graph = definition.prepare(
                     &context.audio.memory(),
-                    context.processors,
+                    context
+                        .processors
+                        .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
                     context.audio.clock_handle().sample_rate(),
                     *options,
                     |key| {

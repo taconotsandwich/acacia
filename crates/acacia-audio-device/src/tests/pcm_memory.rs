@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, AudioMemoryCategory, BusId};
-use acacia_audio_mixer::pcm::{AudioPcmOptions, AudioPcmSubscription};
 use acacia_audio_mixer::{AudioCommand, AudioConfig};
+use acacia_audio_pcm::{AudioPcmOptions, AudioPcmSubscription};
 use std::sync::Arc;
 
 fn start(
@@ -35,7 +35,7 @@ fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact(
             };
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let mut audio = AudioState::new(sender.clone(), &config);
-            let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+            let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             let clip = acacia_audio_core::AudioClip::buffered(
                 Arc::from([0.25; 8]),
                 48_000,

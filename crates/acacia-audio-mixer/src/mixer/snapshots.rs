@@ -1,6 +1,7 @@
-use super::snapshot_ramp::{SnapshotCover, SnapshotLayer, SnapshotMix, SnapshotRamp};
-use crate::Fade;
+use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use crate::event::SnapshotData;
+use acacia_audio_clock::Fade;
+use acacia_audio_core::SnapshotCover;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
 
@@ -15,20 +16,17 @@ pub mod registration;
 #[cfg(not(feature = "test-support"))]
 mod registration;
 use std::sync::Arc;
-test_access! {
-
-struct SnapshotActivation {
-#[cfg(feature="test-support")]
+pub struct SnapshotActivation {
+    #[cfg(feature = "test-support")]
     pub data: Arc<Definition>,
-#[cfg(not(feature="test-support"))]
+    #[cfg(not(feature = "test-support"))]
     data: Arc<Definition>,
     manual: Option<SnapshotClaim>,
-#[cfg(feature="test-support")]
-    pub owners: DspVec<(crate::AudioEventId, SnapshotClaim)>,
-#[cfg(not(feature="test-support"))]
-    owners: DspVec<(crate::AudioEventId, SnapshotClaim)>,
+    #[cfg(feature = "test-support")]
+    pub owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
+    #[cfg(not(feature = "test-support"))]
+    owners: DspVec<(acacia_audio_core::AudioEventId, SnapshotClaim)>,
     order: u64,
-}
 }
 
 impl SnapshotActivation {
@@ -37,29 +35,29 @@ impl SnapshotActivation {
             .iter()
             .chain(self.owners.iter().map(|(_, claim)| claim))
     }
-    test_access! {
-
-        fn weight(&self, sample: u64) -> f32 {
-            self.claims()
-                .map(|claim| claim.ramp.weight_at(sample))
-                .fold(0.0, f32::max)
-        }
+    pub fn weight(&self, sample: u64) -> f32 {
+        self.claims()
+            .map(|claim| claim.ramp.weight_at(sample))
+            .fold(0.0, f32::max)
     }
 
     fn audible(&self, sample: u64) -> bool {
         self.claims().any(|claim| claim.audible(sample))
     }
 }
-test_access! {
-
-struct SnapshotClaim {
+pub struct SnapshotClaim {
     held: bool,
     ramp: SnapshotRamp,
 }
-}
 
 impl SnapshotClaim {
-    fn new(from: f32, target: f32, start_at: crate::ScheduledTime, rate: u32, fade: Fade) -> Self {
+    fn new(
+        from: f32,
+        target: f32,
+        start_at: acacia_audio_clock::ScheduledTime,
+        rate: u32,
+        fade: Fade,
+    ) -> Self {
         Self {
             held: true,
             ramp: SnapshotRamp {
@@ -134,7 +132,7 @@ impl Snapshots {
     pub fn release(
         &mut self,
         name: &str,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         sample: u64,
         rate: u32,
         fade: Fade,
@@ -153,7 +151,7 @@ impl Snapshots {
     pub fn set_intensity(
         &mut self,
         name: &str,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_core::AudioEventId,
         sample: u64,
         rate: u32,
         intensity: f32,

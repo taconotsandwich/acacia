@@ -8,9 +8,8 @@
 //! double quotes, with `\"`, `\\`, `\n` and `\r` inside them.
 
 use acacia_audio::Fade;
-use acacia_audio_device::{
-    event::music_switch::MusicRuleMatch, event::music_switch::MusicTransitionRule,
-    event::stinger::MusicSync,
+use acacia_audio_event_model::{
+    music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync,
 };
 
 use crate::document::Diagnostic;

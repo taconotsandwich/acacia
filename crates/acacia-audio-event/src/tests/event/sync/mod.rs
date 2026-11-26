@@ -1,17 +1,18 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::Timeline;
-use acacia_audio_device::{
-    AudioEventDefinition, AudioMixer, AudioState, Instrument, StealingMode,
-    clock::beat_clock::BeatClock,
-};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_event_model::Timeline;
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    clock::Quantization, command::AudioCommand, config::AudioConfig, event::AudioEventId,
-    event::automation::Automation, event::automation::AutomationTarget,
-    event::snapshot::SnapshotData, voice::fade::Fade,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation,
+    event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
@@ -46,7 +47,7 @@ impl Harness {
         let config = AudioConfig::default();
         let (sender, receiver) = crossbeam_channel::bounded(256);
         let audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());

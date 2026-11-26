@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::{AudioClip, AudioCodec};
 use acacia_audio_device::AudioState;
-use acacia_audio_device::state::play::group::AudioStateInternal as _;
+use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
 use std::sync::Arc;

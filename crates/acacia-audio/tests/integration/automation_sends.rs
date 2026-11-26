@@ -1,5 +1,5 @@
-use acacia_audio::ffi::*;
 use acacia_audio::*;
+use acacia_audio_ffi::*;
 use acacia_ecs::world::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -65,7 +65,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
         )
         .unwrap();
     rx.recv().unwrap();
-    let mixer = AudioMixer::new(&state, &config).unwrap();
+    let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let mut world = World::new();
     world.insert_resource(state);
     world.insert_resource(mixer);

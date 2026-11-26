@@ -1,0 +1,39 @@
+[package]
+name = "acacia-audio-codec"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+wav = ["dep:hound", "acacia-audio-core/wav"]
+vorbis = ["dep:lewton"]
+flac = ["symphonia/flac"]
+mp3 = ["symphonia/mp3"]
+opus = ["dep:ropus", "dep:ogg"]
+qoa = []
+
+[dependencies]
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+serde.workspace = true
+hound = { workspace = true, optional = true }
+lewton = { workspace = true, optional = true }
+symphonia.workspace = true
+symphonia-bundle-mp3.workspace = true
+ropus = { workspace = true, optional = true }
+ogg = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+hound.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[example]]
+name = "timing_meter"

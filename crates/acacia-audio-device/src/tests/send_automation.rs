@@ -1,10 +1,14 @@
 use crate::*;
+use acacia_audio_clock::Fade;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
 
+use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{
-    clock::AutomationHandle, clock::AutomationPoint, clock::ClockAutomationTarget,
-    command::AudioCommand, config::AudioConfig, config::BusConfig, config::SendTap,
-    state::options::PlayOptions, voice::fade::Fade, voice::fade::FadeShape,
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
+};
+use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
@@ -47,7 +51,7 @@ impl Harness {
         };
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut state = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(&state, &config).unwrap();
+        let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         mixer.set_bus_volume(BusId(10), 0.0, Fade::NONE).unwrap();
         mixer.set_bus_volume(BusId(11), 0.25, Fade::NONE).unwrap();
         let clip = AudioClip::buffered(Arc::from([0.25; 4]), 1_000, 1, 4, 0.004);

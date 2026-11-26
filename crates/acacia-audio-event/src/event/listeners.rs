@@ -1,7 +1,9 @@
 use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::{spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet};
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
+use acacia_audio_spatial::{
+    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
+};
 
 impl EventInstance {
     /// Local selection copied from the definition when the event is created.

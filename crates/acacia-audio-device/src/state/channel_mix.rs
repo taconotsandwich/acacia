@@ -1,7 +1,8 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, ChannelMixMatrix, VoiceId};
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::{command::AudioCommand, voice::source::VoiceState};
+use acacia_audio_voice::voice::source::VoiceState;
 
 impl AudioState {
     pub(crate) fn default_mix_matrix(

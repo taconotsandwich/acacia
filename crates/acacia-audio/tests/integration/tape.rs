@@ -1,5 +1,5 @@
 use acacia_audio::AudioCommand;
-use acacia_audio::ffi::*;
+use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::release_asset_handle;

@@ -1,13 +1,13 @@
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 
-use acacia_audio_dsp::dsp::DspEffect;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::{MAX_EFFECTS, dsp::DspEffect};
 
-use crate::mixer::RenderLimits;
+use acacia_audio_core::RenderLimits;
 
-use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_effects::cost::Stopwatch;
 
-use crate::mixer::effect_meter::EffectMeter;
+use acacia_audio_effects::cost::EffectMeter;
 use std::fmt;
 
 #[cfg(feature = "test-support")]
@@ -20,31 +20,18 @@ pub use parameters::PreparedEffect;
 pub mod preparation;
 pub use preparation::{EffectImpulse, EffectPreparation};
 
-pub const MAX_EFFECTS: usize = 8;
-test_access! {
-
 #[derive(Clone, Copy)]
-pub(crate) struct ProcessBlock {
+pub struct ProcessBlock {
     pub frames: usize,
     pub channels: usize,
     pub sample_rate: u32,
     pub dsp_sample: u64,
 }
-}
 
 pub struct EffectChain {
-    #[cfg(feature = "test-support")]
     pub order: EffectOrder,
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) order: EffectOrder,
-    #[cfg(feature = "test-support")]
     pub slots: [Option<PreparedEffect>; MAX_EFFECTS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) slots: [Option<PreparedEffect>; MAX_EFFECTS],
-    #[cfg(feature = "test-support")]
     pub bypass: [bool; MAX_EFFECTS],
-    #[cfg(not(feature = "test-support"))]
-    pub(crate) bypass: [bool; MAX_EFFECTS],
 }
 
 impl fmt::Debug for EffectChain {
@@ -71,22 +58,20 @@ impl Default for EffectChain {
 }
 
 impl EffectChain {
-    test_access! {
-        pub(crate) fn from_config(
-            config: &[DspEffectConfig],
-            limits: RenderLimits,
-            rate: u32,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Self, acacia_audio_core::AudioError> {
-            let mut chain = Self {
-                order: EffectOrder::from_count(config.len()),
-                ..Self::default()
-            };
-            for (slot, config) in chain.slots.iter_mut().zip(config) {
-                *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
-            }
-            Ok(chain)
+    pub fn from_config(
+        config: &[DspEffectConfig],
+        limits: RenderLimits,
+        rate: u32,
+        memory: &acacia_audio_core::AudioMemory,
+    ) -> Result<Self, acacia_audio_core::AudioError> {
+        let mut chain = Self {
+            order: EffectOrder::from_count(config.len()),
+            ..Self::default()
+        };
+        for (slot, config) in chain.slots.iter_mut().zip(config) {
+            *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
         }
+        Ok(chain)
     }
 
     /// Run every effect that is not bypassed and time each occupied slot
@@ -96,8 +81,8 @@ impl EffectChain {
         buffer: &mut [f32],
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
-        modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
-        sidechains: impl Fn(acacia_audio_core::BusId) -> Option<acacia_audio_dsp::DspSidechain<'a>>,
+        modulation: Option<&acacia_audio_voice::voice::modulation::block::ModulationBlock>,
+        sidechains: impl Fn(acacia_audio_core::BusId) -> Option<acacia_audio_effects::DspSidechain<'a>>,
         mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
         for &index in self.order.slots() {
@@ -134,7 +119,7 @@ impl EffectChain {
                 }
             }
         }
-        acacia_audio_dsp::dsp::flush_non_finite(buffer);
+        acacia_audio_effects::dsp::flush_non_finite(buffer);
     }
 
     pub(crate) fn latency_frames(&self) -> usize {
@@ -151,7 +136,7 @@ impl EffectChain {
 
     pub(crate) fn tail_frames(
         &self,
-        modulators: &crate::voice::effect_modulation::Modulators,
+        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
     ) -> usize {
         self.slots
             .iter()
@@ -165,12 +150,9 @@ impl EffectChain {
             })
             .fold(0usize, usize::saturating_add)
     }
-    test_access! {
-
-        pub(crate) fn reset(&mut self) {
-            for effect in self.slots.iter_mut().flatten() {
-                effect.processor.reset();
-            }
+    pub(crate) fn reset(&mut self) {
+        for effect in self.slots.iter_mut().flatten() {
+            effect.processor.reset();
         }
     }
 
@@ -184,12 +166,12 @@ impl EffectChain {
         &self,
         slot: usize,
         next: Option<&PreparedEffect>,
-        modulators: &mut crate::voice::effect_modulation::Modulators,
+        modulators: &mut acacia_audio_voice::voice::effect_modulation::Modulators,
     ) {
         if let Some(previous) = &self.slots[slot]
             && next.is_none_or(|next| !next.preserves_identity_of(previous))
         {
-            crate::voice::effect_modulation::retire_effect(
+            acacia_audio_voice::voice::effect_modulation::retire_effect(
                 modulators,
                 slot,
                 previous.processor.kind(),
@@ -197,25 +179,22 @@ impl EffectChain {
             );
         }
     }
-    test_access! {
-
-        pub(crate) fn sync_modulation(
-            &mut self,
-            modulators: &crate::voice::effect_modulation::Modulators,
-        ) {
-            for (slot, effect) in self.slots.iter_mut().enumerate() {
-                if let Some(effect) = effect {
-                    effect.sync_modulation(slot, modulators);
-                }
+    pub fn sync_modulation(
+        &mut self,
+        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
+    ) {
+        for (slot, effect) in self.slots.iter_mut().enumerate() {
+            if let Some(effect) = effect {
+                effect.sync_modulation(slot, modulators);
             }
         }
     }
 
-    pub(crate) fn set_param(
+    pub fn set_param(
         &mut self,
         slot: usize,
         index: usize,
-        value: acacia_audio_dsp::dsp::DspValue<'_>,
+        value: acacia_audio_effects::dsp::DspValue<'_>,
     ) {
         if let Some(effect) = self.slots.get_mut(slot).and_then(Option::as_mut) {
             effect.set_param(index, value);

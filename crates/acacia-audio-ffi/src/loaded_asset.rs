@@ -1,4 +1,4 @@
-use acacia_audio::{AudioClip, AudioClipLoadType};
+use acacia_audio_core::clip::{AudioClip, AudioClipLoadType};
 use acacia_scripting_ffi::ffi::asset::loaded::info::AudioClipInfo;
 use acacia_scripting_ffi::ffi::asset::loaded::register_loaded_asset_query;
 

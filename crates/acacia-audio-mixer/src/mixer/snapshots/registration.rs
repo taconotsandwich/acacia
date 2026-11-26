@@ -48,8 +48,8 @@ impl Snapshots {
     pub fn acquire(
         &mut self,
         data: Arc<SnapshotData>,
-        owner: crate::AudioEventId,
-        start_at: crate::ScheduledTime,
+        owner: acacia_audio_core::AudioEventId,
+        start_at: acacia_audio_clock::ScheduledTime,
         rate: u32,
         intensity: f32,
         fade: Fade,
@@ -71,8 +71,8 @@ impl Snapshots {
     fn activate_data(
         &mut self,
         data: Arc<Definition>,
-        owner: Option<crate::AudioEventId>,
-        start_at: crate::ScheduledTime,
+        owner: Option<acacia_audio_core::AudioEventId>,
+        start_at: acacia_audio_clock::ScheduledTime,
         rate: u32,
         intensity: f32,
         fade: Fade,
@@ -117,8 +117,8 @@ impl Snapshots {
 impl SnapshotActivation {
     fn acquire(
         &mut self,
-        owner: Option<crate::AudioEventId>,
-        start_at: crate::ScheduledTime,
+        owner: Option<acacia_audio_core::AudioEventId>,
+        start_at: acacia_audio_clock::ScheduledTime,
         rate: u32,
         intensity: f32,
         fade: Fade,

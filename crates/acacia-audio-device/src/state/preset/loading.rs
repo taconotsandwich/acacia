@@ -1,14 +1,15 @@
 use super::PresetApplication;
 use crate::AudioState;
-use crate::mixer::control::EffectLoadState;
-use crate::preset::assets::PendingAssets;
 use crate::state::TrackedVoice;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
+use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::dsp::chain::{EffectOrder, MAX_EFFECTS};
-use acacia_audio_mixer::voice::preset::AudioPreset;
+use acacia_audio_mixer::dsp::chain::EffectOrder;
+use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::preset::assets::PendingAssets;
+use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 use std::sync::Mutex;
 
@@ -37,45 +38,44 @@ struct PendingPreset {
     assets: PendingAssets,
     generations: [Option<u64>; MAX_EFFECTS],
     order: EffectOrder,
-    time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
 }
 
 impl PresetLoad {
-    test_access! {
-        pub(in crate::state) fn new(
-            application: PresetApplication,
-            preset: &AudioPreset,
-            tracked: &TrackedVoice,
-            initial: bool,
-            banks: &crate::AudioBanks,
-            memory: &AudioMemory,
-        ) -> Result<Self, AudioError> {
-            let assets = PendingAssets::new(preset, banks, memory)?;
-            let storage = memory.reserve(
-                AudioMemoryCategory::Dsp,
-                size_of::<Mutex<PendingPreset>>() as u64,
-            )?;
-            let pending = PendingPreset {
-                application,
-                assets,
-                generations: generations(tracked),
-                order: tracked.effect_order,
-                time_stretch: tracked.time_stretch,
-            };
-            Ok(Self {
-                state: EffectLoadState::Loading,
-                initial,
-                pending: Some(Box::new(Mutex::new(pending))),
-                storage: Some(storage),
-                error_storage: None,
-            })
-        }
+    pub(in crate::state) fn new(
+        application: PresetApplication,
+        preset: &AudioPreset,
+        tracked: &TrackedVoice,
+        initial: bool,
+        banks: &crate::AudioBanks,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let assets = PendingAssets::new(preset, banks, memory)?;
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            size_of::<Mutex<PendingPreset>>() as u64,
+        )?;
+        let pending = PendingPreset {
+            application,
+            assets,
+            generations: generations(tracked),
+            order: tracked.effect_order,
+            time_stretch: tracked.time_stretch,
+        };
+        Ok(Self {
+            state: EffectLoadState::Loading,
+            initial,
+            pending: Some(Box::new(Mutex::new(pending))),
+            storage: Some(storage),
+            error_storage: None,
+        })
     }
 
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
         self.pending = None;
         self.storage = None;
-        (self.state, self.error_storage) = crate::preset::assets::failure(error, memory);
+        (self.state, self.error_storage) =
+            acacia_audio_mixer_control::preset::assets::failure(error, memory);
     }
 }
 
@@ -113,7 +113,7 @@ impl AudioState {
                     || sender
                         .try_send(acacia_audio_mixer::command::AudioCommand::StopVoice {
                             voice_id: voice,
-                            fade: acacia_audio_mixer::voice::fade::Fade::NONE,
+                            fade: acacia_audio_clock::Fade::NONE,
                         })
                         .is_ok()
                 {
@@ -174,12 +174,9 @@ fn generations(tracked: &TrackedVoice) -> [Option<u64>; MAX_EFFECTS] {
             .map(|effect| effect.generation)
     })
 }
-test_access! {
-
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "voice preset",
         reason,
     }
-}
 }

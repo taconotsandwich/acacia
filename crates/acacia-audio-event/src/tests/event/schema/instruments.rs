@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_device::{schema::SequenceMode, schema::SequenceSettings};
+use acacia_audio_clock::Fade;
+use acacia_audio_event_model::{schema::SequenceMode, schema::SequenceSettings};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::voice::fade::Fade;
 
 #[test]
 fn container_types_round_trip() {
@@ -462,6 +462,6 @@ fn containers_keep_nested_rules_on_presets_and_quality() {
 
     let mut definition = surface_event(Instrument::Switch(switch()));
     definition.time_stretch.quality =
-        acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality;
+        acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality;
     assert_invalid(definition.validate(), "leaf events");
 }

@@ -155,14 +155,11 @@ impl AudioBackend {
             })
             .collect()
     }
-    test_access! {
-
-        pub(crate) fn host_id(self) -> Option<cpal::HostId> {
-            cpal::ALL_HOSTS
-                .iter()
-                .copied()
-                .find(|id| id.name().eq_ignore_ascii_case(self.id()))
-        }
+    pub fn host_id(self) -> Option<cpal::HostId> {
+        cpal::ALL_HOSTS
+            .iter()
+            .copied()
+            .find(|id| id.name().eq_ignore_ascii_case(self.id()))
     }
 }
 
@@ -178,6 +175,11 @@ impl crate::AudioConfig {
             ..self.clone()
         }
     }
+}
+
+/// The error a browser output without device selection reports.
+pub fn web_error() -> AudioError {
+    AudioError::Device("output device selection is not supported by this browser output".into())
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]

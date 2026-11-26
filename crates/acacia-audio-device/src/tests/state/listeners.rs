@@ -1,21 +1,22 @@
 use crate::*;
+use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_dsp::SpatialParams;
-use acacia_audio_dsp::{
+use acacia_audio_spatial::SpatialParams;
+use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
     spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
 };
 
-use acacia_audio_mixer::{
-    clock::ScheduledTime, command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::Fade,
-};
+use acacia_audio_clock::ScheduledTime;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_core::ConcurrencyOptions;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencyRule,
-    event::concurrency::ConcurrencySettings, state::options::Placement,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
+    state::options::Placement,
 };
 
 fn listener(x: f32) -> AudioListener {

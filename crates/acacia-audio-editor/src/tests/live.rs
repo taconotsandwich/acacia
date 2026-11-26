@@ -49,7 +49,7 @@ impl Audio {
         let config = AudioConfig::default();
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let state = AudioState::new(tx, &config);
-        let mixer = AudioMixer::new(&state, &config).unwrap();
+        let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         Self {
             state,
             mixer,

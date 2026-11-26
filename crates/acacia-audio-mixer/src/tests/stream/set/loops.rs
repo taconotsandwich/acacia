@@ -1,7 +1,9 @@
 use super::*;
-use crate::mixer::{limits::RenderLimits, state::MixerEngine};
-use crate::{AudioCommand, AudioConfig, VoiceSource, VoiceStart};
+use crate::mixer::state::MixerEngine;
+use crate::{AudioCommand, AudioConfig, VoiceStart};
+use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn paired_voice(
     set: &mut StreamSet,
@@ -20,7 +22,7 @@ fn paired_voice(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                 decode_frames: 1024,
                 // The synchronous fixture refills before one 64-frame callback; its
                 // 100-frame ring must target enough PCM to cover the whole callback.

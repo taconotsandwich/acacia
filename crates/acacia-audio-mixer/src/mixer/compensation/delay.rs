@@ -1,8 +1,4 @@
 use super::MixBuffers;
-test_access! {
-
-
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct RouteKey {
     pub owner: u32,
@@ -10,16 +6,12 @@ pub(super) struct RouteKey {
     pub tap: u8,
     pub epoch: u64,
 }
-}
-
-test_access! {
 
 #[derive(Debug, Default)]
 pub(super) struct DelayLine {
     pub(super) key: Option<RouteKey>,
     pub(super) delay: usize,
     pub(super) cursor: usize,
-}
 }
 
 impl DelayLine {

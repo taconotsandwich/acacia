@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
-use acacia_audio::ffi::{
+use acacia_audio::{AudioClip, AudioCommand, AudioState, Fade, PlayOptions, VoiceId};
+use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_voice_get_loop_region, acacia_audio_voice_get_looping,
     acacia_audio_voice_seek, acacia_audio_voice_set_loop_region, acacia_audio_voice_set_looping,
     acacia_audio_voice_stop_at,
 };
-use acacia_audio::{AudioClip, AudioCommand, AudioState, Fade, PlayOptions, VoiceId};
 use acacia_ecs::world::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;

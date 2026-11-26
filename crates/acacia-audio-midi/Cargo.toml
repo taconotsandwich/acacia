@@ -1,0 +1,24 @@
+[package]
+name = "acacia-audio-midi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = ["acacia-audio-clock/test-support"]
+wav = ["acacia-audio-codec/wav", "acacia-audio-core/wav"]
+
+[dependencies]
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+serde.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

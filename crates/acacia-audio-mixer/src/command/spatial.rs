@@ -1,5 +1,5 @@
 use acacia_audio_core::VoiceId;
-use acacia_audio_dsp::spatial::paths::VoicePaths;
+use acacia_audio_spatial::spatial::paths::VoicePaths;
 
 #[derive(Debug)]
 pub enum SpatialCommand {
@@ -13,9 +13,14 @@ pub enum SpatialCommand {
 impl SpatialCommand {
     pub(super) fn route_delivery(
         &mut self,
-        _queue: crate::voice::monitor::delivery::DeliveryQueue,
+        _queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
     ) {
     }
 
-    pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {}
+    pub(super) fn report_retired(
+        &self,
+        _state: acacia_audio_voice::voice::monitor::PlaybackState,
+        _sample: u64,
+    ) {
+    }
 }

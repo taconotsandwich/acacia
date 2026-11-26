@@ -1,6 +1,7 @@
 use crate::AudioEvents;
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::{AudioMixer, AudioNotice, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }

@@ -1,8 +1,10 @@
+use acacia_audio_clock::Fade;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencyRule,
-    event::concurrency::ConcurrencySettings, event::concurrency::MAX_CONCURRENCY_GROUPS,
-    event::concurrency::invalid, event::concurrency::validate_group,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
+    event::concurrency::MAX_CONCURRENCY_GROUPS, event::concurrency::invalid,
+    event::concurrency::validate_group,
 };
 
 pub mod decisions;
@@ -12,11 +14,11 @@ pub mod storage;
 
 #[cfg(not(feature = "test-support"))]
 mod storage;
-use super::AudioEventDefinition;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{voice::fade::Fade, voice::monitor::VoiceMonitor};
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
     ConcurrencyScope,
@@ -26,7 +28,7 @@ pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
 #[cfg(feature = "ffi")]
 pub const MAX_POLLED_DECISIONS: usize =
-    2 * acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
+    2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,7 +54,7 @@ pub struct Member {
     pub volume: f32,
     pub distance: f32,
     pub position: Option<glam::Vec3>,
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     pub protected: bool,
     pub monitor: Option<VoiceMonitor>,
 }
@@ -78,7 +80,7 @@ pub struct SharedConcurrency(Arc<Mutex<Concurrency>>);
 
 impl SharedConcurrency {
     pub fn new(
-        clock: Arc<acacia_audio_mixer::clock::DspClock>,
+        clock: Arc<acacia_audio_clock::DspClock>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         let storage = memory.reserve(
@@ -132,8 +134,8 @@ pub struct Concurrency {
         ConcurrencyDecision,
         Option<acacia_audio_core::memory::MemoryReservation>,
     )>,
-    pub clock: Arc<acacia_audio_mixer::clock::DspClock>,
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSet,
+    pub clock: Arc<acacia_audio_clock::DspClock>,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,
     pub members: Table<ConcurrencyPlayback, Member>,
     pub forced_stops: Table<ConcurrencyPlayback, Fade>,
@@ -151,7 +153,7 @@ impl Concurrency {
     pub fn set_listener(
         &mut self,
         index: usize,
-        listener: Option<acacia_audio_dsp::spatial::listeners::AudioListener>,
+        listener: Option<acacia_audio_spatial::spatial::listeners::AudioListener>,
     ) -> Result<(), AudioError> {
         self.listeners.set(index, listener)?;
         self.refresh_distances();

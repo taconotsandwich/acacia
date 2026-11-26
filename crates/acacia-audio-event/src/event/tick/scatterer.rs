@@ -1,8 +1,8 @@
 use super::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::AudioError;
-use acacia_audio_device::SelectionMode;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_core::AudioEventId;
+use acacia_audio_event_model::SelectionMode;
 
 impl AudioEvents {
     #[allow(clippy::too_many_arguments)]

@@ -9,6 +9,7 @@ use acacia_app::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
 };
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_audio_clock::SendTap;
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::Serialize;
@@ -22,6 +23,35 @@ pub fn db_to_linear(db: f32) -> f32 {
     } else {
         10.0_f32.powf(db / 20.0)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SidechainDuck {
+    pub key_bus: acacia_audio_core::BusId,
+    pub threshold_db: f32,
+    pub ratio: f32,
+    pub attack_ms: f32,
+    pub release_ms: f32,
+}
+
+impl SidechainDuck {
+    pub(crate) fn valid(self) -> bool {
+        self.threshold_db.is_finite()
+            && self.ratio.is_finite()
+            && self.ratio >= 1.0
+            && self.attack_ms.is_finite()
+            && self.attack_ms >= 0.0
+            && self.release_ms.is_finite()
+            && self.release_ms >= 0.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BusSend {
+    pub source: u16,
+    pub target: u16,
+    pub level: f32,
+    pub tap: SendTap,
 }
 
 #[cfg(feature = "test-support")]
@@ -51,8 +81,8 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap,
-    SidechainConfig, VcaConfig,
+    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig,
+    VcaConfig,
 };
 use table::AudioConfigTable;
 
@@ -66,18 +96,18 @@ pub struct AudioConfig {
     pub virtual_voices: u32,
     pub command_queue_capacity: usize,
     pub stream_ring_ms: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_decode_frames")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_decode_frames")]
     pub stream_decode_frames: u32,
     /// Maximum bytes per filesystem read for encoded playback streams.
     pub stream_read_chunk_bytes: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_refill_percent")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_refill_percent")]
     pub stream_refill_percent: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_prebuffer_percent")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_prebuffer_percent")]
     pub stream_prebuffer_percent: u32,
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
-    pub spatializer: acacia_audio_dsp::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
     pub buses: Vec<BusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]
@@ -133,11 +163,12 @@ impl Default for AudioConfig {
             virtual_voices: 512,
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
-            stream_decode_frames: acacia_audio_dsp::stream::buffers::default_decode_frames(),
-            stream_read_chunk_bytes: acacia_audio_dsp::stream::buffers::default_read_chunk_bytes(),
-            stream_refill_percent: acacia_audio_dsp::stream::buffers::default_refill_percent(),
-            stream_prebuffer_percent: acacia_audio_dsp::stream::buffers::default_prebuffer_percent(
+            stream_decode_frames: acacia_audio_codec::stream::buffers::default_decode_frames(),
+            stream_read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(
             ),
+            stream_refill_percent: acacia_audio_codec::stream::buffers::default_refill_percent(),
+            stream_prebuffer_percent:
+                acacia_audio_codec::stream::buffers::default_prebuffer_percent(),
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),
@@ -180,8 +211,6 @@ impl Default for AudioConfig {
         }
     }
 }
-test_access! {
-
 fn deserialize_finite_float<'de, D>(deserializer: D) -> Result<f32, D::Error>
 where
     D: Deserializer<'de>,
@@ -199,9 +228,6 @@ where
         )))
     }
 }
-}
-
-test_access! {
 
 /// The editor writes an empty string for a cleared field; it means the
 /// host default, as an absent field does.
@@ -211,7 +237,6 @@ where
 {
     let device = Option::<String>::deserialize(deserializer)?;
     Ok(device.filter(|id| !id.trim().is_empty()))
-}
 }
 
 fn output_row<T: DeserializeOwned + Default>(table: &Table, key: &str) -> Result<T, SettingsError> {

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyDecision;
 use acacia_audio_device::ConcurrencyDecisionKind;
@@ -6,13 +8,11 @@ use acacia_audio_device::ConcurrencyDiagnostics;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::ConcurrencyReason;
 use acacia_audio_device::ConcurrencyScope;
-use acacia_audio_device::StealingMode;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::event::concurrency::ConcurrencyOptions;
+use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_voice::voice::monitor::PlaybackState;
 
 #[test]
 fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback() {

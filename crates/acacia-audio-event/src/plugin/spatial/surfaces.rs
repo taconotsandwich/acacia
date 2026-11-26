@@ -1,7 +1,7 @@
 //! Surface materials named by scene components, read from a bank or loaded on
 //! first use.
 
-use acacia_audio_device::bank::dependencies::AudioBanksInternal as _;
+use acacia_audio_bank::AudioBanksInternal as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
-use acacia_audio_dsp::{
+use acacia_audio_spatial::{
     schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial,
     spatial::occlusion::OcclusionParams,
 };

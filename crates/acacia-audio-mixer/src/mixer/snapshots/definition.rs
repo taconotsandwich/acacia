@@ -3,12 +3,9 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::{ops::Deref, sync::Arc};
-test_access! {
-
-pub(super) struct Definition {
+pub struct Definition {
     data: SnapshotData,
     _storage: MemoryReservation,
-}
 }
 
 impl Definition {

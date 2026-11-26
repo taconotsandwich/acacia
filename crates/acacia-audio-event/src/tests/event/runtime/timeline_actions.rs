@@ -1,15 +1,15 @@
 use super::*;
-use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::EventCommand;
-use acacia_audio_device::EventTransition;
-use acacia_audio_device::Instrument;
-use acacia_audio_device::Marker;
-use acacia_audio_device::Region;
-use acacia_audio_device::TimelineAction;
-use acacia_audio_device::TransitionDestination;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::EventCommand;
+use acacia_audio_event_model::EventTransition;
+use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::Marker;
+use acacia_audio_event_model::Region;
+use acacia_audio_event_model::TimelineAction;
+use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -375,47 +375,4 @@ fn timeline_reference_cycles_and_marker_overflow_fail_without_unbounded_dispatch
             .contains("overflow")
     );
     assert_eq!(h.events.global_parameter("cue"), Some(0.0));
-}
-
-#[cfg(feature = "ffi")]
-#[test]
-fn managed_abi_pause_and_seek_control_action_delivery() {
-    use crate::ffi::event::{
-        acacia_audio_event_pause, acacia_audio_event_resume,
-        acacia_audio_event_set_timeline_position,
-    };
-    use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::ffi::world_ptr::enter_world;
-    let mut h = Harness::new(32);
-    h.clip("tone", 48_000);
-    let id = begin(&mut h, source(vec![action(0.125, 1.0), action(0.5, 2.0)]));
-    h.render(1);
-    h.tick();
-    for paused in [true, false] {
-        let mut world = acacia_ecs::World::new();
-        world.insert_resource(std::mem::replace(
-            &mut h.events,
-            AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
-        ));
-        enter_world(&mut world, |_| {
-            if paused {
-                assert_eq!(acacia_audio_event_pause(id.0), StatusCode::Ok);
-                assert_eq!(
-                    acacia_audio_event_set_timeline_position(id.0, 0.5),
-                    StatusCode::Ok
-                );
-            } else {
-                assert_eq!(acacia_audio_event_resume(id.0), StatusCode::Ok);
-            }
-        })
-        .expect("no world is bound");
-        h.events = world.remove_resource::<AudioEvents>().unwrap();
-        h.tick();
-        h.render(128);
-        h.tick();
-        assert_eq!(
-            h.events.global_parameter("cue"),
-            Some(if paused { 0.0 } else { 2.0 })
-        );
-    }
 }
