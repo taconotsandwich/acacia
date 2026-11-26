@@ -54,8 +54,8 @@ use glam::{Mat4, Quat, Vec3};
 
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
-use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
-use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, ParticleSystemExt};
+use crate::effect::{RenderMode, SubEmitterEventDesc};
+use crate::emitter::{EmitterState, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, ParticleDimension};
 #[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;
@@ -69,16 +69,16 @@ use crate::gpu::{
     GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
     decide_admission, lut_texels, sort_mode, step_frame,
 };
-#[cfg(feature = "particles2d")]
+#[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
 use crate::particles2d::GpuParticleSystem2D;
-#[cfg(feature = "particles3d")]
+#[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
 use crate::particles3d::GpuParticleSystem3D;
+#[cfg(feature = "particles3d")]
+use crate::render::resolve_mesh_geometry;
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
     try_resolve_effect_ref,
 };
-#[cfg(feature = "particles3d")]
-use crate::render::{resolve_mesh_geometry, vfx_camera_mask_3d};
 #[cfg(feature = "particles2d")]
 use crate::render::{vfx_camera_mask_2d, vfx_camera_position_2d};
 #[cfg(feature = "particles3d")]
@@ -98,6 +98,7 @@ include!("render_gpu/state.rs");
 #[cfg(not(target_arch = "wasm32"))]
 include!("render_gpu/readback.rs");
 include!("render_gpu/compute.rs");
+include!("render_gpu/registry.rs");
 include!("render_gpu/schedule.rs");
 include!("render_gpu/encode.rs");
 #[cfg(feature = "particles2d")]

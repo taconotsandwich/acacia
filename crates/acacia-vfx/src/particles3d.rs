@@ -19,6 +19,20 @@ pub type Particle3D = Particle<Vec3>;
 /// [`EmitParams`] for a 3D particle system.
 pub type EmitParams3D = EmitParams<Vec3>;
 
+pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
+    crate::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem3D>(
+        world,
+        |world, entity| {
+            world
+                .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+                .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
+                    (transform.position, transform.rotation)
+                })
+        },
+        crate::render::vfx_camera_mask_3d,
+    );
+}
+
 /// Register the [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] node
 /// descriptors.
 pub fn register_particle_system_3d_descriptors(registry: &mut acacia_node::NodeComponentRegistry) {

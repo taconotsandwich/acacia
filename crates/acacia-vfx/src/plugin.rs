@@ -76,6 +76,7 @@ impl Plugin for VfxPlugin {
                 .register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
             app.world
                 .register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+            crate::particles3d::register_gpu_executor(&mut app.world);
         }
         #[cfg(feature = "particles2d")]
         {
@@ -83,6 +84,7 @@ impl Plugin for VfxPlugin {
                 .register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
             app.world
                 .register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+            crate::particles2d::register_gpu_executor(&mut app.world);
         }
 
         // Node serialization descriptors so the systems resolve under their

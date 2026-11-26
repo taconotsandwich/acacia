@@ -19,6 +19,32 @@ pub type Particle2D = Particle<Vec2>;
 /// [`EmitParams`] for a 2D particle system.
 pub type EmitParams2D = EmitParams<Vec2>;
 
+pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
+    crate::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem2D>(
+        world,
+        |world, entity| {
+            world
+                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                .map_or((glam::Vec3::ZERO, glam::Quat::IDENTITY), |transform| {
+                    (
+                        transform.position.extend(0.0),
+                        glam::Quat::from_rotation_z(transform.rotation),
+                    )
+                })
+        },
+        |world| {
+            let cameras = acacia_render2d::camera2d_render_jobs(world);
+            if cameras.is_empty() {
+                u32::MAX
+            } else {
+                cameras
+                    .iter()
+                    .fold(0, |mask, camera| mask | camera.camera.culling_mask)
+            }
+        },
+    );
+}
+
 /// Register the [`CpuParticleSystem2D`] and [`GpuParticleSystem2D`] node
 /// descriptors.
 pub fn register_particle_system_2d_descriptors(registry: &mut acacia_node::NodeComponentRegistry) {

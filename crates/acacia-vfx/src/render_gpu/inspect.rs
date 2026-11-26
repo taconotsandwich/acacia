@@ -18,7 +18,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 /// frame, in world space and draw order, read back blocking. `None` while
 /// the emitter holds no device slot. Engine tests only: it stalls the device.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_gpu_pool<C: GpuEmitterComponent>(
+fn read_gpu_pool<C: ParticleSystemComponent>(
     world: &World,
     entity: Entity,
 ) -> Option<Vec<crate::Particle<C::Vec>>> {
@@ -26,10 +26,10 @@ fn read_gpu_pool<C: GpuEmitterComponent>(
     let gpu = world.get_resource::<GpuDevice>()?.clone();
     let state = world.get_resource::<GpuParticleState>()?;
     let emitter = world.get_component::<C>(entity)?;
-    let core = emitter.emitter_core();
+    let core = emitter.core();
     let id = GpuEmitterId {
         entity,
-        dimension: C::DIMENSION,
+        dimension: C::Vec::DIMENSION,
         instance: core.gpu.instance,
     };
     let pool = &state.slots.get(&id)?.main.pool;
