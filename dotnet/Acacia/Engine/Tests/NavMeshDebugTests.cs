@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
@@ -72,7 +73,7 @@ public class NavMeshDebugTests
     }
 
     [Fact]
-    public void NavMeshDebug_Surface_Exposes_Public_API()
+    public void NavigationDebug_Surface_Exposes_Public_API()
     {
         // Reflect over the API surface to lock the public shape without
         // invoking any native calls.
@@ -80,9 +81,9 @@ public class NavMeshDebugTests
         Assert.NotNull(config.GetProperty("Enabled"));
         Assert.NotNull(config.GetProperty("Flags"));
         Assert.NotNull(config.GetProperty("OverlayAlpha"));
-        var t = typeof(NavMeshDebug3D);
-        Assert.NotNull(t.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(t.GetMethod("GetStats"));
+        var world = typeof(NavigationWorld3D);
+        Assert.NotNull(world.GetProperty("LoadedAgentTypes"));
+        Assert.NotNull(world.GetMethod("NavmeshStats", new[] { typeof(int) }));
     }
 
     // NOTE: tests that invoke the native runtime live in the Rust

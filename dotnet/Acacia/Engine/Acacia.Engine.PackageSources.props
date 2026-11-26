@@ -576,7 +576,7 @@
     <Compile Include="Enablement/ShadowCaster2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
-    <Compile Include="Navigation2D/NavMesh2D.cs" />
+    <Compile Include="Navigation2D/NavigationWorld2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
     <Compile Include="Enablement/NavMeshAgent2D.g.cs" />
     <Compile Include="Navigation2D/NavMeshHit2D.cs" />
@@ -588,14 +588,14 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
     <Compile Include="Navigation/NavDebugConfig.cs" />
-    <Compile Include="Navigation/NavMesh.cs" />
+    <Compile Include="Navigation/NavAreaCosts.cs" />
     <Compile Include="Navigation/NavigationGuards.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
     <Compile Include="Navigation/NavMeshBuilder3D.cs" />
-    <Compile Include="Navigation/NavMeshDebug3D.cs" />
-    <Compile Include="Navigation/TiledNavMesh3D.cs" />
-    <Compile Include="Navigation3D/NavMesh3D.cs" />
+    <Compile Include="Navigation/NavMeshStats3D.cs" />
+    <Compile Include="Navigation/TiledNavMesh.cs" />
+    <Compile Include="Navigation3D/NavigationWorld3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
     <Compile Include="Enablement/NavMeshAgent3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshHit3D.cs" />

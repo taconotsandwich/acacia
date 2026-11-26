@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Acacia.Engine.Navigation;
 
 /// <summary>
-/// Computed 2D navigation path returned by <c>NavMesh2D.FindPath</c>.
+/// Computed 2D navigation path returned by <c>NavigationWorld2D.FindPath</c>.
 /// Immutable; iterate <see cref="Waypoints"/> in order from start to goal.
 /// </summary>
 public readonly struct NavPath2D

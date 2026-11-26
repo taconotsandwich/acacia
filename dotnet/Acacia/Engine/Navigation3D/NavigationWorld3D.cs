@@ -8,103 +8,95 @@ namespace Acacia.Engine.Navigation3D;
 /// 3D navigation queries against the loaded navmeshes, using XYZ world
 /// coordinates. Mirrors the query surface of <c>UnityEngine.AI.NavMesh</c>.
 /// Use a <c>NavMeshAgent3D</c> on a node for path-following; this class is
-/// for one-off queries and 3D tiled baking. Area costs live on
-/// <see cref="NavMesh"/>.
+/// for one-off queries. Area costs live on <see cref="NavAreaCosts"/>.
 /// </summary>
-public static class NavMesh3D
+public static class NavigationWorld3D
 {
     /// <summary>
-    /// Bake a tile-aware navmesh from a <see cref="NavMeshBuilder3D"/> that has
-    /// already been populated with surfaces / obstacles / area modifiers /
-    /// off-mesh links. The resulting tiles are loaded into a fresh
-    /// <see cref="TiledNavMesh3D"/>; the caller takes ownership and is
-    /// responsible for disposing it.
+    /// The agent type ids whose navmesh is currently loaded. Returns an empty
+    /// array when no navmesh is loaded.
     /// </summary>
-    /// <param name="builder">Staged bake input. Must not be disposed.</param>
-    /// <param name="settings">Bake settings; pass <see cref="NavMesh.DefaultBakeSettings"/> for the spec defaults.</param>
-    /// <param name="tileSize">Uniform tile footprint (world units, &gt; 0).</param>
-    /// <param name="agentTypeId">Agent type identifier; baked into the tile metadata.</param>
-    /// <exception cref="ArgumentNullException">builder is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">tileSize is not strictly positive.</exception>
-    /// <exception cref="InvalidOperationException">The native bake call failed.</exception>
-    public static TiledNavMesh3D BakeTiled(
-        NavMeshBuilder3D builder,
-        FfiNavMeshBakeSettings3D settings,
-        float tileSize,
-        uint agentTypeId = 0u)
+    public static int[] LoadedAgentTypes
     {
-        if (builder is null) throw new ArgumentNullException(nameof(builder));
-        NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
-        NavigationGuards.RequireBakeSettings(settings, nameof(settings));
-
-        ulong iterHandle = NativeMethods.acacia_nav3d_builder_bake_tiled(
-            builder.Handle,
-            settings,
-            tileSize,
-            agentTypeId);
-        if (iterHandle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));
-
-        TiledNavMesh3D? mesh = null;
-        try
+        get
         {
-            int count = NativeMethods.acacia_nav_bake_tiled_count(iterHandle);
-            if (count < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"acacia_nav_bake_tiled_count returned {count}"));
-
-            mesh = new TiledNavMesh3D(tileSize, agentTypeId);
-            for (uint i = 0; i < (uint)count; i++)
+            unsafe
             {
-                int x = 0;
-                int z = 0;
-                uint byteLen = 0;
-                byte ok;
-                unsafe
+                uint capacity = 8;
+                while (true)
                 {
-                    ok = NativeMethods.acacia_nav_bake_tiled_get_tile(
-                        iterHandle,
-                        i,
-                        (IntPtr)(&x),
-                        (IntPtr)(&z),
-                        (IntPtr)(&byteLen));
-                }
-                if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_bake_tiled_get_tile)))
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe($"acacia_nav_bake_tiled_get_tile failed at index {i}"));
-
-                var buffer = new byte[byteLen];
-                int written;
-                unsafe
-                {
-                    fixed (byte* bufPtr = buffer)
+                    var buffer = new uint[capacity];
+                    uint required;
+                    fixed (uint* ptr = buffer)
                     {
-                        written = NativeMethods.acacia_nav_bake_tiled_copy_bytes(
-                            iterHandle,
-                            i,
-                            (IntPtr)bufPtr,
-                            byteLen);
+                        ThrowIfFailed(
+                            NativeMethods.acacia_nav3d_debug_loaded_agent_types(
+                                (IntPtr)ptr,
+                                capacity,
+                                (IntPtr)(&required)),
+                            "acacia_nav3d_debug_loaded_agent_types failed");
                     }
+                    if (required > capacity)
+                    {
+                        capacity = required;
+                        continue;
+                    }
+                    var result = new int[required];
+                    for (int i = 0; i < result.Length; i++)
+                        result[i] = (int)buffer[i];
+                    return result;
                 }
-                if (written < 0 || (uint)written != byteLen)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe(
-                            $"acacia_nav_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
-
-                mesh.LoadTile(buffer);
             }
+        }
+    }
 
-            // Reaching here transfers ownership of `mesh` to the caller.
-            var result = mesh;
-            mesh = null;
-            return result;
-        }
-        finally
+    /// <summary>
+    /// Read the navmesh statistics for the navmesh loaded for
+    /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
+    /// loaded for that agent type.
+    /// </summary>
+    public static NavMeshStats3D? NavmeshStats(int agentTypeId)
+    {
+        unsafe
         {
-            NativeMethods.acacia_nav_bake_tiled_destroy(iterHandle);
-            mesh?.Dispose();
+            FfiNavMeshStats3D stats = default;
+            byte ok = NativeMethods.acacia_nav3d_debug_get_stats(
+                (uint)agentTypeId,
+                (IntPtr)(&stats));
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NavmeshStats)))
+                return null;
+            return new NavMeshStats3D(
+                stats.EstimatedBytes,
+                stats.VertexCount,
+                stats.PolygonCount,
+                stats.OffMeshLinkCount,
+                new Vector3(stats.BoundsMin.X, stats.BoundsMin.Y, stats.BoundsMin.Z),
+                new Vector3(stats.BoundsMax.X, stats.BoundsMax.Y, stats.BoundsMax.Z));
         }
+    }
+
+    /// <summary>
+    /// Register <paramref name="mesh"/> with the world's navigation resource
+    /// for <paramref name="agentTypeId"/>. Tile loads and unloads become
+    /// visible to ECS agents on the next system tick.
+    /// </summary>
+    public static bool RegisterTiledNavmesh(uint agentTypeId, TiledNavMesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_world_register_tiled(agentTypeId, mesh.Handle),
+            nameof(RegisterTiledNavmesh));
+    }
+
+    /// <summary>
+    /// Unregister the tiled navmesh for <paramref name="agentTypeId"/>. Returns
+    /// <c>true</c> when an entry was removed.
+    /// </summary>
+    public static bool UnregisterTiledNavmesh(uint agentTypeId)
+    {
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId),
+            nameof(UnregisterTiledNavmesh));
     }
 
     /// <summary>
@@ -152,7 +144,7 @@ public static class NavMesh3D
                 }
                 if (written < 0)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"NavMesh3D.FindPath failed (rc={written})"));
+                        NativeErrors.Describe($"NavigationWorld3D.FindPath failed (rc={written})"));
                 if (count == 0)
                     return NavPath3D.Empty;
 
@@ -330,7 +322,7 @@ public static class NavMesh3D
             }
             if (written < 0)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"NavMesh3D async path read failed (rc={written})"));
+                    NativeErrors.Describe($"NavigationWorld3D async path read failed (rc={written})"));
             if (count == 0)
                 return NavPath3D.Empty;
 
@@ -347,6 +339,12 @@ public static class NavMesh3D
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
 
     private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit3D hit) =>
         new(

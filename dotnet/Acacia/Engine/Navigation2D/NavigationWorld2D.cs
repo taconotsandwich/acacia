@@ -7,10 +7,10 @@ namespace Acacia.Engine.Navigation2D;
 /// <summary>
 /// 2D navigation queries against the loaded navmeshes, using XY world
 /// coordinates. Use a <c>NavMeshAgent2D</c> on a node for path-following;
-/// this class is for one-off queries. Area costs and tiled baking live on
-/// <see cref="NavMesh"/>.
+/// this class is for one-off queries. Area costs live on
+/// <see cref="NavAreaCosts"/>.
 /// </summary>
-public static class NavMesh2D
+public static class NavigationWorld2D
 {
     /// <summary>
     /// Synchronously compute a path from <paramref name="start"/> to
@@ -54,7 +54,7 @@ public static class NavMesh2D
                 }
                 if (written < 0)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"NavMesh2D.FindPath failed (rc={written})"));
+                        NativeErrors.Describe($"NavigationWorld2D.FindPath failed (rc={written})"));
                 if (count == 0)
                     return NavPath2D.Empty;
 
@@ -228,7 +228,7 @@ public static class NavMesh2D
             }
             if (written < 0)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"NavMesh2D async path read failed (rc={written})"));
+                    NativeErrors.Describe($"NavigationWorld2D async path read failed (rc={written})"));
             if (count == 0)
                 return NavPath2D.Empty;
 

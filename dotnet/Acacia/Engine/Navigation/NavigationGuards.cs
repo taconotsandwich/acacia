@@ -76,17 +76,4 @@ internal static class NavigationGuards
         }
     }
 
-    internal static void RequireBakeSettings(FfiNavMeshBakeSettings3D settings, string name)
-    {
-        RequirePositive(settings.CellSize, name);
-        RequirePositive(settings.CellHeight, name);
-        RequireNonNegative(settings.MaxEdgeLength, name);
-        RequireNonNegative(settings.MaxSimplificationError, name);
-        if (settings.MaxVertsPerPoly < 3 || settings.MaxVertsPerPoly > 6)
-            throw new ArgumentOutOfRangeException(name, settings.MaxVertsPerPoly, "MaxVertsPerPoly must be between 3 and 6.");
-        RequireNonNegative(settings.DetailSampleDistance, name);
-        RequireNonNegative(settings.DetailSampleMaxError, name);
-        if (settings.TwoSidedSurfaces is not 0 and not 1)
-            throw new ArgumentOutOfRangeException(name, settings.TwoSidedSurfaces, "TwoSidedSurfaces must be 0 or 1.");
-    }
 }

@@ -1,13 +1,14 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Tests for <see cref="TiledNavMesh3D"/>. Mirrors the convention used by
+/// Tests for <see cref="TiledNavMesh"/>. Mirrors the convention used by
 /// <see cref="CollectionsSpatialMapTests"/>: argument-validation and
 /// reflective shape checks always run, but anything that reaches the
 /// <c>acacia_tiled_nav_*</c> FFI is gated behind
@@ -25,13 +26,13 @@ public class TiledNavMeshTests
     [Fact]
     public void Constructor_WithZeroTileSize_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh3D(0f, 0u));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(0f, 0u));
     }
 
     [Fact]
     public void Constructor_WithNegativeTileSize_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh3D(-1f, 0u));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(-1f, 0u));
     }
 
     [Fact]
@@ -39,13 +40,13 @@ public class TiledNavMeshTests
     {
         // NaN is not strictly greater than zero, so the wrapper rejects it
         // before reaching the native layer.
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh3D(float.NaN, 0u));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(float.NaN, 0u));
     }
 
     [Fact]
     public void Constructor_WithInfiniteTileSize_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh3D(float.PositiveInfinity, 0u));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(float.PositiveInfinity, 0u));
     }
 
     // ---------------------------------------------------------------------
@@ -55,9 +56,9 @@ public class TiledNavMeshTests
     [Fact]
     public void TiledNavMesh_Exposes_Public_API()
     {
-        var t = typeof(TiledNavMesh3D);
+        var t = typeof(TiledNavMesh);
         Assert.NotNull(t.GetConstructor(new[] { typeof(float), typeof(uint) }));
-        Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(ReadOnlySpan<byte>) }));
+        Assert.NotNull(t.GetMethod("LoadTileFromBytes", new[] { typeof(ReadOnlySpan<byte>) }));
         Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(int), typeof(int) }));
         Assert.NotNull(t.GetMethod("TryFindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(NavPath3D).MakeByRefType() }));
         Assert.NotNull(t.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3) }));
@@ -68,7 +69,7 @@ public class TiledNavMeshTests
     [Fact]
     public void TiledNavMesh_Is_Sealed_And_Public()
     {
-        var t = typeof(TiledNavMesh3D);
+        var t = typeof(TiledNavMesh);
         Assert.True(t.IsSealed);
         Assert.True(t.IsPublic);
     }
@@ -82,7 +83,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(64f, 0u);
+        using var mesh = new TiledNavMesh(64f, 0u);
         // Reaching this line proves the native handle was non-zero.
         Assert.NotNull(mesh);
     }
@@ -92,33 +93,33 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        var mesh = new TiledNavMesh3D(32f, 0u);
+        var mesh = new TiledNavMesh(32f, 0u);
         mesh.Dispose();
         var ex = Record.Exception(() => mesh.Dispose());
         Assert.Null(ex);
     }
 
     [Fact]
-    public void LoadTile_WithEmptyBytes_Throws()
+    public void LoadTileFromBytes_WithEmptyBytes_Throws()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // Empty span is rejected by the wrapper before touching the FFI;
         // documenting the contract here.
-        Assert.Throws<ArgumentException>(() => mesh.LoadTile(ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentException>(() => mesh.LoadTileFromBytes(ReadOnlySpan<byte>.Empty));
     }
 
     [Fact]
-    public void LoadTile_WithInvalidBytes_Throws()
+    public void LoadTileFromBytes_WithInvalidBytes_Throws()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // Random bytes will fail to decode at the native layer; the wrapper
         // surfaces ERROR_INVALID_ARG as ArgumentException.
         byte[] garbage = { 0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x11, 0x22, 0x33 };
-        Assert.Throws<ArgumentException>(() => mesh.LoadTile(garbage));
+        Assert.Throws<ArgumentException>(() => mesh.LoadTileFromBytes(garbage));
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         Assert.False(mesh.UnloadTile(123, 456));
     }
 
@@ -135,7 +136,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // No tiles loaded -> no path; TryFindPath returns false and writes Empty.
         bool ok = mesh.TryFindPath(Vector3.Zero, new Vector3(5f, 0f, 5f), out NavPath3D path);
         Assert.False(ok);
@@ -147,18 +148,18 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<InvalidOperationException>(() => mesh.FindPath(Vector3.Zero, Vector3.One));
     }
 
     [Fact]
-    public void LoadTile_FindPathWithinTile_ReturnsValidPath()
+    public void LoadTileFromBytes_FindPathWithinTile_ReturnsValidPath()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         byte[] tile = TiledNavMeshFfiAvailability.BakeGridTile(0, 0);
-        int x = mesh.LoadTile(tile);
+        int x = mesh.LoadTileFromBytes(tile);
         Assert.Equal(0, x);
 
         bool ok = mesh.TryFindPath(
@@ -172,14 +173,14 @@ public class TiledNavMeshTests
     }
 
     [Fact]
-    public void LoadTile_FindPathAcrossTiles_TraversesPortals()
+    public void LoadTileFromBytes_FindPathAcrossTiles_TraversesPortals()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // Two horizontally-adjacent tiles share an edge at world x=10.
-        mesh.LoadTile(TiledNavMeshFfiAvailability.BakeGridTile(0, 0));
-        mesh.LoadTile(TiledNavMeshFfiAvailability.BakeGridTile(1, 0));
+        mesh.LoadTileFromBytes(TiledNavMeshFfiAvailability.BakeGridTile(0, 0));
+        mesh.LoadTileFromBytes(TiledNavMeshFfiAvailability.BakeGridTile(1, 0));
 
         // Start in tile (0,0), goal in tile (1,0).
         bool ok = mesh.TryFindPath(
@@ -198,9 +199,9 @@ public class TiledNavMeshTests
 
         // Lay down a 4x1 strip of tiles so the path is long enough to
         // exercise at least one capacity doubling (initial cap = 64).
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         for (int xt = 0; xt < 4; xt++)
-            mesh.LoadTile(TiledNavMeshFfiAvailability.BakeGridTile(xt, 0));
+            mesh.LoadTileFromBytes(TiledNavMeshFfiAvailability.BakeGridTile(xt, 0));
 
         bool ok = mesh.TryFindPath(
             new Vector3(1.5f, 0f, 5f),
@@ -216,17 +217,17 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        var mesh = new TiledNavMesh3D(10f, 0u);
+        var mesh = new TiledNavMesh(10f, 0u);
         mesh.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => mesh.LoadTile(new byte[] { 1, 2, 3 }));
+        Assert.Throws<ObjectDisposedException>(() => mesh.LoadTileFromBytes(new byte[] { 1, 2, 3 }));
         Assert.Throws<ObjectDisposedException>(() => mesh.UnloadTile(0, 0));
         Assert.Throws<ObjectDisposedException>(() => mesh.TryFindPath(Vector3.Zero, Vector3.One, out _));
         Assert.Throws<ObjectDisposedException>(() => mesh.FindPath(Vector3.Zero, Vector3.One));
-        Assert.Throws<ObjectDisposedException>(() => mesh.RegisterAsAgentMesh(0u));
+        Assert.Throws<ObjectDisposedException>(() => NavigationWorld3D.RegisterTiledNavmesh(0u, mesh));
     }
 
     [Fact]
-    public void RegisterAsAgentMesh_RoundTrip()
+    public void RegisterTiledNavmesh_RoundTrip()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
@@ -239,14 +240,14 @@ public class TiledNavMeshTests
         Assert.NotEqual(0ul, worldHandle);
         try
         {
-            using var mesh = new TiledNavMesh3D(10f, 0u);
-            bool registered = mesh.RegisterAsAgentMesh(7u);
+        using var mesh = new TiledNavMesh(10f, 0u);
+            bool registered = NavigationWorld3D.RegisterTiledNavmesh(7u, mesh);
             Assert.True(registered, "register must succeed with a NavigationWorld pinned");
 
-            bool unregistered = TiledNavMesh3D.UnregisterAgentMesh(7u);
+            bool unregistered = NavigationWorld3D.UnregisterTiledNavmesh(7u);
             Assert.True(unregistered, "unregister must remove the entry installed above");
 
-            bool unregisteredAgain = TiledNavMesh3D.UnregisterAgentMesh(7u);
+            bool unregisteredAgain = NavigationWorld3D.UnregisterTiledNavmesh(7u);
             Assert.False(
                 unregisteredAgain,
                 "second unregister must return false (entry already removed)");
@@ -261,9 +262,9 @@ public class TiledNavMeshTests
     [Fact]
     public void TiledNavMesh_Exposes_AgentRegistration_API()
     {
-        var t = typeof(TiledNavMesh3D);
-        Assert.NotNull(t.GetMethod("RegisterAsAgentMesh", new[] { typeof(uint) }));
-        Assert.NotNull(t.GetMethod("UnregisterAgentMesh", new[] { typeof(uint) }));
+        var world = typeof(NavigationWorld3D);
+        Assert.NotNull(world.GetMethod("RegisterTiledNavmesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
+        Assert.NotNull(world.GetMethod("UnregisterTiledNavmesh", new[] { typeof(uint) }));
     }
 
     // ---------------------------------------------------------------------
@@ -273,7 +274,7 @@ public class TiledNavMeshTests
     [Fact]
     public void TiledNavMesh_Exposes_Streaming_API()
     {
-        var t = typeof(TiledNavMesh3D);
+        var t = typeof(TiledNavMesh);
         Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int) }));
         Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int), typeof(TileRetryPolicy) }));
         Assert.NotNull(t.GetMethod("SetFilesystemSource", new[] { typeof(string) }));
@@ -298,7 +299,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, -1f, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -314,7 +315,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // Wrapper must throw if the native side rejects the policy. Valid
         // args should not throw.
         mesh.SetStreamingPolicy(new Vector3(1f, 2f, 3f), 16f, 8);
@@ -325,7 +326,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // Use the system tempdir; the call doesn't require the directory to
         // exist or contain real tiles -- it just installs the source.
         mesh.SetFilesystemSource(Path.GetTempPath());
@@ -336,7 +337,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentNullException>(() => mesh.SetFilesystemSource(null!));
         Assert.Throws<ArgumentException>(() => mesh.SetFilesystemSource(""));
         Assert.Throws<ArgumentException>(() => mesh.SetFilesystemSource("   "));
@@ -347,7 +348,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         // No policy/source installed -> Rust tick returns the default
         // counters and an `Ok` status.
         StreamingTickResult r = mesh.TickStreaming();
@@ -364,7 +365,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         var retry = new TileRetryPolicy(
             maxRetries: 3u,
             initialBackoffMs: 50u,
@@ -378,7 +379,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh3D(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 0u);
         var bad = new TileRetryPolicy(1u, 100u, 0.5f, 5000u);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, bad));
@@ -405,7 +406,7 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        var mesh = new TiledNavMesh3D(10f, 0u);
+        var mesh = new TiledNavMesh(10f, 0u);
         mesh.Dispose();
         Assert.Throws<ObjectDisposedException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, 1f, 1));

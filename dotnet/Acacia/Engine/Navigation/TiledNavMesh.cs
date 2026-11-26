@@ -10,11 +10,11 @@ namespace Acacia.Engine.Navigation;
 /// surface exposed by <c>acacia_tiled_nav_*</c>: stream tile blobs in/out and
 /// pathfind across the loaded set.
 ///
-/// Unlike the static <see cref="NavMesh"/> facade (which targets the engine's
-/// world-resident navmeshes), this is an isolated instance and must be
+/// Unlike <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D"/> (which targets the
+/// engine's world-resident navmeshes), this is an isolated instance and must be
 /// <see cref="IDisposable">disposed</see> to release the native handle.
 /// </summary>
-public sealed class TiledNavMesh3D : IDisposable
+public sealed class TiledNavMesh : IDisposable
 {
     /// <summary>Initial path-waypoint buffer size. Doubled on truncation.</summary>
     private const uint InitialPathCapacity = 64;
@@ -33,14 +33,14 @@ public sealed class TiledNavMesh3D : IDisposable
     /// <exception cref="InvalidOperationException">
     /// The native allocator returned a zero handle.
     /// </exception>
-    public TiledNavMesh3D(float tileSize, uint agentTypeId)
+    public TiledNavMesh(float tileSize, uint agentTypeId)
     {
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
 
         ulong handle = NativeMethods.acacia_tiled_nav_create(tileSize, agentTypeId);
         if (handle == 0)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to allocate native TiledNavMesh3D"));
+                NativeErrors.Describe("Failed to allocate native TiledNavMesh"));
         _handle = handle;
     }
 
@@ -55,7 +55,7 @@ public sealed class TiledNavMesh3D : IDisposable
     /// <exception cref="InvalidOperationException">
     /// The native call reported an unexpected error code.
     /// </exception>
-    public int LoadTile(ReadOnlySpan<byte> bytes)
+    public int LoadTileFromBytes(ReadOnlySpan<byte> bytes)
     {
         ThrowIfDisposed();
         if (bytes.IsEmpty)
@@ -112,7 +112,7 @@ public sealed class TiledNavMesh3D : IDisposable
 
             // Grow the buffer until it fits the path. Doubling keeps the
             // amortised cost O(N) and handles the common case (small paths)
-            // in a single native call. Mirrors the NavMesh3D.FindPath loop.
+            // in a single native call. Mirrors the NavigationWorld3D.FindPath loop.
             uint capacity = InitialPathCapacity;
             while (capacity > 0)
             {
@@ -174,34 +174,6 @@ public sealed class TiledNavMesh3D : IDisposable
             throw new InvalidOperationException(
                 $"No path from {start} to {goal} on the loaded tile set.");
         return path;
-    }
-
-    /// <summary>
-    /// Register this tiled navmesh with the world's NavigationWorld so spawned
-    /// <c>NavMeshAgent3D</c>s of <paramref name="agentTypeId"/> pathfind
-    /// against it. Tile loads and unloads on this instance are visible to ECS
-    /// agents on the next system tick. Returns <c>true</c> on success.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    public bool RegisterAsAgentMesh(uint agentTypeId)
-    {
-        ThrowIfDisposed();
-        return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_world_register_tiled(agentTypeId, _handle),
-            nameof(RegisterAsAgentMesh));
-    }
-
-    /// <summary>
-    /// Unregister the tiled navmesh previously registered for
-    /// <paramref name="agentTypeId"/>. Returns <c>true</c> if an entry was
-    /// removed; <c>false</c> when no tiled navmesh was registered for that
-    /// agent type.
-    /// </summary>
-    public static bool UnregisterAgentMesh(uint agentTypeId)
-    {
-        return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId),
-            nameof(UnregisterAgentMesh));
     }
 
     /// <summary>
@@ -382,7 +354,7 @@ public sealed class TiledNavMesh3D : IDisposable
     }
 
     /// <summary>Defensive finalizer: never leak the native handle.</summary>
-    ~TiledNavMesh3D()
+    ~TiledNavMesh()
     {
         if (_handle != 0)
         {
@@ -395,7 +367,16 @@ public sealed class TiledNavMesh3D : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(TiledNavMesh3D));
+            throw new ObjectDisposedException(nameof(TiledNavMesh));
+    }
+
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
     }
 
     private static uint GrowCapacity(uint capacity)
@@ -420,7 +401,7 @@ internal static class NavigationErrorCodes
 }
 
 /// <summary>
-/// Counters returned by <see cref="TiledNavMesh3D.TickStreaming"/>. Mirrors
+/// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
 /// <c>acacia_navigation3d::StreamingTickResult</c>: tiles loaded, tiles
 /// unloaded, tiles still pending after the tick, tiles whose load failed
 /// (the source returned an error or the bytes did not decode), and the

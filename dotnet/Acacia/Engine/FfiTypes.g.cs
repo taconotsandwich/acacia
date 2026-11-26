@@ -2127,7 +2127,7 @@ internal struct FfiNavMeshHit2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-public struct FfiNavMeshBakeSettings3D
+internal struct FfiNavMeshBakeSettings3D
 {
     public float CellSize;
     public float CellHeight;

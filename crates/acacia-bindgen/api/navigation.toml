@@ -567,7 +567,6 @@ doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. R
 name = "NavMeshBakeSettingsFfi"
 kind = "struct"
 generate_ffi = true
-public = true
 csharp_name = "FfiNavMeshBakeSettings3D"
 fields = [
     { name = "cell_size", type = "f32" },

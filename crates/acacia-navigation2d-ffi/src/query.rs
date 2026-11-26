@@ -1,5 +1,5 @@
 //! The 2D world's path, sampling, raycast and reachability queries behind
-//! `NavMesh2D.cs`.
+//! `NavigationWorld2D.cs`.
 //!
 //! Async path handles live in a process-global registry keyed by a non-zero
 //! `u64` id, as the 3D handles do. Lookups are short (poll, take, destroy),
