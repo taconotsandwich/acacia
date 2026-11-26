@@ -356,7 +356,7 @@ fast-managed-native-ffi:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
 fast-dotnet-engine-tests: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
+    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo --artifacts-path target/dotnet/engine-tests -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # C# Engine browser network contract tests
 [private, group("fast")]
