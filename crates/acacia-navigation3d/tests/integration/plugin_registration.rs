@@ -6,8 +6,8 @@
 
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
-use acacia_navigation::{config::NavigationConfig, rvo::RvoSimulation};
-use acacia_navigation_core::{NavigationWorld, OffMeshLink, OffMeshLinkTraversal};
+use acacia_navigation::config::NavigationConfig;
+use acacia_navigation_core::{Avoidance3D, NavigationWorld, OffMeshLink, OffMeshLinkTraversal};
 use acacia_navigation3d::{
     NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
 };
@@ -30,7 +30,7 @@ fn plugin_inserts_navigation_world() {
 #[test]
 fn plugin_inserts_rvo_simulation() {
     let app = make_app();
-    assert!(app.world.get_resource::<RvoSimulation>().is_some());
+    assert!(app.world.get_resource::<Avoidance3D>().is_some());
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn plugin_schedules_systems_in_order() {
     let mut app = make_app();
     app.update();
     assert!(app.world.get_resource::<NavigationWorld>().is_some());
-    assert!(app.world.get_resource::<RvoSimulation>().is_some());
+    assert!(app.world.get_resource::<Avoidance3D>().is_some());
 }
 
 fn world_has_component(app: &App, name: &str) -> bool {

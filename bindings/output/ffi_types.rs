@@ -1164,6 +1164,16 @@ pub struct FfiOffMeshLinkDataFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshHit2DFfi {
+    pub position: Vec2,
+    pub normal: Vec2,
+    pub distance: f32,
+    pub polygon_index: u32,
+    pub area: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettingsFfi {
     pub cell_size: f32,
     pub cell_height: f32,

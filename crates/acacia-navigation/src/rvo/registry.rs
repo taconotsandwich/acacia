@@ -1,41 +1,23 @@
-//! Per-dimension ownership of agents in the shared RVO simulation.
-
-use core::marker::PhantomData;
+//! Ownership of the agents an agent system keeps in its RVO simulation.
 
 use acacia_core::Entity;
-use acacia_ecs::Resource;
 use hashbrown::HashSet;
 
 use super::RvoSimulation;
 
-/// The agents that one agent component type `A` keeps in the shared
-/// [`RvoSimulation`].
+/// The agents that one agent system keeps in its [`RvoSimulation`].
 ///
-/// 2D and 3D agents avoid each other in one simulation, so neither dimension
-/// may sweep it on its own. Each agent system instead marks the agents it
-/// drives this tick, and [`Self::release_undriven`] removes the ones it drove
-/// last tick but not this one: their component was disabled or removed, the
-/// entity went inactive or was despawned, or the agent opted out of
-/// avoidance.
-pub struct RvoAgentRegistry<A> {
+/// Each agent system marks the agents it drives this tick, and
+/// [`Self::release_undriven`] removes the ones it drove last tick but not
+/// this one: their component was disabled or removed, the entity went
+/// inactive or was despawned, or the agent opted out of avoidance.
+#[derive(Default)]
+pub struct RvoAgentRegistry {
     registered: HashSet<Entity>,
     driven: HashSet<Entity>,
-    _agent: PhantomData<fn() -> A>,
 }
 
-impl<A> Default for RvoAgentRegistry<A> {
-    fn default() -> Self {
-        Self {
-            registered: HashSet::new(),
-            driven: HashSet::new(),
-            _agent: PhantomData,
-        }
-    }
-}
-
-impl<A: 'static> Resource for RvoAgentRegistry<A> {}
-
-impl<A> RvoAgentRegistry<A> {
+impl RvoAgentRegistry {
     /// Keep `entity` in the simulation for this tick.
     pub fn drive(&mut self, entity: Entity) {
         self.driven.insert(entity);

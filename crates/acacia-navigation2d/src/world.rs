@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 
 use acacia_ecs::Resource;
 use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
 
 use crate::navmesh::NavMesh2D;
@@ -20,10 +21,20 @@ pub struct NavigationWorld2D {
     /// older navmesh.
     generations: HashMap<u32, u32>,
     /// The costs synced last, copied into each navmesh loaded later.
-    area_costs: NavAreaCosts,
+    pub(crate) area_costs: NavAreaCosts,
 }
 
 impl Resource for NavigationWorld2D {}
+
+/// The 2D world's local avoidance: its RVO simulation and the agents the 2D
+/// agent system keeps in it.
+#[derive(Default)]
+pub struct Avoidance2D {
+    pub simulation: RvoSimulation,
+    pub registry: RvoAgentRegistry,
+}
+
+impl Resource for Avoidance2D {}
 
 impl NavigationWorld2D {
     /// A world with no navmesh loaded and the built-in area costs.

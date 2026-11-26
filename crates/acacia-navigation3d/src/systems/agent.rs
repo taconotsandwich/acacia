@@ -11,7 +11,7 @@ use acacia_navigation::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 use acacia_navigation_core::events::OffMeshLinkTraversal;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_navigation_core::path::NavPath3D;
-use acacia_navigation_core::resources::NavigationWorld;
+use acacia_navigation_core::resources::{Avoidance3D, NavigationWorld};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshAgent3D;
@@ -44,8 +44,7 @@ pub fn nav_mesh_agent_system(
     agents: AgentQuery3D<'_>,
     links: Query<&OffMeshLink, Active>,
     nav_world: Res<NavigationWorld>,
-    mut rvo: ResMut<RvoSimulation>,
-    mut registry: ResMut<RvoAgentRegistry<NavMeshAgent3D>>,
+    mut avoidance: ResMut<Avoidance3D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
     mut events: EventWriter<OffMeshLinkTraversal>,
@@ -60,12 +59,16 @@ pub fn nav_mesh_agent_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
+    let Avoidance3D {
+        simulation,
+        registry,
+    } = &mut *avoidance;
     update_nav_mesh_agents_3d(
         agents,
         links,
         &nav_world,
-        &mut rvo,
-        &mut registry,
+        simulation,
+        registry,
         dt,
         &mut events,
     );
@@ -78,7 +81,7 @@ pub fn update_nav_mesh_agents_3d(
     links: Query<&OffMeshLink, Active>,
     nav_world: &NavigationWorld,
     rvo: &mut RvoSimulation,
-    registry: &mut RvoAgentRegistry<NavMeshAgent3D>,
+    registry: &mut RvoAgentRegistry,
     dt: f32,
     events: &mut EventWriter<OffMeshLinkTraversal>,
 ) {

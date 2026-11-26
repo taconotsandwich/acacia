@@ -58,8 +58,6 @@ pub struct NavMeshAgent2D {
     pub(crate) has_reached: bool,
     #[serde(skip)]
     pub(crate) path_generation: u32,
-    #[serde(skip)]
-    pub(crate) last_tiled_generation: u64,
 }
 
 impl Default for NavMeshAgent2D {
@@ -81,7 +79,6 @@ impl Default for NavMeshAgent2D {
             preferred_velocity: Vec2::ZERO,
             has_reached: false,
             path_generation: 0,
-            last_tiled_generation: 0,
         }
     }
 }
@@ -133,10 +130,6 @@ impl NavMeshAgent2D {
 
     pub fn path_generation(&self) -> u32 {
         self.path_generation
-    }
-
-    pub fn last_tiled_generation(&self) -> u64 {
-        self.last_tiled_generation
     }
 
     pub fn remaining_distance(&self) -> f32 {

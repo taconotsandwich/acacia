@@ -1,14 +1,14 @@
-//! Shared RVO simulation step.
+//! 3D RVO simulation step.
 
 use acacia_app::Time;
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::system::param::{Res, ResMut};
 
-use acacia_navigation::rvo::RvoSimulation;
+use crate::resources::Avoidance3D;
 
-/// Advance the shared RVO simulation once after all agent steering updates.
+/// Advance the 3D RVO simulation once after all agent steering updates.
 pub fn rvo_step_system(
-    mut rvo: ResMut<RvoSimulation>,
+    mut avoidance: ResMut<Avoidance3D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
@@ -18,5 +18,5 @@ pub fn rvo_step_system(
         .filter(|delta| *delta > 0.0)
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
-    rvo.step(dt);
+    avoidance.simulation.step(dt);
 }

@@ -12,7 +12,6 @@ pub mod orca;
 mod registry;
 
 use acacia_core::Entity;
-use acacia_ecs::Resource;
 use glam::Vec2;
 use hashbrown::HashMap;
 
@@ -412,8 +411,6 @@ impl Default for RvoSimulation {
         Self::new()
     }
 }
-
-impl Resource for RvoSimulation {}
 
 /// Compute the priority-weighted share of the avoidance displacement borne
 /// by the "self" agent.

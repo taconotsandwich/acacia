@@ -2,9 +2,6 @@ use std::mem::MaybeUninit;
 
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform2D;
-use acacia_navigation_core::ffi::{
-    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
-};
 use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
 use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -14,21 +11,28 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
+use crate::status::{
+    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
+};
+
 fn entity_or_default(ffi: FfiEntity) -> Entity {
     Entity::from(ffi)
 }
 
-fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
+pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
     Vec2::new(v.x, v.y)
 }
 
-fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+pub(crate) fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
 }
 
-/// Copy what fits of `path` into `out_waypoints` and record its totals, as
-/// the 3D path writer does.
-fn write_path2d_into_buffer(
+/// Copy what fits of `path` into `out_waypoints` and record its totals.
+///
+/// Returns the point count, or `TRUNCATED` when the path has more points than
+/// `capacity`. `out_count` receives the full point count either way, so the
+/// caller can grow the buffer and retry.
+pub(crate) fn write_path2d_into_buffer(
     path: &NavPath2D,
     out_waypoints: &mut [MaybeUninit<FfiVec2>],
     capacity: u32,

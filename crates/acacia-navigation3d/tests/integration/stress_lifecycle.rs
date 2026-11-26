@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::{agent_type::AgentType, rvo::RvoSimulation};
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{NavBvh, NavMeshBuilder3D, NavigationWorld};
+use acacia_navigation_core::{Avoidance3D, NavBvh, NavMeshBuilder3D, NavigationWorld};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
@@ -305,7 +305,7 @@ fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     tick(&mut app, 10);
-    let agent_count_before = app.world.resource::<RvoSimulation>().agent_count();
+    let agent_count_before = app.world.resource::<Avoidance3D>().simulation.agent_count();
     assert!(agent_count_before >= 1);
 
     // Destroy the agent entity.
@@ -318,7 +318,7 @@ fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     tick(&mut app, 5);
     // Either the rvo entry was reaped or it remains; both are acceptable
     // contracts. We only require no panic and finite velocities.
-    let rvo = app.world.resource::<RvoSimulation>();
+    let rvo = &app.world.resource::<Avoidance3D>().simulation;
     let _ = rvo.get_velocity(entity);
 }
 

@@ -2113,6 +2113,18 @@ internal struct FfiOffMeshLinkData
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshHit2D
+{
+    public Vec2 Position;
+    public Vec2 Normal;
+    public float Distance;
+    public uint PolygonIndex;
+    public uint Area;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 public struct FfiNavMeshBakeSettings

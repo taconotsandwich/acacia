@@ -1,11 +1,12 @@
-//! Navigation 2D and 3D in one app: the plugins and the avoidance
-//! simulation the two dimensions share.
+//! Navigation 2D and 3D in one app: the shared base resources, and an
+//! avoidance simulation per dimension.
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation::{debug::NavDebugConfig, rvo::RvoSimulation};
-use acacia_navigation2d::{NavMeshAgent2D, NavigationPlugin2D};
+use acacia_navigation::debug::NavDebugConfig;
+use acacia_navigation_core::Avoidance3D;
+use acacia_navigation2d::{Avoidance2D, NavMeshAgent2D, NavigationPlugin2D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Vec2, Vec3};
 
@@ -74,9 +75,18 @@ fn spawn_agent_3d(app: &mut App, position: Vec3) -> Entity {
     entity
 }
 
-fn in_rvo(app: &App, entity: Entity) -> bool {
+fn in_rvo_2d(app: &App, entity: Entity) -> bool {
     app.world
-        .resource::<RvoSimulation>()
+        .resource::<Avoidance2D>()
+        .simulation
+        .get_velocity(entity)
+        .is_some()
+}
+
+fn in_rvo_3d(app: &App, entity: Entity) -> bool {
+    app.world
+        .resource::<Avoidance3D>()
+        .simulation
         .get_velocity(entity)
         .is_some()
 }
@@ -99,15 +109,23 @@ fn each_dimension_releases_only_its_own_agents() {
     let agent_2d = spawn_agent_2d(&mut app, Vec2::new(2.0, 2.0));
     let agent_3d = spawn_agent_3d(&mut app, Vec3::new(7.0, 0.0, 7.0));
     tick(&mut app);
-    assert!(in_rvo(&app, agent_2d));
-    assert!(in_rvo(&app, agent_3d));
+    assert!(in_rvo_2d(&app, agent_2d));
+    assert!(in_rvo_3d(&app, agent_3d));
+    assert!(
+        !in_rvo_3d(&app, agent_2d),
+        "a 2D agent is not in 3D avoidance"
+    );
+    assert!(
+        !in_rvo_2d(&app, agent_3d),
+        "a 3D agent is not in 2D avoidance"
+    );
 
     app.world
         .set_component_enabled::<NavMeshAgent2D>(agent_2d, false);
     tick(&mut app);
-    assert!(!in_rvo(&app, agent_2d));
+    assert!(!in_rvo_2d(&app, agent_2d));
     assert!(
-        in_rvo(&app, agent_3d),
+        in_rvo_3d(&app, agent_3d),
         "a 3D agent stays when a 2D agent leaves"
     );
 
@@ -117,8 +135,8 @@ fn each_dimension_releases_only_its_own_agents() {
         .set_component_enabled::<NavMeshAgent3D>(agent_3d, false);
     tick(&mut app);
     assert!(
-        in_rvo(&app, agent_2d),
+        in_rvo_2d(&app, agent_2d),
         "a 2D agent stays when a 3D agent leaves"
     );
-    assert!(!in_rvo(&app, agent_3d));
+    assert!(!in_rvo_3d(&app, agent_3d));
 }

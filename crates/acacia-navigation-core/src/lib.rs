@@ -14,7 +14,6 @@ pub mod off_mesh_link;
 pub mod path;
 #[doc(hidden)]
 pub mod pathfind;
-pub mod provider;
 pub mod query;
 pub mod resources;
 pub mod runtime;
@@ -36,7 +35,7 @@ pub use obstacle::{ObstacleShape3D, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
-pub use resources::{NavigationWorld, PathHandle};
+pub use resources::{Avoidance3D, NavigationWorld, PathHandle};
 pub use runtime::install_navigation_world;
 pub use serialize::{
     MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,

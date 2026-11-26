@@ -382,6 +382,109 @@ params = [
 doc = "Copy the current path of the entity's NavMeshAgent2D into the caller buffer."
 
 # ---------------------------------------------------------------------------
+# 2D world queries.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "NavMeshHit2DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshHit2D"
+fields = [
+    { name = "position", type = "Vec2" },
+    { name = "normal", type = "Vec2" },
+    { name = "distance", type = "f32" },
+    { name = "polygon_index", type = "u32" },
+    { name = "area", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_find_path"
+returns = "i32"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_waypoints", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path on the 2D world. Returns the number of waypoints written, or a negative status code on error (out_count is still set to the total point count)."
+
+[[functions]]
+name = "acacia_nav2d_find_path_async"
+returns = "u64"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Begin an asynchronous pathfind on the 2D world. Returns an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_is_complete"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Whether the asynchronous 2D pathfind handle has completed."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_try_take"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_waypoints", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Copy the result of an async 2D path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release an async 2D path handle."
+
+[[functions]]
+name = "acacia_nav2d_sample_position"
+returns = "u8"
+params = [
+    { name = "world_pos", type = "Vec2" },
+    { name = "max_distance", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHit2DFfi" },
+]
+doc = "Find the nearest point on the 2D navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav2d_raycast"
+returns = "u8"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "end", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHit2DFfi" },
+]
+doc = "Trace a ray across the 2D navmesh. Returns 1 if the ray left the mesh, 0 if it did not, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav2d_is_reachable"
+returns = "u8"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Whether goal is reachable from start on the 2D navmesh for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state."
+
+# ---------------------------------------------------------------------------
 # Tiled navmesh streaming (v1: handle-based, minimal surface).
 # ---------------------------------------------------------------------------
 

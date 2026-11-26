@@ -4,8 +4,7 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::system::param::{Res, ResMut};
 
 use crate::obstacle::{ObservedNavigationObstacle, ObstacleVolume};
-use crate::resources::NavigationWorld;
-use acacia_navigation::rvo::RvoSimulation;
+use crate::resources::{Avoidance3D, NavigationWorld};
 
 /// Owned observations accumulated by every installed dimension for one tick.
 #[derive(Default)]
@@ -40,10 +39,10 @@ impl NavigationObstacleObservations {
 /// Clear the previous tick before dimension-owned obstacle collectors rebuild it.
 pub fn reset_navigation_obstacles_system(
     mut observations: ResMut<NavigationObstacleObservations>,
-    mut rvo: ResMut<RvoSimulation>,
+    mut avoidance: ResMut<Avoidance3D>,
 ) {
     observations.clear();
-    rvo.clear_static_obstacles();
+    avoidance.simulation.clear_static_obstacles();
 }
 
 /// Apply every installed dimension's observations in one carving pass.

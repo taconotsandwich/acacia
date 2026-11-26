@@ -24,20 +24,20 @@ public static class NavMesh2D
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
-            var ffiStart = ToVec3(start);
-            var ffiGoal = ToVec3(goal);
+            var ffiStart = ToVec2(start);
+            var ffiGoal = ToVec2(goal);
 
             uint capacity = 64;
             while (capacity > 0)
             {
-                var buffer = new Vec3[capacity];
+                var buffer = new Vec2[capacity];
                 uint count = 0;
                 byte isComplete = 0;
                 float totalLength = 0f;
                 int written;
-                fixed (Vec3* ptr = buffer)
+                fixed (Vec2* ptr = buffer)
                 {
-                    written = NativeMethods.acacia_nav_find_path(
+                    written = NativeMethods.acacia_nav2d_find_path(
                         ffiStart,
                         ffiGoal,
                         agent,
@@ -82,9 +82,9 @@ public static class NavMesh2D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        ulong handle = NativeMethods.acacia_nav_find_path_async(
-            ToVec3(start),
-            ToVec3(goal),
+        ulong handle = NativeMethods.acacia_nav2d_find_path_async(
+            ToVec2(start),
+            ToVec2(goal),
             agent);
         if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Asynchronous nav path request failed"));
@@ -96,13 +96,13 @@ public static class NavMesh2D
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    NativeMethods.acacia_nav_path_handle_destroy(handle);
+                    NativeMethods.acacia_nav2d_path_handle_destroy(handle);
                     tcs.TrySetCanceled(cancellationToken);
                     return true;
                 }
                 return NavigationGuards.ReadBoolByte(
-                    NativeMethods.acacia_nav_path_handle_is_complete(handle),
-                    nameof(NativeMethods.acacia_nav_path_handle_is_complete));
+                    NativeMethods.acacia_nav2d_path_handle_is_complete(handle),
+                    nameof(NativeMethods.acacia_nav2d_path_handle_is_complete));
             },
             entityBits: 0,
             ct: cancellationToken);
@@ -111,7 +111,7 @@ public static class NavMesh2D
             if (tcs.Task.IsCompleted)
                 return;
             NavPath2D path = TakePathFromHandle(handle);
-            NativeMethods.acacia_nav_path_handle_destroy(handle);
+            NativeMethods.acacia_nav2d_path_handle_destroy(handle);
             tcs.TrySetResult(path);
         });
         ContinuationScheduler.Add(pending);
@@ -133,13 +133,13 @@ public static class NavMesh2D
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
-            FfiNavMeshHit ffiHit = default;
-            byte ok = NativeMethods.acacia_nav_sample_position(
-                ToVec3(worldPos),
+            FfiNavMeshHit2D ffiHit = default;
+            byte ok = NativeMethods.acacia_nav2d_sample_position(
+                ToVec2(worldPos),
                 maxDistance,
                 agent,
                 (IntPtr)(&ffiHit));
-            if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_sample_position)))
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav2d_sample_position)))
             {
                 result = default;
                 return false;
@@ -159,11 +159,11 @@ public static class NavMesh2D
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_is_reachable(
-                ToVec3(start),
-                ToVec3(goal),
+            NativeMethods.acacia_nav2d_is_reachable(
+                ToVec2(start),
+                ToVec2(goal),
                 agent),
-            nameof(NativeMethods.acacia_nav_is_reachable));
+            nameof(NativeMethods.acacia_nav2d_is_reachable));
     }
 
     /// <summary>
@@ -178,13 +178,13 @@ public static class NavMesh2D
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
-            FfiNavMeshHit ffiHit = default;
-            byte didHit = NativeMethods.acacia_nav_raycast(
-                ToVec3(start),
-                ToVec3(end),
+            FfiNavMeshHit2D ffiHit = default;
+            byte didHit = NativeMethods.acacia_nav2d_raycast(
+                ToVec2(start),
+                ToVec2(end),
                 agent,
                 (IntPtr)(&ffiHit));
-            if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav_raycast)))
+            if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav2d_raycast)))
             {
                 hit = default;
                 return false;
@@ -206,14 +206,14 @@ public static class NavMesh2D
         uint capacity = 64;
         while (capacity > 0)
         {
-            var buffer = new Vec3[capacity];
+            var buffer = new Vec2[capacity];
             uint count = 0;
             byte isComplete = 0;
             float totalLength = 0f;
             int written;
-            fixed (Vec3* ptr = buffer)
+            fixed (Vec2* ptr = buffer)
             {
-                written = NativeMethods.acacia_nav_path_handle_try_take(
+                written = NativeMethods.acacia_nav2d_path_handle_try_take(
                     handle,
                     (IntPtr)ptr,
                     capacity,
@@ -242,20 +242,21 @@ public static class NavMesh2D
         return NavPath2D.Empty;
     }
 
-    private static NavPath2D ToPath2D(Vec3[] buffer, int written, bool isComplete, float totalLength)
+    private static NavPath2D ToPath2D(Vec2[] buffer, int written, bool isComplete, float totalLength)
     {
         var waypoints = new Vector2[written];
         for (int i = 0; i < written; i++)
-            waypoints[i] = new Vector2(buffer[i].X, buffer[i].Z);
+            waypoints[i] = new Vector2(buffer[i].X, buffer[i].Y);
         return new NavPath2D(waypoints, isComplete, totalLength);
     }
 
-    private static Vec3 ToVec3(Vector2 value) => new() { X = value.X, Y = 0f, Z = value.Y };
+    private static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
 
-    private static NavMeshHit2D ToNavMeshHit2D(FfiNavMeshHit hit) =>
+    private static NavMeshHit2D ToNavMeshHit2D(FfiNavMeshHit2D hit) =>
         new(
-            new Vector2(hit.Position.X, hit.Position.Z),
-            new Vector2(hit.Normal.X, hit.Normal.Z),
+            new Vector2(hit.Position.X, hit.Position.Y),
+            new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
+            hit.PolygonIndex,
             (int)hit.Area);
 }

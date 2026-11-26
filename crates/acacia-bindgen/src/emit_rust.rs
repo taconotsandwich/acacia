@@ -298,7 +298,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_water") {
         return Some("acacia-water");
     }
-    if name.starts_with("acacia_nav_agent2d") {
+    if name.starts_with("acacia_nav_agent2d") || name.starts_with("acacia_nav2d_") {
         return Some("acacia-navigation2d");
     }
     if name.starts_with("acacia_nav_agent_") || name.starts_with("acacia_nav_agent") {

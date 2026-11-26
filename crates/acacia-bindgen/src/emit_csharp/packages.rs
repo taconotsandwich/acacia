@@ -284,6 +284,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "FfiNavMeshHit" | "FfiNavMeshBakeSettings" | "FfiNavMeshStats" => {
             Some("internal-navigation")
         }
+        "FfiNavMeshHit2D" => Some("acacia-navigation2d"),
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleSystem"
         | "FfiParticleSystemStatus"

@@ -3,43 +3,12 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
 use acacia_navigation::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
-use acacia_navigation_core::NavigationWorld;
-use acacia_navigation_core::provider::NavigationQueryProvider;
 use glam::Vec2;
 
+use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{NavMeshAgent2D, NavPath2D};
 
 const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
-
-/// Runtime query boundary required by 2D agents. The legacy navigation world
-/// implements this without exposing its bake or tiled types to this crate.
-pub trait NavigationQuery2D {
-    fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32;
-    fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64;
-    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D;
-}
-
-impl<T> NavigationQuery2D for T
-where
-    T: NavigationQueryProvider + ?Sized,
-{
-    fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32 {
-        self.navmesh_generation(agent_type_id)
-    }
-
-    fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64 {
-        self.tiled_navmesh_generation(agent_type_id)
-    }
-
-    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D {
-        self.find_path(
-            glam::Vec3::new(start.x, 0.0, start.y),
-            glam::Vec3::new(goal.x, 0.0, goal.y),
-            agent_type_id,
-        )
-        .into()
-    }
-}
 
 pub type AgentQuery2D<'w> = Query<
     'w,
@@ -51,12 +20,11 @@ pub type AgentQuery2D<'w> = Query<
     Active,
 >;
 
-/// Update 2D agent steering before the shared RVO step.
+/// Update 2D agent steering before the 2D RVO step.
 pub fn nav_mesh_agent_system(
     agents: AgentQuery2D<'_>,
-    nav_world: Res<NavigationWorld>,
-    mut rvo: ResMut<RvoSimulation>,
-    mut registry: ResMut<RvoAgentRegistry<NavMeshAgent2D>>,
+    nav_world: Res<NavigationWorld2D>,
+    mut avoidance: ResMut<Avoidance2D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
@@ -67,15 +35,19 @@ pub fn nav_mesh_agent_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    update_nav_mesh_agents_2d(agents, &*nav_world, &mut rvo, &mut registry, dt);
+    let Avoidance2D {
+        simulation,
+        registry,
+    } = &mut *avoidance;
+    update_nav_mesh_agents_2d(agents, &nav_world, simulation, registry, dt);
 }
 
 /// Agents that are no longer active or no longer avoid leave `rvo`.
 pub fn update_nav_mesh_agents_2d(
     mut agents: AgentQuery2D<'_>,
-    nav_world: &impl NavigationQuery2D,
+    nav_world: &NavigationWorld2D,
     rvo: &mut RvoSimulation,
-    registry: &mut RvoAgentRegistry<NavMeshAgent2D>,
+    registry: &mut RvoAgentRegistry,
     dt: f32,
 ) {
     for (entity, agent, transform) in agents.iter_mut() {
@@ -107,22 +79,17 @@ pub fn update_nav_mesh_agents_2d(
             }
         };
 
-        let current_generation = nav_world.navmesh_generation_2d(agent.agent_type_id);
-        let current_tiled_generation = nav_world.tiled_navmesh_generation_2d(agent.agent_type_id);
-        let invalidated = agent.path_generation != current_generation
-            || (current_tiled_generation != 0
-                && agent.last_tiled_generation != current_tiled_generation);
+        let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
+        let invalidated = agent.path_generation != current_generation;
         if invalidated && !agent.path.is_empty() {
             agent.path = NavPath2D::empty();
             agent.waypoint_index = 0;
         }
 
         if agent.path.is_empty() {
-            agent.path =
-                nav_world.find_path_2d(transform.position, destination, agent.agent_type_id);
+            agent.path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
             agent.waypoint_index = 0;
             agent.path_generation = current_generation;
-            agent.last_tiled_generation = current_tiled_generation;
             if agent.path.is_empty() {
                 agent.velocity = Vec2::ZERO;
                 agent.preferred_velocity = Vec2::ZERO;
@@ -189,7 +156,7 @@ pub fn update_nav_mesh_agents_2d(
         }
     }
 
-    // Agents this system stopped driving leave the shared simulation before
-    // the RVO step, so the remaining agents no longer avoid them.
+    // Agents this system stopped driving leave the simulation before the RVO
+    // step, so the remaining agents no longer avoid them.
     registry.release_undriven(rvo);
 }

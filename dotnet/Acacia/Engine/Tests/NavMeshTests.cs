@@ -36,6 +36,28 @@ public class NavMeshTests
     }
 
     [Fact]
+    public void FfiNavMeshHit2D_Layout_Matches_The_Native_Struct()
+    {
+        Assert.Equal(28, Marshal.SizeOf<FfiNavMeshHit2D>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit2D>("Position").ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshHit2D>("Normal").ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiNavMeshHit2D>("Distance").ToInt32());
+        Assert.Equal(20, Marshal.OffsetOf<FfiNavMeshHit2D>("PolygonIndex").ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit2D>("Area").ToInt32());
+    }
+
+    [Fact]
+    public void NavMeshHit2D_Constructor_Roundtrip()
+    {
+        var hit = new NavMeshHit2D(new Vector2(1, 2), Vector2.UnitY, 4.5f, 3u, 7);
+        Assert.Equal(new Vector2(1, 2), hit.Position);
+        Assert.Equal(Vector2.UnitY, hit.Normal);
+        Assert.Equal(4.5f, hit.Distance);
+        Assert.Equal(3u, hit.PolygonIndex);
+        Assert.Equal(7, hit.Area);
+    }
+
+    [Fact]
     public void NavPath3D_Empty_Has_No_Waypoints()
     {
         var p = NavPath3D.Empty;

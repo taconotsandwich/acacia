@@ -2334,6 +2334,22 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_native_script_invoke_method();
         fn acacia_native_script_method_lookup();
         #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_find_path();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_find_path_async();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_is_reachable();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_path_handle_destroy();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_path_handle_is_complete();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_path_handle_try_take();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_raycast();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_sample_position();
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_desired_velocity();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_destination();
@@ -5850,6 +5866,22 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_update_from_data as *const () as usize);
     black_box(acacia_native_script_invoke_method as *const () as usize);
     black_box(acacia_native_script_method_lookup as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_find_path as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_find_path_async as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_is_reachable as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_path_handle_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_path_handle_is_complete as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_path_handle_try_take as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_raycast as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_sample_position as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_desired_velocity as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]

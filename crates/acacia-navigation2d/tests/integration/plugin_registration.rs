@@ -1,11 +1,9 @@
 use acacia_api_desc as desc;
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
-use acacia_navigation::rvo::RvoSimulation;
-use acacia_navigation_core::NavigationWorld;
 use acacia_navigation2d::{
-    NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
-    register_nav_mesh_obstacle_2d_descriptor,
+    Avoidance2D, NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
+    NavigationWorld2D, register_nav_mesh_obstacle_2d_descriptor,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -58,11 +56,11 @@ fn plugin_registers_2d_components_and_descriptors() {
 }
 
 #[test]
-fn plugin_installs_and_runs_the_shared_runtime() {
+fn plugin_installs_and_runs_the_2d_world() {
     let mut app = make_app();
 
-    assert!(app.world.get_resource::<NavigationWorld>().is_some());
-    assert!(app.world.get_resource::<RvoSimulation>().is_some());
+    assert!(app.world.get_resource::<NavigationWorld2D>().is_some());
+    assert!(app.world.get_resource::<Avoidance2D>().is_some());
     app.update();
 }
 

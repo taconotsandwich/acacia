@@ -181,6 +181,7 @@ typedef struct acacia_decal acacia_decal;
 typedef struct acacia_billboard_renderer acacia_billboard_renderer;
 typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
+typedef struct acacia_nav_mesh_hit2_d_ffi acacia_nav_mesh_hit2_d_ffi;
 typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
 typedef struct acacia_nav_mesh_stats_ffi acacia_nav_mesh_stats_ffi;
 typedef struct acacia_ffi_network_identity acacia_ffi_network_identity;
@@ -2297,6 +2298,14 @@ struct acacia_ffi_volumetric_clouds {
     uint32_t cast_shadows;
 };
 
+struct acacia_nav_mesh_hit2_d_ffi {
+    acacia_vec2 position;
+    acacia_vec2 normal;
+    float distance;
+    uint32_t polygon_index;
+    uint32_t area;
+};
+
 struct acacia_raycast_hit2_d_ffi {
     acacia_vec2 point;
     acacia_vec2 normal;
@@ -4025,6 +4034,14 @@ uint8_t acacia_nav_agent2d_has_reached(acacia_entity entity);
 uint8_t acacia_nav_agent2d_get_destination(acacia_entity entity, acacia_vec2* out);
 float acacia_nav_agent2d_remaining_distance(acacia_entity entity);
 int32_t acacia_nav_agent2d_get_path(acacia_entity entity, acacia_vec2* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+int32_t acacia_nav2d_find_path(acacia_vec2 start, acacia_vec2 goal, uint32_t agent_type_id, acacia_vec2* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+uint64_t acacia_nav2d_find_path_async(acacia_vec2 start, acacia_vec2 goal, uint32_t agent_type_id);
+uint8_t acacia_nav2d_path_handle_is_complete(uint64_t handle);
+int32_t acacia_nav2d_path_handle_try_take(uint64_t handle, acacia_vec2* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+void acacia_nav2d_path_handle_destroy(uint64_t handle);
+uint8_t acacia_nav2d_sample_position(acacia_vec2 world_pos, float max_distance, uint32_t agent_type_id, acacia_nav_mesh_hit2_d_ffi* out_hit);
+uint8_t acacia_nav2d_raycast(acacia_vec2 start, acacia_vec2 end, uint32_t agent_type_id, acacia_nav_mesh_hit2_d_ffi* out_hit);
+uint8_t acacia_nav2d_is_reachable(acacia_vec2 start, acacia_vec2 goal, uint32_t agent_type_id);
 uint64_t acacia_tiled_nav_create(float tile_size, uint32_t agent_type_id);
 void acacia_tiled_nav_destroy(uint64_t handle);
 int32_t acacia_tiled_nav_load_tile_from_bytes(uint64_t handle, const uint8_t* bytes, uint32_t len);

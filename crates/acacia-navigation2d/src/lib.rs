@@ -26,8 +26,9 @@ pub use plugin::{
 };
 pub use query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
 pub use systems::{
-    AgentQuery2D, NavigationQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,
-    collect_nav_mesh_obstacles_2d, integrate_rvo_agents_2d, nav_mesh_agent_system,
-    nav_mesh_obstacle_system, rvo_system, update_nav_mesh_agents_2d,
+    AgentQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,
+    collect_nav_mesh_obstacles_2d, integrate_rvo_agents_2d, nav_debug_draw_2d,
+    nav_debug_draw_navmesh_2d, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_step_system_2d,
+    rvo_system, sync_area_costs_system_2d, update_nav_mesh_agents_2d,
 };
-pub use world::{NavigationWorld2D, PathHandle2D};
+pub use world::{Avoidance2D, NavigationWorld2D, PathHandle2D};

@@ -9,6 +9,16 @@ pub use agent::{
 
 mod component_probe;
 
+mod query;
+pub use query::{
+    FfiNavMeshHit2D, acacia_nav2d_find_path, acacia_nav2d_find_path_async,
+    acacia_nav2d_is_reachable, acacia_nav2d_path_handle_destroy,
+    acacia_nav2d_path_handle_is_complete, acacia_nav2d_path_handle_try_take, acacia_nav2d_raycast,
+    acacia_nav2d_sample_position,
+};
+
+mod status;
+
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
@@ -32,6 +42,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav_agent2d_get_destination,
         acacia_nav_agent2d_remaining_distance,
         acacia_nav_agent2d_get_path,
+        acacia_nav2d_find_path,
+        acacia_nav2d_find_path_async,
+        acacia_nav2d_path_handle_is_complete,
+        acacia_nav2d_path_handle_try_take,
+        acacia_nav2d_path_handle_destroy,
+        acacia_nav2d_sample_position,
+        acacia_nav2d_raycast,
+        acacia_nav2d_is_reachable,
     ],
 }
 

@@ -6,9 +6,8 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::rvo::RvoSimulation;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation_core::{NavBvh, NavigationWorld};
+use acacia_navigation_core::{Avoidance3D, NavBvh, NavigationWorld};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
@@ -192,7 +191,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
 
     tick(&mut app, 5);
 
-    let rvo = app.world.resource::<RvoSimulation>();
+    let rvo = &app.world.resource::<Avoidance3D>().simulation;
     assert!(
         rvo.get_velocity(entity).is_none(),
         "agent with avoidance disabled should not be registered in RVO"
@@ -332,7 +331,10 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
         NavMeshAgent3D::default(),
     );
     tick(&mut app, 1);
-    assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
+    assert_eq!(
+        app.world.resource::<Avoidance3D>().simulation.agent_count(),
+        2
+    );
 
     assert!(
         app.world
@@ -342,7 +344,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app, 1);
 
     {
-        let rvo = app.world.resource::<RvoSimulation>();
+        let rvo = &app.world.resource::<Avoidance3D>().simulation;
         assert!(
             rvo.get_velocity(disabled).is_none(),
             "a disabled agent should leave the avoidance simulation"
@@ -361,7 +363,8 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(disabled)
             .is_some(),
         "a re-enabled agent should rejoin the avoidance simulation"
@@ -381,7 +384,8 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(entity)
             .is_some()
     );
@@ -393,7 +397,8 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(entity)
             .is_none(),
         "an agent with avoidance disabled should leave the simulation"

@@ -4,10 +4,10 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_navigation::rvo::RvoSimulation;
-use acacia_navigation_core::NavigationObstacleObservations;
 use acacia_navigation_core::obstacle::{
     ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolume, obstacle_footprint,
 };
+use acacia_navigation_core::{Avoidance3D, NavigationObstacleObservations};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle3D;
@@ -64,9 +64,9 @@ impl ObservedNavigationObstacle for ObservedObstacle3D {
 pub fn nav_mesh_obstacle_system(
     obstacles: ObstacleQuery3D<'_>,
     mut observations: ResMut<NavigationObstacleObservations>,
-    mut rvo: ResMut<RvoSimulation>,
+    mut avoidance: ResMut<Avoidance3D>,
 ) {
-    let observed = collect_nav_mesh_obstacles_3d(obstacles, &mut rvo);
+    let observed = collect_nav_mesh_obstacles_3d(obstacles, &mut avoidance.simulation);
     observations.append(observed);
 }
 

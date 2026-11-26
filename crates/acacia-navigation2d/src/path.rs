@@ -1,4 +1,3 @@
-use acacia_navigation_core::NavPath3D;
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
@@ -58,19 +57,6 @@ impl NavPath2D {
 
     pub fn total_length(&self) -> f32 {
         self.total_length
-    }
-}
-
-impl From<NavPath3D> for NavPath2D {
-    fn from(path: NavPath3D) -> Self {
-        let is_complete = path.is_complete();
-        let waypoints = path
-            .waypoints()
-            .iter()
-            .map(|waypoint| Vec2::new(waypoint.x, waypoint.z))
-            .collect::<Vec<_>>();
-        let total_length = compute_length(&waypoints);
-        Self::new(waypoints, is_complete, total_length)
     }
 }
 

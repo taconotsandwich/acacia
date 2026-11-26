@@ -7,10 +7,9 @@ use acacia_navigation::runtime::{
     NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET,
     NAV_RVO_STEP_SET, install_navigation_runtime,
 };
-use acacia_navigation::rvo::RvoSimulation;
 
 use crate::events::OffMeshLinkTraversal;
-use crate::resources::NavigationWorld;
+use crate::resources::{Avoidance3D, NavigationWorld};
 use crate::systems::{
     NavigationObstacleObservations, apply_navigation_obstacles_system, nav_debug_draw,
     reset_navigation_obstacles_system, rvo_step_system, sync_area_costs_system_3d,
@@ -30,7 +29,7 @@ pub fn install_navigation_world(app: &mut App) {
     }
 
     app.add_resource(NavigationWorld::new());
-    app.add_resource(RvoSimulation::new());
+    app.add_resource(Avoidance3D::default());
     app.add_resource(NavigationObstacleObservations::default());
     app.add_event::<OffMeshLinkTraversal>();
 

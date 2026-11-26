@@ -19,6 +19,7 @@ use crate::tiled::{TiledNavMesh3D, TiledNavMeshQuery3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
 use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -407,21 +408,15 @@ impl Default for NavigationWorld {
 
 impl Resource for NavigationWorld {}
 
-impl crate::provider::NavigationQueryProvider for NavigationWorld {
-    fn navmesh_generation(&self, agent_type_id: u32) -> u32 {
-        NavigationWorld::navmesh_generation(self, agent_type_id)
-    }
-
-    fn tiled_navmesh_generation(&self, agent_type_id: u32) -> u64 {
-        self.tiled_navmesh(agent_type_id)
-            .map(|navmesh| navmesh.generation())
-            .unwrap_or(0)
-    }
-
-    fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath3D {
-        NavigationWorld::find_path(self, start, goal, agent_type_id)
-    }
+/// The 3D world's local avoidance: its RVO simulation and the agents the 3D
+/// agent system keeps in it.
+#[derive(Default)]
+pub struct Avoidance3D {
+    pub simulation: RvoSimulation,
+    pub registry: RvoAgentRegistry,
 }
+
+impl Resource for Avoidance3D {}
 
 /// Write one agent type's area cost table into a query.
 fn copy_area_costs(query: &mut NavMeshQuery3D, costs: &[f32; MAX_AREAS]) {

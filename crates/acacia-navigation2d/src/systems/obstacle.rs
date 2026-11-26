@@ -3,10 +3,9 @@ use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
 use acacia_navigation::rvo::RvoSimulation;
-use acacia_navigation_core::NavigationObstacleObservations;
-use acacia_navigation_core::obstacle::{ObservedNavigationObstacle, ObstacleVolume};
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
+use crate::world::Avoidance2D;
 use crate::{NavMeshObstacle2D, ObstacleShape2D};
 
 pub type ObstacleQuery2D<'w> = Query<
@@ -25,14 +24,13 @@ pub struct ObservedObstacle2D {
     position: Vec2,
 }
 
-/// Collect 2D obstacles and queue them for the shared carving pass.
+/// Rebuild the 2D obstacle walls of the 2D avoidance simulation.
 pub fn nav_mesh_obstacle_system(
     obstacles: ObstacleQuery2D<'_>,
-    mut observations: ResMut<NavigationObstacleObservations>,
-    mut rvo: ResMut<RvoSimulation>,
+    mut avoidance: ResMut<Avoidance2D>,
 ) {
-    let observed = collect_nav_mesh_obstacles_2d(obstacles, &mut rvo);
-    observations.append(observed);
+    avoidance.simulation.clear_static_obstacles();
+    collect_nav_mesh_obstacles_2d(obstacles, &mut avoidance.simulation);
 }
 
 impl ObservedObstacle2D {
@@ -40,8 +38,8 @@ impl ObservedObstacle2D {
         self.entity
     }
 
-    pub fn navigation_position(&self) -> Vec3 {
-        Vec3::new(self.position.x, 0.0, self.position.y)
+    pub fn navigation_position(&self) -> Vec2 {
+        self.position
     }
 
     pub fn carve_enabled(&self) -> bool {
@@ -52,48 +50,24 @@ impl ObservedObstacle2D {
         self.obstacle.carve_move_threshold
     }
 
-    pub fn carving_volumes(&self, agent_radius: f32) -> Vec<ObstacleVolume> {
+    /// The XY outline this obstacle carves for an agent of `agent_radius`,
+    /// or nothing when it does not carve.
+    pub fn carving_footprint(&self, agent_radius: f32) -> Vec<Vec2> {
         if !self.obstacle.carve {
             return Vec::new();
         }
-        let footprint_xz = match &self.obstacle.shape {
+        match &self.obstacle.shape {
             ObstacleShape2D::Box { half_extents } => {
                 rounded_box_footprint(self.position, *half_extents, 0.0, agent_radius.max(0.0))
             }
             ObstacleShape2D::Circle { radius } => {
                 circle_footprint(self.position, radius.max(0.0) + agent_radius.max(0.0))
             }
-        };
-        vec![ObstacleVolume {
-            footprint_xz,
-            y_min: -0.5,
-            y_max: 0.5,
-        }]
+        }
     }
 }
 
-impl ObservedNavigationObstacle for ObservedObstacle2D {
-    fn entity(&self) -> Entity {
-        self.entity()
-    }
-
-    fn navigation_position(&self) -> Vec3 {
-        self.navigation_position()
-    }
-
-    fn carve_enabled(&self) -> bool {
-        self.carve_enabled()
-    }
-
-    fn carve_move_threshold(&self) -> f32 {
-        self.carve_move_threshold()
-    }
-
-    fn carving_volumes(&self, agent_radius: f32) -> Vec<ObstacleVolume> {
-        self.carving_volumes(agent_radius)
-    }
-}
-
+/// Collect 2D obstacle state and add its walls to `rvo`.
 pub fn collect_nav_mesh_obstacles_2d(
     obstacles: ObstacleQuery2D<'_>,
     rvo: &mut RvoSimulation,

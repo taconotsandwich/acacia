@@ -7,6 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, LocalTransform3D};
 use acacia_navigation::rvo::RvoSimulation;
+use acacia_navigation_core::Avoidance3D;
 use glam::{Quat, Vec3};
 
 use crate::components::NavMeshAgent3D;
@@ -21,11 +22,11 @@ pub type RvoAgentQuery3D<'w> = Query<
     Active,
 >;
 
-/// Read shared avoidance velocities, integrate 3D transforms, and rotate
-/// agents to face their velocity.
+/// Read 3D avoidance velocities, integrate 3D transforms, and rotate agents
+/// to face their velocity.
 pub fn rvo_system(
     agents: RvoAgentQuery3D<'_>,
-    rvo: Res<RvoSimulation>,
+    avoidance: Res<Avoidance3D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
@@ -36,7 +37,7 @@ pub fn rvo_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    integrate_rvo_agents_3d(agents, &rvo, dt);
+    integrate_rvo_agents_3d(agents, &avoidance.simulation, dt);
 }
 
 /// Integrate 3D agent transforms from an already-stepped RVO simulation.

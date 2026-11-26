@@ -14,7 +14,6 @@ authoring = [
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-navigation/authoring",
-    "acacia-navigation-core/authoring",
     "acacia-node/authoring",
     "dep:serde_json",
 ]
@@ -26,7 +25,6 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-navigation = { path = "../acacia-navigation" }
-acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }

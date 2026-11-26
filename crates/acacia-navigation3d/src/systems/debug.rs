@@ -6,8 +6,8 @@ use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_navigation::debug::{
     DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
 };
-use acacia_navigation::rvo::RvoSimulation;
 use acacia_navigation_core::obstacle::ObstacleShape3D;
+use acacia_navigation_core::resources::Avoidance3D;
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
@@ -38,7 +38,7 @@ type ObstacleDebugQuery<'w> = Query<
 pub fn nav_debug_draw_3d(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
-    rvo: Res<RvoSimulation>,
+    avoidance: Res<Avoidance3D>,
     agents: AgentDebugQuery<'_>,
     obstacles: ObstacleDebugQuery<'_>,
 ) {
@@ -95,7 +95,7 @@ pub fn nav_debug_draw_3d(
                         color: COLOR_AGENT_VELOCITY,
                     });
                 }
-                let preferred = match rvo.get_preferred_velocity(entity) {
+                let preferred = match avoidance.simulation.get_preferred_velocity(entity) {
                     Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
                     None => agent.desired_velocity(),
                 };

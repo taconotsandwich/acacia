@@ -28729,6 +28729,199 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Synchronously compute a path on the 2D world. Returns the number of waypoints written, or a negative status code on error (out_count is still set to the total point count).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_find_path")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_nav2d_find_path_native(Vec2 start, Vec2 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav2d_find_path(Vec2 start, Vec2 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_find_path", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Begin an asynchronous pathfind on the 2D world. Returns an opaque handle (0 on error).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_find_path_async")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_nav2d_find_path_async_native(Vec2 start, Vec2 goal, uint agent_type_id);
+
+    internal static ulong acacia_nav2d_find_path_async(Vec2 start, Vec2 goal, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_find_path_async_native(start, goal, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_find_path_async_native(start, goal, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_find_path_async", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Whether the asynchronous 2D pathfind handle has completed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_path_handle_is_complete")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav2d_path_handle_is_complete_native(ulong handle);
+
+    internal static byte acacia_nav2d_path_handle_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_path_handle_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_path_handle_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_path_handle_is_complete", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Copy the result of an async 2D path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_path_handle_try_take")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_nav2d_path_handle_try_take_native(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav2d_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_path_handle_try_take", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Release an async 2D path handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_path_handle_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_nav2d_path_handle_destroy_native(ulong handle);
+
+    internal static void acacia_nav2d_path_handle_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_nav2d_path_handle_destroy_native(handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_nav2d_path_handle_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_path_handle_destroy", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Find the nearest point on the 2D navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_sample_position")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav2d_sample_position_native(Vec2 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+
+    internal static byte acacia_nav2d_sample_position(Vec2 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_sample_position", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Trace a ray across the 2D navmesh. Returns 1 if the ray left the mesh, 0 if it did not, 255 for invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav2d_raycast_native(Vec2 start, Vec2 end, uint agent_type_id, IntPtr out_hit);
+
+    internal static byte acacia_nav2d_raycast(Vec2 start, Vec2 end, uint agent_type_id, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_raycast_native(start, end, agent_type_id, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_raycast_native(start, end, agent_type_id, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Whether goal is reachable from start on the 2D navmesh for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_is_reachable")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav2d_is_reachable_native(Vec2 start, Vec2 goal, uint agent_type_id);
+
+    internal static byte acacia_nav2d_is_reachable(Vec2 start, Vec2 goal, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_is_reachable_native(start, goal, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_is_reachable_native(start, goal, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_is_reachable", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_create")]

@@ -2,12 +2,9 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_navigation::{
-    runtime::{
-        NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
-        NavigationPluginError,
-    },
-    rvo::RvoAgentRegistry,
+use acacia_navigation::runtime::{
+    NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+    NavigationPluginError,
 };
 use acacia_navigation_core::install_navigation_world;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
@@ -78,7 +75,6 @@ impl Plugin for NavigationPlugin3D {
             tracing::warn!("{error}");
         }
         install_navigation_world(app);
-        app.add_resource(RvoAgentRegistry::<NavMeshAgent3D>::default());
 
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,

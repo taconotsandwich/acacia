@@ -1,14 +1,11 @@
 use super::*;
 use crate::rvo::RvoAgentParams;
 
-struct AgentA;
-struct AgentB;
-
 #[test]
 fn releasing_undriven_agents_leaves_driven_and_foreign_agents() {
     let mut rvo = RvoSimulation::new();
-    let mut registry_a = RvoAgentRegistry::<AgentA>::default();
-    let mut registry_b = RvoAgentRegistry::<AgentB>::default();
+    let mut registry_a = RvoAgentRegistry::default();
+    let mut registry_b = RvoAgentRegistry::default();
     let kept = Entity::new(1, 1);
     let dropped = Entity::new(2, 1);
     let foreign = Entity::new(3, 1);
