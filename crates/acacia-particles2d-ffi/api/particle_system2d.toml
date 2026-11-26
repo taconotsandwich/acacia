@@ -1,0 +1,255 @@
+# The 2D particle systems' entry points. Every entry point names the
+# component by `backend`: 1 CpuParticleSystem2D, 2 GpuParticleSystem2D.
+# Vectors cross as Vec3; a 2D system reads and writes their x and y.
+# The event readers copy only the events 2D systems emitted. The shared
+# value types are in the core catalog's particle_system.toml.
+
+ffi_group = "Particles"
+
+[[functions]]
+name = "acacia_particle_system2d_get"
+package = "acacia-particles2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "out", type = "*mut ParticleSystem" },
+]
+doc = "Read a particle system's authored fields."
+
+[[functions]]
+name = "acacia_particle_system2d_set"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "data", type = "*const ParticleSystem" },
+]
+doc = "Update a particle system's authored fields in place; never inserts the component."
+
+[[functions]]
+name = "acacia_particle_system2d_get_status"
+package = "acacia-particles2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "out", type = "*mut ParticleSystemStatus" },
+]
+doc = "Read a particle system's state, live particle count and playback time."
+
+[[functions]]
+name = "acacia_particle_system2d_play"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+]
+doc = "Start or resume playing."
+
+[[functions]]
+name = "acacia_particle_system2d_pause"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+]
+doc = "Freeze the system, keeping its particles."
+
+[[functions]]
+name = "acacia_particle_system2d_stop"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "behavior", type = "u8" },
+]
+doc = "Stop emitting. behavior: 0 lets live particles finish, 1 clears them."
+
+[[functions]]
+name = "acacia_particle_system2d_restart"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "keep_seed", type = "bool" },
+]
+doc = "Clear the particles and play from the start."
+
+[[functions]]
+name = "acacia_particle_system2d_clear"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+]
+doc = "Remove every live particle without changing the playback state."
+
+[[functions]]
+name = "acacia_particle_system2d_simulate"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "seconds", type = "f32" },
+    { name = "restart", type = "bool" },
+]
+doc = "Advance the system by seconds now and leave it paused."
+
+[[functions]]
+name = "acacia_particle_system2d_emit"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "count", type = "u32" },
+]
+doc = "Emit count particles on the next step."
+
+[[functions]]
+name = "acacia_particle_system2d_emit_with"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "count", type = "u32" },
+    { name = "params", type = "*const ParticleEmitParams", web_single_value = true },
+]
+doc = "Emit count particles on the next step with per-particle overrides."
+
+[[functions]]
+name = "acacia_particle_system2d_set_parameter"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "value", type = "*const ParticleParameterValue" },
+]
+doc = "Override a named parameter on this instance."
+
+[[functions]]
+name = "acacia_particle_system2d_get_parameter"
+package = "acacia-particles2d"
+ffi_mode = "query"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut ParticleParameterValue" },
+]
+doc = "Read a named parameter's value: the instance override, else the effect default. InvalidArgument when the effect declares no such parameter."
+
+[[functions]]
+name = "acacia_particle_system2d_has_parameter"
+package = "acacia-particles2d"
+ffi_mode = "query"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out_has", type = "*mut bool" },
+]
+doc = "Whether the effect declares a named parameter."
+
+[[functions]]
+name = "acacia_particle_system2d_reset_parameter"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out_removed", type = "*mut bool" },
+]
+doc = "Drop an instance override so the parameter reads its effect default."
+
+[[functions]]
+name = "acacia_particle_system2d_get_particles"
+package = "acacia-particles2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "out_particles", type = "*mut Particle" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Copy up to capacity live particles; out_count receives the live count. CPU systems only."
+
+[[functions]]
+name = "acacia_particle_system2d_set_particles"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "particles", type = "*const Particle" },
+    { name = "count", type = "i32" },
+    { name = "out_written", type = "*mut i32" },
+]
+doc = "Replace the live particles; out_written (optional) receives how many fit the pool. CPU systems only."
+
+[[functions]]
+name = "acacia_particle_death2d_events_read"
+package = "acacia-particles2d"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleDeathEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread death events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
+
+[[functions]]
+name = "acacia_particle_collision2d_events_read"
+package = "acacia-particles2d"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleCollisionEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread collision events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
+
+[[functions]]
+name = "acacia_particle_finished2d_events_read"
+package = "acacia-particles2d"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleSystemFinishedEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread finished events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."

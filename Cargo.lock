@@ -3068,20 +3068,34 @@ dependencies = [
 name = "acacia-particles2d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
+ "glam 0.34.2",
+ "uuid",
 ]
 
 [[package]]
 name = "acacia-particles3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
+ "glam 0.34.2",
+ "uuid",
 ]
 
 [[package]]
@@ -4489,7 +4503,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -4503,7 +4516,6 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
- "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-wgsl-minify",

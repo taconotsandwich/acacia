@@ -1,10 +1,10 @@
-use crate::{EmitterState, FinishedAction, SeedMode};
 use acacia_core::AssetRef;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report,
 };
+use acacia_vfx::{EmitterState, FinishedAction, SeedMode};
 
 use super::access::with_particle_system;
 
@@ -35,7 +35,7 @@ fn state_code(state: EmitterState) -> u8 {
 /// The authored fields an [`FfiParticleSystem`] carries, decoded and
 /// checked.
 struct Authored {
-    effect: AssetRef<crate::ParticleEffect>,
+    effect: AssetRef<acacia_vfx::ParticleEffect>,
     seed: u64,
     max_particles: u32,
     sorting_order: i32,
@@ -88,7 +88,7 @@ impl Authored {
     }
 }
 
-/// Copy the authored fields of a particle system (any of the four).
+/// Copy the authored fields of a particle system (either 3D backend).
 macro_rules! encode_system {
     ($system:expr) => {
         FfiParticleSystem {
@@ -107,15 +107,15 @@ macro_rules! encode_system {
 /// Read a particle system's authored fields.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system_get(
+pub extern "C" fn acacia_particle_system3d_get(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     out: Out<'_, FfiParticleSystem>,
 ) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(read_component_or_report, entity, backend, |system| {
         out.write(encode_system!(system));
         StatusCode::Ok
     })
@@ -126,9 +126,9 @@ pub extern "C" fn acacia_particle_system_get(
 /// reported.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system_set(
+pub extern "C" fn acacia_particle_system3d_set(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     data: In<'_, FfiParticleSystem>,
 ) -> StatusCode {
     let data = match required(data) {
@@ -139,7 +139,7 @@ pub extern "C" fn acacia_particle_system_set(
         Ok(authored) => authored,
         Err(status) => return status,
     };
-    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(write_component_or_report, entity, backend, |system| {
         system.effect = authored.effect;
         system.seed = authored.seed;
         system.max_particles = authored.max_particles;
@@ -155,15 +155,15 @@ pub extern "C" fn acacia_particle_system_set(
 /// Read a particle system's state, live particle count and playback time.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system_get_status(
+pub extern "C" fn acacia_particle_system3d_get_status(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     out: Out<'_, FfiParticleSystemStatus>,
 ) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(read_component_or_report, entity, backend, |system| {
         let status = FfiParticleSystemStatus {
             particle_count: system.particle_count(),
             pending_emit: system.pending_emit(),

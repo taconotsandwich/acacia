@@ -65,10 +65,6 @@ mod test_support;
 mod validate;
 mod value;
 
-#[cfg(all(feature = "ffi", not(test)))]
-#[allow(unsafe_code)]
-pub mod ffi;
-
 pub use budget::{
     CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
     DEFAULT_GPU_BUDGET_BYTES, VfxBudget,

@@ -1,7 +1,7 @@
-use crate::ParameterValue;
 use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleParameterValue, StatusCode, report};
+use acacia_vfx::ParameterValue;
 use glam::{Vec2, Vec3, Vec4};
 
 use super::access::with_particle_system;
@@ -37,7 +37,8 @@ fn decode(value: &FfiParticleParameterValue) -> Result<ParameterValue, StatusCod
     Ok(decoded)
 }
 
-fn encode(value: ParameterValue) -> FfiParticleParameterValue {
+/// `None` for a value kind this ABI has no code for.
+fn encode(value: ParameterValue) -> Option<FfiParticleParameterValue> {
     let mut out = FfiParticleParameterValue {
         x: 0.0,
         y: 0.0,
@@ -69,8 +70,9 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
             out.kind = KIND_COLOR;
             [out.x, out.y, out.z, out.w] = v.to_array();
         }
+        _ => return None,
     }
-    out
+    Some(out)
 }
 
 /// Override the parameter `name` (UTF-8, `len` bytes) on this instance. An
@@ -82,9 +84,9 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
 /// `name` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_set_parameter(
+pub unsafe extern "C" fn acacia_particle_system3d_set_parameter(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     name: *const u8,
     len: i32,
     value: In<'_, FfiParticleParameterValue>,
@@ -102,7 +104,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
         Ok(value) => value,
         Err(status) => return status,
     };
-    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(write_component_or_report, entity, backend, |system| {
         system.set_parameter(name, value);
         StatusCode::Ok
     })
@@ -117,9 +119,9 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
 /// `name` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_get_parameter(
+pub unsafe extern "C" fn acacia_particle_system3d_get_parameter(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     name: *const u8,
     len: i32,
     out: Out<'_, FfiParticleParameterValue>,
@@ -132,12 +134,18 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
         Ok(name) => name,
         Err(err) => return report("name", err),
     };
-    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(read_component_or_report, entity, backend, |system| {
         match system.parameter(name) {
-            Some(value) => {
-                out.write(encode(value));
-                StatusCode::Ok
-            }
+            Some(value) => match encode(value) {
+                Some(value) => {
+                    out.write(value);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("the parameter's value kind has no FFI code");
+                    StatusCode::Unsupported
+                }
+            },
             None => {
                 set_last_error("the effect declares no such parameter (or has not loaded)");
                 StatusCode::InvalidArgument
@@ -153,9 +161,9 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
 /// `name` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_has_parameter(
+pub unsafe extern "C" fn acacia_particle_system3d_has_parameter(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     name: *const u8,
     len: i32,
     out_has: Out<'_, FfiBool>,
@@ -168,7 +176,7 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
         Ok(name) => name,
         Err(err) => return report("name", err),
     };
-    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(read_component_or_report, entity, backend, |system| {
         out_has.write(FfiBool::from(system.has_parameter(name)));
         StatusCode::Ok
     })
@@ -182,9 +190,9 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
 /// `name` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
+pub unsafe extern "C" fn acacia_particle_system3d_reset_parameter(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     name: *const u8,
     len: i32,
     out_removed: Out<'_, FfiBool>,
@@ -197,7 +205,7 @@ pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
         Ok(name) => name,
         Err(err) => return report("name", err),
     };
-    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
+    with_particle_system!(write_component_or_report, entity, backend, |system| {
         out_removed.write(FfiBool::from(system.reset_parameter(name)));
         StatusCode::Ok
     })

@@ -88,12 +88,11 @@ acacia-navigation3d = [
     "acacia-navigation-core/ffi",
     "dep:acacia-navigation3d-ffi",
 ]
-internal-particles = ["dep:acacia-vfx", "acacia-vfx/ffi"]
+internal-particles = ["dep:acacia-vfx"]
 acacia-particles2d = [
     "acacia-rendering2d",
     "internal-particles",
     "dep:acacia-vfx",
-    "acacia-vfx/ffi",
     "acacia-vfx/particles2d",
     "dep:acacia-particles2d-ffi",
 ]
@@ -101,7 +100,6 @@ acacia-particles3d = [
     "acacia-rendering3d",
     "internal-particles",
     "dep:acacia-vfx",
-    "acacia-vfx/ffi",
     "acacia-vfx/particles3d",
     "dep:acacia-particles3d-ffi",
 ]

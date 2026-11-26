@@ -21,8 +21,6 @@ pub fn register() {
     acacia_navigation2d_ffi::register();
     #[cfg(feature = "acacia-navigation3d")]
     acacia_navigation3d_ffi::register();
-    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    acacia_vfx::ffi::register();
     #[cfg(feature = "acacia-particles2d")]
     acacia_particles2d_ffi::register();
     #[cfg(feature = "acacia-particles3d")]

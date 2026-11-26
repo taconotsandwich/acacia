@@ -222,7 +222,7 @@ fn native_methods_are_package_guarded() {
             ]
 
             [[functions]]
-            name = "acacia_particle_system_get"
+            name = "acacia_particle_system2d_get"
             returns = "StatusCode"
             params = [
                 { name = "entity", type = "Entity" },
@@ -254,7 +254,7 @@ fn native_methods_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_system_get\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_system2d_get\")]"
         ));
 }
 

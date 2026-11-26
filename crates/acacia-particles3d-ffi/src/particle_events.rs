@@ -1,15 +1,13 @@
-//! Per-frame readers for the particle events (`acacia_particle_*_events_read`).
+//! Per-frame readers for the 3D particle events
+//! (`acacia_particle_*3d_events_read`).
 //!
-//! Each reader copies the current frame's events of one kind out of the ECS
-//! event front buffer. A per-kind cursor makes repeated calls in the same
-//! frame continue where the last stopped (chunked reads), and resets when
-//! the frame advances.
+//! Each reader copies the current frame's events of one kind that a 3D
+//! system emitted out of the ECS event front buffer. A per-kind cursor makes
+//! repeated calls in the same frame continue where the last stopped (chunked
+//! reads), and resets when the frame advances.
 
 use std::mem::MaybeUninit;
 
-use crate::{
-    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
-};
 use acacia_core::Resource;
 use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -17,6 +15,9 @@ use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
     report,
+};
+use acacia_vfx::{
+    ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
 };
 
 /// One event kind's read position in the current frame.
@@ -34,46 +35,43 @@ struct ParticleEventDrainState {
 
 impl Resource for ParticleEventDrainState {}
 
-/// The FFI dimension code (`1` 2D, `2` 3D).
-fn dimension_code(dimension: ParticleDimension) -> u8 {
-    match dimension {
-        ParticleDimension::D2 => 1,
-        _ => 2,
-    }
-}
-fn death(event: &ParticleDeathEvent) -> FfiParticleDeathEvent {
-    FfiParticleDeathEvent {
+/// The FFI dimension code of a 3D system's events.
+const DIMENSION: u8 = 2;
+
+fn death(event: &ParticleDeathEvent) -> Option<FfiParticleDeathEvent> {
+    (event.dimension == ParticleDimension::D3).then(|| FfiParticleDeathEvent {
         emitter: FfiEntity::from(event.emitter),
         position: event.position,
         velocity: event.velocity,
         lifetime: event.lifetime,
-        dimension: dimension_code(event.dimension),
-    }
+        dimension: DIMENSION,
+    })
 }
 
-fn collision(event: &ParticleCollisionEvent) -> FfiParticleCollisionEvent {
-    FfiParticleCollisionEvent {
+fn collision(event: &ParticleCollisionEvent) -> Option<FfiParticleCollisionEvent> {
+    (event.dimension == ParticleDimension::D3).then(|| FfiParticleCollisionEvent {
         emitter: FfiEntity::from(event.emitter),
         collided_entity: event.collided.map(FfiEntity::from).unwrap_or(FfiEntity(0)),
         position: event.position,
         normal: event.normal,
-        dimension: dimension_code(event.dimension),
-    }
+        dimension: DIMENSION,
+    })
 }
 
-fn finished(event: &ParticleSystemFinishedEvent) -> FfiParticleSystemFinishedEvent {
-    FfiParticleSystemFinishedEvent {
+fn finished(event: &ParticleSystemFinishedEvent) -> Option<FfiParticleSystemFinishedEvent> {
+    (event.dimension == ParticleDimension::D3).then(|| FfiParticleSystemFinishedEvent {
         emitter: FfiEntity::from(event.emitter),
-        dimension: dimension_code(event.dimension),
-    }
+        dimension: DIMENSION,
+    })
 }
 
-/// Copy this frame's unread `E` events into the front of `out`, advancing the
-/// kind's cursor. An empty `out` returns the unread count without advancing.
+/// Copy this frame's unread 3D `E` events into the front of `out`, advancing
+/// the kind's cursor. An empty `out` returns the unread count without
+/// advancing.
 fn drain<E: acacia_ecs::Event, F>(
     out: &mut [MaybeUninit<F>],
     cursor: fn(&mut ParticleEventDrainState) -> &mut Cursor,
-    convert: fn(&E) -> F,
+    convert: fn(&E) -> Option<F>,
 ) -> i32 {
     with_world_mut(|world| {
         if world.get_resource::<ParticleEventDrainState>().is_none() {
@@ -82,7 +80,9 @@ fn drain<E: acacia_ecs::Event, F>(
         let frame = world
             .get_resource::<TimeResource>()
             .map_or(0, |time| time.frame_count);
-        let total = world.read_events::<E>().map_or(0, |events| events.len());
+        let total = world
+            .read_events::<E>()
+            .map_or(0, |events| events.iter().filter_map(convert).count());
         let start = {
             let cursor = cursor(world.resource_mut::<ParticleEventDrainState>());
             if cursor.frame != Some(frame) {
@@ -99,8 +99,9 @@ fn drain<E: acacia_ecs::Event, F>(
         }
         let count = remaining.min(out.len());
         if let Some(events) = world.read_events::<E>() {
-            for (slot, event) in out.iter_mut().zip(&events[start..start + count]) {
-                slot.write(convert(event));
+            let unread = events.iter().filter_map(convert).skip(start);
+            for (slot, event) in out.iter_mut().zip(unread) {
+                slot.write(event);
             }
         }
         cursor(world.resource_mut::<ParticleEventDrainState>()).next = start + count;
@@ -109,7 +110,7 @@ fn drain<E: acacia_ecs::Event, F>(
     .unwrap_or(0)
 }
 
-/// Copy this frame's unread particle death events.
+/// Copy this frame's unread 3D particle death events.
 ///
 /// Returns the number copied. A zero capacity counts the unread events without
 /// consuming them; a bad buffer argument answers `-1`.
@@ -120,7 +121,7 @@ fn drain<E: acacia_ecs::Event, F>(
 /// is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_death_events_read(
+pub unsafe extern "C" fn acacia_particle_death3d_events_read(
     out_events: *mut FfiParticleDeathEvent,
     out_capacity: i32,
 ) -> i32 {
@@ -133,7 +134,7 @@ pub unsafe extern "C" fn acacia_particle_death_events_read(
         }
     }
 }
-/// Copy this frame's unread particle collision events.
+/// Copy this frame's unread 3D particle collision events.
 ///
 /// Returns the number copied. A zero capacity counts the unread events without
 /// consuming them; a bad buffer argument answers `-1`.
@@ -144,7 +145,7 @@ pub unsafe extern "C" fn acacia_particle_death_events_read(
 /// is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_collision_events_read(
+pub unsafe extern "C" fn acacia_particle_collision3d_events_read(
     out_events: *mut FfiParticleCollisionEvent,
     out_capacity: i32,
 ) -> i32 {
@@ -158,7 +159,7 @@ pub unsafe extern "C" fn acacia_particle_collision_events_read(
     }
 }
 
-/// Copy this frame's unread particle-system finished events.
+/// Copy this frame's unread 3D particle-system finished events.
 ///
 /// Returns the number copied. A zero capacity counts the unread events without
 /// consuming them; a bad buffer argument answers `-1`.
@@ -169,7 +170,7 @@ pub unsafe extern "C" fn acacia_particle_collision_events_read(
 /// is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_finished_events_read(
+pub unsafe extern "C" fn acacia_particle_finished3d_events_read(
     out_events: *mut FfiParticleSystemFinishedEvent,
     out_capacity: i32,
 ) -> i32 {

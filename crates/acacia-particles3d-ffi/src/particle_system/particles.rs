@@ -1,14 +1,14 @@
-use crate::Particle;
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode, report};
+use acacia_vfx::Particle;
 
-use super::access::{FfiVector, with_cpu_particle_system};
+use super::access::with_cpu_particle_system;
 
-fn encode<V: FfiVector>(particle: &Particle<V>) -> FfiParticle {
+fn encode(particle: &Particle<glam::Vec3>) -> FfiParticle {
     let color = particle.color;
     FfiParticle {
-        position: particle.position.to_ffi(),
-        velocity: particle.velocity.to_ffi(),
+        position: particle.position,
+        velocity: particle.velocity,
         color: FfiColor {
             r: color.x,
             g: color.y,
@@ -23,12 +23,8 @@ fn encode<V: FfiVector>(particle: &Particle<V>) -> FfiParticle {
     }
 }
 
-fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
-    let mut out = Particle::new(
-        V::from_ffi(particle.position),
-        V::from_ffi(particle.velocity),
-        particle.lifetime,
-    );
+fn decode(particle: &FfiParticle) -> Particle<glam::Vec3> {
+    let mut out = Particle::new(particle.position, particle.velocity, particle.lifetime);
     let color = particle.color;
     out.color = glam::Vec4::new(color.r, color.g, color.b, color.a);
     out.age = particle.age;
@@ -47,9 +43,9 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 /// `out_particles` points to `capacity` writable records, or `capacity` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_get_particles(
+pub unsafe extern "C" fn acacia_particle_system3d_get_particles(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     out_particles: *mut FfiParticle,
     capacity: i32,
     out_count: Out<'_, i32>,
@@ -62,7 +58,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
         Ok(out) => out,
         Err(err) => return report("out_particles", err),
     };
-    with_cpu_particle_system!(read_component_or_report, entity, system_kind, |system| {
+    with_cpu_particle_system!(read_component_or_report, entity, backend, |system| {
         let live = system.live_particles();
         let count = live.len();
         for (slot, particle) in out_particles.iter_mut().zip(live) {
@@ -83,9 +79,9 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 /// `particles` points to `count` readable records, or `count` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_set_particles(
+pub unsafe extern "C" fn acacia_particle_system3d_set_particles(
     entity: FfiEntity,
-    system_kind: u8,
+    backend: u8,
     particles: *const FfiParticle,
     count: i32,
     out_written: Out<'_, i32>,
@@ -95,7 +91,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_particles(
         Ok(written) => written,
         Err(err) => return report("particles", err),
     };
-    with_cpu_particle_system!(write_component_or_report, entity, system_kind, |system| {
+    with_cpu_particle_system!(write_component_or_report, entity, backend, |system| {
         let written = system.write_particles_from(written.iter().map(decode));
         out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         StatusCode::Ok
