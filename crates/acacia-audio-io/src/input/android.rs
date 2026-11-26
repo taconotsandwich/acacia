@@ -47,7 +47,7 @@ pub mod record;
 #[cfg(not(feature = "test-support"))]
 mod record;
 
-pub(super) struct Owner {
+pub struct Owner {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     status: Arc<Mutex<AudioInputProcessingStatus>>,

@@ -64,7 +64,7 @@ static NEXT_CAPTURE: AtomicU64 = AtomicU64::new(1);
 
 /// Keeps the capture's browser objects alive. Dropping it stops the track
 /// and closes the context.
-pub(super) struct Owner {
+pub struct Owner {
     id: u64,
 }
 
