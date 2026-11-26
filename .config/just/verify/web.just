@@ -32,10 +32,10 @@ web-project-tests-managed-capture:
 [private, metadata("id=web.audio-output-state", "timeout=1800", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing")]
 [metadata("fixtures=wasm-bindgen")]
 web-audio-output-state: acceptance-fixture-wasm-bindgen
-    cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d --test integration audio_web_output:: -- --ignored --nocapture
+    cargo test --locked -p acacia-audio --features dimension-2d,dimension-3d --test integration audio_web_output:: -- --ignored --nocapture
 
 # Browser capture PCM, permission, and lifecycle correctness
 [private, metadata("id=web.audio-input-state", "timeout=3600", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing,node")]
 [metadata("fixtures=wasm-bindgen")]
 web-audio-input-state: acceptance-fixture-wasm-bindgen
-    cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d --test integration audio_web_input:: -- --ignored --nocapture
+    cargo test --locked -p acacia-audio --features dimension-2d,dimension-3d --test integration audio_web_input:: -- --ignored --nocapture

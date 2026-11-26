@@ -43,7 +43,7 @@ quality-managed-abi-contract:
 [private, group("quality")]
 [metadata("id=quality.audio-parameters", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-audio-parameters:
-    cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
+    cargo test --locked -p acacia-audio-ffi --features dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
 
 # Wwise parity scenarios against the audio runtime
 [private, group("quality")]

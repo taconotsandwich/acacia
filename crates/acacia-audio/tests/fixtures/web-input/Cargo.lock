@@ -50,7 +50,6 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-event",
  "acacia-audio-event-model",
- "acacia-audio-ffi",
  "acacia-audio-io",
  "acacia-audio-midi",
  "acacia-audio-midi-io",

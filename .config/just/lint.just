@@ -250,9 +250,6 @@ _lint-runtime *args:
         --features acacia-audio-ffi/dimension-2d \
         --features acacia-audio-ffi/dimension-3d \
         --features acacia-audio/asio \
-        --features acacia-audio/dimension-2d \
-        --features acacia-audio/dimension-3d \
-        --features acacia-audio/ffi \
         --features acacia-audio/jack \
         --features acacia-audio/pipewire \
         --features acacia-audio/pulseaudio \
