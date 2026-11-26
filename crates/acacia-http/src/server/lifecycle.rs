@@ -1,6 +1,7 @@
+use std::any::Any;
 use std::net::{SocketAddr, TcpListener as StdTcpListener};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc as std_mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc as std_mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -19,6 +20,18 @@ use super::{
     HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats,
     RequestAborted, RequestProbe, lock,
 };
+
+/// Admits every `HttpServer::start` in the process. The returned guard is held
+/// until that start returns; an error refuses the start.
+pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, String>;
+
+static START_ADMISSION: OnceLock<HttpStartAdmission> = OnceLock::new();
+
+/// Installs the start admission once per process; later installs keep the
+/// first.
+pub fn install_start_admission(admission: HttpStartAdmission) {
+    START_ADMISSION.get_or_init(|| admission);
+}
 
 struct ActiveServer {
     shared: Arc<RunShared>,
@@ -104,10 +117,11 @@ impl HttpServer {
 
     pub fn start(&self, config: HttpServerConfig) -> Result<HttpStartInfo, HttpError> {
         config.validate()?;
-        #[cfg(feature = "ffi")]
-        let _managed_play_admission =
-            acacia_scripting_core::dispatch::enter_managed_play_service_start()
-                .map_err(HttpError::Runtime)?;
+        let _admission = START_ADMISSION
+            .get()
+            .map(|admit| admit())
+            .transpose()
+            .map_err(HttpError::Runtime)?;
         let _transition = lock(&self.inner.transition);
         let mut lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {

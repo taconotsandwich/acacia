@@ -14,7 +14,8 @@ pub use route::{ExecutionKind, RouteId, RouteParam};
 pub use server::HttpPumpCallback;
 pub use server::{
     HttpPlugin, HttpRequest, HttpResponse, HttpServer, HttpServerState, HttpServerStatus,
-    HttpStartInfo, HttpStats, RequestAborted, RequestProbe,
+    HttpStartAdmission, HttpStartInfo, HttpStats, RequestAborted, RequestProbe,
+    install_start_admission,
 };
 pub use wire::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,

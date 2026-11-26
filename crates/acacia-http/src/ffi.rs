@@ -18,6 +18,14 @@ pub use self::request::{
 
 pub const ACACIA_HTTP_ABI_V1: u32 = 0x4143_4831;
 
+/// Admits every HTTP server start through the managed play service start gate.
+pub fn register() {
+    crate::install_start_admission(|| {
+        acacia_scripting_core::dispatch::enter_managed_play_service_start()
+            .map(|admission| Box::new(admission) as Box<dyn std::any::Any>)
+    });
+}
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_abi_v1() -> u32 {

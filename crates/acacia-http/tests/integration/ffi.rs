@@ -16,7 +16,8 @@ use acacia_http::ffi::{
 };
 use acacia_http::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
-    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, StatusCode,
+    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, HttpServer, HttpServerConfig,
+    StatusCode,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -266,6 +267,35 @@ fn pump_registration_reports_missing_world_and_plugin() {
         );
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn plugin_admits_server_starts_through_the_managed_play_gate() {
+    let mut app = App::new();
+    app.add_plugin(HttpPlugin::new());
+    let server = app.world.resource::<HttpServer>().clone();
+    let admission = acacia_scripting_core::dispatch::enter_managed_play_service_start()
+        .expect("service starts are open");
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let starter = std::thread::spawn({
+        let server = server.clone();
+        move || {
+            let result = server.start(HttpServerConfig::localhost(0));
+            started_tx.send(()).expect("the test waits for the start");
+            result
+        }
+    });
+
+    assert!(
+        started_rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        "a start must wait for the managed play gate"
+    );
+    drop(admission);
+    starter
+        .join()
+        .expect("the start thread finishes")
+        .expect("the server starts");
+    server.stop().expect("the server stops");
 }
 
 #[test]

@@ -16,7 +16,7 @@ mod lifecycle;
 mod response;
 mod transport;
 
-pub use self::lifecycle::HttpServer;
+pub use self::lifecycle::{HttpServer, HttpStartAdmission, install_start_admission};
 
 /// The per-frame managed HTTP pump. It cannot unwind: a panic in a Rust pump
 /// aborts the process, and a C# `UnmanagedCallersOnly` pump already ends the
@@ -163,6 +163,8 @@ impl Plugin for HttpPlugin {
             "HttpPlugin can install only one HttpServer per World"
         );
         app.add_resource(self.server.clone());
+        #[cfg(feature = "ffi")]
+        crate::ffi::register();
         #[cfg(feature = "ffi")]
         app.add_exclusive_system_to_set(Phase::EarlyUpdate, "http_managed_pump", pump_managed_http);
         let server = self.server.clone();
