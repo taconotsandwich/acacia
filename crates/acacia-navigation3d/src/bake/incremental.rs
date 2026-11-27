@@ -6,7 +6,7 @@
 //!
 //! This is the editor-time path for incremental obstacle authoring and large
 //! static-geometry changes. The runtime carving path
-//! (`carve::carve_navmesh` / `clip::subtract_obstacles_from_polygon`) is
+//! (`carve::carve_navmesh`) is
 //! unaffected; that codepath remains the per-tick hot path.
 //!
 //! ## Algorithm
@@ -23,8 +23,8 @@
 //!    * Remove every polygon whose XZ AABB lies fully inside the dirty AABB
 //!      (the partial bake produced its replacement).
 //!    * For polygons that straddle the dirty boundary, subtract the dirty
-//!      rectangle from the polygon in XZ using the half-plane clipper in
-//!      [`crate::bake::clip`] and keep the convex pieces that lie outside
+//!      rectangle from the polygon in XZ using base polygon geometry
+//!      and keep the convex pieces that lie outside
 //!      the rectangle. The portion inside is dropped (replaced by the
 //!      partial bake). This is what handles the common case where the
 //!      existing mesh has merged adjacent cells into one large polygon.
@@ -49,10 +49,10 @@
 //! full rebuild is O(polygons + portals), trivially fast on the kinds of
 //! meshes a level designer authors interactively.
 
+use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
 
-use super::clip::subtract_obstacle_from_polygon;
-use super::mesh::{build_adjacency, build_polygon_mesh, retriangulate_polygons};
+use super::mesh::{build_adjacency, build_polygon_mesh};
 use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
 use super::{
@@ -304,7 +304,7 @@ fn report_progress(builder: &NavMeshBuilder3D, stage: BakeStage) {
 /// * Straddling the boundary -- the portion **inside** the dirty rectangle
 ///   is removed (the partial bake covers it) and the portion **outside** is
 ///   retained as one or more new convex polygons. This uses the same
-///   half-plane subtraction routine as the runtime carver, treating the
+///   polygon subtraction routine as the runtime carver, treating the
 ///   dirty rectangle as the "obstacle" to subtract.
 ///
 /// Adjacency, BVH, and clusters are rebuilt from scratch over the combined
@@ -332,14 +332,13 @@ fn stitch(
     let (dx0, dz0) = dirty_min_xz;
     let (dx1, dz1) = dirty_max_xz;
     // CCW dirty rectangle in XZ, used as the "obstacle" to subtract from
-    // any straddling existing polygon. Winding follows the same convention
-    // as `bake/clip`: outside is on the right of each directed edge.
-    let dirty_rect_xz: Vec<Vec2> = vec![
+    // any straddling existing polygon.
+    let dirty_shape = [PolygonWithHoles::simple(vec![
         Vec2::new(dx0, dz0),
         Vec2::new(dx1, dz0),
         Vec2::new(dx1, dz1),
         Vec2::new(dx0, dz1),
-    ];
+    ])];
 
     #[derive(Clone, Copy)]
     enum Kind {
@@ -453,7 +452,8 @@ fn stitch(
             continue;
         }
         let centroid_y = polygon_centroid_y(poly, existing_verts);
-        let pieces = subtract_obstacle_from_polygon(&xz, &dirty_rect_xz);
+        let difference = subtract(&[PolygonWithHoles::simple(xz)], &dirty_shape);
+        let pieces = convex_partition(&difference, max_verts_per_poly);
         if pieces.is_empty() {
             // Polygon entirely inside the dirty rect (the AABB test missed
             // it but the geometric subtract found no remaining area).
@@ -481,16 +481,15 @@ fn stitch(
             if outline.len() < 3 {
                 continue;
             }
-            // Retriangulate (ear-clip + merge) the clipped piece into convex
-            // sub-polygons capped at `max_verts_per_poly` vertices each.
-            retriangulate_polygons(
-                &outline,
-                &new_vertices,
-                max_verts_per_poly,
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+            vertex_indices[..outline.len()].copy_from_slice(&outline);
+            new_polygons.push(NavMeshPolygon3D {
+                vertex_indices,
+                neighbors: [NavMeshPolygon3D::SENTINEL; 6],
+                vertex_count: outline.len() as u8,
                 area,
-                &mut new_polygons,
-                &mut new_area_ids,
-            );
+            });
+            new_area_ids.push(area);
         }
     }
 

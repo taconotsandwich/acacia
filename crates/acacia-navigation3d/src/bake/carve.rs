@@ -6,10 +6,8 @@
 //! tolerance), the polygon is removed from the carved mesh and replaced
 //! with the convex sub-polygons that tile its difference with the
 //! union of overlapping obstacle footprints. The difference is
-//! computed in the XZ plane via the "first-exit" half-plane partition
-//! in [`crate::bake::clip::subtract_obstacles_from_polygon`], and each
-//! convex slab is ear-clipped + merged through
-//! [`crate::bake::mesh::retriangulate_polygons`]. Adjacency is
+//! computed in the XZ plane with [`acacia_navigation::geometry::subtract`]
+//! and partitioned with [`acacia_navigation::geometry::convex_partition`]. Adjacency is
 //! reconstructed from scratch across both untouched and retriangulated
 //! polygons via [`crate::bake::mesh::build_adjacency`].
 //!
@@ -32,10 +30,10 @@
 //! still leaves the agent at least one radius of clearance from the
 //! obstacle silhouette.
 
+use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
 
-use crate::bake::clip::subtract_obstacles_from_polygon;
-use crate::bake::mesh::{build_adjacency, retriangulate_polygons};
+use crate::bake::mesh::build_adjacency;
 use crate::bvh::NavBvh;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::obstacle::ObstacleVolume;
@@ -54,8 +52,7 @@ pub(crate) use geometry::{polygon_aabb_2d, polygon_overlaps_2d};
 const Y_OVERLAP_TOLERANCE: f32 = 1.0;
 
 /// Tolerance for snapping a clip-generated vertex onto an existing
-/// vertex in the navmesh's vertex buffer. Matches the dedup epsilon in
-/// [`crate::bake::clip`].
+/// vertex in the navmesh's vertex buffer.
 const VERTEX_SNAP_EPS: f32 = 1e-3;
 const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
 
@@ -70,8 +67,7 @@ const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
 /// Detail mesh and off-mesh links are carried over unchanged; downstream
 /// queries skip detail data for retriangulated polygons because the
 /// polygon array's vertex indices no longer line up with the original
-/// detail-mesh triangles. `max_verts_per_poly` is forwarded to
-/// [`crate::bake::mesh::retriangulate_polygons`] and clamped to `[3, 6]`.
+/// detail-mesh triangles. `max_verts_per_poly` is clamped to `[3, 6]`.
 pub(crate) fn carve_navmesh(
     base: &NavMesh3D,
     obstacles: &[ObstacleVolume],
@@ -172,12 +168,15 @@ pub(crate) fn carve_navmesh(
         // polygon-mesh Y is only used for sampling fallbacks.
         let poly_y = polygon_centroid_y(poly, base_vertices);
 
-        // Gather references to the overlapping obstacle footprints.
-        let obstacle_xz_refs: Vec<&[Vec2]> = overlapping
+        let obstacle_shapes: Vec<PolygonWithHoles> = overlapping
             .iter()
-            .map(|&i| obstacles[i].footprint_xz.as_slice())
+            .map(|&i| PolygonWithHoles::simple(obstacles[i].footprint_xz.clone()))
             .collect();
-        let pieces = subtract_obstacles_from_polygon(&poly_xz, &obstacle_xz_refs);
+        let difference = subtract(
+            &[PolygonWithHoles::simple(poly_xz.clone())],
+            &obstacle_shapes,
+        );
+        let pieces = convex_partition(&difference, max_verts_per_poly.clamp(3, 6) as usize);
         if pieces.is_empty() {
             // Polygon entirely consumed by obstacles. Drop.
             continue;
@@ -208,14 +207,15 @@ pub(crate) fn carve_navmesh(
             if outline.len() < 3 {
                 continue;
             }
-            retriangulate_polygons(
-                &outline,
-                &new_vertices,
-                max_verts_per_poly.clamp(3, 6) as usize,
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+            vertex_indices[..outline.len()].copy_from_slice(&outline);
+            new_polygons.push(NavMeshPolygon3D {
+                vertex_indices,
+                neighbors: [NavMeshPolygon3D::SENTINEL; 6],
+                vertex_count: outline.len() as u8,
                 area,
-                &mut new_polygons,
-                &mut new_area_ids,
-            );
+            });
+            new_area_ids.push(area);
         }
     }
 
@@ -227,11 +227,7 @@ pub(crate) fn carve_navmesh(
     // boundary contains a vertex the unchanged cell does not.
     repair_t_junctions(&mut new_polygons, &new_vertices);
 
-    // Rebuild adjacency across the entire final polygon set. The
-    // retriangulate calls already rebuild adjacency on every call, but a
-    // bake with no overlapping polygons would skip those calls entirely,
-    // and we also want to wire untouched polygons to their new neighbor
-    // indices.
+    // Rebuild adjacency across untouched and partitioned polygons.
     build_adjacency(&mut new_polygons);
 
     // Rebuild the BVH over the carved polygons. Vertices appended during
