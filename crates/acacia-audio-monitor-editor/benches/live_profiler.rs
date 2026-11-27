@@ -1,6 +1,6 @@
 use std::hint::black_box;
 
-use acacia_audio_editor::workloads::live_profiler::{self, ProfilerWorkload};
+use acacia_audio_monitor_editor::workloads::live_profiler::{self, ProfilerWorkload};
 use acacia_benchmark_support::{Instructions, criterion_case, record_measurement};
 use criterion::Criterion;
 

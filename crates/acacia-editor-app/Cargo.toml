@@ -47,6 +47,7 @@ acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", opt
 acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", optional = true }
+acacia-audio-monitor-editor = { path = "../acacia-audio-monitor-editor", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", optional = true }
 acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
@@ -195,6 +196,7 @@ editor-package-acacia-audio = [
     "dep:acacia-audio-media-editor",
     "dep:acacia-audio-authoring-editor",
     "dep:acacia-audio-spatial-editor",
+    "dep:acacia-audio-monitor-editor",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",

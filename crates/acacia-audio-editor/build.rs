@@ -1,4 +1,5 @@
 fn main() {
+    #[cfg(feature = "shell")]
     acacia_editor_build::compile_package_editor_assets("acacia-audio", "editor-assets");
     // The integration tests drive managed editor windows that call back into
     // the in-process FFI surface through `[DllImport("acacia_ffi")]`, which the

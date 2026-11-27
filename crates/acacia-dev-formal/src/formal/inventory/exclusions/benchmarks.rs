@@ -86,11 +86,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-codec example `timing_meter` is excluded from libtest correctness evidence because the benchmark registry owns its DSP timing-meter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-audio-editor",
+        package: "acacia-audio-monitor-editor",
         target: "analysis_draw",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-audio-editor benchmark `analysis_draw` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-audio-monitor-editor benchmark `analysis_draw` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-audio-editor",
@@ -107,11 +107,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-media-editor example `grain_timing` is excluded from libtest correctness evidence because the benchmark registry owns its grain timeline timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-audio-editor",
+        package: "acacia-audio-monitor-editor",
         target: "live_profiler",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-audio-editor benchmark `live_profiler` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-audio-monitor-editor benchmark `live_profiler` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-audio-session-editor",

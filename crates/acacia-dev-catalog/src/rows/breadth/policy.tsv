@@ -23,6 +23,8 @@ explicit	breadth.acacia-audio-media-editor	Audio media editor unit breadth tests
 explicit	breadth.acacia-audio-media-editor.doc	Audio media editor doctests	acacia-audio-media-editor	test|-p|acacia-audio-media-editor|--features|graph,timeline|--doc	doc:acacia_audio_media_editor	1200	none	none
 explicit	breadth.acacia-audio-mixer-editor	Audio mixer editor unit breadth tests	acacia-audio-mixer-editor	test|-p|acacia-audio-mixer-editor|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-mixer-editor.doc	Audio mixer editor doctests	acacia-audio-mixer-editor	test|-p|acacia-audio-mixer-editor|--doc	doc:acacia_audio_mixer_editor	1200	none	none
+explicit	breadth.acacia-audio-monitor-editor	Audio monitor editor unit breadth tests	acacia-audio-monitor-editor	test|-p|acacia-audio-monitor-editor|--features|benchmarks|--lib	lib	1200	none	none
+explicit	breadth.acacia-audio-monitor-editor.doc	Audio monitor editor doctests	acacia-audio-monitor-editor	test|-p|acacia-audio-monitor-editor|--doc	doc:acacia_audio_monitor_editor	1200	none	none
 explicit	breadth.acacia-audio-session-editor	Audio session editor unit breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-session-editor.doc	Audio session editor doctests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--doc	doc:acacia_audio_session_editor	1200	none	none
 explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--test|integration	test:integration	1800	none	none

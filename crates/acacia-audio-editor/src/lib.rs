@@ -6,18 +6,11 @@
 //! `audio_panel!` and checks a document with `document_check!`, from its own
 //! files.
 
-#[cfg(feature = "shell")]
-pub mod live;
-#[cfg(feature = "shell")]
-pub mod remote;
-#[cfg(feature = "shell")]
-mod window;
-#[cfg(all(feature = "shell", any(test, feature = "benchmarks")))]
-#[doc(hidden)]
-pub use live::workloads;
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document.rs"]
 mod document_tests;
+#[cfg(feature = "shell")]
+mod window;
 
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document/check.rs"]
