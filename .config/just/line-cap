@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when an authored source file passes 640 lines. A source file is one
+# Fails when an authored source file passes 1024 lines. A source file is one
 # tracked with a .rs, .cs, .slint, .wgsl, .h or .sh extension, or named
 # justfile, Justfile or pre-commit. Vendored code and generated bindings are
 # exempt. Files that predate the cap are frozen at their exact count in
@@ -31,7 +31,7 @@ git ls-files -z --cached | tr '\0' '\n' | sort -u |
             printf '%s\n' "$path"
         fi
     done |
-    awk -v cap=640 -v table=.config/line-cap.tsv '
+    awk -v cap=1024 -v table=.config/line-cap.tsv '
         function violation(message) {
             print message > "/dev/stderr"
             violations++

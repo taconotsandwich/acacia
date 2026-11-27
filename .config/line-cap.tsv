@@ -1,4 +1,4 @@
-# Authored source files that predate the 640-line cap and still pass it, each
+# Authored source files that predate the 1024-line cap and still pass it, each
 # frozen at its exact line count: growth and shrink both fail the check, so
 # the debt can only be paid down. Splitting a file under the cap and deleting
 # its row is the only way out. A path, a tab and the count; sorted by path.

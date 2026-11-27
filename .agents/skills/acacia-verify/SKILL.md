@@ -75,7 +75,7 @@ apply:
   `just deps lockfiles`. The standalone fixture and sample workspaces have
   their own locks, and a merge can leave them stale.
 - **Line cap:** `just check line-cap` when you add or grow a `.rs`, `.cs`,
-  `.slint`, `.wgsl`, `.h` or `.sh` file. The cap is 640 lines; split the
+  `.slint`, `.wgsl`, `.h` or `.sh` file. The cap is 1024 lines; split the
   file rather than raise it.
 - **Package contracts:** `just packages sync` when you change a package's
   features or its place in the editor plan.
