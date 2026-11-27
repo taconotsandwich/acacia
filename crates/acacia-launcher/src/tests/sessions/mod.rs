@@ -16,7 +16,7 @@ fn project(store: &LauncherStore, config: &mut LauncherConfig, root: &Path, name
 fn delete_project_uses_trash_and_removes_records() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "delete-me");
     let trash = MockTrash::new();
 
@@ -31,7 +31,7 @@ fn delete_project_uses_trash_and_removes_records() {
 fn unregister_project_removes_records_without_trashing() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "unregister-me");
 
     unregister_project(&store, &mut config, &path).unwrap();
@@ -45,7 +45,7 @@ fn unregister_project_removes_records_without_trashing() {
 fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "in-use");
     config.active_sessions.push(EditorSession {
         project_path: path.clone(),
@@ -73,7 +73,7 @@ fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
 fn a_project_whose_lock_is_held_is_neither_unregistered_nor_trashed() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "locked");
     let editor = StartupReport::to_dir(store.startup_files(&path), 1).unwrap();
     let trash = MockTrash::new();
@@ -95,7 +95,7 @@ fn a_project_whose_lock_is_held_is_neither_unregistered_nor_trashed() {
 fn an_editor_runs_while_its_session_runs_or_it_holds_the_lock() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     let by_session = temp.path().join("by-session");
     let by_lock = temp.path().join("by-lock");
     let stale = temp.path().join("stale");

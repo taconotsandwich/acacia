@@ -397,7 +397,8 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     );
     let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
         .load_config()
-        .unwrap();
+        .unwrap()
+        .config;
     assert_eq!(saved.graphics_backend, GraphicsBackendPreference::Wgpu);
 
     // The select shows the controller's choice, not only the last click.

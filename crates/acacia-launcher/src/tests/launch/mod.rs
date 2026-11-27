@@ -184,7 +184,7 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
 /// `editor` on it.
 fn planned(temp: &Path, editor: PathBuf) -> (LauncherStore, LauncherConfig, EditorLaunchPlan) {
     let store = LauncherStore::at(temp.join("state"));
-    let config = store.load_config().unwrap();
+    let config = store.load_config().unwrap().config;
     let project = temp.join("project");
     fs::create_dir_all(&project).unwrap();
     let plan = launch_plan_with_editor(&store, project, editor).unwrap();
@@ -237,7 +237,7 @@ fn a_launch_starts_the_editor_on_a_fresh_snapshot_and_adds_to_its_log() {
             pid: launch.child.id(),
         }]
     );
-    let saved = store.load_config().unwrap();
+    let saved = store.load_config().unwrap().config;
     assert_eq!(saved.recent_projects[0].path, plan.project_path);
 }
 

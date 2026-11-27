@@ -107,7 +107,7 @@ fn failed_creation_keeps_wizard_choices_and_applied_template() {
 fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
+    let mut config = store.load_config().unwrap().config;
     config.project_root = temp.path().join("projects");
     config.active_sessions.push(EditorSession {
         project_path: temp.path().join("running-project"),

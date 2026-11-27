@@ -46,7 +46,8 @@ pub fn unregister_project(
 /// Whether an editor has the project at `path` open: a session a launcher
 /// started still runs, or an editor holds the project's startup lock. The
 /// lock also finds the editors whose session is not on record, such as one
-/// whose session another launcher wrote over when it saved.
+/// whose session another launcher wrote over when it saved, or one started
+/// while the state file was set aside.
 pub fn editor_running(store: &LauncherStore, config: &LauncherConfig, path: &Path) -> Result<bool, LauncherError> {
     if config
         .active_sessions
