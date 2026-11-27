@@ -2436,9 +2436,12 @@ name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-file-lock",
  "acacia-scripting-tools",
  "serde",
  "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

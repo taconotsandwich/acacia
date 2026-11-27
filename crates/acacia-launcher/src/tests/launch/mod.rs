@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use acacia_editor_protocol::startup::report::StartupReport;
+use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
 use acacia_project::scaffold::PackageScaffoldOptions;
 
@@ -108,6 +110,24 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
 }
 
 #[test]
+fn the_editor_reports_its_startup_into_the_projects_startup_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let project = temp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let files = store.startup_files(&project);
+    let plan = launch_plan_with_editor(&store, project, temp.path().join("editor")).unwrap();
+
+    let command = editor_command(&plan, GraphicsBackendPreference::Native, &files);
+
+    let dir = command
+        .get_envs()
+        .find(|(key, _)| *key == std::ffi::OsStr::new(STARTUP_DIR_ENV))
+        .and_then(|(_, value)| value);
+    assert_eq!(dir, Some(files.dir().as_os_str()));
+}
+
+#[test]
 fn the_editor_starts_on_the_chosen_graphics_backend() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
@@ -119,7 +139,7 @@ fn the_editor_starts_on_the_chosen_graphics_backend() {
         (GraphicsBackendPreference::Native, "native"),
         (GraphicsBackendPreference::Wgpu, "wgpu"),
     ] {
-        let command = editor_command(&plan, backend);
+        let command = editor_command(&plan, backend, &store.startup_files(&project));
         let envs = command
             .get_envs()
             .map(|(key, value)| (key.to_owned(), value.map(ToOwned::to_owned)))
@@ -162,25 +182,37 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
     assert!(err.to_string().contains("acacia-rendering3d"));
 }
 
-/// A process that outlives the watch, so the verdict has to come from the log
-/// rather than from the child having exited.
+/// A process that outlives the watch, so the verdict has to come from the
+/// snapshot rather than from the child having exited.
 fn running_editor_stub() -> Child {
     Command::new("sleep").arg("30").spawn().unwrap()
 }
 
-fn write_editor_log(dir: &Path, lines: &str) -> PathBuf {
-    let log_path = dir.join("editor.log");
-    fs::write(&log_path, lines).unwrap();
-    log_path
+/// A startup directory holding the snapshot of `events`, and the report that
+/// wrote it, which stands in for the editor while it lives.
+fn reported(dir: &Path, events: &[StartupEvent]) -> (StartupFiles, StartupReport) {
+    let files = StartupFiles::in_dir(dir.join("startup"));
+    let report = StartupReport::to_dir(files.clone(), 1).unwrap();
+    for event in events {
+        report.record(event.clone());
+    }
+    (files, report)
+}
+
+fn boot() -> StartupEvent {
+    StartupEvent::Step {
+        step: StartupStep::Boot,
+        detail: "Metal".into(),
+    }
 }
 
 #[test]
 fn editor_startup_reports_ready_when_the_editor_says_the_project_opened() {
     let temp = tempfile::tempdir().unwrap();
-    let log_path = write_editor_log(temp.path(), "warming up\nACACIA_EDITOR_READY ok\nrendering\n");
+    let (files, _editor) = reported(temp.path(), &[boot(), StartupEvent::Ready]);
     let mut child = running_editor_stub();
 
-    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(500));
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_millis(500));
 
     let _ = child.kill();
     let _ = child.wait();
@@ -190,13 +222,18 @@ fn editor_startup_reports_ready_when_the_editor_says_the_project_opened() {
 #[test]
 fn editor_startup_reports_the_reason_the_startup_world_failed() {
     let temp = tempfile::tempdir().unwrap();
-    let log_path = write_editor_log(
+    let (files, _editor) = reported(
         temp.path(),
-        "warming up\nACACIA_EDITOR_READY failed could not open editor project at /gone\n",
+        &[
+            boot(),
+            StartupEvent::Failed {
+                reason: "could not open editor project at /gone".into(),
+            },
+        ],
     );
     let mut child = running_editor_stub();
 
-    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(500));
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_millis(500));
 
     let _ = child.kill();
     let _ = child.wait();
@@ -209,10 +246,10 @@ fn editor_startup_reports_the_reason_the_startup_world_failed() {
 #[test]
 fn editor_startup_times_out_distinguishably_when_the_editor_never_answers() {
     let temp = tempfile::tempdir().unwrap();
-    let log_path = write_editor_log(temp.path(), "warming up\n");
+    let (files, _editor) = reported(temp.path(), &[boot()]);
     let mut child = running_editor_stub();
 
-    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(200));
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_millis(200));
 
     let _ = child.kill();
     let _ = child.wait();
@@ -222,10 +259,10 @@ fn editor_startup_times_out_distinguishably_when_the_editor_never_answers() {
 #[test]
 fn editor_startup_fails_rather_than_waiting_out_an_editor_that_died() {
     let temp = tempfile::tempdir().unwrap();
-    let log_path = write_editor_log(temp.path(), "warming up\n");
+    let (files, _editor) = reported(temp.path(), &[boot()]);
     let mut child = Command::new("true").spawn().unwrap();
 
-    let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_secs(30));
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_secs(30));
 
     let EditorStartup::Failed(reason) = startup else {
         panic!("a dead editor must be a failure, not a timeout");
@@ -234,15 +271,39 @@ fn editor_startup_fails_rather_than_waiting_out_an_editor_that_died() {
 }
 
 #[test]
-fn editor_startup_ignores_the_verdict_a_previous_launch_left_in_the_log() {
+fn editor_startup_ignores_the_verdict_a_previous_launch_left_behind() {
     let temp = tempfile::tempdir().unwrap();
-    let stale = "ACACIA_EDITOR_READY failed stale run\n";
-    let log_path = write_editor_log(temp.path(), stale);
+    let (files, earlier) = reported(
+        temp.path(),
+        &[StartupEvent::Failed {
+            reason: "stale run".into(),
+        }],
+    );
+    drop(earlier);
     let mut child = running_editor_stub();
 
-    let startup = wait_for_editor_startup(&log_path, stale.len() as u64, &mut child, Duration::from_millis(200));
+    remove_snapshot(&files).unwrap();
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_millis(200));
 
     let _ = child.kill();
     let _ = child.wait();
     assert_eq!(startup, EditorStartup::TimedOut);
+}
+
+#[test]
+fn editor_startup_fails_on_a_snapshot_it_cannot_read() {
+    let temp = tempfile::tempdir().unwrap();
+    let files = StartupFiles::in_dir(temp.path().join("startup"));
+    fs::create_dir_all(files.dir()).unwrap();
+    fs::write(files.current(), "ACACIA_EDITOR_READY ok\n").unwrap();
+    let mut child = running_editor_stub();
+
+    let startup = wait_for_editor_startup(&files, &mut child, Duration::from_millis(500));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    let EditorStartup::Failed(reason) = startup else {
+        panic!("an unreadable snapshot must fail the open, got {startup:?}");
+    };
+    assert!(reason.contains("cannot read"), "{reason}");
 }

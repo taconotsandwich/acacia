@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_core::GraphicsBackendPreference;
+use acacia_editor_protocol::startup::StartupFiles;
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
@@ -84,6 +85,12 @@ impl LauncherStore {
 
     pub fn cache_dir(&self) -> PathBuf {
         self.paths.launcher_cache_dir()
+    }
+
+    /// Where an editor opening `project` reports its start, and holds the lock
+    /// that says it runs.
+    pub fn startup_files(&self, project: &Path) -> StartupFiles {
+        StartupFiles::in_dir(self.paths.project_state_dir(project).join("startup"))
     }
 
     pub fn ensure_dirs(&self) -> Result<(), LauncherError> {

@@ -47,7 +47,12 @@ static EDITOR: ApplicationPlugin = ApplicationPlugin {
 };
 
 fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
-    let startup = startup::EditorStartup::default();
+    let backend = app
+        .world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map(|gpu| gpu.backend().name.clone())
+        .unwrap_or_default();
+    let startup = startup::EditorStartup::from_env(&backend);
     if let Err(error) = install_editor(app, startup.clone()) {
         startup.failed(error.clone());
         return Err(error);

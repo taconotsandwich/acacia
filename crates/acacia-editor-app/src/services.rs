@@ -21,7 +21,6 @@ pub fn create(
     let prepared = prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
-        tracing::error!(project = %project.display(), %failure, "startup project failed to load");
     }
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {
