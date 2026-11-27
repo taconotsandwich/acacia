@@ -45,6 +45,14 @@ impl EditorStartup {
         self.report(StartupEvent::Failed { reason });
     }
 
+    /// Report that the start has reached `step`.
+    pub fn step(&self, step: StartupStep) {
+        self.report(StartupEvent::Step {
+            step,
+            detail: String::new(),
+        });
+    }
+
     /// Report `event` to the launcher. The editor never waits on it.
     pub fn report(&self, event: StartupEvent) {
         self.0.record(event);

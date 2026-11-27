@@ -10,6 +10,7 @@ use std::time::Duration;
 use acacia_app::{App, FrameDemand};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::startup::paths;
+use acacia_editor_protocol::startup::StartupStep;
 use acacia_runtime::application::{APPLICATION_PLUGINS, ApplicationPlugin};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
@@ -87,12 +88,16 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     // them.
     let sources = surfaces::SurfaceSources::default();
     let published = sources.clone();
-    let thread = SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu, published))
-        .map_err(|error| error.to_string())?;
+    let services_startup = startup.clone();
+    let thread =
+        SessionThread::spawn_services(move || services::create(&project, receiver, &services_startup, gpu, published))
+            .map_err(|error| error.to_string())?;
+    let extensions_startup = startup.clone();
     thread
         .handle()
-        .with_services(|services| services.initialize_extensions(false, &|_| {}))
+        .with_services(move |services| services.initialize_extensions(false, &|event| extensions_startup.report(event)))
         .ok_or("Editor session stopped during extension startup")??;
+    startup.step(StartupStep::Window);
     // The editor draws only when something changed; the session thread says
     // when that was.
     thread
