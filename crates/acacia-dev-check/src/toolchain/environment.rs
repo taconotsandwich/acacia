@@ -40,10 +40,20 @@ fn check_need(root: &Path, pins: &ToolchainPins, need: &str) -> Result<String, S
                 ),
             ),
         ),
-        "just" => check_tool(
+        "just" => check_cargo_executable(
             "just",
             &PINS.just,
             probe(root, command("just", &["--version"])),
+        ),
+        "sccache" => check_cargo_executable(
+            need,
+            &PINS.sccache,
+            probe(root, command(need, &["--version"])),
+        ),
+        "mdbook" => check_cargo_executable(
+            need,
+            &PINS.mdbook,
+            probe(root, command(need, &["--version"])),
         ),
         "dotnet" => check_dotnet(pins.dotnet, probe(root, command("dotnet", &["--version"]))),
         "cargo-deny" => check_tool(need, &PINS.cargo_deny, version("deny")),
@@ -141,6 +151,8 @@ fn fix(need: &str, pins: &ToolchainPins) -> String {
                 "cargo-machete" => &PINS.cargo_machete,
                 "cargo-mutants" => &PINS.cargo_mutants,
                 "cargo-nextest" => &pins.nextest,
+                "sccache" => &PINS.sccache,
+                "mdbook" => &PINS.mdbook,
                 _ => return INSTALL_HINT.to_owned(),
             };
             format!("cargo install --locked {need} --version {pin}")

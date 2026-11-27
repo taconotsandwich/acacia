@@ -23,6 +23,7 @@ pub struct DevTools {
     pub kani_verifier: String,
     pub mdbook: String,
     pub miri_toolchain: String,
+    pub sccache: String,
 }
 
 pub static PINS: LazyLock<DevTools> = LazyLock::new(|| {

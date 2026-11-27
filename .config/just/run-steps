@@ -77,7 +77,7 @@ def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "ui", "m
   "linux-aarch64", "linux-x86_64", "windows", "android", "android-ndk", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo-machete", "cargo-mutants",
-  "cargo-nextest", "kani", "miri", "node", "chrome-for-testing",
+  "cargo-nextest", "kani", "mdbook", "miri", "node", "sccache", "chrome-for-testing",
   "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
 def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures",
   "packages"];

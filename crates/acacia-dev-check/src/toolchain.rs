@@ -183,11 +183,17 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
             probe(&root, cargo_version(tool)),
         ));
     }
-    checks.push(check_tool(
-        "just",
-        &PINS.just,
-        probe(&root, command("just", &["--version"])),
-    ));
+    for (tool, pin) in [
+        ("just", &PINS.just),
+        ("sccache", &PINS.sccache),
+        ("mdbook", &PINS.mdbook),
+    ] {
+        checks.push(check_cargo_executable(
+            tool,
+            pin,
+            probe(&root, command(tool, &["--version"])),
+        ));
+    }
     checks.push(check_kani(
         &PINS.kani_verifier,
         acacia_dev_support::kani_setup::require_setup(&root, &PINS.kani_verifier)
@@ -329,15 +335,30 @@ fn check_dotnet(pin: Version, output: Result<String, String>) -> Result<String, 
 }
 
 /// The first line of a tool's `--version` must hold the pin as a whole word:
-/// cargo-machete prints only the version, and cargo-nextest appends its commit.
+/// cargo-machete prints only the version, cargo-nextest appends its commit,
+/// and mdbook prefixes its version with `v`.
 fn check_tool(tool: &str, pin: &str, output: Result<String, String>) -> Result<String, String> {
     let output = output.map_err(|error| format!("{tool} {pin}: {error}"))?;
     let first = output.lines().next().unwrap_or_default().trim();
-    if first.split_whitespace().any(|word| word == pin) {
+    let version = if tool == "mdbook" {
+        format!("v{pin}")
+    } else {
+        pin.to_owned()
+    };
+    if first.split_whitespace().any(|word| word == version) {
         Ok(format!("{tool} {pin}"))
     } else {
         Err(format!("{tool} {pin}: found {first:?}"))
     }
+}
+
+fn check_cargo_executable(
+    tool: &str,
+    pin: &str,
+    output: Result<String, String>,
+) -> Result<String, String> {
+    check_tool(tool, pin, output)
+        .map_err(|error| format!("{error}; cargo install --locked {tool} --version {pin}"))
 }
 
 fn check_kani(pin: &str, output: Result<String, String>) -> Result<String, String> {
