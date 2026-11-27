@@ -78,7 +78,7 @@ scripting = [
     "dep:acacia-scripting-core",
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
-    "acacia-audio?/ffi",
+    "acacia-audio?/script-bridge",
     "acacia-cloth-runtime?/ffi",
     "acacia-environment?/ffi",
     "acacia-http?/ffi",
@@ -186,15 +186,15 @@ concurrent-registry = ["acacia-loader/concurrent-registry"]
 # with an error naming the feature; `AudioCodec` itself is unconditional,
 # so importing and packing that codec is unaffected either way.
 audio-vorbis = ["acacia-audio?/vorbis"]
-audio-wav = ["acacia-audio?/wav"]
+audio-wav = ["acacia-audio?/wav", "acacia-script-cs?/audio-wav"]
 audio-flac = ["acacia-audio?/flac"]
 audio-mp3 = ["acacia-audio?/mp3"]
 audio-opus = ["acacia-audio?/opus"]
 audio-qoa = ["acacia-audio?/qoa"]
-audio-convolution = ["acacia-audio?/convolution"]
+audio-convolution = ["acacia-audio?/convolution", "acacia-script-cs?/audio-convolution"]
 # Spectrum taps on buses. The FFT crate is shared with the convolution
 # reverb, so turning both knobs off is what removes it from a build.
-audio-analysis = ["acacia-audio?/analysis"]
+audio-analysis = ["acacia-audio?/analysis", "acacia-script-cs?/audio-analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
 # Rapier's threaded 3D pipeline (`[build.features].physics3d_parallel`). Weak
 # forward, acacia-physics3d-rapier is only in graphs with 3D physics. Not part

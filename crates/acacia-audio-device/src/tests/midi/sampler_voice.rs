@@ -469,7 +469,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
     assert!(rx.is_empty());
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands() {
     let (mut audio, mut mixer, rx) = controls();

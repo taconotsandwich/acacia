@@ -1,12 +1,11 @@
-use super::options::resolve_fade;
-use crate::*;
+use super::fade::resolve_fade;
+use super::{FromFfi, IntoFfi};
 use acacia_audio_core::AudioError;
-use acacia_scripting_core::*;
+use acacia_audio_mixer::{ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode};
+use acacia_scripting_core::FfiAudioConcurrencySettings;
 
-impl TryFrom<FfiAudioConcurrencySettings> for ConcurrencySettings {
-    type Error = AudioError;
-
-    fn try_from(raw: FfiAudioConcurrencySettings) -> Result<Self, Self::Error> {
+impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
+    fn from_ffi(raw: FfiAudioConcurrencySettings) -> Result<Self, AudioError> {
         let rule = match raw.rule {
             0 => ConcurrencyRule::PreventNew,
             1 => ConcurrencyRule::StopOldest,
@@ -49,9 +48,10 @@ impl TryFrom<FfiAudioConcurrencySettings> for ConcurrencySettings {
     }
 }
 
-impl From<ConcurrencySettings> for FfiAudioConcurrencySettings {
-    fn from(settings: ConcurrencySettings) -> Self {
-        Self {
+impl IntoFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
+    fn into_ffi(self) -> FfiAudioConcurrencySettings {
+        let settings = self;
+        FfiAudioConcurrencySettings {
             max_count: settings.max_count,
             retrigger_seconds: settings.retrigger_seconds,
             steal_fade_seconds: settings.steal_fade.seconds,

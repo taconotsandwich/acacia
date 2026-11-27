@@ -1,6 +1,7 @@
 use acacia_audio::{
     AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
 };
+use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::*;
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
@@ -432,7 +433,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     enter_world(&mut world, |_| {
         assert_eq!(
             kept(99, |out| acacia_audio_effect_get_latency_frames(
-                handle.into(),
+                handle.into_ffi(),
                 out
             )),
             (StatusCode::Ok, 240)
@@ -448,7 +449,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
             (StatusCode::InvalidArgument, 240)
         );
         assert_eq!(
-            acacia_audio_effect_get_latency_frames(handle.into(), Out::null()),
+            acacia_audio_effect_get_latency_frames(handle.into_ffi(), Out::null()),
             StatusCode::InvalidArgument
         );
     })
@@ -535,7 +536,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
                     .add_custom_effect(BusId(0), |_, _, _| Box::new(Scale(1.0)))
                     .unwrap()
             })
-            .into();
+            .into_ffi();
         assert_eq!(acacia_audio_bus_get_effect_count(0), 1);
         assert_eq!(
             acacia_audio_effect_get_type(slot),
@@ -580,8 +581,8 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let mut world = World::new();
     world.insert_resource(mixer);
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_effect_get_load_state(waiting.into()), 1);
-        assert_eq!(acacia_audio_effect_get_load_state(loading.into()), 2);
+        assert_eq!(acacia_audio_effect_get_load_state(waiting.into_ffi()), 1);
+        assert_eq!(acacia_audio_effect_get_load_state(loading.into_ffi()), 2);
     })
     .expect("no world is bound");
     world
@@ -593,10 +594,11 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
             ))
         });
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_effect_get_load_state(loading.into()), 3);
+        assert_eq!(acacia_audio_effect_get_load_state(loading.into_ffi()), 3);
         let mut bytes = [0u8; 128];
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        let len = unsafe { acacia_audio_effect_get_error(loading.into(), bytes.as_mut_ptr(), 128) };
+        let len =
+            unsafe { acacia_audio_effect_get_error(loading.into_ffi(), bytes.as_mut_ptr(), 128) };
         assert!(len > 0);
         assert!(
             std::str::from_utf8(&bytes[..len as usize])

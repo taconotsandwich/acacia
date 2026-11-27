@@ -2,7 +2,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi;
 
 use crate::device::voice::with_audio_state_mut;
-use acacia_audio_core::ffi::value;
+use crate::value;
 
 /// # Safety
 /// `language` holds `len` readable UTF-8 bytes.

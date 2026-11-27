@@ -1,4 +1,5 @@
 use super::*;
+use crate::conversions::FromFfi;
 use acacia_audio_core::{AudioClip, AudioClipData};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
@@ -99,7 +100,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_audio_core::SpeakerLayout::try_from(native_layout).unwrap(),
+        acacia_audio_core::SpeakerLayout::from_ffi(native_layout).unwrap(),
         layout
     );
     assert_eq!(clip.speaker_layout().unwrap(), layout);

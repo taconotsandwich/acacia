@@ -5,8 +5,8 @@ use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{StatusCode, ffi::access::read_world, handle_ids::alloc_handle};
 
+use crate::value;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event::{AudioEvents, AudioInspection};
 

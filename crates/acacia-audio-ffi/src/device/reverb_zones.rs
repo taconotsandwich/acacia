@@ -1,6 +1,7 @@
 use super::{status_from_audio_error, voice::with_audio_state_mut};
+use crate::conversions::{FromFfi, IntoFfi};
+use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::reverb_zone::invalid;
 use acacia_audio_spatial::{reverb_zone::ReverbZone, reverb_zone::ReverbZoneId};
@@ -23,7 +24,7 @@ pub extern "C" fn acacia_audio_reverb_zone_create(
         return report("id", ArgError::Null { len: None });
     }
     with_audio_state_mut(|audio| {
-        id.write(audio.add_reverb_zone(ReverbZone::try_from(zone)?)?.0);
+        id.write(audio.add_reverb_zone(ReverbZone::from_ffi(zone)?)?.0);
         Ok(())
     })
 }
@@ -41,7 +42,7 @@ pub extern "C" fn acacia_audio_reverb_zone_get(
         zone,
         read_resource::<AudioState, _>(|audio| audio.reverb_zone(ReverbZoneId(id)))
             .and_then(|result| result.map_err(status_from_audio_error))
-            .map(FfiAudioReverbZone::from),
+            .map(IntoFfi::into_ffi),
     )
 }
 
@@ -56,7 +57,7 @@ pub extern "C" fn acacia_audio_reverb_zone_set(
         Err(err) => return report("zone", err),
     };
     with_audio_state_mut(|audio| {
-        audio.set_reverb_zone(ReverbZoneId(id), ReverbZone::try_from(zone)?)
+        audio.set_reverb_zone(ReverbZoneId(id), ReverbZone::from_ffi(zone)?)
     })
 }
 

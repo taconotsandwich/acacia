@@ -4,8 +4,8 @@ use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioMixMatrix, StatusCode};
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
+use crate::value::invalid;
 use acacia_audio_core::VoiceId;
-use acacia_audio_core::ffi::value::invalid;
 use acacia_audio_device::AudioState;
 
 /// Replace a voice's mix matrix; a null matrix restores default mixing.
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn acacia_audio_voice_set_mix_matrix(
 ) -> StatusCode {
     // SAFETY: the caller passes the matrix gains as this export's contract
     // states.
-    let matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(matrix) } {
+    let matrix = match unsafe { crate::conversions::channels::resolve_matrix(matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };

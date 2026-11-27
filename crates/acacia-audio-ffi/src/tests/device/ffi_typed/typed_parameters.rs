@@ -1,3 +1,4 @@
+use crate::conversions::IntoFfi;
 use crate::device::effects::acacia_audio_effect_get_param;
 use crate::device::effects::acacia_audio_effect_remove;
 use crate::device::effects::acacia_audio_effect_set_param;
@@ -64,7 +65,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
                 .add_custom_effect(BusId(0), |_, _, _| Box::new(TypedEffect::new()))
                 .unwrap()
         };
-        let effect: FfiAudioEffectHandle = effect.into();
+        let effect: FfiAudioEffectHandle = effect.into_ffi();
         let memory = audio.memory();
         let mut world = World::new();
         world.insert_resource(audio);

@@ -1,5 +1,5 @@
+use crate::conversions::fade::resolve_fade;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_mixer::ffi::options::resolve_fade;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 use acacia_scripting_core::abi::{self, In};

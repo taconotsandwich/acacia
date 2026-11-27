@@ -1,7 +1,7 @@
 use super::status_from_audio_error;
+use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event::event::EventInstance;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_audio_event_set_snapshot_intensity(
         events.set_snapshot_intensity(
             AudioEventId(id),
             intensity,
-            acacia_audio_mixer::ffi::options::resolve_fade(seconds, shape)?,
+            crate::conversions::fade::resolve_fade(seconds, shape)?,
         )
     })
 }
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> S
     mutate(|events| {
         events.stop(
             AudioEventId(id),
-            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
         )
     })
 }

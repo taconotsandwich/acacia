@@ -143,7 +143,6 @@ name = "acacia-audio-core"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-ffi-abi",
  "glam",
  "realfft",
  "serde",
@@ -360,7 +359,6 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-ffi-abi",
  "acacia-loader",
  "bitflags",
  "cpal",

@@ -38,8 +38,8 @@ use acacia_scripting_core::{
 };
 
 use super::status_from_audio_error;
+use crate::value;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::{AudioCommandCapture, AudioState};
 pub(crate) type Registry<T> = OnceLock<Mutex<BTreeMap<u64, Arc<Registered<T>>>>>;
 pub(crate) struct Registered<T> {

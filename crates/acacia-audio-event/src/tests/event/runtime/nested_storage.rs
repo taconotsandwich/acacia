@@ -193,7 +193,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     assert_eq!(measured.allocations, 0);
     assert_eq!(measured.deallocations, 0);
     assert!(!h.events.retired_definitions.contains_key(&children[1]));
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     {
         assert_eq!(h.events.marker(children[0], 0).unwrap().name, "retained");
         assert_eq!(h.events.marker(children[2], 0).unwrap().name, "retained");

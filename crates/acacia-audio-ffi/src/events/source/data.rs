@@ -57,14 +57,14 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         Err(err) => return report("data", err),
     };
     if data.falloff_model > 4 {
-        return acacia_audio_core::ffi::value::invalid("source attenuation model must be in 0..=4");
+        return crate::value::invalid("source attenuation model must be in 0..=4");
     }
     if let Err(error) = crate::device::listeners::selection(data.listener_mask, data.listener_blend)
     {
         return crate::events::status_from_audio_error(error);
     }
     if data.cone_enabled > 1 {
-        return acacia_audio_core::ffi::value::invalid("source cone_enabled must be 0 or 1");
+        return crate::value::invalid("source cone_enabled must be 0 or 1");
     }
     if let Err(error) = source_time_stretch(data) {
         return crate::events::status_from_audio_error(error);

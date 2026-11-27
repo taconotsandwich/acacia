@@ -314,7 +314,7 @@ impl AudioState {
     }
 
     /// Concurrency groups and the decisions published outside the event queue.
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn concurrency(&self) -> &crate::event::concurrency::SharedConcurrency {
         &self.concurrency
     }

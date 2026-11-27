@@ -10,7 +10,7 @@ pub mod definition;
 #[cfg(feature = "wav")]
 pub mod file_recording;
 pub mod input;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub mod managed;
 pub mod push;
 pub mod recording;

@@ -289,7 +289,7 @@ impl AudioState {
         Ok(())
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn has_voice(&self, voice_id: VoiceId) -> bool {
         self.voice_state(voice_id) != VoiceState::Inactive
     }

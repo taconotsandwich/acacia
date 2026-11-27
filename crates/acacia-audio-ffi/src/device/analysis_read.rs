@@ -12,10 +12,10 @@ use acacia_scripting_core::{
 use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, StatusCode};
 
 use super::analysis::ffi_loudness;
+use crate::value;
 use acacia_audio_analysis::LoudnessHistogram;
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{ConstantQSnapshot, SpectrumSnapshot};
-use acacia_audio_core::ffi::value;
 
 thread_local! {
     static LOUDNESS: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());

@@ -58,7 +58,7 @@ document.querySelector('#start').addEventListener('click', async () => {
       return read().permission >= 2;
     });
     if (read().permission !== 2) throw new Error('microphone permission denied');
-    start_capture(channels, sampleRate, latencyMs, bufferSize, echo, noise, gain,
+    start_capture(channels, sampleRate, latencyMs, bufferSize, new Uint8Array([echo, noise, gain]),
       params.has('sourceChannel') ? Number(params.get('sourceChannel')) : undefined);
   }
   catch (error) { startError = String(error); }

@@ -20,7 +20,7 @@ impl AudioCommandCapture {
     }
 }
 impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCapture {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     fn memory(&self) -> &AudioMemory {
         acacia_audio_capture_api::AudioCommandCaptureInternal::memory(&self.inner)
     }

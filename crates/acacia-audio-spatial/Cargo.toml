@@ -26,11 +26,6 @@ dimension-3d = [
     "acacia-node/dimension-3d",
 ]
 hrtf = ["acacia-audio-core/hrtf"]
-ffi = [
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-    "acacia-audio-core/ffi",
-]
 
 [dependencies]
 acacia-audio-core = { path = "../acacia-audio-core" }
@@ -40,7 +35,6 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde.workspace = true
 postcard.workspace = true

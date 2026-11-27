@@ -1,9 +1,11 @@
-use crate::voice::granular::GranularOptions;
+use super::IntoFfi;
+use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_scripting_core::FfiAudioGranularOptions;
 
-impl From<GranularOptions> for FfiAudioGranularOptions {
-    fn from(options: GranularOptions) -> Self {
-        Self {
+impl IntoFfi<FfiAudioGranularOptions> for GranularOptions {
+    fn into_ffi(self) -> FfiAudioGranularOptions {
+        let options = self;
+        FfiAudioGranularOptions {
             grains_per_second: options.grains_per_second,
             grain_seconds: options.grain_seconds,
             duration_spread: options.duration_spread,

@@ -1,5 +1,5 @@
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,

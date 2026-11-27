@@ -8,7 +8,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
-use acacia_audio_core::ffi::value;
+use crate::value;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

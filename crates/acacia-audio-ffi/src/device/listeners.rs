@@ -1,10 +1,11 @@
+use crate::conversions::{FromFfi, IntoFfi};
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioListener, StatusCode};
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
-use acacia_audio_core::ffi::value::invalid;
+use crate::value::invalid;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{
@@ -54,7 +55,7 @@ pub extern "C" fn acacia_audio_set_listener(
     listener: In<'_, FfiAudioListener>,
 ) -> StatusCode {
     with_audio_state_mut(|audio| {
-        let listener = listener.copied().map(AudioListener::try_from).transpose()?;
+        let listener = listener.copied().map(AudioListener::from_ffi).transpose()?;
         audio.set_listener(index as usize, listener)
     })
 }
@@ -76,7 +77,7 @@ pub extern "C" fn acacia_audio_get_listener(
         .and_then(|result| result.map_err(status_from_audio_error))
     {
         Ok(result) => {
-            listener.write(result.map_or(EMPTY, FfiAudioListener::from));
+            listener.write(result.map_or(EMPTY, IntoFfi::into_ffi));
             present.write(u8::from(result.is_some()));
             StatusCode::Ok
         }
@@ -114,7 +115,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
                 if listener.is_some() {
                     mask |= 1 << index;
                 }
-                slot.write(listener.map_or(EMPTY, FfiAudioListener::from));
+                slot.write(listener.map_or(EMPTY, IntoFfi::into_ffi));
             }
             present.write(mask);
             StatusCode::Ok

@@ -1,5 +1,5 @@
 use super::mixer;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioError, BusId, VcaId};
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioBusInfo, FfiAudioBusMeter, StatusCode};
@@ -176,7 +176,7 @@ pub extern "C" fn acacia_audio_vca_set_volume(
         mixer.set_vca_volume(
             VcaId(vca),
             volume,
-            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
         )
     })
 }

@@ -147,24 +147,6 @@ pub(crate) fn validate(inputs: u16, outputs: u16, gains: &[f32]) -> Result<(), A
     Ok(())
 }
 
-#[cfg(feature = "ffi")]
-pub(crate) fn process(
-    inputs: usize,
-    outputs: usize,
-    gains: &[f32],
-    input: &[f32],
-    output: &mut [f32],
-) -> Result<(), AudioError> {
-    process_known(
-        inputs,
-        outputs,
-        gains,
-        input,
-        output,
-        inputs == outputs && identity_mismatches(inputs, gains) == 0,
-    )
-}
-
 fn process_known(
     inputs: usize,
     outputs: usize,
@@ -344,9 +326,36 @@ fn route(speaker: Speaker, destination: &[Speaker], gains: &mut [f32; 18], gain:
 pub trait ChannelMixMatrixInternal {
     fn storage_bytes(&self) -> usize;
     fn process_frame(&self, input: &[f32], output: &mut [f32]);
+    fn process_gains(
+        input_channels: u16,
+        output_channels: u16,
+        gains: &[f32],
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<(), AudioError>;
 }
 
 impl ChannelMixMatrixInternal for ChannelMixMatrix {
+    fn process_gains(
+        input_channels: u16,
+        output_channels: u16,
+        gains: &[f32],
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<(), AudioError> {
+        validate(input_channels, output_channels, gains)?;
+        let inputs = usize::from(input_channels);
+        let outputs = usize::from(output_channels);
+        process_known(
+            inputs,
+            outputs,
+            gains,
+            input,
+            output,
+            inputs == outputs && identity_mismatches(inputs, gains) == 0,
+        )
+    }
+
     fn storage_bytes(&self) -> usize {
         self.gains.capacity() * size_of::<f32>()
     }

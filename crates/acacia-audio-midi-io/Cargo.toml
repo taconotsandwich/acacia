@@ -9,7 +9,7 @@ default = []
 # Internal access for cross-crate integration tests only.
 test-support = []
 # The byte-level scheduling the audio domain's C ABI drives.
-ffi = []
+script-bridge = []
 
 [dependencies]
 acacia-audio-clock = { path = "../acacia-audio-clock" }

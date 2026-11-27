@@ -1,6 +1,8 @@
 use super::mixer;
-use acacia_audio_clock::ffi::missing_effect;
-use acacia_audio_core::ffi::value;
+use crate::conversions::effects::missing_effect;
+use crate::conversions::{FromFfi, IntoFfi};
+use crate::value;
+use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_scripting_core::abi::{self, Out};
@@ -47,7 +49,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(
     };
     let result = mixer::change(|mixer| {
         let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
-        mixer.add_effect(BusId(bus), &config).map(Into::into)
+        mixer.add_effect(BusId(bus), &config).map(IntoFfi::into_ffi)
     });
     value::write(out, result)
 }
@@ -62,7 +64,7 @@ pub extern "C" fn acacia_audio_bus_get_effect(
     let result = mixer::read(|mixer| {
         mixer
             .effect_handle(BusId(bus), slot as usize)
-            .map(Into::into)
+            .map(IntoFfi::into_ffi)
             .ok_or_else(missing_effect)
     });
     value::write(out, result)
@@ -72,7 +74,7 @@ pub extern "C" fn acacia_audio_bus_get_effect(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |owner| owner
-        .effect_position(effect.try_into()?)
+        .effect_position(EffectHandle::from_ffi(effect)?)
         .map(|position| position as i32)
         .ok_or_else(missing_effect))
     .unwrap_or(-1)
@@ -85,14 +87,14 @@ pub extern "C" fn acacia_audio_effect_move(
     position: u32,
 ) -> StatusCode {
     with_effect!(effect, mutate, |owner| owner
-        .move_effect(effect.try_into()?, position as usize))
+        .move_effect(EffectHandle::from_ffi(effect)?, position as usize))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
     with_effect!(effect, mutate, |mixer| mixer
-        .remove_effect(effect.try_into()?))
+        .remove_effect(EffectHandle::from_ffi(effect)?))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -103,7 +105,7 @@ pub extern "C" fn acacia_audio_effect_set_param(
     value: f32,
 ) -> StatusCode {
     with_effect!(effect, mutate, |mixer| mixer.set_effect_param(
-        effect.try_into()?,
+        EffectHandle::from_ffi(effect)?,
         index as usize,
         value
     ))
@@ -114,7 +116,7 @@ pub extern "C" fn acacia_audio_effect_set_param(
 pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
     with_effect!(effect, read, |mixer| {
         mixer
-            .effect_param(effect.try_into()?, index as usize)
+            .effect_param(EffectHandle::from_ffi(effect)?, index as usize)
             .and_then(|value| value.float())
             .ok_or_else(parameters::invalid_parameter)
     })
@@ -131,7 +133,7 @@ pub extern "C" fn acacia_audio_effect_set_bypass(
         return value::invalid("effect bypass must be 0 or 1");
     }
     with_effect!(effect, mutate, |mixer| mixer
-        .set_effect_bypass(effect.try_into()?, bypass != 0))
+        .set_effect_bypass(EffectHandle::from_ffi(effect)?, bypass != 0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -139,7 +141,7 @@ pub extern "C" fn acacia_audio_effect_set_bypass(
 pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -> u8 {
     with_effect!(effect, read, |mixer| {
         mixer
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .map(|effect| u8::from(effect.bypass))
             .ok_or_else(missing_effect)
     })
@@ -157,7 +159,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
 pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |mixer| {
         mixer
-            .effect_kind(effect.try_into()?)
+            .effect_kind(EffectHandle::from_ffi(effect)?)
             .map(|kind| i32::from(kind as u8))
             .ok_or_else(missing_effect)
     })
@@ -175,7 +177,7 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
         Err(status) => return status,
     };
     with_effect!(effect, mutate, |mixer| mixer
-        .set_impulse_response(effect.try_into()?, &clip))
+        .set_impulse_response(EffectHandle::from_ffi(effect)?, &clip))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -183,7 +185,7 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
 pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |mixer| {
         let effect = mixer
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?;
         Ok(match effect.load_state {
             acacia_audio_mixer_control::control::EffectLoadState::Ready => 0,
@@ -206,7 +208,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
 ) -> i32 {
     with_effect!(effect, read, |mixer| {
         let effect = mixer
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?;
         let message = match &effect.load_state {
             acacia_audio_mixer_control::control::EffectLoadState::Failed(message) => {
@@ -227,7 +229,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_reset_cost(effect: FfiAudioEffectHandle) -> StatusCode {
     with_effect!(effect, read, |owner| owner
-        .reset_effect_cost(effect.try_into()?))
+        .reset_effect_cost(EffectHandle::from_ffi(effect)?))
     .map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
@@ -240,7 +242,7 @@ pub extern "C" fn acacia_audio_effect_get_cost(
 ) -> StatusCode {
     let result = with_effect!(effect, read, |mixer| {
         let cost = mixer
-            .effect_cost(effect.try_into()?)
+            .effect_cost(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?;
         Ok(FfiAudioCpuCost {
             avg_micros: cost.avg_micros,
@@ -260,7 +262,7 @@ pub extern "C" fn acacia_audio_effect_get_latency_frames(
     out: Out<'_, u64>,
 ) -> StatusCode {
     let result = with_effect!(effect, read, |owner| owner
-        .effect_latency_frames(effect.try_into()?)
+        .effect_latency_frames(EffectHandle::from_ffi(effect)?)
         .map(|frames| frames as u64)
         .ok_or_else(missing_effect));
     value::write(out, result)

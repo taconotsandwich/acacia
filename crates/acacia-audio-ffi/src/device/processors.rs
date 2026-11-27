@@ -1,5 +1,6 @@
 use super::status_from_audio_error;
-use acacia_audio_core::ffi::value;
+use crate::conversions::IntoFfi;
+use crate::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{
@@ -284,7 +285,7 @@ pub extern "C" fn acacia_audio_bus_add_processor(
         Some(
             factory
                 .and_then(|factory| mixer.add_native_effect(BusId(bus), &factory))
-                .map(Into::into),
+                .map(IntoFfi::into_ffi),
         )
     })
     .flatten()
@@ -318,7 +319,7 @@ pub extern "C" fn acacia_audio_voice_add_processor(
                 .bind_processors(&processors)
                 .and(factory)
                 .and_then(|factory| audio.add_native_effect(VoiceId(voice), &factory))
-                .map(Into::into),
+                .map(IntoFfi::into_ffi),
         )
     })
     .flatten()

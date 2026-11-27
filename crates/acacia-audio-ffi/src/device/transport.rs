@@ -8,8 +8,8 @@ use acacia_scripting_core::ffi::access::read_resource;
 
 use super::FFI_ERROR_BOOL;
 use super::voice::with_audio_state_mut;
+use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::AudioState;
 
 fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode> {
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_audio_voice_stop_at(
         state.stop_at(
             VoiceId(voice_id),
             super::schedule::resolve(time_kind, time_value)?,
-            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }

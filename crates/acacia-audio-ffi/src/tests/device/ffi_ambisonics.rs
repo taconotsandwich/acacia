@@ -1,6 +1,7 @@
+use crate::conversions::IntoFfi;
 use crate::device::*;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::{FfiAudioSpeakerLayout, StatusCode};
 
 #[test]
 fn ambisonic_ffi_returns_known_conversion_and_decoder_gains() {
@@ -29,7 +30,7 @@ fn ambisonic_ffi_returns_known_conversion_and_decoder_gains() {
             0.0
         ]
     );
-    let layout = FfiAudioSpeakerLayout::from(&acacia_audio_core::SpeakerLayout::stereo());
+    let layout = IntoFfi::into_ffi(&acacia_audio_core::SpeakerLayout::stereo());
     // SAFETY: `gains` holds 16 writable floats, more than the 8 claimed.
     let status =
         unsafe { acacia_audio_ambisonic_decoding_matrix(0, Some(&layout), gains.as_mut_ptr(), 8) };

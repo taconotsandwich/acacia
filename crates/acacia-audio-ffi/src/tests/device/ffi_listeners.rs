@@ -1,4 +1,5 @@
 use super::*;
+use crate::conversions::IntoFfi;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;
 use acacia_ecs::world::World;
@@ -24,7 +25,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
         tx,
         &acacia_audio_mixer::config::AudioConfig::default(),
     ));
-    let input = FfiAudioListener::from(AudioListener {
+    let input = IntoFfi::into_ffi(AudioListener {
         state: acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 7.0,
             ..Default::default()

@@ -1,4 +1,4 @@
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 impl crate::AudioEvents {
     /// Device payloads in the last nonempty-capacity ABI poll remain readable
     /// until the next poll. Retaining the snapshots isolates reads from hotplug.

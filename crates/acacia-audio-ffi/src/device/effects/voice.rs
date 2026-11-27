@@ -1,4 +1,5 @@
 use super::*;
+use crate::conversions::IntoFfi;
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
@@ -46,7 +47,9 @@ pub extern "C" fn acacia_audio_voice_add_effect(
     };
     let result = change(|state| {
         let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
-        state.add_effect(VoiceId(voice), &config).map(Into::into)
+        state
+            .add_effect(VoiceId(voice), &config)
+            .map(IntoFfi::into_ffi)
     });
     value::write(out, result)
 }
@@ -61,7 +64,7 @@ pub extern "C" fn acacia_audio_voice_get_effect(
     let result = read(|state| {
         state
             .effect_handle(VoiceId(voice), slot as usize)
-            .map(Into::into)
+            .map(IntoFfi::into_ffi)
             .ok_or_else(missing_effect)
     });
     value::write(out, result)

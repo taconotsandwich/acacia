@@ -8,8 +8,8 @@ use acacia_scripting_core::{
     ffi::access::read_resource_optional, handle_ids::alloc_handle,
 };
 
+use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 

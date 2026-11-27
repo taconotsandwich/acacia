@@ -264,7 +264,3 @@ pub use crate::events::source::{
 pub use crate::events::source::{
     acacia_audio_source3d_get_attenuation_curve, acacia_audio_source3d_set_attenuation,
 };
-pub use acacia_audio_core::ffi::channels::{
-    acacia_audio_layout_from_wave_mask, acacia_audio_layout_get_wave_mask,
-    acacia_audio_layout_validate, acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process,
-};

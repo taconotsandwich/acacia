@@ -1,11 +1,13 @@
-use crate::spatial::listeners::AudioListener;
+use super::{FromFfi, IntoFfi};
 use acacia_audio_core::AudioError;
+use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_scripting_core::FfiAudioListener;
 
-impl From<AudioListener> for FfiAudioListener {
-    fn from(listener: AudioListener) -> Self {
+impl IntoFfi<FfiAudioListener> for AudioListener {
+    fn into_ffi(self) -> FfiAudioListener {
+        let listener = self;
         let state = listener.state;
-        Self {
+        FfiAudioListener {
             position_x: state.position.x,
             position_y: state.position.y,
             position_z: state.position.z,
@@ -25,9 +27,8 @@ impl From<AudioListener> for FfiAudioListener {
     }
 }
 
-impl TryFrom<FfiAudioListener> for AudioListener {
-    type Error = AudioError;
-    fn try_from(value: FfiAudioListener) -> Result<Self, Self::Error> {
+impl FromFfi<FfiAudioListener> for AudioListener {
+    fn from_ffi(value: FfiAudioListener) -> Result<Self, AudioError> {
         if value.enabled > 1 {
             return Err(AudioError::InvalidParameter {
                 name: "listener enabled",
@@ -35,7 +36,7 @@ impl TryFrom<FfiAudioListener> for AudioListener {
             });
         }
         let listener = Self {
-            state: crate::spatial::ListenerState {
+            state: acacia_audio_spatial::spatial::ListenerState {
                 position: glam::Vec3::new(value.position_x, value.position_y, value.position_z),
                 forward: glam::Vec3::new(value.forward_x, value.forward_y, value.forward_z),
                 up: glam::Vec3::new(value.up_x, value.up_y, value.up_z),

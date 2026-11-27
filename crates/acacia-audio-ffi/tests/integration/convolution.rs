@@ -2,6 +2,7 @@ use acacia_audio::{
     AudioClip, AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffectConfig,
     PlayOptions, SpeakerLayout,
 };
+use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{
     acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response,
 };
@@ -69,16 +70,16 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             let asset = alloc_asset_handle(UntypedHandle::from_typed(&asset));
             enter_world(&mut world, |_| {
                 assert_eq!(
-                    acacia_audio_effect_set_impulse_response(handle.into(), asset),
+                    acacia_audio_effect_set_impulse_response(handle.into_ffi(), asset),
                     StatusCode::Ok
                 );
-                assert_eq!(acacia_audio_effect_get_load_state(handle.into()), 0);
+                assert_eq!(acacia_audio_effect_get_load_state(handle.into_ffi()), 0);
                 release_asset_handle(asset).unwrap();
                 assert_eq!(
-                    acacia_audio_effect_set_impulse_response(handle.into(), asset),
+                    acacia_audio_effect_set_impulse_response(handle.into_ffi(), asset),
                     StatusCode::InvalidArgument
                 );
-                assert_eq!(acacia_audio_effect_get_load_state(handle.into()), 0);
+                assert_eq!(acacia_audio_effect_get_load_state(handle.into_ffi()), 0);
             })
             .expect("no world is bound");
             let mut effect = match receiver.recv().unwrap() {

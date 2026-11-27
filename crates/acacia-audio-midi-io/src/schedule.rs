@@ -17,12 +17,12 @@ impl MidiScheduleId {
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub trait MidiScheduleIdInternal: Sized {
     fn from_raw(raw: u64) -> Self;
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 impl MidiScheduleIdInternal for MidiScheduleId {
     fn from_raw(raw: u64) -> Self {
         Self(raw)
@@ -175,7 +175,7 @@ impl MidiScheduler {
 }
 
 pub trait MidiSchedulerInternal: Sized {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     fn schedule_bytes(
         &mut self,
         at: ScheduledTime,
@@ -188,7 +188,7 @@ pub trait MidiSchedulerInternal: Sized {
 }
 
 impl MidiSchedulerInternal for MidiScheduler {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     fn schedule_bytes(
         &mut self,
         at: ScheduledTime,

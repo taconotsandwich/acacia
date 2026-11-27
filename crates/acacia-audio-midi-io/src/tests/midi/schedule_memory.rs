@@ -3,7 +3,7 @@ use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_midi::MidiQueueOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn scheduler_copy_admission_precedes_message_allocation() {
     let (audio, _rx) = audio();

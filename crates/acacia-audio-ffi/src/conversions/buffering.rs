@@ -1,7 +1,9 @@
-use acacia_scripting_core::*;
+use super::IntoFfi;
+use acacia_scripting_core::FfiAudioStreamBuffering;
 
-impl From<crate::AudioStreamBuffering> for FfiAudioStreamBuffering {
-    fn from(value: crate::AudioStreamBuffering) -> Self {
+impl IntoFfi<FfiAudioStreamBuffering> for acacia_audio_mixer::AudioStreamBuffering {
+    fn into_ffi(self) -> FfiAudioStreamBuffering {
+        let value = self;
         let mut present = 0;
         let mut result = FfiAudioStreamBuffering {
             requested_frames: field(value.requested_frames, 1, &mut present),

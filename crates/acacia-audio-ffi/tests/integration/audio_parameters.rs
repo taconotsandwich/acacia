@@ -5,7 +5,7 @@ use std::process::Command;
 fn managed_enumerations() -> BTreeMap<String, BTreeMap<String, usize>> {
     let scratch = tempfile::tempdir().expect("managed enum build directory");
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/audio-parameters/AudioParameters.csproj");
+        .join("../acacia-audio/tests/fixtures/audio-parameters/AudioParameters.csproj");
     let output_dir = scratch.path().join("bin");
     let build = Command::new("dotnet")
         .arg("build")

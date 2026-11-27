@@ -169,7 +169,7 @@ pub struct AudioInput {
     pub retired: RetiredMonitors,
     #[cfg(not(feature = "test-support"))]
     retired: RetiredMonitors,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     managed: std::collections::BTreeMap<AudioInputSessionId, AudioInputSession>,
     error: Option<String>,
     permission: Permission,
@@ -196,7 +196,7 @@ impl AudioInput {
         let mut input = Self {
             sessions: Vec::new(),
             retired: Arc::default(),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             managed: Default::default(),
             error: None,
             permission: Default::default(),
@@ -363,7 +363,7 @@ impl AudioInput {
             }
         }
     }
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn retain_managed(&mut self, mut session: AudioInputSession) -> AudioInputSessionId {
         let id = session.id();
         session.retired = Arc::clone(&self.retired);
@@ -371,7 +371,7 @@ impl AudioInput {
         id
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn managed_session(
         &self,
         id: AudioInputSessionId,
@@ -382,7 +382,7 @@ impl AudioInput {
         })
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn managed_session_mut(
         &mut self,
         id: AudioInputSessionId,
@@ -394,7 +394,7 @@ impl AudioInput {
                 reason: "unknown or released session",
             })
     }
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn release_managed(&mut self, id: AudioInputSessionId) -> Result<(), AudioError> {
         self.managed
             .remove(&id)

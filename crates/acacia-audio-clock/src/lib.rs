@@ -5,8 +5,6 @@ pub mod clock;
 mod effect_handle;
 mod fade;
 mod fade_shape;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 pub mod ports;
 mod send_tap;
 mod session;

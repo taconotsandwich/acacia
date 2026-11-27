@@ -21,7 +21,7 @@ pub extern "C" fn acacia_audio_get_web_autoplay_resumed() -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>) -> StatusCode {
-    let out = match acacia_audio_core::ffi::value::output(out) {
+    let out = match crate::value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         stream_window: value.stream_window,
         stream_measurements: value.stream_measurements,
     });
-    acacia_audio_core::ffi::value::write(out, result)
+    crate::value::write(out, result)
 }
 
 /// Start new render and stream cost windows; lifetime counters keep counting.

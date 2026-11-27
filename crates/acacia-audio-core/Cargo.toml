@@ -10,13 +10,9 @@ wav = []
 # The shared KEMAR HRTF dataset cache in `AudioMemory`; acacia-audio's `hrtf`
 # turns it on.
 hrtf = []
-# The C ABI of these types for the managed bridge, and the helpers the other
-# audio crates' exports share; acacia-audio's `ffi` turns it on.
-ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace      = true
 realfft.workspace   = true
 serde.workspace     = true
@@ -29,9 +25,6 @@ toml = { workspace = true, features = ["display", "parse"] }
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [[bench]]
 name = "resampling"

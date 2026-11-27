@@ -64,9 +64,7 @@ dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimensio
     "acacia-node/dimension-3d",
 ]
 # The state the acacia-audio-ffi exports read beyond the default build.
-ffi = ["acacia-audio-device/ffi", "acacia-audio-mixer/ffi", "acacia-audio-pcm/ffi",
-    "acacia-audio-spatial/ffi",
-    "acacia-audio-core/ffi",
+script-bridge = ["acacia-audio-device/script-bridge", "acacia-audio-pcm/script-bridge",
 ]
 # AudioWorklet output consumes prepared PCM on the browser's audio thread.
 # Without this feature, a main-thread timer schedules Web Audio buffers.

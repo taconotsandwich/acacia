@@ -11,7 +11,7 @@
 /// managed side reads anything else as "the call failed, read the error
 /// buffer".
 pub const FFI_ERROR_BOOL: u8 = 255;
-use acacia_audio_core::ffi::status_from_audio_error;
+use crate::value::status_from_audio_error;
 pub(crate) use clip::resolve_audio_clip_handle;
 pub(crate) use options::{marker_positions, resolve_play_options};
 

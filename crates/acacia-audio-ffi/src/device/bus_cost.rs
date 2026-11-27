@@ -26,7 +26,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_cost(
             inclusive_measurements: cost.inclusive.measurements,
         })
     });
-    acacia_audio_core::ffi::value::write(out, result)
+    crate::value::write(out, result)
 }
 
 /// Start a new cost window for every bus and effect in the mixer.

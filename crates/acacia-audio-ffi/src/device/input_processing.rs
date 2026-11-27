@@ -4,7 +4,7 @@ use acacia_scripting_core::{
 };
 
 use super::{input, status_from_audio_error};
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_io::AudioInput;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,

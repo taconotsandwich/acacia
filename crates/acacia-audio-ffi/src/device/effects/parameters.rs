@@ -1,4 +1,5 @@
-use super::{missing_effect, value};
+use super::{EffectHandle, missing_effect, value};
+use crate::conversions::FromFfi;
 use crate::device::types::FfiAudioDspParam;
 use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
 use acacia_scripting_core::abi::{self, Out};
@@ -17,7 +18,7 @@ pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
 pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |owner| {
         owner
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .map(|effect| effect.parameters.len() as i32)
             .ok_or_else(missing_effect)
     })
@@ -33,7 +34,7 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
 ) -> StatusCode {
     let result = with_effect!(effect, read, |owner| {
         let parameter = owner
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?
             .parameters
             .get(index as usize)
@@ -55,7 +56,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
 ) -> i32 {
     with_effect!(effect, read, |owner| {
         let parameter = owner
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?
             .parameters
             .get(index as usize)
@@ -76,7 +77,7 @@ pub extern "C" fn acacia_audio_effect_set_param_int(
     value: i32,
 ) -> StatusCode {
     with_effect!(effect, mutate, |owner| owner.set_effect_param(
-        effect.try_into()?,
+        EffectHandle::from_ffi(effect)?,
         index as usize,
         value
     ))
@@ -90,7 +91,7 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
     out: Out<'_, i32>,
 ) -> StatusCode {
     let result = with_effect!(effect, read, |owner| {
-        match owner.effect_param(effect.try_into()?, index as usize) {
+        match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
             Some(DspValue::Integer(value)) => Ok(value),
             _ => Err(invalid_parameter()),
         }
@@ -109,7 +110,7 @@ pub extern "C" fn acacia_audio_effect_set_param_bool(
         return value::invalid("parameter boolean must be 0 or 1");
     }
     with_effect!(effect, mutate, |owner| owner.set_effect_param(
-        effect.try_into()?,
+        EffectHandle::from_ffi(effect)?,
         index as usize,
         value != 0
     ))
@@ -123,7 +124,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
     out: Out<'_, u8>,
 ) -> StatusCode {
     let result = with_effect!(effect, read, |owner| {
-        match owner.effect_param(effect.try_into()?, index as usize) {
+        match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
             Some(DspValue::Boolean(value)) => Ok(u8::from(value)),
             _ => Err(invalid_parameter()),
         }
@@ -151,7 +152,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
         Err(err) => return report("data", err),
     };
     with_effect!(effect, mutate, |owner| owner.set_effect_param(
-        effect.try_into()?,
+        EffectHandle::from_ffi(effect)?,
         index as usize,
         data
     ))
@@ -186,7 +187,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     };
     with_effect!(effect, read, |owner| {
         let control = owner
-            .effect(effect.try_into()?)
+            .effect(EffectHandle::from_ffi(effect)?)
             .ok_or_else(missing_effect)?;
         let parameter = control
             .parameters

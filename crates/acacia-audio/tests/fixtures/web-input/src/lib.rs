@@ -107,11 +107,11 @@ pub fn start_capture(
     sample_rate: u32,
     latency_ms: u32,
     buffer_size: u32,
-    echo: u8,
-    noise: u8,
-    gain: u8,
+    processing: &[u8],
     source_channel: Option<u16>,
 ) -> Result<(), JsValue> {
+    let [echo, noise, gain] = <[u8; 3]>::try_from(processing)
+        .map_err(|_| JsValue::from_str("expected echo, noise, and gain processing modes"))?;
     SESSION.with_borrow_mut(|slot| {
         let session = slot
             .as_mut()

@@ -1,4 +1,5 @@
 use super::{status_from_audio_error, voice::with_audio_state_mut};
+use crate::conversions::{FromFfi, IntoFfi};
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::geometry::GeometryOcclusionOptions;
@@ -18,7 +19,7 @@ pub extern "C" fn acacia_audio_voice_set_geometry_occlusion(
     with_audio_state_mut(|audio| {
         let options = options
             .copied()
-            .map(GeometryOcclusionOptions::try_from)
+            .map(GeometryOcclusionOptions::from_ffi)
             .transpose()?;
         audio.set_geometry_occlusion(VoiceId(voice), options)
     })
@@ -50,7 +51,12 @@ pub extern "C" fn acacia_audio_voice_get_geometry_occlusion(
         .and_then(|result| result.map_err(status_from_audio_error))
     {
         Ok(result) => {
-            options.write(result.map(|value| value.options).unwrap_or_default().into());
+            options.write(
+                result
+                    .map(|value| value.options)
+                    .unwrap_or_default()
+                    .into_ffi(),
+            );
             status.write(result.map_or(0, |value| value.status as u8));
             checked.write(result.map_or(0, |value| value.checked_listeners));
             blocked.write(result.map_or(0, |value| value.blocked_listeners));

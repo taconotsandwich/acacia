@@ -1,6 +1,4 @@
 pub mod drift;
-#[cfg(feature = "ffi")]
-mod ffi;
 pub mod stream;
 pub mod voice;
 

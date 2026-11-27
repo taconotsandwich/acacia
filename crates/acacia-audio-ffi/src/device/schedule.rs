@@ -4,10 +4,10 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use super::status_from_audio_error;
+use crate::value;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_core::ffi::value;
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;

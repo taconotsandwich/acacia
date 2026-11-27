@@ -1,5 +1,5 @@
-use acacia_audio_mixer::ffi::modulator::encode;
-use acacia_audio_mixer::ffi::modulator::resolve;
+use crate::conversions::modulator::encode;
+use crate::conversions::modulator::resolve;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCo
 
 use super::status_from_audio_error;
 use crate::device::modulation;
-use acacia_audio_core::ffi::value;
+use crate::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;

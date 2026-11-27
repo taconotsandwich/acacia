@@ -6,13 +6,12 @@ publish = false
 
 [features]
 default = []
-ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-bridge = []
 test-support = []
 
 [dependencies]
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 serde.workspace = true
 crossbeam-utils.workspace = true
 rtrb.workspace = true

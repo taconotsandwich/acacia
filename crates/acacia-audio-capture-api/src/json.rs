@@ -30,7 +30,7 @@ impl JsonStorage {
         })
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn copy_from(bytes: &[u8], memory: &AudioMemory) -> Result<Self, AudioError> {
         let storage = memory.reserve(AudioMemoryCategory::Recording, bytes.len() as u64)?;
         Ok(Self {

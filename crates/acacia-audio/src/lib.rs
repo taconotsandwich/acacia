@@ -1,8 +1,3 @@
-// The facade names no C ABI item. Linking the crate keeps its exports in
-// every image built with `ffi`; the runtime retains them by symbol name.
-#[cfg(feature = "ffi")]
-extern crate acacia_audio_ffi;
-
 pub use acacia_audio_analysis as analysis;
 pub use acacia_audio_analysis::AudioClipAnalysis;
 pub use acacia_audio_analysis::AudioClipAnalysisOptions;
