@@ -1,5 +1,7 @@
-//! `.config/just/local-env` puts this checkout's pinned local/ tools first on
-//! PATH.
+//! Literal recipe defaults and this checkout's receipted local/ tools.
+
+mod pins;
+mod reader;
 
 use std::{
     fs,
@@ -20,16 +22,18 @@ impl Checkout {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("checkout");
-        fs::create_dir_all(root.join(".config")).unwrap();
+        fs::create_dir_all(&root).unwrap();
         fs::write(
-            root.join(".config/dev-tools.toml"),
-            "chrome-for-testing = \"3.0.0\"\njq = \"4.0.0\"\nnode = \"2.0.0\"\n",
-        )
-        .unwrap();
-        fs::create_dir_all(root.join("crates/acacia-scripting-build")).unwrap();
-        fs::write(
-            root.join("crates/acacia-scripting-build/dotnet-sdk.toml"),
-            "schema = 1\nsdk_version = \"1.0.0\"\n",
+            root.join(".env"),
+            "ACACIA_LOCAL_PATH_MACOS=dotnet/1.0.0/:node/2.0.0/bin:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_MACOS=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_MACOS=chrome-for-testing/3.0.0/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing\n\
+             ACACIA_LOCAL_PATH_LINUX=dotnet/1.0.0/:node/2.0.0/bin:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_LINUX=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_LINUX=chrome-for-testing/3.0.0/chrome\n\
+             ACACIA_LOCAL_PATH_WINDOWS=dotnet/1.0.0/:node/2.0.0/:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_WINDOWS=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_WINDOWS=chrome-for-testing/3.0.0/chrome.exe\n",
         )
         .unwrap();
         fs::write(
@@ -70,6 +74,11 @@ cygpath() {
     fn command(&self, os: &str) -> Command {
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
         let mut command = super::line_endings::bash_command();
+        for (key, _) in std::env::vars_os() {
+            if key.to_string_lossy().starts_with("ACACIA_LOCAL_") {
+                command.env_remove(key);
+            }
+        }
         command
             .args([
                 "-ec",
@@ -162,6 +171,17 @@ fn nothing_changes_without_fetched_tools_or_on_ci_workers() {
     let mut command = checkout.command("Linux");
     command.env("ACACIA_CHECK_UNIT", "1");
     assert_eq!(stdout(command), "\nunset\nunset\n");
+}
+
+#[test]
+fn another_pin_or_an_unreceipted_folder_never_counts() {
+    let checkout = Checkout::new();
+    checkout.fetch();
+    fs::remove_file(checkout.local().join("node/2.0.0/.acacia-local")).unwrap();
+    let local = slashed(&checkout.local());
+    let output = stdout(checkout.command("Linux"));
+    assert!(output.starts_with(&format!("{local}/dotnet/1.0.0:{local}/jq/4.0.0:\n")));
+    assert!(!output.contains("node/"));
 }
 
 #[cfg(unix)]

@@ -68,6 +68,8 @@ crates/acacia-launcher-app/builds/
 # Environment
 .env
 .env.*
+!/.env
+!/.env.secrets.example
 
 # Claude Code
 .claude/settings.local.json

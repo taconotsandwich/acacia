@@ -1,9 +1,63 @@
-# Sourced by check, plan, coverage and docs, after local-ready: puts the tools
-# `just vendor tools` fetched first on PATH. Only folders for this checkout's
-# pins count, so worktrees on other pins share local/. CI workers set
-# ACACIA_CHECK_UNIT=1 and bring their own tools.
+# Read data, never shell: the environment wins over secrets, then defaults.
+# Empty declarations never enter the environment. Diagnostics reveal no data.
+acacia_read_env() {
+    acacia_env_cr=$(printf '\r')
+    for acacia_env_file in "$1/.env.secrets" "$1/.env"; do
+        if [ ! -f "$acacia_env_file" ]; then
+            [ "$acacia_env_file" != "$1/.env" ] && continue
+            printf '%s:0\n' "$acacia_env_file" >&2
+            return 2
+        fi
+        acacia_env_number=0
+        while IFS= read -r acacia_env_line || [ -n "$acacia_env_line" ]; do
+            acacia_env_number=$((acacia_env_number + 1))
+            acacia_env_line=${acacia_env_line%"$acacia_env_cr"}
+            case "$acacia_env_line" in '' | \#*) continue ;; esac
+            case "$acacia_env_line" in
+            *=*) acacia_env_key=${acacia_env_line%%=*} ;;
+            *) acacia_env_key= ;;
+            esac
+            case "$acacia_env_key" in
+            '' | [0-9]* | *[!a-zA-Z0-9_]*)
+                printf '%s:%s\n' "$acacia_env_file" "$acacia_env_number" >&2
+                return 2
+                ;;
+            esac
+            acacia_env_value=${acacia_env_line#*=}
+            if [ -n "$acacia_env_value" ] && ! printenv "$acacia_env_key" >/dev/null 2>&1; then
+                export "$acacia_env_key=$acacia_env_value" 2>/dev/null || {
+                    printf '%s:%s\n' "$acacia_env_file" "$acacia_env_number" >&2
+                    return 2
+                }
+            fi
+        done < "$acacia_env_file"
+    done
+}
+
+# Resolve a colon list, keeping only tool/version folders with a receipt.
+acacia_local_paths() {
+    local base=$1 entries=$2 entry tool rest version result=
+    while [ -n "$entries" ]; do
+        entry=${entries%%:*}
+        case "$entries" in *:*) entries=${entries#*:} ;; *) entries= ;; esac
+        case "$entry" in
+        '' | /* | *\\* | ../* | */../* | */.. | ./* | */./* | */.) return 2 ;;
+        esac
+        tool=${entry%%/*}
+        rest=${entry#*/}
+        version=${rest%%/*}
+        [ "$rest" != "$entry" ] && [ -n "$version" ] || return 2
+        [ -f "$base/$tool/$version/.acacia-local" ] || continue
+        result=$result${result:+:}$base/${entry%/}
+    done
+    printf '%s' "$result"
+}
+
+# Sourced by recipes after local-ready. The data reader runs on CI workers too;
+# only local/ tool selection is skipped there. No pins or layouts live here.
 acacia_local_env() {
-    local root=$1 pins=$1/.config/dev-tools.toml base os windows= dotnet node node_bin jq chrome chrome_exe
+    local root=$1 base os windows= entries value
+    acacia_read_env "$root" || return 2
     [ "${ACACIA_CHECK_UNIT-}" != 1 ] || return 0
     if [ -n "${ACACIA_LOCAL_ROOT-}" ]; then
         base=$ACACIA_LOCAL_ROOT
@@ -14,33 +68,31 @@ acacia_local_env() {
     os=$(uname -s)
     case "$os" in
     MINGW* | MSYS* | CYGWIN*)
-        # PATH entries stay in POSIX form; native programs read Windows paths.
         windows=1
         base=$(cygpath -u "$base") || return 2
+        set -- ACACIA_LOCAL_PATH_WINDOWS ACACIA_LOCAL_DOTNET_ROOT_WINDOWS ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_WINDOWS
         ;;
+    Darwin) set -- ACACIA_LOCAL_PATH_MACOS ACACIA_LOCAL_DOTNET_ROOT_MACOS ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_MACOS ;;
+    *) set -- ACACIA_LOCAL_PATH_LINUX ACACIA_LOCAL_DOTNET_ROOT_LINUX ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_LINUX ;;
     esac
-    dotnet=$base/dotnet/$(sed -nE 's/^sdk_version = "([^"]+)"$/\1/p' "$root/crates/acacia-scripting-build/dotnet-sdk.toml")
-    node=$base/node/$(sed -nE 's/^node = "([^"]+)"$/\1/p' "$pins")
-    jq=$base/jq/$(sed -nE 's/^jq = "([^"]+)"$/\1/p' "$pins")
-    chrome=$base/chrome-for-testing/$(sed -nE 's/^chrome-for-testing = "([^"]+)"$/\1/p' "$pins")
-    case "$os" in
-    MINGW* | MSYS* | CYGWIN*) node_bin=$node chrome_exe=$chrome/chrome.exe ;;
-    Darwin) node_bin=$node/bin chrome_exe="$chrome/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" ;;
-    *) node_bin=$node/bin chrome_exe=$chrome/chrome ;;
-    esac
-
-    [ ! -f "$jq/.acacia-local" ] || PATH=$jq:$PATH
-    [ ! -f "$node/.acacia-local" ] || PATH=$node_bin:$PATH
-    if [ -f "$dotnet/.acacia-local" ]; then
-        PATH=$dotnet:$PATH
-        DOTNET_ROOT=$dotnet
-        [ -z "$windows" ] || DOTNET_ROOT=$(cygpath -w "$dotnet") || return 2
+    entries=$(printenv "$1") || entries=
+    value=$(acacia_local_paths "$base" "$entries") || return 2
+    [ -z "$value" ] || PATH=$value:$PATH
+    entries=$(printenv "$2") || entries=
+    value=$(acacia_local_paths "$base" "$entries") || return 2
+    if [ -n "$value" ]; then
+        DOTNET_ROOT=$value
+        [ -z "$windows" ] || DOTNET_ROOT=$(cygpath -w "$value") || return 2
         export DOTNET_ROOT
     fi
-    if [ -z "${ACACIA_CHROME_FOR_TESTING_PATH-}" ] && [ -f "$chrome/.acacia-local" ]; then
-        ACACIA_CHROME_FOR_TESTING_PATH=$chrome_exe
-        [ -z "$windows" ] || ACACIA_CHROME_FOR_TESTING_PATH=$(cygpath -w "$chrome_exe") || return 2
-        export ACACIA_CHROME_FOR_TESTING_PATH
+    if [ -z "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
+        entries=$(printenv "$3") || entries=
+        value=$(acacia_local_paths "$base" "$entries") || return 2
+        if [ -n "$value" ]; then
+            ACACIA_CHROME_FOR_TESTING_PATH=$value
+            [ -z "$windows" ] || ACACIA_CHROME_FOR_TESTING_PATH=$(cygpath -w "$value") || return 2
+            export ACACIA_CHROME_FOR_TESTING_PATH
+        fi
     fi
     export PATH
 }
