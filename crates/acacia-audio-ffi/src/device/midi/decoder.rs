@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
+use crate::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
 
 /// Writes a new decoder handle to `out`. Storage is bounded by
 /// `max_message_bytes`.

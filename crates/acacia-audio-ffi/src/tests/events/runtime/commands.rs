@@ -60,8 +60,9 @@ fn command(action: EventCommand) -> AudioEventDefinition {
 
 #[test]
 fn command_launched_programmer_remains_accessible_through_ffi_until_completion() {
+    use crate::ffi_types::FfiAudioNotice;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioNotice, StatusCode};
     let mut h = Harness::new(8);
     h.clip("tone", 48);
     let mut data = definition(Instrument::Programmer {

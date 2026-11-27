@@ -1,10 +1,11 @@
+use crate::ffi_types::FfiAudioModulatorHandle;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::modulation::ModulatorHandle;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
 use acacia_scripting_core::{
-    FfiAudioModulatorHandle, StatusCode,
+    StatusCode,
     abi::{self, In},
     error_buffer::{report, set_last_error},
 };

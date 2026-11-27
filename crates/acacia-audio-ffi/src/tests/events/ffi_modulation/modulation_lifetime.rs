@@ -4,11 +4,11 @@ use crate::device::effects::acacia_audio_effect_remove;
 use crate::device::effects::voice::acacia_audio_voice_add_effect;
 use crate::events::modulator_control::acacia_audio_bus_get_modulator;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
+use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_scripting_core::FfiAudioEffectHandle;
 
 #[test]
 fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {

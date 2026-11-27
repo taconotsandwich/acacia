@@ -4,6 +4,10 @@
 mod channels;
 mod component_probe;
 pub mod conversions;
+
+pub mod ffi_types {
+    include!("ffi_types_audio.rs");
+}
 pub mod device;
 pub mod events;
 mod loaded_asset;
@@ -21,7 +25,7 @@ pub use channels::{
 pub use events::FFI_ERROR_BOOL;
 mod surface;
 pub use surface::{
-    FfiAudioPlayOptions, FfiAudioQuantization, acacia_audio_ambisonic_conversion_matrix,
+    FfiAudioPlayOptions, acacia_audio_ambisonic_conversion_matrix,
     acacia_audio_ambisonic_decoding_matrix, acacia_audio_ambisonic_encoding_matrix,
     acacia_audio_ambisonic_rotation_matrix, acacia_audio_analysis_create,
     acacia_audio_analysis_get_envelope, acacia_audio_analysis_get_error,
@@ -312,8 +316,6 @@ pub use surface::{
 };
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};
-
-pub use device::types;
 
 pub fn register() {
     struct Package;

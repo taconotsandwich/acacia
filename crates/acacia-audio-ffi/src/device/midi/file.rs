@@ -1,11 +1,11 @@
 use super::*;
+use crate::ffi_types::{
+    FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
+    FfiMidiFileTrackInfo,
+};
 use acacia_audio_midi::{
     file::MidiFile, file::MidiFileEvent, file::MidiFileEventKind, file::MidiFileOptions,
     file::MidiFileTimeline,
-};
-use acacia_scripting_core::{
-    FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
-    FfiMidiFileTrackInfo,
 };
 use types::{event_info, file_info, timed_info, timeline_info};
 

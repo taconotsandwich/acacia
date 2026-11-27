@@ -31,11 +31,10 @@ pub use replay::{
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::ffi_types::FfiAudioCommandCaptureOptions;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{
-    FfiAudioCommandCaptureOptions, StatusCode, ffi::access::read_resource, handle_ids::alloc_handle,
-};
+use acacia_scripting_core::{StatusCode, ffi::access::read_resource, handle_ids::alloc_handle};
 
 use super::status_from_audio_error;
 use crate::value;

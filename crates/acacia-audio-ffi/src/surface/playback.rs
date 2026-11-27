@@ -68,7 +68,6 @@ pub use crate::device::effects::acacia_audio_voice_get_effect;
 pub use crate::device::effects::acacia_audio_voice_get_effect_count;
 pub use crate::device::effects::acacia_audio_voice_get_effect_latency_frames;
 pub use crate::events::clock::acacia_audio_clock_get_dropped_notices;
-pub use acacia_scripting_core::FfiAudioQuantization;
 
 pub use crate::device::file_recording::acacia_audio_file_recording_finish;
 pub use crate::device::file_recording::acacia_audio_file_recording_get_error;

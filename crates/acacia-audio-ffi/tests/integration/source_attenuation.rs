@@ -1,12 +1,11 @@
 use acacia_audio::{AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioState};
+use acacia_audio_ffi::ffi_types::{FfiAudioAttenuationPoint as Point, FfiAudioSource};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
-use acacia_scripting_core::{
-    FfiAudioAttenuationPoint as Point, FfiAudioSource, FfiEntity, StatusCode,
-};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::support::{
     blank_source_data, kept, make_audio_handle, reset_dispatch_state, source_world, written,

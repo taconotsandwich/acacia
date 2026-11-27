@@ -1,8 +1,8 @@
-use acacia_scripting_core::abi::{self, Out};
-use acacia_scripting_core::{
+use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
     FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
+use acacia_scripting_core::abi::{self, Out};
 
 use super::super::{analysis::ffi_loudness, analysis_read as read};
 use super::{replay::with_replay, value};

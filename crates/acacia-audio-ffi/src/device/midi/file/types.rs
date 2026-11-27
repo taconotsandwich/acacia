@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_midi::{
-    file::MidiFileDivision, file::MidiFileFormat, file::MidiFileTimedEvent, file::MidiFrameRate,
-};
-use acacia_scripting_core::{
+use crate::ffi_types::{
     FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
     FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
+};
+use acacia_audio_midi::{
+    file::MidiFileDivision, file::MidiFileFormat, file::MidiFileTimedEvent, file::MidiFrameRate,
 };
 
 /// The file's ABI info. `division` keeps the original SMF division encoding,

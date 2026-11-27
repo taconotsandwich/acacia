@@ -2,7 +2,7 @@ use super::*;
 use crate::device::file_recording::{
     acacia_audio_file_recording_finish, acacia_audio_input_start_file_recording,
 };
-use acacia_scripting_core::FfiAudioFileRecordingStatus;
+use crate::ffi_types::FfiAudioFileRecordingStatus;
 
 #[test]
 fn input_file_recording_is_independent_and_invalid_starts_leave_no_files() {

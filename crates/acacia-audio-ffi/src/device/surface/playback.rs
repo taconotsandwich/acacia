@@ -21,7 +21,6 @@ pub use super::super::clip_metadata::acacia_audio_clip_get_loop_count;
 pub use super::super::clip_metadata::acacia_audio_clip_get_speaker_layout;
 pub use super::super::clip_metadata::acacia_audio_clip_with_ambisonic_format;
 pub use super::super::clip_metadata::acacia_audio_clip_with_speaker_layout;
-pub use super::super::clock::FfiAudioQuantization;
 pub use super::super::clock::acacia_audio_clock_get_bar;
 pub use super::super::clock::acacia_audio_clock_get_beat;
 pub use super::super::clock::acacia_audio_clock_get_bpm;

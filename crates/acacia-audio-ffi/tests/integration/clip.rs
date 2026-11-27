@@ -113,10 +113,10 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
 #[test]
 fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_outputs() {
     use acacia_audio::{AudioClipMetadata, AudioCue, AudioSampleLoop};
+    use acacia_audio_ffi::ffi_types::{FfiAudioCue, FfiAudioSampleLoop};
     use acacia_audio_ffi::*;
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;
-    use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop};
 
     use super::support::kept;
     let mut clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48000);

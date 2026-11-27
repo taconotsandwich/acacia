@@ -115,7 +115,7 @@ pub use monitoring::{
 };
 mod playback;
 pub use playback::{
-    FfiAudioPlayOptions, FfiAudioQuantization, acacia_audio_ambisonic_conversion_matrix,
+    FfiAudioPlayOptions, acacia_audio_ambisonic_conversion_matrix,
     acacia_audio_ambisonic_decoding_matrix, acacia_audio_ambisonic_encoding_matrix,
     acacia_audio_ambisonic_rotation_matrix, acacia_audio_automation_add_point,
     acacia_audio_automation_cancel, acacia_audio_automation_get_points,

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::FfiAudioCaptureStatus;
+use crate::ffi_types::FfiAudioCaptureStatus;
 
 #[test]
 fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture() {

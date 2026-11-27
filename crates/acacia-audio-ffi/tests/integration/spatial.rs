@@ -3,11 +3,12 @@ use super::support::{
     reset_dispatch_state, source_world, written,
 };
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
+use acacia_audio_ffi::ffi_types::{FfiAudioCone, FfiAudioSource};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferred};
-use acacia_scripting_core::{FfiAudioCone, FfiAudioSource, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiVec3, StatusCode};
 
 /// The voice `acacia_audio_play_at` starts for `asset` at `position`.
 fn play_at(
@@ -367,7 +368,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
 #[test]
 fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_failure() {
     use acacia_audio::{AttenuationModel, AudioState};
-    use acacia_scripting_core::{FfiAudioAttenuationPoint, FfiVec2};
+    use acacia_audio_ffi::ffi_types::FfiAudioAttenuationPoint;
+    use acacia_scripting_core::FfiVec2;
     for is_3d in [false, true] {
         let (mut world, rx) = audio_world_with_queue_capacity(1);
         rx.try_iter().for_each(drop);

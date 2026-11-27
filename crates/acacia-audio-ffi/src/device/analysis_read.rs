@@ -3,13 +3,14 @@
 use core::mem::MaybeUninit;
 use std::cell::RefCell;
 
-use acacia_scripting_core::abi::{self, ArgError, Out};
-use acacia_scripting_core::error_buffer::report;
 #[cfg(feature = "analysis")]
-use acacia_scripting_core::{
+use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
-use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, StatusCode};
+use crate::ffi_types::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::report;
 
 use super::analysis::ffi_loudness;
 use crate::value;

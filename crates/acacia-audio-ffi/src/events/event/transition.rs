@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::FfiAudioTransitionStatus;
+use crate::ffi_types::FfiAudioTransitionStatus;
 
 /// Returns 1 when a cancellation attempt was queued, 0 when ineligible, or -1
 /// on error. Inspect transition status after event updates for the outcome.

@@ -1,4 +1,4 @@
-use crate::device::types::FfiAudioPreset;
+use crate::ffi_types::FfiAudioPreset;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_scripting_core::StatusCode;

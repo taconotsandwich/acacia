@@ -1,11 +1,12 @@
-use crate::device::types::FfiAudioPreset;
+use crate::ffi_types::FfiAudioPreset;
+use crate::ffi_types::{
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiAudioSource,
+};
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiAudioSource, FfiEntity, StatusCode,
-};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use crate::device::options::FfiAudioPlayOptions;
 use crate::events::status_from_audio_error;

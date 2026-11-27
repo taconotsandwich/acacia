@@ -1,5 +1,5 @@
 use super::*;
-use crate::device::types::FfiAudioEffectParameter;
+use crate::ffi_types::FfiAudioEffectParameter;
 use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspValue;
@@ -260,7 +260,7 @@ fn preset_array_boundaries_reject_before_reading_and_allow_empty_null_buffers() 
 
 #[test]
 fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
-    use acacia_scripting_core::FfiAudioVoiceSend;
+    use crate::ffi_types::FfiAudioVoiceSend;
     let memory = AudioMemory::default();
     let parameters = [
         FfiAudioEffectParameter {

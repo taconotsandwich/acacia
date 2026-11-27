@@ -90,7 +90,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
     .expect("no world is bound");
     assert_eq!((status.frames, status.finished, status.paused), (2, 1, 0));
     let clip = loaded_asset::<AudioClip>(handle).unwrap();
-    let mut native_layout = acacia_scripting_core::FfiAudioSpeakerLayout {
+    let mut native_layout = crate::ffi_types::FfiAudioSpeakerLayout {
         channels: 0,
         speaker_count: 0,
         speakers: [0; 18],

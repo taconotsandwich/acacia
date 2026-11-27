@@ -1,6 +1,6 @@
+use crate::ffi_types::FfiAudioSource;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
-use acacia_scripting_core::FfiAudioSource;
 
 pub fn source_cone(
     data: FfiAudioSource,

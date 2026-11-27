@@ -1,9 +1,7 @@
 use super::*;
+use crate::ffi_types::{FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiInstrument, FfiMidiRegion};
 use acacia_audio_midi::{bank::MidiBankOptions, bank::MidiSampleBank};
 use acacia_scripting_core::abi::{IdOut, In};
-use acacia_scripting_core::{
-    FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiInstrument, FfiMidiRegion,
-};
 use types::{instrument_info, region_info, resolve_bank_options};
 
 pub mod articulation;

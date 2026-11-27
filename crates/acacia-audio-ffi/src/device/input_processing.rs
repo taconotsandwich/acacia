@@ -1,7 +1,6 @@
+use crate::ffi_types::{FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::{
-    FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus, StatusCode,
-};
 
 use super::{input, status_from_audio_error};
 use crate::value;

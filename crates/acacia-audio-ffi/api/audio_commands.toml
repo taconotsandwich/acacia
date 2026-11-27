@@ -2,6 +2,7 @@
 name = "AudioCommandCaptureOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCommandCaptureOptions"
 fields = [
     { name = "max_checkpoint_bytes", type = "u32" },
@@ -15,6 +16,7 @@ fields = [
 name = "AudioCommandReplayProgress"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCommandReplayProgress"
 fields = [
     { name = "position_frames", type = "u64" },

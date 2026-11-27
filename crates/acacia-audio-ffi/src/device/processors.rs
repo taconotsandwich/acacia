@@ -1,5 +1,6 @@
 use super::status_from_audio_error;
 use crate::conversions::IntoFfi;
+use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use crate::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
@@ -12,7 +13,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_plugin_api as sdk;
 use acacia_scripting_core::{
-    FfiAudioEffectHandle, FfiAudioProcessorInfo, StatusCode,
+    StatusCode,
     abi::{self, In, Out},
     error_buffer::{report, set_last_error},
     ffi::access::{read_resource_optional, write_world},

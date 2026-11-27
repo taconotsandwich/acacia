@@ -1,5 +1,6 @@
 use super::*;
 mod callbacks;
+mod module_files;
 mod owned_types;
 mod pointers;
 use crate::loader::ApiModel;

@@ -1,10 +1,11 @@
 use super::{EffectHandle, missing_effect, value};
 use crate::conversions::FromFfi;
-use crate::device::types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
 
 pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
     acacia_audio_core::AudioError::InvalidParameter {

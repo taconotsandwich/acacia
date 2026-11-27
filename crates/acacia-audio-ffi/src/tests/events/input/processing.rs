@@ -12,11 +12,10 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
             acacia_audio_input_get_processing_status,
         },
     };
+    use crate::ffi_types::{FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus};
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{
-        FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus, StatusCode,
-    };
     let mut capabilities = FfiAudioInputProcessingCapabilities {
         echo_cancellation: 7,
         noise_suppression: 7,

@@ -1,5 +1,5 @@
 use super::IntoFfi;
-use acacia_scripting_core::{FfiAudioMemoryUsage, FfiAudioSampleMemory};
+use crate::ffi_types::{FfiAudioMemoryUsage, FfiAudioSampleMemory};
 
 use acacia_audio_core::{AudioMemoryUsage, AudioSampleMemory};
 

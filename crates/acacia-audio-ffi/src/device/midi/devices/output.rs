@@ -1,7 +1,7 @@
 use super::*;
+use crate::ffi_types::FfiMidiOutputStatus;
 use acacia_audio_midi::MidiQueueOptions;
 use acacia_audio_midi_io::{MidiOutputInternal as _, MidiScheduleId, MidiScheduleIdInternal as _};
-use acacia_scripting_core::FfiMidiOutputStatus;
 
 /// Opens the output port whose ID is `port` and writes its handle to `out`.
 ///

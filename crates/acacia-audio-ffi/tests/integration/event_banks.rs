@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(feature = "test-support")]
-use acacia_scripting_core::FfiAudioBankInfo;
+use acacia_audio_ffi::ffi_types::FfiAudioBankInfo;
 
 #[cfg(feature = "test-support")]
 const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {

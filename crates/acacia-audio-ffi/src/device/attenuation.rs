@@ -1,4 +1,5 @@
 use super::options::{FfiAudioPlayOptions, PLAY_OPT_ATTENUATION, SourceDefaults};
+use crate::ffi_types::FfiAudioAttenuationPoint;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -6,9 +7,9 @@ use acacia_audio_spatial::AttenuationModelInternal;
 use acacia_audio_spatial::{
     spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel,
 };
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioAttenuationPoint, StatusCode};
 use std::borrow::Cow;
 
 /// Most points one custom attenuation curve may hold.

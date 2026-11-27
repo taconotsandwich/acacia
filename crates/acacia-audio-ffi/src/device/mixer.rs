@@ -1,10 +1,11 @@
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
+use crate::ffi_types::FfiAudioLatencyCompensationStatus;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioMixer;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::{FfiAudioLatencyCompensationStatus, StatusCode};
 
 pub fn mutate(operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     change(operation).map_or_else(|status| status, |()| StatusCode::Ok)

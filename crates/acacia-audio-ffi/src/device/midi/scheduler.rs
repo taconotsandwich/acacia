@@ -1,11 +1,11 @@
 use super::*;
+use crate::ffi_types::{FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_device::AudioState;
 use acacia_audio_midi::MidiQueueOptions;
 use acacia_audio_midi_io::{
     MidiScheduleId, MidiScheduleIdInternal as _, MidiSchedulerInternal as _,
 };
 use acacia_scripting_core::ffi::access::read_resource;
-use acacia_scripting_core::{FfiMidiDispatchInfo, FfiMidiQueueStatus};
 
 fn scheduler<T>(
     id: u64,

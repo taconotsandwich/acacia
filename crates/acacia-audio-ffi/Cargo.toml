@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# The generated bindings/output/ffi_types_audio.rs included by device/types.rs
+# The generated src/ffi_types_audio.rs included by lib.rs
 # re-export the plugin ABI types; cargo-machete does not follow include!.
 [package.metadata.cargo-machete]
 ignored = ["acacia-audio-plugin-api"]

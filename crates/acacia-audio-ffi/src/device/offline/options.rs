@@ -1,4 +1,5 @@
-use acacia_scripting_core::{FfiAudioClipAnalysisOptions, StatusCode};
+use crate::ffi_types::FfiAudioClipAnalysisOptions;
+use acacia_scripting_core::StatusCode;
 
 use crate::value;
 use acacia_audio_analysis::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};

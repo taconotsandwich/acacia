@@ -2,9 +2,10 @@ use crate::conversions::fade::resolve_fade;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::PlayOptions;
 
+use crate::ffi_types::FfiAudioAttenuationPoint;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioAttenuationPoint, StatusCode};
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -110,7 +111,7 @@ impl std::ops::DerefMut for ResolvedPlayOptions {
 /// overlay and curve a deferred script edit has not applied yet.
 pub struct SourceDefaults<'a> {
     pub settings: &'a AudioSourceSettings,
-    pub overlay: Option<acacia_scripting_core::FfiAudioSource>,
+    pub overlay: Option<crate::ffi_types::FfiAudioSource>,
     pub curve: Option<acacia_audio_spatial::spatial::PreparedAttenuation>,
 }
 
@@ -143,7 +144,7 @@ pub fn resolve_play_options(
     markers: &[f32],
     concurrency: acacia_audio_core::ConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
-    ambisonic: In<'_, acacia_scripting_core::FfiAudioAmbisonicOptions>,
+    ambisonic: In<'_, crate::ffi_types::FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],
     defaults: Option<SourceDefaults<'_>>,
     force_spatial: bool,

@@ -190,6 +190,7 @@ fields = [
 name = "AudioProcessorInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioProcessorInfo"
 fields = [
     { name = "id", type = "u64" },

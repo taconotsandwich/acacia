@@ -8,9 +8,10 @@ use std::sync::Arc;
 
 #[test]
 fn managed_voice_subscriptions_share_the_reader_abi() {
+    use crate::ffi_types::FfiAudioPcmRead;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioPcmRead, StatusCode};
     let config = AudioConfig {
         sample_rate: 1000,
         buffer_size: 4,

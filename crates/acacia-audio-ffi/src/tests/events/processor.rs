@@ -14,7 +14,8 @@ use crate::device::processors::acacia_audio_voice_add_processor;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_data_default;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_info;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_name;
-use crate::device::types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioDspParam;
+use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -24,9 +25,9 @@ use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_ecs::World;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioEffectHandle, FfiAudioProcessorInfo, StatusCode};
 use std::sync::{Arc, atomic::Ordering};
 
 const BLANK_INFO: FfiAudioProcessorInfo = FfiAudioProcessorInfo {

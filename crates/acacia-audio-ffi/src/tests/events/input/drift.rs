@@ -5,9 +5,10 @@ use acacia_audio_io::AudioInputSession;
 #[test]
 fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
     use crate::device::input::{acacia_audio_input_get_monitor_drift, acacia_audio_input_monitor};
+    use crate::ffi_types::FfiAudioInputDriftStatus;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioInputDriftStatus, StatusCode};
     let (_writer, reader) = ring(4800, 1, &clock(48_000));
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();

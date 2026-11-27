@@ -1,7 +1,7 @@
 use super::{FromFfi, IntoFfi};
+use crate::ffi_types::FfiAudioListener;
 use acacia_audio_core::AudioError;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
-use acacia_scripting_core::FfiAudioListener;
 
 impl IntoFfi<FfiAudioListener> for AudioListener {
     fn into_ffi(self) -> FfiAudioListener {
