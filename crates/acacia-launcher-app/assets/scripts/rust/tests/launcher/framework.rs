@@ -20,9 +20,9 @@ impl ScriptTest for CreateProject {
             0 => window.element("new-project").click(),
             1 => window.element("project-name").click(),
             2 => window.element("project-name").type_text("Invalid Name"),
-            3 => window.element("create-project").click(),
+            3 => window.element("create-project").expect_enabled(false),
             4 => {
-                Expect::is_false(state.create_error.is_empty())?;
+                Expect::is_true(state.create_error.is_empty())?;
                 window.element("project-name").expect_text("Invalid Name");
                 self.package = state
                     .controller

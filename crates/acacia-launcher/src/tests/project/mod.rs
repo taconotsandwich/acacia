@@ -101,7 +101,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal").unwrap();
+    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal", false).unwrap();
 
     assert!(
         info.engine_packages

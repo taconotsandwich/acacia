@@ -6,11 +6,11 @@
     <div id="workspace" class="workspace" data-bind-visible="projects-tab">
       <ui-use component="project-list"></ui-use>
       <div id="details" class="details">
-        <ui-use component="inspector"></ui-use><ui-use component="new-project"></ui-use>
+        <ui-use component="inspector"></ui-use>
       </div>
     </div>
     <ui-use component="settings"></ui-use>
-    <div class="status"><label class="stretch" data-bind-text="status"></label><label class="dim" data-bind-text="status-detail"></label></div>
+    <div class="status"><label class="stretch" data-bind-text="status"></label><label class="dim" data-bind-text="status-detail"></label></div><ui-use component="new-project"></ui-use>
   </div>
 </body>
 </html>

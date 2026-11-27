@@ -6,6 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_launcher_ui::state::FolderTarget;
+
 use super::*;
 
 pub(crate) fn create(fixture: &mut Fixture, name: &str) -> PathBuf {
@@ -54,10 +56,10 @@ fn the_action_reason_shows_only_while_an_action_is_off() {
     assert!(fixture.shows(reason), "missing selection");
 }
 
-/// Slint outlines an empty project name and warns in the caption below the
-/// form while the name is empty or the last create failed.
+/// Slint outlines a project name it cannot create and warns in the caption
+/// below the form while the name cannot be created or the last create failed.
 #[test]
-fn create_form_warns_about_an_empty_name_and_a_failed_create() {
+fn create_form_warns_about_a_bad_name_and_a_failed_create() {
     let mut fixture = Fixture::new();
     fixture.click(fixture.element("new-project"));
     let caption = fixture.element("create-caption");
@@ -68,10 +70,14 @@ fn create_form_warns_about_an_empty_name_and_a_failed_create() {
     assert!(!has_class(&fixture, caption, "warn"));
     assert!(!has_class(&fixture, name_box, "invalid"));
     fixture.text("project-name", "Invalid Name");
+    assert!(has_class(&fixture, caption, "warn"));
+    assert!(has_class(&fixture, name_box, "invalid"));
+    // The folder appears after the form last looked, so the create fails.
+    fixture.text("project-name", "late-folder");
+    std::fs::create_dir_all(fixture.directory.path().join("projects/late-folder")).unwrap();
     fixture.click(fixture.element("create-project"));
     assert!(!fixture.state().create_error.is_empty());
     assert!(has_class(&fixture, caption, "warn"));
-    assert!(!has_class(&fixture, name_box, "invalid"));
 }
 
 /// Slint redraws the project list after a selection, and the redraw puts the
@@ -103,16 +109,22 @@ fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     assert_eq!(fixture.label(caption), "Apply to create new projects here");
 }
 
-/// Slint rescans the projects after Add Existing even when the add fails.
+/// Slint rescans the projects after Add Existing even when the add fails, and
+/// Import does the same.
 #[test]
-fn a_failed_add_existing_still_rescans_the_projects() {
+fn a_failed_import_still_rescans_the_projects() {
     let mut fixture = Fixture::new();
     let first = create(&mut fixture, "first");
     let renamed = fixture.directory.path().join("projects/renamed");
     fs::rename(&first, &renamed).unwrap();
-    fixture.click(fixture.element("add-existing"));
+    fixture
+        .app
+        .world
+        .resource_mut::<LauncherState>()
+        .folder_result(FolderTarget::Import, Some(first));
+    fixture.settle();
     let status = fixture.state().status.clone();
-    assert!(status.starts_with("Add external failed:"), "{status}");
+    assert!(status.starts_with("Import failed:"), "{status}");
     assert!(
         fixture
             .state()

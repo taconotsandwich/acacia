@@ -1,5 +1,5 @@
 //! The details pane: the selected project's checks, engine, targets and
-//! packages, its actions, and the external project field.
+//! packages, and its actions.
 
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_launcher::project::ProjectInfo;
@@ -13,32 +13,19 @@ use crate::state::LauncherState;
 pub(super) fn show(view: &mut View, state: &LauncherState) {
     let controller = &state.controller;
     let selection = controller.selection();
-    let create = controller.wizard().open;
-    view.text("external-path", state.external_path.clone());
     view.text(
         "detail-title",
-        if create {
-            "New Project".into()
-        } else {
-            selection.map_or_else(String::new, |project| project.name.clone())
-        },
+        selection.map_or_else(String::new, |project| project.name.clone()),
     );
     view.text(
         "detail-path",
-        if create {
-            display_path(controller.project_root())
-        } else {
-            selection.map_or_else(String::new, |project| display_path(&project.path))
-        },
+        selection.map_or_else(String::new, |project| display_path(&project.path)),
     );
-    view.flag("browse-mode", !create);
-    view.flag("show-title", create || selection.is_some());
     let present = selection.filter(|project| !project.missing);
     let busy = selection.is_some_and(|project| state.editor_busy(&project.path));
     let open = selection.is_some_and(|project| controller.editor_open(&project.path).is_some());
     view.flag("has-selection", selection.is_some());
     view.flag("no-selection", selection.is_none());
-    view.flag("show-selection-actions", !create && selection.is_some());
     view.flag("folder-present", present.is_some());
     view.flag("folder-missing", selection.is_some() && present.is_none());
     view.flag("can-open", !busy && present.is_some_and(|project| project.valid));
@@ -51,9 +38,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         "can-trash",
         !busy && selection.is_some_and(|project| movable_to_trash(project.missing)),
     );
-    let reason = selection
-        .filter(|_| !create)
-        .map_or_else(String::new, |project| action_reason(project, Editor { busy, open }));
+    let reason = selection.map_or_else(String::new, |project| action_reason(project, Editor { busy, open }));
     view.flag("has-reason", !reason.is_empty());
     view.text("action-reason", reason);
     view.flag("can-browse", !state.folder_open);

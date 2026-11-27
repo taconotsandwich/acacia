@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::*;
@@ -178,4 +179,75 @@ fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups()
         rows.iter()
             .all(|row| !(row.is_header && row.name.as_str().contains("Platform")))
     );
+}
+
+/// The package each host preselects: the platform it can build for itself.
+fn host_platform() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "acacia-platform-macos"
+    } else if cfg!(windows) {
+        "acacia-platform-windows"
+    } else {
+        "acacia-platform-linux"
+    }
+}
+
+#[test]
+fn start_create_adds_the_host_platform_to_the_default_template() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = test_state(temp.path().join("projects"));
+    state.start_create().unwrap();
+    let template = packages_for_template(&state.wizard.template_id).unwrap();
+    assert!(!template.iter().any(|package| package == host_platform()));
+    assert_eq!(
+        state.wizard.packages,
+        template
+            .into_iter()
+            .chain([host_platform().to_owned()])
+            .collect::<BTreeSet<_>>()
+    );
+    // The template stays chosen, and the platform shows as the user's pick.
+    assert_eq!(state.wizard.template_id, default_template_id().unwrap());
+    let row = state
+        .wizard
+        .rows()
+        .into_iter()
+        .find(|row| row.id == host_platform())
+        .unwrap();
+    assert!(row.requested);
+    assert_eq!(row.domain, "Platform");
+}
+
+#[test]
+fn the_preselected_platform_reaches_the_created_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = test_state(temp.path().join("projects"));
+    state.start_create().unwrap();
+    state.set_git_init(false);
+    let project = state.create("platformed").unwrap();
+    assert!(
+        project
+            .requested_engine_packages
+            .iter()
+            .any(|package| package == host_platform()),
+        "{:?}",
+        project.requested_engine_packages
+    );
+    assert!(!project.platform_targets.is_empty());
+    assert!(!project.path.join(".git").exists());
+}
+
+/// A template applied as it ships is copied as it ships, its own manifest
+/// settings and a git repository with it.
+#[test]
+fn an_applied_template_is_created_as_it_ships() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = test_state(temp.path().join("projects"));
+    state.start_create().unwrap();
+    state.apply_template("sample-nostd-minimal").unwrap();
+    assert!(!state.wizard.packages.contains(host_platform()));
+    let project = state.create("handheld").unwrap();
+    let manifest = std::fs::read_to_string(project.path.join("acacia.toml")).unwrap();
+    assert!(manifest.contains("[build.host.handheld]"), "{manifest}");
+    assert!(project.path.join(".git").exists());
 }

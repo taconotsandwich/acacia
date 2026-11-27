@@ -1,5 +1,9 @@
-//! The new project form: its name, template and engine packages.
+//! The new project sheet: its template, name, location, git repository and
+//! engine packages.
 
+use std::path::Path;
+
+use acacia_launcher::project::slug_from_project_name;
 use acacia_ui_script::UiCollectionRow;
 
 use super::View;
@@ -7,29 +11,31 @@ use crate::state::LauncherState;
 
 pub(super) fn show(view: &mut View, state: &LauncherState) {
     let controller = &state.controller;
+    let problem = name_problem(controller.project_root(), &state.project_name);
     view.text("project-name", state.project_name.clone());
     view.text("package-filter", controller.wizard().filter.clone());
     view.text(
         "create-caption",
         if !state.create_error.is_empty() {
             state.create_error.clone()
-        } else if state.project_name.is_empty() {
-            "Enter a project name to continue".into()
+        } else if let Some(problem) = &problem {
+            problem.clone()
         } else {
             controller.preview_project_path(&state.project_name)
         },
     );
     view.text(
         "caption-tone",
-        if !state.create_error.is_empty() || state.project_name.is_empty() {
+        if !state.create_error.is_empty() || problem.is_some() {
             "warn"
         } else {
             ""
         },
     );
-    view.text("name-box", if state.project_name.is_empty() { "invalid" } else { "" });
+    view.text("name-box", if problem.is_some() { "invalid" } else { "" });
     view.flag("create-mode", controller.wizard().open);
-    view.flag("can-create", !state.project_name.is_empty());
+    view.flag("can-create", problem.is_none());
+    view.flag("create-git", !controller.wizard().skip_git_init);
     let packages = controller
         .wizard()
         .rows()
@@ -108,3 +114,23 @@ fn package_tooltip(action: &str) -> &'static str {
         _ => "",
     }
 }
+
+/// Why the sheet cannot create a project called `name` under
+/// `project_root`, if it cannot: the name is empty, is not a valid project
+/// name, or names a folder that is already there.
+fn name_problem(project_root: &Path, name: &str) -> Option<String> {
+    if name.trim().is_empty() {
+        return Some("Enter a project name to continue".into());
+    }
+    let Ok(slug) = slug_from_project_name(name) else {
+        return Some("Use lowercase letters and digits with single hyphens, like 'my-game'".into());
+    };
+    project_root
+        .join(&slug)
+        .exists()
+        .then(|| format!("A folder named '{slug}' already exists in the projects folder"))
+}
+
+#[cfg(test)]
+#[path = "../tests/view/new_project.rs"]
+mod tests;

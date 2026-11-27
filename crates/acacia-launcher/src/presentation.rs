@@ -208,8 +208,10 @@ impl LauncherController {
         self.config.graphics_backend = backend;
         self.store.save_config(&self.config)
     }
+    /// Add the project at `path` to the list and select it.
     pub fn register(&mut self, path: PathBuf) -> Result<ProjectInfo, LauncherError> {
         let project = register_project(&self.store, &mut self.config, path)?;
+        self.selected = Some(project.path.clone());
         self.refresh();
         Ok(project)
     }

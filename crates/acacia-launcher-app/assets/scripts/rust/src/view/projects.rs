@@ -90,11 +90,19 @@ fn status(project: &ProjectInfo, open: Option<EditorOpen>, now_ms: u64) -> Strin
     opened_ago(project.last_opened_unix, now_ms / 1000)
 }
 
-/// The line under a project's name: that its folder is gone, why it cannot
+/// The line under a project's name: that its folder is gone, the check that
+/// stops the editor opening it or else the first one it fails, why it cannot
 /// be opened, or where it is.
 fn subtitle(project: &ProjectInfo) -> String {
+    let check = project
+        .checks
+        .iter()
+        .find(|check| check.blocks_open())
+        .or(project.checks.first());
     if project.missing {
         "Folder not found".into()
+    } else if let Some(check) = check {
+        format!("{}: {}", check.title(), check.detail())
     } else if !project.valid {
         project.status.clone()
     } else {
@@ -113,14 +121,14 @@ fn validity(project: &ProjectInfo) -> &'static str {
     }
 }
 
-/// The status dot: an open editor, a missing folder, a project the editor
-/// cannot open, or an idle one.
+/// The status dot: an open editor, a missing folder, a project that fails a
+/// check, or an idle one.
 fn dot(project: &ProjectInfo, open: Option<EditorOpen>) -> &'static str {
     if open.is_some() {
         "running"
     } else if project.missing {
         "missing"
-    } else if !project.valid {
+    } else if !project.valid || !project.checks.is_empty() {
         "warn"
     } else {
         "idle"

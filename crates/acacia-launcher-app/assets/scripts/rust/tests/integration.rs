@@ -233,6 +233,11 @@ impl Fixture {
 
     fn click(&mut self, element: acacia_ui_api::UiElementId) {
         let point = self.center(element);
+        self.click_at(point);
+    }
+
+    /// Press and release the left button at `point` in the window.
+    fn click_at(&mut self, point: [f32; 2]) {
         for buttons in [&["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();

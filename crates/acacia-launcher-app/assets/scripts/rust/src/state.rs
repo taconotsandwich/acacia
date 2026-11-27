@@ -18,10 +18,12 @@ pub enum Tab {
     Settings,
 }
 
+/// What the folder picker chooses a folder for: the projects folder, or a
+/// project to import into the list.
 #[derive(Clone, Copy)]
 pub enum FolderTarget {
     Root,
-    External,
+    Import,
 }
 
 /// The project the delete dialog asks about, what it asks, and which
@@ -46,7 +48,6 @@ pub struct LauncherState {
     pub(crate) clipboard: Option<String>,
     pub status: String,
     pub project_root_input: String,
-    pub external_path: String,
     pub project_name: String,
     pub create_error: String,
     pub revision: u64,
@@ -74,7 +75,6 @@ impl LauncherState {
             clipboard: None,
             project_root_input,
             status: "Ready".into(),
-            external_path: String::new(),
             project_name: String::new(),
             create_error: String::new(),
             revision: 1,
@@ -246,15 +246,19 @@ impl LauncherState {
         self.revision += 1;
         match (target, path) {
             (FolderTarget::Root, Some(path)) => self.apply_root(path),
-            (FolderTarget::External, Some(path)) => {
-                self.external_path = path.display().to_string();
-                self.status = "External project path selected".into();
+            (FolderTarget::Import, Some(path)) => {
+                self.status = match self.controller.register(path) {
+                    Ok(project) => format!("Imported {}", project.name),
+                    Err(error) => format!("Import failed: {error}"),
+                };
+                // Slint rescans after an add, failed or not.
+                self.refresh_window();
             }
             (FolderTarget::Root, None) => {
                 self.refresh_window();
                 self.status = "Project root browse canceled".into();
             }
-            (FolderTarget::External, None) => self.status = "External project browse canceled".into(),
+            (FolderTarget::Import, None) => self.status = "Import canceled".into(),
         }
     }
 }

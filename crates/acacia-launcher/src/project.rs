@@ -210,15 +210,6 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
     }
 }
 
-pub fn create_project(
-    store: &LauncherStore,
-    config: &mut LauncherConfig,
-    name: &str,
-    engine_packages: &[String],
-) -> Result<ProjectInfo, LauncherError> {
-    create_project_with_git(store, config, name, engine_packages, false)
-}
-
 pub fn create_project_with_git(
     store: &LauncherStore,
     config: &mut LauncherConfig,
@@ -256,6 +247,7 @@ pub fn create_project_from_template(
     config: &mut LauncherConfig,
     name: &str,
     template_id: &str,
+    skip_git_init: bool,
 ) -> Result<ProjectInfo, LauncherError> {
     let slug = slug_from_project_name(name)?;
     fs::create_dir_all(&config.project_root)?;
@@ -269,6 +261,7 @@ pub fn create_project_from_template(
         &slug,
         ScaffoldOptions {
             template_id: template_id.to_string(),
+            skip_git_init,
             engine_paths: None,
             ..Default::default()
         },

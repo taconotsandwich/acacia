@@ -2,7 +2,7 @@
 html { width: 100%; height: 100%; }
 body { width: 100%; height: 100%; margin: 0; background-color: var(--surface-0); color: var(--text); font-family: "JetBrains Mono"; font-size: 11px; scrollbar-size: 14px; scrollbar-thumb-size: 2px; scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; scrollbar-track-inset: 16px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; scrollbar-thumb-color: var(--scrollbar-thumb); scrollbar-track-color: transparent; scrollbar-hover-track-color: var(--scrollbar-track-hover); scrollbar-button-shape: triangle; scrollbar-button-breadth: 8px; scrollbar-button-length: 6px; scrollbar-button-inset: 4px; scrollbar-button-radius: 1px; scrollbar-button-tip-radius: 1.474px; scrollbar-button-color: var(--scrollbar-button); scrollbar-hover-button-color: var(--scrollbar-button-hover); scrollbar-active-button-color: var(--scrollbar-button); scrollbar-active-button-shrink: 2px; scrollbar-button-step: 10px; scrollbar-track-press: drag; scrollbar-transition: thumb-size 150ms ease-out 150ms, thumb-length 150ms ease-out, button-color 150ms linear, button-width 150ms ease-out, button-height 150ms ease-out 150ms; }
 ::placeholder { color: var(--text-faint); }
-#launcher { display: flex; flex-direction: column; width: 100%; height: 100%; }
+#launcher { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
 label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 button { padding: 0; border-width: 0; background-color: transparent; color: var(--text); }
 .bar { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; height: 26px; gap: 6px; padding: 1px 8px 0; background-color: var(--surface-4); border-bottom-width: 1px; border-style: solid; border-color: var(--line); }
@@ -78,7 +78,7 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .link-button:hover { color: var(--text); }
 .toolbar .filter-box { align-self: center; height: 22px; margin: 0; }
 .details { display: flex; flex-direction: column; min-width: 0; background-color: var(--surface-2); }
-.browse, .create { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+.browse { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
 .settings { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: auto; background-color: var(--surface-2); }
 .settings-page { display: flex; flex-direction: column; flex-shrink: 0; padding: 8px 16px 16px; gap: 6px; }
 .section-title { height: 20px; flex-shrink: 0; margin-top: 10px; align-content: center; font-size: 12px; font-weight: 700; border-bottom-width: 1px; border-style: solid; border-color: var(--line-soft); }
@@ -111,7 +111,6 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 #package-chip { pointer-events: auto; }
 .package-chip.requested { border-color: var(--line); color: var(--text); font-weight: 700; }
 .no-selection { flex-grow: 1; align-content: center; text-align: center; color: var(--text-dim); }
-.fields { display: flex; flex-direction: column; flex-shrink: 0; padding: 8px; gap: 6px; }
 .form-row { display: flex; flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 44px; gap: 6px; }
 .label-field { display: flex; flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; height: 44px; }
 .form-row .flat-button { margin-bottom: 2px; }
@@ -132,15 +131,29 @@ option:checked { background-color: var(--surface-active); font-weight: 700; }
 .field-box input, .filter-box input { flex-grow: 1; min-width: 0; height: 14px; padding: 0; border-width: 0; background-color: transparent; color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .field-box input:focus, .filter-box input:focus { text-overflow: clip; }
 .field-box input:focus::placeholder, .filter-box input:focus::placeholder { color: transparent; }
-.create-form { display: flex; flex-direction: column; flex-shrink: 0; height: 72px; padding: 8px 8px 0; background-color: var(--surface-0); border-bottom-width: 1px; border-style: solid; border-color: var(--line-soft); }
 .create-caption { height: 14px; flex-shrink: 0; align-content: center; font-size: 10px; color: var(--text-dim); }
 .create-caption.warn { color: var(--warn); }
-.rule { height: 1px; flex-shrink: 0; background-color: var(--line); }
-.chips { display: flex; flex-direction: row; flex-shrink: 0; align-self: stretch; margin: -1px 0; gap: 6px; }
-.chip { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; padding: 0 9px; border-width: 1px; border-style: solid; border-color: var(--line-soft); border-radius: 2px; background-color: var(--surface-3); font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: auto; }
-.chip > * { pointer-events: none; }
-.chip:hover { background-color: var(--surface-hover); }
-.chip.selected { border-color: var(--accent); background-color: var(--surface-active); font-weight: 700; }
+.modal-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: var(--scrim); }
+.dialog { display: flex; flex-direction: column; padding: 15px; gap: 10px; background-color: var(--surface-2); border-width: 1px; border-style: solid; border-color: var(--line-strong); border-radius: 4px; }
+.sheet { width: 640px; height: 90%; max-height: 680px; }
+.sheet-title { flex-shrink: 0; font-size: 15px; line-height: 1.32; font-weight: 700; }
+.dialog-group { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; }
+.dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; flex-shrink: 0; gap: 8px; }
+.template-cards { display: flex; flex-direction: row; flex-shrink: 0; gap: 6px; }
+.template-card { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; flex-basis: 0; min-width: 0; height: 26px; padding: 0 9px; border-width: 1px; border-style: solid; border-color: var(--line-soft); border-radius: 2px; background-color: var(--surface-3); font-size: 12px; font-weight: 500; pointer-events: auto; }
+.template-card > * { pointer-events: none; }
+.template-card:hover { background-color: var(--surface-hover); }
+.template-card.selected { border-color: var(--accent); background-color: var(--surface-active); font-weight: 700; }
+.git-toggle { position: relative; display: flex; flex-direction: row; align-items: center; align-self: flex-start; flex-shrink: 0; height: 20px; padding: 0 6px 0 4px; gap: 8px; border-radius: 2px; font-size: 12px; }
+.git-toggle > * { pointer-events: none; }
+input[type="checkbox"].git-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: 2px; background-color: transparent; cursor: pointer; pointer-events: auto; }
+input[type="checkbox"].git-check:hover { background-color: var(--surface-hover); }
+input[type="checkbox"].git-check::before, input[type="checkbox"].git-check::after { display: none; }
+.git-box { display: flex; align-items: center; justify-content: center; width: 10px; height: 10px; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: var(--line-strong); border-radius: 2px; }
+.git-dot { display: none; width: 4px; height: 4px; background-color: var(--text); }
+input[type="checkbox"].git-check:checked + .git-box { border-color: var(--text); }
+input[type="checkbox"].git-check:checked + .git-box .git-dot { display: block; }
+.sheet-packages { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; border-width: 1px; border-style: solid; border-color: var(--line); }
 .filter-box { flex-grow: 1; min-width: 0; align-self: stretch; margin: -1px 0; }
 #packages { flex-grow: 1; min-height: 0; overflow-y: auto; }
 .package-card { position: relative; display: flex; flex-direction: row; align-items: flex-start; height: 48px; flex-shrink: 0; padding: 4px 8px 0 16px; gap: 6px; background-color: var(--surface-2); border-bottom-width: 1px; border-style: solid; border-color: var(--line-soft); }

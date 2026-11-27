@@ -1,6 +1,9 @@
 //! The project list and the panes around it.
 
+use std::{fs, path::PathBuf};
+
 use acacia_launcher::presentation::list::ProjectSort;
+use acacia_launcher_ui::state::FolderTarget;
 
 use super::*;
 use crate::parity::create;
@@ -116,6 +119,41 @@ fn rows_show_the_path_and_last_open_and_mark_a_missing_folder() {
     assert!(class("status-dot").iter().any(|class| class == "missing"));
 }
 
+/// A row whose project fails a check says which under its name, with a warning
+/// dot, even when the editor still opens it.
+#[test]
+fn a_row_that_fails_a_check_names_it() {
+    let mut fixture = Fixture::new();
+    let path = fixture.directory.path().join("projects").join("older");
+    fs::create_dir_all(&path).unwrap();
+    fs::write(
+        path.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"older\"\nversion = \"0.1.0\"\n\n[engine]\nversion = \
+             \"0.0.1-other\"\n\n[engine.packages]\nenabled = [\"{}\"]\n",
+            acacia_engine_packages::host_platform_package_id()
+        ),
+    )
+    .unwrap();
+    {
+        let state = &mut *fixture.app.world.resource_mut::<LauncherState>();
+        state.controller.refresh();
+        state.revision += 1;
+    }
+    fixture.settle();
+    let key = path.to_str().unwrap();
+    assert_eq!(
+        row_text(&fixture, key, "card-subtitle"),
+        format!(
+            "Engine version differs: The project names engine 0.0.1-other; this engine is {}.",
+            acacia_engine_identity::ENGINE_VERSION
+        )
+    );
+    let class = |id: &str| classes(&fixture, fixture.item("projects", key, id));
+    assert!(class("status-dot").iter().any(|class| class == "warn"));
+    assert!(!class("card-body").iter().any(|class| class == "invalid"));
+}
+
 /// The launcher opens on the project the list shows first.
 #[test]
 fn the_launcher_starts_on_the_first_project_listed() {
@@ -192,4 +230,35 @@ fn the_sort_select_switches_between_last_opened_and_name() {
         fixture.selected_key("project-sort"),
         Some(acacia_ui_mount::UiSelectionKey::Text("name".into()))
     );
+}
+
+/// Import asks for a folder, and the project picked there joins the list
+/// selected. A canceled picker leaves the list as it was.
+#[test]
+fn import_lists_and_selects_the_picked_project() {
+    let mut fixture = Fixture::new();
+    let first = create(&mut fixture, "first");
+    let outside = fixture.directory.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    let moved = outside.join("first");
+    fs::rename(&first, &moved).unwrap();
+
+    fixture.click(fixture.element("import-project"));
+    assert!(matches!(fixture.state().folder_request, Some(FolderTarget::Import)));
+    let answer = |fixture: &mut Fixture, path: Option<PathBuf>| {
+        let state = &mut *fixture.app.world.resource_mut::<LauncherState>();
+        state.folder_request = None;
+        state.folder_result(FolderTarget::Import, path);
+        fixture.settle();
+    };
+    answer(&mut fixture, None);
+    assert_eq!(fixture.state().status, "Import canceled");
+    assert!(!listed(&fixture, moved.to_str().unwrap()));
+
+    fixture.click(fixture.element("import-project"));
+    answer(&mut fixture, Some(moved.clone()));
+    let status = fixture.state().status.clone();
+    assert!(status.starts_with("Imported first"), "{status}");
+    assert!(listed(&fixture, moved.to_str().unwrap()));
+    assert_eq!(fixture.state().controller.selection().unwrap().path, moved);
 }

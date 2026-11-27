@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use acacia_engine_packages::EditorPackageBuildManifest;
+use acacia_engine_packages::{EditorPackageBuildManifest, host_platform_package_id};
 
 use super::LauncherController;
 use crate::LauncherError;
 use crate::project::{
-    ProjectInfo, ProjectPackageInfo, create_project, create_project_from_template, default_template_id,
+    ProjectInfo, ProjectPackageInfo, create_project_from_template, create_project_with_git, default_template_id,
     package_options_for_selection_with_editor_manifest, packages_for_template, slug_from_project_name,
 };
 
@@ -16,6 +16,8 @@ pub struct ProjectWizard {
     packages: BTreeSet<String>,
     package_options: Vec<ProjectPackageInfo>,
     pub filter: String,
+    /// Leave the new project without a git repository.
+    pub skip_git_init: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,6 +49,9 @@ impl ProjectWizard {
 }
 
 impl LauncherController {
+    /// Open the new project form on the default template, with this host's
+    /// platform package added to the template's packages so the project
+    /// builds for the machine it was made on.
     pub fn start_create(&mut self) -> Result<(), LauncherError> {
         self.wizard = ProjectWizard {
             open: true,
@@ -57,6 +62,7 @@ impl LauncherController {
             self.wizard.template_id = id.clone();
             self.wizard.packages = packages.iter().cloned().collect();
         }
+        self.wizard.packages.insert(host_platform_package_id().into());
         self.wizard.refresh(self.editor_manifest.as_ref());
         loaded.map(|_| ())
     }
@@ -92,6 +98,11 @@ impl LauncherController {
         true
     }
 
+    /// Whether the new project starts as a git repository.
+    pub fn set_git_init(&mut self, init: bool) {
+        self.wizard.skip_git_init = !init;
+    }
+
     pub fn filter_packages(&mut self, filter: &str) {
         self.wizard.filter = filter.into();
     }
@@ -106,16 +117,32 @@ impl LauncherController {
         }
     }
 
+    /// Create the project the form describes. A template whose packages are
+    /// still its own is copied as it ships; any other set, the template's
+    /// with the host platform among them, is scaffolded from its packages.
     pub fn create(&mut self, name: &str) -> Result<ProjectInfo, LauncherError> {
-        let project = if self.wizard.template_id.is_empty() {
-            create_project(
+        let wizard = &self.wizard;
+        let as_shipped = !wizard.template_id.is_empty()
+            && packages_for_template(&wizard.template_id)?
+                .into_iter()
+                .collect::<BTreeSet<_>>()
+                == wizard.packages;
+        let project = if as_shipped {
+            create_project_from_template(
                 &self.store,
                 &mut self.config,
                 name,
-                &self.wizard.packages.iter().cloned().collect::<Vec<_>>(),
+                &wizard.template_id,
+                wizard.skip_git_init,
             )
         } else {
-            create_project_from_template(&self.store, &mut self.config, name, &self.wizard.template_id)
+            create_project_with_git(
+                &self.store,
+                &mut self.config,
+                name,
+                &wizard.packages.iter().cloned().collect::<Vec<_>>(),
+                wizard.skip_git_init,
+            )
         }?;
         self.wizard.open = false;
         self.selected = Some(project.path.clone());

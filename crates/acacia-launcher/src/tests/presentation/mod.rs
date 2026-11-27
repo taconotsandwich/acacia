@@ -86,6 +86,22 @@ fn removal_acts_on_its_project_and_keeps_another_selection() {
 }
 
 #[test]
+fn an_imported_project_is_listed_and_selected() {
+    let root = tempfile::tempdir().unwrap();
+    let mut controller = controller(root.path());
+    let project = controller.create("elsewhere").unwrap();
+    let outside = root.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    let moved = outside.join("elsewhere");
+    fs::rename(&project.path, &moved).unwrap();
+    controller.select(-1);
+    let imported = controller.register(moved.clone()).unwrap();
+    assert_eq!(imported.path, moved);
+    assert_eq!(controller.selection().unwrap().path, moved);
+    assert!(controller.selection().unwrap().external);
+}
+
+#[test]
 fn failed_creation_keeps_wizard_choices_and_applied_template() {
     let root = tempfile::tempdir().unwrap();
     let mut controller = controller(root.path());

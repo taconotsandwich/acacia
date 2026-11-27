@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
 use acacia_launcher::project::ProjectInfo;
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId};
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId, UiValueData};
 use acacia_ui_script::{UiActionEvent, arena_str};
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
@@ -21,9 +21,9 @@ const COMMANDS: &[&str] = &[
     "package",
     "apply-root",
     "browse-root",
-    "browse-external",
-    "add-existing",
+    "import-project",
     "create-project",
+    "create-only",
     "open-editor",
     "reveal",
     "remove-project",
@@ -56,11 +56,16 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
                         state.create_error.clear();
                     }
                     "root-input" | "create-root-input" => state.project_root_input = text.into(),
-                    "external-path" => state.external_path = text.into(),
                     "package-filter" => state.controller.filter_packages(text),
                     "project-filter" => state.filter_projects(text),
                     _ => return,
                 }
+                state.revision += 1;
+            }
+        }
+        Some(UiActionPayloadData::Value(value)) if event.changed() == Some(UiPropertyId::VALUE) => {
+            if let (Ok(UiValueData::Boolean(checked)), "create-git") = (value.data(), event.authored_id()) {
+                state.controller.set_git_init(checked.get());
                 state.revision += 1;
             }
         }
@@ -132,38 +137,10 @@ fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
         }
         "apply-root" => state.apply_root(PathBuf::from(&state.project_root_input)),
         "browse-root" => state.request_folder(FolderTarget::Root),
-        "browse-external" => state.request_folder(FolderTarget::External),
-        "add-existing" => {
-            state.status = match state.controller.register(PathBuf::from(&state.external_path)) {
-                Ok(project) => {
-                    state.external_path.clear();
-                    format!("Added {}", project.name)
-                }
-                Err(error) => format!("Add external failed: {error}"),
-            };
-            state.refresh_window();
-        }
-        "create-project" => match state.controller.create(&state.project_name) {
-            Ok(project) => {
-                state.project_name.clear();
-                state.create_error.clear();
-                state.present_projects();
-                state.status = format!("Created {}", project.name);
-            }
-            Err(error) => {
-                state.create_error = format!("Create failed: {error}");
-                state.status = state.create_error.clone();
-            }
-        },
-        "open-editor" => {
-            state.status = match state.controller.open(state.controller.selected_index()) {
-                Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
-                Ok(ProjectOpen::AlreadyOpen) => "Already open in editor".into(),
-                Ok(ProjectOpen::NotStarted(reason)) => format!("Open failed: {reason}"),
-                Err(error) => format!("Open failed: {error}"),
-            };
-            state.refresh_window();
-        }
+        "import-project" => state.request_folder(FolderTarget::Import),
+        "create-project" => create(state, true),
+        "create-only" => create(state, false),
+        "open-editor" => state.status = open_selection(state),
         "reveal" => {
             state.status = match state.controller.reveal(state.controller.selected_index()) {
                 Ok(()) => "Revealed project".into(),
@@ -196,6 +173,39 @@ fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
         }
         _ => {}
     }
+}
+
+/// Create the project the sheet describes, and open it when `open` says
+/// to: the new project is the selection, so it is the one that opens.
+fn create(state: &mut LauncherState, open: bool) {
+    match state.controller.create(&state.project_name) {
+        Ok(project) => {
+            state.project_name.clear();
+            state.create_error.clear();
+            state.status = if open {
+                let opened = open_selection(state);
+                format!("Created {}. {opened}", project.name)
+            } else {
+                format!("Created {}", project.name)
+            };
+        }
+        Err(error) => {
+            state.create_error = format!("Create failed: {error}");
+            state.status = state.create_error.clone();
+        }
+    }
+}
+
+/// Open the selected project in the editor, and say how that went.
+fn open_selection(state: &mut LauncherState) -> String {
+    let status = match state.controller.open(state.controller.selected_index()) {
+        Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
+        Ok(ProjectOpen::AlreadyOpen) => "Already open in editor".into(),
+        Ok(ProjectOpen::NotStarted(reason)) => format!("Open failed: {reason}"),
+        Err(error) => format!("Open failed: {error}"),
+    };
+    state.refresh_window();
+    status
 }
 
 /// What the removal the dialog asks about does: Move to Trash moves the
