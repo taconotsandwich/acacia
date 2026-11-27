@@ -26,6 +26,7 @@ use acacia_ui_api::{
 use super::frame::{PointerFrame, RoutedFrame};
 use super::publish::pointer_facts;
 use super::*;
+use crate::mounted::interaction::DragState;
 
 /// How far a pointer must travel before it carries rather than presses, in
 /// logical window units. Shorter than the pan slop, so a drag source inside a
@@ -38,33 +39,6 @@ const DRAG_ATTRIBUTE: &str = "data-drag";
 /// The attribute that makes an element a drop target, listing the kinds it
 /// accepts.
 const DROP_ATTRIBUTE: &str = "data-drop";
-
-/// What one canvas's drag is doing.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) enum DragState {
-    /// Nothing is being carried.
-    #[default]
-    Resting,
-    /// A pointer is down on a drag source and has not yet travelled far enough
-    /// to be carrying it.
-    Pressed {
-        pointer: UiPointerId,
-        /// Element the press landed on, or the nearest drag source above it.
-        source: u32,
-        /// Where the press landed, in logical window units.
-        origin: [f32; 2],
-    },
-    /// A drag is in flight.
-    Dragging {
-        /// Element the drag started from.
-        source: u32,
-        /// The compatible drop target under the pointer, when it is over one.
-        target: Option<u32>,
-        /// Where the pointer was last seen, holding no movement of its own, so
-        /// a drag the window stops reporting still cancels where it left off.
-        facts: UiPointerFacts,
-    },
-}
 
 /// One drag action: who it is addressed to, and the drag state it reports.
 struct Report {

@@ -19,7 +19,9 @@ pub mod semantics;
 pub mod snapshot;
 pub mod systems;
 pub mod text_renderer;
-pub use text_renderer::{TextRenderer, register_text_renderer_descriptor};
+mod text_renderer_descriptor;
+pub use text_renderer::TextRenderer;
+pub use text_renderer_descriptor::register_text_renderer_descriptor;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{

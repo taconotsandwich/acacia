@@ -254,7 +254,7 @@ pub(crate) fn append_parts(
     opacity: f32,
 ) {
     let color = view.style(select).color;
-    let color = crate::systems::paint::linear_rgba(color, opacity);
+    let color = crate::systems::geometry::linear_rgba(color, opacity);
     for step in 0..3 {
         let width = 6.0 - 2.0 * step as f32;
         geometry

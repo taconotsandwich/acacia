@@ -120,8 +120,8 @@ impl MountedUiInstance {
         let target = item.root + focus.local.min(item.length - 1);
         if self.focused_node.is_none() {
             let modality = self.focus_modality;
-            if crate::systems::focus_target(self.view(), target) == Some(target) {
-                crate::systems::seat_focus(self, Some(target), modality);
+            if crate::systems::focus::focus_target(self.view(), target) == Some(target) {
+                crate::systems::focus::seat_focus(self, Some(target), modality);
             }
         }
     }

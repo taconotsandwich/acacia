@@ -194,9 +194,9 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
     state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
     if !expanded(state.view(), owner)
         && let (Some([first, _]), Some(focused)) = (panes(state.view(), owner), state.focused_node)
-        && crate::systems::input::focus::contains(state.view(), first, focused)
+        && crate::systems::focus::contains(state.view(), first, focused)
     {
-        crate::systems::input::seat_focus(state, Some(owner), state.focus_modality);
+        crate::systems::focus::seat_focus(state, Some(owner), state.focus_modality);
     }
 }
 
@@ -314,6 +314,6 @@ pub(crate) fn append(
         .push(acacia_ui_paint::UiRectInstance::solid(
             [x, y],
             [width, height],
-            crate::systems::paint::linear_rgba(color, opacity * 0.35),
+            crate::systems::geometry::linear_rgba(color, opacity * 0.35),
         ));
 }

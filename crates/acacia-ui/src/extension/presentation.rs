@@ -95,7 +95,7 @@ impl crate::mounted::MountedUiInstance {
         element: acacia_ui_api::UiElementId,
     ) -> Result<acacia_ui_paint::UiObjectImageLayout, crate::mounted::UiHandleRefusal> {
         let node = self.resolve(element)?;
-        Ok(crate::systems::ui_object_image_layout(self.style(node)))
+        Ok(crate::systems::geometry::image_values::ui_object_image_layout(self.style(node)))
     }
 
     /// Whether a live element can present pixels, through its current layout,

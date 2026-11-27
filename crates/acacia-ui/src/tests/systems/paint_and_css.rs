@@ -1,108 +1,6 @@
-#[test]
-fn ui_paint_preserves_image_then_child_text_order() {
-    let doc = crate::tests::document(
-        r##"
-            <html>
-              <head>
-                <style>
-                  html, body {
-                    display: flex;
-                    width: 100%;
-                    height: 100%;
-                    margin: 0;
-                    padding: 0;
-                  }
-                  #panel {
-                    display: flex;
-                    width: 160px;
-                    height: 48px;
-                    background-image: url("project://assets/ui/chrome/panel.png");
-                    align-items: center;
-                    justify-content: center;
-                  }
-                  #label {
-                    display: flex;
-                    color: #ffffff;
-                    font-size: 16px;
-                    line-height: 20px;
-                  }
-                </style>
-              </head>
-              <body>
-                <div id="panel">
-                  <div id="label">Talk</div>
-                </div>
-              </body>
-            </html>
-            "##,
-    );
-    let state = build_canvas_state_from_doc(
-        &doc,
-        None,
-        UICanvasBuildConfig {
-            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-        },
-    );
-
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width: 960,
-        height: 540,
-        scale_factor: 1.0,
-        ..WindowState::default()
-    });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(FontSystem::new());
-    world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
-    let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
-
-    ui_frame_context_system(&mut world);
-    ui_style_resolution_system(&mut world);
-    ui_layout_system(&mut world);
-    ui_text_shaping_system(&mut world);
-    ui_paint_system(&mut world);
-
-    let draw_list = world.resource::<UiDrawList>();
-    let image_batch = draw_list
-        .batches
-        .iter()
-        .position(|batch| batch.kind == BatchKind::Image)
-        .expect("panel background image batch");
-    let has_text_after_image = draw_list
-        .batches
-        .iter()
-        .skip(image_batch + 1)
-        .any(|batch| batch.kind == BatchKind::Text);
-    assert!(
-        has_text_after_image,
-        "parent background image must paint before child text, batches: {:?}",
-        draw_list.batches
-    );
-}
-
 /// Write one longhand onto a mounted element the way a script does, and mark
 /// what a test that skips the restyle pass needs marked.
-fn set_inline_style_property(
+pub(super) fn set_inline_style_property(
     state: &mut MountedUiInstance,
     node_index: u32,
     property: &str,
@@ -305,7 +203,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 }
 
 #[test]
-fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
+pub(super) fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let first_id = acacia_core::AssetId::new();
     let second_id = acacia_core::AssetId::new();
     let first_handle = acacia_loader::Handle::<CascadingStyleSheets>::new(first_id);
@@ -429,44 +327,6 @@ pub(super) fn input_canvas_scaled(
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
     (world, entity)
-}
-
-/// Report one pointer frame on the primary window the way a backend does: the
-/// cursor sits at `position` and exactly `buttons` are held. Routing reads the
-/// window's own pointer set, so this is what a test drives.
-pub(super) fn drive_window_pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    // A world with no window frames has no pointer to report: the clipboard
-    // tests take the resource away to prove a field keeps text it cannot hand
-    // over, and routing reads the frames the same way, through an option.
-    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
-        return;
-    };
-    frames.begin_frame();
-    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
-}
-
-/// [`drive_window_pointer`] plus wheel movement inside the same frame. The
-/// wheel is a trackpad's pixel delta with the platform's sign: positive moves
-/// the content right and down, which scrolls a box back towards its start. It
-/// is reported as `Cancelled`, which puts a box where it goes at once rather
-/// than gliding there.
-pub(super) fn drive_window_wheel(
-    world: &mut World,
-    position: [f32; 2],
-    buttons: &[&str],
-    wheel: [f32; 2],
-) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
-    frames.begin_frame();
-    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
-    frames.drive_wheel(
-        PRIMARY_WINDOW_ID,
-        acacia_window::WindowWheel {
-            unit: acacia_window::WindowWheelUnit::Pixels,
-            phase: acacia_window::WindowWheelPhase::Cancelled,
-            delta: wheel,
-        },
-    );
 }
 
 pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {

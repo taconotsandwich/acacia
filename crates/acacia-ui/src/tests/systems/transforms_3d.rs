@@ -9,7 +9,7 @@
 ///
 /// The card is 100 by 50 with its centre at the stage's, `(200, 150)`, which
 /// is where both the card turns and the stage's eye looks by default.
-fn stage_doc(stage: &str, card: &str) -> String {
+pub(super) fn stage_doc(stage: &str, card: &str) -> String {
     format!(
         r#"<html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
@@ -42,7 +42,7 @@ fn hits_at(world: &World, entity: acacia_core::Entity, points: &[[f32; 2]]) -> V
 /// x = 170.8, from y = 120.8 to 179.2. The right edge swings away and is drawn
 /// smaller, at x = 221.9.
 #[test]
-fn a_tilted_box_is_pointed_at_where_its_near_edge_is_drawn() {
+pub(super) fn a_tilted_box_is_pointed_at_where_its_near_edge_is_drawn() {
     let (world, entity) = input_canvas(
         &stage_doc("perspective: 300px;", "transform: rotateY(60deg);"),
         400,
@@ -100,7 +100,7 @@ fn a_box_behind_the_eye_is_neither_bounded_nor_pointed_at() {
 }
 
 #[test]
-fn a_box_turned_away_with_its_back_hidden_is_not_pointed_at() {
+pub(super) fn a_box_turned_away_with_its_back_hidden_is_not_pointed_at() {
     let hidden = "backface-visibility: hidden;";
     for (stage, card, expected, what) in [
         ("", "transform: rotateY(180deg);", "#face", "a turned box shows its back"),
@@ -122,32 +122,4 @@ fn a_box_turned_away_with_its_back_hidden_is_not_pointed_at() {
     let face = node_index(&world, entity, "#face");
     let [_, _, width, height] = canvas_rect(&world, entity, face);
     assert_eq!([width, height], [0.0, 0.0], "a hidden back bounds nothing");
-}
-
-/// The card's instances stay the rectangle it was laid out as, and its batch
-/// carries the projective matrix that foreshortens them: a `w` row of its own,
-/// which takes the top-left corner to where the near edge is drawn.
-#[test]
-fn a_tilted_box_is_drawn_through_a_matrix_with_a_w_row() {
-    let (mut world, _entity) = input_canvas(
-        &stage_doc("perspective: 300px;", "transform: rotateY(60deg);"),
-        400,
-        300,
-    );
-    ui_paint_system(&mut world);
-
-    let list = world.resource::<UiDrawList>();
-    let tilted: Vec<_> = list
-        .batches
-        .iter()
-        .filter_map(|batch| batch.transform)
-        .collect();
-    assert_eq!(tilted.len(), 1, "only the card is tilted: {tilted:?}");
-    let matrix = acacia_ui_style::Transform::from_matrix(tilted[0]);
-    assert!(matrix.affine().is_none(), "the batch is drawn through perspective");
-    let [x, y] = matrix.apply([150.0, 125.0]);
-    assert!(
-        (x - 170.78).abs() < 1.0e-2 && (y - 120.78).abs() < 1.0e-2,
-        "the top-left corner is drawn at the near edge, not at ({x}, {y})"
-    );
 }

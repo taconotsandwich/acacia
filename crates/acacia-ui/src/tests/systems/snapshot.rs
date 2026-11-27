@@ -132,7 +132,7 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
         let row = state
             .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
             .unwrap();
-        crate::systems::seat_focus(
+        crate::systems::focus::seat_focus(
             state,
             Some(state.resolve(row).unwrap()),
             crate::UiFocusModality::Keyboard,

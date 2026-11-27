@@ -28,10 +28,10 @@ use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::frame::{PointerFrame, PointerFrames};
 use super::popup::PopupStack;
-use super::publish::push_scroll;
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
+use crate::systems::push_scroll;
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
 /// canvas. A host comes after the canvases mounted in it, and publishes what
@@ -391,7 +391,7 @@ pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<sc
 /// the bar of a box outside it, the pointer is on the popup, not on the bar.
 fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
     let view = state.view();
-    super::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
+    crate::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
         state.popups.iter().any(|popup| {
             super::focus::contains(view, popup.node, top)
                 && !super::focus::contains(view, popup.node, node)

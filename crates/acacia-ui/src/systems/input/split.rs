@@ -1,14 +1,7 @@
 use super::frame::{KeyboardFrame, PointerFrame};
 use crate::mounted::MountedUiInstance;
+use crate::mounted::interaction::SplitGrab;
 use crate::systems::controls::split;
-use acacia_ui_api::{UiElementId, UiPointerId};
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct SplitGrab {
-    pointer: UiPointerId,
-    element: UiElementId,
-    offset: f32,
-}
 
 pub(super) fn pointer(
     state: &mut MountedUiInstance,

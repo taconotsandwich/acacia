@@ -9,7 +9,7 @@ fn mounted_longhand(css_name: &str) -> acacia_ui_api::UiPropertyId {
 
 /// Mount `markup` and resolve it once, so what follows is a change to a
 /// document whose styles are already settled.
-fn resolved(markup: &str) -> MountedUiInstance {
+pub(super) fn resolved(markup: &str) -> MountedUiInstance {
     let mut state = build_test_state(&crate::tests::document(markup), None);
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     state
@@ -292,39 +292,4 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     );
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(deep).opacity, 0.25);
-}
-
-/// Typing is a write to the mount. The document the canvas mounted is what a
-/// second canvas would mount, and it still says what the author wrote.
-#[test]
-fn typing_into_an_input_writes_the_mount_and_not_the_document() {
-    let doc = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#f { width: 240px; height: 28px; }
-</style></head><body><input id="f"></input></body></html>"#;
-    let (mut world, entity) = input_canvas(doc, 300, 100);
-    let input = node_index(&world, entity, "#f");
-    let document = canvas(&world, entity).document.clone();
-    let node_count = crate::tests::fixture_dom(&document).nodes.len();
-
-    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
-    type_frame(&mut world, [20.0, 14.0], "typed");
-
-    let state = canvas(&world, entity);
-    assert_eq!(state.direct_text_content(input).as_deref(), Some("typed"));
-    assert_eq!(
-        crate::tests::fixture_dom(&document).direct_text_content(input),
-        None,
-        "the shared document is never typed into"
-    );
-    assert_eq!(
-        crate::tests::fixture_dom(&document).nodes.len(),
-        node_count,
-        "and typing adds no node to it"
-    );
-    assert_eq!(
-        state.selection().caret(),
-        "typed".len(),
-        "the caret is the mount's own"
-    );
 }

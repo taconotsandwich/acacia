@@ -1,6 +1,6 @@
 use super::*;
 use crate::tests::{color_value, integer_value, length_value, number_value, px_value};
-use acacia_ui_api::{UiEventId, UiEventPhase, UiPointerType, UiPropertyId};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_style::LengthPercentageAuto;
 
 // -----------------------------------------------------------------------
@@ -11,7 +11,7 @@ use acacia_ui_style::LengthPercentageAuto;
 /// holding one text child carrying `text`. The container clamps the width
 /// at which the text wraps. Font resources are installed so the measure
 /// hook can shape.
-fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::Entity) {
+pub(super) fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::Entity) {
     let mut dom = DomTree::new(); // root index 0 ("html")
     let text_idx = dom.add_text(0, text);
     let children: Vec<Vec<u32>> = dom.nodes.iter().map(|node| node.children.clone()).collect();

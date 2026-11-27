@@ -37,7 +37,8 @@ fn list(state: &MountedUiInstance) -> u32 {
 }
 
 #[test]
-pub(super) fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
+pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices()
+{
     let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
     fill(
         world
@@ -138,7 +139,8 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
 }
 
 #[test]
-pub(super) fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record() {
+pub(in crate::systems) fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record()
+ {
     let (mut world, entity) = input_canvas(
         &markup("estimated-item-height=\"20\" overscan=\"1\""),
         300,

@@ -32,7 +32,7 @@ fn shaped_direction(css: &str, text: &str) -> ShapedText {
 /// An authored direction reaches the shaper: the paragraph is laid out the way
 /// the author asked rather than the way its own text reads.
 #[test]
-fn an_authored_direction_reaches_the_shaper() {
+pub(super) fn an_authored_direction_reaches_the_shaper() {
     assert!(
         !shaped_direction("", "abc").lines[0].rtl,
         "latin text reads left to right on its own"

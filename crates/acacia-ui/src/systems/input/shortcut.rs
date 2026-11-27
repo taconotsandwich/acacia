@@ -55,7 +55,7 @@ pub(super) fn answering_canvas(
     canvases.iter().copied().find_map(|entity| {
         let state = store
             .get(entity)
-            .filter(|_| !focus::covered(store, entity))?;
+            .filter(|_| !focus::settle::covered(store, entity))?;
         let node = commanded(state, keyboard)?;
         let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
         Some((entity, node, chord.modifiers))

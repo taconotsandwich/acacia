@@ -2,12 +2,15 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
-use acacia_ui_api::{UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventKey};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventKey,
+    UiEventPhase, UiPropertyId, UiValue,
+};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
 use crate::action_stream::{UiActionListener, UiActionSource, UiActionStream};
-use crate::mounted::MountedDom;
+use crate::mounted::{MountedDom, MountedUiInstance};
 
 mod accessibility;
 pub(crate) mod animation;
@@ -15,16 +18,17 @@ mod canvas_sync;
 pub(crate) mod caret;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
+pub(crate) mod focus;
+mod focus_actions;
+pub(crate) mod geometry;
+mod hit_test;
 pub(crate) mod inline_layout;
 mod input;
-pub(crate) use input::{SplitGrab, collection_focus_step};
 pub(crate) mod layout;
 mod motion;
 mod motion_events;
 pub(crate) mod mount;
 mod paint;
-pub(crate) use paint::image_values::ui_object_image_layout;
-mod focus_actions;
 pub(crate) mod popup;
 pub(crate) mod scroll;
 pub(crate) mod selection_actions;
@@ -72,7 +76,7 @@ use crate::dom::DomTree;
 #[cfg(test)]
 use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::mounted::UiDocumentStore;
 #[cfg(test)]
 use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
@@ -102,18 +106,9 @@ pub use canvas_sync::{
     UICanvasBuildConfig, build_canvas_state_from_doc, replace_canvas_state_document,
     ui_canvas_sync_system,
 };
-#[cfg(test)]
-use input::canvas_pointer_position;
-pub(crate) use input::{
-    DragState, FocusHandoff, GestureState, PendingTextSelection, TypedField, apply_text_field_op,
-    focus_step, focus_target, hand_focus, push_focus_change, push_scroll, push_text_changed,
-    seat_focus,
-};
-pub use input::{
-    UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiPointerCapture,
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
-    ui_accessibility_action_system, ui_input_system,
-};
+pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
+pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use input::{UiPointerCapture, ui_accessibility_action_system, ui_input_system};
 pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect,
@@ -127,8 +122,6 @@ use layout::{
 };
 pub use motion::ui_motion_frame_system;
 pub use paint::ui_paint_system;
-#[cfg(test)]
-use paint::{build_nine_slice, line_text_offset_x};
 pub use popup::{ui_popup_placement_system, ui_popup_state_system};
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
@@ -310,6 +303,80 @@ pub(super) fn push_ui_event(
     );
 }
 
+/// Publish what the box `node` took from a scroll, and leave it unsettled
+/// until it says it came to rest.
+///
+/// A wheel, a pan, a scrollbar, a stepping key and a scroll into view all end
+/// up here, so what reaches a consumer is the pixels a box moved by rather than
+/// the movement something asked of it -- and a programmatic scroll is reported
+/// the way a person's is, as every other programmatic move already is. Every
+/// box published here is followed by one `End` once nothing moves or holds
+/// it.
+pub(crate) fn push_scroll(
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    state: &mut MountedUiInstance,
+    node: u32,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    delta: [f32; 2],
+) {
+    push_ui_event(
+        stream,
+        canvas,
+        UiActionSource::new(state, node),
+        window,
+        UiEventId::Scroll.at(UiEventPhase::Update),
+        modifiers,
+        UiActionPayloadData::Scroll(UiActionScroll {
+            delta_x: delta[0],
+            delta_y: delta[1],
+        }),
+    );
+    scroll::wheel::rest::moved(state, node);
+}
+
+/// Publish a control's new text. The text is copied into the producing frame's
+/// arena; a frame whose arena is full publishes no action rather than one
+/// naming bytes it does not hold.
+pub(crate) fn push_text_changed(
+    stream: &mut UiActionStream,
+    canvas: acacia_core::Entity,
+    source: UiActionSource,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    text: &str,
+) {
+    let Some(text) = stream.push_text(text) else {
+        return;
+    };
+    push_ui_event(
+        Some(stream),
+        canvas,
+        source,
+        window,
+        UiEventKey::change(UiPropertyId::TEXT),
+        modifiers,
+        UiActionPayloadData::Value(UiValue::text(text)),
+    );
+}
+
+/// The modifier keys a window reported, as an action states them.
+pub(crate) fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionModifiers {
+    let mut modifiers = UiActionModifiers::EMPTY;
+    for (active, bit) in [
+        (facts.shift, UiActionModifiers::SHIFT),
+        (facts.control, UiActionModifiers::CONTROL),
+        (facts.alt, UiActionModifiers::ALT),
+        (facts.meta, UiActionModifiers::META),
+    ] {
+        if active {
+            modifiers = modifiers.with(bit);
+        }
+    }
+    modifiers
+}
+
 impl UiActionSource {
     /// The source `node` of `instance` is, and the ancestors that hear its
     /// events or end their way up.
@@ -362,9 +429,5 @@ impl UiActionSource {
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/systems/stacking_tests/mod.rs"]
-mod stacking_tests;
-
-#[cfg(test)]
-#[path = "tests/systems/grid_placement/mod.rs"]
-mod grid_placement;
+#[path = "tests/systems/frame/mod.rs"]
+mod frame_tests;

@@ -36,7 +36,7 @@ fn laid_out_width(world: &World, entity: acacia_core::Entity, selector: &str) ->
 }
 
 #[test]
-fn a_rule_under_a_container_condition_reads_the_box_the_layout_measured() {
+pub(super) fn a_rule_under_a_container_condition_reads_the_box_the_layout_measured() {
     let (world, entity) = card_canvas(500);
     assert_eq!(laid_out_width(&world, entity, ".panel"), 90.0);
 

@@ -135,6 +135,6 @@ fn exchange(
     control: u32,
     action: ClipboardAction<'_>,
 ) -> (Option<String>, Option<String>) {
-    let change = text_edit::apply_op(state, control, TextFieldOp::Clipboard(action));
+    let change = field_edit::apply_op(state, control, TextFieldOp::Clipboard(action));
     (change.copied, change.value)
 }

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_api::UiActionModifiers;
 use acacia_window::WindowEventKind;
 
 #[test]
@@ -25,7 +26,10 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
                 "KeyZ" => assert!(matches!(frame.history, Some(HistoryStep::Back))),
                 _ => unreachable!(),
             }
-            assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
+            assert_eq!(
+                action_modifiers(input.modifiers()),
+                UiActionModifiers::EMPTY
+            );
             input.begin_frame();
             let next = only_step(&input, macos);
             assert!(!next.select_all && next.clipboard.is_none() && next.history.is_none());
@@ -118,7 +122,7 @@ fn released_chords_keep_press_time_modifiers_without_claiming_later_plain_keys()
                 input.ingest(&key(name, pressed));
             }
             assert_eq!(
-                modifiers(&input),
+                action_modifiers(input.modifiers()),
                 UiActionModifiers::EMPTY,
                 "the modifier really is released now"
             );
@@ -253,5 +257,8 @@ fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
     }
     let frame = only_step(&input, false);
     assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
-    assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
+    assert_eq!(
+        action_modifiers(input.modifiers()),
+        UiActionModifiers::EMPTY
+    );
 }

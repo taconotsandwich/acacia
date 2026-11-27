@@ -22,6 +22,7 @@ use compiled::{
 };
 pub(crate) mod generated;
 mod identity;
+pub(crate) mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
 mod node;
@@ -56,8 +57,9 @@ use crate::geometry_cache::GeometryCache;
 use crate::popup::{TooltipHover, UiPopupLayer};
 use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
-use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
+use crate::systems::{UiFocusModality, UiFocusScopeFrame};
 use acacia_ui_core::CompiledUiDocument;
+use interaction::{DragState, GestureState, PendingTextSelection, SplitGrab, TypedField};
 
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
@@ -287,7 +289,7 @@ pub struct MountedUiInstance {
     pub(crate) pending_selections: Vec<keyed::PendingSelection>,
     /// Text fields whose selection moved since selection changes were last
     /// published.
-    pub(crate) pending_text_selections: Vec<crate::systems::PendingTextSelection>,
+    pub(crate) pending_text_selections: Vec<PendingTextSelection>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
@@ -310,7 +312,7 @@ pub struct MountedUiInstance {
     pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
     /// The focused field someone has typed into, which keeps that text in
     /// front of them until focus leaves it.
-    pub(crate) typed_field: Option<crate::systems::TypedField>,
+    pub(crate) typed_field: Option<TypedField>,
     /// Direct pointers being followed, and the pan or pinch they are driving.
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -321,7 +323,7 @@ pub struct MountedUiInstance {
     pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
     /// The box of the one bar drawn hovered, and how, if any is.
     pub(crate) scrollbar_hover: Option<(u32, crate::systems::scroll::bar::BarHover)>,
-    pub(crate) split_grabs: Vec<crate::systems::SplitGrab>,
+    pub(crate) split_grabs: Vec<SplitGrab>,
     /// What each box the wheel turned remembers between reports: the gesture
     /// it holds, when it last moved, and the glide or fling it is in.
     pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,

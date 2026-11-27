@@ -7,7 +7,7 @@
 
 /// A world with two windows that agree on nothing: 800x600 on a 1x display,
 /// and 1280x720 on a 2x display.
-fn two_display_world() -> World {
+pub(super) fn two_display_world() -> World {
     let mut world = World::new();
     let mut windows = acacia_window::Windows::from_primary(WindowState {
         width: 800,
@@ -32,57 +32,6 @@ fn two_display_world() -> World {
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     world
-}
-
-/// The draw entry `entity` left in the overlay list.
-fn overlay_entry(
-    world: &World,
-    entity: acacia_core::Entity,
-) -> acacia_ui_paint::UiCanvasDrawEntry {
-    world
-        .resource::<UiOverlayDrawList>()
-        .entries
-        .iter()
-        .find(|entry| entry.entity == entity)
-        .expect("a mounted canvas leaves an entry")
-        .clone()
-}
-
-#[test]
-fn a_canvas_is_measured_against_the_window_it_is_drawn_on() {
-    let mut world = two_display_world();
-    let on_primary = mount_canvas(
-        &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
-        PRIMARY_WINDOW_ID,
-        0,
-    );
-    let on_second = mount_canvas(
-        &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
-        SECOND_WINDOW,
-        0,
-    );
-    paint_frame(&mut world);
-
-    let primary = overlay_entry(&world, on_primary);
-    let second = overlay_entry(&world, on_second);
-    assert_eq!(
-        primary.layout_size,
-        [800.0, 600.0],
-        "a canvas drawn in window pixels covers its own window"
-    );
-    assert_eq!(
-        second.layout_size,
-        [1280.0, 720.0],
-        "the second window is 2560x1440 physical pixels of a 2x display, which is \
-         1280x720 logical ones: layout is logical, and it is this window's"
-    );
-    assert_ne!(
-        primary.view_index, second.view_index,
-        "the view a canvas is drawn through is built from the size it was measured \
-         against, so canvases on differently sized windows cannot share one"
-    );
 }
 
 /// Mount a canvas carrying text on `window`.

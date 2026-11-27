@@ -1,7 +1,9 @@
 use super::collection::ProjectedItem;
+use super::interaction::DragState;
 use super::{MountedNode, MountedUiInstance};
 use crate::popup::UiPopupAnchor;
-use crate::systems::{DragState, FocusHandoff, UiFocusModality, hand_focus};
+use crate::systems::UiFocusModality;
+use crate::systems::focus::{FocusHandoff, hand_focus};
 
 impl MountedUiInstance {
     pub(super) fn release_item(&mut self, item: &mut ProjectedItem) {
