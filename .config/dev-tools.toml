@@ -3,9 +3,9 @@
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
 # images or `just vendor tools` download for the tool it names, on the platform
-# named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM;
-# the Fedora image's smoke test checks those package versions. Rendering checks
-# validate their numerical tolerances separately.
+# named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM, and
+# `qemu` pins QEMU; the Fedora image's smoke test checks those package versions.
+# Rendering checks validate their numerical tolerances separately.
 # A `-source-sha256` key pins an upstream source archive built into local/.
 android-build-tools = "37.0.0"
 android-build-tools-linux-sha256 = "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060"
@@ -63,6 +63,7 @@ libvpx = "1.17.0"
 libvpx-source-sha256 = "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
 llvmpipe-llvm = "23.1.5"
 llvmpipe-mesa = "26.2.7"
+qemu = "11.1.3"
 mdbook = "0.5.4"
 miri-toolchain = "nightly-2026-11-05"
 node = "26.13.1"
