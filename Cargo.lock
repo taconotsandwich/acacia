@@ -3335,6 +3335,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-editor-protocol",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -3374,6 +3375,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-engine-identity",
+ "acacia-engine-packages",
  "acacia-events",
  "acacia-input",
  "acacia-launcher",

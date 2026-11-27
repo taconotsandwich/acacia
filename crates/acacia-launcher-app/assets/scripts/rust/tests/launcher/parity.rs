@@ -36,23 +36,22 @@ fn input(fixture: &Fixture, id: &str) -> String {
     acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
 }
 
-/// Slint dims the detail status only for create mode and a valid selection,
-/// and warns otherwise.
+/// The inspector says why an action is off only while one is: not with
+/// nothing selected, which it says instead, nor for a valid project.
 #[test]
-fn detail_status_warns_until_a_valid_project_is_selected() {
+fn the_action_reason_shows_only_while_an_action_is_off() {
     let mut fixture = Fixture::new();
-    let status = fixture.element("detail-status");
-    assert!(has_class(&fixture, status, "warn"), "nothing selected");
+    let reason = fixture.element("action-reason");
+    assert!(!fixture.shows(reason), "nothing selected");
+    assert!(fixture.shows(fixture.element("no-selection")));
     let first = create(&mut fixture, "first");
     select(&mut fixture, &first);
-    assert!(!has_class(&fixture, status, "warn"), "valid selection");
-    fixture.click(fixture.element("new-project"));
-    assert!(!has_class(&fixture, status, "warn"), "create mode");
-    fixture.click(fixture.element("cancel-create"));
+    assert!(!fixture.shows(reason), "valid selection");
+    assert!(!fixture.shows(fixture.element("no-selection")));
     fs::rename(&first, fixture.directory.path().join("gone")).unwrap();
     fixture.refocus();
     select(&mut fixture, &first);
-    assert!(has_class(&fixture, status, "warn"), "missing selection");
+    assert!(fixture.shows(reason), "missing selection");
 }
 
 /// Slint outlines an empty project name and warns in the caption below the

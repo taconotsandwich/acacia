@@ -17,6 +17,8 @@ fn project(name: &str, path: &str, last_opened_unix: Option<u64>) -> ProjectInfo
         external: false,
         missing: false,
         status: "Ready".into(),
+        engine_version: None,
+        checks: Vec::new(),
         requested_engine_packages: vec!["acacia-physics-3d".into()],
         engine_packages: vec!["acacia-physics-3d".into(), "acacia-render-3d".into()],
         platform_targets: Vec::new(),

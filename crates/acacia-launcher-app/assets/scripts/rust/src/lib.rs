@@ -6,6 +6,7 @@ use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames};
 
 mod commands;
+mod menu;
 pub mod state;
 mod view;
 use state::LauncherState;
@@ -21,6 +22,7 @@ pub struct LauncherShell {
     revision: u64,
     last_action: u64,
     collections: UiCollectionRows,
+    menu: menu::Menu,
     /// Whether the window had focus at the last update, once it has said.
     window_focused: Option<bool>,
 }
@@ -29,6 +31,7 @@ impl Update for LauncherShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let canvas = cx.entity();
         let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+            self.menu.poll(&snapshot);
             snapshot
                 .documents()
                 .iter()
@@ -59,6 +62,7 @@ impl Update for LauncherShell {
         self.window_focused = window_focused;
         for event in events {
             self.last_action = event.sequence();
+            self.menu.follow(&event);
             commands::dispatch(&mut state, &event);
         }
         let clipboard = state.clipboard.take();
@@ -69,7 +73,7 @@ impl Update for LauncherShell {
         if let Some(text) = clipboard {
             copy(cx, text);
         }
-        let Some(view) = view else {
+        if view.is_none() && !self.menu.changing() {
             return;
         };
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
@@ -77,8 +81,12 @@ impl Update for LauncherShell {
         };
         if self.document != Some(document) {
             self.collections.clear();
+            self.menu.mount(&mut commands, document.0);
         }
-        view.publish(&mut commands, document.0, &mut self.collections);
+        if let Some(view) = view {
+            view.publish(&mut commands, document.0, &mut self.collections);
+        }
+        self.menu.apply(&mut commands);
         self.document = Some(document);
     }
 }

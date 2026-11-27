@@ -78,21 +78,20 @@ impl ScriptTest for CreateProject {
                     .item(project.path.to_string_lossy().into_owned(), "project-card")
                     .click();
             }
-            12 => window.element("delete-project").click(),
-            13 => {
+            12 => window.element("more-actions").click(),
+            13 => window.element("trash-project").click(),
+            14 => {
                 drop(state);
                 // The native dialog answers Cancel.
                 let mut state = cx.resource_mut::<LauncherState>().unwrap();
                 let request = state
                     .delete_request
                     .take()
-                    .ok_or_else(|| TestFailure::assertion("Delete asked no dialog".to_string()))?;
+                    .ok_or_else(|| TestFailure::assertion("Trash asked no dialog".to_string()))?;
                 state.delete_result(request, None);
             }
-            14 => {
-                Expect::equal("Delete canceled", state.status.as_str())?;
-            }
             15 => {
+                Expect::equal("Delete canceled", state.status.as_str())?;
                 Expect::equal(1, state.controller.projects().len())?;
                 Expect::is_true(state.controller.projects()[0].path.join("acacia.toml").is_file())?;
                 test.observe("created-package", &self.package)?;

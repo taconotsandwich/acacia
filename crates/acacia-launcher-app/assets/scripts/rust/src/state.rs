@@ -1,4 +1,5 @@
-use std::{path::PathBuf, task::Waker};
+use std::path::{Path, PathBuf};
+use std::task::Waker;
 
 use acacia_core::{GraphicsBackendPreference, Resource};
 use acacia_engine_identity::EngineBuildIdentity;
@@ -150,6 +151,16 @@ impl LauncherState {
         self.controller.refresh();
         keep_selection_shown(&mut self.controller);
         self.revision += 1;
+    }
+
+    /// Whether an editor has the project at `path` open, or is still starting
+    /// on it.
+    pub(crate) fn editor_busy(&self, path: &Path) -> bool {
+        let opening = self
+            .controller
+            .opening(path)
+            .is_some_and(|progress| progress.outcome.is_none());
+        opening || self.controller.editor_open(path).is_some()
     }
 
     /// Pick the backend the editor starts on next; `key` is its settings name.

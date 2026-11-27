@@ -28,6 +28,7 @@ acacia-runtime = { path = "../../../../acacia-runtime", default-features = false
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-script-fields = { path = "../../../../acacia-script-fields" }
 acacia-binary = { path = "../../../../acacia-binary" }
+acacia-engine-packages = { path = "../../../../acacia-engine-packages" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler", features = ["authoring"] }
 tempfile = { workspace = true }
 

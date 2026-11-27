@@ -15,6 +15,10 @@ use crate::config::{LauncherConfig, ProjectRecord};
 use crate::launch::apply_editor_manifest_support;
 use crate::store::LauncherStore;
 
+pub mod checks;
+
+use checks::ProjectCheck;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectInfo {
     pub name: String,
@@ -28,6 +32,11 @@ pub struct ProjectInfo {
     /// stuck in the list forever).
     pub missing: bool,
     pub status: String,
+    /// The engine version `acacia.toml` names, when it loads.
+    pub engine_version: Option<String>,
+    /// What the inspector reports about the project; a check that blocks
+    /// opening it also leaves `valid` false.
+    pub checks: Vec<ProjectCheck>,
     pub requested_engine_packages: Vec<String>,
     pub engine_packages: Vec<String>,
     pub platform_targets: Vec<String>,
@@ -102,7 +111,12 @@ pub fn scan_projects_with_editor_manifest(
     paths
         .into_iter()
         .map(|(path, last_opened_unix)| {
-            apply_editor_manifest_support(project_info(config, path, last_opened_unix), editor_manifest)
+            let mut project =
+                apply_editor_manifest_support(project_info(config, path, last_opened_unix), editor_manifest);
+            project.checks.extend(
+                editor_manifest.and_then(|manifest| checks::editor_support(manifest, &project.engine_packages)),
+            );
+            project
         })
         .collect()
 }
@@ -121,6 +135,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             external,
             missing: true,
             status: "Missing folder".to_string(),
+            engine_version: None,
+            checks: vec![ProjectCheck::FolderMissing],
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),
@@ -140,6 +156,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                         external,
                         missing: false,
                         status: err.to_string(),
+                        checks: vec![checks::manifest_error(&err)],
+                        engine_version: Some(manifest.engine.version),
                         requested_engine_packages: manifest.engine.packages.enabled.clone(),
                         engine_packages: Vec::new(),
                         platform_targets: Vec::new(),
@@ -147,10 +165,15 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                     };
                 }
             };
-            let platform_targets = enabled_platform_build_targets(&resolved)
+            let platform_targets: Vec<_> = enabled_platform_build_targets(&resolved)
                 .into_iter()
                 .map(|target| target.label.to_string())
                 .collect();
+            let checks = checks::manifest_checks(
+                &manifest.engine.version,
+                acacia_engine_identity::ENGINE_VERSION,
+                &platform_targets,
+            );
             ProjectInfo {
                 name: manifest.project.name,
                 path,
@@ -158,6 +181,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 external,
                 missing: false,
                 status: "Ready".to_string(),
+                engine_version: Some(manifest.engine.version),
+                checks,
                 requested_engine_packages: manifest.engine.packages.enabled.clone(),
                 engine_packages: resolved.enabled().to_vec(),
                 platform_targets,
@@ -175,6 +200,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             external,
             missing: false,
             status: err.to_string(),
+            engine_version: None,
+            checks: vec![checks::manifest_error(&err)],
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),

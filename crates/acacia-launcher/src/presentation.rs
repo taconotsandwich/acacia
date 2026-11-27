@@ -477,20 +477,6 @@ pub fn movable_to_trash(missing: bool) -> bool {
     !missing
 }
 
-pub fn project_details(project: &ProjectInfo) -> String {
-    let packages = if project.engine_packages.is_empty() {
-        "No engine slices".to_string()
-    } else {
-        project.engine_packages.join(", ")
-    };
-    let targets = if project.platform_targets.is_empty() {
-        "No platform target package enabled".to_string()
-    } else {
-        project.platform_targets.join(", ")
-    };
-    format!("{packages}\nTargets: {targets}")
-}
-
 #[cfg(test)]
 #[path = "tests/presentation/mod.rs"]
 mod tests;

@@ -293,10 +293,24 @@ impl Fixture {
         self.app.world.resource::<LauncherState>()
     }
 
+    /// Whether `element` is shown.
+    fn shows(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.is_visible_at(document.resolve(element).unwrap())
+    }
+
     /// The text of the label or field `element`.
     fn label(&self, element: acacia_ui_api::UiElementId) -> String {
         let store = self.app.world.resource::<UiDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
+    }
+
+    fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        let node = document.resolve(element).unwrap();
+        document.view().classes(node).iter().any(|name| name == class)
     }
 
     /// Whether `element` is disabled.

@@ -26,7 +26,8 @@ const COMMANDS: &[&str] = &[
     "create-project",
     "open-editor",
     "reveal",
-    "delete-project",
+    "remove-project",
+    "trash-project",
     "project-select",
 ];
 
@@ -170,16 +171,23 @@ fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
             };
             state.refresh_window();
         }
-        // The open dialog answers for the project it names.
-        "delete-project" if !state.delete_open => {
-            if let Some(project) = state.controller.selection() {
-                let remove = removable_from_list(project.external, project.missing);
-                let trash = movable_to_trash(project.missing);
+        // The open dialog answers for the project it names. Neither removal
+        // goes ahead while an editor has the project.
+        "remove-project" | "trash-project" if !state.delete_open => {
+            let trash = command == "trash-project";
+            if let Some(project) = state.controller.selection().filter(|project| {
+                let allowed = if trash {
+                    movable_to_trash(project.missing)
+                } else {
+                    removable_from_list(project.external, project.missing)
+                };
+                allowed && !state.editor_busy(&project.path)
+            }) {
                 state.delete_request = Some(DeleteRequest {
                     path: project.path.clone(),
                     name: project.name.clone(),
-                    message: delete_message(project, remove, trash),
-                    remove,
+                    message: delete_message(project, trash),
+                    remove: !trash,
                     trash,
                 });
                 state.delete_open = true;
@@ -190,25 +198,23 @@ fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
     }
 }
 
-/// What each removal the dialog offers does: Remove from List drops only the
-/// launcher's entry, and Move to Trash moves the folder to the Trash and
-/// drops the entry with it.
-fn delete_message(project: &ProjectInfo, remove: bool, trash: bool) -> String {
+/// What the removal the dialog asks about does: Move to Trash moves the
+/// folder to the Trash and drops the entry with it, and Remove from List
+/// drops only the launcher's entry.
+fn delete_message(project: &ProjectInfo, trash: bool) -> String {
     let (name, path) = (&project.name, project.path.display());
-    match (remove, trash) {
-        (true, true) => format!(
-            "Remove {name} from the list, or move it to Trash?\n\nRemove from List forgets \
-             the project and leaves its folder in place. Move to Trash moves the folder to the \
-             Trash:\n{path}"
-        ),
-        (true, false) => format!(
-            "Remove {name} from the list?\n\nIts folder is missing, so only its entry in the \
-             list goes:\n{path}"
-        ),
-        _ => format!(
+    if trash {
+        format!(
             "Move {name} to Trash?\n\nIts folder moves to the Trash and the project leaves the \
              list:\n{path}"
-        ),
+        )
+    } else if project.missing {
+        format!(
+            "Remove {name} from the list?\n\nIts folder is missing, so only its entry in the \
+             list goes:\n{path}"
+        )
+    } else {
+        format!("Remove {name} from the list?\n\nIts folder stays where it is:\n{path}")
     }
 }
 
