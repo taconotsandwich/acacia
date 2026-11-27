@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_play_backend::{Backend, session};
+use acacia_editor::test_play_backend::{Backend, session};
 
 /// Editor code that writes down what it hears: each hook with the play
 /// mode it ran in, and each event as the JSON the managed code receives. Its

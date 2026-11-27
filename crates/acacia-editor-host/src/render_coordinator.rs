@@ -20,14 +20,7 @@ use crate::viewport_preview_key::ViewportPreviewKey;
 #[cfg(not(test))]
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(test)]
-const CAPTURE_TIMEOUT: Duration = TEST_CAPTURE_TIMEOUT;
-
-/// How long a test's capture may take before it fails as hung. Every test in
-/// the process draws on the one shared device, so a capture's readback also
-/// waits behind the work other running tests submitted; this bounds a hang,
-/// not the cost of a frame.
-#[cfg(any(test, feature = "benchmarks"))]
-pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
+const CAPTURE_TIMEOUT: Duration = acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
 
 /// What a request that needs the World View answers when the editor links
 /// none.
@@ -51,9 +44,6 @@ pub use requests::{
 pub mod surfaces;
 pub mod tick;
 mod timeline;
-#[cfg(any(test, feature = "benchmarks"))]
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-mod workload_access;
 pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
 #[cfg(feature = "editor-package-acacia-tweening")]
 mod tween;
@@ -176,9 +166,7 @@ impl RenderCoordinator {
         &self,
     ) -> Result<Vec<(uuid::Uuid, acacia_material::ReflectionBakeTicket)>, String> {
         match self.state_mut().views.as_mut() {
-            Some(views) => {
-                crate::viewport::lighting::request_reflection_bakes(&mut *views.viewport)
-            }
+            Some(views) => crate::lighting::request_reflection_bakes(&mut *views.viewport),
             None => Err(NO_WORLD_VIEW.to_string()),
         }
     }
@@ -189,9 +177,7 @@ impl RenderCoordinator {
         profile: &acacia_light3d::LightingBakeProfile,
         node: &str,
     ) -> String {
-        self.views(|views| {
-            crate::viewport::lighting::lighting_status(&*views.viewport, profile, node)
-        })
+        self.views(|views| crate::lighting::lighting_status(&*views.viewport, profile, node))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -201,11 +187,7 @@ impl RenderCoordinator {
         density: bool,
     ) {
         let changed = self.views_mut(|views| {
-            crate::viewport::lighting::set_lighting_guide_view(
-                &mut *views.viewport,
-                profile,
-                density,
-            )
+            crate::lighting::set_lighting_guide_view(&mut *views.viewport, profile, density)
         });
         if changed {
             self.request_viewport(2);
@@ -571,7 +553,3 @@ impl RenderCoordinator {
         capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 }
-
-#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-#[path = "tests/play_snapshot.rs"]
-mod play_snapshot_tests;

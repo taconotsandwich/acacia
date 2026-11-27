@@ -1,6 +1,6 @@
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
 use acacia_editor::state::EditorState;
 
 #[test]
@@ -40,9 +40,9 @@ fn asset_refresh_invalidates_cached_preview_and_preserves_settling_budget() {
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     )
@@ -57,7 +57,6 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     let node = session.to_node_file().unwrap().nodes.last().unwrap().id;
     let render = render();
     render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     assert!(
         render
             .test_views()
@@ -78,7 +77,6 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
             .iter()
             .any(|entry| entry.message.contains("reflect serialize failed"))
     );
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         let views = render.test_views();
         assert!(
@@ -98,8 +96,6 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
                 .is_none()
         );
     }
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    let _ = node;
     let mut key = render.state_mut().active_viewport_preview.take();
     assert!(
         !crate::viewport_preview::sync_authoring_viewport_preview(

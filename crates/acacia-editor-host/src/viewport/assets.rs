@@ -4,27 +4,9 @@ use acacia_loader::AssetServer;
 use acacia_loader::HandleState;
 use std::collections::HashSet;
 
-use super::ViewportImportStore;
-
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct ViewportAssetStatus {
-    pub sprites: usize,
-    pub anim_clips: usize,
-    pub tilesets: usize,
-    pub tile_data: usize,
-    pub shape_profiles: usize,
-    pub ui_documents: usize,
-    pub loading: usize,
-    pub failed: usize,
-    pub missing: usize,
-}
-
-pub(super) fn read_imported_output(
-    store: &ViewportImportStore,
-    id: AssetId,
-) -> Result<Option<Vec<u8>>, acacia_asset::AssetRegistryError> {
-    store.store.read_output(&store.target, id)
-}
+use crate::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+};
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {
     if let Some(server) = world.get_resource::<AssetServer>() {
@@ -65,7 +47,7 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
     }
 }
 
-pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
+pub(super) fn viewport_asset_status(world: &World) -> WorldViewAssetStatus {
     let status = viewport_2d_asset_status(world);
     #[cfg(feature = "editor-package-acacia-tilemap3d")]
     let status = with_tilemap3d_asset_status(world, status);
@@ -95,8 +77,8 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 fn with_tilemap3d_asset_status(
     world: &World,
-    mut status: ViewportAssetStatus,
-) -> ViewportAssetStatus {
+    mut status: WorldViewAssetStatus,
+) -> WorldViewAssetStatus {
     use acacia_tilemap::tilemap3d::{TileData3D, Tilemap3D, Tileset3D};
 
     let mut tilesets = HashSet::new();
@@ -124,16 +106,16 @@ fn collect_ui_document_refs(world: &World) -> HashSet<AssetId> {
     documents
 }
 
-fn viewport_2d_asset_status(world: &World) -> ViewportAssetStatus {
+fn viewport_2d_asset_status(world: &World) -> WorldViewAssetStatus {
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     {
         let _ = world;
-        ViewportAssetStatus::default()
+        WorldViewAssetStatus::default()
     }
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     {
         let refs = collect_viewport_asset_refs(world);
-        let mut status = ViewportAssetStatus {
+        let mut status = WorldViewAssetStatus {
             sprites: refs.sprites.len(),
             anim_clips: refs.anim_clips.len(),
             tilesets: refs.tilesets.len(),
@@ -225,7 +207,7 @@ fn push_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
 fn count_asset_states<T: acacia_core::Asset>(
     server: &AssetServer,
     ids: &HashSet<AssetId>,
-    status: &mut ViewportAssetStatus,
+    status: &mut WorldViewAssetStatus,
 ) {
     for id in ids {
         match server
@@ -240,3 +222,22 @@ fn count_asset_states<T: acacia_core::Asset>(
         }
     }
 }
+
+struct AssetExtension;
+
+impl WorldViewExtension for AssetExtension {
+    fn preload_assets(&self, world: &World) {
+        preload_viewport_asset_handles(world);
+    }
+
+    fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
+        viewport_asset_status(world)
+    }
+}
+
+#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
+static ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+    package: "acacia-editor",
+    order: 30,
+    create: || Box::new(AssetExtension),
+};

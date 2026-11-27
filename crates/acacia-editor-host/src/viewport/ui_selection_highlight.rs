@@ -1,47 +1,83 @@
-use super::ViewportRenderer;
-use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 use crate::viewport_contract::game_ui_hooks;
+use crate::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewGuidePainter, WorldViewInfo, WorldViewScreenPreview,
+};
+use acacia_ecs::World;
 
-/// Layout-pixel thickness of the selection-highlight outline drawn over the UI
-/// document preview. Kept thin to match the editor's other selection outlines.
 const HIGHLIGHT_THICKNESS: f32 = 2.0;
 
-impl ViewportRenderer {
-    /// Mirror the Asset Structure selection so the UI-document preview outlines
-    /// the chosen element. `None` clears the highlight. Cheap; pushed from
-    /// `sync_asset_preview` whenever the preview selection changes.
-    pub fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>) {
-        self.ui_selection_highlight_id = acacia_id;
+#[derive(Default)]
+pub(super) struct UiSelectionHighlight {
+    id: Option<String>,
+}
+
+impl WorldViewExtension for UiSelectionHighlight {
+    fn has_2d_surface(&self, world: &World) -> bool {
+        crate::viewport_contract::world_space_canvases(world, acacia_ecs::IncludeInactive)
+            .iter()
+            .filter_map(|canvas| canvas.placement)
+            .any(|entity| {
+                world
+                    .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                    .is_some()
+                    || world
+                        .get_component::<acacia_ecs::LocalTransform2D>(entity)
+                        .is_some()
+            })
     }
 
-    /// Absolute canvas-layout-space rect `[x, y, width, height]` of the currently
-    /// highlighted element, re-derived from the CURRENT layout tree each call, or
-    /// `None` when nothing is selected or the id no longer maps to a live element
-    /// (e.g. a document edit removed it). Origins are accumulated root -> element
-    /// exactly as the hit-test walks them, so the rect is mode-agnostic: the GPU
-    /// renderer applies each canvas's per-mode transform when it replays the
-    /// outline appended to that canvas's batch range.
-    pub fn ui_document_selection_highlight_rect(&self) -> Option<[f32; 4]> {
-        let acacia_id = self.ui_selection_highlight_id.as_deref()?;
-        (game_ui_hooks()?.element_rect)(&self.app.world, acacia_id)
+    fn initialize(&self, app: &mut acacia_app::App) {
+        app.world
+            .insert_resource(acacia_ui_paint::UiScreenCameraAuthoringPreview::default());
+    }
+    fn element_at(&self, context: &WorldViewContext<'_>, normalized: [f32; 2]) -> Option<String> {
+        super::ui_hit_test::ui_document_element_at_normalized(context, normalized)
     }
 
-    /// Publish the current highlight into the preview world through the
-    /// linked game-UI hooks, so the UI paint path outlines it mode-correctly
-    /// this frame. Runs before every preview tick.
-    pub(super) fn apply_ui_selection_highlight(&mut self) {
+    fn set_ui_selection(&mut self, id: Option<String>) {
+        self.id = id;
+    }
+
+    fn selection_rect(&self, world: &World) -> Option<[f32; 4]> {
+        (game_ui_hooks()?.element_rect)(world, self.id.as_deref()?)
+    }
+
+    fn before_update(&mut self, world: &mut World, info: WorldViewInfo) {
         let Some(hooks) = game_ui_hooks() else {
             return;
         };
-        let rect = self.ui_document_selection_highlight_rect();
-        let color = accent_rgba_f32(VIEWPORT_SELECTION_ACCENT_RGBA);
-        (hooks.highlight)(&mut self.app.world, rect, color, HIGHLIGHT_THICKNESS);
+        let rect = self.selection_rect(world);
+        let color = accent_rgba_f32(info.selection_accent);
+        (hooks.highlight)(world, rect, color, HIGHLIGHT_THICKNESS);
+    }
+
+    fn draw_guides(&self, context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
+        super::guides::draw_canvas_guides(context, painter);
+    }
+
+    fn set_screen_preview(&self, world: &mut World, preview: Option<WorldViewScreenPreview>) {
+        super::screen_camera_preview::set_screen_preview(world, preview);
+    }
+
+    fn restore_ui(
+        &mut self,
+        world: &mut World,
+        entity_to_node: &std::collections::HashMap<acacia_core::Entity, String>,
+        skipped: &mut std::collections::HashSet<uuid::Uuid>,
+        snapshots: &[acacia_editor::play::PlayUiCanvasSnapshot],
+    ) -> Result<(), String> {
+        super::world_loading::apply_runtime_ui_snapshots(world, entity_to_node, skipped, snapshots)
     }
 }
 
-/// Straight sRGB-normalized RGBA, matching the CSS colour convention the UI
-/// paint path stores background/border colours in, so the outline renders the
-/// same way an authored element of this colour would.
+#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
+static UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+    package: "acacia-ui",
+    order: 10,
+    create: || Box::<UiSelectionHighlight>::default(),
+};
+
 fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
     [
         rgba[0] as f32 / 255.0,

@@ -1,31 +1,17 @@
 use super::*;
 use crate::render_coordinator::{VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers};
-use crate::test_play_backend::{Backend, session};
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
+use acacia_editor::test_play_backend::{Backend, session};
 use std::sync::atomic::Ordering;
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[path = "game_view_child.rs"]
-mod child_sizes;
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[test]
-fn game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target() {
-    let render = render();
-    if crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
-        child_sizes::resizes(&render);
-    }
-    render.shutdown();
-}
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
-            game_view: Box::new(ViewportRenderer::new(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     )
@@ -162,91 +148,6 @@ fn a_game_view_shown_again_draws_the_world_replaced_while_it_was_hidden() {
     let measured = tick_game_view(&render, &mut session, &dock, size);
     assert!(shown.surfaces.renderer_advanced || measured.surfaces.renderer_advanced);
     assert_eq!(render.game_view_size(), (320, 180));
-    render.shutdown();
-}
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[test]
-fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
-    let render = render();
-    if !crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
-        return;
-    }
-    let mut session = session(Backend::default());
-    render.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
-    let mut dock = DockState::new();
-    dock.select_panel(GAME_VIEW);
-    let size = Some(RenderBufferMetrics::new(32, 16, 1.0));
-    let shown = (0..=VIEWPORT_SETTLE_FRAME_REQUESTS)
-        .filter(|_| {
-            tick_game_view(&render, &mut session, &dock, size)
-                .surfaces
-                .game_view_frame
-                .is_some()
-        })
-        .count();
-    let stats = render.test_views().game_view.debug_stats();
-    assert_eq!(
-        (stats.readback_pending, stats.completed_readbacks),
-        (false, 0),
-        "the Game View read its frames back"
-    );
-    assert!(shown > 0, "the Game View showed no frame");
-    render.shutdown();
-}
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[test]
-fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
-    let (render, published) = crate::play_tick_workload::render_showing_game_view();
-    if !crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
-        return;
-    }
-    let gpu = crate::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
-    let mut session = session(Backend::default());
-    let mut dock = DockState::new();
-    dock.select_panel(GAME_VIEW);
-    let size = Some(RenderBufferMetrics::new(32, 16, 1.0));
-    for _ in 0..=VIEWPORT_SETTLE_FRAME_REQUESTS {
-        tick_game_view(&render, &mut session, &dock, size);
-    }
-    // The UI holds every frame it is handed and has not drawn one yet.
-    let mut sampled = None;
-    for _ in 0..acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS {
-        render.request_game_view(crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST);
-        assert!(
-            tick_game_view(&render, &mut session, &dock, size)
-                .surfaces
-                .game_view_frame
-                .is_some(),
-            "a requested frame is drawn while a texture is free"
-        );
-        let frames = published
-            .consumer()
-            .expect("the Game View published its frames");
-        let shown = frames.latest().expect("the drawn frame is shown");
-        sampled = Some((frames, shown));
-    }
-    let (frames, last) = sampled.expect("frames were sampled");
-
-    render.request_game_view(crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST);
-    let skipped = tick_game_view(&render, &mut session, &dock, size);
-    assert!(
-        skipped.surfaces.game_view_frame.is_none(),
-        "a frame was drawn into a texture the UI samples"
-    );
-    let drawn = gpu
-        .poll_wait()
-        .expect("wait for the device")
-        .latest_completed
-        .expect("the UI's frames completed");
-    frames.mark_sampled(last.generation, drawn);
-
-    let next = tick_game_view(&render, &mut session, &dock, size);
-    assert!(
-        next.surfaces.game_view_frame.is_some(),
-        "the skipped frame was drawn once a texture was free"
-    );
     render.shutdown();
 }
 
@@ -482,12 +383,12 @@ fn an_idle_viewport_collects_no_debug_stats() {
             && dock.is_game_view_visible()
             && dock.is_asset_preview_visible()
     );
-    let walks = ViewportRenderer::debug_stats_walks();
+    let walks = TestWorldView::debug_stats_walks();
     for _ in 0..4 {
         tick(&render, &mut session, &dock);
     }
     assert_eq!(
-        ViewportRenderer::debug_stats_walks(),
+        TestWorldView::debug_stats_walks(),
         walks,
         "whether a surface still waits on its content needs no full walk of its world"
     );
@@ -634,7 +535,3 @@ fn startup_frames_run_while_drawn_content_waits_on_its_atlas() {
     };
     assert!(viewport_needs_startup_render(&loading));
 }
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[path = "render_tick/convergence.rs"]
-mod convergence;

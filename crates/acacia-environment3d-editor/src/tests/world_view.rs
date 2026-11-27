@@ -1,5 +1,5 @@
-use acacia_editor_host::viewport_world::build_editor_viewport_app_with_gpu;
 use acacia_node::NodeComponentRegistry;
+use acacia_rendering_editor::viewport_world::build_editor_viewport_app_with_gpu;
 
 #[test]
 fn the_world_view_hydrates_what_the_environment_authors() {

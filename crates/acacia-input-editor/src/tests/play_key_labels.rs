@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::play::PlayInput;
+use acacia_editor::test_play_backend::{Backend, session};
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_editor_host::test_play_backend::{Backend, session};
 use acacia_input::injection::{InputQueue, PendingInput};
 
 #[test]

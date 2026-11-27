@@ -26,6 +26,9 @@ pub mod recent;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_play_backend;
 #[cfg(feature = "editor-package-acacia-tweening")]
 pub mod tween_preview;
 pub use acacia_editor_theme as theme;

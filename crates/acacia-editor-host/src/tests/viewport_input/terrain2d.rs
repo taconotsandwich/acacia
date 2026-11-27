@@ -16,8 +16,10 @@ use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers,
 };
-use crate::viewport_contract::{ViewportRenderer, ViewportViewMode};
+use crate::test_world_view::TestWorldView;
+use crate::viewport_contract::ViewportViewMode;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
+use crate::world_view::WorldView as _;
 
 #[path = "terrain2d_edges.rs"]
 mod edges;
@@ -58,9 +60,10 @@ impl ShapeTools {
         state.set_nodes(vec![node]);
         let session = EditorSession::from_state(state);
         let (_, logs) = acacia_console::LogCollector::channel();
-        let mut viewport = ViewportRenderer::new_without_gpu(256, 256);
+        let mut viewport = TestWorldView::new(256, 256);
         viewport.set_view_mode(ViewportViewMode::D2);
-        viewport.zoom_view(0.0);
+        viewport
+            .set_pointer_ray(|x, y| ([x / 128.0 - 1.0, 1.0 - y / 128.0, 1.0], [0.0, 0.0, -1.0]));
         let services = Rc::new(
             EditorServices::new(EditorServiceInputs {
                 session: Rc::new(RefCell::new(session)),
@@ -68,9 +71,9 @@ impl ShapeTools {
                 dock: acacia_editor::dock::controller::DockState::new(),
                 world_views: Some(crate::world_view::WorldViews {
                     viewport: Box::new(viewport),
-                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    asset_preview: Box::new(TestWorldView::new(1, 1)),
+                    game_view: Box::new(TestWorldView::new(1, 1)),
+                    thumbnails: Box::new(TestWorldView::new(1, 1)),
                 }),
                 logs,
             })

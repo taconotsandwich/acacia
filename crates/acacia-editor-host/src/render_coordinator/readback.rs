@@ -95,11 +95,3 @@ pub fn capture_size(width: Option<u32>, height: Option<u32>, current: (u32, u32)
 #[cfg(test)]
 #[path = "../tests/render_capture.rs"]
 mod tests;
-
-#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-#[path = "../tests/readback_presentation.rs"]
-mod presentation_tests;
-
-#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-#[path = "../tests/presented_game_view.rs"]
-mod presented_tests;

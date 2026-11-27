@@ -47,9 +47,9 @@ fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::Log
     let thread = SessionThread::spawn_services(move || {
         use acacia_editor_host::{
             editor_services::{EditorServiceInputs, EditorServices},
-            viewport_contract::ViewportRenderer,
             world_view::WorldViews,
         };
+        use acacia_rendering_editor::viewport::ViewportRenderer;
         let session = acacia_editor::session::EditorSession::default().with_launcher(
             acacia_editor::recent::LauncherService::with_recents_path(recents),
         );
@@ -103,20 +103,16 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     let canvas = world.spawn();
     world.resource_mut::<UiDocumentStore>().insert(
         canvas,
-        acacia_ui::MountedUiInstance::new(Arc::new(document(PANEL)), None),
+        acacia_ui::MountedUiInstance::new(
+            Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
+            None,
+        ),
     );
     let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
     (world, canvas)
-}
-
-fn document(markup: &str) -> acacia_ui::CompiledUiDocument {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
-        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
 }
 
 fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {

@@ -1,10 +1,7 @@
-use acacia_navigation::debug::{DebugLine, DebugTri, NavDebugConfig};
-use acacia_navigation3d::NavigationWorld3D;
-use acacia_node::NodeComponentRegistry;
+use acacia_navigation::debug::{DebugLine, DebugTri};
 use acacia_render::ImmediateDrawLayer;
 
 use super::*;
-use crate::viewport_world::build_editor_viewport_app;
 
 #[test]
 fn adapter_submits_every_navigation_primitive() {
@@ -62,17 +59,4 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
     append_navigation_debug(&debug, &mut queue);
 
     assert!(queue.is_empty());
-}
-
-#[test]
-fn viewport_app_installs_navigation_overlay_resources() {
-    let app = build_editor_viewport_app();
-
-    assert!(app.world.get_resource::<NavigationWorld3D>().is_some());
-    assert!(app.world.get_resource::<NavDebugConfig>().is_some());
-    assert!(app.world.get_resource::<NavDebugDrawBuffer>().is_some());
-    assert!(app.world.get_resource::<ImmediateDrawQueue>().is_some());
-    let registry = app.world.resource::<NodeComponentRegistry>();
-    assert!(registry.get_by_name("NavMeshSurface3D").is_some());
-    assert!(registry.get_by_name("NavMeshAgent3D").is_some());
 }

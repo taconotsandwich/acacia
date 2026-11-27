@@ -13,7 +13,6 @@ use acacia_editor::play::PlayViewport;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
-use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_play::PlayChild;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
@@ -21,6 +20,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_node::NodeFile;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 
 use super::player_parity::{
     HEIGHT, ImportedAsset, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle,

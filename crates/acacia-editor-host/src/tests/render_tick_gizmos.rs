@@ -1,6 +1,7 @@
 //! The Viewport runs the loaded gizmo drawers once for each edit-mode frame
 //! it renders, one batch per script type.
 
+use crate::test_world_view::TestWorldView;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -10,10 +11,10 @@ use crate::render_coordinator::VisibleRenderers;
 use crate::render_coordinator::gizmos::{
     ExtensionGizmos, GizmoBatch, GizmoBatchResult, GizmoDrawing, GizmoShape,
 };
-use crate::test_play_backend::Backend;
-use crate::viewport_contract::{GizmoLine, ViewportRenderer};
+use crate::viewport_contract::GizmoLine;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
+use acacia_editor::test_play_backend::Backend;
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 
 const TURRET: &str = "Game.Turret";
@@ -24,9 +25,9 @@ const OTHER: &str = "6f1c3a52-6d0e-4f43-9d1a-0b6a3b1e7a03";
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
-            game_view: Box::new(ViewportRenderer::new(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     )

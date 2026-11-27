@@ -1,0 +1,87 @@
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform2D;
+use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
+use acacia_render2d::Rect2;
+use acacia_render2d::Sprite;
+use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::test_support::terrain2d_picking::loaded;
+use acacia_rendering_editor::viewport::test_support::terrain2d_picking::pick_at;
+use acacia_rendering_editor::viewport::test_support::terrain2d_picking::spawn_terrain_node;
+use acacia_terrain::terrain2d::ShapeAngleRange;
+use acacia_terrain::terrain2d::ShapeFill;
+use acacia_terrain::terrain2d::ShapePoint;
+use acacia_terrain::terrain2d::ShapeProfile;
+use acacia_terrain::terrain2d::Terrain2D;
+use glam::Vec2;
+
+#[test]
+fn clicking_inside_a_terrain2d_fill_selects_its_node() {
+    let mut r = ViewportRenderer::new_without_gpu(256, 256);
+    let mut terrain = Terrain2D::default();
+    terrain.profile = loaded(ShapeProfile {
+        fill: ShapeFill {
+            texture: Some(AssetId::new()),
+            ..ShapeFill::default()
+        },
+        ..ShapeProfile::default()
+    });
+    // A right triangle, whose bounds hold points its fill does not.
+    terrain
+        .set_points(&[
+            ShapePoint::linear(Vec2::ZERO),
+            ShapePoint::linear(Vec2::X),
+            ShapePoint::linear(Vec2::Y),
+        ])
+        .unwrap();
+    let transform = GlobalTransform2D {
+        position: Vec2::new(0.5, 0.0),
+        rotation: 0.0,
+        scale: Vec2::splat(2.0),
+    };
+    spawn_terrain_node(&mut r, "terrain", transform, terrain);
+    r.configure_editor_camera_2d();
+
+    // Local (0.25, 0.25) and (0.75, 0.75), placed by the node transform.
+    assert_eq!(pick_at(&r, Vec2::new(1.0, 0.5)).as_deref(), Some("terrain"));
+    assert_eq!(pick_at(&r, Vec2::new(2.0, 1.5)), None);
+}
+
+#[test]
+fn clicking_an_open_terrain2d_edge_selects_it() {
+    let mut r = ViewportRenderer::new_without_gpu(256, 256);
+    // A 100 x 50 texel edge sprite at 100 texels per unit draws a band
+    // 0.5 units tall, centred on the line.
+    let edge = Sprite::from_atlas(
+        loaded_atlas_2d(),
+        Rect2::new(Vec2::ZERO, Vec2::new(100.0, 50.0)),
+        Vec2::splat(0.5),
+        100.0,
+    );
+    let mut terrain = Terrain2D::default();
+    terrain.profile = loaded(ShapeProfile {
+        angle_ranges: vec![ShapeAngleRange {
+            start: -45.0,
+            end: 45.0,
+            order: 0,
+            sprites: vec![loaded(edge)],
+        }],
+        ..ShapeProfile::default()
+    });
+    terrain.is_open_ended = true;
+    terrain
+        .set_points(&[
+            ShapePoint::linear(Vec2::new(-1.0, 0.0)),
+            ShapePoint::linear(Vec2::new(1.0, 0.0)),
+        ])
+        .unwrap();
+    let transform = GlobalTransform2D {
+        position: Vec2::ZERO,
+        rotation: 0.0,
+        scale: Vec2::ONE,
+    };
+    spawn_terrain_node(&mut r, "ground", transform, terrain);
+    r.configure_editor_camera_2d();
+
+    assert_eq!(pick_at(&r, Vec2::new(0.0, 0.1)).as_deref(), Some("ground"));
+    assert_eq!(pick_at(&r, Vec2::new(0.0, 0.5)), None);
+}

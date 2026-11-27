@@ -26,10 +26,9 @@ pub fn create(
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {
         use acacia_editor_host::{
-            model_thumbnails::THUMBNAIL_RENDER_SIZE,
-            startup::renderers::{Renderers, initialize_renderers},
-            viewport_contract::ViewportRenderer,
+            model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers,
         };
+        use acacia_rendering_editor::{startup::Renderers, viewport::ViewportRenderer};
         let renderer = |width, height| ViewportRenderer::new_with_gpu(width, height, gpu.clone());
         let mut renderers = Renderers {
             viewport: renderer(1, 1),
@@ -42,9 +41,10 @@ pub fn create(
             .asset_preview
             .publish_frames_to(sources.asset_preview);
         renderers.game_view.publish_frames_to(sources.game_view);
+        let mut world_views = renderers.into_world_views();
         let mut session = prepared.session;
-        initialize_renderers(&mut session, &mut renderers, dock.user_paths());
-        (session, Some(renderers.into_world_views()))
+        initialize_renderers(&mut session, &mut world_views, dock.user_paths());
+        (session, Some(world_views))
     };
     // An editor without 3D rendering links no World View.
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]

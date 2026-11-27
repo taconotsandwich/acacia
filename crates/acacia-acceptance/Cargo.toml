@@ -42,6 +42,15 @@ acacia-navigation = [
     "acacia?/acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
 ]
+world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
+world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d", "acacia-editor-test-support/rendering2d-fixtures"]
+world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-editor-host/editor-package-acacia-tilemap"]
+world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d"]
+world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-editor-host/editor-package-acacia-terrain2d"]
+world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/navigation3d-test-support", "acacia-editor-host/editor-package-acacia-navigation3d"]
+world-view-animation3d-tests = ["world-view-tests", "acacia-rendering-editor/animation3d-test-support", "acacia-editor-host/editor-package-acacia-animation3d"]
+world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support", "acacia-editor-host/editor-package-acacia-environment3d"]
+world-view-post-tests = ["world-view-tests", "acacia-rendering-editor/post-test-support"]
 project-tests = ["package-parity", "acacia-editor-runtime?/project-tests", "acacia-rendering-editor?/project-tests", "dep:acacia-test"]
 package-parity = [ "acacia-editor", "acacia-audio", "acacia-rendering", "dep:acacia-editor-host", "acacia-editor-runtime?/test-support", "acacia-rendering-editor?/test-support", "dep:acacia-editor-manifest", "dep:acacia-gpu-test-support", "dep:image"]
 inspection-test-support = ["acacia-editor-runtime?/test-support"]
@@ -77,6 +86,7 @@ shell-overlays = [
     "dep:acacia-engine-packages",
     "acacia-terrain-editor/plugin",
     "acacia-tilemap-editor/plugin",
+    "acacia-rendering-editor/host",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
 ]
@@ -91,6 +101,7 @@ shell-panels = [
     "dep:acacia-editor-ui",
     "acacia-animation3d-editor/shell",
     "acacia-graph-editor/shell",
+    "acacia-rendering-editor/host",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
 ]
@@ -273,6 +284,7 @@ acacia-rendering2d = [
     "acacia-render2d/render",
     "acacia-tween?/camera-2d",
     "dep:acacia-rendering2d-editor",
+    "acacia-rendering-editor?/rendering2d",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
@@ -329,6 +341,7 @@ acacia-rendering3d = [
     "acacia-editor-ui?/editor-package-acacia-rendering3d",
     "dep:acacia-light3d",
     "dep:acacia-rendering3d-editor",
+    "acacia-rendering-editor?/rendering3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",
@@ -473,6 +486,8 @@ acacia-environment3d = [
     "acacia-import?/acacia-environment3d",
     "acacia?/acacia-environment3d",
     "acacia-editor-shaders?/acacia-environment3d",
+    "dep:acacia-environment",
+    "dep:acacia-environment3d-editor",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -505,6 +520,7 @@ acacia-tweening = [
     "acacia?/acacia-tweening",
     "acacia-editor-shaders?/acacia-tweening",
     "dep:acacia-tween",
+    "acacia-editor-host?/editor-package-acacia-tweening",
 ]
 acacia-cameras = [
     "acacia-core",
@@ -618,6 +634,10 @@ acacia-platform-ios-sim = ["acacia-platform-build"]
 acacia-platform-web = ["acacia-platform-build"]
 
 [dependencies]
+acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
+acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }

@@ -15,6 +15,7 @@ acacia-environment = { path = "../acacia-environment", default-features = false,
 linkme.workspace = true
 
 [dev-dependencies]
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["host", "test-support", "rendering3d"] }
 acacia-node = { path = "../acacia-node", default-features = false }
 
 [lints]

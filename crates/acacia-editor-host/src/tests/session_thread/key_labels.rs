@@ -1,8 +1,8 @@
 //! Key labels reach the play session in order with its other commands.
 
 use super::*;
-use crate::test_play_backend::{Backend, session};
 use acacia_editor::play::PlayInput;
+use acacia_editor::test_play_backend::{Backend, session};
 
 #[test]
 fn label_updates_do_not_wait_for_a_busy_editor_session() {

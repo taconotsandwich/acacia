@@ -320,6 +320,7 @@ test-support = [
     "acacia-editor-rs?/plugin",
 ]
 benchmarks = [
+    "dep:acacia-editor-test-support",
     "import-worker-fixtures",
     "test-support",
     "editor-package-acacia-editor",
@@ -327,6 +328,7 @@ benchmarks = [
 ]
 
 [dependencies]
+acacia-editor-test-support = { path = "../acacia-editor-test-support", optional = true }
 sha2.workspace = true
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
@@ -409,6 +411,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"] }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
@@ -441,17 +444,8 @@ workspace = true
 name = "integration"
 path = "tests/integration/main.rs"
 
-[[bench]]
-name = "play_tick"
-harness = false
-required-features = ["benchmarks"]
-
 [[example]]
 name = "session_latency"
-required-features = ["benchmarks"]
-
-[[example]]
-name = "startup_latency"
 required-features = ["benchmarks"]
 
 [[example]]

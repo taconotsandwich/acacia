@@ -10,10 +10,10 @@ use acacia_editor::play::PlayViewport;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
-use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_play::PlayChild;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
+use acacia_rendering_editor::viewport::ViewportRenderer;
 
 use super::{HEIGHT, WIDTH, graphics};
 

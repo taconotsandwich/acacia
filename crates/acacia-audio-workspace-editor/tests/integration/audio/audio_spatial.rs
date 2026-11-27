@@ -1,5 +1,6 @@
 //! Spatial audio inspectors and gizmos in the running editor.
 
+use acacia_editor_host::world_view::factory::create_headless_world_view;
 #[path = "audio_spatial/emitters.rs"]
 mod emitters;
 #[path = "audio_spatial/materials.rs"]
@@ -31,7 +32,6 @@ use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{ToolModifiers, fixture::managed_editor_dir},
     render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
-    viewport_contract::ViewportRenderer,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
@@ -255,10 +255,10 @@ impl Spatial {
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
                 world_views: Some(acacia_editor_host::world_view::WorldViews {
-                    viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    viewport: create_headless_world_view(1, 1),
+                    asset_preview: create_headless_world_view(1, 1),
+                    game_view: create_headless_world_view(1, 1),
+                    thumbnails: create_headless_world_view(1, 1),
                 }),
                 logs,
             })

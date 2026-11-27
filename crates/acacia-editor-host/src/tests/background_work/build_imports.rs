@@ -1,5 +1,6 @@
 use super::*;
 use crate::builds::PlatformBuilder;
+use crate::test_world_view::TestWorldView;
 use acacia_editor::project::{self, BuildCancelHandle, PlatformBuildError};
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -122,15 +123,15 @@ impl Fixture {
         let (_sender, receiver) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(
             receiver,
-            Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
+            Some(Box::new(TestWorldView::new(1, 1))),
             &session,
             Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
         );
         let render = RenderCoordinator::new(
             Some(VisibleRenderers {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: Box::new(TestWorldView::new(1, 1)),
+                asset_preview: Box::new(TestWorldView::new(1, 1)),
+                game_view: Box::new(TestWorldView::new(1, 1)),
             }),
             0,
         );

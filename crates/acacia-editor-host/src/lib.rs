@@ -9,14 +9,6 @@ extern crate acacia_tilemap_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod activity_actions;
 
-#[cfg(all(
-    test,
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-#[path = "tests/import_registry.rs"]
-mod test_import_registry;
-
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod background_work;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -31,8 +23,6 @@ pub mod frame_diagnostics;
 mod game_ui_hooks;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod game_view_metrics;
-#[cfg(feature = "editor-package-acacia-editor")]
-pub(crate) mod gizmo_geometry;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
 #[cfg(all(
@@ -92,16 +82,6 @@ pub mod thumbnails;
     feature = "editor-package-acacia-tweening"
 ))]
 pub mod tween_preview;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-pub mod viewport;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-pub mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -115,25 +95,23 @@ pub mod viewport_startup;
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
-pub mod viewport_world;
+mod world_transform_3d;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod world_view;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
-mod world_transform_3d;
-#[cfg(feature = "editor-package-acacia-editor")]
-pub mod world_view;
-
-/// Documents for tests, authored the way a project authors them.
-#[cfg(test)]
-#[path = "tests/ui_documents.rs"]
-pub(crate) mod test_ui_documents;
-
+mod world_view_contributions;
 #[cfg(all(
-    any(test, feature = "test-support"),
-    feature = "editor-package-acacia-editor"
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
 ))]
-pub mod test_play_backend;
+mod world_view_install;
+
+#[cfg(all(test, feature = "editor-package-acacia-editor"))]
+#[path = "tests/world_view.rs"]
+mod test_world_view;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod document_workflow;
@@ -166,8 +144,8 @@ pub mod input_focus;
 pub mod profiler_projection;
 
 #[cfg(all(
-    any(test, feature = "benchmarks"),
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
-pub mod play_tick_workload;
+#[path = "viewport/lighting.rs"]
+pub mod lighting;

@@ -1,10 +1,11 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_editor_host::viewport_contract::{PublishedSurface, ViewportRenderer};
+use acacia_editor_host::viewport_contract::PublishedSurface;
 use acacia_gpu::{
     Extent3d, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect,
     TextureExchangeDescriptor, TextureFormat, TextureUsages, texture_exchange,
 };
 use acacia_loader::Handle;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{UiDynamicFramePumps, UiDynamicImageSources, UiDynamicSourceFormat};
 use acacia_window::PRIMARY_WINDOW_ID;

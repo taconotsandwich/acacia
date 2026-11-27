@@ -405,6 +405,7 @@ _lint-editor *args:
         --features acacia-rendering2d-editor/runtime \
         --features acacia-rendering3d-editor/runtime \
         --features acacia-rendering-editor/runtime \
+        --features acacia-acceptance/world-view-tests \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \

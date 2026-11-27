@@ -1,10 +1,11 @@
 use super::*;
 use crate::builds::ScriptBuilder;
-use crate::test_play_backend::Backend;
+use crate::test_world_view::TestWorldView;
 use acacia_editor::project::{
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
 };
 use acacia_editor::session::{EditorJobStatus, ScriptReloadState};
+use acacia_editor::test_play_backend::Backend;
 use std::sync::{Arc, Mutex};
 
 const QUIET: Duration = Duration::from_millis(400);
@@ -112,7 +113,7 @@ impl Fixture {
         let (_, logs) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(
             logs,
-            Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
+            Some(Box::new(TestWorldView::new(1, 1))),
             &session.borrow(),
             Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
         );
@@ -132,9 +133,9 @@ impl Fixture {
             .set_script_builder(builder.clone());
         let render = RenderCoordinator::new(
             Some(VisibleRenderers {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: Box::new(TestWorldView::new(1, 1)),
+                asset_preview: Box::new(TestWorldView::new(1, 1)),
+                game_view: Box::new(TestWorldView::new(1, 1)),
             }),
             0,
         );

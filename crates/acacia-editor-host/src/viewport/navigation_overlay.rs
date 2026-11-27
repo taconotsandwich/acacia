@@ -1,33 +1,34 @@
-use super::{RenderSurface, ViewportRenderer};
-#[cfg(feature = "editor-package-acacia-navigation3d")]
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider, WorldViewInfo,
+    WorldViewSurface,
+};
+use acacia_ecs::World;
 
-impl ViewportRenderer {
-    pub fn set_navigation_overlay_visible(&mut self, visible: bool) {
-        self.navigation_overlay_visible = visible;
-        self.sync_navigation_overlay_state(self.current_surface);
-    }
-
-    pub fn navigation_overlay_visible(&self) -> bool {
-        self.navigation_overlay_visible
-    }
-
-    pub(super) fn sync_navigation_overlay_state(&mut self, surface: RenderSurface) {
-        #[cfg(feature = "editor-package-acacia-navigation3d")]
-        {
-            let enabled = self.navigation_overlay_visible
-                && surface == RenderSurface::Editor
-                && self.effective_view_mode() == ViewportViewMode::D3;
-            if let Some(config) = self
-                .app
-                .world
-                .get_resource_mut::<acacia_navigation::debug::NavDebugConfig>()
-            {
-                config.enabled = enabled;
-            }
-        }
-
-        #[cfg(not(feature = "editor-package-acacia-navigation3d"))]
-        let _ = surface;
+pub(super) fn sync_navigation_overlay_state(world: &mut World, info: WorldViewInfo) {
+    let enabled = info.navigation_overlay_visible
+        && info.surface == WorldViewSurface::Editor
+        && info.view_mode == ViewportViewMode::D3;
+    if let Some(config) = world.get_resource_mut::<acacia_navigation::debug::NavDebugConfig>() {
+        config.enabled = enabled;
     }
 }
+
+struct NavigationOverlay;
+
+impl WorldViewExtension for NavigationOverlay {
+    fn before_update(&mut self, world: &mut World, info: WorldViewInfo) {
+        sync_navigation_overlay_state(world, info);
+    }
+
+    fn navigation_changed(&mut self, world: &mut World, info: WorldViewInfo) {
+        sync_navigation_overlay_state(world, info);
+    }
+}
+
+#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
+static NAVIGATION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+    package: "acacia-navigation3d",
+    order: 20,
+    create: || Box::new(NavigationOverlay),
+};

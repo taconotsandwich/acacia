@@ -16,15 +16,15 @@ use uuid::Uuid;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_play_backend::{Backend, session};
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
+use acacia_editor::test_play_backend::{Backend, session};
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
-            game_view: Box::new(ViewportRenderer::new(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     )

@@ -1,5 +1,6 @@
 //! The tilemap editor's palette overlay in the editor shell.
 
+use acacia_rendering_editor::viewport::ViewportRenderer;
 extern crate acacia_tilemap_editor;
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
@@ -16,7 +17,6 @@ use acacia_editor_host::{
         presentation::EditorDeclarationSnapshot,
     },
     session_thread::SessionThread,
-    viewport_contract::ViewportRenderer,
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_editor_ui::authoring::EditorAuthoring;

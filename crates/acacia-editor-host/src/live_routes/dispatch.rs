@@ -256,7 +256,6 @@ fn capture(
     width: Option<u32>,
     height: Option<u32>,
 ) -> EditorHostResponse {
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     if let Err(message) = services.ensure_offscreen_renderers() {
         return EditorHostResponse::error(EditorHostErrorKind::State, message);
     }

@@ -1,0 +1,423 @@
+//! Live engine render driver for the editor viewport.
+//!
+//! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
+//! loads the editor's current node file into it, and
+//! renders it from an interactive editor camera to an offscreen `FrameTarget`.
+//! The renderer shares the editor UI's device, so it can publish frames as
+//! textures the UI samples. Explicit captures cross to the CPU through one
+//! asynchronous GPU-to-CPU readback. At most one readback is in flight, and
+//! device loss freezes the last completed frame instead of fabricating a
+//! replacement.
+//!
+//! Geometry is loaded only from real node data and the project's import store.
+//! Missing meshes stay missing; the viewport reports that state instead of
+//! drawing stand-ins that could be mistaken for authored content.
+
+#[path = "viewport/assets.rs"]
+#[doc(hidden)]
+pub(crate) mod assets;
+#[path = "viewport/camera.rs"]
+#[doc(hidden)]
+pub mod camera;
+#[path = "viewport/camera_effects.rs"]
+#[doc(hidden)]
+pub(crate) mod camera_effects;
+#[path = "viewport/convergence.rs"]
+#[doc(hidden)]
+pub(crate) mod convergence;
+#[path = "viewport/display.rs"]
+#[doc(hidden)]
+pub(crate) mod display;
+#[path = "viewport/drawing.rs"]
+#[doc(hidden)]
+pub mod drawing;
+#[doc(hidden)]
+pub(crate) mod extension_context;
+#[path = "viewport/extension_gizmos.rs"]
+#[doc(hidden)]
+pub(crate) mod extension_gizmos;
+#[path = "viewport/frame_slots.rs"]
+#[doc(hidden)]
+pub(crate) mod frame_slots;
+#[path = "viewport/gizmo.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo;
+#[cfg(feature = "rendering2d")]
+#[path = "viewport/gizmo_2d.rs"]
+#[doc(hidden)]
+pub mod gizmo_2d;
+#[path = "viewport/gizmo_drag.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo_drag;
+#[path = "viewport/grid.rs"]
+#[doc(hidden)]
+pub mod grid;
+#[path = "viewport/guides.rs"]
+#[doc(hidden)]
+pub(crate) mod guides;
+#[path = "viewport/guides2d.rs"]
+#[doc(hidden)]
+pub(crate) mod guides2d;
+#[path = "viewport/guides3d.rs"]
+#[doc(hidden)]
+pub(crate) mod guides3d;
+#[cfg(any(test, feature = "test-control"))]
+#[path = "viewport/inspection.rs"]
+#[doc(hidden)]
+pub mod inspection;
+#[path = "viewport/interaction.rs"]
+#[doc(hidden)]
+pub(crate) mod interaction;
+#[path = "viewport/navigation.rs"]
+#[doc(hidden)]
+pub(crate) mod navigation;
+#[cfg(feature = "rendering2d")]
+#[path = "viewport/picking2d.rs"]
+#[doc(hidden)]
+pub(crate) mod picking2d;
+#[path = "viewport/picking3d.rs"]
+#[doc(hidden)]
+pub(crate) mod picking3d;
+#[path = "viewport/presentation.rs"]
+#[doc(hidden)]
+pub(crate) mod presentation;
+#[path = "viewport/preview_markers.rs"]
+#[doc(hidden)]
+pub(crate) mod preview_markers;
+#[path = "viewport/profiler.rs"]
+#[doc(hidden)]
+pub(crate) mod profiler;
+#[path = "viewport/readback.rs"]
+#[doc(hidden)]
+pub(crate) mod readback;
+#[path = "viewport/rendering.rs"]
+#[doc(hidden)]
+pub(crate) mod rendering;
+#[path = "viewport/screen_camera_preview.rs"]
+#[doc(hidden)]
+pub(crate) mod screen_camera_preview;
+#[path = "viewport/selection.rs"]
+#[doc(hidden)]
+pub(crate) mod selection;
+#[path = "viewport/selection_overlay.rs"]
+#[doc(hidden)]
+pub(crate) mod selection_overlay;
+#[path = "viewport/sizing.rs"]
+#[doc(hidden)]
+pub(crate) mod sizing;
+#[path = "viewport/startup.rs"]
+#[doc(hidden)]
+pub(crate) mod startup;
+#[path = "viewport/surfaces.rs"]
+#[doc(hidden)]
+pub(crate) mod surfaces;
+#[cfg(any(test, feature = "test-support"))]
+#[path = "tests/viewport/mod.rs"]
+#[doc(hidden)]
+pub mod test_support;
+#[path = "viewport/texture_presentation.rs"]
+#[doc(hidden)]
+pub(crate) mod texture_presentation;
+#[path = "viewport/tool_overlay.rs"]
+#[doc(hidden)]
+pub(crate) mod tool_overlay;
+#[path = "viewport/transforms.rs"]
+#[doc(hidden)]
+pub(crate) mod transforms;
+#[path = "viewport/world_hydration.rs"]
+#[doc(hidden)]
+pub(crate) mod world_hydration;
+#[path = "viewport/world_loading.rs"]
+#[doc(hidden)]
+pub(crate) mod world_loading;
+#[path = "viewport/world_view.rs"]
+#[doc(hidden)]
+pub(crate) mod world_view;
+
+#[cfg(test)]
+use acacia_ecs::LocalTransform2D;
+#[cfg(test)]
+use drawing::OverlayMarks;
+#[cfg(test)]
+use drawing::restore_rgba_rect;
+#[cfg(test)]
+use picking3d::ray_aabb;
+#[cfg(test)]
+use picking3d::{camera_ray_through_pixel, ray_aabb_world};
+#[cfg(test)]
+use readback::contain_rgba_nearest;
+#[cfg(test)]
+use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
+
+macro_rules! world_view_visibility {
+    ($test_visibility:vis) => {
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+use acacia_editor_host::world_view::extensions::WorldViewImportStore;
+use acacia_core::Entity;
+use acacia_gizmos::GizmoTool;
+#[cfg(any(test, feature = "test-support"))]
+use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
+use acacia_render::config::{PipelineConfig, apply_authored_pipeline};
+use acacia_render::frame_target::FrameTarget;
+pub use camera::EditorCamera;
+use camera::RenderSurface;
+use gizmo_drag::GizmoDrag;
+use glam::Vec2;
+use readback::PendingViewportReadback;
+use screen_camera_preview::ScreenCameraPreviewTarget;
+pub use texture_presentation::PublishedFrames;
+
+#[cfg(any(test, feature = "test-support"))]
+use acacia_editor_host::viewport_contract::TransformValues;
+use acacia_editor_host::viewport_contract::ViewportViewMode;
+
+#[cfg(any(test, feature = "test-support"))]
+pub(super) fn gpu_readiness(ready: bool) -> Result<(), GpuProbeFailure> {
+    ready.then_some(()).ok_or_else(|| {
+        GpuProbeFailure::new(
+            GpuProbeFailureClass::AdapterUnavailable,
+            "editor viewport renderer has no GPU adapter",
+        )
+    })
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn gpu_ready_or_skip(ready: bool) -> bool {
+    gpu_action_or_skip(gpu_readiness(ready)).is_some()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewportGpuState {
+    Unavailable,
+    Ready,
+    Lost,
+}
+
+pub struct ViewportRenderer {
+    #[cfg(any(test, feature = "test-control"))]
+    probe: Option<inspection::WorldViewProbe>,
+    #[doc(hidden)]
+    $test_visibility app: acacia_app::App,
+    #[doc(hidden)]
+    $test_visibility camera: Entity,
+    #[cfg(feature = "rendering2d")]
+    #[doc(hidden)]
+    $test_visibility editor_camera_2d: Entity,
+    #[doc(hidden)]
+    $test_visibility editor_camera: EditorCamera,
+    #[doc(hidden)]
+    $test_visibility editor_camera_2d_position: Vec2,
+    #[doc(hidden)]
+    $test_visibility editor_camera_2d_world_height: Option<f32>,
+    screen_camera_preview_target: Option<ScreenCameraPreviewTarget>,
+    #[doc(hidden)]
+    $test_visibility target: FrameTarget,
+    #[doc(hidden)]
+    $test_visibility width: u32,
+    #[doc(hidden)]
+    $test_visibility height: u32,
+    #[doc(hidden)]
+    $test_visibility gpu_state: ViewportGpuState,
+    /// Entities spawned by the most recent world load, despawned on the next
+    /// `reload_world` so the viewport never accumulates stale geometry. The
+    /// persistent editor camera (spawned in `new`) is never in this set.
+    #[doc(hidden)]
+    $test_visibility world_entities: Vec<Entity>,
+    /// Maps each spawned world node back to its authoring node id, so a
+    /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
+    /// expects. Rebuilt on every `set_world`/`reload_world`.
+    #[doc(hidden)]
+    $test_visibility entity_to_node: HashMap<Entity, String>,
+    /// The runtime nodes play snapshots named that the current world load
+    /// could not show, each reported once rather than on every snapshot.
+    skipped_runtime_nodes: HashSet<uuid::Uuid>,
+    /// The frame a package draws in place of the plain update, if any.
+    frame_override: Option<Box<dyn acacia_editor_host::world_view::FrameOverride>>,
+    /// One immutable project-import generation and its exact target. The
+    /// snapshot is refreshed at the start of each hydration operation and
+    /// shared by every callback in that operation.
+    import_store: Option<WorldViewImportStore>,
+    /// The project root directory used to resolve authored node instances.
+    project_root: Option<PathBuf>,
+    /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
+    /// `new` and kept out of `world_entities` so they survive `reload_world` like
+    /// the editor camera. Hidden (MeshRenderer3D disabled) until a node is selected.
+    #[doc(hidden)]
+    $test_visibility gizmo_axes: [Entity; 3],
+    /// Small endpoint caps for the gizmo axes so the handles read as arrows
+    /// instead of only stretched boxes.
+    gizmo_tips: [Entity; 3],
+    /// Active manipulation tool; selects translate / rotate / scale on drag.
+    gizmo_tool: GizmoTool,
+    /// Whether the transform gizmo is shown + grabbable. False in the toolbar's
+    /// Select tool, where a click only picks (no manipulation handles).
+    #[doc(hidden)]
+    $test_visibility gizmo_visible: bool,
+    /// The selected node id (mirrored from the host each frame) whose world
+    /// transform the gizmo follows; `None` hides the gizmo.
+    selected_node: Option<String>,
+    /// The in-progress gizmo drag, if any.
+    gizmo_drag: Option<GizmoDrag>,
+    /// The persistent ground-grid overlay entity (always visible), spawned in
+    /// `new` and kept out of world_entities; excluded from picking.
+    #[doc(hidden)]
+    $test_visibility grid_entity: Entity,
+    /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the
+    /// flat XY editor camera when the world has 2D-renderable content.
+    view_mode: ViewportViewMode,
+    /// False until the user chooses a view mode. While false, a 2D-only loaded
+    /// world may select the flat view initially so it does not open blank.
+    view_mode_locked: bool,
+    navigation_overlay_visible: bool,
+    /// Console command registry (builtins + node commands). Held as a sibling of
+    /// `app` so `execute_command` can pass `&mut app.world` without aliasing a
+    /// world resource. Commands target the edit-time preview world.
+    command_registry: acacia_console::CommandRegistry,
+    /// Set once a tick panics: the world is left mid-unwind, so further updates
+    /// are skipped (the viewport freezes on a blank frame) rather than re-ticking
+    /// a corrupted `App`.
+    #[doc(hidden)]
+    $test_visibility poisoned: bool,
+    convergence_assets_pending: bool,
+    follow_game_camera_effects: bool,
+    followed_camera_effects: Option<camera_effects::FollowedCameraEffects>,
+    /// Last completed explicit capture frame. Live presentation does not use
+    /// this buffer.
+    #[doc(hidden)]
+    $test_visibility last_frame: Vec<u8>,
+    pending_readback: Option<PendingViewportReadback>,
+    #[doc(hidden)]
+    $test_visibility completed_readbacks: u64,
+    pipeline_frame_pending: bool,
+    painted_overlay: presentation::PaintedOverlay,
+    /// The segments and points edit-mode gizmo drawers drew for the current
+    /// world.
+    extension_gizmos: Vec<acacia_editor_host::viewport_contract::GizmoLine>,
+    extension_gizmo_points: Vec<acacia_editor_host::viewport_contract::GizmoPoint>,
+    /// The shapes the active editor tool drew for the next frames.
+    tool_shapes: Vec<acacia_editor_host::viewport_contract::ToolShape>,
+    /// The imported meshes tools drew, read on first use; `None` when the
+    /// import store has none under that id.
+    tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,
+    /// Made on the first frame presented as a texture.
+    presentation: Option<texture_presentation::TexturePresentation>,
+    /// The exchange of the frame shown, which the UI holds.
+    published: PublishedFrames,
+    /// The slot textures made for the rings Play presents into.
+    exported_slots: frame_slots::ExportedSlots,
+    scale_factor: f64,
+    current_surface: RenderSurface,
+    /// The `data-acacia-id` of the element highlighted in the UI-document Asset
+    /// Preview, mirrored from the Asset Structure selection. `None` clears the
+    /// highlight. Only ever set on the asset-preview renderer; the world
+    /// viewport leaves it `None`, so its worlds are never touched.
+    extensions: Vec<Box<dyn acacia_editor_host::world_view::extensions::WorldViewExtension>>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl ViewportRenderer {
+    pub fn app_mut(&mut self) -> &mut acacia_app::App {
+        &mut self.app
+    }
+
+    pub fn target_texture(&self) -> acacia_gpu::TextureHandle {
+        self.target.texture
+    }
+
+    pub fn gpu_state(&self) -> ViewportGpuState {
+        self.gpu_state
+    }
+
+    pub fn last_frame(&self) -> &[u8] {
+        &self.last_frame
+    }
+
+    pub fn last_frame_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.last_frame
+    }
+}
+
+impl ViewportRenderer {
+    /// Merge a compiled authored renderer into this viewport's live render
+    /// pipeline through the shared constructor-registry apply path, giving the
+    /// scene view and the Game View the same authored-renderer treatment built
+    /// players apply at boot. Additive: the editor-only routing the app
+    /// installs is preserved. Returns the merge's message for each feature the
+    /// renderer turns on that its rendering path draws without.
+    pub fn apply_authored_renderer(
+        &mut self,
+        config: &PipelineConfig,
+    ) -> Result<Vec<String>, String> {
+        let dropped = apply_renderer_configuration(&mut self.app.world, config)?;
+        self.invalidate_convergence();
+        Ok(dropped)
+    }
+}
+
+
+
+
+pub(crate) fn apply_renderer_configuration(
+    world: &mut acacia_ecs::World,
+    config: &PipelineConfig,
+) -> Result<Vec<String>, String> {
+    #[cfg(feature = "rendering2d")]
+    let direct = crate::viewport_world::prepare_scene_renderer(world, config)?;
+    let dropped = apply_authored_pipeline(world, config)?;
+    #[cfg(feature = "rendering2d")]
+    if let Some(pipeline) = direct {
+        world.resource_mut::<acacia_render::CameraRenderers>()
+            .insert_kind(acacia_render::CameraSourceKind::Camera2D, pipeline);
+    }
+    #[cfg(feature = "rendering2d")]
+    acacia_render2d::apply_sort_settings(world, config);
+    Ok(dropped)
+}
+    };
+}
+
+#[cfg(feature = "test-support")]
+world_view_visibility!(pub);
+#[cfg(not(feature = "test-support"))]
+world_view_visibility!(pub(crate));

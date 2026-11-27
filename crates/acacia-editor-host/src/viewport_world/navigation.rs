@@ -154,3 +154,11 @@ fn lifted(position: Vec3) -> [f32; 3] {
 #[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
 #[path = "../tests/viewport_world/navigation/mod.rs"]
 mod tests;
+
+#[linkme::distributed_slice(crate::world_view::stages::WORLD_VIEW_APP_STAGES)]
+static NAVIGATION_APP: crate::world_view::stages::WorldViewStage =
+    crate::world_view::stages::WorldViewStage {
+        package: "acacia-navigation",
+        order: 50,
+        apply: add_plugin,
+    };

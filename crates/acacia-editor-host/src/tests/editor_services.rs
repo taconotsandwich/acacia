@@ -1,19 +1,20 @@
 use super::*;
-use crate::test_play_backend::Backend;
+use crate::test_world_view::TestWorldView;
+use acacia_editor::test_play_backend::Backend;
 
 fn services() -> EditorServices {
     let (_, logs) = acacia_console::LogCollector::channel();
     EditorServices::new(EditorServiceInputs {
-        session: Rc::new(RefCell::new(crate::test_play_backend::session(
+        session: Rc::new(RefCell::new(acacia_editor::test_play_backend::session(
             Backend::default(),
         ))),
         managed_editor: Rc::default(),
         dock: DockState::new(),
         world_views: Some(crate::world_view::WorldViews {
-            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+            thumbnails: Box::new(TestWorldView::new(1, 1)),
         }),
         logs,
     })

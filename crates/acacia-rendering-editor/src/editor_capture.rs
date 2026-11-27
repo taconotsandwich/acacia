@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
+use crate::viewport::ViewportRenderer;
 use acacia_editor::{session::EditorSession, viewport::ViewportSurfaceKind};
-use acacia_editor_host::viewport::ViewportRenderer;
 use acacia_test::{FailureKind, TestFailure};
 
 use acacia_editor_runtime::editor_capture::{EDITOR_CAPTURES, EditorCapture, EditorCaptureOpener};

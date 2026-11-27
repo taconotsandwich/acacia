@@ -1,6 +1,6 @@
 use super::*;
 use crate::session_thread::{AssetThumbnails, WantedThumbnails};
-use crate::{editor_services::EditorServiceInputs, viewport_contract::ViewportRenderer};
+use crate::{editor_services::EditorServiceInputs, test_world_view::TestWorldView};
 use acacia_editor::session::EditorCommandResult;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
@@ -97,10 +97,10 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: Box::new(TestWorldView::new(1, 1)),
+                asset_preview: Box::new(TestWorldView::new(1, 1)),
+                game_view: Box::new(TestWorldView::new(1, 1)),
+                thumbnails: Box::new(TestWorldView::new(1, 1)),
             }),
             logs,
         })
@@ -282,10 +282,10 @@ fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
             managed_editor: Rc::default(),
             dock,
             world_views: Some(crate::world_view::WorldViews {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: Box::new(TestWorldView::new(1, 1)),
+                asset_preview: Box::new(TestWorldView::new(1, 1)),
+                game_view: Box::new(TestWorldView::new(1, 1)),
+                thumbnails: Box::new(TestWorldView::new(1, 1)),
             }),
             logs,
         })

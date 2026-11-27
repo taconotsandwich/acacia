@@ -1,9 +1,9 @@
 use acacia_app::App;
+use acacia_editor_host::world_view::factory::create_headless_world_view;
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::presentation::EditorDeclarationSnapshot,
     session_thread::SessionThread,
-    viewport_contract::ViewportRenderer,
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
@@ -15,10 +15,10 @@ pub(crate) fn linked_thread(session: acacia_editor::session::EditorSession) -> S
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(acacia_editor_host::world_view::WorldViews {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: create_headless_world_view(1, 1),
+                asset_preview: create_headless_world_view(1, 1),
+                game_view: create_headless_world_view(1, 1),
+                thumbnails: create_headless_world_view(1, 1),
             }),
             logs,
         })

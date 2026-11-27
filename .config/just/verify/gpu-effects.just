@@ -90,9 +90,9 @@ gpu-water-cascades:
 
 # Terrain2D imported profile in the editor viewport
 [private, group("gpu")]
-[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d-viewport:
-    cargo test -p acacia-editor-host --lib --locked -- viewport::tests::terrain2d::
+    cargo test -p acacia-acceptance --no-default-features --features acacia-rendering,acacia-terrain2d,world-view-tests,world-view-rendering2d-tests,world-view-terrain2d-tests --test integration --locked -- world_view_rendering_terrain2d::

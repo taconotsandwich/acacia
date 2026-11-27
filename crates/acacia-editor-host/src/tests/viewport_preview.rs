@@ -1,5 +1,5 @@
 use super::*;
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use crate::viewport_preview_key::{ViewportPreviewKey, ViewportSourceStamp, viewport_source_stamp};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -8,14 +8,7 @@ use std::path::Path;
 #[test]
 fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
     let session = EditorSession::new();
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
-        return;
-    };
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    let mut renderer = ViewportRenderer::new(64, 64);
+    let mut renderer = TestWorldView::new(64, 64);
     let mut active_key = None;
 
     assert_eq!(

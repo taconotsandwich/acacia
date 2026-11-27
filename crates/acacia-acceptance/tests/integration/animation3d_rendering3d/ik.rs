@@ -14,13 +14,13 @@ use acacia_editor_host::{
         AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive,
         WorldViewportSurfaceDrive,
     },
-    viewport_contract::ViewportRenderer,
 };
 use acacia_graph::{
     GraphDocument, GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue,
     GraphVariable, NodeId, OpaqueTable, VariableScope, descriptor,
 };
 use acacia_graph_editor::session::GraphEditing;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
 use std::{cell::RefCell, rc::Rc};

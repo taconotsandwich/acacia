@@ -135,7 +135,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
 fn overlay_display_choice_is_kept_for_the_project_outside_it() {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        viewport_contract::ViewportRenderer,
+        test_world_view::TestWorldView,
     };
     let _lock = MANAGED_TEST_LOCK
         .lock()
@@ -167,10 +167,10 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::with_paths(paths.clone()),
                 world_views: Some(crate::world_view::WorldViews {
-                    viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    viewport: Box::new(TestWorldView::new(1, 1)),
+                    asset_preview: Box::new(TestWorldView::new(1, 1)),
+                    game_view: Box::new(TestWorldView::new(1, 1)),
+                    thumbnails: Box::new(TestWorldView::new(1, 1)),
                 }),
                 logs,
             })

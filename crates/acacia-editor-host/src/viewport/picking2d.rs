@@ -4,7 +4,6 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_render::ScreenSize;
 use glam::Vec2;
 
-use super::ViewportRenderer;
 use super::picking2d_geometry::SpriteQuad;
 use super::picking2d_geometry::canvas2d_world_hit;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
@@ -12,6 +11,9 @@ use super::picking2d_geometry::terrain2d_world_hit;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::picking2d_geometry::tilemap_world_hit;
 use crate::viewport_contract::world_space_canvases;
+use crate::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
+};
 
 /// Draw-order key for 2D picking. Larger means drawn later (visually on top),
 /// so picking the maximum key returns the topmost hit.
@@ -26,19 +28,18 @@ enum Pick2dKey {
 
 /// The topmost node of the 2D layer under device pixel `(x, y)`, through the
 /// editor 2D camera.
-pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Option<String> {
+pub(super) fn pick_node_at(renderer: &WorldViewContext<'_>, x: f32, y: f32) -> Option<String> {
+    let camera_entity = renderer.info.editor_camera_2d?;
     let camera = renderer
-        .app
         .world
-        .get_component::<acacia_render2d::Camera2D>(renderer.editor_camera_2d)
+        .get_component::<acacia_render2d::Camera2D>(camera_entity)
         .map(|camera| *camera)?;
-    let cam_position = renderer.camera2d_position(renderer.editor_camera_2d);
+    let cam_position = renderer.projection.camera2d_position(camera_entity);
     let screen = ScreenSize {
-        width: renderer.width,
-        height: renderer.height,
+        width: renderer.info.width,
+        height: renderer.info.height,
     };
     let ppu = renderer
-        .app
         .world
         .get_resource::<acacia_render2d::PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -56,17 +57,12 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
 
     #[cfg(feature = "editor-package-acacia-tilemap")]
     renderer
-        .app
         .world
         .for_each_instance::<acacia_tilemap::Tilemap2D>(Active, |entity, tilemap| {
             if !renderer.entity_to_node.contains_key(&entity) {
                 return;
             }
-            let Some(transform) = renderer
-                .app
-                .world
-                .get_component::<GlobalTransform2D>(entity)
-            else {
+            let Some(transform) = renderer.world.get_component::<GlobalTransform2D>(entity) else {
                 return;
             };
             let Some(tile_size) = resolve_pick_tile_size(renderer, tilemap) else {
@@ -94,14 +90,12 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
 
     #[cfg(feature = "editor-package-acacia-terrain2d")]
     renderer
-        .app
         .world
         .for_each_instance::<acacia_terrain::terrain2d::Terrain2D>(Active, |entity, terrain| {
             if !renderer.entity_to_node.contains_key(&entity) {
                 return;
             }
             let Some(cache) = renderer
-                .app
                 .world
                 .get_component::<acacia_terrain::terrain2d::ShapeMeshCache>(entity)
             else {
@@ -110,7 +104,6 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
             // The render path draws a Terrain2D without a transform at the
             // origin, so picking places it there too.
             let transform = renderer
-                .app
                 .world
                 .get_component::<GlobalTransform2D>(entity)
                 .map(|transform| *transform)
@@ -128,11 +121,14 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
             }
         });
 
-    for canvas in world_space_canvases(&renderer.app.world, Active) {
+    for canvas in world_space_canvases(renderer.world, Active) {
         if !renderer.entity_to_node.contains_key(&canvas.entity) {
             continue;
         }
-        let Some(transform) = renderer.canvas_world_placement_transform_2d(canvas.placement) else {
+        let Some(transform) = canvas
+            .placement
+            .and_then(|entity| renderer.world.get_component::<GlobalTransform2D>(entity))
+        else {
             continue;
         };
         if canvas2d_world_hit(world_pt, &transform, canvas.world_size) {
@@ -145,7 +141,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
 }
 
 /// The topmost sprite whose quad holds `world_pt` of the z = 0 plane.
-pub(super) fn topmost_sprite_at(renderer: &ViewportRenderer, world_pt: Vec2) -> Option<Entity> {
+pub(super) fn topmost_sprite_at(renderer: &WorldViewContext<'_>, world_pt: Vec2) -> Option<Entity> {
     let mut best = None;
     consider_sprites(renderer, world_pt, &mut |key, entity| {
         keep_topmost(&mut best, key, entity)
@@ -154,9 +150,8 @@ pub(super) fn topmost_sprite_at(renderer: &ViewportRenderer, world_pt: Vec2) -> 
 }
 
 /// The world corners of `entity`'s sprite quad, when it has a loaded sprite.
-pub(super) fn sprite_corners(renderer: &ViewportRenderer, entity: Entity) -> Option<[Vec2; 4]> {
+pub(super) fn sprite_corners(renderer: &WorldViewContext<'_>, entity: Entity) -> Option<[Vec2; 4]> {
     let sprite_renderer = renderer
-        .app
         .world
         .get_component::<acacia_render2d::SpriteRenderer>(entity)?;
     let (quad, _) = place_sprite(renderer, entity, &sprite_renderer)?;
@@ -172,12 +167,11 @@ fn keep_topmost(best: &mut Option<(Pick2dKey, Entity)>, key: Pick2dKey, entity: 
 /// Offer every visible, loaded sprite whose quad holds `world_pt` to
 /// `consider`, keyed by the order the 2D pass draws it in.
 fn consider_sprites(
-    renderer: &ViewportRenderer,
+    renderer: &WorldViewContext<'_>,
     world_pt: Vec2,
     consider: &mut impl FnMut(Pick2dKey, Entity),
 ) {
     renderer
-        .app
         .world
         .for_each_instance::<acacia_render2d::SpriteRenderer>(Active, |entity, sprite_renderer| {
             if !sprite_renderer.is_visible() || !renderer.entity_to_node.contains_key(&entity) {
@@ -188,7 +182,7 @@ fn consider_sprites(
             };
             if quad.contains(world_pt) {
                 let sort_key = acacia_render2d::sprite_sort_key(
-                    &renderer.app.world,
+                    renderer.world,
                     entity,
                     sprite_renderer,
                     quad.transform.position,
@@ -204,14 +198,11 @@ fn consider_sprites(
 /// key names. `None` while the sprite or its atlas is unloaded: invisible
 /// content must not pick.
 fn place_sprite(
-    renderer: &ViewportRenderer,
+    renderer: &WorldViewContext<'_>,
     entity: Entity,
     sprite_renderer: &acacia_render2d::SpriteRenderer,
 ) -> Option<(SpriteQuad, std::sync::Arc<acacia_render2d::TextureAtlas>)> {
-    let transform = *renderer
-        .app
-        .world
-        .get_component::<GlobalTransform2D>(entity)?;
+    let transform = *renderer.world.get_component::<GlobalTransform2D>(entity)?;
     let sprite = resolve_pick_sprite(renderer, entity, sprite_renderer)?;
     let atlas = resolve_loaded_handle(renderer, &sprite.atlas)?;
     // Effective pivot follows the render path: the asset's baked pivot when
@@ -243,7 +234,7 @@ fn place_sprite(
 /// invisible content must not pick, and the caller skips an unloaded atlas
 /// for the same reason.
 fn resolve_pick_sprite(
-    renderer: &ViewportRenderer,
+    renderer: &WorldViewContext<'_>,
     entity: Entity,
     sprite_renderer: &acacia_render2d::SpriteRenderer,
 ) -> Option<std::sync::Arc<acacia_render2d::Sprite>> {
@@ -251,7 +242,6 @@ fn resolve_pick_sprite(
     let _ = entity;
     #[cfg(feature = "editor-package-acacia-animation2d")]
     let handle = renderer
-        .app
         .world
         .get_component::<acacia_animation2d::Animator2D>(entity)
         .and_then(|animator| animator.current_sprite())
@@ -266,7 +256,7 @@ fn resolve_pick_sprite(
 /// asset is not loaded.
 #[cfg(feature = "editor-package-acacia-tilemap")]
 fn resolve_pick_tile_size(
-    renderer: &ViewportRenderer,
+    renderer: &WorldViewContext<'_>,
     tilemap: &acacia_tilemap::Tilemap2D,
 ) -> Option<glam::UVec2> {
     resolve_loaded_handle(renderer, tilemap.tileset()).map(|tileset| tileset.tile_size)
@@ -276,13 +266,13 @@ fn resolve_pick_tile_size(
 /// `AssetServer`'s canonical handle table (or a catalog load) for bare
 /// world-authored handles. Returns `None` while the asset is unloaded.
 fn resolve_loaded_handle<A: Asset>(
-    renderer: &ViewportRenderer,
+    renderer: &WorldViewContext<'_>,
     handle: &Handle<A>,
 ) -> Option<std::sync::Arc<A>> {
     if let Some(asset) = handle.get() {
         return Some(asset);
     }
-    let server = renderer.app.world.get_resource::<AssetServer>()?;
+    let server = renderer.world.get_resource::<AssetServer>()?;
     let canonical = server.get_handle::<A>(handle.id()).or_else(|| {
         server
             .has_catalog_entry(handle.id())
@@ -290,3 +280,26 @@ fn resolve_loaded_handle<A: Asset>(
     })?;
     canonical.get()
 }
+
+struct PickingExtension;
+
+impl WorldViewExtension for PickingExtension {
+    fn pick_2d(&self, context: &WorldViewContext<'_>, point: Vec2) -> Option<String> {
+        pick_node_at(context, point.x, point.y)
+    }
+
+    fn sprite_at(&self, context: &WorldViewContext<'_>, point: Vec2) -> Option<Entity> {
+        topmost_sprite_at(context, point)
+    }
+
+    fn sprite_corners(&self, context: &WorldViewContext<'_>, entity: Entity) -> Option<[Vec2; 4]> {
+        sprite_corners(context, entity)
+    }
+}
+
+#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
+static PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+    package: "acacia-rendering2d",
+    order: 50,
+    create: || Box::new(PickingExtension),
+};

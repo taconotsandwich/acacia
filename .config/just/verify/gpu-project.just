@@ -24,7 +24,7 @@ gpu-project-tests-editor-capture: import-fixture-worker
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-project-tests-viewport-capture:
-    cargo test --locked -p acacia-editor-host --lib viewport::tests::capture
+    cargo test --locked -p acacia-rendering-editor --features host,rendering3d,test-support,test-control --lib viewport::test_support::capture
 
 # runtime offscreen render tests
 [private, group("gpu"), group("gpu-runtime")]
@@ -104,12 +104,12 @@ gpu-window-frame-capture:
 
 # editor host model-thumbnail GPU contracts
 [private, group("gpu")]
-[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-host-model-thumbnails:
-    cargo test -p acacia-editor-host --lib --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video model_thumbnails::tests::gpu_tests:: --locked --
+    cargo test -p acacia-acceptance --no-default-features --features acacia-rendering,acacia-rendering3d,world-view-tests --test integration --locked -- world_view_rendering_rendering3d::model_thumbnails::
 
 # scripting FFI GPU readback and texture contracts
 [private, group("gpu")]
@@ -140,14 +140,14 @@ gpu-shell-viewport-model:
 
 # host viewport model tests
 [private, group("gpu"), group("gpu-shell")]
-[metadata("id=gpu.host-viewport-model", "timeout=1410", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "needs=dotnet")]
+[metadata("id=gpu.host-viewport-model", "timeout=1410", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 [metadata("packages=every")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --test integration --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip render_coordinator::readback::presented_tests::shared_frames::
+    cargo test -p acacia-acceptance --features package-parity,world-view-tests,world-view-rendering2d-tests,world-view-tilemap-tests,world-view-tilemap3d-tests,world-view-terrain2d-tests,world-view-navigation3d-tests,world-view-animation3d-tests,world-view-environment3d-tests,world-view-post-tests,import-worker-fixtures --test integration --locked -- world_view_ --skip world_view_rendering_rendering3d::model_thumbnails:: --skip world_view_rendering_terrain2d::
 
 # Check shared-texture and idle/new-frame Play presentation with import fixtures.
 [private, group("gpu")]
@@ -155,9 +155,9 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-gpu-host-play-cpu: import-fixture-worker
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames:: --locked -- --nocapture
+[metadata("fixtures=import-worker,play-child")]
+gpu-host-play-cpu: import-fixture-worker editor-play-child-fixture
+    cargo test -p acacia-rendering-editor --features host,rendering3d,rendering2d,test-support,test-control,ui-test-support,import-worker-fixtures --lib --locked -- --skip viewport::test_support::capture --skip tests::render_errors:: --nocapture
 
 # editor UI frame cost harness on an offscreen target
 [private, group("gpu")]

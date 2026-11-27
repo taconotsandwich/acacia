@@ -2,16 +2,16 @@ use super::*;
 
 #[test]
 fn preview_click_selects_authored_element_in_overlay_mode() {
-    let mut renderer = ViewportRenderer::new(320, 240);
+    let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
         screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
     );
-    drive_preview_ui_systems(&mut renderer);
+    drive_preview_ui_systems(&mut renderer.app.world);
 
     let (alpha, beta) = {
-        let state = preview_canvas_state(&renderer, entity);
+        let state = preview_canvas_state(&renderer.app.world, entity);
         (
             preview_normalized_center(&state, "alpha"),
             preview_normalized_center(&state, "beta"),
@@ -34,128 +34,18 @@ fn preview_click_selects_authored_element_in_overlay_mode() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-#[test]
-fn preview_click_selects_authored_element_in_screen_camera_mode() {
-    let mut renderer = ViewportRenderer::new(320, 240);
-    let camera = renderer.app.world.spawn();
-    renderer
-        .app
-        .world
-        .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
-
-    let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_camera_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE), camera),
-    );
-    drive_preview_ui_systems(&mut renderer);
-
-    let (alpha, beta) = {
-        let state = preview_canvas_state(&renderer, entity);
-        (
-            preview_normalized_center(&state, "alpha"),
-            preview_normalized_center(&state, "beta"),
-        )
-    };
-
-    assert_eq!(
-        renderer.ui_document_element_at_normalized(alpha).as_deref(),
-        Some("alpha")
-    );
-    assert_eq!(
-        renderer.ui_document_element_at_normalized(beta).as_deref(),
-        Some("beta")
-    );
-}
-
-// --- Preview selection highlight ------------------------------------------
-// The element selected in the outline (or via preview click) drives a highlight
-// rectangle the shell derives from the CURRENT layout tree. The derived rect is
-// asserted against the same taffy-origin accumulation the hit-test walks, in
-// both overlay and screen-camera modes -- the rect is expressed in canvas layout
-// space, so it is identical across modes and the GPU applies the per-mode
-// transform when it replays the outline appended to the canvas's batch range.
-
-/// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
-/// taffy origins root -> element, mirroring the production highlight derivation.
-fn preview_element_rect(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
-    let dom_index = preview_dom_index(state, acacia_id);
-    let mut path = Vec::new();
-    let mut cursor = Some(dom_index);
-    while let Some(idx) = cursor {
-        path.push(idx);
-        cursor = state.dom().nodes[idx as usize].parent;
-    }
-    let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.nodes[idx as usize].taffy_node {
-            let layout = state.layout_tree.layout(taffy_id);
-            x += layout.x;
-            y += layout.y;
-            w = layout.width;
-            h = layout.height;
-        }
-    }
-    [x, y, w, h]
-}
-
-fn approx4(a: [f32; 4], b: [f32; 4]) -> bool {
-    a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-3)
-}
-
-fn approx2(a: [f32; 2], b: [f32; 2]) -> bool {
-    a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-3)
-}
-
 #[test]
 fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
-    let mut renderer = ViewportRenderer::new(320, 240);
+    let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
         screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
     );
-    drive_preview_ui_systems(&mut renderer);
+    drive_preview_ui_systems(&mut renderer.app.world);
 
-    let expected = preview_element_rect(&preview_canvas_state(&renderer, entity), "beta");
+    let expected = preview_element_rect(&preview_canvas_state(&renderer.app.world, entity), "beta");
     renderer.set_ui_selection_highlight(Some("beta".to_string()));
-    let got = renderer
-        .ui_document_selection_highlight_rect()
-        .expect("selected element resolves to a rect");
-    assert!(
-        approx4(got, expected),
-        "highlight rect {got:?} should match layout rect {expected:?}"
-    );
-}
-
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-#[test]
-fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
-    let mut renderer = ViewportRenderer::new(320, 240);
-    let camera = renderer.app.world.spawn();
-    renderer
-        .app
-        .world
-        .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
-
-    let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_camera_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE), camera),
-    );
-    drive_preview_ui_systems(&mut renderer);
-
-    let expected = preview_element_rect(&preview_canvas_state(&renderer, entity), "alpha");
-    renderer.set_ui_selection_highlight(Some("alpha".to_string()));
     let got = renderer
         .ui_document_selection_highlight_rect()
         .expect("selected element resolves to a rect");
@@ -167,13 +57,13 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
 
 #[test]
 fn preview_selection_highlight_clears_and_ignores_missing_ids() {
-    let mut renderer = ViewportRenderer::new(320, 240);
+    let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
         screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
     );
-    drive_preview_ui_systems(&mut renderer);
+    drive_preview_ui_systems(&mut renderer.app.world);
 
     // Nothing selected -> no highlight.
     assert_eq!(renderer.ui_document_selection_highlight_rect(), None);
@@ -194,14 +84,14 @@ fn preview_selection_highlight_clears_and_ignores_missing_ids() {
 /// rects are exactly the highlight.
 #[test]
 fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
-    let mut renderer = ViewportRenderer::new(320, 240);
+    let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
         screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
     );
     renderer.set_ui_selection_highlight(Some("beta".to_string()));
-    drive_preview_ui_systems(&mut renderer);
+    drive_preview_ui_systems(&mut renderer.app.world);
 
     let rect = renderer
         .ui_document_selection_highlight_rect()

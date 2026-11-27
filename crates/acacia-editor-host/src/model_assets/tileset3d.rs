@@ -36,10 +36,14 @@ pub(crate) fn from_selected_model(
         .find(|asset| asset.id == selected)
         .ok_or("The selected model is no longer available")?;
     let project = Path::new(session.project_path());
-    let mut app = crate::viewport_world::build_editor_viewport_app_with_gpu(None);
+    let mut app = crate::world_view::factory::create_world_view_app();
     let (file, warnings) = {
         let registry = app.world.resource::<NodeComponentRegistry>();
-        crate::viewport_world::load_project_node_file(project, &target.instance_path, &registry)?
+        crate::world_view::canonicalize::load_project_node_file(
+            project,
+            &target.instance_path,
+            &registry,
+        )?
     };
     if !warnings.is_empty() {
         return Err(warnings.join("\n"));

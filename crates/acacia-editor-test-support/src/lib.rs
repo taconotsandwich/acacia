@@ -82,3 +82,17 @@ pub fn run_world_authoring<D: WorldAuthoringDriver>(
         selection_is_created_only: selected == [created],
     })
 }
+
+#[cfg(feature = "import-fixtures")]
+pub mod import_registry;
+#[cfg(feature = "ui-fixtures")]
+pub mod ui_documents;
+#[cfg(feature = "world-view")]
+pub mod world_view;
+
+#[cfg(feature = "rendering2d-fixtures")]
+pub mod rendering2d_fixtures;
+#[cfg(feature = "ui-fixtures")]
+pub mod ui_fixtures;
+
+pub mod projects;

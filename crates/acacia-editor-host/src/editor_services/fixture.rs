@@ -12,13 +12,13 @@ use super::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::{
     LinkedDeclarations, NativeLibraries, load_project_startup_declarations,
 };
-use crate::viewport_contract::ViewportRenderer;
+use crate::world_view::factory::create_headless_world_view;
 
 /// Live services for `session` on renderers that open no GPU device, for tests
 /// that never draw. On a software rasterizer each renderer that opens one
 /// compiles its whole pipeline set, about 1 GB and 10 s apiece.
 pub fn services_for_session(session: EditorSession) -> Rc<EditorServices> {
-    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    let renderer = || create_headless_world_view(1, 1);
     let (_, logs) = acacia_console::LogCollector::channel();
     Rc::new(
         EditorServices::new(EditorServiceInputs {
@@ -26,10 +26,10 @@ pub fn services_for_session(session: EditorSession) -> Rc<EditorServices> {
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {
-                viewport: Box::new(renderer()),
-                asset_preview: Box::new(renderer()),
-                game_view: Box::new(renderer()),
-                thumbnails: Box::new(renderer()),
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+                thumbnails: renderer(),
             }),
             logs,
         })

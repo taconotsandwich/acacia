@@ -1,7 +1,7 @@
 //! The environment's plugin in the World View's app.
 
 use acacia_app::App;
-use acacia_editor_host::viewport_world::plugins::{VIEWPORT_WORLD_PLUGINS, ViewportWorldPlugins};
+use acacia_editor_host::world_view::plugins::{VIEWPORT_WORLD_PLUGINS, ViewportWorldPlugins};
 
 #[linkme::distributed_slice(VIEWPORT_WORLD_PLUGINS)]
 static ENVIRONMENT: ViewportWorldPlugins = ViewportWorldPlugins {

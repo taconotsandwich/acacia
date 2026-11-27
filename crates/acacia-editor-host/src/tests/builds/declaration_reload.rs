@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::fixture::MANAGED_TEST_LOCK;
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
 use acacia_editor::dock::controller::DockState;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");
@@ -171,10 +171,10 @@ impl BuildFixtureHost {
                 managed_editor: declarations,
                 dock: DockState::new(),
                 world_views: Some(crate::world_view::WorldViews {
-                    viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    viewport: Box::new(TestWorldView::new(1, 1)),
+                    asset_preview: Box::new(TestWorldView::new(1, 1)),
+                    game_view: Box::new(TestWorldView::new(1, 1)),
+                    thumbnails: Box::new(TestWorldView::new(1, 1)),
                 }),
                 logs,
             })

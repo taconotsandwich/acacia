@@ -143,7 +143,7 @@ pub(crate) fn lighting_status(
 
 /// The baked data of type `T` the scene `entity` of `world` was loaded from
 /// keeps for it at `path`, once it is loaded.
-pub(super) fn baked_data<T: acacia_core::Asset>(
+pub fn baked_data<T: acacia_core::Asset>(
     world: &World,
     entity: Entity,
     path: impl FnOnce(&std::path::Path, uuid::Uuid) -> std::path::PathBuf,
@@ -159,7 +159,7 @@ pub(super) fn baked_data<T: acacia_core::Asset>(
 }
 
 #[derive(Clone, PartialEq)]
-pub(super) struct LightingGuideView {
+pub struct LightingGuideView {
     pub profile: LightingBakeProfile,
     pub density: bool,
 }

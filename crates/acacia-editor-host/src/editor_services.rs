@@ -17,9 +17,9 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
-use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 use crate::world_view::WorldViews;
+use crate::world_view::factory::create_headless_world_view;
 
 mod asset_import;
 mod asset_preview;
@@ -29,7 +29,6 @@ mod extensions;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod native_plugins;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod offscreen;
 mod overlays;
 mod package_routes;
@@ -64,7 +63,6 @@ pub struct EditorServices {
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
     pub(crate) agentic_stop: Cell<bool>,
     pub(crate) agentic_atomic: Cell<bool>,
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
@@ -132,25 +130,16 @@ impl EditorServices {
 
     pub fn headless(session: EditorSession) -> Result<Self, String> {
         let (_, logs) = acacia_console::LogCollector::channel();
-        let renderer = || {
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
-            {
-                ViewportRenderer::new_without_gpu(1, 1)
-            }
-            #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-            {
-                ViewportRenderer::new(1, 1)
-            }
-        };
+        let renderer = || create_headless_world_view(1, 1);
         let services = Self::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(session)),
             managed_editor: Rc::default(),
             dock: DockState::new(),
             world_views: Some(WorldViews {
-                viewport: Box::new(renderer()),
-                asset_preview: Box::new(renderer()),
-                game_view: Box::new(renderer()),
-                thumbnails: Box::new(renderer()),
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+                thumbnails: renderer(),
             }),
             logs,
         })?;
@@ -202,7 +191,6 @@ impl EditorServices {
             agentic_project: RefCell::default(),
             agentic_stop: Cell::new(false),
             agentic_atomic: Cell::new(false),
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
             offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
             managed_editor: inputs.managed_editor,

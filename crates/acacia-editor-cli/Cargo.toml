@@ -16,6 +16,7 @@ test = false
 
 [dependencies]
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
@@ -111,6 +112,8 @@ editor-package-acacia-input = [
 editor-package-acacia-rendering = [
     "acacia-editor/editor-package-acacia-rendering",
     "acacia-editor-manifest/editor-package-acacia-rendering",
+    "dep:acacia-rendering-editor",
+    "acacia-rendering-editor/host",
 ]
 editor-package-acacia-compute = [
     "editor-package-acacia-rendering",
@@ -128,6 +131,7 @@ editor-package-acacia-rendering2d = [
     "acacia-editor-manifest/editor-package-acacia-rendering2d",
     "dep:acacia-rendering2d-editor",
     "acacia-rendering2d-editor/host",
+    "acacia-rendering-editor?/rendering2d",
 ]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
@@ -161,6 +165,7 @@ editor-package-acacia-rendering3d = [
     "editor-package-acacia-post",
     "acacia-editor/editor-package-acacia-rendering3d",
     "acacia-editor-manifest/editor-package-acacia-rendering3d",
+    "acacia-rendering-editor?/rendering3d",
 ]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",

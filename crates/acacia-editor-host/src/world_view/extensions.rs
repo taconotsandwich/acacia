@@ -1,0 +1,245 @@
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
+use acacia_editor::play::PlayUiCanvasSnapshot;
+use glam::{Mat4, Vec2, Vec3};
+
+use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldViewSurface {
+    Editor,
+    Runtime,
+}
+
+#[derive(Clone, Copy)]
+pub struct WorldViewInfo {
+    pub width: u32,
+    pub height: u32,
+    pub scale_factor: f64,
+    pub surface: WorldViewSurface,
+    pub view_mode: ViewportViewMode,
+    pub navigation_overlay_visible: bool,
+    pub selected: Option<Entity>,
+    pub editor_camera_2d: Option<Entity>,
+    pub selection_accent: [u8; 4],
+}
+
+pub trait WorldViewProjection {
+    fn rect_2d(&self) -> Option<[f32; 4]>;
+    fn camera2d_position(&self, entity: Entity) -> Vec2;
+    fn view_projection_3d(&self) -> Mat4;
+    fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])>;
+    fn screen_camera_rect(&self, entity: Entity) -> Option<[u32; 4]>;
+    fn viewport_frame_rect(&self) -> Option<[u32; 4]>;
+}
+
+pub struct WorldViewContext<'a> {
+    pub world: &'a World,
+    pub info: WorldViewInfo,
+    pub entity_to_node: &'a HashMap<Entity, String>,
+    pub projection: &'a dyn WorldViewProjection,
+}
+
+pub trait WorldViewGuidePainter {
+    fn rectangle_2d(
+        &mut self,
+        view: [f32; 4],
+        transform: &GlobalTransform2D,
+        size: Vec2,
+        color: [u8; 4],
+    );
+    fn rectangle_3d(
+        &mut self,
+        transform: &GlobalTransform3D,
+        size: Vec2,
+        view_projection: Mat4,
+        color: [u8; 4],
+    );
+    fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WorldViewAssetStatus {
+    pub sprites: usize,
+    pub anim_clips: usize,
+    pub tilesets: usize,
+    pub tile_data: usize,
+    pub shape_profiles: usize,
+    pub ui_documents: usize,
+    pub loading: usize,
+    pub failed: usize,
+    pub missing: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum WorldViewPickOrder {
+    Painter(u128),
+    Canvas(i32),
+}
+
+#[derive(Clone, Copy)]
+pub struct WorldViewScreenPreview {
+    pub camera: Entity,
+    pub rect: [i32; 4],
+    pub target_size: [u32; 2],
+    pub scale_factor: f32,
+}
+
+pub trait WorldViewExtension {
+    fn install_counters(&self, _app: &mut acacia_app::App) {}
+    fn initialize(&self, _app: &mut acacia_app::App) {}
+    fn preload_assets(&self, _world: &World) {}
+    fn asset_status(&self, _world: &World) -> WorldViewAssetStatus {
+        WorldViewAssetStatus::default()
+    }
+    fn has_2d_surface(&self, _world: &World) -> bool {
+        false
+    }
+    fn pick_2d(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<String> {
+        None
+    }
+    fn sprite_at(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<Entity> {
+        None
+    }
+    fn sprite_corners(
+        &self,
+        _context: &WorldViewContext<'_>,
+        _entity: Entity,
+    ) -> Option<[Vec2; 4]> {
+        None
+    }
+    fn pick_ray(
+        &self,
+        _context: &WorldViewContext<'_>,
+        _origin: Vec3,
+        _direction: Vec3,
+    ) -> Option<(f32, Entity)> {
+        None
+    }
+    fn element_at(&self, _context: &WorldViewContext<'_>, _normalized: [f32; 2]) -> Option<String> {
+        None
+    }
+    fn set_ui_selection(&mut self, _id: Option<String>) {}
+    fn selection_rect(&self, _world: &World) -> Option<[f32; 4]> {
+        None
+    }
+    fn before_update(&mut self, _world: &mut World, _info: WorldViewInfo) {}
+    fn navigation_changed(&mut self, _world: &mut World, _info: WorldViewInfo) {}
+    fn draw_guides(
+        &self,
+        _context: &WorldViewContext<'_>,
+        _painter: &mut dyn WorldViewGuidePainter,
+    ) {
+    }
+    fn set_screen_preview(&self, _world: &mut World, _preview: Option<WorldViewScreenPreview>) {}
+    fn set_project_root(&self, _app: &mut acacia_app::App, _root: &Path) {}
+    fn hydrate_assets(
+        &self,
+        _world: &mut World,
+        _store: &WorldViewImportStore,
+        _error: &std::cell::RefCell<Option<String>>,
+    ) {
+    }
+    fn refresh_assets(
+        &self,
+        _world: &mut World,
+        _store: &WorldViewImportStore,
+        _changed: &HashSet<AssetId>,
+        _removed: &HashSet<AssetId>,
+        _error: &std::cell::RefCell<Option<String>>,
+    ) {
+    }
+    fn restore_ui(
+        &mut self,
+        _world: &mut World,
+        _entity_to_node: &HashMap<Entity, String>,
+        _skipped: &mut HashSet<uuid::Uuid>,
+        _snapshots: &[PlayUiCanvasSnapshot],
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn debug_stats(
+        &self,
+        _world: &World,
+        _status: WorldViewAssetStatus,
+        _stats: &mut ViewportDebugStats,
+    ) {
+    }
+    fn startup_stats(&self, _world: &World, _stats: &mut ViewportDebugStats) {}
+}
+
+pub struct WorldViewExtensionProvider {
+    pub package: &'static str,
+    pub order: u16,
+    pub create: fn() -> Box<dyn WorldViewExtension>,
+}
+
+#[linkme::distributed_slice]
+pub static WORLD_VIEW_EXTENSIONS: [WorldViewExtensionProvider];
+
+pub fn create_world_view_extensions() -> Vec<Box<dyn WorldViewExtension>> {
+    let mut providers = WORLD_VIEW_EXTENSIONS.iter().collect::<Vec<_>>();
+    providers.sort_by_key(|provider| (provider.order, provider.package));
+    providers
+        .into_iter()
+        .map(|provider| (provider.create)())
+        .collect()
+}
+
+pub fn resolve_world_view_asset<A: acacia_core::Asset>(
+    world: &World,
+    handle: &acacia_loader::Handle<A>,
+) -> Option<std::sync::Arc<A>> {
+    if let Some(asset) = handle.get() {
+        return Some(asset);
+    }
+    let server = world.get_resource::<acacia_loader::AssetServer>()?;
+    let canonical = server.get_handle::<A>(handle.id()).or_else(|| {
+        server
+            .has_catalog_entry(handle.id())
+            .then(|| server.load::<A>(handle.id()))
+    })?;
+    canonical.get()
+}
+
+pub fn keep_world_view_hit(
+    best: &mut Option<(WorldViewPickOrder, Entity)>,
+    key: WorldViewPickOrder,
+    entity: Entity,
+) {
+    if best.is_none_or(|best| (key, entity) > best) {
+        *best = Some((key, entity));
+    }
+}
+
+#[derive(Clone)]
+pub struct WorldViewImportStore {
+    pub project_root: std::path::PathBuf,
+    pub store: std::sync::Arc<acacia_asset::ProjectImportStore>,
+    pub target: acacia_asset::ImportTarget,
+}
+
+impl WorldViewImportStore {
+    pub fn read(&self, id: AssetId) -> Result<Option<Vec<u8>>, acacia_asset::AssetRegistryError> {
+        self.store.read_output(&self.target, id)
+    }
+
+    pub fn read_or_record(
+        &self,
+        id: AssetId,
+        error: &std::cell::RefCell<Option<String>>,
+    ) -> Option<Vec<u8>> {
+        match self.read(id) {
+            Ok(output) => output,
+            Err(read_error) => {
+                error
+                    .borrow_mut()
+                    .get_or_insert_with(|| read_error.to_string());
+                None
+            }
+        }
+    }
+}

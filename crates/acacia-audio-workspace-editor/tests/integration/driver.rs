@@ -1,5 +1,6 @@
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, Time};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
+use acacia_editor_host::world_view::factory::create_headless_world_view;
 use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
@@ -238,10 +239,7 @@ fn service_thread(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
 ) -> SessionThread {
-    use acacia_editor_host::{
-        editor_services::{EditorServiceInputs, EditorServices},
-        viewport_contract::ViewportRenderer,
-    };
+    use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
     SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
@@ -249,10 +247,10 @@ fn service_thread(
             managed_editor: Default::default(),
             dock,
             world_views: Some(acacia_editor_host::world_view::WorldViews {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: create_headless_world_view(1, 1),
+                asset_preview: create_headless_world_view(1, 1),
+                game_view: create_headless_world_view(1, 1),
+                thumbnails: create_headless_world_view(1, 1),
             }),
             logs,
         })

@@ -59,38 +59,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
     ),
     (
-        "crates/acacia-editor-host/src/tests/viewport/canvas_picking.rs",
-        "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/drawing/mod.rs",
-        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::picking2d_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/guides/mod.rs",
-        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/world_loading/mod.rs",
-        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
-        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
-    ),
-    (
         "crates/acacia-editor/src/tests/host/descriptors.rs",
         "host::tests::descriptors::command_host_values_are_split_from_snapshot_values",
     ),
@@ -341,6 +309,38 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-node/src/tests/plugin/ownership.rs",
         "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/canvas_picking.rs",
+        "viewport::test_support::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/drawing/mod.rs",
+        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
+        "viewport::test_support::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
+        "viewport::test_support::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
+        "viewport::test_support::gizmo::picking2d_geometry_is_split_from_picker_orchestration",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/guides/mod.rs",
+        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/world_loading/mod.rs",
+        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport_world/app/mod.rs",
+        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
     ),
     (
         "crates/acacia-runtime/src/tests/render_2d.rs",

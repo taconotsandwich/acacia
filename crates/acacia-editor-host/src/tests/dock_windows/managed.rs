@@ -6,7 +6,7 @@ use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_world_view::TestWorldView;
 
 const DIRTY_WINDOW: &str = r#"
 using Acacia.Editor;
@@ -49,7 +49,7 @@ fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::
         &[("DirtyWindow.cs", &source)],
     );
     let (_, logs) = acacia_console::LogCollector::channel();
-    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    let renderer = || TestWorldView::new(1, 1);
     let services = Rc::new(
         EditorServices::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::new())),

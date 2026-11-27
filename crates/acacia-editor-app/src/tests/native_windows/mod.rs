@@ -11,8 +11,8 @@ use acacia_editor::recent::LauncherService;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_ui::dock::EditorDock;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState, Windows};
 
 use super::{DockWindows, open_floating_window, sync};

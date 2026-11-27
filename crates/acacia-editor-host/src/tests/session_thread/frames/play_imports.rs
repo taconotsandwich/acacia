@@ -43,7 +43,7 @@ fn shown(frame: &PlayFrame) -> Vec<&'static str> {
         return Vec::new();
     };
     let mut mirrored = acacia_ui::MountedUiInstance::new(
-        Arc::new(crate::test_ui_documents::document(
+        Arc::new(acacia_editor_test_support::ui_documents::document(
             "<html><body></body></html>",
         )),
         None,

@@ -226,8 +226,3 @@ pub fn world_space_canvases(
         (hooks.world_space_canvases)(world, policy.into())
     })
 }
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-pub use crate::viewport_base::ViewportRenderer;
