@@ -1,5 +1,5 @@
 [package]
-name = "acacia-audio-editor"
+name = "acacia-audio-workspace-editor"
 version = "0.1.0"
 edition = "2024"
 publish = false

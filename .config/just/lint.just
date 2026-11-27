@@ -341,7 +341,7 @@ _lint-editor *args:
         -p acacia-animation2d-editor \
         -p acacia-animation3d-editor \
         -p acacia-audio-authoring-editor \
-        -p acacia-audio-editor \
+        -p acacia-audio-workspace-editor \
         -p acacia-audio-media-editor \
         -p acacia-audio-mixer-editor \
         -p acacia-audio-monitor-editor \
@@ -398,7 +398,7 @@ _lint-editor *args:
         --features acacia-animation3d-editor/shell \
         --features acacia-audio-session-editor/runtime \
         --features acacia-audio-session-editor/shell \
-        --features acacia-audio-editor/shell \
+        --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \

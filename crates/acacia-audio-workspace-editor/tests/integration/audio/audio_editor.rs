@@ -13,7 +13,7 @@ use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
 // The package's editor crate, as the editor's generated `package_editors.rs`
 // links it.
-extern crate acacia_audio_editor;
+extern crate acacia_audio_workspace_editor;
 
 const WINDOW: &str = "acacia-audio.window";
 const DOCUMENT: &str = "package://acacia-audio/audio.html";

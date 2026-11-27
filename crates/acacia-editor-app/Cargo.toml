@@ -44,7 +44,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", optional = true }
-acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
+acacia-audio-workspace-editor = { path = "../acacia-audio-workspace-editor", optional = true }
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", optional = true }
 acacia-audio-monitor-editor = { path = "../acacia-audio-monitor-editor", optional = true }
@@ -190,7 +190,7 @@ editor-package-acacia-audio = [
     "acacia-editor-runtime/editor-package-acacia-audio",
     "acacia-editor-ui?/editor-package-acacia-audio",
     "acacia-editor-shaders/acacia-audio",
-    "dep:acacia-audio-editor",
+    "dep:acacia-audio-workspace-editor",
     "dep:acacia-audio-session-editor",
     "dep:acacia-audio-mixer-editor",
     "dep:acacia-audio-media-editor",
@@ -370,7 +370,7 @@ editor-package-acacia-graph = [
     "acacia-graph-editor/host",
     "acacia-graph-editor/shell",
     "acacia-animation3d-editor?/graph",
-    "acacia-audio-editor?/graph",
+    "acacia-audio-workspace-editor?/graph",
     "acacia-audio-media-editor?/graph",
     "dep:acacia-graph-editor",
 ]

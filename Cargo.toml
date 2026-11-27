@@ -158,7 +158,7 @@ members = [
     "crates/acacia-animation3d-editor",
     "crates/acacia-behavior-editor",
     "crates/acacia-audio-authoring-editor",
-    "crates/acacia-audio-editor",
+    "crates/acacia-audio-workspace-editor",
     "crates/acacia-audio-media-editor",
     "crates/acacia-audio-mixer-editor",
     "crates/acacia-audio-monitor-editor",

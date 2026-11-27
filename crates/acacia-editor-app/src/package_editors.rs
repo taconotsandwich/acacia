@@ -8,8 +8,6 @@ extern crate acacia_animation3d_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_authoring_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
-extern crate acacia_audio_editor;
-#[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_media_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_mixer_editor;
@@ -19,6 +17,8 @@ extern crate acacia_audio_monitor_editor;
 extern crate acacia_audio_session_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_spatial_editor;
+#[cfg(feature = "editor-package-acacia-audio")]
+extern crate acacia_audio_workspace_editor;
 #[cfg(feature = "editor-package-acacia-behavior")]
 extern crate acacia_behavior_editor;
 #[cfg(feature = "editor-package-acacia-editor")]

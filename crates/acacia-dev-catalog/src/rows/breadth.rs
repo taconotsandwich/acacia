@@ -261,7 +261,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
             matches!(
                 package,
                 "acacia-animation3d-editor"
-                    | "acacia-audio-editor"
+                    | "acacia-audio-workspace-editor"
                     | "acacia-editor-ui"
                     | "acacia-graph-editor"
                     | "acacia-timeline-editor"

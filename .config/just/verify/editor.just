@@ -66,7 +66,7 @@ editor-workflows: import-fixture-worker
 [metadata("packages=acacia-graph")]
 [metadata("fixtures=import-worker")]
 editor-audio-qualification: import-fixture-worker
-    cargo test -p acacia-audio-editor --features graph --test integration audio_authoring::audio_qualification --locked
+    cargo test -p acacia-audio-workspace-editor --features graph --test integration audio_authoring::audio_qualification --locked
 
 # the editor's live audio client joined to the real Play child
 [private, group("editor")]

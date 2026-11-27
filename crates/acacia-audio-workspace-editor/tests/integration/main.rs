@@ -1,6 +1,6 @@
 //! The audio editor against the processes it works with.
 
-extern crate acacia_audio_editor;
+extern crate acacia_audio_workspace_editor;
 extern crate acacia_editor_ui;
 // The Audio Graph window drives the graph package's routes.
 #[cfg(feature = "graph")]
