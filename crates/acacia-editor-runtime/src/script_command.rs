@@ -1,6 +1,9 @@
 use acacia_editor_play::PlayError;
-use acacia_script_cs::field_map::{FieldMapResource, dynamic_value_to_binary};
-use acacia_scripting_core::{DynamicFieldValue, ManagedScriptStore, ScriptTypeId};
+use acacia_script_fields::field_map::{FieldMapResource, dynamic_value_to_binary};
+use {
+    acacia_script_fields::DynamicFieldValue,
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
+};
 
 use super::session::PlaySession;
 

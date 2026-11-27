@@ -142,11 +142,11 @@ fn captured_dynamic_fields_initialize_a_new_typed_script() {
 #[cfg(feature = "replication")]
 #[test]
 fn native_fields_round_trip_through_the_canonical_script_codec() {
+    use acacia_script_fields::field_map::{
+        canonical_network_schema_id, canonical_script_layout_fingerprint,
+    };
     use acacia_script_rs::replication::{
         capture_script_fields, prepare_script_fields, script_field_metadata,
-    };
-    use acacia_scripting_core::field_map::{
-        canonical_network_schema_id, canonical_script_layout_fingerprint,
     };
     let mut registry = load();
     let mut world = World::new();

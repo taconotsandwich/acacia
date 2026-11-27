@@ -1,17 +1,21 @@
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
     element_fixed_size, validate_dynamic_field_payload,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
 use acacia_scripting_core::script_packet::wire::{
     NonReferencePatch, OwnerKey, OwnerKind, OwnerRevisionRecord, PacketStatus, PacketView,
     PatchOwnerRecord, PatchResult, WireRange,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, ScriptReferenceTable,
+use {
+    acacia_script_fields::field_map::FieldStorage,
+    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+};
+use {
+    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::ManagedScriptStore,
 };
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
@@ -422,7 +426,7 @@ fn script_metadata(
     type_id: u64,
 ) -> PacketResult<(
     &FieldBlobEntry,
-    &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    &acacia_script_fields::field_map::DeterministicFieldIds,
 )> {
     let blob = field_map
         .get_by_id(type_id)
@@ -434,9 +438,9 @@ fn script_metadata(
 }
 
 fn assignment(
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
     field_id: u32,
-) -> PacketResult<&acacia_scripting_core::script_packet::FieldIdAssignment> {
+) -> PacketResult<&acacia_script_fields::field_map::FieldIdAssignment> {
     field_ids
         .assignments()
         .get(field_id.checked_sub(1).unwrap_or(u32::MAX) as usize)

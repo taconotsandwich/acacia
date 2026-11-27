@@ -195,7 +195,7 @@ isolation-runtime-wasm-render-check:
 [private, group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-aarch64-check", "timeout=600", "host=no-std")]
 isolation-engine-no-std-aarch64-check:
-    cargo check -p acacia -p acacia-script-rs -p acacia-script-time -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
+    cargo check -p acacia -p acacia-script-rs -p acacia-script-time -p acacia-script-fields -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
 
 # engine no_std bare linkcheck
 [private, group("feature-isolation")]
@@ -369,7 +369,7 @@ isolation-editor-host-ui-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.scripting-core-default-lint", "timeout=600", "host=per-host")]
 isolation-scripting-core-default-lint:
-    cargo clippy --no-deps -p acacia-scripting-core --all-targets --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-scripting-core -p acacia-script-fields --all-targets --locked -- -D warnings
 
 # loader no-default-features lint
 [private, group("feature-isolation")]

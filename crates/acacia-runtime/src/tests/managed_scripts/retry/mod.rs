@@ -1,7 +1,10 @@
-use acacia_scripting_core::dynamic_script_fields::DynamicFieldValue;
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_script_fields::dynamic_script_fields::DynamicFieldValue;
 use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::{ManagedScriptEntry, PendingScriptFieldOrigin};
+use {acacia_script_fields::PendingScriptFieldOrigin, acacia_scripting_core::ManagedScriptEntry};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 use super::*;
 

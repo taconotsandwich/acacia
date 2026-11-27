@@ -138,7 +138,7 @@ pub fn apply_core_commands(
             }
             CoreCommand::SetParent { child, parent } => {
                 if world.validate_parent_assignment(child, parent).is_ok()
-                    && crate::node_guard::edge_allowed(world, child, parent)
+                    && acacia_script_fields::node_guard::edge_allowed(world, child, parent)
                 {
                     // Defense-in-depth: the FFI setter rejects dimension-edge
                     // violations up front; never wire a violating edge here.
@@ -223,10 +223,10 @@ pub fn apply_core_commands(
                         world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                     {
                         *existing = lt;
-                    } else if crate::node_guard::transform_insert_allowed(
+                    } else if acacia_script_fields::node_guard::transform_insert_allowed(
                         world,
                         entity,
-                        crate::node_guard::DIMENSION_3D,
+                        acacia_script_fields::node_guard::DIMENSION_3D,
                     ) {
                         // The authoritative caller-facing rejection happens at the
                         // FFI setter; this is defense-in-depth so a stale or
@@ -238,10 +238,10 @@ pub fn apply_core_commands(
             }
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::TeleportTransform { entity, transform } => {
-                let status = if !crate::node_guard::transform_insert_allowed(
+                let status = if !acacia_script_fields::node_guard::transform_insert_allowed(
                     world,
                     entity,
-                    crate::node_guard::DIMENSION_3D,
+                    acacia_script_fields::node_guard::DIMENSION_3D,
                 ) {
                     crate::error_buffer::set_last_error(
                         "cannot teleport a node of a different dimension",
@@ -291,10 +291,10 @@ pub fn apply_core_commands(
                         world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
                     {
                         *existing = lt;
-                    } else if crate::node_guard::transform_insert_allowed(
+                    } else if acacia_script_fields::node_guard::transform_insert_allowed(
                         world,
                         entity,
-                        crate::node_guard::DIMENSION_2D,
+                        acacia_script_fields::node_guard::DIMENSION_2D,
                     ) {
                         // Defense-in-depth: the FFI setter is the authoritative
                         // rejection point; never insert a 2D transform onto a

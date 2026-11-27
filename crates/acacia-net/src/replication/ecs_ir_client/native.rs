@@ -1,10 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_script_fields::DynamicScriptFields;
 #[cfg(feature = "native-script-replication")]
 use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields};
-use acacia_scripting_core::DynamicScriptFields;
 #[cfg(feature = "native-script-replication")]
-use acacia_scripting_core::{ScriptFieldSnapshot, ScriptTypeId};
+use {acacia_script_fields::ScriptFieldSnapshot, acacia_scripting_core::ScriptTypeId};
 
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;

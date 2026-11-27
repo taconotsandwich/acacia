@@ -82,4 +82,4 @@ pub fn edge_allowed(world: &World, child: Entity, parent: Entity) -> bool {
 
 #[cfg(test)]
 #[path = "tests/node_guard/mod.rs"]
-pub(crate) mod tests;
+mod tests;

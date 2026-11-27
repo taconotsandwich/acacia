@@ -279,8 +279,8 @@ pub struct EditorState {
     history: CommandHistory,
     component_manifest: Option<DescriptorManifest>,
     reference_type_defaults: HashMap<u64, SerializedReferenceTypeDefaults>,
-    reference_owner_layouts: HashMap<u64, acacia_scripting_core::field_map::FieldBlobEntry>,
-    reference_schema: Option<std::sync::Arc<acacia_scripting_core::ReferenceSchema>>,
+    reference_owner_layouts: HashMap<u64, acacia_script_fields::field_map::FieldBlobEntry>,
+    reference_schema: Option<std::sync::Arc<acacia_script_fields::ReferenceSchema>>,
     /// Short names of the data-asset types harvested by the last script build, in
     /// manifest order. Cached so the snapshot can expose the "New Data Asset" type
     /// list without re-reading `data_manifest.json` on every snapshot; refreshed

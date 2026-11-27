@@ -6,7 +6,6 @@ use acacia_ecs::{Resource, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
     PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
@@ -15,6 +14,10 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
     FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap, StatusCode,
     script_commands,
+};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
 };
 
 use super::{detach_from_bound_world, detach_from_world};

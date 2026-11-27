@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::{ChangeReader, Resource, World};
-use acacia_scripting_core::fixed_field_blob::current_fixed_field_blob_generation;
+use acacia_script_fields::fixed_field_blob::current_fixed_field_blob_generation;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{DispatchFixedBlob, DispatchPhaseEntry};
 use acacia_scripting_core::script_slot::ScriptSlot;

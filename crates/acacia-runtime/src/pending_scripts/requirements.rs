@@ -8,7 +8,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::IncludeInactive;
-use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields, ScriptTypeId, ScriptTypeMap};
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId, ScriptTypeMap},
+};
 
 use super::script_type_id_from_name;
 

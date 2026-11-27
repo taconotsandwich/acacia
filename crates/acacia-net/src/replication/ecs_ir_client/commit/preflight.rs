@@ -7,8 +7,11 @@ use super::super::plan::{BatchPlan, EntityPlan, EntityTarget, ScriptStorageValue
 use crate::core::net::ConnectionId;
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
-use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable, ScriptTypeId};
 use std::collections::BTreeMap;
+use {
+    acacia_script_fields::ScriptReferenceTable,
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
+};
 
 pub(in super::super) fn preflight_commit_batch(
     world: &World,

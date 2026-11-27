@@ -6,11 +6,11 @@ use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
+use acacia_script_fields::ScriptReferenceField;
 use acacia_script_manifest::{
     FieldContainer, FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA,
     ScriptJson, ScriptManifestJson,
 };
-use acacia_scripting_core::ScriptReferenceField;
 
 use super::{document_script_reference_fields, field_kind_json, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};

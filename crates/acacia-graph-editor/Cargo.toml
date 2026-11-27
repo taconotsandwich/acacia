@@ -108,7 +108,7 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }

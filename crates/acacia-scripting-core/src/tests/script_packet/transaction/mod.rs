@@ -180,7 +180,9 @@ fn full_commit_handle_identity_and_global_aliases_are_rejected() {
 
 #[test]
 fn commit_validation_is_stateful_and_digest_exact() {
-    let table = ScriptReferenceTable::new(Arc::new(ReferenceSchema::empty()));
+    let table = ScriptReferenceTable::new(
+        acacia_script_fields::field_map::FieldMapResource::new().reference_schema(),
+    );
     let owner = table.owner();
     let retirements = Vec::new();
     let retirement_digest = digest_retirements(PlanDigest::new(1, 2), &retirements).unwrap();
@@ -219,7 +221,9 @@ fn commit_validation_is_stateful_and_digest_exact() {
 
 #[test]
 fn validated_commit_leaves_the_retryable_transaction_fetched() {
-    let table = ScriptReferenceTable::new(Arc::new(ReferenceSchema::empty()));
+    let table = ScriptReferenceTable::new(
+        acacia_script_fields::field_map::FieldMapResource::new().reference_schema(),
+    );
     let owner = table.owner();
     let retirements = Vec::new();
     let digest = PlanDigest::new(1, 2);

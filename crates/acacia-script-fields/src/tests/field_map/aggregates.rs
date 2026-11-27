@@ -2,7 +2,7 @@
 /// and the parent must stay a thin re-export entrypoint, not host the logic.
 #[test]
 fn field_map_module_is_split() {
-    let parent = include_str!("../../field_map.rs");
+    let parent = include_str!("../../field_map/reflection.rs");
     assert!(parent.contains("mod types;"));
     assert!(parent.contains("mod container;"));
     assert!(parent.contains("mod fixed_blob;"));

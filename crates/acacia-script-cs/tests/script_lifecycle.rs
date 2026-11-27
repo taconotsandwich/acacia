@@ -14,12 +14,18 @@ use acacia_script_cs::hosting::bridge::{CoreClrHost, managed_types};
 use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_script_cs::systems::script_update;
-use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptReferenceFieldRegistry};
+use {
+    acacia_script_fields::ScriptReferenceFieldRegistry,
+    acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore},
+};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 type TestSerializationInitFn = extern "C" fn() -> i32;
 type VerifySerializerCompositionFn = extern "C" fn() -> i32;

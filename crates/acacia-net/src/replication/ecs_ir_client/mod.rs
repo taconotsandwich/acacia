@@ -36,9 +36,9 @@ use acacia_scripting_core::managed_dispatch::{
 #[cfg(test)]
 use acacia_core::ComponentTypeId;
 #[cfg(test)]
-use acacia_scripting_core::field_map::{DynamicFieldDefault, FieldBlobEntry, FieldMapResource};
+use acacia_script_fields::field_map::{DynamicFieldDefault, FieldBlobEntry, FieldMapResource};
 #[cfg(test)]
-use acacia_scripting_core::reference_table::ScriptReferenceTable;
+use acacia_script_fields::reference_table::ScriptReferenceTable;
 #[cfg(test)]
 use acacia_scripting_core::script_packet::OwnerKey;
 #[cfg(test)]
@@ -46,12 +46,14 @@ use acacia_scripting_core::script_teardown::{
     fire_entity_reference_teardown, fire_entity_script_teardown,
 };
 #[cfg(test)]
-use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptEntry, ManagedScriptStore,
-    PendingScriptFieldOrigin, PendingScriptFields, ScriptTypeId, ScriptTypeMap,
-};
-#[cfg(test)]
 use std::collections::BTreeSet;
+#[cfg(test)]
+use {
+    acacia_script_fields::{
+        DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
+    },
+    acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeId, ScriptTypeMap},
+};
 
 use crate::core::net::ConnectionId;
 

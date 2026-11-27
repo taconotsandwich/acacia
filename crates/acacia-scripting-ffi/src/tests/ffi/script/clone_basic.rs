@@ -252,7 +252,7 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
                 .set(
                     TYPE_ID.0,
                     "label".to_string(),
-                    acacia_scripting_core::DynamicFieldValue::binary(b"source-label".to_vec()),
+                    acacia_script_fields::DynamicFieldValue::binary(b"source-label".to_vec()),
                 );
         });
         let mut pending = PendingScriptFields::default();

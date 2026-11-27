@@ -156,7 +156,7 @@ pub(crate) fn preloaded_named_field_map(
     let behavior_manifest_bytes =
         std::fs::read(path.parent().unwrap().join("behavior_manifest.json"))
             .expect("read behavior-manifest fixture");
-    let resource = acacia_scripting_core::field_map::parse_named_field_map(
+    let resource = acacia_script_fields::field_map::parse_named_field_map(
         &field_map_bytes,
         &behavior_manifest_bytes,
     )
@@ -175,7 +175,7 @@ pub(crate) fn field_map_layout(
 
 pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> FieldMapResource {
     FieldMapResource::from_entries(vec![
-        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,

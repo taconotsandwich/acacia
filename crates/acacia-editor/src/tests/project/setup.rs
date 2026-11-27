@@ -5,9 +5,7 @@ use crate::state::{
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
-use acacia_scripting_core::field_map::{
-    seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,
-};
+use acacia_script_fields::field_map::{seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1};
 use uuid::Uuid;
 
 fn test_import_action(

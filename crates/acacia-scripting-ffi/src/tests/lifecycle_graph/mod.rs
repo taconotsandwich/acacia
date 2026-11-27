@@ -14,7 +14,6 @@ use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::{
     MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
     PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
@@ -23,6 +22,10 @@ use acacia_scripting_core::script_packet::{
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
     ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap,
+};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
 };
 
 use super::event_test_support::{hold_bits, hold_until_overlap, holds};

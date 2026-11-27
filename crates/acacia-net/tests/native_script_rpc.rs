@@ -18,11 +18,14 @@ use acacia_script_rs::{
     install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component,
     register_script_components, script,
 };
-use acacia_scripting_core::{
-    PendingScriptFields, ScriptTypeId,
-    script_commands::{DeferredWorldScope, flush_core_commands},
-};
 use std::sync::Arc;
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{
+        ScriptTypeId,
+        script_commands::{DeferredWorldScope, flush_core_commands},
+    },
+};
 
 const PEER: ConnectionId = ConnectionId(7);
 const SCRIPT: &str = concat!(env!("CARGO_CRATE_NAME"), "::Player");

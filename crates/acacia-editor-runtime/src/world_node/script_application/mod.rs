@@ -4,10 +4,13 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{NodeComponentRegistry, NodeData, materialize_node_reference_table};
-use acacia_script_cs::field_map::FieldMapResource;
-use acacia_scripting_core::{
-    FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, PendingScriptFields,
-    ScriptReferenceTable, ScriptTypeId, ScriptTypeMap, StatusCode,
+use acacia_script_fields::field_map::FieldMapResource;
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{
+        FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeId, ScriptTypeMap,
+        StatusCode,
+    },
 };
 
 mod desired;
@@ -242,7 +245,7 @@ pub(super) fn apply_script_application(
                 dynamic.set(
                     desired.type_id.0,
                     name.clone(),
-                    acacia_scripting_core::DynamicFieldValue::binary(bytes.clone()),
+                    acacia_script_fields::DynamicFieldValue::binary(bytes.clone()),
                 );
             }
             if existing.gc_handle == 0 {

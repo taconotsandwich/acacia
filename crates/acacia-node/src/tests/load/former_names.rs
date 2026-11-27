@@ -57,7 +57,7 @@ fn renamed_reference_fields_and_aggregate_leaves_load_from_former_keys_and_save_
     let loaded = load_node_file(&mut world, &setup_registry(), &source).unwrap();
     let entity = loaded.all_entities[0];
     let table = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+        .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
         .unwrap();
     assert_eq!(
         table.len(),
@@ -65,7 +65,7 @@ fn renamed_reference_fields_and_aggregate_leaves_load_from_former_keys_and_save_
         "roots stored under former keys keep their references reachable"
     );
     let first = table
-        .get(acacia_scripting_core::ReferenceId::new(1).unwrap())
+        .get(acacia_script_fields::ReferenceId::new(1).unwrap())
         .unwrap();
     assert!(first.dynamic().contains_key("Array"));
     assert!(!first.dynamic().contains_key("OldArray"));

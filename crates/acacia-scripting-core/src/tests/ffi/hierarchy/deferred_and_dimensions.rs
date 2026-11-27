@@ -47,7 +47,7 @@ impl acacia_ecs::Component for TestDim {
 fn setup_marked() -> World {
     let mut world = setup();
     world.register_component::<TestDim>("TestDimHierarchy");
-    world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
+    world.insert_resource(crate::node_guard_tests::test_hooks(|world, entity| {
         if !world.is_alive(entity) {
             return None;
         }
@@ -74,8 +74,8 @@ fn parent_of(world: &World, child: FfiEntity) -> Option<acacia_core::Entity> {
 fn immediate_set_parent_mismatched_dimensions_rejected() {
     let mut world = setup_marked();
     let child = enter_world(&mut world, |scope| {
-        let parent = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_2D));
-        let child = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_3D));
+        let parent = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_2D));
+        let child = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_3D));
 
         assert_eq!(
             acacia_entity_set_parent(child, parent),
@@ -93,8 +93,8 @@ fn immediate_set_parent_mismatched_dimensions_rejected() {
 fn immediate_set_parent_dimensional_under_general_allowed() {
     let mut world = setup_marked();
     let (child, parent) = enter_world(&mut world, |scope| {
-        let parent = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_GENERAL));
-        let child = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_3D));
+        let parent = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_GENERAL));
+        let child = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_3D));
 
         assert_eq!(acacia_entity_set_parent(child, parent), StatusCode::Ok);
         (child, parent)
@@ -111,15 +111,15 @@ fn immediate_set_parent_dimensional_under_general_allowed() {
 fn immediate_set_parent_valid_edges_allowed() {
     let mut world = setup_marked();
     let (d3_child, d3_parent, general_child) = enter_world(&mut world, |scope| {
-        let d3_parent = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_3D));
-        let d3_child = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_3D));
+        let d3_parent = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_3D));
+        let d3_child = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_3D));
         assert_eq!(
             acacia_entity_set_parent(d3_child, d3_parent),
             StatusCode::Ok
         );
 
         let general_child =
-            scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_GENERAL));
+            scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_GENERAL));
         assert_eq!(
             acacia_entity_set_parent(general_child, d3_parent),
             StatusCode::Ok
@@ -147,8 +147,8 @@ fn deferred_set_parent_mismatched_dimensions_rejected() {
 
     let mut world = setup_marked();
     enter_world(&mut world, |scope| {
-        let parent = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_2D));
-        let child = scope.with_mut(|world| spawn_dim(world, crate::node_guard::DIMENSION_3D));
+        let parent = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_2D));
+        let child = scope.with_mut(|world| spawn_dim(world, acacia_script_fields::node_guard::DIMENSION_3D));
 
         enter_deferred();
         begin_script_overlay();

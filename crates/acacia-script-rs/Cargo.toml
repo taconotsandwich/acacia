@@ -22,7 +22,7 @@ std = [
     "acacia-core/std",
     "acacia-dylib?/std",
     "acacia-ecs/std",
-    "acacia-scripting-core/std",
+    "acacia-scripting-core/std", "acacia-script-fields/std",
     "acacia-script-time/std",
     "acacia-loader?/std",
     "acacia-tree/std",
@@ -37,7 +37,7 @@ std = [
     "uuid/js",
 ]
 plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
-replication = ["std", "acacia-scripting-core/managed-data"]
+replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points its
 # entries at this image's own copy of `acacia_scripting_core::assets`, which is
 # what the image that owns the process-global asset handle table wants. A plugin
@@ -65,13 +65,13 @@ dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node?/dimension-2d",
     "acacia-scripting-ffi?/dimension-2d",
-    "acacia-scripting-core/dimension-2d",
+    "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node?/dimension-3d",
     "acacia-scripting-ffi?/dimension-3d",
-    "acacia-scripting-core/dimension-3d",
+    "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
 ]
 
 [dependencies]
@@ -85,6 +85,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, optional = true }
 acacia-script-time = { path = "../acacia-script-time", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
@@ -109,6 +110,7 @@ rayon = { workspace = true }
 # the AVAL table payload the runtime actually feeds the thunk, encoded with the
 # same codec the pack/staging path uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 toml = { workspace = true, features = ["parse", "display"] }
 # The tree interop tests mirror the managed fixture types, math leaves and serde types.
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }

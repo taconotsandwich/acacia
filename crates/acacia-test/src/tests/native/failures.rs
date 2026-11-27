@@ -1,13 +1,13 @@
 use super::*;
 use crate::{TestCommand, TestStatus};
 use acacia_ecs::{Entity, World};
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{FixedUpdate, Update, script};
 use acacia_script_rs::{
     NativeScriptRegistry, attach_pending_native_scripts, register_script_components,
     run_native_fixed_update, run_native_update,
 };
 use acacia_script_time::time::TimeResource;
-use acacia_scripting_core::PendingScriptFields;
 
 #[script]
 #[derive(Clone, Default)]

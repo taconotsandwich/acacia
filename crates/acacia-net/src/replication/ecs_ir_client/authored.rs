@@ -1,7 +1,7 @@
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FieldBlobEntry, dynamic_value_to_binary, try_apply_value_table_to_blob,
 };
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, PendingScriptFields};
+use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, PendingScriptFields};
 
 use super::EcsIrClientApplyError;
 

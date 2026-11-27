@@ -198,6 +198,7 @@ _lint-runtime *args:
         -p acacia-script-time \
         -p acacia-script-rs-derive \
         -p acacia-scripting-build \
+        -p acacia-script-fields \
         -p acacia-scripting-core \
         -p acacia-scripting-ffi \
         -p acacia-scripting-tools \

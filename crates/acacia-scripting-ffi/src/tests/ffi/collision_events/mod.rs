@@ -1,8 +1,11 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 mod registry;
 

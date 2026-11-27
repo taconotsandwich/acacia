@@ -191,7 +191,7 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
             .world
             .get_component::<ScriptReferenceTable>(fixture.entity)
             .unwrap()
-            .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+            .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
             .is_some()
     );
 }

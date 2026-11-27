@@ -241,7 +241,7 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
     enter_world(&mut world, |scope| {
         let type_id = field_map_script_type_id();
         let entry =
-            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                 type_id: type_id.0,
                 layout_fingerprint: 0,
                 network_schema_id: 0,
@@ -271,7 +271,7 @@ fn field_map_load_after_register_updates_layout() {
     enter_world(&mut world, |scope| {
         let type_id = field_map_script_type_id();
         let entry =
-            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                 type_id: type_id.0,
                 layout_fingerprint: 0,
                 network_schema_id: 0,

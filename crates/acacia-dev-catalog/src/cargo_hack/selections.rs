@@ -23,7 +23,7 @@ pub(super) fn bare(package: &str) -> Option<&'static [&'static str]> {
             "scripting",
         ]),
         "acacia-script-rs" => Some(&["plugin", "dimension-2d", "dimension-3d"]),
-        "acacia-scripting-core" => Some(&["dimension-2d", "dimension-3d"]),
+        "acacia-script-fields" | "acacia-scripting-core" => Some(&["dimension-2d", "dimension-3d"]),
         "acacia-script-time" => Some(&["host-time"]),
         "acacia-dylib" => Some(&["host-symbol"]),
         "acacia-boot" => Some(&["bare", "dimension-2d", "dimension-3d", "tracing-max-off"]),
@@ -58,6 +58,7 @@ pub(super) fn desktop(package: &str, target: Target) -> Vec<&'static str> {
             "dimension-3d",
         ],
         "acacia-script-rs" => &["std", "plugin", "assets", "dimension-2d", "dimension-3d"],
+        "acacia-script-fields" => &["std", "managed", "dimension-2d", "dimension-3d"],
         "acacia-scripting-core" => &["std", "assets", "managed", "dimension-2d", "dimension-3d"],
         "acacia-script-time" => &["std", "host-time", "managed"],
         "acacia-loader" => &[

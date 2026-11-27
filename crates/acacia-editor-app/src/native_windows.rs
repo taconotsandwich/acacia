@@ -6,7 +6,7 @@ use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
 use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows,

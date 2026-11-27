@@ -86,7 +86,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     world.nodes[0].instance = Some("assets/hero.glb#node.acacia".into());
 
     let registry = NodeComponentRegistry::new();
-    let script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::default();
+    let script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::default();
     let (out, _logs) = canonicalize_file(
         &world,
         &registry,

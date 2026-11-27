@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_core::Resource;
+use acacia_script_fields::{DynamicScriptFields, ReferenceId, ReferencePayload};
 use acacia_scripting_core::script_packet::limits::{
     MAX_ACTIVE_TRANSACTIONS_PER_TABLE_OR_SOURCE, MAX_ACTIVE_TRANSACTIONS_PER_WORLD,
     MAX_STAGED_TRANSACTION_BYTES, MAX_STAGED_WORLD_BYTES,
@@ -9,7 +10,6 @@ use acacia_scripting_core::script_packet::transaction::{
     PlanDigest, PreparedReferenceTransaction, PreparedTransactionError,
 };
 use acacia_scripting_core::script_packet::wire::{Digest128, OwnerKey, PacketStatus};
-use acacia_scripting_core::{DynamicScriptFields, ReferenceId, ReferencePayload};
 
 use super::decode::{PacketFailure, PacketResult};
 use super::owner::{PreparedOwnerRevisionCommit, ScriptOwnerIdentity};

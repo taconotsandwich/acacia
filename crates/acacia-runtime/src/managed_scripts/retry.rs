@@ -1,6 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
-use acacia_scripting_core::{ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields};
+use {
+    acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
+    acacia_scripting_core::ManagedScriptStore,
+};
 
 #[derive(Clone)]
 pub(super) struct ManagedScriptRetrySnapshot {

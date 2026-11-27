@@ -44,7 +44,7 @@ impl acacia_ecs::Component for TestDim {
 }
 
 fn insert_flush_dim_hooks(world: &mut World) {
-    world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
+    world.insert_resource(crate::node_guard_tests::test_hooks(|world, entity| {
         if !world.is_alive(entity) {
             return None;
         }
@@ -82,7 +82,10 @@ fn flush_set_transform_on_general_node_inserts_nothing() {
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
-    world.add_component(entity, TestDim(crate::node_guard::DIMENSION_GENERAL));
+    world.add_component(
+        entity,
+        TestDim(acacia_script_fields::node_guard::DIMENSION_GENERAL),
+    );
 
     push_command(CoreCommand::SetTransform {
         entity,
@@ -104,7 +107,10 @@ fn flush_set_transform_on_3d_node_inserts() {
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
-    world.add_component(entity, TestDim(crate::node_guard::DIMENSION_3D));
+    world.add_component(
+        entity,
+        TestDim(acacia_script_fields::node_guard::DIMENSION_3D),
+    );
 
     push_command(CoreCommand::SetTransform {
         entity,
@@ -123,9 +129,15 @@ fn flush_set_parent_rejects_mismatched_edge() {
     insert_flush_dim_hooks(&mut world);
     world.register_component::<TestDim>("TestDimFlush");
     let parent = world.spawn();
-    world.add_component(parent, TestDim(crate::node_guard::DIMENSION_2D));
+    world.add_component(
+        parent,
+        TestDim(acacia_script_fields::node_guard::DIMENSION_2D),
+    );
     let child = world.spawn();
-    world.add_component(child, TestDim(crate::node_guard::DIMENSION_3D));
+    world.add_component(
+        child,
+        TestDim(acacia_script_fields::node_guard::DIMENSION_3D),
+    );
 
     push_command(CoreCommand::SetParent { child, parent });
     flush_core_commands(&mut world);

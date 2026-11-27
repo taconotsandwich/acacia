@@ -1,23 +1,28 @@
 pub(crate) use acacia_ecs::world::World;
-pub(crate) use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 pub(crate) use acacia_scripting_core::script_slot::ScriptSlot;
 pub(crate) use acacia_scripting_core::script_type_map::ScriptTypeMap;
-pub(crate) use acacia_scripting_core::{
-    DynamicFieldEncoding, ManagedScriptEntry, ManagedScriptStore, NativeScriptClaims,
-    PendingScriptFields, ScriptQuarantine, ScriptReferenceTable,
+pub(crate) use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
+pub(crate) use {
+    acacia_script_fields::{DynamicFieldEncoding, PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{
+        ManagedScriptEntry, ManagedScriptStore, NativeScriptClaims, ScriptQuarantine,
+    },
 };
 
 pub(crate) use crate::ffi::entity_ext::acacia_entity_destroy_deferred;
 pub(crate) use crate::ffi::node::{acacia_node_destroy, acacia_node_destroy_deferred};
 pub(crate) use crate::ffi::script::*;
-pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
-pub(crate) use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
-pub(crate) use acacia_scripting_core::ffi::world_ptr::{WorldScope, cross_world, enter_world};
-pub(crate) use acacia_scripting_core::field_map::{
+pub(crate) use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault,
     DynamicFieldEntry, DynamicFieldKind, FIELD_MAP_V1, FieldBlobEntry, FieldEntry,
     FieldMapResource, dynamic_binary_to_value,
 };
+pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
+pub(crate) use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
+pub(crate) use acacia_scripting_core::ffi::world_ptr::{WorldScope, cross_world, enter_world};
 pub(crate) use acacia_scripting_core::script_commands;
 pub(crate) use acacia_scripting_core::script_packet::{
     DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
@@ -99,7 +104,7 @@ pub(crate) fn script_attachment_identity(
 pub(crate) fn script_dynamic_fields(
     world: &World,
     entity: acacia_core::Entity,
-) -> acacia_ecs::Borrow<'_, acacia_scripting_core::DynamicScriptFields> {
+) -> acacia_ecs::Borrow<'_, acacia_script_fields::DynamicScriptFields> {
     acacia_ecs::Borrow::map(world.resource::<ManagedScriptStore>(), |store| {
         store
             .dynamic_fields(entity)

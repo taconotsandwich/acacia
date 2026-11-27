@@ -10,7 +10,7 @@
 use crate::test_prelude::*;
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
-use acacia_scripting_core::{PendingScriptFields, ScriptTypeId};
+use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ScriptTypeId};
 
 use crate::registry::NativeScriptRegistry;
 use crate::registry::records::ScriptRecord;

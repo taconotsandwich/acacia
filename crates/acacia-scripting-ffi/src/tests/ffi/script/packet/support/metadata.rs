@@ -27,7 +27,7 @@ pub(crate) fn field_map_metadata(
                     bytes: 0i32.to_le_bytes().to_vec(),
                 });
             }
-            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                 network_schema_id: 0,
                 type_id: *type_id,
                 layout_fingerprint: 0,
@@ -88,49 +88,47 @@ pub(crate) fn field_map_metadata(
             });
         }
     }
-    acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
-        FieldMapMetadata {
-            script_types: scripts,
-            reference_types: vec![ReferenceTypeEntry {
+    acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+        script_types: scripts,
+        reference_types: vec![ReferenceTypeEntry {
+            full_name: "Packet.Reference".to_owned(),
+            factory_eligible: true,
+            field_blob: FieldBlobEntry {
+                network_schema_id: 0,
+                type_id: REFERENCE_TYPE,
+                layout_fingerprint: 0,
+                blob_size: 16,
+                blob_alignment: 8,
+                fields: vec![
+                    FieldEntry {
+                        former_names: Vec::new(),
+                        replication: Default::default(),
+                        type_tag: DYNAMIC_TAG_I32,
+                        ecs_offset: 0,
+                        name: "Value".to_owned(),
+                    },
+                    FieldEntry {
+                        former_names: Vec::new(),
+                        replication: Default::default(),
+                        type_tag: FIELD_TAG_REFERENCE_RID,
+                        ecs_offset: 8,
+                        name: "Child".to_owned(),
+                    },
+                ],
+                dynamic_fields: Vec::new(),
+                default_blob: vec![0; 16],
+                dynamic_defaults: Vec::new(),
+            },
+        }],
+        reference_contracts: vec![ReferenceContract {
+            declared_type: "Packet.IReference".to_owned(),
+            implementers: vec![ReferenceImplementer {
                 full_name: "Packet.Reference".to_owned(),
-                factory_eligible: true,
-                field_blob: FieldBlobEntry {
-                    network_schema_id: 0,
-                    type_id: REFERENCE_TYPE,
-                    layout_fingerprint: 0,
-                    blob_size: 16,
-                    blob_alignment: 8,
-                    fields: vec![
-                        FieldEntry {
-                            former_names: Vec::new(),
-                            replication: Default::default(),
-                            type_tag: DYNAMIC_TAG_I32,
-                            ecs_offset: 0,
-                            name: "Value".to_owned(),
-                        },
-                        FieldEntry {
-                            former_names: Vec::new(),
-                            replication: Default::default(),
-                            type_tag: FIELD_TAG_REFERENCE_RID,
-                            ecs_offset: 8,
-                            name: "Child".to_owned(),
-                        },
-                    ],
-                    dynamic_fields: Vec::new(),
-                    default_blob: vec![0; 16],
-                    dynamic_defaults: Vec::new(),
-                },
+                type_id: REFERENCE_TYPE,
             }],
-            reference_contracts: vec![ReferenceContract {
-                declared_type: "Packet.IReference".to_owned(),
-                implementers: vec![ReferenceImplementer {
-                    full_name: "Packet.Reference".to_owned(),
-                    type_id: REFERENCE_TYPE,
-                }],
-            }],
-            reference_bindings: bindings,
-        },
-    )
+        }],
+        reference_bindings: bindings,
+    })
     .expect("seal packet reference metadata")
 }
 

@@ -7,7 +7,7 @@ use acacia_file_lock::FileLock;
 use acacia_project::native_plugins::{
     PrebuiltNativePlugin, prebuilt_native_plugins, resolve_native_plugins_for_target,
 };
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
+use acacia_script_fields::ScriptReferenceFieldRegistry;
 use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::platform::{BuildProfile, TargetPlatform};

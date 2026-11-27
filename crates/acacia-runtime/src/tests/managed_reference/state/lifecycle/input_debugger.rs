@@ -7,7 +7,7 @@ fn input_handler_inspection_follows_the_owned_session_across_reload_and_exit() {
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
     let field_map =
-        acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path()).unwrap();
+        acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).unwrap();
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);

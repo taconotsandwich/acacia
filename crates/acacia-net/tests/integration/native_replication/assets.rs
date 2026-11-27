@@ -34,7 +34,7 @@ fn asset_spawns_preserve_authored_fields_and_hierarchy_before_native_awake() {
             );
             target
                 .world
-                .resource_mut::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+                .resource_mut::<acacia_script_fields::ScriptReferenceFieldRegistry>()
                 .register_script("Game.Health", vec![])
                 .unwrap();
         }

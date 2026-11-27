@@ -4,7 +4,7 @@ use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
     NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node,
 };
-use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields};
+use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ManagedScriptStore};
 
 use super::session::PlaySession;
 

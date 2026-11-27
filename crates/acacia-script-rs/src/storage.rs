@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
-use acacia_scripting_core::native_script_fields::{
+use acacia_script_fields::native_script_fields::{
     NativeScriptFieldReader, NativeScriptFieldReaders,
 };
 

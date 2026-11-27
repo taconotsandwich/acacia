@@ -3,7 +3,7 @@ use acacia_core::__private::collections::HashMap;
 use super::*;
 
 #[cfg(feature = "managed-scripting")]
-use acacia_scripting_core::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource};
 
 pub(super) fn header() -> crate::file::NodeHeader {
     crate::file::NodeHeader {
@@ -90,7 +90,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
 #[cfg(feature = "managed-scripting")]
 pub(super) fn renamed_field_map(former_names: &[&str]) -> FieldMapResource {
     let mut map = FieldMapResource::from_entries(vec![
-        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: 1,
             layout_fingerprint: 0,
@@ -131,7 +131,7 @@ pub(super) fn expand_with_field_map(
     resolver: &mut dyn NodeInstanceResolver,
     field_map: &FieldMapResource,
 ) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
-    let script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     let schemas = ScriptSchemas {
         field_map: Some(field_map),
         script_fields: &script_fields,

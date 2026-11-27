@@ -51,8 +51,8 @@ use std::time::Duration;
 
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::Value;
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_time::time::TimeResource;
-use acacia_scripting_core::PendingScriptFields;
 
 use self::fixtures::{TICKER, TRAIL};
 use super::{run_native_boot_attach, wire_native_rust_scripts};

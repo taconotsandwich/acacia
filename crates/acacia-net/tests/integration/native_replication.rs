@@ -19,19 +19,21 @@ use acacia_net::replication::script::{
     ScriptSnapshot, decode_script_snapshot, discover_world_script_replication_catalog,
     encode_script_snapshot,
 };
+use acacia_script_fields::field_map::{
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    seal_script_layout_fingerprint,
+};
 use acacia_script_rs::{
     Awake, NativeScriptRegistry, OnDestroy, ScriptCtx, attach_pending_native_scripts,
     install_native_script_teardown_observer, read_component, register_script_components, script,
 };
-use acacia_scripting_core::field_map::{
-    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
-    seal_script_layout_fingerprint,
-};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields,
-    ScriptDispatchScope, ScriptMutationBatch, ScriptReferenceTable, ScriptSlot, ScriptTypeId,
-    ScriptTypeMap,
+use {
+    acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptDispatchScope,
+        ScriptMutationBatch, ScriptSlot, ScriptTypeId, ScriptTypeMap,
+    },
 };
 
 const PEER: ConnectionId = ConnectionId(7);

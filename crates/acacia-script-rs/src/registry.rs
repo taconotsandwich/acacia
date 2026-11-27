@@ -38,9 +38,12 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_binary::Value;
 use acacia_ecs::{Access, ComponentTypeId};
-use acacia_scripting_core::{
-    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
-    ScriptReferenceValueShape, ScriptTypeId,
+use {
+    acacia_script_fields::{
+        ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+        ScriptReferenceValueShape,
+    },
+    acacia_scripting_core::{CallbackMask, ScriptTypeId},
 };
 
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
@@ -69,7 +72,7 @@ use manifest::callback_index;
 /// [`FieldKind`].
 #[derive(Clone, PartialEq, Debug)]
 pub struct ScriptFieldInfo {
-    pub replication: acacia_scripting_core::ReplicationPolicy,
+    pub replication: acacia_script_fields::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: String,
     /// The field's editor kind. For a list or set field this is the *element*

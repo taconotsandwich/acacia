@@ -1,40 +1,24 @@
-//! Loader for the strict v1 `field_map.bin` metadata emitted from shipped woven
-//! IL. Each entry describes a script type's ECS-backed serialized field blob
-//! layout and its canonical layout fingerprint.
-//!
-//! The implementation is split by concern into focused submodules; this
-//! entrypoint wires them together and defines the public field-map surface.
-//!
-//! - [`types`]: value types, tag constants, format version, and `u64` helpers.
-//! - [`container`]: the `ACSF` header + blob-table parser (`load`/`parse_field_map`).
-//! - [`fixed_blob`]: fixed-layout blob <-> Acacia values.
-//! - [`dynamic_field`]: variable-size field wire format <-> Acacia values.
-//! - [`array_element`]: in-place element access over the array/list payload.
-//! - [`hash_collection`]: indexed dictionary/hash-set payload access.
-//! - [`cursor`]: little-endian byte-cursor primitives.
-//! - [`resource`]: the ECS `FieldMapResource` world resource.
-
-#[path = "field_map/array_element.rs"]
+#[path = "array_element.rs"]
 mod array_element;
-#[path = "field_map/authored_normalization.rs"]
+#[path = "authored_normalization.rs"]
 mod authored_normalization;
-#[path = "field_map/container.rs"]
+#[path = "container.rs"]
 mod container;
-#[path = "field_map/cursor.rs"]
+#[path = "cursor.rs"]
 mod cursor;
-#[path = "field_map/dynamic_field.rs"]
+#[path = "dynamic_field.rs"]
 mod dynamic_field;
-#[path = "field_map/fixed_blob.rs"]
+#[path = "fixed_blob.rs"]
 mod fixed_blob;
-#[path = "field_map/hash_collection.rs"]
+#[path = "hash_collection.rs"]
 mod hash_collection;
-#[path = "field_map/resource.rs"]
+#[path = "resource.rs"]
 mod resource;
-#[path = "field_map/types.rs"]
+#[path = "types.rs"]
 mod types;
 
 #[cfg(test)]
-#[path = "tests/field_map/mod.rs"]
+#[path = "../tests/field_map/mod.rs"]
 mod tests;
 
 pub use types::{
@@ -191,8 +175,6 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     contracts: &[ReferenceContract],
     bindings: &[ReferenceBinding],
 ) -> Result<u64, String> {
-    use crate::script_packet::revision::{DeterministicFieldIds, FieldStorage};
-
     let assignments = DeterministicFieldIds::from_blob(entry)
         .map_err(|error| format!("invalid network field IDs: {error}"))?;
     let selected_count = assignments
@@ -519,3 +501,9 @@ fn record_fixture_layout_signature(
     }
     Ok(())
 }
+
+include!("field_ids.rs");
+
+#[cfg(test)]
+#[path = "../tests/field_map/field_ids.rs"]
+mod field_id_tests;

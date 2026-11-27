@@ -280,7 +280,7 @@ fn verify_compiled_client_prediction(
     let method = ActorMirror::rpc_methods()[0];
     let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
     let entity = server.world.spawn();
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.scripts.insert(
         entry.name().as_str().to_owned(),
         acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),

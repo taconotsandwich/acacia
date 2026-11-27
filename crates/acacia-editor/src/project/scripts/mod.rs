@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_node::{NodeFile, node_instance::OverrideDelta, normalize_node_file_script_fields};
-use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
+use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 
 use crate::state::SerializedReferenceEditorMetadata;
 

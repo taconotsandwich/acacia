@@ -1,16 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldMapResource, element_fixed_size, validate_dynamic_field_payload,
 };
-use acacia_scripting_core::reference_table::{
+use acacia_script_fields::reference_table::{
     DetachedReferenceNode, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource,
     ReferenceOwnerId, ReferencePayload, ReferenceRoot,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::limits::ensure_owner_payload_bytes;
-use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
 use acacia_scripting_core::script_packet::transaction::PreparedReferenceTransaction;
 use acacia_scripting_core::script_packet::wire::{
     AdoptionField, AdoptionNode, MutationPatch, OwnerKind, PATCH_FLAG_DETACHED_REFERENCE_IDS,
@@ -19,9 +18,15 @@ use acacia_scripting_core::script_packet::wire::{
     WireRange, WireRecord,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, PendingScriptFields,
-    ScriptReferenceTable,
+use {
+    acacia_script_fields::field_map::FieldStorage,
+    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+};
+use {
+    acacia_script_fields::{
+        DynamicFieldValue, DynamicScriptFields, PendingScriptFields, ScriptReferenceTable,
+    },
+    acacia_scripting_core::ManagedScriptStore,
 };
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};

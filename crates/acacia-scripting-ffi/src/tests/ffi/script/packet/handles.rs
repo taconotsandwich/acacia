@@ -88,7 +88,7 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
     assert_eq!(table.graph_revision(), before_alias);
     assert_eq!(
         table
-            .get(acacia_scripting_core::ReferenceId::new(second_owner.reference_id).unwrap())
+            .get(acacia_script_fields::ReferenceId::new(second_owner.reference_id).unwrap())
             .unwrap()
             .gc_handle()
             .0,

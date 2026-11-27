@@ -419,7 +419,7 @@ fn script_build_outcome(
         (
             Vec::new(),
             crate::state::SerializedReferenceEditorMetadata::from_field_map(
-                &acacia_scripting_core::field_map::FieldMapResource::new(),
+                &acacia_script_fields::field_map::FieldMapResource::new(),
             ),
             None,
         )

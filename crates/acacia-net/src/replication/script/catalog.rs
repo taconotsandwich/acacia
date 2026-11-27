@@ -1,11 +1,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::num::{NonZeroU32, NonZeroU64};
 
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{DeterministicFieldIds, FieldStorage as PacketFieldStorage};
+use acacia_script_fields::field_map::{
     DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldMapResource, element_fixed_size,
-};
-use acacia_scripting_core::script_packet::{
-    DeterministicFieldIds, FieldStorage as PacketFieldStorage,
 };
 
 use super::super::schema::ScriptReplicationSchema;
@@ -67,7 +65,7 @@ pub struct ScriptFieldSchema {
     pub(super) field_id: NonZeroU32,
     pub(super) canonical_name: String,
     pub(super) storage: ScriptFieldStorage,
-    pub(super) policy: acacia_scripting_core::ReplicationPolicy,
+    pub(super) policy: acacia_script_fields::ReplicationPolicy,
     pub(super) contains_reference_ordinals: bool,
     pub(super) fixed_offset: Option<usize>,
     pub(super) fixed_size: Option<usize>,
@@ -87,7 +85,7 @@ impl ScriptFieldSchema {
         self.storage
     }
 
-    pub const fn policy(&self) -> acacia_scripting_core::ReplicationPolicy {
+    pub const fn policy(&self) -> acacia_script_fields::ReplicationPolicy {
         self.policy
     }
 
@@ -358,7 +356,7 @@ pub fn discover_script_replication_catalog(
 }
 
 fn discover_fields(
-    entry: &acacia_scripting_core::field_map::FieldBlobEntry,
+    entry: &acacia_script_fields::field_map::FieldBlobEntry,
     deterministic_ids: &DeterministicFieldIds,
 ) -> Result<Vec<ScriptFieldSchema>, ScriptReplicationError> {
     let mut fields = Vec::new();

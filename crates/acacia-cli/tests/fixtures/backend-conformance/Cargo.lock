@@ -162,6 +162,7 @@ dependencies = [
  "acacia-loader",
  "acacia-net-derive",
  "acacia-node",
+ "acacia-script-fields",
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
@@ -208,7 +209,7 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-loader",
- "acacia-scripting-core",
+ "acacia-script-fields",
  "glam",
  "serde",
  "thiserror",
@@ -240,6 +241,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-fields"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "glam",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-script-manifest"
 version = "0.1.0"
 dependencies = [
@@ -258,6 +275,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-script-fields",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-script-time",
@@ -291,20 +309,17 @@ dependencies = [
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-script-fields",
  "acacia-script-time",
  "dashmap",
  "glam",
- "serde",
- "serde_json",
  "thiserror",
  "tracing",
- "uuid",
  "xxhash-rust",
 ]
 

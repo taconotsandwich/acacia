@@ -95,7 +95,7 @@ fn renamed_native_fields_read_their_former_keys_and_save_the_current_ones() {
     let type_name = RENAMED_FIELDS_SCRIPT;
     let type_id = managed_script_type_id(type_name);
     let metadata_dir = woven_metadata_dir(&assembly_dll);
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+    let field_map = acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
         .expect("paired field metadata emitted for the woven fixture must load");
     let entry = field_map
         .get_by_id(type_id.0)
@@ -245,7 +245,7 @@ fn a_scene_naming_a_renamed_script_class_by_its_former_name_attaches_the_renamed
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let former_name = "ScriptTestAssembly.FormerFieldsScript";
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(&woven_metadata_dir(
+    let field_map = acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir(
         &assembly_dll,
     ))
     .expect("paired field metadata emitted for the woven fixture must load");

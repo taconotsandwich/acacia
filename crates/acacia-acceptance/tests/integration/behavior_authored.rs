@@ -9,14 +9,17 @@ use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_script_cs::systems::script_update;
-use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 include!("../../../acacia-script-cs/tests/fixtures/managed_host.rs");
 include!("../../../acacia-script-cs/tests/fixtures/managed_storage.rs");

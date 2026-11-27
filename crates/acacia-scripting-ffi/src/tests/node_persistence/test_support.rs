@@ -3,14 +3,14 @@ pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
-pub(super) use acacia_scripting_core::field_map::{
+pub(super) use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
     FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, dynamic_value_to_binary,
 };
 pub(super) use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-pub(super) use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, FfiEntity, GCHandle, ManagedScriptEntry,
-    ManagedScriptStore, ScriptSlot,
+pub(super) use {
+    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, GCHandle},
+    acacia_scripting_core::{FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptSlot},
 };
 
 pub(super) fn setup_world() -> World {
@@ -25,7 +25,7 @@ pub(super) fn setup_world() -> World {
 }
 
 pub(super) fn canonical_field_blob(entry: FieldBlobEntry) -> FieldBlobEntry {
-    acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    acacia_script_fields::field_map::seal_script_layout_fingerprint(entry).unwrap()
 }
 
 pub(super) fn insert_managed_script(

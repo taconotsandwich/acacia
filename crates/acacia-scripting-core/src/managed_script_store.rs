@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::resource::Resource;
 
-use crate::dynamic_script_fields::DynamicScriptFields;
-use crate::fixed_field_blob::FixedFieldBlob;
 use crate::script_host::ScriptTypeId;
 use crate::script_slot::ScriptSlot;
+use acacia_script_fields::dynamic_script_fields::DynamicScriptFields;
+use acacia_script_fields::fixed_field_blob::FixedFieldBlob;
 
 #[derive(Clone, Debug)]
 pub struct ManagedScriptEntry {

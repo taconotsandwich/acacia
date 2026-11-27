@@ -359,12 +359,12 @@ Ranges = []
     // list fields a script declares - including an empty one, which stays a value
     // rather than collapsing to "unauthored".
     let fields =
-        acacia_scripting_core::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
+        acacia_script_fields::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(
-        fields.read_list::<acacia_scripting_core::glam::Vec3>("Waypoints"),
+        fields.read_list::<glam::Vec3>("Waypoints"),
         Ok(Some(vec![
-            acacia_scripting_core::glam::Vec3::X,
-            acacia_scripting_core::glam::Vec3::X * 2.0,
+            glam::Vec3::X,
+            glam::Vec3::X * 2.0,
         ]))
     );
     assert_eq!(
@@ -546,7 +546,7 @@ Speed = 5.0
 fn world_with_reference_registry(owned: &[&str]) -> World {
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
-    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     for script in owned {
         reference_fields
             .register_script(*script, Vec::new())

@@ -10,7 +10,6 @@ use acacia_scripting_core::managed_dispatch::{
 };
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
     PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
@@ -19,6 +18,10 @@ use acacia_scripting_core::script_packet::{
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 use super::*;
 use crate::systems::index::{ScriptDispatchIndex, ensure_dispatch_index};

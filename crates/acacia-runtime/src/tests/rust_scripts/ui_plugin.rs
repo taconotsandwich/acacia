@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 use acacia_ui_script::{
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,

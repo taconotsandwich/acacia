@@ -2,9 +2,12 @@ use std::collections::HashSet;
 
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleRegistry;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_quarantine::{QuarantinedScript, ScriptQuarantine};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, StatusCode};
+use {
+    acacia_script_fields::field_map::QuarantinedScript,
+    acacia_scripting_core::script_quarantine::ScriptQuarantine,
+};
 
 use super::{align_up, registration_error};
 
@@ -98,7 +101,7 @@ pub(super) fn record_script_quarantine(
 pub(super) fn prepare_registration_storage(
     world: &acacia_ecs::World,
     registrations: &[(ScriptTypeId, String, u64)],
-    field_map: &acacia_scripting_core::field_map::FieldMapResource,
+    field_map: &acacia_script_fields::field_map::FieldMapResource,
 ) -> Result<Vec<RegistrationStorageLayout>, StatusCode> {
     let mut layouts = Vec::new();
     for (type_id, _, _) in registrations {

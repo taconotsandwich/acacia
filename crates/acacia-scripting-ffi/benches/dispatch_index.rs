@@ -2,7 +2,6 @@ use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ecs::{Disabled, World};
 use acacia_scripting_core::abi::slice_mut;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,
 };
@@ -14,6 +13,10 @@ use acacia_scripting_ffi::systems::{
     script_update,
 };
 use criterion::{Criterion, criterion_main};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 const LAYOUT_FINGERPRINT: u64 = 0x4e94_468a_bdc2_fba1;
 

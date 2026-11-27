@@ -1,8 +1,12 @@
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::{
-    ManagedScriptStore, ScriptFieldSnapshot, ScriptStorageMutation, ScriptTypeId,
-    field_map::{FieldBlobEntry, FieldMapResource, element_fixed_size},
-    script_packet::wire::OwnerKey,
+use {
+    acacia_script_fields::{
+        ScriptFieldSnapshot,
+        field_map::{FieldBlobEntry, FieldMapResource, element_fixed_size},
+    },
+    acacia_scripting_core::{
+        ManagedScriptStore, ScriptStorageMutation, ScriptTypeId, script_packet::wire::OwnerKey,
+    },
 };
 
 #[derive(Clone)]
@@ -85,7 +89,7 @@ impl ScriptState {
             },
         )
         .map_err(|_| "invalid script storage owner")?;
-        let mut dynamic = acacia_scripting_core::DynamicScriptFields::default();
+        let mut dynamic = acacia_script_fields::DynamicScriptFields::default();
         if let Some(source) = store.dynamic_fields(entity) {
             for (name, value) in source.iter_script(script) {
                 dynamic.set(script, name.to_owned(), value.clone());

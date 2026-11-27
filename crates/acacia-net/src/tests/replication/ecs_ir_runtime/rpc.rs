@@ -7,12 +7,15 @@ use crate::rpc::{
 };
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
-    use acacia_scripting_core::field_map::{
+    use acacia_script_fields::field_map::{
         DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy,
         canonical_network_schema_id, canonical_script_layout_fingerprint,
     };
-    use acacia_scripting_core::{
-        CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+    use {
+        acacia_script_fields::GCHandle,
+        acacia_scripting_core::{
+            CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+        },
     };
     let (mut server, mut client) = pair_with_direction(ScriptRpcDirection::Client);
     let mut entry = FieldBlobEntry {
@@ -143,7 +146,7 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
 }
 
 fn register(app: &mut App, direction: ScriptRpcDirection) {
-    use acacia_scripting_core::field_map::{FieldBlobEntry, seal_script_layout_fingerprint};
+    use acacia_script_fields::field_map::{FieldBlobEntry, seal_script_layout_fingerprint};
     use acacia_scripting_core::{CallbackMask, ScriptTypeId};
     if app
         .world

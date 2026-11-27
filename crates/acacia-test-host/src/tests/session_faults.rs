@@ -1,10 +1,10 @@
 use super::*;
 use acacia_ecs::{Entity, World};
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{
     NativeScriptRegistry, OnDestroy, ScriptCtx, Update, attach_pending_native_scripts,
     register_script_components, run_native_despawn_teardown, run_native_update, script,
 };
-use acacia_scripting_core::PendingScriptFields;
 use acacia_test::{SourceLocation, TestOptions};
 
 #[script]

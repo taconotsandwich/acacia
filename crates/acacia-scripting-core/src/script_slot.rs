@@ -1,4 +1,4 @@
-use crate::script_host::{CallbackMask, GCHandle};
+use {crate::script_host::CallbackMask, acacia_script_fields::reference_table::GCHandle};
 
 /// Fixed-size managed handle and lifecycle state for one script instance.
 #[repr(C)]

@@ -15,7 +15,10 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields, ScriptReferenceTable};
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::ManagedScriptStore,
+};
 
 /// Register the script-reshell clone observer on `world`.
 ///
@@ -97,7 +100,7 @@ fn remove_cloned_pending_script(
         .get_component::<PendingScriptFields>(cloned)
         .map(|pending| {
             let field_map =
-                world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
+                world.get_resource::<acacia_script_fields::field_map::FieldMapResource>();
             pending
                 .scripts
                 .keys()

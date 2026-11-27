@@ -19,7 +19,10 @@ use crate::field_map::{
     canonicalize_authored_script_table, dynamic_value_to_binary, element_fixed_size,
     try_apply_value_table_to_blob, validate_dynamic_field_payload,
 };
-use crate::script_host::GCHandle;
+/// Opaque handle to a managed object on the C# GC heap.
+#[cfg(feature = "managed-data")]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct GCHandle(pub u64);
 
 mod network;
 pub use network::*;

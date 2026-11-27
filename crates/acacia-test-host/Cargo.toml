@@ -6,11 +6,11 @@ publish = false
 
 [features]
 default = ["native"]
-native = ["acacia-test/native", "dep:acacia-scripting-core", "acacia-runtime?/scripting-rs"]
+native = ["acacia-test/native", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-runtime?/scripting-rs"]
 application = ["dep:acacia-runtime"]
 web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
 managed = ["application", "acacia-runtime/scripting"]
-player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:tempfile", "dep:pollster"]
+player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:acacia-script-fields", "dep:tempfile", "dep:pollster"]
 input = ["dep:acacia-input", "acacia-window?/input-injection"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
 window = ["dep:acacia-window"]
@@ -21,6 +21,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 pollster = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"], optional = true }
 # winit needs a display backend on Linux; the backends reach the runtime's
 # window only when `web` turns it on.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests", "linux-x11", "linux-wayland"], optional = true }
@@ -51,6 +52,7 @@ acacia-ui-script = { path = "../acacia-ui-script" }
 pollster.workspace = true
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"] }
 tempfile.workspace = true
 
 [lints]

@@ -50,7 +50,7 @@ use uuid::Uuid;
 
 // Re-exported (not merely imported) so the derive can name these through
 // `__private` without a direct scripting-core path in generated code.
-pub use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+pub use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 
 use crate::reference::NodeRef;
 use crate::registry::records::{DeserializeStatus, FieldContainer, FieldKind, FieldMeta};

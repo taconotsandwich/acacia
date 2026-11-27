@@ -1,8 +1,8 @@
 use acacia_core::{ComponentTypeId, Entity};
 use glam::{Quat, Vec3};
 
-use crate::script_host::{GCHandle, ScriptTypeId};
 use crate::types::*;
+use {crate::script_host::ScriptTypeId, acacia_script_fields::reference_table::GCHandle};
 
 // --- Entity ---
 

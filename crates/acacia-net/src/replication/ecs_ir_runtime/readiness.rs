@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 
 use crate::core::net::ConnectionId;
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityMappings};

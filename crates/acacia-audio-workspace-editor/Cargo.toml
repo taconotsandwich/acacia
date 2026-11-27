@@ -109,6 +109,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-project = { path = "../acacia-project" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui", "acacia-audio"] }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-core = { path = "../acacia-ui-core" }

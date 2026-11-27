@@ -2,13 +2,15 @@ use std::collections::HashSet;
 
 use acacia_core::Entity;
 use acacia_ecs::{ChangeCursor, World};
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::script_packet::OwnerKey;
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
-use acacia_scripting_core::{
-    ManagedScriptStore, PendingScriptFields, ScriptReferenceTable, ScriptStorageMutation,
-    ScriptStorageMutationPublication, advance_script_storage_mutation_publication,
-    begin_script_storage_mutation_publication,
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{
+        ManagedScriptStore, ScriptStorageMutation, ScriptStorageMutationPublication,
+        advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
+    },
 };
 
 use crate::core::net::ConnectionId;

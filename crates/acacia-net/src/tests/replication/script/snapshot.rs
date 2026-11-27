@@ -63,7 +63,7 @@ fn snapshot_constructor_rejects_duplicate_and_unsorted_fields() {
     let field = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+        acacia_script_fields::ReplicationPolicy::replicated(false, false),
         1i32.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -75,7 +75,7 @@ fn snapshot_constructor_rejects_duplicate_and_unsorted_fields() {
     let later = ScriptFieldRecord::try_new(
         2,
         ScriptFieldStorage::Fixed,
-        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+        acacia_script_fields::ReplicationPolicy::replicated(false, false),
         1i32.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -159,7 +159,7 @@ fn preparation_enforces_schema_identity_storage_policy_size_and_payload() {
             ScriptFieldRecord::try_new(
                 1,
                 ScriptFieldStorage::Dynamic,
-                acacia_scripting_core::ReplicationPolicy::replicated(true, false),
+                acacia_script_fields::ReplicationPolicy::replicated(true, false),
                 120i32.to_le_bytes().to_vec(),
             )
             .unwrap(),
@@ -182,7 +182,7 @@ fn preparation_enforces_schema_identity_storage_policy_size_and_payload() {
             ScriptFieldRecord::try_new(
                 1,
                 ScriptFieldStorage::Fixed,
-                acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+                acacia_script_fields::ReplicationPolicy::replicated(false, false),
                 120i32.to_le_bytes().to_vec(),
             )
             .unwrap(),
@@ -205,7 +205,7 @@ fn preparation_enforces_schema_identity_storage_policy_size_and_payload() {
             ScriptFieldRecord::try_new(
                 1,
                 ScriptFieldStorage::Fixed,
-                acacia_scripting_core::ReplicationPolicy::replicated(true, false),
+                acacia_script_fields::ReplicationPolicy::replicated(true, false),
                 vec![1],
             )
             .unwrap(),
@@ -229,7 +229,7 @@ fn preparation_enforces_schema_identity_storage_policy_size_and_payload() {
             ScriptFieldRecord::try_new(
                 3,
                 ScriptFieldStorage::Dynamic,
-                acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+                acacia_script_fields::ReplicationPolicy::replicated(false, false),
                 vec![2, 0, 0, 0, b'x'],
             )
             .unwrap(),

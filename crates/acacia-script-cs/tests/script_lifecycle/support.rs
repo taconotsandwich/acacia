@@ -2,7 +2,7 @@
 fn woven_fixture_emits_complete_weaver_metadata() {
     let (assembly_dll, _) = build_and_get_paths();
     let metadata_dir = woven_metadata_dir(&assembly_dll);
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+    let field_map = acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
         .expect("load paired Weaver metadata for the exact woven fixture");
     assert!(field_map
         .get_by_name("ScriptTestAssembly.AggregateLifecycleScript")
@@ -48,7 +48,7 @@ fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
 
 fn insert_script_field_metadata(world: &mut World, field_map: FieldMapResource) {
     let mut reference_fields = ScriptReferenceFieldRegistry::new();
-    acacia_scripting_core::field_map::replace_script_reference_fields(
+    acacia_script_fields::field_map::replace_script_reference_fields(
         &mut reference_fields,
         None,
         &field_map,

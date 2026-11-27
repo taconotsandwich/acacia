@@ -2,12 +2,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
+use acacia_script_fields::field_map::FieldMapResource;
 #[cfg(feature = "native-script-replication")]
 use acacia_script_rs::replication::capture_script_fields;
-use acacia_scripting_core::field_map::FieldMapResource;
-use acacia_scripting_core::{
-    DynamicFieldEncoding, DynamicScriptFields, ManagedScriptStore, ReferenceId, ReferenceOwnerId,
-    ScriptReferenceTable, ScriptTypeId,
+use {
+    acacia_script_fields::{
+        DynamicFieldEncoding, DynamicScriptFields, ReferenceId, ReferenceOwnerId,
+        ScriptReferenceTable,
+    },
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
 };
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;

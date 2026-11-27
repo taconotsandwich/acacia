@@ -71,7 +71,7 @@ pub use ::linkme;
 pub use acacia_binary::binary_value::encode_table;
 pub use acacia_binary::{Table, Value};
 pub use acacia_dylib::guard_entry_point;
-pub use acacia_scripting_core::ReplicationPolicy;
+pub use acacia_script_fields::ReplicationPolicy;
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it

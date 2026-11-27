@@ -20,7 +20,7 @@ use acacia_loader::{
     loader::{AssetLoader, LoadContext},
 };
 use acacia_runtime::NativeScriptHost;
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
 use {
     acacia_ui::UiPlugin,

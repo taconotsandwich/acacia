@@ -9,7 +9,7 @@ fn id(value: u64) -> NetworkEntityId {
 fn every_message_kind_round_trips_exactly() {
     let schema = ScriptReplicationSchema::try_new(
         vec![ScriptSchemaRow::new(10, 20, 30)],
-        acacia_scripting_core::ReferenceSchemaDigest::new(1),
+        acacia_script_fields::ReferenceSchemaDigest::new(1),
     )
     .unwrap();
     let messages = [
@@ -102,7 +102,7 @@ fn decoder_rejects_zero_sequence_and_trailing_data() {
 fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     let schema = ScriptReplicationSchema::try_new(
         vec![ScriptSchemaRow::new(10, 20, 30)],
-        acacia_scripting_core::ReferenceSchemaDigest::new(1),
+        acacia_script_fields::ReferenceSchemaDigest::new(1),
     )
     .unwrap();
     let schema_offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);

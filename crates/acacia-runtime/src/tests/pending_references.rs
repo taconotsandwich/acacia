@@ -8,19 +8,19 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
     const SCRIPT_NAME: &str = "Game.CloneSaveOwner";
 
     let script_type = script_type_id_from_name(SCRIPT_NAME);
-    let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
-        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
-            acacia_scripting_core::field_map::FieldMapMetadata {
-                script_types: vec![acacia_scripting_core::field_map::FieldBlobEntry {
+    let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
+        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(
+            acacia_script_fields::field_map::FieldMapMetadata {
+                script_types: vec![acacia_script_fields::field_map::FieldBlobEntry {
                     network_schema_id: 0,
                     type_id: script_type,
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                    fields: vec![acacia_script_fields::field_map::FieldEntry {
                         former_names: Vec::new(),
                         replication: Default::default(),
-                        type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
+                        type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
                         name: "Root".to_owned(),
                     }],
@@ -28,10 +28,10 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                     default_blob: vec![0; 8],
                     dynamic_defaults: Vec::new(),
                 }],
-                reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
+                reference_types: vec![acacia_script_fields::field_map::ReferenceTypeEntry {
                     full_name: "Game.CloneSaveReference".to_owned(),
                     factory_eligible: true,
-                    field_blob: acacia_scripting_core::field_map::FieldBlobEntry {
+                    field_blob: acacia_script_fields::field_map::FieldBlobEntry {
                         network_schema_id: 0,
                         type_id: REFERENCE_TYPE,
                         layout_fingerprint: 0,
@@ -43,19 +43,19 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                         dynamic_defaults: Vec::new(),
                     },
                 }],
-                reference_contracts: vec![acacia_scripting_core::field_map::ReferenceContract {
+                reference_contracts: vec![acacia_script_fields::field_map::ReferenceContract {
                     declared_type: "Game.CloneSaveReference".to_owned(),
-                    implementers: vec![acacia_scripting_core::field_map::ReferenceImplementer {
+                    implementers: vec![acacia_script_fields::field_map::ReferenceImplementer {
                         full_name: "Game.CloneSaveReference".to_owned(),
                         type_id: REFERENCE_TYPE,
                     }],
                 }],
-                reference_bindings: vec![acacia_scripting_core::field_map::ReferenceBinding {
-                    owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Script,
+                reference_bindings: vec![acacia_script_fields::field_map::ReferenceBinding {
+                    owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
                     owner_type_id: script_type,
                     field_name: "Root".to_owned(),
-                    role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
-                    contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
+                    role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
+                    contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
                 }],
             },
         )
@@ -113,7 +113,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
 
     assert_eq!(
         app.world
-            .get_component::<acacia_scripting_core::ScriptReferenceTable>(cloned)
+            .get_component::<acacia_script_fields::ScriptReferenceTable>(cloned)
             .unwrap()
             .entity(),
         Some(cloned)

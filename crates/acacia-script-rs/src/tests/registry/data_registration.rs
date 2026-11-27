@@ -1,6 +1,6 @@
 use core::mem::{align_of, size_of};
 
-use acacia_scripting_core::authored_fields::AuthoredScriptFields;
+use acacia_script_fields::authored_fields::AuthoredScriptFields;
 
 use super::*;
 use crate::registry::records::DataRecord;
@@ -68,7 +68,7 @@ fn data_record(
 
 static FIELD_METADATA: [FieldMeta; 2] = [
     FieldMeta {
-        replication: acacia_scripting_core::ReplicationPolicy::NONE,
+        replication: acacia_script_fields::ReplicationPolicy::NONE,
         name: "damage",
         asset_type: None,
         kind: FieldKind::U32,
@@ -79,7 +79,7 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         variants: &[],
     },
     FieldMeta {
-        replication: acacia_scripting_core::ReplicationPolicy::NONE,
+        replication: acacia_script_fields::ReplicationPolicy::NONE,
         name: "title",
         asset_type: None,
         kind: FieldKind::String,
@@ -129,7 +129,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
         entry.fields(),
         [
             ScriptFieldInfo {
-                replication: acacia_scripting_core::ReplicationPolicy::NONE,
+                replication: acacia_script_fields::ReplicationPolicy::NONE,
                 name: "damage".to_owned(),
                 kind: FieldKind::U32,
                 asset_type: None,
@@ -141,7 +141,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 variants: &[],
             },
             ScriptFieldInfo {
-                replication: acacia_scripting_core::ReplicationPolicy::NONE,
+                replication: acacia_script_fields::ReplicationPolicy::NONE,
                 name: "title".to_owned(),
                 kind: FieldKind::String,
                 asset_type: None,

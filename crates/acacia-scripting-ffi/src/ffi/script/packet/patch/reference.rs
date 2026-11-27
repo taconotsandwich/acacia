@@ -1,4 +1,4 @@
-use acacia_scripting_core::reference_table::{ReferenceId, ReferencePayload};
+use acacia_script_fields::reference_table::{ReferenceId, ReferencePayload};
 
 use super::*;
 

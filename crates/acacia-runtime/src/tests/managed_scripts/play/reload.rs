@@ -1,8 +1,11 @@
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::{
-    ManagedScriptEntry, ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields,
-    ScriptTypeMap,
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
+use {
+    acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
+    acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap},
 };
 
 use crate::managed_scripts::play::reload::{

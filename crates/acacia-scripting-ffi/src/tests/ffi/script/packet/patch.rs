@@ -167,7 +167,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
     let entry = table
-        .get(acacia_scripting_core::ReferenceId::new(reference_owner.reference_id).unwrap())
+        .get(acacia_script_fields::ReferenceId::new(reference_owner.reference_id).unwrap())
         .unwrap();
     assert_eq!(&entry.fixed()[..4], &42i32.to_le_bytes());
     drop(table);

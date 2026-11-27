@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use acacia_core::__private::collections::HashSet;
 
 use acacia_binary::binary_value::decode_table;
-use acacia_scripting_core::authored_fields::AuthoredScriptFields;
+use acacia_script_fields::authored_fields::AuthoredScriptFields;
 
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;

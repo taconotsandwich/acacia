@@ -8,7 +8,7 @@ use acacia_fs::{WalkOptions, walk_files};
 use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
-use acacia_scripting_core::{
+use acacia_script_fields::{
     ScriptReferenceFieldRegistry,
     field_map::{FieldMapResource, load_named_field_map, replace_script_reference_fields},
 };

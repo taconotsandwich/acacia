@@ -14,21 +14,7 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// One refused script type, carrying the validation text that refused it.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuarantinedScript {
-    pub name: String,
-    pub reason: String,
-}
-
-impl QuarantinedScript {
-    pub fn new(name: impl Into<String>, reason: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            reason: reason.into(),
-        }
-    }
-}
+use acacia_script_fields::field_map::QuarantinedScript;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct QuarantineRecord {

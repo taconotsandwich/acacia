@@ -24,7 +24,7 @@ fn pending_script_blob_matches_full_or_simple_type_name() {
 fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
     let mut world = setup_world();
     world.insert_resource(FieldMapResource::from_entries(vec![
-        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
@@ -67,7 +67,7 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
                 world
                     .get_component::<PendingScriptFields>(entity)
                     .and_then(|pending| pending.origin(FIELD_MAP_SCRIPT_NAME)),
-                Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage)
+                Some(acacia_script_fields::PendingScriptFieldOrigin::ExistingNativeStorage)
             );
         });
     })

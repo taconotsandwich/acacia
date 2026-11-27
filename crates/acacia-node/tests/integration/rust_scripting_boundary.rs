@@ -4,7 +4,7 @@ use acacia_node::{
     NodeInstantiationOptions, NodeSettings, SerializedReferenceTable, TransformData2D,
     ensure_node_runtime, instantiate_node_file_with_sources,
 };
-use acacia_scripting_core::{
+use acacia_script_fields::{
     PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry,
 };
 use uuid::Uuid;

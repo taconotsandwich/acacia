@@ -333,6 +333,7 @@ acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 # Build-tool side only: pack-time shader corpus + project shader validation.
 # acacia-build is CLI-side (acacia-cli/acacia-run), never part of the shipped
 # runtime graph, so pulling the wgpu-bearing tool crate here is acceptable.

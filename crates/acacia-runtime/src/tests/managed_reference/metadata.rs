@@ -5,7 +5,7 @@ use super::*;
 fn managed_reference_fixture_emits_complete_weaver_metadata() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load paired Weaver metadata from the exact copied woven fixture");
     assert!(
         field_map
@@ -50,7 +50,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
             .join("ScriptPackageAssembly.dll")
             .is_file()
     );
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load aggregated entry and package metadata");
     let expected = field_map
         .get_by_name(PACKAGE_SCRIPT)
@@ -79,7 +79,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
         assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);
         let field_map = app
             .world
-            .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+            .resource::<acacia_script_fields::field_map::FieldMapResource>();
         let installed = field_map
             .get_by_name(PACKAGE_SCRIPT)
             .expect("installed paired metadata must retain the package script");

@@ -128,7 +128,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert_eq!(table.owner().get(), adoption.table_owner_id);
     assert_eq!(
         table
-            .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+            .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
             .unwrap()
             .gc_handle()
             .0,
@@ -184,7 +184,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
-        .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+        .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
         .unwrap()
         .fixed()
         .to_vec();
@@ -231,7 +231,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
     let source = table
-        .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+        .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
         .unwrap();
     assert_eq!(
         u64::from_le_bytes(source.fixed()[8..16].try_into().unwrap()),
@@ -283,7 +283,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
             .world
             .get_component::<ScriptReferenceTable>(fixture.entity)
             .unwrap()
-            .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+            .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
             .is_some()
     );
 

@@ -1,9 +1,6 @@
 #[test]
 fn project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build() {
-    use acacia_scripting_core::field_map::{
-        seal_field_map_metadata_layout_fingerprints, DynamicFieldDefault, FieldBlobEntry,
-        FieldMapMetadata, FieldMapResource, ReferenceTypeEntry,
-    };
+    use acacia_script_fields::field_map::{seal_field_map_metadata_layout_fingerprints, DynamicFieldDefault, FieldBlobEntry, FieldMapMetadata, FieldMapResource, ReferenceTypeEntry};
 
     let full_name = "Game.EnemyTarget";
     let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);

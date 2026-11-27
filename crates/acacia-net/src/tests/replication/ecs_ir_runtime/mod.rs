@@ -10,7 +10,7 @@ mod rpc_dispatch;
 mod rpc_send;
 
 use acacia_app::App;
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::{ScriptMutationJournal, ScriptTypeMap};
 
 use crate::core::net::ConnectionId;
@@ -296,7 +296,7 @@ fn schema_accept_global_backpressure_is_bounded_and_retried() {
     resources.runtime.peers.insert(ConnectionId(7));
     let schema = ScriptReplicationSchema::try_new(
         Vec::new(),
-        acacia_scripting_core::ReferenceSchemaDigest::new(1),
+        acacia_script_fields::ReferenceSchemaDigest::new(1),
     )
     .unwrap();
     let acceptance = ScriptSchemaAccept::new(SchemaGeneration::INITIAL, schema.digest());

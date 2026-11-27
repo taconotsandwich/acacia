@@ -250,7 +250,7 @@ fn open_panel_window(
             face_camera: false,
         },
     );
-    let mut scripts = acacia_scripting_core::PendingScriptFields::default();
+    let mut scripts = acacia_script_fields::PendingScriptFields::default();
     scripts.insert_authored_fields_with_enabled(
         "acacia_editor_ui::EditorShell".to_owned(),
         acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),

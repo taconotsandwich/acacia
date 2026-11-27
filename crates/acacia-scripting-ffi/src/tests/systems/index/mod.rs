@@ -1,6 +1,6 @@
 use acacia_ecs::{Children, Disabled, Parent};
+use acacia_script_fields::reference_table::GCHandle;
 use acacia_scripting_core::ManagedScriptEntry;
-use acacia_scripting_core::script_host::GCHandle;
 
 use super::*;
 

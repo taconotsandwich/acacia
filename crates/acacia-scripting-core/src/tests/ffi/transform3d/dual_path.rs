@@ -190,7 +190,7 @@ mod dual_path_tests {
     }
 
     fn insert_test_dim_hooks(world: &mut World) {
-        world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
+        world.insert_resource(crate::node_guard_tests::test_hooks(|world, entity| {
             if !world.is_alive(entity) {
                 return None;
             }
@@ -211,7 +211,7 @@ mod dual_path_tests {
     fn immediate_set_transform_on_general_node_is_rejected() {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
-        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        let entity = spawn_dim(&mut world, acacia_script_fields::node_guard::DIMENSION_GENERAL);
         enter_world(&mut world, |_| {
             let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
@@ -231,7 +231,7 @@ mod dual_path_tests {
     fn immediate_set_transform_on_2d_node_is_rejected() {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
-        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
+        let entity = spawn_dim(&mut world, acacia_script_fields::node_guard::DIMENSION_2D);
         enter_world(&mut world, |_| {
             let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
@@ -249,7 +249,7 @@ mod dual_path_tests {
     fn immediate_set_transform_on_3d_node_is_allowed() {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
-        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+        let entity = spawn_dim(&mut world, acacia_script_fields::node_guard::DIMENSION_3D);
         enter_world(&mut world, |_| {
             let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::Ok);
@@ -268,7 +268,7 @@ mod dual_path_tests {
     fn deferred_set_transform_on_general_node_is_rejected_and_enqueues_nothing() {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
-        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        let entity = spawn_dim(&mut world, acacia_script_fields::node_guard::DIMENSION_GENERAL);
         enter_world(&mut world, |_| {
             enter_deferred();
             begin_script_overlay();
@@ -315,8 +315,8 @@ mod dual_path_tests {
     fn teleport_rejects_wrong_dimension_without_a_command_or_reset() {
         for deferred in [false, true] {
             for dim in [
-                crate::node_guard::DIMENSION_GENERAL,
-                crate::node_guard::DIMENSION_2D,
+                acacia_script_fields::node_guard::DIMENSION_GENERAL,
+                acacia_script_fields::node_guard::DIMENSION_2D,
             ] {
                 let mut world = fresh_world();
                 insert_test_dim_hooks(&mut world);

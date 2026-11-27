@@ -3,12 +3,12 @@ use std::sync::{Arc, Mutex};
 use acacia_app::App;
 use acacia_binary::{Table, binary_value::encode_table};
 use acacia_ecs::{Entity, Phase, Resource};
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{
     NATIVE_SCRIPT_UPDATE_PHASE, NativeAttachError, NativeAttachReport, NativeScriptRegistry,
     NativeStageReport, ScriptTypeId, attach_pending_native_scripts, register_script_components,
     run_native_update,
 };
-use acacia_scripting_core::PendingScriptFields;
 
 use super::fixture::{self, PROBE_SCRIPT_NAME, TRACE_ATTACH, TRACE_UPDATE_1};
 use crate::RuntimePlayAdapter;

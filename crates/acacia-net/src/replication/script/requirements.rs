@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use acacia_scripting_core::field_map::validate_dynamic_field_payload;
+use acacia_script_fields::field_map::validate_dynamic_field_payload;
 
 use super::super::schema::MAX_SCRIPT_SCHEMA_ROWS;
 use super::error::ScriptReplicationError;
@@ -85,7 +85,7 @@ enum RequiredCompositionVisit {
 }
 
 pub(super) fn required_composition_node(
-    entry: &acacia_scripting_core::field_map::FieldBlobEntry,
+    entry: &acacia_script_fields::field_map::FieldBlobEntry,
     canonical_layout_id: u64,
     canonical_network_schema_id: u64,
     execution_order: i32,

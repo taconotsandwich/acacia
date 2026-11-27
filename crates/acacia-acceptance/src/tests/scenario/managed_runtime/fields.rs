@@ -152,7 +152,7 @@ fn managed_field_boundary_worker() {
         harness
             .app
             .world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none(),
         "production setup must consume pending authored fields"
     );
@@ -256,7 +256,7 @@ fn field_identity_projection(
     let field_map = harness
         .app
         .world
-        .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        .resource::<acacia_script_fields::field_map::FieldMapResource>();
     let entry = field_map
         .get_by_id(type_id.0)
         .expect("field boundary metadata");

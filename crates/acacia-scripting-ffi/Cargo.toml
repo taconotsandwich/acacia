@@ -8,14 +8,14 @@ publish = false
 dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
-    "acacia-scripting-core/dimension-2d",
+    "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
-    "acacia-scripting-core/dimension-3d",
+    "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-3d",
 ]
@@ -23,6 +23,7 @@ dimension-3d = [
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std", "managed"] }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }

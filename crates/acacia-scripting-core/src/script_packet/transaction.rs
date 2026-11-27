@@ -4,13 +4,13 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use thiserror::Error;
 
-use crate::field_map::SerializedTypeOwnerKind;
-use crate::reference_table::{
+use acacia_script_fields::field_map::SerializedTypeOwnerKind;
+use acacia_script_fields::reference_table::GCHandle;
+use acacia_script_fields::reference_table::{
     AdoptedReference, CollectedReference, DetachedReferenceNode, ReferenceId,
     ReferenceMutationPatch, ReferenceMutationSource, ReferenceOwnerId, ReferencePayload,
     ReferenceRoot, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
 };
-use crate::script_host::GCHandle;
 
 const DIGEST_NONZERO_FALLBACK: u64 = 0xa5a5_5a5a_d3c4_b2e1;
 

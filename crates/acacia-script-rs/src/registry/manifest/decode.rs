@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use acacia_binary::Value;
-use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 

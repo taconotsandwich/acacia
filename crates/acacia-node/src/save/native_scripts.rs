@@ -1,5 +1,5 @@
 use acacia_binary::{Table, Value};
-use acacia_scripting_core::native_script_fields::NativeScriptFieldReaders;
+use acacia_script_fields::native_script_fields::NativeScriptFieldReaders;
 
 use super::writer::{Entity, NodeError, Uuid, World};
 

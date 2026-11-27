@@ -48,7 +48,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
     let metadata_dir = woven_metadata_dir(&assembly_dll);
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+    let field_map = acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
         .expect("paired field metadata emitted for the woven fixture must load");
     let field_entry = field_map
         .get_by_id(type_id.0)
@@ -268,7 +268,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     loaded_world.insert_resource(ScriptTypeMap::new());
     insert_script_field_metadata(
         &mut loaded_world,
-        acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+        acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
             .expect("paired field metadata must reload for the fresh world"),
     );
     acacia_node::register_node_runtime_components(&mut loaded_world);

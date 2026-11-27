@@ -4,7 +4,7 @@
 
 use super::*;
 use acacia_binary::Value;
-use acacia_scripting_core::field_map::{DYNAMIC_TAG_I32, try_apply_value_table_to_blob};
+use acacia_script_fields::field_map::{DYNAMIC_TAG_I32, try_apply_value_table_to_blob};
 
 const MOVER: &str = "Game.Mover";
 const I32_TAG: u8 = 1;

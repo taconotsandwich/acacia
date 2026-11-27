@@ -20,7 +20,7 @@ const SCRIPT_FIELD_HEADER_BYTES: usize = 12;
 pub struct ScriptFieldRecord {
     pub(super) field_id: NonZeroU32,
     pub(super) storage: ScriptFieldStorage,
-    pub(super) policy: acacia_scripting_core::ReplicationPolicy,
+    pub(super) policy: acacia_script_fields::ReplicationPolicy,
     pub(super) bytes: Vec<u8>,
 }
 
@@ -28,7 +28,7 @@ impl ScriptFieldRecord {
     pub fn try_new(
         field_id: u32,
         storage: ScriptFieldStorage,
-        policy: acacia_scripting_core::ReplicationPolicy,
+        policy: acacia_script_fields::ReplicationPolicy,
         bytes: Vec<u8>,
     ) -> Result<Self, ScriptReplicationError> {
         if !policy.replicated {
@@ -66,7 +66,7 @@ impl ScriptFieldRecord {
         self.storage
     }
 
-    pub const fn policy(&self) -> acacia_scripting_core::ReplicationPolicy {
+    pub const fn policy(&self) -> acacia_script_fields::ReplicationPolicy {
         self.policy
     }
 
@@ -314,7 +314,7 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
         fields.push(ScriptFieldRecord::try_new(
             field_id,
             storage,
-            acacia_scripting_core::ReplicationPolicy::from_wire_bits(policy)
+            acacia_script_fields::ReplicationPolicy::from_wire_bits(policy)
                 .expect("validated replicated policy"),
             field_bytes,
         )?);

@@ -1,6 +1,6 @@
 #[test]
 fn scripting_app_routes_authored_scripts_added_after_startup() {
-    use acacia_scripting_core::PendingScriptFields;
+    use acacia_script_fields::PendingScriptFields;
 
     let mut app = super::RuntimePlayBackend::build_scripting_app();
     app.run_once();

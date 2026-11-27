@@ -26,7 +26,7 @@ pub(super) fn collect_pending_managed_script_entries(
     Vec<PendingScriptOrderingFailure>,
 ) {
     let mut entries = Vec::new();
-    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(
+    world.for_each_component::<acacia_script_fields::PendingScriptFields>(
         IncludeInactive,
         |entity, pending| {
             let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
@@ -104,7 +104,7 @@ pub(super) fn consume_pending_script_records(
             continue;
         }
         let remove_component = world
-            .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some_and(|pending| {
                 for name in names {
                     pending.remove(name);
@@ -112,7 +112,7 @@ pub(super) fn consume_pending_script_records(
                 pending.is_empty()
             });
         if remove_component
-            && world.remove_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            && world.remove_component::<acacia_script_fields::PendingScriptFields>(entity)
         {
             finalized.push(entity);
         }

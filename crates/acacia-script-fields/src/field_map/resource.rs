@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::reference_table::{ReferenceSchema, script_packet_layout_fingerprint};
-use crate::script_packet::revision::DeterministicFieldIds;
-use crate::script_quarantine::QuarantinedScript;
+use crate::field_map::DeterministicFieldIds;
+use crate::field_map::QuarantinedScript;
 
 use super::container::parse_field_map;
 use super::types::{

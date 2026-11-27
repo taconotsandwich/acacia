@@ -1,0 +1,69 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+#![cfg_attr(
+    feature = "managed-data",
+    allow(
+        clippy::std_instead_of_core,
+        clippy::std_instead_of_alloc,
+        clippy::alloc_instead_of_core
+    )
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+pub mod authored_fields;
+#[cfg(feature = "managed-data")]
+pub mod dynamic_script_fields;
+pub mod field_map;
+#[cfg(feature = "managed")]
+pub mod fixed_field_blob;
+#[cfg(feature = "managed")]
+pub mod managed_script_fields;
+#[doc(hidden)]
+pub mod native_script_fields;
+pub mod node_guard;
+pub mod pending_script_fields;
+#[cfg(feature = "managed-data")]
+pub mod reference_table;
+mod replication_policy;
+#[cfg(feature = "managed-data")]
+pub mod script_field_snapshot;
+pub mod script_reference_fields;
+
+pub use authored_fields::{AuthoredElement, AuthoredFieldError, AuthoredScriptFields};
+#[cfg(feature = "managed-data")]
+pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+pub use field_map::QuarantinedScript;
+#[cfg(feature = "managed-data")]
+pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
+#[cfg(feature = "managed-data")]
+pub use pending_script_fields::PendingScriptFieldOrigin;
+pub use pending_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields};
+#[cfg(feature = "managed-data")]
+pub use reference_table::GCHandle;
+#[cfg(feature = "managed-data")]
+pub use reference_table::{
+    AdoptedReference, CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DetachedReferenceNode,
+    DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage,
+    ReferenceEntry, ReferenceId, ReferenceImplementation, ReferenceLayoutId, ReferenceLink,
+    ReferenceMark, ReferenceMutation, ReferenceMutationPatch, ReferenceMutationRollback,
+    ReferenceMutationSource, ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload,
+    ReferencePayloadFingerprint, ReferencePayloadRole, ReferenceRoleContract,
+    ReferenceRoleReplacement, ReferenceRoot, ReferenceSchema, ReferenceSchemaDigest,
+    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
+    encode_owner_payload_from_value,
+};
+pub use replication_policy::ReplicationPolicy;
+#[cfg(feature = "managed-data")]
+pub use script_field_snapshot::ScriptFieldSnapshot;
+pub use script_reference_fields::{
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+    ScriptReferenceValueShape,
+};

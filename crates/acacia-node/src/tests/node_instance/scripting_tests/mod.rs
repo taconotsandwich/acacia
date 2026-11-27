@@ -485,7 +485,7 @@ fn merged_native_script_round_trips_through_binary() {
 #[cfg(feature = "scripting")]
 #[test]
 fn native_layers_stored_under_former_keys_merge_into_the_renamed_fields() {
-    let mut script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let mut script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     script_fields
         .register_script("game::Enemy", Vec::new())
         .unwrap();

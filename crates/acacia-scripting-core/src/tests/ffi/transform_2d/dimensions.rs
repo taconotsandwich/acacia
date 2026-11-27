@@ -14,7 +14,7 @@ fn fresh_marked_world(dim: u8) -> (World, FfiEntity) {
     end_script_overlay();
 
     let mut world = World::new();
-    world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
+    world.insert_resource(crate::node_guard_tests::test_hooks(|world, entity| {
         if !world.is_alive(entity) {
             return None;
         }
@@ -38,7 +38,7 @@ fn identity_2d() -> FfiTransform2D {
 /// Immediate set_transform_2d on a general node is rejected and inserts nothing.
 #[test]
 fn immediate_set_transform_2d_on_general_node_is_rejected() {
-    let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_GENERAL);
+    let (mut world, entity) = fresh_marked_world(acacia_script_fields::node_guard::DIMENSION_GENERAL);
     enter_world(&mut world, |_| {
         let t = identity_2d();
         let status = acacia_entity_set_transform_2d(entity, Some(&t));
@@ -55,7 +55,7 @@ fn immediate_set_transform_2d_on_general_node_is_rejected() {
 /// Immediate set_transform_2d on a 3D node is rejected (dimension disagrees).
 #[test]
 fn immediate_set_transform_2d_on_3d_node_is_rejected() {
-    let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_3D);
+    let (mut world, entity) = fresh_marked_world(acacia_script_fields::node_guard::DIMENSION_3D);
     enter_world(&mut world, |_| {
         let t = identity_2d();
         let status = acacia_entity_set_transform_2d(entity, Some(&t));
@@ -72,7 +72,7 @@ fn immediate_set_transform_2d_on_3d_node_is_rejected() {
 /// A 2D-marked node still accepts a 2D transform insert.
 #[test]
 fn immediate_set_transform_2d_on_2d_node_is_allowed() {
-    let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_2D);
+    let (mut world, entity) = fresh_marked_world(acacia_script_fields::node_guard::DIMENSION_2D);
     enter_world(&mut world, |_| {
         let t = identity_2d();
         let status = acacia_entity_set_transform_2d(entity, Some(&t));
@@ -89,7 +89,7 @@ fn immediate_set_transform_2d_on_2d_node_is_allowed() {
 /// Deferred set_transform_2d on a general node is rejected and enqueues nothing.
 #[test]
 fn deferred_set_transform_2d_on_general_node_is_rejected() {
-    let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_GENERAL);
+    let (mut world, entity) = fresh_marked_world(acacia_script_fields::node_guard::DIMENSION_GENERAL);
     enter_world(&mut world, |_| {
         enter_deferred();
         begin_script_overlay();

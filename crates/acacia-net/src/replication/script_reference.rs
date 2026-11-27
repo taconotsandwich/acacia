@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::{NonZeroU32, NonZeroU64};
 
-use acacia_scripting_core::field_map::SerializedTypeOwnerKind;
-use acacia_scripting_core::reference_table::{
+use acacia_script_fields::field_map::SerializedTypeOwnerKind;
+use acacia_script_fields::reference_table::{
     DetachedReferenceGraph, DetachedReferenceGraphError, DetachedReferenceGraphLimits,
     DetachedReferenceId, MAX_REFERENCE_ID, ReferenceFieldRemapError, ReferenceFieldStorage,
     ReferenceId, ReferenceMark, ReferenceSchema, ReferenceTableError, ReferenceTableTransaction,
@@ -125,7 +125,7 @@ impl NetworkReferenceApplyContext {
 struct NetworkReferenceDefinition {
     concrete_type_id: u64,
     layout_id: u64,
-    payload: acacia_scripting_core::reference_table::ReferencePayload,
+    payload: acacia_script_fields::reference_table::ReferencePayload,
 }
 
 pub fn detach_script_reference_fields(

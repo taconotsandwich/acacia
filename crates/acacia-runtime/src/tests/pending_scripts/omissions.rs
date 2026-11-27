@@ -149,12 +149,12 @@ fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
         );
     }
     world.insert_resource(script_types);
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    acacia_script_fields::PendingScriptFields::register(&mut world);
     world
 }
 
 fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, script_names: &[&str]) {
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     for name in script_names {
         pending.insert_authored_fields(
             (*name).to_owned(),
@@ -166,7 +166,7 @@ fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, scrip
 
 fn pending_names(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec<String> {
     let mut names = world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .get_component::<acacia_script_fields::PendingScriptFields>(entity)
         .map(|pending| pending.scripts.keys().cloned().collect::<Vec<_>>())
         .unwrap_or_default();
     names.sort();
@@ -264,7 +264,7 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
     ENTER_MODE.store(ENTER_RETURN_A, Ordering::Release);
     let mut world = test_world(&[TYPE_A]);
     let mut quarantine = acacia_scripting_core::ScriptQuarantine::default();
-    quarantine.replace([acacia_scripting_core::QuarantinedScript::new(
+    quarantine.replace([acacia_script_fields::QuarantinedScript::new(
         TYPE_QUARANTINED,
         "script type changed its woven layout fingerprint during live reload",
     )]);
@@ -330,7 +330,7 @@ fn registered_partial_response_rolls_back_then_pending_fields_retry() {
     assert_eq!((retry.attempted, retry.attached, retry.failed), (2, 2, 0));
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none()
     );
     assert!(FREED_HANDLES.lock().unwrap().is_empty());

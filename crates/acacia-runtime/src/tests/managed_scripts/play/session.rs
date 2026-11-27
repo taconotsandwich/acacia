@@ -1,8 +1,11 @@
 use std::cell::Cell;
 
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 use crate::managed_scripts::play::session::{
     ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,

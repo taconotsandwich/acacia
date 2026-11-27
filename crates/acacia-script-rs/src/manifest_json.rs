@@ -28,12 +28,12 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_binary::Value;
+use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{
     DataJson, FieldAttributeJson, FieldContainer as DocumentContainer, FieldJson,
     FieldKind as DocumentFieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
     ScriptManifestJson,
 };
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use crate::access::AccessAxis;
 use crate::registry::records::{
