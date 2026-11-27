@@ -5,6 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod tests;
+
 use acacia_shader::ShaderVariantSet;
 
 /// Shader variant sets a player bake includes when its packages are enabled.

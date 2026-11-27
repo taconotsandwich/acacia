@@ -1,5 +1,8 @@
 //! The terrain forward entry uses the shared PBR call graph and binding ABI.
-use super::*;
+use std::collections::BTreeSet;
+
+use acacia_shader::{ShaderVariantSet, validate_variant_set};
+use acacia_shader_test_support::reachability::{SHADING_FUNCTIONS, reached_functions};
 
 fn terrain_forward() -> &'static ShaderVariantSet {
     acacia_terrain::TERRAIN_SHADER_VARIANTS
@@ -26,7 +29,13 @@ fn terrain_forward_uses_the_shared_direct_and_indirect_call_graph() {
 fn terrain_forward_selected_entries_match_shared_bindings_and_portable_limits() {
     let mut covered = BTreeSet::new();
     for variant in validate_variant_set(terrain_forward()).unwrap() {
-        let (module, info) = crate::emit::backends::parse_and_validate(&variant.wgsl).unwrap();
+        let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap();
         let used = |name: &str| {
             let index = module
                 .entry_points

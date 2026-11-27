@@ -26,6 +26,7 @@ members = [
     "crates/acacia-shader",
     "crates/acacia-shader-aot",
     "crates/acacia-shader-groups",
+    "crates/acacia-shader-test-support",
     "crates/acacia-rendering-shader-aot",
     "crates/acacia-rendering2d-shader-aot",
     "crates/acacia-lighting2d-shader-aot",

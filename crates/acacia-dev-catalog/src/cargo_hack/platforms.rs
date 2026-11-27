@@ -75,6 +75,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-scripting-tools"
         | "acacia-shader-aot"
         | "acacia-shader-groups"
+        | "acacia-shader-test-support"
         | "acacia-target-device-runner"
         | "acacia-terrain-editor"
         | "acacia-terrain-import"

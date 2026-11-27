@@ -12,3 +12,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }

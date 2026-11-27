@@ -1,0 +1,21 @@
+[package]
+name = "acacia-shader-test-support"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-rhi-ash = { path = "../acacia-rhi-ash", features = ["authoring"] }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+naga = { version = "=30.0.1", features = ["wgsl-in"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+
+[lints]
+workspace = true

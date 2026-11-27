@@ -13,3 +13,9 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, feature
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
+acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot" }

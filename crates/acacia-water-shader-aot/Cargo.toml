@@ -13,3 +13,11 @@ acacia-shader-groups = { path = "../acacia-shader-groups" }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }

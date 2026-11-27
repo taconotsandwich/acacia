@@ -102,6 +102,7 @@ acacia-rendering = [
     "dep:acacia-shader",
     "dep:acacia-shader-groups",
     "dep:acacia-rendering-shader-aot",
+    "dep:acacia-shader-test-support",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-window = ["acacia-rendering"]
@@ -214,6 +215,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"], optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }
+acacia-shader-test-support = { path = "../acacia-shader-test-support", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"], optional = true }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-rhi-ash = { path = "../acacia-rhi-ash", features = ["authoring"] }

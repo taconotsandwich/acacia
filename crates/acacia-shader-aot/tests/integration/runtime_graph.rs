@@ -10,7 +10,8 @@ use std::process::Command;
 const RUNTIME_ROOTS: &[&str] = &["acacia-runtime", "acacia-engine-packages"];
 
 fn is_shader_build_tool(name: &str) -> bool {
-    name == "acacia-shader-groups" || name.ends_with("-shader-aot")
+    matches!(name, "acacia-shader-groups" | "acacia-shader-test-support")
+        || name.ends_with("-shader-aot")
 }
 
 #[test]

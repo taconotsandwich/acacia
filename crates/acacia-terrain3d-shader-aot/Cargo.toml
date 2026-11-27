@@ -13,3 +13,10 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, feature
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-material = { path = "../acacia-material" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+naga = { version = "=30.0.1", features = ["wgsl-in"] }
