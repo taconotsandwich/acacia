@@ -60,17 +60,17 @@ pub(crate) fn install(
     if layout.installed()?.is_none() && reinstall {
         return Err("Acacia is not installed; run just bundle install first".to_string());
     }
-    let output = build_bundle(vec!["--release".to_string()], overrides)?;
+    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
     let root = crate::dev_bundle::workspace_root()?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         if platform.is_macos() {
             crate::dev_bundle::package::sign_macos_app(
                 &root,
                 staged,
-                &crate::dev_bundle::package::MacosPackageOptions {
-                    signing_identity: options.signing_identity.as_deref().unwrap_or("-"),
-                    notarize_profile: None,
-                },
+                &crate::dev_bundle::package::MacosPackageOptions::for_install(
+                    options.signing_identity.as_deref(),
+                    &overrides,
+                ),
             )?;
         }
         Ok(())
@@ -123,7 +123,10 @@ fn print_install_help(command: &str) {
     println!("Install also replaces an existing normal installation; reinstall requires one.");
     println!();
     println!("  --prefix <absolute-path>   macOS application directory or Linux install prefix.");
-    println!("  --signing-identity <id>    macOS codesign identity; defaults to ad-hoc signing.");
+    println!(
+        "  --signing-identity <id>    macOS codesign identity; overrides ACACIA_CODESIGN_IDENTITY."
+    );
+    println!("                            Defaults to ad-hoc signing when neither is set.");
     println!("  -h, --help                Show this help.");
 }
 

@@ -1,5 +1,7 @@
 use super::*;
 
+mod signing;
+
 #[test]
 fn bundle_stage_lock_serializes_shared_output_paths() {
     let temp = tempfile::tempdir().unwrap();
@@ -20,9 +22,14 @@ fn packaging_options_reject_ignored_signing_flags() {
     ])
     .unwrap();
     assert!(
-        validate_packaging_options(&without_package, HostPlatform::MacOs, true)
-            .unwrap_err()
-            .contains("require --package")
+        validate_packaging_options(
+            &without_package,
+            HostPlatform::MacOs,
+            true,
+            &Default::default()
+        )
+        .unwrap_err()
+        .contains("require --package")
     );
 
     let linux = BuildBundleOptions::parse(vec![
@@ -32,7 +39,7 @@ fn packaging_options_reject_ignored_signing_flags() {
     ])
     .unwrap();
     assert!(
-        validate_packaging_options(&linux, HostPlatform::Linux, true,)
+        validate_packaging_options(&linux, HostPlatform::Linux, true, &Default::default())
             .unwrap_err()
             .contains("only valid for headed macOS")
     );
@@ -44,7 +51,7 @@ fn packaging_options_reject_unsupported_macos_headless_package() {
         BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
 
     assert!(
-        validate_packaging_options(&options, HostPlatform::MacOs, false)
+        validate_packaging_options(&options, HostPlatform::MacOs, false, &Default::default())
             .unwrap_err()
             .contains("not supported for headless macOS")
     );
@@ -60,7 +67,7 @@ fn packaging_options_require_real_identity_for_notarization() {
     .unwrap();
 
     assert!(
-        validate_packaging_options(&options, HostPlatform::MacOs, true)
+        validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default())
             .unwrap_err()
             .contains("non-ad-hoc --signing-identity")
     );
@@ -71,8 +78,8 @@ fn packaging_options_accept_supported_targets() {
     let options =
         BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
 
-    validate_packaging_options(&options, HostPlatform::MacOs, true).unwrap();
-    validate_packaging_options(&options, HostPlatform::Linux, false).unwrap();
+    validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default()).unwrap();
+    validate_packaging_options(&options, HostPlatform::Linux, false, &Default::default()).unwrap();
 }
 
 #[test]
