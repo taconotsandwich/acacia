@@ -21,6 +21,8 @@ pub(super) fn retain_supplemental_ffi_exports() {
         feature = "test-fixtures"
     ))]
     retain!(acacia_script_cs::retain_domain_ffi_exports);
+    #[cfg(all(feature = "acacia-navigation3d", feature = "test-fixtures"))]
+    retain_navigation_test_exports();
     retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);
     #[cfg(feature = "test-fixtures")]
     retain!(acacia_script_cs::test_fixtures::acacia_test_package_ffi_register);
@@ -38,6 +40,15 @@ fn retain_application_path_exports() {
 fn retain_script_quarantine_exports() {
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_count);
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
+}
+
+#[cfg(all(feature = "acacia-navigation3d", feature = "test-fixtures"))]
+fn retain_navigation_test_exports() {
+    retain!(acacia_navigation3d_ffi::acacia_tiled_nav_bake_test_grid_tile);
+    retain!(acacia_navigation3d_ffi::acacia_tiled_nav_free_test_bytes);
+    retain!(acacia_navigation3d_ffi::acacia_test_world_install);
+    retain!(acacia_navigation3d_ffi::acacia_test_world_register_component);
+    retain!(acacia_navigation3d_ffi::acacia_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]

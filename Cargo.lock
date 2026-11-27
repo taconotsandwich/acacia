@@ -4229,6 +4229,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-navigation2d",
  "acacia-navigation3d",
+ "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
  "acacia-particles2d",
