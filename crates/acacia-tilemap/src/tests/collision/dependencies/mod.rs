@@ -19,6 +19,7 @@ fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset> {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision,
+            navigation: None,
             properties: Default::default(),
             animation: Vec::new(),
         }],

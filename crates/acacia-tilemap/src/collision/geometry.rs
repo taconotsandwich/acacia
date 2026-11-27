@@ -1,12 +1,11 @@
 use acacia_physics2d::Collider2D;
 use glam::{UVec2, Vec2};
 
-use crate::tilemap::{
-    Projection, TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk, iso_grid_to_local,
-};
+use crate::tilemap::{Projection, TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk};
 use crate::tileset::{TileCollision, Tileset};
 
-use super::merge::{build_solid_mask, greedy_merge_solids};
+use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
+use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
 
 pub(super) struct GeneratedCollider {
     pub chunk: TilemapCollisionChunk,
@@ -77,24 +76,12 @@ pub(super) fn generate_colliders(
                     continue;
                 };
                 let tile_size = tileset.tile_size.as_vec2();
-                let vertices = points
-                    .iter()
-                    .map(|point| {
-                        let normalized = [
-                            point.x / tile_size.x.max(1.0),
-                            point.y / tile_size.y.max(1.0),
-                        ];
-                        let [x, y] = cell.transform_point(normalized);
-                        Vec2::new(x * tile_size.x / ppu, y * tile_size.y / ppu)
-                    })
-                    .collect();
-                let position = match tilemap.projection() {
-                    Projection::Orthogonal => Vec2::new(x as f32, y as f32) * tile_world_size,
-                    Projection::Isometric => {
-                        iso_grid_to_local(Vec2::new(x as f32, y as f32), tile_world_size)
-                            - tile_world_size * 0.5
-                    }
-                };
+                let vertices = shape_points(cell, points, tile_size, ppu);
+                let position = shape_origin(
+                    tilemap.projection(),
+                    Vec2::new(x as f32, y as f32),
+                    tile_world_size,
+                );
                 generated.push(GeneratedCollider {
                     chunk,
                     position: position + bounds_offset,
@@ -141,18 +128,14 @@ fn full_collider(
             (position, Collider2D::Box { half_extents })
         }
         Projection::Isometric => {
-            let min = Vec2::new(x as f32 - 0.5, y as f32 - 0.5);
-            let max = min + Vec2::new(width as f32, height as f32);
-            let position = iso_grid_to_local((min + max) * 0.5, tile_world_size);
-            let vertices = [
-                Vec2::new(min.x, min.y),
-                Vec2::new(min.x, max.y),
-                Vec2::new(max.x, max.y),
-                Vec2::new(max.x, min.y),
-            ]
-            .into_iter()
-            .map(|grid| iso_grid_to_local(grid, tile_world_size) - position)
-            .collect();
+            let points = rectangle_points(
+                projection,
+                Vec2::new(x as f32, y as f32),
+                Vec2::new(width as f32, height as f32),
+                tile_world_size,
+            );
+            let position = (points[0] + points[2]) * 0.5;
+            let vertices = points.into_iter().map(|point| point - position).collect();
             (position, Collider2D::Polygon { vertices })
         }
     }

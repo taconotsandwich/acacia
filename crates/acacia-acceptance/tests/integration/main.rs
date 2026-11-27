@@ -213,6 +213,8 @@ mod editor_driver;
 mod terrain_point_overlay;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
+#[cfg(all(feature = "acacia-tilemap", feature = "acacia-navigation2d"))]
+mod tilemap_navigation;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod tilemap_palette;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]

@@ -381,6 +381,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                     ),
                 ),
                 anchor: None,
+                navigation: None,
                 collision: tile.and_then(|tile| {
                     tile.collision.first().and_then(|object| {
                         stored_collision(local_id, object, tileset.tile_width, tileset.tile_height)

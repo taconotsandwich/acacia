@@ -57,7 +57,6 @@
 mod dependencies;
 mod generation;
 mod geometry;
-mod merge;
 mod system;
 
 pub use dependencies::TilemapColliderState;
@@ -75,9 +74,6 @@ use acacia_physics2d::Collider2D;
 
 #[cfg(test)]
 use crate::tilemap::{Projection, Tilemap2D};
-
-#[cfg(test)]
-use merge::greedy_merge_solids;
 
 #[cfg(test)]
 #[path = "tests/collision/test_support/mod.rs"]

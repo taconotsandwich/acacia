@@ -63,6 +63,9 @@ impl Plugin for TilemapPlugin {
             app.world.register_component::<Children>("Children");
         }
 
+        #[cfg(feature = "navigation-2d")]
+        crate::navigation::register_components(&mut app.world);
+
         // Node-file descriptor registration (silently no-op when the
         // `NodeComponentRegistry` resource isn't present — mirrors the sprite
         // pattern for headless tests that skip node-file round trips).
@@ -105,6 +108,11 @@ impl Plugin for TilemapPlugin {
         // `acacia-physics2d`.
         #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_colliders_system);
+        #[cfg(feature = "navigation-2d")]
+        app.add_exclusive_system(
+            Phase::PreRender,
+            crate::navigation::tilemap_navigation_sources_system,
+        );
     }
 }
 

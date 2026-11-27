@@ -44,7 +44,7 @@ tilemap-collision-integration:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-invalidation:
-    cargo nextest run -p acacia-tilemap --test integration --no-default-features --features physics-2d --locked -- collision_invalidation::
+    cargo nextest run -p acacia-tilemap --no-default-features --features physics-2d --locked -- collision
 
 # tilemap shader parse tests
 [private, group("tilemap")]

@@ -398,6 +398,7 @@ acacia-navigation2d = [
     "dep:acacia-navigation2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-navigation2d",
+    "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",

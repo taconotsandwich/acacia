@@ -1,9 +1,14 @@
+#![cfg(any(feature = "physics-2d", feature = "navigation-2d", test))]
+
 use glam::UVec2;
 
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
 use crate::tile_data::TileCell;
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
 use crate::tileset::{TileCollision, Tileset};
 
-pub(super) fn build_solid_mask(
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
+pub(crate) fn build_solid_mask(
     tiles: &[TileCell],
     tileset: &Tileset,
     map_size: UVec2,
@@ -30,14 +35,14 @@ pub(super) fn build_solid_mask(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct TileRect {
+pub(crate) struct TileRect {
     pub x: u32,
     pub y: u32,
     pub w: u32,
     pub h: u32,
 }
 
-pub(super) fn greedy_merge_solids(solid: &[bool], size: UVec2) -> Vec<TileRect> {
+pub(crate) fn greedy_merge_solids(solid: &[bool], size: UVec2) -> Vec<TileRect> {
     if size.x == 0 || size.y == 0 {
         return Vec::new();
     }
@@ -83,3 +88,7 @@ pub(super) fn greedy_merge_solids(solid: &[bool], size: UVec2) -> Vec<TileRect> 
     }
     out
 }
+
+#[cfg(test)]
+#[path = "tests/tile_merge.rs"]
+mod tests;

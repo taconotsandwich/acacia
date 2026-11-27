@@ -519,6 +519,7 @@ acacia-navigation2d = [
     "dep:acacia-navigation2d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/routes",
+    "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",

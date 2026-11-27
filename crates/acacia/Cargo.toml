@@ -198,6 +198,7 @@ acacia-navigation2d = [
     "acacia-audio?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
+    "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",

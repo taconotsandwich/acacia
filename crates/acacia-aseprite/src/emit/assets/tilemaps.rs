@@ -350,6 +350,7 @@ pub(super) fn emit_tilesets(
                     sprite_rect: sheet.tile_rect(tile, tile_width, tile_height),
                     anchor: None,
                     collision: None,
+                    navigation: None,
                     properties: Default::default(),
                     animation: Vec::new(),
                 })
