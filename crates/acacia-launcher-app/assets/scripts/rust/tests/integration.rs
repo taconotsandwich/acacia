@@ -6,6 +6,8 @@ mod delete;
 mod framework;
 #[path = "launcher/inspector.rs"]
 mod inspector;
+#[path = "launcher/keys.rs"]
+mod keys;
 #[path = "launcher/new_project.rs"]
 mod new_project;
 #[path = "launcher/parity.rs"]
@@ -246,6 +248,37 @@ impl Fixture {
         }
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
+    }
+
+    /// Press `key` and let it go with `held` down around it, in one frame, as
+    /// the platform reports a chord. Keys are named as the device names them.
+    fn press(&mut self, held: &[&str], key: &str) {
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        let edges = held
+            .iter()
+            .map(|name| (*name, true))
+            .chain([(key, true), (key, false)])
+            .chain(held.iter().rev().map(|name| (*name, false)));
+        for (name, pressed) in edges {
+            frames.ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::KeyboardInput {
+                    control_path: format!("Keyboard/{name}"),
+                    pressed,
+                },
+            });
+        }
+        self.app.update();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    /// Whether keyboard focus is on `element`.
+    fn focused(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.focused_node.is_some() && document.focused_node == document.resolve(element).ok()
     }
 
     /// Switch away from the window and back, as the user does after changing

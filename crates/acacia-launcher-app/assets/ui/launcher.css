@@ -173,3 +173,4 @@ input[type="checkbox"].git-check:checked + .git-box .git-dot { display: block; }
 .package-toggle.adds img, .package-toggle.removes img { margin-bottom: 0; }
 .package-toggle.adds .add-icon, .package-toggle.removes .remove-icon { display: flex; }
 .package-toggle.adds label, .package-toggle.removes label { display: none; }
+.tab:focus-visible, .flat-button:focus-visible, .template-card:focus-visible, input[type="checkbox"].git-check:focus-visible, .project-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }

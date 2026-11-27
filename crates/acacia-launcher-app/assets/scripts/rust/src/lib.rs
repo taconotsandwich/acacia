@@ -6,6 +6,7 @@ use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames};
 
 mod commands;
+mod keys;
 mod menu;
 pub mod state;
 mod view;
@@ -22,6 +23,7 @@ pub struct LauncherShell {
     revision: u64,
     last_action: u64,
     collections: UiCollectionRows,
+    keys: keys::Keys,
     menu: menu::Menu,
     /// Whether the window had focus at the last update, once it has said.
     window_focused: Option<bool>,
@@ -30,20 +32,29 @@ pub struct LauncherShell {
 impl Update for LauncherShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let canvas = cx.entity();
-        let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+        let Some((document, focused)) = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+            self.keys.poll(&snapshot);
             self.menu.poll(&snapshot);
             snapshot
                 .documents()
                 .iter()
                 .find(|document| document.canvas == canvas)
-                .map(|document| (document.document_instance, document.generation))
-        });
-        let Some(document) = document else {
+                .map(|document| {
+                    (
+                        (document.document_instance, document.generation),
+                        document.focused.get(),
+                    )
+                })
+        }) else {
             return;
         };
-        let window_focused = cx
+        let (presses, window_focused) = cx
             .resource::<WindowInputFrames>()
-            .and_then(|frames| Some(frames.get(PRIMARY_WINDOW_ID)?.focused()));
+            .and_then(|frames| {
+                let frame = frames.get(PRIMARY_WINDOW_ID)?;
+                Some((frame.key_presses().to_vec(), Some(frame.focused())))
+            })
+            .unwrap_or_default();
         let events: Vec<_> = cx
             .events::<UiActionEvent>()
             .iter()
@@ -62,9 +73,11 @@ impl Update for LauncherShell {
         self.window_focused = window_focused;
         for event in events {
             self.last_action = event.sequence();
+            self.keys.follow(&mut state, &event);
             self.menu.follow(&event);
             commands::dispatch(&mut state, &event);
         }
+        self.keys.press(&mut state, &presses, focused);
         let clipboard = state.clipboard.take();
         let view = (self.document != Some(document) || self.revision != state.revision)
             .then(|| view::View::from_state(&state));
@@ -73,19 +86,21 @@ impl Update for LauncherShell {
         if let Some(text) = clipboard {
             copy(cx, text);
         }
-        if view.is_none() && !self.menu.changing() {
+        if view.is_none() && !self.keys.focusing() && !self.menu.changing() {
             return;
-        };
+        }
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
         if self.document != Some(document) {
             self.collections.clear();
+            self.keys.mount(&mut commands, document.0);
             self.menu.mount(&mut commands, document.0);
         }
         if let Some(view) = view {
             view.publish(&mut commands, document.0, &mut self.collections);
         }
+        self.keys.focus(&mut commands);
         self.menu.apply(&mut commands);
         self.document = Some(document);
     }

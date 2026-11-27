@@ -91,7 +91,7 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
 
 /// Run the command `command`, for the collection item `key` when it came from
 /// one.
-fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
+pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
     state.revision += 1;
     match command {
         "tab-projects" => state.tab = Tab::Projects,
