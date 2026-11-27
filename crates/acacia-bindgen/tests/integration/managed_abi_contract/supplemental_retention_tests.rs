@@ -22,8 +22,9 @@ fn demo_domain_tables(module: &str) -> Result<Vec<String>, String> {
 #[test]
 fn supplemental_parser_handles_multiline_paths_and_rejects_truncation() {
     let valid = "retain!(crate::ffi::acacia_first);\nretain!(\n crate::ffi::acacia_second\n);\n";
-    let parsed =
-        parse_supplemental_retention(valid, &no_domain_tables).expect("parse valid retention");
+    let parsed = parse_supplemental_retention(valid, &no_domain_tables)
+        .expect("parse valid retention")
+        .exports;
     assert_eq!(parsed["acacia_first"], vec![1]);
     assert_eq!(parsed["acacia_second"], vec![2]);
 
@@ -38,6 +39,72 @@ fn supplemental_parser_handles_multiline_paths_and_rejects_truncation() {
 }
 
 #[test]
+fn supplemental_parser_classifies_registration_and_pointer_retention() {
+    let source = concat!(
+        "use super::retain_ffi_symbol;\n",
+        "macro_rules! retain { ($symbol:path) => {\n",
+        "    retain_ffi_symbol($symbol as *const () as usize);\n",
+        "}; }\n",
+        "retain!(acacia_script_cs::package_ffi::register);\n",
+        "retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);\n",
+        "retain_ffi_symbol(\n crate::ffi::acacia_first as *const () as usize\n);\n",
+        "retain!(crate::ffi::acacia_second);\n",
+        "retain_ffi_symbol(acacia_demo::ffi::retain_domain_ffi_exports as *const () as usize);\n",
+    );
+    let parsed = parse_supplemental_retention(source, &demo_domain_tables)
+        .expect("every retention form is classified");
+    assert_eq!(
+        parsed.rust_entry_points["acacia_script_cs::package_ffi::register"],
+        [5, 6]
+    );
+    let parsed = parsed.exports;
+    assert_eq!(
+        parsed.keys().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "acacia_demo_first",
+            "acacia_demo_second",
+            "acacia_first",
+            "acacia_second"
+        ]
+    );
+    assert_eq!(parsed["acacia_first"], [7]);
+    assert_eq!(parsed["acacia_second"], [10]);
+    assert_eq!(parsed["acacia_demo_first"], [11]);
+    assert_eq!(parsed["acacia_demo_second"], [11]);
+
+    for (source, expected) in [
+        (
+            "retain!(acacia_other::package_ffi::register);",
+            "non-Acacia symbol register",
+        ),
+        (
+            "retain_ffi_symbol(acacia_other::package_ffi::register as *const () as usize);",
+            "non-Acacia symbol register",
+        ),
+        (
+            "retain_ffi_symbol(crate::ffi::helper as *const () as usize);",
+            "non-Acacia symbol helper",
+        ),
+        (
+            "retain_ffi_symbol(crate::ffi::acacia_first);",
+            "requires a symbol cast",
+        ),
+        (
+            "retain_ffi_symbol(crate::ffi::acacia_first as *const () as usize)",
+            "no semicolon",
+        ),
+        (
+            "retain_ffi_symbol(crate::ffi::acacia_first as *const () as usize;",
+            "unterminated",
+        ),
+    ] {
+        let error = parse_supplemental_retention(source, &no_domain_tables)
+            .expect_err("unknown or malformed retains must fail closed");
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
 fn supplemental_parser_ignores_retain_markers_outside_code() {
     let source = concat!(
         "// retain!(acacia_ghost::ffi::acacia_line_comment);\n",
@@ -46,9 +113,12 @@ fn supplemental_parser_ignores_retain_markers_outside_code() {
         "const SAMPLE: &str = \"retain!(acacia_ghost::ffi::acacia_quoted);\";\n",
         "other_retain!(acacia_ghost::ffi::acacia_other_macro);\n",
         "retain!(acacia_owner::ffi::acacia_retained);\n",
+        "// retain_ffi_symbol(acacia_ghost::ffi::acacia_pointer as *const () as usize);\n",
+        "other_retain_ffi_symbol(acacia_ghost::ffi::acacia_other_call as *const () as usize);\n",
     );
     let parsed = parse_supplemental_retention(source, &no_domain_tables)
-        .expect("parse retention with documented and quoted markers");
+        .expect("parse retention with documented and quoted markers")
+        .exports;
     assert_eq!(
         parsed.keys().collect::<Vec<_>>(),
         ["acacia_retained"],
@@ -80,7 +150,8 @@ fn supplemental_parser_ignores_retain_markers_outside_code() {
 fn supplemental_parser_expands_a_retained_domain_export_table() {
     let table = "retain!(acacia_demo::ffi::retain_domain_ffi_exports);\n";
     let parsed = parse_supplemental_retention(table, &demo_domain_tables)
-        .expect("parse a retained domain table");
+        .expect("parse a retained domain table")
+        .exports;
     assert_eq!(
         parsed.keys().collect::<Vec<_>>(),
         ["acacia_demo_first", "acacia_demo_second"]
@@ -93,7 +164,8 @@ fn supplemental_parser_expands_a_retained_domain_export_table() {
         "retain!(acacia_demo::ffi::retain_domain_ffi_exports);\n",
     );
     let parsed = parse_supplemental_retention(both, &demo_domain_tables)
-        .expect("parse a symbol retained twice over");
+        .expect("parse a symbol retained twice over")
+        .exports;
     assert_eq!(
         parsed["acacia_demo_first"],
         vec![1, 2],
