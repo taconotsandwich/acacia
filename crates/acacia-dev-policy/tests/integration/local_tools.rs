@@ -19,7 +19,12 @@ impl Fixture {
         };
         let script = fixture.path("workspace/.config/vendor/tools.cmake");
         fs::create_dir_all(script.parent().unwrap()).unwrap();
-        for name in ["tools.cmake", "local-tool.cmake", "pkgconf.cmake"] {
+        for name in [
+            "tools.cmake",
+            "local-tool.cmake",
+            "pkgconf.cmake",
+            "ffmpeg.cmake",
+        ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("../../.config/vendor")
@@ -48,7 +53,7 @@ impl Fixture {
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
         let sha256 = |name| fixture.digest("sha256", name);
-        let pins = format!(
+        let mut pins = format!(
             "chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
@@ -68,6 +73,13 @@ impl Fixture {
             sha256("node-v1.0.0-win-x64.zip"),
             sha256("jq-linux-amd64"),
         );
+        pins += "cmake = \"1.0.0\"\n";
+        for tool in ["ffmpeg", "opus", "libvpx", "svt-av1", "libaom"] {
+            pins += &format!(
+                "{tool} = \"1.0.0\"\n{tool}-source-sha256 = \"{}\"\n",
+                "0".repeat(64)
+            );
+        }
         fs::write(fixture.path("workspace/.config/dev-tools.toml"), pins).unwrap();
         let mut sdk = "schema = 1\nsdk_version = \"1.0.0\"\n".to_owned();
         for (host, archive) in [
@@ -277,32 +289,72 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
 }
 
 #[test]
-fn pkgconf_is_a_noop_on_linux_and_windows_in_both_modes() {
+fn macos_source_tools_are_noops_on_linux_and_windows_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["linux-x64", "win-x64"] {
         for check in [
             "-DACACIA_LOCAL_CHECK_ONLY=OFF",
             "-DACACIA_LOCAL_CHECK_ONLY=ON",
         ] {
-            assert_success(&fixture.run(host, &["-DACACIA_LOCAL_TOOLS=pkgconf", check]));
-            assert!(!fixture.path("local/pkgconf").exists());
+            for tool in ["pkgconf", "ffmpeg"] {
+                assert_success(
+                    &fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]),
+                );
+                assert!(!fixture.path("local").join(tool).exists());
+            }
         }
     }
 }
 
 #[test]
-fn pkgconf_check_only_reports_the_missing_source_build_without_writing() {
+fn source_tool_checks_report_missing_builds_without_writing() {
     let fixture = Fixture::new();
-    let output = fixture.run(
+    for tool in ["pkgconf", "ffmpeg"] {
+        let output = fixture.run(
+            "osx-arm64",
+            &[
+                &format!("-DACACIA_LOCAL_TOOLS={tool}"),
+                "-DACACIA_LOCAL_CHECK_ONLY=ON",
+            ],
+        );
+        assert!(!output.status.success());
+        assert!(stderr(&output).contains(&format!("{tool} 1.0.0: missing or stale")));
+        assert!(!fixture.path("local").exists());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_matching_ffmpeg_receipt_still_requires_a_runnable_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new();
+    let args = [
+        "-DACACIA_LOCAL_TOOLS=ffmpeg",
+        "-DACACIA_LOCAL_CHECK_ONLY=ON",
+    ];
+    let trace = fixture.run(
         "osx-arm64",
-        &[
-            "-DACACIA_LOCAL_TOOLS=pkgconf",
-            "-DACACIA_LOCAL_CHECK_ONLY=ON",
-        ],
+        &[args[0], args[1], "--trace-expand", "--trace-format=json-v1"],
     );
-    assert!(!output.status.success());
-    assert!(stderr(&output).contains("pkgconf 1.0.0: missing or stale"));
-    assert!(!fixture.path("local").exists());
+    let receipt = stderr(&trace)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find_map(|row| {
+            (row["cmd"] == "acacia_local_ready" && row["args"][0] == "ffmpeg")
+                .then(|| row["args"][2].as_str().unwrap().to_owned())
+        })
+        .expect("FFmpeg receipt check");
+    let prefix = fixture.path("local/ffmpeg/1.0.0");
+    fs::create_dir_all(prefix.join("bin")).unwrap();
+    fs::write(prefix.join(".acacia-local"), receipt).unwrap();
+    let program = prefix.join("bin/ffmpeg");
+    fs::write(&program, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_success(&fixture.run("osx-arm64", &args));
+    fs::write(&program, "#!/bin/sh\nexit 1\n").unwrap();
+    let broken = fixture.run("osx-arm64", &args);
+    assert!(!broken.status.success());
+    assert!(stderr(&broken).contains("ffmpeg 1.0.0: missing or stale"));
 }
 
 #[cfg(not(target_os = "macos"))]
