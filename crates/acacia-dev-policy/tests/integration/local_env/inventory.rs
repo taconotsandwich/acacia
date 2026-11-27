@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::*;
 
 // CMake variables/properties are not environment inputs. ACACIA_LOCAL_ is
-// the reader's generated-name prefix; its eleven concrete keys are below.
+// the reader's generated-name prefix; its concrete keys are below.
 const CMAKE_NAMES: &[&str] = &[
     "ACACIA_LOCAL_",
     "ACACIA_LOCAL_ALL",
@@ -81,6 +81,7 @@ fn defaults_cover_every_recipe_environment_input_and_only_environment_inputs() {
     for purpose in ["PKG_CONFIG", "PKG_CONFIG_PATH"] {
         expected.insert(format!("ACACIA_LOCAL_{purpose}_MACOS"));
     }
+    expected.insert("ACACIA_LOCAL_C_INCLUDE_PATH_LINUX".to_owned());
     assert_eq!(
         defaults().keys().cloned().collect::<BTreeSet<_>>(),
         expected

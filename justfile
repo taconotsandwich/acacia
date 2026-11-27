@@ -62,7 +62,7 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg")
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg" "valgrind")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
@@ -118,10 +118,12 @@ inspect *args:
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
 [group("performance")]
-bench *args:
+bench *args: (local-ready "valgrind")
     #!/usr/bin/env bash
     set -euo pipefail
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bench "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.

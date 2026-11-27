@@ -6,7 +6,7 @@
 # named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM, and
 # `qemu` pins QEMU; the Fedora image's smoke test checks those package versions.
 # Rendering checks validate their numerical tolerances separately.
-# A `-source-sha256` key pins an upstream source archive built into local/.
+# A `-source-sha256` key pins an upstream source archive built or unpacked into local/.
 android-build-tools = "37.0.0"
 android-build-tools-linux-sha256 = "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060"
 android-build-tools-linux-zip = "build-tools_r37_linux.zip"
@@ -83,3 +83,5 @@ sccache = "0.19.0"
 sccache-linux-x64-sha256 = "aa73c7270c997894038c0d8f0d297865f57569e1687883322bc431713d4bb9dd"
 svt-av1 = "4.3.1"
 svt-av1-source-sha256 = "ad94f481cb74821af183f37f4533fc52324b76ffbd98ec7723e282bab0cf9fc4"
+valgrind = "3.28.0"
+valgrind-source-sha256 = "9f7a18d128f05d3a80fea53e6953f34aad7200a425ceaee46099a8a798a7dd9c"

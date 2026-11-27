@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.24)
 
 # Fetches the pinned dev tools the Rust toolchain does not bring into local/
 # beside the main checkout, so every worktree shares one copy:
-#   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq; pkgconf and ffmpeg on macOS
+#   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
+#                               pkgconf and ffmpeg on macOS, valgrind headers on Linux
 #   -DACACIA_LOCAL_CHECK_ONLY=ON  fail when a selected tool is missing or stale
 #   -DACACIA_LOCAL_MIRROR=<url>   fetch each archive by its file name from this URL
 #   -DACACIA_LOCAL_HOST=<host>    fetch for another host, such as win-x64
@@ -11,7 +12,7 @@ cmake_minimum_required(VERSION 3.24)
 # never replaced.
 
 get_filename_component(ACACIA_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq pkgconf ffmpeg)
+set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq pkgconf ffmpeg valgrind)
 if(NOT DEFINED ACACIA_LOCAL_TOOLS)
     set(ACACIA_LOCAL_TOOLS ${ACACIA_LOCAL_ALL})
 endif()
@@ -100,6 +101,7 @@ endfunction()
 include("${CMAKE_CURRENT_LIST_DIR}/local-tool.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/pkgconf.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/ffmpeg.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/valgrind.cmake")
 
 function(acacia_local_install tool version platform url algorithm hash top executable)
     set(receipt "${tool} ${version}\n${platform}\n${algorithm}=${hash}\n")
@@ -182,6 +184,13 @@ foreach(tool IN LISTS ACACIA_LOCAL_TOOLS)
         endif()
         acacia_local_pin(ffmpeg version)
         acacia_local_ffmpeg("${version}" "${ACACIA_LOCAL_HOST}")
+    elseif(tool STREQUAL "valgrind")
+        if(NOT os STREQUAL "linux")
+            message(STATUS "Skip valgrind: Linux only")
+            continue()
+        endif()
+        acacia_local_pin(valgrind version)
+        acacia_local_valgrind("${version}" "${ACACIA_LOCAL_HOST}")
     else()
         string(REPLACE osx macos platform "${os}")
         string(REPLACE win windows platform "${platform}")

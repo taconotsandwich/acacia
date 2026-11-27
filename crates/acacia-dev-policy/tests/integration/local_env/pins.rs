@@ -98,6 +98,9 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 assert!(defaults.contains_key(&key), ".env is missing {key}");
             }
         }
+        if suffix == "LINUX" {
+            assert!(defaults.contains_key("ACACIA_LOCAL_C_INCLUDE_PATH_LINUX"));
+        }
         let mut installed = tools
             .iter()
             .filter_map(|tool| install_call(&host, tool).map(|call| (tool.as_str(), call)))
@@ -145,6 +148,10 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 } else if key.starts_with("ACACIA_LOCAL_PKG_CONFIG_") {
                     assert_eq!(tool, "pkgconf");
                     assert_eq!(relative, call.executable, "{key}: executable drift");
+                } else if key.starts_with("ACACIA_LOCAL_C_INCLUDE_PATH_") {
+                    assert_eq!(tool, "valgrind");
+                    assert_eq!(relative, "include");
+                    assert_eq!(call.executable, "include/valgrind/callgrind.h");
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
@@ -161,7 +168,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
         for tool in installed
             .keys()
             .copied()
-            .filter(|tool| *tool != "chrome-for-testing")
+            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind"))
         {
             assert!(
                 on_path.contains(tool),

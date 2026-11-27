@@ -52,6 +52,7 @@ impl Checkout {
              ACACIA_LOCAL_PATH_LINUX=dotnet/1.0.0/:node/2.0.0/bin:jq/4.0.0/\n\
              ACACIA_LOCAL_DOTNET_ROOT_LINUX=dotnet/1.0.0/\n\
              ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_LINUX=chrome-for-testing/3.0.0/chrome\n\
+             ACACIA_LOCAL_C_INCLUDE_PATH_LINUX=valgrind/5.0.0/include\n\
              ACACIA_LOCAL_PATH_WINDOWS=dotnet/1.0.0/:node/2.0.0/:jq/4.0.0/\n\
              ACACIA_LOCAL_DOTNET_ROOT_WINDOWS=dotnet/1.0.0/\n\
              ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_WINDOWS=chrome-for-testing/3.0.0/chrome.exe\n",
@@ -85,6 +86,7 @@ cygpath() {
             "node/1.9.0",
             "jq/4.0.0",
             "chrome-for-testing/3.0.0",
+            "valgrind/5.0.0",
         ] {
             let folder = self.local().join(folder);
             fs::create_dir_all(&folder).unwrap();
@@ -125,6 +127,7 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("DOTNET_ROOT")
             .env_remove("PKG_CONFIG")
             .env_remove("PKG_CONFIG_PATH")
+            .env_remove("C_INCLUDE_PATH")
             .stdin(Stdio::null());
         command
     }
@@ -263,6 +266,51 @@ printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
         }
         assert_eq!(stdout(other), "/host/pkg-config\n/host/pkgconfig\n");
     }
+}
+
+#[test]
+fn linux_prepends_and_exports_only_receipted_client_headers() {
+    let checkout = Checkout::new();
+    let script = r#". "$1"
+acacia_local_env "$2"
+printenv C_INCLUDE_PATH || printf 'unset\n'
+"#;
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n");
+    let mut missing = checkout.shell("Linux", script);
+    missing.env("C_INCLUDE_PATH", "/host/include");
+    assert_eq!(stdout(missing), "/host/include\n");
+    checkout.fetch();
+    let local = slashed(&checkout.local());
+    assert_eq!(
+        stdout(checkout.shell("Linux", script)),
+        format!("{local}/valgrind/5.0.0/include\n")
+    );
+    let mut linux = checkout.shell("Linux", script);
+    linux.env("C_INCLUDE_PATH", "/host/include:/extra/include");
+    assert_eq!(
+        stdout(linux),
+        format!("{local}/valgrind/5.0.0/include:/host/include:/extra/include\n")
+    );
+    for (os, unit) in [
+        ("Darwin", false),
+        ("MINGW64_NT-10.0", false),
+        ("Linux", true),
+    ] {
+        let mut other = checkout.shell(os, script);
+        other.env("C_INCLUDE_PATH", "/host/include");
+        if os.starts_with("MINGW") {
+            other.env("ACACIA_LOCAL_ROOT", "C:/local");
+        }
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/include\n");
+    }
+    fs::remove_file(checkout.local().join("valgrind/5.0.0/.acacia-local")).unwrap();
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n");
+    let mut unreceipted = checkout.shell("Linux", script);
+    unreceipted.env("C_INCLUDE_PATH", "/host/include");
+    assert_eq!(stdout(unreceipted), "/host/include\n");
 }
 
 #[cfg(unix)]

@@ -24,6 +24,7 @@ impl Fixture {
             "local-tool.cmake",
             "pkgconf.cmake",
             "ffmpeg.cmake",
+            "valgrind.cmake",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -49,6 +50,14 @@ impl Fixture {
             &["node-v1.0.0-linux-x64/bin/node"],
         );
         fixture.archive("node-v1.0.0-win-x64.zip", &["node-v1.0.0-win-x64/node.exe"]);
+        fixture.archive(
+            "valgrind-1.0.0.tar.bz2",
+            &[
+                "valgrind-1.0.0/include/valgrind.h",
+                "valgrind-1.0.0/callgrind/callgrind.h",
+                "valgrind-1.0.0/configure",
+            ],
+        );
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
@@ -64,7 +73,9 @@ impl Fixture {
              node-linux-x64-sha256 = \"{}\"\n\
              node-win-x64-sha256 = \"{}\"\n\
              pkgconf = \"1.0.0\"\n\
-             pkgconf-source-sha256 = \"{}\"\n",
+             pkgconf-source-sha256 = \"{}\"\n\
+             valgrind = \"1.0.0\"\n\
+             valgrind-source-sha256 = \"{}\"\n",
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
@@ -72,6 +83,7 @@ impl Fixture {
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
             sha256("jq-linux-amd64"),
+            sha256("valgrind-1.0.0.tar.bz2"),
         );
         pins += "cmake = \"1.0.0\"\n";
         for tool in ["ffmpeg", "opus", "libvpx", "svt-av1", "libaom"] {
@@ -118,6 +130,8 @@ impl Fixture {
                 .args(["cf"])
                 .arg(self.path("mirror").join(name))
                 .arg("--format=zip");
+        } else if name.ends_with(".tar.bz2") {
+            command.args(["cjf"]).arg(self.path("mirror").join(name));
         } else {
             command.args(["czf"]).arg(self.path("mirror").join(name));
         }
@@ -194,6 +208,29 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
         assert_success(&fixture.run(host, &[]));
         for file in files {
             assert!(fixture.path("local").join(file).is_file(), "{host}: {file}");
+        }
+        if host == "linux-x64" {
+            let prefix = fixture.path("local/valgrind/1.0.0");
+            for (name, directory) in [("valgrind.h", "include"), ("callgrind.h", "callgrind")] {
+                assert_eq!(
+                    fs::read_to_string(prefix.join("include/valgrind").join(name)).unwrap(),
+                    format!("valgrind-1.0.0/{directory}/{name}")
+                );
+            }
+            assert_eq!(
+                fs::read_dir(prefix.join("include/valgrind"))
+                    .unwrap()
+                    .count(),
+                2
+            );
+            assert_eq!(fs::read_dir(&prefix).unwrap().count(), 2);
+            assert_eq!(
+                fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
+                format!(
+                    "valgrind 1.0.0\nlinux-x64\nSHA256={}\n",
+                    fixture.digest("sha256", "valgrind-1.0.0.tar.bz2")
+                )
+            );
         }
         assert!(
             fixture
@@ -307,11 +344,15 @@ fn macos_source_tools_are_noops_on_linux_and_windows_in_both_modes() {
 }
 
 #[test]
-fn source_tool_checks_report_missing_builds_without_writing() {
+fn source_tool_checks_report_missing_installs_without_writing() {
     let fixture = Fixture::new();
-    for tool in ["pkgconf", "ffmpeg"] {
+    for (host, tool) in [
+        ("osx-arm64", "pkgconf"),
+        ("osx-arm64", "ffmpeg"),
+        ("linux-x64", "valgrind"),
+    ] {
         let output = fixture.run(
-            "osx-arm64",
+            host,
             &[
                 &format!("-DACACIA_LOCAL_TOOLS={tool}"),
                 "-DACACIA_LOCAL_CHECK_ONLY=ON",
@@ -320,6 +361,23 @@ fn source_tool_checks_report_missing_builds_without_writing() {
         assert!(!output.status.success());
         assert!(stderr(&output).contains(&format!("{tool} 1.0.0: missing or stale")));
         assert!(!fixture.path("local").exists());
+    }
+}
+
+#[test]
+fn client_headers_are_linux_only_in_both_modes() {
+    let fixture = Fixture::new();
+    for host in ["osx-arm64", "win-x64"] {
+        for check in [
+            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
+            "-DACACIA_LOCAL_CHECK_ONLY=ON",
+        ] {
+            let output = fixture.run(host, &["-DACACIA_LOCAL_TOOLS=valgrind", check]);
+            assert_success(&output);
+            assert!(String::from_utf8_lossy(&output.stdout).contains("Skip valgrind: Linux only"));
+            assert!(!fixture.path("local/valgrind").exists());
+            assert!(!fixture.path("local/.staging").exists());
+        }
     }
 }
 
