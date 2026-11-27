@@ -1,15 +1,11 @@
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
-    task::Waker,
-};
+use std::{path::PathBuf, task::Waker};
 
 use acacia_core::{GraphicsBackendPreference, Resource};
 use acacia_launcher::LauncherError;
 use acacia_launcher::config::graphics_backend_label;
-use acacia_launcher::launch::EditorStartup;
+use acacia_launcher::launch::progress::OpeningOutcome;
 use acacia_launcher::presentation::{
-    LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list,
+    EditorNews, LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list,
 };
 use acacia_launcher::project::ProjectInfo;
 use acacia_launcher::store::SystemTrash;
@@ -43,8 +39,6 @@ pub struct LauncherState {
     pub folder_open: bool,
     pub delete_request: Option<DeleteRequest>,
     pub delete_open: bool,
-    completion: Arc<Mutex<Vec<EditorStartup>>>,
-    waker: Waker,
 }
 impl Resource for LauncherState {}
 
@@ -65,25 +59,34 @@ impl LauncherState {
             folder_open: false,
             delete_request: None,
             delete_open: false,
-            completion: Arc::new(Mutex::new(Vec::new())),
-            waker: Waker::noop().clone(),
         }
     }
 
     /// Wake `waker` whenever work finishing off the frame, such as an editor
-    /// confirming that it opened a project, has something new to show.
+    /// reporting how far it got opening a project, has something new to show.
     pub fn with_waker(mut self, waker: Waker) -> Self {
-        self.waker = waker;
+        self.controller.set_waker(waker);
         self
     }
 
     pub fn poll(&mut self) {
-        let completed = std::mem::take(&mut *self.completion.lock().unwrap());
-        for result in completed {
-            self.status = match result {
-                EditorStartup::Ready => "Opened project in editor".into(),
-                EditorStartup::Failed(reason) => format!("Open failed: {reason}"),
-                EditorStartup::TimedOut => "Editor has not confirmed the project opened; check the editor log".into(),
+        for (_, news) in self.controller.take_news() {
+            self.status = match news {
+                EditorNews::Ended(OpeningOutcome::Ready) => "Opened project in editor".into(),
+                EditorNews::Ended(OpeningOutcome::Cancelled) => "Cancelled opening the project".into(),
+                EditorNews::Ended(
+                    OpeningOutcome::Failed { reason }
+                    | OpeningOutcome::NotStarted { reason }
+                    | OpeningOutcome::Unfollowable { reason },
+                ) => format!("Open failed: {reason}"),
+                EditorNews::Ended(OpeningOutcome::Exited { status, .. }) => format!(
+                    "Open failed: the editor exited ({})",
+                    status.as_deref().unwrap_or("status unknown")
+                ),
+                EditorNews::Closed { crash: None } => "Editor closed".into(),
+                EditorNews::Closed { crash: Some(crash) } => {
+                    format!("Editor quit unexpectedly ({crash})")
+                }
             };
             self.revision += 1;
         }
@@ -199,16 +202,10 @@ impl LauncherState {
                 }
             },
             "open-editor" => {
-                let completion = self.completion.clone();
-                let waker = self.waker.clone();
-                self.status = match self.controller.open(self.controller.selected_index(), move |result| {
-                    completion.lock().unwrap().push(result);
-                    waker.wake();
-                }) {
+                self.status = match self.controller.open(self.controller.selected_index()) {
                     Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
-                    Ok(ProjectOpen::AlreadyOpen(pid)) => {
-                        format!("Already open in editor (pid {pid})")
-                    }
+                    Ok(ProjectOpen::AlreadyOpen) => "Already open in editor".into(),
+                    Ok(ProjectOpen::NotStarted(reason)) => format!("Open failed: {reason}"),
                     Err(error) => format!("Open failed: {error}"),
                 };
                 self.refresh_window();

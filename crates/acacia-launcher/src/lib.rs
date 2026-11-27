@@ -30,11 +30,20 @@ pub enum LauncherError {
     #[error("project does not exist at {0}")]
     ProjectNotFound(String),
 
-    #[error("project at {path} is open in editor process {pid}")]
-    ProjectInUse { path: String, pid: u32 },
+    #[error("project at {0} is open in an editor")]
+    ProjectInUse(String),
 
     #[error("editor executable was not found next to the launcher: {0}")]
     EditorNotFound(String),
+
+    #[error("could not use the editor startup directory {path}: {source}")]
+    StartupDir { path: String, source: std::io::Error },
+
+    #[error("could not open the editor log {path}: {source}")]
+    LaunchLog { path: String, source: std::io::Error },
+
+    #[error("could not start the editor {path}: {source}")]
+    EditorSpawn { path: String, source: std::io::Error },
 
     #[error("failed to read editor package manifest {path}: {source}")]
     EditorPackageManifestRead { path: String, source: std::io::Error },
