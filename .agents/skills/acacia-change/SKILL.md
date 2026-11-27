@@ -1,6 +1,6 @@
 ---
 name: acacia-change
-description: Rules for making any code change in the Acacia repository - worktree and branch, scope, refactors without shims, dependency changes without patches, tests, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, and before committing.
+description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes without patches, tests, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, and before committing.
 ---
 
 # Making a change
@@ -17,6 +17,18 @@ description: Rules for making any code change in the Acacia repository - worktre
 2. Change only what your brief assigns. If you find another problem, put it
    in your report; don't fix it on this branch.
 3. Never commit to `main`, merge, push, or rewrite another agent's branch.
+
+## Where package code lives
+
+- A package's code lives in crates that package lists in
+  `crates/acacia-engine-packages/catalog/packages.toml`: its types, systems
+  and scripting API, and its C ABI exports in its own `-ffi` crate. A domain
+  crate keeps no `mod ffi`.
+- One crate belongs to one package. A shared or core crate never names a
+  package: a package plugs into it through a registration hook or registry
+  that the core crate defines.
+- Only the composition roots (acacia-runtime, acacia-build,
+  acacia-script-cs, acacia-import, the editor app) name every package.
 
 ## Refactors and crate splits
 
