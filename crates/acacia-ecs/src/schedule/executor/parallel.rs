@@ -255,9 +255,7 @@ impl PhaseExecutor {
                             panic!("cycle detected in system dependency graph");
                         }
 
-                        let completed = receiver
-                            .recv()
-                            .expect("worker completion channel disconnected");
+                        let completed = receive_completion(receiver);
                         active_workers -= 1;
                         let completed = match completed {
                             Ok((index, timing, spans)) => {
@@ -293,6 +291,31 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
         remaining[dependent] = remaining[dependent]
             .checked_sub(1)
             .expect("system dependency completed more than once");
+    }
+}
+
+fn receive_completion(receiver: &Receiver<Completion>) -> Completion {
+    if rayon::current_thread_index().is_none() {
+        return receiver
+            .recv()
+            .expect("worker completion channel disconnected");
+    }
+
+    // A schedule installed in a Rayon pool occupies one of its workers.
+    // Keep that worker available for queued systems while waiting, so a
+    // two-worker pool can actually run two independent systems together.
+    loop {
+        match receiver.try_recv() {
+            Ok(completed) => return completed,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                panic!("worker completion channel disconnected");
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                if matches!(rayon::yield_now(), Some(rayon::Yield::Idle)) {
+                    std::thread::yield_now();
+                }
+            }
+        }
     }
 }
 
