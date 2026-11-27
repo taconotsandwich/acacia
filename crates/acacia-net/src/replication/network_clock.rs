@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acacia_core::Resource;
 use acacia_ecs::World;
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 use crate::core::{clock::Instant, net::ConnectionId};
 

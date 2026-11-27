@@ -3,13 +3,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use acacia_ecs::{Phase, Resource, World};
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, ScriptDispatchPhase,
     ScriptStorageEpoch,
 };
-use acacia_scripting_core::time::TimeResource;
 
 use crate::systems::index::{
     DispatchAttachmentKey, DispatchIndexKey, ScriptDispatchIndex, ensure_dispatch_index,

@@ -39,7 +39,7 @@
 //!   `Options` use.
 //!
 //! The time types match the engine's authoritative
-//! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
+//! [`acacia_script_time::time::TimeResource`] exactly: `delta_time` and
 //! `fixed_delta_time` are `f32` seconds, `elapsed` is `f64` seconds.
 
 mod assets;

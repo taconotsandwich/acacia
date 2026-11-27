@@ -59,7 +59,7 @@ impl Plugin for EcsIrReplicationPlugin {
         for consumer in ["net_drain", "script_network_pump", ECS_IR_APPLY_SET] {
             app.schedule.configure_set_order(
                 Phase::EarlyUpdate,
-                acacia_scripting_core::time::SCRIPT_TIME_SET,
+                acacia_script_time::time::SCRIPT_TIME_SET,
                 consumer,
             );
         }

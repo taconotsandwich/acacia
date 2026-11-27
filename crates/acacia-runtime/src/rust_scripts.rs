@@ -43,12 +43,12 @@ mod wiring {
         register_script_components, resolve_script_access, run_native_fixed_update,
         run_native_late_update, run_native_update,
     };
-    #[cfg(feature = "scripting")]
-    use acacia_scripting_core::ScriptTypeMap;
-    use acacia_scripting_core::schedule_sets::{
+    use acacia_script_time::schedule_sets::{
         NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
     };
-    use acacia_scripting_core::time::{TimeResource, install_script_time};
+    use acacia_script_time::time::{TimeResource, install_script_time};
+    #[cfg(feature = "scripting")]
+    use acacia_scripting_core::ScriptTypeMap;
     use acacia_scripting_core::{NativeScriptClaims, ScriptReferenceFieldRegistry};
 
     /// Install-once guard and shared owner of the host-side registry.

@@ -32,7 +32,7 @@ net-managed-storage-release:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.script-clock", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-clock:
-    cargo test --locked -p acacia-scripting-core --lib --features host-time,managed,dimension-2d,dimension-3d time::
+    cargo test --locked -p acacia-script-time --lib --all-features time::
 
 # mixed script lifecycle simulation clock
 [private, group("network-integration"), group("network-fast")]

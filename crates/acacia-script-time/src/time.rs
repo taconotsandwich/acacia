@@ -40,9 +40,7 @@ impl Resource for TimeResource {}
 #[cfg(feature = "managed")]
 mod snapshot;
 #[cfg(feature = "managed")]
-pub(crate) use snapshot::script_time_snapshot;
-#[cfg(feature = "managed")]
-pub use snapshot::with_script_time_snapshot;
+pub use snapshot::{script_time_snapshot, with_script_time_snapshot};
 
 pub const SCRIPT_TIME_SET: &str = "acacia_script_time";
 

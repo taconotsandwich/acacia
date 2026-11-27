@@ -6,7 +6,7 @@ use std::panic::catch_unwind;
 use std::sync::Mutex;
 
 use acacia_ecs::{Entity, Resource, World, WorldAccess};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFault<'a> {

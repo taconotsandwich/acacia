@@ -1,7 +1,7 @@
 use super::*;
 use acacia_net::interpolation::InterpolationConfig;
 use acacia_net::replication::{network_time, set_network_owner};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 const MOTION: &str = concat!(env!("CARGO_CRATE_NAME"), "::Motion");
 

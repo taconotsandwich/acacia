@@ -17,6 +17,6 @@ pub fn with_script_time_snapshot<T>(time: TimeResource, operation: impl FnOnce()
     operation()
 }
 
-pub(crate) fn script_time_snapshot() -> Option<TimeResource> {
+pub fn script_time_snapshot() -> Option<TimeResource> {
     SNAPSHOT.with(Cell::get)
 }

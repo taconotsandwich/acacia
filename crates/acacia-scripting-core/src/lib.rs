@@ -76,7 +76,6 @@ pub mod reference_table;
 mod replication_policy;
 #[cfg(feature = "managed")]
 mod report_slot;
-pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;
@@ -102,7 +101,6 @@ pub mod script_type_map;
 #[cfg(feature = "managed")]
 pub mod scripted_component;
 pub mod status;
-pub mod time;
 #[cfg(feature = "managed")]
 pub mod types;
 

@@ -251,7 +251,7 @@ fn generated_send_uses_the_last_scheduler_step_when_the_script_clock_lags() {
     client
         .app
         .world
-        .resource_mut::<acacia_scripting_core::time::TimeResource>()
+        .resource_mut::<acacia_script_time::time::TimeResource>()
         .fixed_tick_count = 999;
 
     client.send(replica, true, |ctx| {

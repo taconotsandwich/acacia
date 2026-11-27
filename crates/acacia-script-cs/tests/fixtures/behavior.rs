@@ -3,7 +3,7 @@ use acacia_behavior::BehaviorRuntimeSet;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::hosting::managed_fn::ManagedFn;
 use acacia_script_cs::systems::script_fixed_update;
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";

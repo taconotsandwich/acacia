@@ -278,7 +278,7 @@ fn process_rpc(
             .ok_or(ScriptRpcError::UnknownEntity)?
             .owner;
         let received_frame = world
-            .get_resource::<acacia_scripting_core::time::TimeResource>()
+            .get_resource::<acacia_script_time::time::TimeResource>()
             .map_or(0, |time| time.frame_count);
         let attachment_identity = world
             .get_resource::<ScriptRpcInbox>()

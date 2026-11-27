@@ -1,10 +1,9 @@
 use super::*;
 use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession};
 use acacia_ecs::World;
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::{
-    error_buffer::peek_last_error, ffi::world_ptr::enter_world, time::TimeResource,
-};
+use acacia_scripting_core::{error_buffer::peek_last_error, ffi::world_ptr::enter_world};
 
 fn time_sample() -> FfiNetworkTime {
     let mut sample = FfiNetworkTime::default();

@@ -1,4 +1,5 @@
 // --- Core re-exports (explicit to avoid module name conflicts) ---
+pub use acacia_script_time::time;
 pub use acacia_scripting_core::bootstrap_error;
 pub use acacia_scripting_core::data_dispatch;
 pub use acacia_scripting_core::data_store;
@@ -10,7 +11,6 @@ pub use acacia_scripting_core::host_marker;
 pub use acacia_scripting_core::play_load_error;
 pub use acacia_scripting_core::script_commands;
 pub use acacia_scripting_core::status;
-pub use acacia_scripting_core::time;
 pub use acacia_scripting_core::types;
 
 // Key type re-exports (these were in the old lib.rs)

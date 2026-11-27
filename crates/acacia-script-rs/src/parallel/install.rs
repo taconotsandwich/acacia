@@ -16,11 +16,11 @@ use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::Mutex;
 
 use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Schedule};
-use acacia_scripting_core::schedule_sets::{
+use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
     NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
 };
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 use crate::lifecycle::NativeScriptStates;
 use crate::mask::Callback;

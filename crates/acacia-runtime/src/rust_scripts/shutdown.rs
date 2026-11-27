@@ -7,7 +7,7 @@ use acacia_script_rs::{
     native_script_application_signal_key, run_native_application_signal,
     run_native_despawn_teardown,
 };
-use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
+use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
 
 #[derive(Default)]
 struct NativeApplicationCursor(ApplicationSignalCursor);

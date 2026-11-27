@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin, Time};
 use acacia_ecs::{FixedTimestep, transform3d::LocalTransform3D};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 use acacia_tween::{
     TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
 };

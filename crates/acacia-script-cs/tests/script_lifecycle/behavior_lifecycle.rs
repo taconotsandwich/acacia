@@ -3,7 +3,7 @@ use acacia_behavior::BehaviorRuntimeSet;
 use acacia_behavior_ffi as behavior;
 use acacia_script_cs::ffi::time;
 use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 #[path = "../fixtures/behavior.rs"]
 mod fixture;

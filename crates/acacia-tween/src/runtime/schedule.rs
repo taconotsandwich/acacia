@@ -35,7 +35,7 @@ pub(crate) fn install(app: &mut App) {
         .configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
     app.schedule.configure_set_order(
         Phase::EarlyUpdate,
-        acacia_scripting_core::time::SCRIPT_TIME_SET,
+        acacia_script_time::time::SCRIPT_TIME_SET,
         EARLY,
     );
     #[cfg(feature = "ffi")]
@@ -67,7 +67,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
             .map_or(0.0, |time| f64::from(time.delta_secs()))
     });
     let scale = world
-        .get_resource::<acacia_scripting_core::time::TimeResource>()
+        .get_resource::<acacia_script_time::time::TimeResource>()
         .map_or(1.0, |time| f64::from(time.scale));
     for (index, clock, delta) in [
         (0, TweenClock::Scaled, raw * scale),

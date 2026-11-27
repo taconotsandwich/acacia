@@ -106,6 +106,7 @@ default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--featur
 default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
+default	-	-	acacia-script-time	test|-p|acacia-script-time|--all-features	-	1200	none	none
 default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	-	1200	none	none
 default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter

@@ -1,6 +1,6 @@
 use super::*;
 use crate::replication::{NetworkClock, network_time};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 #[test]
 fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {

@@ -23,6 +23,7 @@ std = [
     "acacia-dylib?/std",
     "acacia-ecs/std",
     "acacia-scripting-core/std",
+    "acacia-script-time/std",
     "acacia-loader?/std",
     "acacia-tree/std",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
@@ -82,6 +83,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-script-time = { path = "../acacia-script-time", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }

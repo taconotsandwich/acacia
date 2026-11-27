@@ -195,7 +195,7 @@ isolation-runtime-wasm-render-check:
 [private, group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-aarch64-check", "timeout=600", "host=no-std")]
 isolation-engine-no-std-aarch64-check:
-    cargo check -p acacia -p acacia-script-rs -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
+    cargo check -p acacia -p acacia-script-rs -p acacia-script-time -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
 
 # engine no_std bare linkcheck
 [private, group("feature-isolation")]

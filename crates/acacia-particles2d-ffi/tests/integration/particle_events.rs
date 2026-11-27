@@ -3,9 +3,9 @@ use acacia_particles2d::{ParticleDeathEvent2D, ParticleSystemFinishedEvent2D};
 use acacia_particles2d_ffi::{
     acacia_particle_death2d_events_read, acacia_particle_finished2d_events_read,
 };
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{FfiEntity, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent};
 #[derive(Clone)]
 struct OtherFinishedEvent;

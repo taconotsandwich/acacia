@@ -7,8 +7,8 @@ publish = false
 [features]
 default = []
 measurement = []
-dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
 audio = ["dep:acacia-audio"]
 camera-2d = ["dimension-2d", "dep:acacia-render2d"]
@@ -36,7 +36,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 uuid = { workspace = true, optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-time = { path = "../acacia-script-time" }
 glam = { workspace = true }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }

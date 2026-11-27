@@ -1,5 +1,6 @@
 use acacia_ecs::{Entity, Resource, World};
-use acacia_scripting_core::{script_commands::DeferredWorldScope, time::TimeResource};
+use acacia_script_time::time::TimeResource;
+use acacia_scripting_core::script_commands::DeferredWorldScope;
 use std::collections::BTreeMap;
 use std::sync::{
     Arc,

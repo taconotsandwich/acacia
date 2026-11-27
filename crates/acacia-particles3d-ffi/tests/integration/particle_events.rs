@@ -10,9 +10,9 @@ use acacia_particles3d_ffi::{
     acacia_particle_collision3d_events_read, acacia_particle_death3d_events_read,
     acacia_particle_finished3d_events_read,
 };
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
 };

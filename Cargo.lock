@@ -1284,6 +1284,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-core",
  "libc",
  "spin 0.12.3",
@@ -2220,6 +2221,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-shader",
@@ -3331,6 +3333,7 @@ dependencies = [
  "acacia-net-derive",
  "acacia-node",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-core",
  "bytes",
  "criterion",
@@ -3465,6 +3468,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-loader",
  "acacia-particles2d",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
@@ -3506,6 +3510,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-loader",
  "acacia-particles3d",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-vfx",
@@ -4230,6 +4235,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-script-cs",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
@@ -4322,6 +4328,7 @@ dependencies = [
  "acacia-rendering2d-ffi",
  "acacia-rendering3d-ffi",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -4383,6 +4390,7 @@ dependencies = [
  "acacia-node",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
@@ -4407,6 +4415,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-script-time"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
 ]
 
 [[package]]
@@ -4437,13 +4453,13 @@ name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
- "acacia-app",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-script-time",
  "criterion",
  "dashmap",
  "glam 0.34.2",
@@ -4471,6 +4487,7 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-zone",
  "criterion",
@@ -4791,6 +4808,7 @@ dependencies = [
  "acacia-binary",
  "acacia-ecs",
  "acacia-script-rs",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-test-derive",
  "linkme",
@@ -5068,7 +5086,7 @@ dependencies = [
  "acacia-profiler",
  "acacia-render2d",
  "acacia-render3d",
- "acacia-scripting-core",
+ "acacia-script-time",
  "acacia-shader",
  "acacia-ui",
  "acacia-ui-api",

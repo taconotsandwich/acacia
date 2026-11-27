@@ -242,6 +242,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-script-manifest"
         | "acacia-script-rs"
         | "acacia-script-rs-derive"
+        | "acacia-script-time"
         | "acacia-scripting-core"
         | "acacia-scripting-ffi"
         | "acacia-shader"

@@ -551,7 +551,7 @@ fn pending_reply_per_peer_limit_preserves_capacity_for_other_peers() {
 fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() {
     use acacia_core::Resource;
     use acacia_ecs::Phase;
-    use acacia_scripting_core::time::{TimeResource, install_script_time};
+    use acacia_script_time::time::{TimeResource, install_script_time};
     use std::time::Duration;
     #[derive(Default)]
     struct Observed(Vec<(u64, f64)>);

@@ -195,6 +195,7 @@ _lint-runtime *args:
         -p acacia-script-cs \
         -p acacia-script-manifest \
         -p acacia-script-rs \
+        -p acacia-script-time \
         -p acacia-script-rs-derive \
         -p acacia-scripting-build \
         -p acacia-scripting-core \

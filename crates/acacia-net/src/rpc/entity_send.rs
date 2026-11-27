@@ -75,7 +75,7 @@ pub(crate) fn input_tick(world: &World) -> u32 {
         .map(|fixed| fixed.tick_count)
         .or_else(|| {
             world
-                .get_resource::<acacia_scripting_core::time::TimeResource>()
+                .get_resource::<acacia_script_time::time::TimeResource>()
                 .map(|time| time.fixed_tick_count)
         })
         .unwrap_or(0);
