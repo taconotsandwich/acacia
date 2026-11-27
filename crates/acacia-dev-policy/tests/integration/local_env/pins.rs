@@ -35,6 +35,28 @@ struct Tool {
     executable: String,
 }
 
+fn bootstrap_cmake() -> Tool {
+    let pins = fs::read_to_string(root().join(".config/dev-tools.toml")).unwrap();
+    let version = pins
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("cmake = \"")
+                .and_then(|value| value.strip_suffix('"'))
+        })
+        .expect("bootstrap's CMake pin")
+        .to_owned();
+    let bootstrap = fs::read_to_string(root().join(".config/vendor/cmake.sh")).unwrap();
+    let executable = bootstrap
+        .lines()
+        .find_map(|line| line.strip_prefix("executable="))
+        .expect("bootstrap's executable layout")
+        .to_owned();
+    Tool {
+        version,
+        executable,
+    }
+}
+
 /// Expand the real install call without downloading or installing anything.
 /// This reads the installer's pins and executable layout rather than copying
 /// either authority into the test.
@@ -88,10 +110,13 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
             assert!(defaults.contains_key(&key), ".env is missing {key}");
         }
-        let installed = tools
+        let mut installed = tools
             .iter()
             .filter_map(|tool| install_call(&host, tool).map(|call| (tool.as_str(), call)))
             .collect::<BTreeMap<_, _>>();
+        if suffix == "MACOS" {
+            installed.insert("cmake", bootstrap_cmake());
+        }
         let mut declared = std::collections::BTreeSet::new();
         let mut on_path = std::collections::BTreeSet::new();
         for (key, value) in &defaults {

@@ -268,3 +268,19 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("Skip chrome-for-testing"));
     assert!(!fixture.path("local/chrome-for-testing").exists());
 }
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn cmake_bootstrap_keeps_the_host_command_without_creating_local_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/vendor/cmake.sh");
+    let output = super::line_endings::bash_command()
+        .arg(script.to_string_lossy().replace('\\', "/"))
+        .arg(temp.path())
+        .env("ACACIA_LOCAL_ROOT", temp.path().join("local"))
+        .output()
+        .unwrap();
+    assert_success(&output);
+    assert_eq!(output.stdout, b"cmake\n");
+    assert!(!temp.path().join("local").exists());
+}
