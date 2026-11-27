@@ -1,4 +1,5 @@
 use super::*;
+use acacia_graph_editor::frame::GraphSessionHandle;
 use acacia_window::WindowInputFrames;
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";

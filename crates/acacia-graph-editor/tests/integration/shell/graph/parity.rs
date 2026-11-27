@@ -3,6 +3,8 @@
 
 use super::*;
 use acacia_editor::dock::controller::DockWindow;
+use acacia_graph_editor::frame::GraphSessionHandle;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_window::{WindowInputFrames, WindowMenuEntry, WindowMenus};
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
@@ -274,7 +276,11 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     assert!(!enabled(&app));
     let rows = thread
         .handle()
-        .with_services(|services| services.graph_surface().menu_view(&DockWindow::Main))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .menu_view(&DockWindow::Main)
+        })
         .unwrap()
         .rows;
     assert!(rows.len() >= 2, "{}", rows.len());
@@ -482,7 +488,11 @@ fn graph_port_label_press_drags_its_node() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     let before = std::fs::read(&source).unwrap();
     let output = port(&app, entity, OUTPUT);

@@ -1,3 +1,4 @@
+use crate::graph_surface::GraphSurfaceState;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionId, UiEventId, UiEventPhase};
@@ -78,10 +79,12 @@ impl Graph {
             let mut session = services.session().borrow_mut();
             let result = match name {
                 "copy" => session.copy_graph_selection(),
-                "duplicate" => services.graph_surface().duplicate(&mut session),
+                "duplicate" => services
+                    .domain::<GraphSurfaceState>()
+                    .duplicate(&mut session),
                 _ => {
                     let view = session.graph_snapshot().ok_or("No graph is selected")?.view;
-                    services.graph_surface().paste_at(
+                    services.domain::<GraphSurfaceState>().paste_at(
                         &mut session,
                         [
                             (center[0] - view.pan[0]) / view.zoom,

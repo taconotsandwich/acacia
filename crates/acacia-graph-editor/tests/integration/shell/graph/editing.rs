@@ -1,4 +1,5 @@
 use super::*;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
@@ -73,7 +74,11 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     let before = std::fs::read(&source).unwrap();
     let node = item(
@@ -130,7 +135,11 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     let node = item(
         &app,
@@ -185,7 +194,11 @@ fn graph_node_drags_outlive_their_window_focus() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     // Slint keeps a press its window never had focus for, or loses focus
     // during: either drag moves the node once the release arrives.

@@ -1,6 +1,7 @@
 //! States, transitions and nested regions authored with the panel's own gestures,
 //! in a small domain of states and containers.
 
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use std::collections::BTreeMap;
 
 use acacia_editor::session::{GraphConnectionProposal, GraphSchemaHooks};
@@ -206,7 +207,11 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
         .unwrap();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     run_until_idle(&mut app);
     HierarchyFixture {
@@ -337,7 +342,7 @@ impl HierarchyFixture {
         self.thread
             .handle()
             .with_services(move |services| {
-                let surface = services.graph_surface();
+                let surface = services.domain::<GraphSurfaceState>();
                 let mut points = BTreeMap::new();
                 for step in 0..canvas[3] as i32 {
                     let y = canvas[1] + step as f32;

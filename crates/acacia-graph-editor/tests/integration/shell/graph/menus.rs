@@ -1,4 +1,5 @@
 use super::*;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_window::{WindowInputFrames, WindowMenus};
 
 fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
@@ -306,12 +307,12 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     thread.stop().unwrap();
 }
 
-fn menu_view(thread: &SessionThread) -> acacia_editor_host::graph_surface::GraphMenuView {
+fn menu_view(thread: &SessionThread) -> acacia_graph_editor::graph_surface::GraphMenuView {
     thread
         .handle()
         .with_services(|services| {
             services
-                .graph_surface()
+                .domain::<GraphSurfaceState>()
                 .menu_view(&acacia_editor::dock::controller::DockWindow::Main)
         })
         .unwrap()
@@ -465,7 +466,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         .handle()
         .with_services(|services| {
             services
-                .graph_surface()
+                .domain::<GraphSurfaceState>()
                 .menu_view(&acacia_editor::dock::controller::DockWindow::Main)
         })
         .unwrap();

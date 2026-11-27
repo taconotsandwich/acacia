@@ -1,4 +1,6 @@
+use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -78,8 +80,7 @@ pub struct EditorServices {
     editor_ui_documents: RefCell<EditorUiDocuments>,
     input_focus: RefCell<crate::input_focus::InputFocus>,
     input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
-    #[cfg(feature = "editor-package-acacia-graph")]
-    graph_surface: crate::graph_surface::GraphSurfaceState,
+    domains: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
@@ -217,8 +218,7 @@ impl EditorServices {
             editor_ui_documents: RefCell::default(),
             input_focus: RefCell::default(),
             input_refresh: RefCell::default(),
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph_surface: crate::graph_surface::GraphSurfaceState::new(),
+            domains: RefCell::default(),
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             pending_extension_reload: RefCell::default(),
@@ -487,9 +487,14 @@ impl EditorServices {
     pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
         std::mem::take(&mut *self.input_refresh.borrow_mut())
     }
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {
-        &self.graph_surface
+    pub fn domain<T: Default + 'static>(&self) -> Rc<T> {
+        let mut domains = self.domains.borrow_mut();
+        let value = domains
+            .entry(TypeId::of::<T>())
+            .or_insert_with(|| Rc::new(T::default()));
+        Rc::clone(value)
+            .downcast::<T>()
+            .unwrap_or_else(|_| unreachable!("service domain key identifies its type"))
     }
 
     /// Stop event dispatch before calling this. It cancels background work and

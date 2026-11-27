@@ -4,6 +4,13 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "host")]
+pub mod frame;
+#[cfg(feature = "host")]
+pub mod graph_projection;
+#[cfg(feature = "host")]
+pub mod graph_surface;
+
 #[cfg(feature = "animation3d")]
 mod animation;
 #[cfg(feature = "animation3d")]

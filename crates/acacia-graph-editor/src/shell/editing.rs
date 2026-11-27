@@ -1,11 +1,10 @@
+use crate::graph_projection::GraphPropertyProjection;
 use acacia_core::AssetId;
 use acacia_editor::{
     graph_authoring::GraphEditorSnapshot,
     session::{EditorCommandResult, EditorSession},
 };
-use acacia_editor_host::{
-    graph_projection::GraphPropertyProjection, session_thread::SessionHandle,
-};
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
@@ -246,7 +245,7 @@ fn shown(
     property: &str,
     component: i32,
 ) -> Option<String> {
-    let projection = acacia_editor_host::graph_surface::project_graph_snapshot(snapshot).ok()?;
+    let projection = crate::graph_surface::project_graph_snapshot(snapshot).ok()?;
     let row = projection
         .properties
         .into_iter()
@@ -270,7 +269,7 @@ pub(super) fn commit_value(
     session: &SessionHandle,
 ) -> Result<(), String> {
     commit_edit(target, session, move |session, target| {
-        acacia_editor_host::graph_surface::commands::commit_property(
+        crate::graph_surface::commands::commit_property(
             session,
             &target.owner,
             &target.property,

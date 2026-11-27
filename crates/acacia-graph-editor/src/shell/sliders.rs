@@ -1,6 +1,5 @@
-use acacia_editor_host::{
-    graph_projection::GraphPropertyProjection, session_thread::SessionHandle,
-};
+use crate::graph_projection::GraphPropertyProjection;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot,
 };
@@ -79,8 +78,7 @@ impl Sliders {
                 .as_ref()
                 .filter(|graph| graph.asset_id == active.target.asset)
                 .and_then(|graph| {
-                    let projection =
-                        acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
                     let row = projection.properties.iter().find(|row| {
                         row.owner_id() == active.target.owner
                             && row.property == active.target.property
@@ -137,8 +135,7 @@ impl Sliders {
                 return Some(Ok(()));
             }
             let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;
-            let projection =
-                acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
+            let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
             let row = projection.properties.iter().find(|row| {
                 row.owner_id() == owner && row.property == property && row.control_kind == "slider"
             })?;

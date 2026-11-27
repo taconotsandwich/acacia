@@ -1,4 +1,5 @@
 use super::*;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_window::WindowInputFrames;
 
 fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
@@ -225,7 +226,7 @@ fn graph_minimap_recenters_and_snap_and_map_toggles_use_services() {
     }
     let view = thread
         .handle()
-        .with_services(|services| services.graph_surface().view())
+        .with_services(|services| services.domain::<GraphSurfaceState>().view())
         .unwrap();
     assert!(!view.snap_enabled);
     assert!(!view.minimap_visible);

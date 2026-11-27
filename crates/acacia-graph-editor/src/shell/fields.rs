@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
-use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_host::{
+use crate::{
     graph_projection::{GraphPropertyProjection, list_element},
     graph_surface::commands,
-    session_thread::SessionHandle,
 };
+use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 

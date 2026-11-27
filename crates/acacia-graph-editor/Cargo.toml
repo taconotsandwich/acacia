@@ -20,7 +20,14 @@ schemas = [
     "dep:acacia-shader",
 ]
 routes = ["dep:acacia-editor-protocol"]
-host = ["routes", "dep:acacia-editor", "dep:serde_json"]
+host = [
+    "routes",
+    "dep:acacia-core",
+    "dep:acacia-editor",
+    "dep:acacia-editor-host",
+    "dep:serde_json",
+    "dep:uuid",
+]
 behavior = [
     "schemas",
     "dep:acacia-behavior",
@@ -40,6 +47,7 @@ animation3d = [
 # The Graph panel and the graph New asset items in the editor shell, which the
 # editor app links.
 shell = [
+    "host",
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-editor-host",
@@ -59,7 +67,7 @@ linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
@@ -72,11 +80,13 @@ acacia-window = { path = "../acacia-window", optional = true }
 base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse"], optional = true }
+uuid = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset" }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-console = { path = "../acacia-console" }

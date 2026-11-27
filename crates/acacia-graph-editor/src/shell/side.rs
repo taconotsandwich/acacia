@@ -3,14 +3,14 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
-use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
-use acacia_editor_host::{
+use crate::{
     graph_projection::{
         GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection, GraphRect,
     },
     graph_surface::GraphPanel,
-    session_thread::SessionHandle,
 };
+use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowId, WindowInputFrames};

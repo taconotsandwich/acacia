@@ -34,7 +34,7 @@ use super::{
 };
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
-use acacia_editor_host::graph_projection::{GraphProjector, GraphPropertyProjection};
+use acacia_graph_editor::graph_projection::{GraphProjector, GraphPropertyProjection};
 
 const PACKAGES: [&str; 4] = [
     "acacia-graph",

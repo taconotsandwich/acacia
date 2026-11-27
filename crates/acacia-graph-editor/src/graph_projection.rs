@@ -201,7 +201,7 @@ pub struct GraphProjection {
     pub surface_size: [u32; 2],
     pub origin: [f32; 2],
     pub element_rects: BTreeMap<GraphElementId, GraphRect>,
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
     pub nodes: Vec<GraphNodeProjection>,
     pub ports: Vec<GraphPortProjection>,
@@ -382,6 +382,7 @@ impl<'a> GraphProjector<'a> {
             surface_size: [surface_width, surface_height],
             origin,
             element_rects,
+            #[cfg(test)]
             port_anchors,
             nodes: node_views,
             ports: port_views,

@@ -1,7 +1,8 @@
 //! Steps through nested regions: a second click enters a container, and the
 //! toolbar's breadcrumbs and up button walk back out.
 
-use acacia_editor_host::{graph_surface::GraphPanel, session_thread::SessionHandle};
+use crate::graph_surface::GraphPanel;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow};
 use acacia_ui_api::UiActionPayloadData;
 

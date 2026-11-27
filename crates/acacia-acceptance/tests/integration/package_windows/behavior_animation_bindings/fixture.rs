@@ -25,7 +25,7 @@ use super::super::behavior_graphs::{enter, field, named, property_key, set_text,
 use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
-use acacia_editor_host::graph_projection::{GraphProjector, GraphPropertyProjection};
+use acacia_graph_editor::graph_projection::{GraphProjector, GraphPropertyProjection};
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation3d"];
 pub(super) const SET_FLOAT: &str = "acacia.behavior.task.game.set-float";

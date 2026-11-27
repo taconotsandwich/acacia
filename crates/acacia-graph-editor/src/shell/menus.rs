@@ -1,8 +1,7 @@
+use crate::graph_surface::GraphSurfaceState;
+use crate::graph_surface::{ContextAction, GraphMenuView};
 use acacia_editor::dock::controller::DockWindow;
-use acacia_editor_host::{
-    graph_surface::{ContextAction, GraphMenuView},
-    session_thread::SessionHandle,
-};
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_window::{WindowId, WindowInputFrames};
@@ -77,8 +76,11 @@ impl Menus {
         self.context = None;
         self.enum_focus = None;
         if let Some(owner) = self.owner.clone() {
-            session
-                .with_services(move |services| services.graph_surface().close_window_menus(&owner));
+            session.with_services(move |services| {
+                services
+                    .domain::<GraphSurfaceState>()
+                    .close_window_menus(&owner)
+            });
         }
         changed
     }
@@ -89,9 +91,11 @@ impl Menus {
         };
         self.cancel(session);
         session.with_services(move |services| {
-            services
-                .graph_surface()
-                .open_create(&services.session().borrow(), &owner, point)
+            services.domain::<GraphSurfaceState>().open_create(
+                &services.session().borrow(),
+                &owner,
+                point,
+            )
         });
         self.point = point;
         self.current = Some("graph-create-popup");
@@ -110,10 +114,11 @@ impl Menus {
                     (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
                     (point[1] - snapshot.view.pan[1]) / snapshot.view.zoom,
                 ];
-                let (kind, _) =
-                    services
-                        .graph_surface()
-                        .open_context(&mut session, &owner, surface);
+                let (kind, _) = services.domain::<GraphSurfaceState>().open_context(
+                    &mut session,
+                    &owner,
+                    surface,
+                );
                 Some((kind, (snapshot.asset_id, snapshot.revision)))
             })
             .flatten()
@@ -171,7 +176,7 @@ impl Menus {
             }
             session.with_services(move |services| {
                 services
-                    .graph_surface()
+                    .domain::<GraphSurfaceState>()
                     .highlight_enum(&owner, index as i32)
             })?;
             return Some(Ok(()));
@@ -186,7 +191,7 @@ impl Menus {
                 .position(|row| Some(row.kind.as_str()) == event.item_text_key())?;
             session.with_services(move |services| {
                 services
-                    .graph_surface()
+                    .domain::<GraphSurfaceState>()
                     .highlight_create(&owner, index as i32)
             })?;
             return Some(Ok(()));
@@ -195,7 +200,9 @@ impl Menus {
             if event.changed() == Some(UiPropertyId::TEXT) {
                 let filter = event.text()?.to_owned();
                 session.with_services(move |services| {
-                    services.graph_surface().filter_create(&owner, &filter)
+                    services
+                        .domain::<GraphSurfaceState>()
+                        .filter_create(&owner, &filter)
                 })?;
                 return Some(Ok(()));
             }
@@ -235,8 +242,7 @@ impl Menus {
                     let session = services.session().borrow();
                     let snapshot = session.graph_snapshot()?;
                     let projection =
-                        acacia_editor_host::graph_surface::project_graph_snapshot(&snapshot)
-                            .ok()?;
+                        crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
                     let row = projection
                         .properties
                         .iter()
@@ -246,7 +252,7 @@ impl Menus {
                         (row.y + 26.0) * snapshot.view.zoom + snapshot.view.pan[1],
                     ];
                     services
-                        .graph_surface()
+                        .domain::<GraphSurfaceState>()
                         .open_enum(&session, &owner, &element, &property, point);
                     Some(point)
                 })??;
@@ -303,16 +309,19 @@ impl Menus {
             };
             let result = if let Some(action) = action {
                 services
-                    .graph_surface()
+                    .domain::<GraphSurfaceState>()
                     .context_command(&mut session, &owner, action)
             } else if key == "frame" {
                 services
-                    .graph_surface()
+                    .domain::<GraphSurfaceState>()
                     .frame_selection(&mut session, [bounds[2], bounds[3]])
             } else if key == "select-all" {
-                session.select_graph_elements(services.graph_surface().selectable_elements(), false)
+                session.select_graph_elements(
+                    services.domain::<GraphSurfaceState>().selectable_elements(),
+                    false,
+                )
             } else {
-                services.graph_surface().paste_at(
+                services.domain::<GraphSurfaceState>().paste_at(
                     &mut session,
                     [
                         (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
@@ -337,19 +346,16 @@ impl Menus {
         session
             .with_services(move |services| {
                 let mut session = services.session().borrow_mut();
-                let result = match current {
-                    Some("graph-create-popup") => services.graph_surface().create_from_palette(
-                        &mut session,
-                        &owner,
-                        key.as_deref(),
-                    ),
-                    Some("graph-enum-popup") => {
-                        services
-                            .graph_surface()
-                            .choose_enum(&mut session, &owner, key.as_deref())
-                    }
-                    _ => return Ok(()),
-                };
+                let result =
+                    match current {
+                        Some("graph-create-popup") => services
+                            .domain::<GraphSurfaceState>()
+                            .create_from_palette(&mut session, &owner, key.as_deref()),
+                        Some("graph-enum-popup") => services
+                            .domain::<GraphSurfaceState>()
+                            .choose_enum(&mut session, &owner, key.as_deref()),
+                        _ => return Ok(()),
+                    };
                 services
                     .render()
                     .refresh_editor(&mut session, &result.refresh_hints);
@@ -386,7 +392,7 @@ impl Menus {
                     let index = self.view.highlight as i32 + delta;
                     let owner = owner.clone();
                     if let Some(highlight) = session.with_services(move |services| {
-                        let surface = services.graph_surface();
+                        let surface = services.domain::<GraphSurfaceState>();
                         surface.highlight_create(&owner, index);
                         surface.menu_view(&owner).highlight
                     }) {
@@ -503,7 +509,7 @@ impl Menus {
             geometry::rect(
                 commands,
                 anchor,
-                acacia_editor_host::graph_projection::GraphRect {
+                crate::graph_projection::GraphRect {
                     x,
                     y,
                     width: 1.0,

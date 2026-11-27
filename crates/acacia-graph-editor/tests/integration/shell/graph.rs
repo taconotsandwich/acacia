@@ -1,4 +1,5 @@
 use super::*;
+use acacia_graph_editor::frame::GraphSessionHandle;
 
 const SOURCE: &str = "22222222-2222-4222-8222-222222222222";
 const RICH: &[u8] = include_bytes!(concat!(
@@ -269,7 +270,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
     let current = handle
         .graph_frame(
             None,
-            Some(acacia_editor_host::session_thread::GraphNodePreview {
+            Some(acacia_graph_editor::frame::GraphNodePreview {
                 asset: frame.asset,
                 revision: frame.revision,
                 node: SOURCE.into(),

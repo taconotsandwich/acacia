@@ -9,6 +9,7 @@ use acacia_graph::{
     GraphDiagnostic, GraphDocument, GraphSchema, GraphValue, NodeCapabilities, NodeKindDescriptor,
     PropertyChoiceSource, PropertyDescriptor, descriptor,
 };
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
 
 use super::fields::{center, control, is_open, open_filtered_picker, option, undo};
 use super::*;
@@ -247,7 +248,11 @@ fn a_sourced_field_is_typed_until_a_reference_is_picked_then_chooses_from_that_a
     click_at(&mut app, point);
     let menu = thread
         .handle()
-        .with_services(|services| services.graph_surface().menu_view(&DockWindow::Main))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .menu_view(&DockWindow::Main)
+        })
         .unwrap();
     assert!(menu.enum_open);
     let options: Vec<_> = menu

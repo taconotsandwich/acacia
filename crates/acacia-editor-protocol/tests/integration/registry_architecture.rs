@@ -10,6 +10,11 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
     "crates/acacia-animation3d-editor/src",
+    "crates/acacia-graph-editor/src/frame.rs",
+    "crates/acacia-graph-editor/src/graph_projection.rs",
+    "crates/acacia-graph-editor/src/graph_projection",
+    "crates/acacia-graph-editor/src/graph_surface.rs",
+    "crates/acacia-graph-editor/src/graph_surface",
     "crates/acacia-navigation-core-editor/src",
     "crates/acacia-terrain-editor/src",
     "crates/acacia-tilemap-editor/src",
@@ -129,6 +134,10 @@ fn workspace_root() -> std::path::PathBuf {
 }
 
 fn visit_rust_files(root: &Path, visit: &mut impl FnMut(&Path)) {
+    if root.is_file() {
+        visit(root);
+        return;
+    }
     for entry in fs::read_dir(root).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {

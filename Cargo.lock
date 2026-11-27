@@ -2682,6 +2682,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-app",
+ "acacia-asset",
  "acacia-behavior",
  "acacia-binary",
  "acacia-console",
@@ -2712,6 +2713,7 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
+ "uuid",
 ]
 
 [[package]]
