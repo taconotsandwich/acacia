@@ -44,11 +44,6 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
         ),
         (capabilities.can_create_timeline, "timeline", "New Timeline"),
         (capabilities.can_create_tween, "tween", "New Tween"),
-        (
-            capabilities.can_create_ui_document,
-            "ui-document",
-            "New UI Document",
-        ),
         (true, "script", "New Script"),
     ] {
         if enabled {

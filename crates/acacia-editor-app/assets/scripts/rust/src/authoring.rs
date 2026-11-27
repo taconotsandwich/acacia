@@ -101,10 +101,15 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "sprite-clip" => AssetCreation::SpriteClip,
             "timeline" => AssetCreation::Timeline,
             "tween" => AssetCreation::Tween,
-            "ui-document" => AssetCreation::Template {
-                kind: "ui-document",
-                template: "",
-            },
+            key if acacia_editor::package::NEW_ASSET_TEMPLATES
+                .iter()
+                .any(|provider| provider.kind == key) =>
+            {
+                AssetCreation::Template {
+                    kind: key,
+                    template: "",
+                }
+            }
             "script" => AssetCreation::Script,
             key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),
             key if key.starts_with("graph:") => AssetCreation::Template {

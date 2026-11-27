@@ -12,5 +12,7 @@ mod registration;
 pub mod routes;
 #[cfg(feature = "host")]
 pub mod session;
+#[cfg(feature = "shell")]
+mod shell;
 pub mod ui_document;
 pub mod ui_style_properties;

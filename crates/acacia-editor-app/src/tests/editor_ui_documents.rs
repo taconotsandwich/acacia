@@ -5,6 +5,97 @@ use acacia_ui_core::compiled::CompiledNodeId;
 
 use super::*;
 
+use acacia_editor_host::editor_services::{
+    EditorServices, fixture::install_linked_editors as install_linked,
+};
+use acacia_editor_rs::LinkedEditors;
+use std::{collections::BTreeSet, rc::Rc};
+extern crate acacia_package_editor_fixture;
+
+const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
+const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
+
+fn linked_services(project: &Path) -> Rc<EditorServices> {
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("linked-editor", project.display().to_string(), "ready");
+    state.new_world("assets/worlds/main.acacia");
+    acacia_editor_host::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::from_state(state),
+    )
+}
+#[test]
+fn a_package_document_loads_only_while_its_package_editor_runs() {
+    let project = tempfile::tempdir().unwrap();
+    let services = linked_services(project.path());
+    install_linked(&services, project.path(), &[]);
+    let error = load_window_document(&services, FIXTURE_DOCUMENT, None)
+        .err()
+        .unwrap();
+    assert!(error.contains("No package editor"), "{error}");
+
+    let wanted = BTreeSet::from([FIXTURE_PLUGIN.to_owned()]);
+    let (active, missing) = {
+        let available = acacia_editor_rs::LinkedEditorSession::default()
+            .plugins()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
+        (
+            wanted
+                .intersection(&available)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+            wanted
+                .difference(&available)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+        )
+    };
+    assert!(
+        missing.is_empty(),
+        "the linked asset-only package is available: {missing:?}"
+    );
+    let active: Vec<_> = active.iter().map(String::as_str).collect();
+    install_linked(&services, project.path(), &active);
+    let (id, _) = load_window_document(&services, FIXTURE_DOCUMENT, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(id, acacia_core::AssetId::from_stable_name(FIXTURE_DOCUMENT));
+    assert!(
+        load_window_document(&services, FIXTURE_DOCUMENT, Some((id, 0)))
+            .unwrap()
+            .is_none()
+    );
+    for missing in [
+        "package://fixture-package/missing.html",
+        "package://another-package/panel.html",
+    ] {
+        let error = load_window_document(&services, missing, None)
+            .err()
+            .unwrap();
+        assert!(error.contains("No package editor"), "{missing}: {error}");
+    }
+
+    install_linked(&services, project.path(), &[]);
+    assert!(load_window_document(&services, FIXTURE_DOCUMENT, None).is_err());
+    assert!(
+        load_window_document(&services, FIXTURE_DOCUMENT, Some((id, 0))).is_err(),
+        "an unchanged document still requires its package to be enabled"
+    );
+    services.shutdown_with_host();
+}
+
+fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUiDocument, String> {
+    EditorUiDocuments::default()
+        .load(project, id)
+        .map(|loaded| loaded.document)
+}
+
 /// A project holding `sources`, imported the way the editor imports it.
 fn imported_project(sources: &[(&str, &str)], ui_package: bool) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();

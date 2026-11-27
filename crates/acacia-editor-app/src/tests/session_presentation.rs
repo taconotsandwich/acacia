@@ -8,8 +8,83 @@ use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
 use acacia_ui::{UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_api as api;
 
-use super::*;
-use crate::session_thread::forward_presentation;
+use crate::presentation::forward_presentation;
+use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Wake, Waker};
+use std::time::{Duration, Instant};
+
+const TICK: Duration = Duration::from_millis(2);
+const QUIET: Duration = Duration::from_millis(200);
+const HANDOFF_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Default)]
+struct Wakes(AtomicUsize);
+
+impl Wake for Wakes {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+impl Wakes {
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+fn watched(handle: &SessionHandle) -> Arc<Wakes> {
+    let wakes = Arc::new(Wakes::default());
+    handle.run_frames(TICK, Waker::from(wakes.clone()));
+    handle.with_session(|_| ());
+    wakes
+}
+fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
+    let recents = temp.path().join("recent-projects.toml");
+    let (logs, receiver) = acacia_console::LogCollector::channel();
+    let thread = SessionThread::spawn_services(move || {
+        use acacia_editor_host::{
+            editor_services::{EditorServiceInputs, EditorServices},
+            viewport_contract::ViewportRenderer,
+            world_view::WorldViews,
+        };
+        let session = acacia_editor::session::EditorSession::default().with_launcher(
+            acacia_editor::recent::LauncherService::with_recents_path(recents),
+        );
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+            managed_editor: std::rc::Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: Some(WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
+            logs: receiver,
+        })
+    })
+    .expect("spawn the live session thread");
+    (thread, logs)
+}
+fn settles(handle: &SessionHandle) -> bool {
+    let started = Instant::now();
+    let mut revision = handle.revision();
+    let mut since = Instant::now();
+    while started.elapsed() < HANDOFF_TIMEOUT {
+        std::thread::sleep(TICK);
+        let now = handle.revision();
+        if now != revision {
+            revision = now;
+            since = Instant::now();
+        } else if since.elapsed() >= QUIET {
+            return true;
+        }
+    }
+    false
+}
 
 /// An editor window's document: one writable text run and one button.
 const PANEL: &str = concat!(
@@ -28,16 +103,20 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     let canvas = world.spawn();
     world.resource_mut::<UiDocumentStore>().insert(
         canvas,
-        acacia_ui::MountedUiInstance::new(
-            Arc::new(crate::test_ui_documents::document(PANEL)),
-            None,
-        ),
+        acacia_ui::MountedUiInstance::new(Arc::new(document(PANEL)), None),
     );
     let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
     (world, canvas)
+}
+
+fn document(markup: &str) -> acacia_ui::CompiledUiDocument {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
 }
 
 fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {

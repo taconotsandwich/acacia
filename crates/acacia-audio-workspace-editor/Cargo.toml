@@ -91,6 +91,8 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 # The play child the live update test drives.
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
+# The window frontend that loads the audio windows the shell installs.
+acacia-editor-app = { path = "../acacia-editor-app", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
 # The Play sessions the play start runs in, and the world they run.

@@ -111,7 +111,6 @@ editor-package-acacia-editor = [
     "dep:acacia-editor-manifest",
     "acacia-editor-manifest?/editor-package-acacia-editor",
     "dep:acacia-import",
-    "dep:acacia-ui-core",
 ]
 editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
@@ -392,7 +391,6 @@ acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui" }
-acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window" }
@@ -425,7 +423,6 @@ acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 # Tests author UI documents the way a project does: markup compiled to the
 # bytes an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
-acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # Tests write presentation commands the way managed code writes them.
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

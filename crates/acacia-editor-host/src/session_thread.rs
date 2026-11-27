@@ -66,7 +66,6 @@ pub use frame::{AssetPreviewPicture, SessionFrame};
 #[cfg(unix)]
 mod control;
 mod presentation;
-pub use presentation::forward_presentation;
 pub use presentation::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
 };

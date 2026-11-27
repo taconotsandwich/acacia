@@ -57,12 +57,9 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     let services = services(&project, &["acacia-graph", "acacia-behavior"]);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
-    assert!(
-        services
-            .load_window_document(DOCUMENT, None)
-            .unwrap()
-            .is_some()
-    );
+    // The editor app decodes the window from the bytes its package embeds.
+    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap())
+        .unwrap();
 
     services.execute_extension_command(MENU).unwrap();
     services.sync_extension_windows();

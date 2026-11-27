@@ -203,7 +203,6 @@ impl SessionState {
             services,
             metrics,
             thumbnails,
-            presentation,
         } = self
         else {
             return None;
@@ -281,15 +280,6 @@ impl SessionState {
         background.builds.complete_player_builds(services);
         services.deliver_editor_events();
         background.builds.complete_extensions(services);
-        // An editor UI document the import changed moves on, so the window
-        // showing it loads it again.
-        services
-            .editor_ui_documents()
-            .borrow_mut()
-            .refresh_imported_assets(
-                &background.imported_assets.changed_ids(),
-                &background.imported_assets.removed_ids(),
-            );
         services.postprocess_assets(std::mem::take(&mut background.imported_assets));
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             metrics.game_view,
@@ -380,7 +370,7 @@ impl SessionState {
                     _ => None,
                 },
                 window_close_prompts: services.take_window_close_prompts(),
-                presentation: presentation.take(),
+                presentation: services.presentation().take(),
             },
         })
     }

@@ -70,6 +70,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-ui-style = { path = "../acacia-ui-style" }
@@ -79,8 +80,12 @@ opener = { version = "=0.9.0", features = ["reveal"] }
 toml = { workspace = true }
 image = { workspace = true }
 tracing = { workspace = true }
+linkme.workspace = true
 
 [dev-dependencies]
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"] }
+acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-input = { path = "../acacia-input" }

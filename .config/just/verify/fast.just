@@ -311,7 +311,8 @@ fast-editor-runtime-plugin-embedded-host:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-fast-editor-app-tests:
+[metadata("fixtures=import-worker")]
+fast-editor-app-tests: import-fixture-worker
     cargo test -p acacia-editor-app --lib --features import-worker-fixtures --locked -- --skip surfaces::tests::texture_publication::
 
 # authored editor UI tests

@@ -62,7 +62,7 @@ editor_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-editor"
 editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/editor-host", "acacia-editor?/editor-package-acacia-editor", "acacia-editor-manifest?/editor-package-acacia-editor"]
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
 editor_ui_feature_entries = []
-editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-file-lock", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
+editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-file-lock", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import"]
 acceptance_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-play", "dep:acacia-editor-runtime", "acacia-editor-runtime/test-support", "dep:acacia-import", "acacia-animation2d-editor?/runtime", "acacia-animation3d-editor?/runtime", "acacia-audio-session-editor?/runtime", "acacia-behavior-editor?/runtime", "acacia-input-editor?/runtime", "acacia-window-editor?/runtime", "dep:acacia-editor-shaders", "acacia-rendering2d-editor?/runtime", "acacia-rendering3d-editor?/runtime", "acacia-rendering-editor?/runtime"]
 
 [[packages]]

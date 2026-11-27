@@ -157,8 +157,7 @@ pub mod editor_services;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_events;
 
-#[cfg(feature = "editor-package-acacia-editor")]
-pub mod editor_ui_documents;
+pub mod presentation;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod input_focus;

@@ -13,7 +13,6 @@ use acacia_editor::state::ConsoleEntry;
 use crate::background_work::BackgroundWorkCoordinator;
 use crate::document_workflow::DocumentWorkflow;
 use crate::editor_events::EditorEvents;
-use crate::editor_ui_documents::EditorUiDocuments;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
@@ -77,7 +76,7 @@ pub struct EditorServices {
     editor_events: Rc<EditorEvents>,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
-    editor_ui_documents: RefCell<EditorUiDocuments>,
+    presentation: crate::presentation::SessionPresentation,
     input_focus: RefCell<crate::input_focus::InputFocus>,
     input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
     domains: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
@@ -215,7 +214,7 @@ impl EditorServices {
             editor_events,
             viewport_input: Rc::default(),
             documents: RefCell::default(),
-            editor_ui_documents: RefCell::default(),
+            presentation: crate::presentation::SessionPresentation::new(),
             input_focus: RefCell::default(),
             input_refresh: RefCell::default(),
             domains: RefCell::default(),
@@ -297,6 +296,9 @@ impl EditorServices {
     /// Run the asset postprocessors with what an import changed. Call with
     /// no session borrow held.
     pub fn postprocess_assets(&self, changes: crate::import_watcher::ImportedAssetChanges) {
+        for hook in IMPORT_OBSERVERS {
+            (hook.changed)(self, &changes.changed_ids(), &changes.removed_ids());
+        }
         self.editor_events
             .postprocess_assets(changes, &self.session);
     }
@@ -399,9 +401,8 @@ impl EditorServices {
     pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
         &self.documents
     }
-    /// The UI documents editor windows have loaded from the open project.
-    pub fn editor_ui_documents(&self) -> &RefCell<EditorUiDocuments> {
-        &self.editor_ui_documents
+    pub(crate) fn presentation(&self) -> &crate::presentation::SessionPresentation {
+        &self.presentation
     }
     pub fn input_focus(&self) -> &RefCell<crate::input_focus::InputFocus> {
         &self.input_focus
@@ -523,6 +524,13 @@ impl EditorServices {
         self.render.shutdown();
     }
 }
+
+pub struct ImportObserver {
+    pub changed: fn(&EditorServices, &[acacia_core::AssetId], &[acacia_core::AssetId]),
+}
+
+#[linkme::distributed_slice]
+pub static IMPORT_OBSERVERS: [ImportObserver];
 
 impl Drop for EditorServices {
     fn drop(&mut self) {

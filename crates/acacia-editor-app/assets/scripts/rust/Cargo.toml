@@ -303,6 +303,7 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 [dev-dependencies]
+acacia-editor-app = { path = "../../..", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-ui-editor = { path = "../../../../acacia-ui-editor", features = ["host"] }
 acacia-benchmark-support = { path = "../../../../acacia-benchmark-support" }
 acacia-editor-rs = { path = "../../../../acacia-editor-rs", default-features = false, features = ["host"] }

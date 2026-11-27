@@ -2,7 +2,7 @@ use acacia_editor::{
     presentation::{
         asset_structure::AssetStructurePanel,
         assets::selected_asset,
-        preview::{UiDocumentPreviewMode, asset_preview_context, source_preview},
+        preview::{asset_preview_context, source_preview},
     },
     state::EditorPanelSnapshot,
 };
@@ -84,22 +84,6 @@ impl AssetPreview {
                 self.hovered = Some(event.window());
             } else if event.what() == (UiEventId::Hover, UiEventPhase::End) {
                 self.hovered = None;
-            }
-        }
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            let mode = match event.authored_id() {
-                "preview-mode-document" => Some(UiDocumentPreviewMode::Document),
-                "preview-mode-overlay" => Some(UiDocumentPreviewMode::Overlay),
-                "preview-mode-camera2d" => Some(UiDocumentPreviewMode::Camera2D),
-                "preview-mode-world2d" => Some(UiDocumentPreviewMode::World2D),
-                _ => None,
-            };
-            if let Some(mode) = mode {
-                session.with_session(move |session| {
-                    session.presentation_mut().ui_preview_mode = mode
-                })?;
-                session.with_services(|services| services.render().request_asset_preview(3));
-                return Some(Ok(()));
             }
         }
         let transition = if event.what() == (UiEventId::Command, UiEventPhase::End) {
@@ -234,23 +218,6 @@ impl AssetPreview {
             ("preview-source", source.as_deref().unwrap_or_default()),
         ] {
             presentation::text(commands, document, key, value);
-        }
-        for mode in [
-            UiDocumentPreviewMode::Document,
-            UiDocumentPreviewMode::Overlay,
-            UiDocumentPreviewMode::Camera2D,
-            UiDocumentPreviewMode::World2D,
-        ] {
-            presentation::text(
-                commands,
-                document,
-                &format!("preview-mode-{}", mode.key()),
-                if snapshot.presentation.ui_preview_mode == mode {
-                    "active"
-                } else {
-                    ""
-                },
-            );
         }
         for (key, value) in [
             ("preview-ui", self.selectable),

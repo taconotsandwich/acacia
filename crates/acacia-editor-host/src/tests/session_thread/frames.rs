@@ -19,7 +19,6 @@ mod files;
 #[cfg(unix)]
 mod play_failure;
 mod play_imports;
-mod presentation;
 mod window_updates;
 
 /// How often the session ticks in these tests: fast, so waiting out a few
