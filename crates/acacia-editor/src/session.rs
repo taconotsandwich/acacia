@@ -35,7 +35,6 @@ mod build;
 mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/css_assets.rs"]
 mod css_assets;
 mod domains;
@@ -77,7 +76,6 @@ mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
 mod tree_drag;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;
 mod undo_commands;
@@ -105,8 +103,7 @@ pub use jobs::{
 };
 use play::PlayDomain;
 pub use play::{
-    ExportedFrameSlots, FrameSlotExporter, PLAY_KEY_CHECKS, PlayFrame, PlayStatus, SlotTextures,
-    overlay_live_transforms,
+    FrameSlotExporter, PLAY_KEY_CHECKS, PlayFrame, PlayStatus, overlay_live_transforms,
 };
 use preview_sessions::PreviewDomain;
 pub use preview_sessions::{

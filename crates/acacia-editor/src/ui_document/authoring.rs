@@ -7,7 +7,6 @@
 //! source parse; accepting an edit is the compiler's compile.
 
 use std::path::Path;
-#[cfg(feature = "editor-package-acacia-ui")]
 use std::sync::OnceLock;
 
 use acacia_ui_api::UiAuthoringManifest;
@@ -77,7 +76,6 @@ fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument
 /// It is the importer's own assembly, not a second one: `acacia-import` and
 /// the editor read the same `acacia-ui-authoring` selection, so the editor
 /// accepts exactly the documents the project's import accepts.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub fn authoring_manifest() -> Result<&'static UiAuthoringManifest, UiDocumentError> {
     static MANIFEST: OnceLock<Result<UiAuthoringManifest, String>> = OnceLock::new();
     MANIFEST
@@ -86,19 +84,4 @@ pub fn authoring_manifest() -> Result<&'static UiAuthoringManifest, UiDocumentEr
         })
         .as_ref()
         .map_err(|error| UiDocumentError::Manifest(error.clone()))
-}
-
-/// A build that selected no UI package has no UI import, so there is no
-/// authoring surface and no document for the editor to accept.
-///
-/// The gate is exact rather than a guess: every editor feature that turns on
-/// `acacia-import/acacia-ui` -- the graph and video packages included -- also
-/// turns on `editor-package-acacia-ui`, so this arm compiles precisely when
-/// `acacia_ui_authoring` is not a dependency. It is the absence of the
-/// selection, not a second answer to it.
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub fn authoring_manifest() -> Result<&'static UiAuthoringManifest, UiDocumentError> {
-    Err(UiDocumentError::Manifest(
-        "this editor build selected no UI package, so it imports no UI document".to_string(),
-    ))
 }

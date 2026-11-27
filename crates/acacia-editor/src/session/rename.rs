@@ -58,7 +58,6 @@ impl EditorSession {
         self.rename_node(&edit.target, text)
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub fn begin_ui_element_rename(&mut self) {
         use crate::presentation::asset_structure::{AssetStructureKind, AssetStructurePanel};
         self.presentation.rename = None;
@@ -79,7 +78,6 @@ impl EditorSession {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub fn finish_ui_element_rename(
         &mut self,
         asset: &str,

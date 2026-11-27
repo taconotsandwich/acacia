@@ -448,7 +448,6 @@ fn player_window_size_reads_the_players_settings_as_the_player_does() {
     assert_eq!(player_window_size(Some(&path)), default);
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn new_builtin_renderer_features_compile_with_the_engines_defaults() {
     use acacia_render::config::{authored_feature_catalog, compile_authored_renderer, AuthoredFeatureDomain};
@@ -476,7 +475,6 @@ fn new_builtin_renderer_features_compile_with_the_engines_defaults() {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn a_new_renderer2d_keeps_the_engines_default_isometric_angle() {
     let (temp, mut state, service) = project_for_create(None);

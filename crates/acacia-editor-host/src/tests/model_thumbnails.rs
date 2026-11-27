@@ -122,6 +122,7 @@ mod gpu_tests {
     use super::*;
     use crate::frame_diagnostics::summarize;
     use crate::model_thumbnails::THUMBNAIL_RENDER_SIZE;
+    use crate::viewport_contract::ViewportRenderer;
     use crate::viewport_preview::{
         thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
     };

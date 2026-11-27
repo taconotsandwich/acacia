@@ -556,7 +556,6 @@ fn data_asset_with_unbuilt_schema_is_not_editable() {
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn material_header_wins_over_data_dispatch() {
     // A `.acaciadata` whose header is a material variant is edited through the

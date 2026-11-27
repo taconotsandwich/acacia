@@ -2,7 +2,6 @@ use acacia_app::App;
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::presentation::EditorDeclarationSnapshot,
-    render_coordinator::VisibleRenderers,
     session_thread::SessionThread,
     viewport_contract::ViewportRenderer,
 };
@@ -15,12 +14,12 @@ pub(crate) fn linked_thread(session: acacia_editor::session::EditorSession) -> S
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new_without_gpu(1, 1),
-                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                game_view: ViewportRenderer::new_without_gpu(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            world_views: Some(acacia_editor_host::world_view::WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
             logs,
         })
         .map(|services| {

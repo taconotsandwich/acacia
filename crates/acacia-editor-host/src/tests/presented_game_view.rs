@@ -22,13 +22,16 @@ use crate::render_coordinator::RenderCoordinator;
 use crate::render_coordinator::play_snapshot_tests::{position, world_2d};
 use crate::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use crate::test_play_backend::{Backend, session};
-use crate::viewport::{ViewportRenderer, gpu_ready_or_skip};
+use crate::viewport::gpu_ready_or_skip;
 use crate::viewport_input::ViewportInput;
+use crate::world_view::WorldView;
 
 #[path = "presented_game_view/shared_frames.rs"]
 mod shared_frames;
 
-use crate::play_tick_workload::{PresentingBackend, drawn, render, tick_game_view_at, viewport};
+use crate::play_tick_workload::{
+    PresentingBackend, drawn, render, render_showing_game_view, tick_game_view_at, viewport,
+};
 
 /// 70 pixels make 280-byte rows, which the ring pads to 512, so a frame
 /// that reaches the view row for row was not read as one tight block.
@@ -86,8 +89,10 @@ struct RendererWork {
     node: Option<Vec2>,
 }
 
-fn work(renderer: &ViewportRenderer, node: Uuid) -> RendererWork {
-    let world = &renderer.app.world;
+fn work(renderer: &dyn WorldView, node: Uuid) -> RendererWork {
+    let world = renderer
+        .world()
+        .expect("the rendering World View keeps a world");
     RendererWork {
         frames: world
             .get_resource::<acacia_app::Time>()
@@ -108,7 +113,7 @@ fn work(renderer: &ViewportRenderer, node: Uuid) -> RendererWork {
 #[test]
 fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -125,11 +130,11 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
         .profile_index = 0;
     // The Game View holds the authored world, as edit mode leaves it.
     render
-        .state_mut()
+        .test_views_mut()
         .game_view
         .reload_runtime_world(&authored)
         .unwrap();
-    let idle = work(&render.state().game_view, node);
+    let idle = work(&*render.test_views().game_view, node);
     let dock = Rc::new(RefCell::new(DockState::new()));
     let play = PlayPresentation::new(&session, &render, &dock, &Rc::default());
     play.enter(None).unwrap();
@@ -144,7 +149,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
         shown = update.surfaces.game_view_frame.or(shown);
     }
     assert_eq!(
-        position(&render.state().viewport, node),
+        position(&*render.test_views().viewport, node),
         Vec2::new(4.0, 5.0),
         "the scene view shows the running world's transforms"
     );
@@ -162,7 +167,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
     );
 
     assert_eq!(
-        work(&render.state().game_view, node),
+        work(&*render.test_views().game_view, node),
         idle,
         "the editor's Game View renderer worked during Play"
     );
@@ -175,7 +180,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
 #[test]
 fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -197,7 +202,7 @@ fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
 #[test]
 fn a_game_view_capture_equals_the_frame_the_play_session_renders() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -225,7 +230,7 @@ fn a_game_view_capture_equals_the_frame_the_play_session_renders() {
 #[test]
 fn a_game_view_capture_waits_for_presentation_without_advancing_paused_play() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -254,8 +259,8 @@ fn a_game_view_capture_waits_for_presentation_without_advancing_paused_play() {
 
 #[test]
 fn a_running_game_view_shows_the_newest_frame_and_the_games_camera_without_reading_its_ui() {
-    let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    let (render, published) = render_showing_game_view();
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -288,8 +293,11 @@ fn a_running_game_view_shows_the_newest_frame_and_the_games_camera_without_readi
         Some("the game's camera on frame 3"),
         "the Game View describes the camera the game drew with"
     );
-    let shown = shown.expect("the Game View showed a frame");
-    let frame = shown.frames.latest().expect("the shown frame is published");
+    assert!(shown.is_some(), "the Game View showed a frame");
+    let frame = published
+        .consumer()
+        .and_then(|frames| frames.latest())
+        .expect("the shown frame is published");
     assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
     let mut pixels = vec![0; (WIDTH * HEIGHT * 4) as usize];
     pollster::block_on(acacia_gpu::read_texture_rgba8_into(
@@ -316,7 +324,7 @@ fn a_running_game_view_shows_the_newest_frame_and_the_games_camera_without_readi
 #[test]
 fn paused_resize_repaints_without_advancing_the_game() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -350,7 +358,7 @@ fn paused_resize(render: &RenderCoordinator, session: &mut EditorSession) {
 #[test]
 fn paused_capture_at_a_new_size_does_not_advance_the_game() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }

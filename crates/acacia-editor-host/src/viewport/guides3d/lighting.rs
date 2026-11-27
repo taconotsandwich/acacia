@@ -92,9 +92,12 @@ impl ViewportRenderer {
                             }
                         }
                     }
-                    if let Some(data) = self
-                        .baked_data::<ProbeVolumeData>(entity, ProbeVolumeData::baked_path)
-                        .filter(|data| data.counts() == counts)
+                    if let Some(data) = super::super::lighting::baked_data::<ProbeVolumeData>(
+                        &self.app.world,
+                        entity,
+                        ProbeVolumeData::baked_path,
+                    )
+                    .filter(|data| data.counts() == counts)
                     {
                         let total = data.probe_count();
                         let stride = total.div_ceil(512).max(1);

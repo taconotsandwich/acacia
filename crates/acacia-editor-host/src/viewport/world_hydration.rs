@@ -2,6 +2,8 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
+use acacia_animation3d::hydrate::{hydrate_animation_assets, refresh_animation_assets};
 use acacia_core::AssetId;
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::components::MeshFilter3D;
@@ -10,8 +12,6 @@ use crate::viewport_world::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,
 };
-#[cfg(feature = "editor-package-acacia-animation3d")]
-use crate::viewport_world::{hydrate_animation_assets, refresh_animation_assets};
 
 use super::ViewportRenderer;
 use super::assets::{preload_viewport_asset_handles, read_imported_output};

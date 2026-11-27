@@ -14,7 +14,6 @@ pub mod rename;
 pub mod selection;
 pub mod timeline;
 pub mod tree_drag;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 
 use std::collections::HashSet;
@@ -38,10 +37,11 @@ pub struct EditorPresentation {
     pub lighting_profile: Option<String>,
     pub show_texel_density: bool,
     pub lighting_status: String,
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_preview_mode: preview::UiDocumentPreviewMode,
     /// What the Asset Preview panel shows of a provider's preview.
     pub asset_preview: Option<preview::provider::AssetPreviewStatus>,
+    /// Whether the editor's World View draws 3D, so the 3D previews render.
+    pub renders_3d: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -139,7 +139,6 @@ impl EditorPresentation {
             self.structure_selection
                 .select(&snapshot.selected_asset_id, "");
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         if let Some(asset) = ui_document::ui_document_target_asset(snapshot) {
             if self.inspector.ui_document.selection.asset_id != asset.id {
                 self.inspector.ui_document.selection.select(&asset.id, "");

@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -201,13 +200,6 @@ impl EditorSession {
     /// presents frames, and the Game View then shows none.
     pub fn play_frames(&self) -> Option<&FrameRing> {
         self.play.frames()
-    }
-
-    /// The textures behind the slots of the ring [`Self::play_frames`]
-    /// returns, as the exporter made them, when that ring keeps its frames on
-    /// the GPU.
-    pub fn play_frame_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
-        self.play.frame_textures()
     }
 
     /// Let the rings Play presents into keep their frames in GPU textures

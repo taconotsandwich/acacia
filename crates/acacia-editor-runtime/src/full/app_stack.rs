@@ -39,21 +39,6 @@ pub(super) fn build_physics_app() -> App {
     app
 }
 
-#[path = "app_stack/gpu.rs"]
-mod gpu;
-pub(super) use gpu::create_offscreen_gpu;
-
-/// The shader library this crate's build bakes for every backend the editor
-/// can run on.
-pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
-    std::sync::Arc::new(
-        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
-            "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
-        )))
-        .expect("editor runtime shader library must be a valid baked artifact"),
-    )
-}
-
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();

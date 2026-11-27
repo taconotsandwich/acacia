@@ -7,9 +7,10 @@ use std::path::Path;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_import::ProjectImportService;
-use acacia_node::NodeFile;
+use acacia_node::{NodeFile, TransformData2D, TransformData3D};
 use image::RgbaImage;
 
+use crate::data_fields::DataFieldDescriptor;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::InspectorRow;
 use crate::presentation::preview::AssetPreviewSelection;
@@ -124,7 +125,7 @@ pub struct AssetPreviewProvider {
     /// The panel's caption while the package's own preview is the one shown.
     pub context: fn(&EditorPanelSnapshot) -> Option<AssetPreviewContext>,
     /// Whether the panel renders `asset` by itself.
-    pub renders: fn(&AssetEntry) -> bool,
+    pub renders: fn(&AssetEntry, bool) -> bool,
 }
 
 #[linkme::distributed_slice]
@@ -202,6 +203,42 @@ pub struct ThumbnailDecoder {
 #[linkme::distributed_slice]
 pub static THUMBNAIL_DECODERS: [ThumbnailDecoder];
 
+/// The world transform of a 2D node, from its local transform and those of
+/// its 2D ancestors, with the math of the package that owns 2D transforms.
+pub struct WorldTransform2DProvider {
+    pub package: &'static str,
+    /// Compose `chain`, the local transforms root first and the node last;
+    /// never empty.
+    pub compose: fn(&[TransformData2D]) -> TransformData2D,
+}
+
+#[linkme::distributed_slice]
+pub static WORLD_TRANSFORMS_2D: [WorldTransform2DProvider];
+
+/// The world transform of a 3D node, from its local transform and those of
+/// its 3D ancestors, with the math of the package that owns 3D transforms.
+pub struct WorldTransform3DProvider {
+    pub package: &'static str,
+    /// Compose `chain`, the local transforms root first and the node last;
+    /// never empty.
+    pub compose: fn(&[TransformData3D]) -> TransformData3D,
+}
+
+#[linkme::distributed_slice]
+pub static WORLD_TRANSFORMS_3D: [WorldTransform3DProvider];
+
+/// An engine data type a package owns that no project code declares, with
+/// the fields a new asset of it starts with.
+pub struct BuiltinDataSchemaProvider {
+    pub package: &'static str,
+    /// The type's name: the last segment of its header.
+    pub name: &'static str,
+    pub fields: fn() -> Vec<DataFieldDescriptor>,
+}
+
+#[linkme::distributed_slice]
+pub static BUILTIN_DATA_SCHEMAS: [BuiltinDataSchemaProvider];
+
 fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
     let mut sorted: Vec<&'static T> = entries.iter().collect();
     sorted.sort_by_key(|entry| package(entry));
@@ -226,6 +263,27 @@ pub(crate) fn new_asset(kind: &str) -> Option<&'static NewAssetProvider> {
     by_package(&NEW_ASSETS, |provider| provider.package)
         .into_iter()
         .find(|provider| provider.kind == kind)
+}
+
+/// The 2D world transform composer, when this build links one.
+pub(crate) fn world_transform_2d() -> Option<&'static WorldTransform2DProvider> {
+    by_package(&WORLD_TRANSFORMS_2D, |provider| provider.package)
+        .into_iter()
+        .next()
+}
+
+/// The 3D world transform composer, when this build links one.
+pub(crate) fn world_transform_3d() -> Option<&'static WorldTransform3DProvider> {
+    by_package(&WORLD_TRANSFORMS_3D, |provider| provider.package)
+        .into_iter()
+        .next()
+}
+
+/// The linked package data type named `name`.
+pub(crate) fn builtin_data_schema(name: &str) -> Option<&'static BuiltinDataSchemaProvider> {
+    by_package(&BUILTIN_DATA_SCHEMAS, |provider| provider.package)
+        .into_iter()
+        .find(|provider| provider.name == name)
 }
 
 /// `package`'s scene preview, when this build links one.

@@ -101,6 +101,9 @@ default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
+default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,test-support	-	1200	none	gpu-adapter
+default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host	-	600	none	none
+default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|managed,dimension-2d,dimension-3d	-	1200	none	none

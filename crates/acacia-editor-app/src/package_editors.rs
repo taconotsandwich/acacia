@@ -11,6 +11,8 @@ extern crate acacia_audio_editor;
 extern crate acacia_behavior_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 extern crate acacia_editor_ui;
+#[cfg(feature = "editor-package-acacia-environment3d")]
+extern crate acacia_environment3d_editor;
 #[cfg(feature = "editor-package-acacia-graph")]
 extern crate acacia_graph_editor;
 #[cfg(feature = "editor-package-acacia-input")]
@@ -28,6 +30,12 @@ extern crate acacia_navigation_core_editor;
 extern crate acacia_persistence_editor;
 #[cfg(feature = "editor-package-acacia-physics2d")]
 extern crate acacia_physics2d_editor;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+extern crate acacia_rendering2d_editor;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+extern crate acacia_rendering3d_editor;
+#[cfg(feature = "editor-package-acacia-rendering")]
+extern crate acacia_rendering_editor;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 extern crate acacia_terrain_editor;
 #[cfg(feature = "editor-package-acacia-tilemap")]

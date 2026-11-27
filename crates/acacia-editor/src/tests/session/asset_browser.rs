@@ -71,10 +71,6 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
             cfg!(feature = "editor-package-acacia-graph"),
             AssetCreation::Graph("acacia.shader.template.unlit"),
         ),
-        (
-            cfg!(feature = "editor-package-acacia-ui"),
-            AssetCreation::UiDocument,
-        ),
         // acacia-animation3d-editor, acacia-timeline-editor and
         // acacia-tweening-editor register these kinds, and these tests do not
         // link them.

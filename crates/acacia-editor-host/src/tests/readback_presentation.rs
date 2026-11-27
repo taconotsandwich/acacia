@@ -29,8 +29,12 @@ fn device_loss_keeps_the_last_presented_frame_shown_instead_of_black() {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
-    let shown = presented(&mut renderer).expect("a GPU-backed viewport presents a frame");
-    let before = shown.frames.latest().expect("the presented frame is shown");
+    presented(&mut renderer).expect("a GPU-backed viewport presents a frame");
+    let shown = renderer
+        .published_frames()
+        .consumer()
+        .expect("the viewport published its frames");
+    let before = shown.latest().expect("the presented frame is shown");
 
     assert!(!renderer.apply_device_loss(false));
     assert!(renderer.gpu_ready());
@@ -41,7 +45,6 @@ fn device_loss_keeps_the_last_presented_frame_shown_instead_of_black() {
         "a lost device publishes no frame in place of the shown one"
     );
     let after = shown
-        .frames
         .latest()
         .expect("the frame presented before the loss stays shown");
     assert_eq!(
@@ -82,7 +85,11 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     drop(textures);
 
     let resized = presented(&mut renderer).expect("the resized viewport should present a frame");
-    let frame = resized.frames.latest().expect("the resized frame is shown");
+    let frame = renderer
+        .published_frames()
+        .consumer()
+        .and_then(|frames| frames.latest())
+        .expect("the resized frame is shown");
     assert_eq!((resized.width, resized.height), (80, 30));
     assert_eq!((frame.width, frame.height), (80, 30));
 }

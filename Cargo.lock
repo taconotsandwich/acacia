@@ -109,7 +109,9 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-editor-shaders",
  "acacia-editor-ui",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gltf",
@@ -127,6 +129,7 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-input",
  "acacia-input-editor",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
@@ -147,10 +150,14 @@ dependencies = [
  "acacia-pkg",
  "acacia-post",
  "acacia-process-supervisor",
+ "acacia-project",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering-editor",
  "acacia-rendering-ffi",
+ "acacia-rendering2d-editor",
+ "acacia-rendering3d-editor",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
@@ -162,6 +169,7 @@ dependencies = [
  "acacia-storage",
  "acacia-terrain",
  "acacia-terrain-editor",
+ "acacia-test",
  "acacia-tilemap",
  "acacia-tilemap-editor",
  "acacia-timeline-editor",
@@ -173,6 +181,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-validation",
  "acacia-vfx",
+ "acacia-video",
  "acacia-video-import",
  "acacia-water",
  "acacia-window",
@@ -1795,7 +1804,6 @@ dependencies = [
  "acacia-import",
  "acacia-import-protocol",
  "acacia-input",
- "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
@@ -1851,7 +1859,9 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-editor-shaders",
  "acacia-editor-ui",
+ "acacia-environment3d-editor",
  "acacia-gpu",
  "acacia-graph-editor",
  "acacia-input",
@@ -1866,6 +1876,9 @@ dependencies = [
  "acacia-persistence-editor",
  "acacia-physics2d-editor",
  "acacia-project",
+ "acacia-rendering-editor",
+ "acacia-rendering2d-editor",
+ "acacia-rendering3d-editor",
  "acacia-runtime",
  "acacia-scripting-core",
  "acacia-terrain-editor",
@@ -1926,6 +1939,7 @@ dependencies = [
  "acacia-input-editor",
  "acacia-navigation-core-editor",
  "acacia-project",
+ "acacia-rendering2d-editor",
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
  "acacia-timeline-editor",
@@ -1972,6 +1986,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-shaders",
  "acacia-engine-packages",
  "acacia-environment",
  "acacia-file-lock",
@@ -2001,6 +2016,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering2d-editor",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-manifest",
@@ -2008,7 +2024,6 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-tools",
  "acacia-shader",
- "acacia-shader-aot",
  "acacia-terrain",
  "acacia-terrain-editor",
  "acacia-tilemap",
@@ -2176,13 +2191,12 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
- "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-editor-shaders",
  "acacia-engine-identity",
  "acacia-engine-packages",
- "acacia-fbx",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
@@ -2209,7 +2223,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-shader",
- "acacia-shader-aot",
  "acacia-test",
  "acacia-test-host",
  "acacia-tilemap",
@@ -2220,7 +2233,6 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-video",
  "acacia-window",
- "acacia-world-hydrate",
  "base64 0.23.1",
  "glam 0.34.2",
  "image",
@@ -2232,6 +2244,16 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-editor-shaders"
+version = "0.1.0"
+dependencies = [
+ "acacia-engine-packages",
+ "acacia-gpu",
+ "acacia-shader",
+ "acacia-shader-aot",
 ]
 
 [[package]]
@@ -2260,6 +2282,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-shaders",
  "acacia-editor-theme",
  "acacia-gpu",
  "acacia-gpu-test-support",
@@ -2347,6 +2370,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "acacia-environment3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-editor-host",
+ "acacia-environment",
+ "acacia-node",
+ "linkme",
 ]
 
 [[package]]
@@ -3674,11 +3708,15 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-play",
  "acacia-editor-runtime",
+ "acacia-editor-shaders",
  "acacia-input-editor",
  "acacia-navigation-core-editor",
  "acacia-node",
  "acacia-persistence-editor",
  "acacia-project",
+ "acacia-rendering-editor",
+ "acacia-rendering2d-editor",
+ "acacia-rendering3d-editor",
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-test-host",
@@ -3870,6 +3908,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-editor-shaders",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-paths",
+ "acacia-project",
+ "acacia-render",
+ "acacia-runtime",
+ "acacia-test",
+ "image",
+ "linkme",
+ "pollster 1.0.1",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-rendering-ffi"
 version = "0.1.0"
 dependencies = [
@@ -3916,6 +3980,23 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-shader-groups",
  "acacia-shader-test-support",
+]
+
+[[package]]
+name = "acacia-rendering2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-manifest",
+ "acacia-editor-protocol",
+ "acacia-editor-runtime",
+ "acacia-node",
+ "acacia-render2d",
+ "glam 0.34.2",
+ "linkme",
+ "uuid",
 ]
 
 [[package]]
@@ -3967,6 +4048,21 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-shader-groups",
  "acacia-shader-test-support",
+]
+
+[[package]]
+name = "acacia-rendering3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-render3d",
+ "acacia-world-hydrate",
+ "linkme",
 ]
 
 [[package]]
@@ -5560,7 +5656,6 @@ dependencies = [
 name = "acacia-world-hydrate"
 version = "0.1.0"
 dependencies = [
- "acacia-animation3d",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -5569,9 +5664,7 @@ dependencies = [
  "acacia-material",
  "acacia-mesh",
  "acacia-render3d",
- "glam 0.34.2",
  "image",
- "serde",
  "toml",
  "tracing",
 ]

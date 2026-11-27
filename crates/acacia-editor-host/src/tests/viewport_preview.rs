@@ -1,4 +1,5 @@
 use super::*;
+use crate::viewport_contract::ViewportRenderer;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use crate::viewport_preview_key::{ViewportPreviewKey, ViewportSourceStamp, viewport_source_stamp};
 #[cfg(feature = "editor-package-acacia-rendering3d")]

@@ -5,7 +5,7 @@ use acacia_render::{RenderPipeline, ViewHistoryStore};
 #[test]
 fn the_visible_scene_view_renders_to_convergence_then_idles() {
     let render = render();
-    if !crate::viewport::gpu_ready_or_skip(render.state().viewport.gpu_ready()) {
+    if !crate::viewport::gpu_ready_or_skip(render.test_views().viewport.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -14,17 +14,21 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
     let mut dock = DockState::new();
     measure_viewport(&render, &mut session, &dock);
     {
-        let mut state = render.state_mut();
+        let mut views = render.test_views_mut();
         assert!(
-            state
+            views
                 .viewport
-                .app
-                .world
+                .world_mut()
+                .expect("the rendering World View keeps a world")
                 .resource_mut::<RenderPipeline>()
                 .remove_feature("acacia::temporal_aa")
         );
         acacia_render::config::insert_feature_in_canonical_order(
-            state.viewport.app.world.resource_mut::<RenderPipeline>(),
+            views
+                .viewport
+                .world_mut()
+                .expect("the rendering World View keeps a world")
+                .resource_mut::<RenderPipeline>(),
             Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
                 current_frame_weight: 0.25,
                 ..Default::default()
@@ -49,18 +53,18 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
     );
     assert!(
         !render
-            .state()
+            .test_views()
             .viewport
-            .app
-            .world
+            .world()
+            .expect("the rendering World View keeps a world")
             .resource::<ViewHistoryStore>()
             .needs_more_frames()
     );
     render
-        .state()
+        .test_views()
         .viewport
-        .app
-        .world
+        .world()
+        .expect("the rendering World View keeps a world")
         .resource::<ViewHistoryStore>()
         .invalidate_convergence();
     dock.select_panel(ASSET_PREVIEW);
@@ -76,7 +80,7 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
             .surfaces
             .renderer_advanced
     );
-    render.state_mut().viewport.gpu_state = crate::viewport::ViewportGpuState::Lost;
+    render.test_views_mut().viewport.apply_device_loss(true);
     assert!(
         !tick(&render, &mut session, &dock)
             .surfaces

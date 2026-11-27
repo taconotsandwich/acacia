@@ -4,13 +4,11 @@ use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[path = "route_args/render.rs"]
 mod render;
 
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use render::host_vec4;
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) use render::optional_color_arg;
 
 pub fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, EditorHostResponse> {

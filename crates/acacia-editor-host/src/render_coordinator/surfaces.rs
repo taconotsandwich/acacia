@@ -2,12 +2,13 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use glam::Vec3;
 
-use crate::viewport_contract::{Presentation, PublishedSurface, ViewportRenderer};
+use crate::viewport_contract::{Presentation, PublishedSurface};
+use crate::world_view::WorldView;
 
 use super::gizmos::ExtensionGizmos;
 use super::{
-    RenderCoordinator, RenderState, consume_frame_request, editor_surface_should_render,
-    request_frames, viewport_needs_startup_render,
+    RenderCoordinator, RenderState, VisibleRenderers, consume_frame_request,
+    editor_surface_should_render, request_frames, viewport_needs_startup_render,
 };
 use super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
 use crate::game_view_metrics::{
@@ -85,6 +86,7 @@ pub struct GameViewSurfaceDrive<'a> {
     pub playing: bool,
 }
 
+#[derive(Default)]
 pub struct VisibleSurfaceTick {
     pub world_frame: Option<PublishedSurface>,
     pub viewport_view_mode: Option<crate::viewport_contract::ViewportViewMode>,
@@ -104,10 +106,7 @@ impl RenderCoordinator {
     /// Take over from renderers that drew nothing, keeping everything else.
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(crate) fn replace_renderers(&self, renderers: super::VisibleRenderers) {
-        let mut state = self.state_mut();
-        state.viewport = renderers.viewport;
-        state.asset_preview = renderers.asset_preview;
-        state.game_view = renderers.game_view;
+        self.state_mut().views = Some(renderers);
     }
 
     pub fn drive_visible_surfaces(&self, input: VisibleSurfaceDrive<'_>) -> VisibleSurfaceTick {
@@ -118,9 +117,7 @@ impl RenderCoordinator {
         } = input;
         let mut state = self.state_mut();
         let RenderState {
-            viewport,
-            asset_preview,
-            game_view,
+            views,
             viewport_requests,
             background_capture_requests,
             asset_preview_requests,
@@ -135,10 +132,18 @@ impl RenderCoordinator {
             extension_gizmos,
             ..
         } = &mut *state;
+        let Some(VisibleRenderers {
+            viewport,
+            asset_preview,
+            game_view,
+        }) = views.as_mut()
+        else {
+            return VisibleSurfaceTick::default();
+        };
         let world = drive_world_viewport_surface(
             world_input,
             WorldViewportState {
-                renderer: viewport,
+                renderer: &mut **viewport,
                 frame_requests: viewport_requests,
                 background_frames: background_capture_requests,
                 measured: viewport_measured,
@@ -149,14 +154,14 @@ impl RenderCoordinator {
         );
         let asset = drive_asset_preview_surface(
             asset_input,
-            asset_preview,
+            &mut **asset_preview,
             asset_preview_requests,
             asset_preview_measured,
             active_asset_preview,
         );
         let game = drive_game_view_surface(
             game_input,
-            game_view,
+            &mut **game_view,
             game_view_requests,
             game_view_measured,
             timeline_scrub.is_active(),
@@ -181,7 +186,7 @@ impl RenderCoordinator {
 /// because the UI still holds every texture is asked for again, so the
 /// surface does not settle on an older frame.
 fn present(
-    renderer: &mut ViewportRenderer,
+    renderer: &mut dyn WorldView,
     kind: ViewportSurfaceKind,
     frame_requests: &mut u8,
 ) -> Option<PublishedSurface> {
@@ -197,7 +202,7 @@ fn present(
 
 /// A surface that renders nothing new keeps showing the frame it published
 /// last. A hidden one frees its other textures.
-fn keep_presentation(renderer: &mut ViewportRenderer, visible: bool) -> Option<PublishedSurface> {
+fn keep_presentation(renderer: &mut dyn WorldView, visible: bool) -> Option<PublishedSurface> {
     if !visible {
         renderer.trim_presentation();
     }
@@ -222,7 +227,7 @@ fn measured_render_metrics(
 
 /// The render state the Viewport's drive reads and updates.
 struct WorldViewportState<'a> {
-    renderer: &'a mut ViewportRenderer,
+    renderer: &'a mut dyn WorldView,
     frame_requests: &'a mut u8,
     background_frames: &'a mut u8,
     measured: &'a mut bool,
@@ -363,7 +368,7 @@ fn drive_world_viewport_surface(
 
 fn drive_asset_preview_surface(
     input: AssetPreviewSurfaceDrive<'_>,
-    renderer: &mut ViewportRenderer,
+    renderer: &mut dyn WorldView,
     frame_requests: &mut u8,
     measured: &mut bool,
     active_key: &mut Option<ViewportPreviewKey>,
@@ -503,7 +508,7 @@ fn drive_asset_preview_surface(
 
 fn drive_game_view_surface(
     input: GameViewSurfaceDrive<'_>,
-    renderer: &mut ViewportRenderer,
+    renderer: &mut dyn WorldView,
     frame_requests: &mut u8,
     measured: &mut bool,
     scrubbing: bool,
@@ -521,7 +526,7 @@ fn drive_game_view_surface(
     // session that presents no frames leaves the view without one.
     if playing {
         let frame = match session.play_frames().filter(|_| visible) {
-            Some(ring) => match renderer.present_ring_frame(ring, session.play_frame_textures()) {
+            Some(ring) => match renderer.present_ring_frame(ring) {
                 Presentation::Published(surface) => Some(surface),
                 Presentation::Busy | Presentation::Unavailable => None,
             },

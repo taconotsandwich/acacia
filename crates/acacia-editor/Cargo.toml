@@ -75,7 +75,6 @@ editor-package-acacia-import-aseprite = [
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-window",
-    "dep:acacia-ui-authoring",
     "acacia-import/acacia-ui",
     "acacia-editor-manifest?/editor-package-acacia-ui",
 ]
@@ -164,7 +163,6 @@ editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "dep:acacia-graph",
     "acacia-import/acacia-graph",
-    "dep:acacia-shader",
     "acacia-shader/graph-authoring",
     "acacia-animation3d?/graph-authoring",
     "acacia-editor-manifest?/editor-package-acacia-graph",
@@ -185,7 +183,6 @@ editor-package-acacia-post = [
     "acacia-editor-manifest?/editor-package-acacia-post",
 ]
 editor-package-acacia-rendering = [
-    "dep:acacia-shader",
     "acacia-import/acacia-rendering",
     "acacia-editor-manifest?/editor-package-acacia-rendering",
 ]
@@ -198,7 +195,6 @@ editor-package-acacia-rendering2d = [
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
-    "dep:acacia-light3d",
     "dep:acacia-mesh",
     "acacia-import/acacia-rendering3d",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
@@ -275,10 +271,9 @@ acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-fs = { path = "../acacia-fs" }
 acacia-graph = { path = "../acacia-graph", optional = true }
-acacia-import = { path = "../acacia-import", default-features = false }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
-acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
@@ -286,13 +281,13 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
-acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-shader = { path = "../acacia-shader" }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 # The authoring surface the project's import compiles against; the package
 # features select its fragments through `acacia-import`.
-acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-style = { path = "../acacia-ui-style" }
 quick-xml = "=0.42.0"

@@ -7,12 +7,11 @@ use acacia_test::{
     TestSessionRequest, TestSessionResponse, native,
 };
 
+use super::presenter::PlayAdapter;
 use super::{ControlledClock, RuntimePlayBackend};
 
 mod adapter;
 mod editor;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub(super) use editor::viewport::EditorViewport;
 mod fixture;
 mod managed;
 mod rendering;
@@ -20,6 +19,19 @@ mod worker;
 
 use acacia_test_host::evidence::Evidence;
 pub(super) use acacia_test_host::evidence::{capture_logs, prepare_frame};
+
+/// The offscreen World View an Editor test captures from, shared between the
+/// authoring session that owns it and the backend that captures through it.
+pub(super) type CaptureCell = std::cell::RefCell<Box<dyn super::editor_capture::EditorCapture>>;
+
+/// The adapter a project test's device opens on, from the one the test asks for.
+pub(super) fn play_adapter(adapter: Option<acacia_test::TestGpuAdapter>) -> PlayAdapter {
+    match adapter {
+        None => PlayAdapter::Project,
+        Some(acacia_test::TestGpuAdapter::Hardware) => PlayAdapter::Hardware,
+        Some(acacia_test::TestGpuAdapter::Software) => PlayAdapter::Software,
+    }
+}
 
 pub(super) struct TestSession {
     case: acacia_test_host::TestSession,
@@ -133,20 +145,18 @@ impl RuntimePlayBackend {
         user_root: PathBuf,
         update_baselines: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
-        let editor_host = if options.host == TestHost::Editor {
+        let mut editor_host = if options.host == TestHost::Editor {
             Some(editor::EditorTestHost::open(root, &options.fixture)?)
         } else {
             None
         };
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        let mut editor_host = editor_host;
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
         if options.presentation == TestPresentation::Offscreen
             && let Some(host) = &mut editor_host
         {
+            let open = super::editor_capture::opener(&resolve_packages(root)?)?;
             let (width, height) = self.viewport_size();
             self.test_editor_viewport =
-                Some(host.install_viewport(width, height, options.gpu_adapter)?);
+                Some(host.install_viewport(open, width, height, options.gpu_adapter)?);
         }
         let mut world = if editor_host.is_some() {
             fixture::empty()
@@ -246,10 +256,7 @@ impl RuntimePlayBackend {
         self.test_offscreen = false;
         self.test_host = None;
         self.test_gpu_adapter = None;
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        {
-            self.test_editor_viewport = None;
-        }
+        self.test_editor_viewport = None;
         Ok(TestSessionResponse::Finished {
             result: Box::new(result),
         })
@@ -258,6 +265,16 @@ impl RuntimePlayBackend {
 
 fn setup(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Setup, error.to_string())
+}
+
+/// The engine packages the project at `root` resolves.
+fn resolve_packages(
+    root: &Path,
+) -> Result<acacia_engine_packages::ResolvedEnginePackages, TestFailure> {
+    acacia_project::manifest::ProjectManifest::load(root)
+        .map_err(setup)?
+        .resolve_engine_packages()
+        .map_err(setup)
 }
 
 fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
@@ -274,11 +291,7 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
     if options.host == TestHost::Editor {
         editor::validate_fixture(root, &options.fixture)?;
     }
-    let manifest = acacia_project::manifest::ProjectManifest::load(root)
-        .map_err(|error| setup(error.to_string()))?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|error| setup(error.to_string()))?;
+    let packages = resolve_packages(root)?;
     let rendering = packages.contains("acacia-rendering");
     if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
         && !rendering
@@ -288,15 +301,8 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
             "GPU-backed tests require the rendering package in the project and worker",
         ));
     }
-    if options.host == TestHost::Editor
-        && options.presentation == TestPresentation::Offscreen
-        && !(cfg!(feature = "editor-package-acacia-rendering3d")
-            && packages.contains("acacia-rendering3d"))
-    {
-        return Err(TestFailure::new(
-            FailureKind::Capability,
-            "Editor offscreen capture requires the rendering3d viewport package in the project and worker",
-        ));
+    if options.host == TestHost::Editor && options.presentation == TestPresentation::Offscreen {
+        super::editor_capture::opener(&packages)?;
     }
     // A package's capability needs the project to enable it and this worker
     // to be compiled with it, as Play itself does.
@@ -338,7 +344,3 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
 #[cfg(test)]
 #[path = "../tests/full/testing.rs"]
 mod tests;
-
-#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-#[path = "../tests/full/testing/editor_rendering.rs"]
-mod editor_rendering_tests;

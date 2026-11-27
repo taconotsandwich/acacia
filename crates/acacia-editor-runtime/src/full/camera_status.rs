@@ -1,15 +1,32 @@
 //! The camera a session draws with, described for the Game View's status line.
+//! Each linked package describes the cameras it draws with.
 
-use acacia_ecs::World;
-#[cfg(any(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-rendering3d"
-))]
-use acacia_ecs::{Active, IncludeInactive};
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::{Camera3D, Projection};
+use std::fmt::Write;
+
+use acacia_ecs::{IncludeInactive, World};
+
+/// One package's cameras, described for the Game View's status line.
+///
+/// Linked packages answer in `order`, lowest first, and by package name where
+/// two share a value; the first with an enabled camera describes it. A
+/// package's value is the position its cameras had in the line before they
+/// moved out of the runtime, times ten.
+pub struct CameraDescriber {
+    pub package: &'static str,
+    pub order: u16,
+    /// The camera component the line counts when no package has an enabled
+    /// camera.
+    pub camera: &'static str,
+    /// The enabled camera the game draws its `width` by `height` frames with,
+    /// by the runtime's own selection rules, described; or nothing.
+    pub describe: fn(&World, u32, u32) -> Option<String>,
+    /// How many of the package's cameras the world holds, inactive ones
+    /// included.
+    pub count: fn(&World) -> usize,
+}
+
+#[linkme::distributed_slice]
+pub static CAMERA_DESCRIBERS: [CameraDescriber];
 
 /// The camera the game draws its `width` by `height` frames with, by the
 /// runtime's own selection rules.
@@ -18,101 +35,34 @@ pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
         "{width}x{height} ({:.2}:1)",
         width as f32 / height.max(1) as f32
     );
-    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    let linked = in_order(&CAMERA_DESCRIBERS);
+    if let Some(camera) = linked
+        .iter()
+        .find_map(|describer| (describer.describe)(world, width, height))
     {
-        let mut cameras = Vec::new();
-        world.for_each_instance::<acacia_render2d::Camera2D>(Active, |entity, camera| {
-            cameras.push((entity, *camera, ()));
-        });
-        if let Some((entity, camera, ())) = acacia_render2d::select_active_camera2d(cameras) {
-            let position = world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|transform| transform.position)
-                .or_else(|| {
-                    world
-                        .get_component::<LocalTransform2D>(entity)
-                        .map(|transform| transform.position)
-                })
-                .unwrap_or_default();
-            return format!(
-                "Camera2D | pos ({:.2}, {:.2}) | priority {} | zoom {:.2} | output {output}",
-                position.x, position.y, camera.priority, camera.zoom
-            );
-        }
+        return format!("{camera} | output {output}");
     }
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    {
-        let mut cameras = Vec::new();
-        world.for_each_instance::<Camera3D>(Active, |entity, camera| {
-            cameras.push((entity, camera.clone(), ()));
-        });
-        if let Some((_, camera, ())) = acacia_render3d::select_main_camera3d(cameras) {
-            let rect = camera.viewport.pixel_rect(width, height);
-            return format!(
-                "Camera3D | priority {} | {} | viewport {}x{} | output {output}",
-                camera.priority,
-                projection(&camera.projection),
-                rect.width,
-                rect.height
-            );
-        }
+    let mut status = String::from("No enabled runtime camera");
+    for describer in linked {
+        let _ = write!(
+            status,
+            " | {} {}",
+            describer.camera,
+            (describer.count)(world)
+        );
     }
-    #[cfg(feature = "editor-package-acacia-rendering2d")]
-    let camera2d_count = count::<acacia_render2d::Camera2D>(world);
-    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-    let camera2d_count = 0;
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    let camera3d_count = count::<Camera3D>(world);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    let camera3d_count = 0;
-    #[cfg(not(any(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-rendering3d"
-    )))]
-    let _ = world;
-    format!(
-        "No enabled runtime camera | Camera2D {camera2d_count} | Camera3D {camera3d_count} | output {output}"
-    )
+    format!("{status} | output {output}")
 }
 
-#[cfg(any(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-rendering3d"
-))]
-fn count<T: 'static>(world: &World) -> usize {
+/// How many `T` cameras `world` holds, inactive ones included.
+pub fn count<T: 'static>(world: &World) -> usize {
     let mut count = 0;
     world.for_each_instance::<T>(IncludeInactive, |_, _| count += 1);
     count
 }
 
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-fn projection(projection: &Projection) -> String {
-    match projection {
-        Projection::Perspective {
-            fov_y,
-            aspect,
-            near,
-            far,
-        } => format!(
-            "Perspective fov {:.1} aspect {:.2} near {:.2} far {:.0}",
-            fov_y.to_degrees(),
-            aspect,
-            near,
-            far
-        ),
-        Projection::Orthographic {
-            left,
-            right,
-            bottom,
-            top,
-            near,
-            far,
-        } => format!(
-            "Orthographic {:.2}x{:.2} near {:.2} far {:.0}",
-            right - left,
-            top - bottom,
-            near,
-            far
-        ),
-    }
+fn in_order(linked: &[CameraDescriber]) -> Vec<&CameraDescriber> {
+    let mut linked: Vec<&CameraDescriber> = linked.iter().collect();
+    linked.sort_by_key(|describer| (describer.order, describer.package));
+    linked
 }

@@ -5,6 +5,7 @@ use crate::play_presentation::PlayPresentation;
 use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use crate::test_play_backend::{Backend, session};
 use crate::viewport::ViewportRenderer;
+use crate::world_view::WorldView;
 use acacia_ecs::LocalTransform2D;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::PlaySessionState;
@@ -16,11 +17,11 @@ use uuid::Uuid;
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     )
 }
@@ -59,8 +60,10 @@ pub(super) fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
 }
 
 /// Where the renderer's world puts the node.
-pub(super) fn position(renderer: &ViewportRenderer, id: Uuid) -> Vec2 {
-    let world = &renderer.app.world;
+pub(super) fn position(renderer: &dyn WorldView, id: Uuid) -> Vec2 {
+    let world = renderer
+        .world()
+        .expect("the rendering World View keeps a world");
     let entity = world.lookup_by_id(id).unwrap();
     let transform = world.get_component::<LocalTransform2D>(entity).unwrap();
     transform.position
@@ -101,7 +104,7 @@ fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
         .expect("a node the editor cannot show does not fail the step");
     assert_eq!(status.state, PlaySessionState::Paused);
     assert_eq!(
-        position(&render.state().viewport, known),
+        position(&*render.test_views().viewport, known),
         Vec2::new(4.0, 5.0)
     );
     assert_eq!(

@@ -1,0 +1,37 @@
+[package]
+name = "acacia-rendering2d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-rendering2d package's editor: the 2D world transforms the
+# editor reports, composed with the runtime's transform math, and the 2D
+# cameras the Game View's status line describes in Play, linked into the
+# editor and run for projects that enable the package.
+
+[features]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-render2d"]
+host = ["dep:acacia-editor", "dep:acacia-node"]
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"], optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+linkme.workspace = true
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+glam.workspace = true
+uuid.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["runtime"]
+
+[lints]
+workspace = true

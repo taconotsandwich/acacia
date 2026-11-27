@@ -3,10 +3,8 @@ use super::test_support::{two_root_world, write_test_manifest, write_test_settin
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
-use acacia_material::MaterialStore;
 use acacia_node::create_node;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
-use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -25,9 +23,7 @@ mod import_refresh;
 mod inspection;
 mod logs;
 mod native_plugins;
-mod package_parity;
 mod play_setup;
-mod present;
 mod preview_lifecycle;
 mod stepping;
 mod world_diff;
@@ -48,72 +44,6 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     }
     save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity])
         .expect("world should serialize")
-}
-
-/// Author a 3D world the way the editor does: component tables keyed by type
-/// name carrying the descriptor's own field table. The tables are produced by
-/// the live render3d descriptors so the field names match exactly what the
-/// Inspector writes.
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub(in crate::full) fn render3d_authoring_world() -> NodeFile {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
-
-    let mut app = App::new();
-    app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_render3d::RenderPlugin3D);
-    let entity = create_node(&mut app.world, NodeDimension::D3);
-    app.world
-        .add_component(entity, acacia_render3d::Camera3D::default());
-    app.world.add_component(
-        entity,
-        acacia_light3d::DirectionalLight3D {
-            color: glam::Vec3::new(1.0, 0.9, 0.8),
-            intensity: 2.5,
-            ..Default::default()
-        },
-    );
-
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let mut components = acacia_binary::Table::new();
-    for name in ["Camera3D", "DirectionalLight3D"] {
-        let descriptor = registry
-            .get_by_name(name)
-            .expect("render3d descriptor is registered");
-        let serialize = descriptor
-            .serialize_fn
-            .as_ref()
-            .expect("render3d descriptor supports authoring");
-        let value = serialize(&app.world, entity)
-            .expect("component serializes")
-            .expect("component is present");
-        components.insert(name.to_string(), value);
-    }
-
-    NodeFile {
-        header: NodeHeader {
-            id: Uuid::new_v4(),
-            name: "Render3DWorld".to_string(),
-            format_version: 1,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![NodeData {
-            id: Uuid::new_v4(),
-            name: "Lit".into(),
-            order: 0,
-            parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
-            transform_3d: Some(TransformData3D::default()),
-            transform_2d: None,
-            components,
-            scripts: acacia_binary::Table::new(),
-            refs: Default::default(),
-            instance: None,
-            overrides: None,
-        }],
-    }
 }
 
 fn authored_script_world() -> NodeFile {
@@ -146,33 +76,6 @@ fn authored_script_world() -> NodeFile {
             overrides: None,
         }],
     }
-}
-
-fn ui_canvas_world(document: AssetId) -> NodeFile {
-    let mut app = RuntimePlayBackend::build_app();
-    let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
-    app.world.assign_id(entity);
-    app.world.add_component(
-        entity,
-        acacia_ui::UICanvas {
-            document: acacia_loader::Handle::<acacia_ui::CompiledUiDocument>::new(document),
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [1280.0, 720.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-        },
-    );
-    save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
-        .expect("world should serialize")
 }
 
 fn physics_project() -> tempfile::TempDir {

@@ -9,12 +9,12 @@ fn services() -> EditorServices {
         ))),
         managed_editor: Rc::default(),
         dock: DockState::new(),
-        renderers: VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
-        thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+        world_views: Some(crate::world_view::WorldViews {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         logs,
     })
     .unwrap()

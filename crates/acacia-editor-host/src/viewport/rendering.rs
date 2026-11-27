@@ -9,6 +9,7 @@ use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection,
 use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_projection};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
+use crate::world_view::FrameOverrideError;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
@@ -230,11 +231,7 @@ impl ViewportRenderer {
                 self.update_screen_camera_authoring_preview();
                 // Push the selection gizmo onto its axis-box entities before the
                 // tick, so transform propagation leaves overlay transforms intact.
-                #[cfg(feature = "editor-package-acacia-tweening")]
-                let previewing = self.tween_preview.is_some();
-                #[cfg(not(feature = "editor-package-acacia-tweening"))]
-                let previewing = false;
-                if !previewing {
+                if self.frame_override.is_none() {
                     self.update_gizmo();
                 }
                 self.queue_tool_shapes();
@@ -264,10 +261,7 @@ impl ViewportRenderer {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             let pending_before =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            let update = self.update_with_tween_preview();
-            #[cfg(not(feature = "editor-package-acacia-tweening"))]
-            let update = self.app.update_guarded();
+            let update = self.update_with_frame_override();
             self.pipeline_frame_pending =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread()
                     != pending_before;
@@ -303,6 +297,21 @@ impl ViewportRenderer {
         }
         self.track_asset_convergence();
         SurfaceUpdate::Rendered
+    }
+
+    fn update_with_frame_override(&mut self) -> Result<(), acacia_app::TickPanic> {
+        let Some(frame) = self.frame_override.as_ref() else {
+            return self.app.update_guarded();
+        };
+        match frame.draw(&mut self.app) {
+            Ok(()) => Ok(()),
+            Err(FrameOverrideError::Engine(error)) => Err(error),
+            Err(FrameOverrideError::Override(error)) => {
+                tracing::warn!(target: "viewport", "{error}");
+                self.frame_override = None;
+                Ok(())
+            }
+        }
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]

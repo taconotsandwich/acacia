@@ -23,11 +23,11 @@ const OTHER: &str = "6f1c3a52-6d0e-4f43-9d1a-0b6a3b1e7a03";
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+            game_view: Box::new(ViewportRenderer::new(1, 1)),
+        }),
         0,
     )
 }
@@ -193,7 +193,7 @@ fn draw_gizmo_runs_once_per_rendered_frame_for_a_selected_target() {
         assert_eq!(target.fields, serde_json::json!({ "range": 4.0 }));
     }
     assert_eq!(
-        render.state().viewport.extension_gizmos(),
+        render.test_views().viewport.extension_gizmos(),
         [GizmoLine {
             from: [0.0; 3],
             to: [1.0, 0.0, 0.0],
@@ -217,7 +217,7 @@ fn rust_gizmo_drawers_reach_the_viewport_drawing_backend() {
     let update = tick(&render, &mut session, &dock);
     assert!(rendered_world(&update));
     assert_eq!(batches.borrow().len(), 1);
-    assert_eq!(render.state().viewport.extension_gizmos().len(), 1);
+    assert_eq!(render.test_views().viewport.extension_gizmos().len(), 1);
     assert!(update.surfaces.gizmo_errors.is_empty());
     render.shutdown();
 }

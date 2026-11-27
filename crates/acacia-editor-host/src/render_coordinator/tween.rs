@@ -19,6 +19,8 @@ impl RenderCoordinator {
             return Err("Preview time must be finite and nonnegative".into());
         }
         let mut state = self.state_mut();
+        let state = &mut *state;
+        let views = state.views.as_mut().ok_or(super::NO_WORLD_VIEW)?;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
             &mut state.game_view_requests,
@@ -26,14 +28,16 @@ impl RenderCoordinator {
         );
         if !state.tween_preview_active {
             let world = session.to_node_file().map_err(|error| error.to_string())?;
-            state.viewport.reload_world(&world)?;
-            state.game_view.reload_runtime_world(&world)?;
+            views.viewport.reload_world(&world)?;
+            views.game_view.reload_runtime_world(&world)?;
             state.active_viewport_preview = Some(ViewportPreviewKey::World);
         }
-        state.viewport.set_tween_preview(clip, bindings, seconds)?;
-        if let Err(error) = state.game_view.set_tween_preview(clip, bindings, seconds) {
-            state.viewport.clear_tween_preview();
-            state.game_view.clear_tween_preview();
+        crate::tween_preview::show(&mut *views.viewport, clip, bindings, seconds)?;
+        if let Err(error) =
+            crate::tween_preview::show(&mut *views.game_view, clip, bindings, seconds)
+        {
+            views.viewport.clear_frame_override();
+            views.game_view.clear_frame_override();
             state.tween_preview_active = false;
             state.timeline_scrub.end();
             return Err(error);
@@ -48,8 +52,10 @@ impl RenderCoordinator {
         if !std::mem::take(&mut state.tween_preview_active) {
             return false;
         }
-        state.viewport.clear_tween_preview();
-        state.game_view.clear_tween_preview();
+        if let Some(views) = state.views.as_mut() {
+            views.viewport.clear_frame_override();
+            views.game_view.clear_frame_override();
+        }
         state.timeline_scrub.end();
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(

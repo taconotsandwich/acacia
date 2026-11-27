@@ -104,6 +104,8 @@ mod capture;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod cell_geometry;
 mod display_and_camera;
+#[cfg(feature = "editor-package-acacia-environment3d")]
+mod environment;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 mod first_frame;
 mod gizmo;

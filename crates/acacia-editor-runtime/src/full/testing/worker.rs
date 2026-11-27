@@ -22,10 +22,7 @@ impl ProjectTestWorker for RuntimePlayBackend {
         self.test_offscreen = false;
         self.test_host = None;
         self.test_gpu_adapter = None;
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        {
-            self.test_editor_viewport = None;
-        }
+        self.test_editor_viewport = None;
         // Managed async cleanup continues using this authoring session.
         drop(editor_host);
         result

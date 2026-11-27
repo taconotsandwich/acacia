@@ -37,17 +37,19 @@ impl AssetPreviewProvider {
     }
 }
 
-/// The provider that previews `asset`. An asset the panel renders itself has
-/// none, so a provider never holds resources for what it cannot show.
+/// The provider that previews `asset`. An asset the panel renders itself,
+/// given whether the World View draws 3D, has none, so a provider never holds
+/// resources for what it cannot show.
 pub fn asset_preview_provider_for<'a>(
     providers: &'a [AssetPreviewProvider],
     asset: &AssetEntry,
+    renders_3d: bool,
 ) -> Option<&'a AssetPreviewProvider> {
     providers
         .iter()
         .filter(|provider| provider.previews(asset))
         .min_by_key(|provider| (provider.order, provider.id.as_str()))
-        .filter(|_| !asset_has_preview(asset))
+        .filter(|_| !asset_has_preview(asset, renders_3d))
 }
 
 /// One preview a provider opened, never reused while the owner lives.
@@ -144,6 +146,8 @@ pub struct AssetPreviewTarget<'a> {
     pub project_path: &'a str,
     pub asset: Option<&'a AssetEntry>,
     pub panel_visible: bool,
+    /// Whether the World View draws 3D.
+    pub renders_3d: bool,
 }
 
 impl<'a> AssetPreviewTarget<'a> {
@@ -152,6 +156,7 @@ impl<'a> AssetPreviewTarget<'a> {
             project_path: &snapshot.project_path,
             asset: selected_asset(snapshot),
             panel_visible,
+            renders_3d: snapshot.presentation.renders_3d,
         }
     }
 }
@@ -209,7 +214,8 @@ impl AssetPreviewOwner {
             .asset
             .filter(|_| target.panel_visible)
             .and_then(|asset| {
-                let provider = asset_preview_provider_for(&self.providers, asset)?;
+                let provider =
+                    asset_preview_provider_for(&self.providers, asset, target.renders_3d)?;
                 Some((
                     provider.clone(),
                     AssetPreviewRequest::of(target.project_path, asset),

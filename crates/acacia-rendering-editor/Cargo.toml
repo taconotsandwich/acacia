@@ -1,0 +1,44 @@
+[package]
+name = "acacia-rendering-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-editor-play", "dep:acacia-editor-shaders"]
+project-tests = ["test-support", "acacia-editor-runtime/project-tests", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-test"]
+test-support = ["runtime", "acacia-editor-runtime/test-support"]
+import-worker-fixtures = ["runtime", "acacia-editor-runtime/import-worker-fixtures"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true, features = ["editor-package-acacia-editor"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"] }
+acacia-editor-play = { path = "../acacia-editor-play", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering"] }
+acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, features = ["acacia-rendering"], optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-project = { path = "../acacia-project" }
+acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-rendering"] }
+acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
+image.workspace = true
+linkme.workspace = true
+pollster.workspace = true
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering", "test-support"] }
+acacia-paths = { path = "../acacia-paths" }
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["runtime"]
+
+[lints]
+workspace = true

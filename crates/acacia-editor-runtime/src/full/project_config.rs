@@ -2,15 +2,15 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
-use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::{
     PrebuiltNativePlugin, ResolvedNativePlugin, TARGET_TRIPLE, prebuilt_native_plugins,
 };
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
+
+use super::presenter::{self, PlayAdapter};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
 /// Whether a built managed script assembly is present to load.
@@ -108,43 +108,6 @@ pub(super) fn stage_native_payload(
     })
 }
 
-pub(super) fn graphics_config(
-    project_root: &Path,
-) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
-    let graphics = load_manifest(project_root, "graphics")?.graphics;
-    Ok(acacia_gpu::GraphicsConfig {
-        adapter: acacia_gpu::AdapterSelection {
-            preference: match graphics.device_preference {
-                GraphicsDevicePreference::Auto => acacia_gpu::DevicePreference::Auto,
-                GraphicsDevicePreference::Performance => acacia_gpu::DevicePreference::Performance,
-                GraphicsDevicePreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
-            },
-            software: software_adapter_policy(graphics.software_adapter),
-        },
-        ..acacia_gpu::GraphicsConfig::default()
-    })
-}
-
-fn software_adapter_policy(
-    authored: GraphicsSoftwareAdapterPolicy,
-) -> acacia_gpu::SoftwareAdapterPolicy {
-    match authored {
-        GraphicsSoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
-        GraphicsSoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
-    }
-}
-
-fn unrequired_software_adapter_policy() -> acacia_gpu::SoftwareAdapterPolicy {
-    #[cfg(feature = "test-support")]
-    {
-        acacia_gpu::test_helpers::gpu_test_adapter_policy()
-    }
-    #[cfg(not(feature = "test-support"))]
-    {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid
-    }
-}
-
 /// Apply runtime packages declared by the source project manifest before
 /// loading the authored world. This mirrors `acacia build`'s explicit
 /// `[engine.packages]` model for editor play.
@@ -152,6 +115,7 @@ pub(super) fn apply_engine_packages(
     app: &mut App,
     project_root: &Path,
     screen: OffscreenScreen,
+    adapter: PlayAdapter,
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
@@ -170,42 +134,11 @@ pub(super) fn apply_engine_packages(
             missing.features.join(", ")
         )));
     }
-    #[allow(unused_mut)]
-    let mut graphics = PlayerGraphics::Open;
-    if packages.contains("acacia-rendering") {
-        if app
-            .world
-            .get_resource::<acacia_gpu::GraphicsConfig>()
-            .is_none()
-        {
-            app.add_resource(graphics_config(project_root)?);
-        }
-        // Without this every play-mode test opens its own backend device, and
-        // this suite runs with libtest at its default width, so on a many-core
-        // host dozens of device create and destroy pairs overlap and fault the
-        // Vulkan loader while it walks its device list. The shared master opens
-        // once per process and already carries the exit teardown that drops it
-        // ahead of the driver's own atexit handlers. A manifest demanding the
-        // software rasterizer keeps the selection installed above instead,
-        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`. Keep a
-        // device already owned by the offscreen app: replacing its stores here
-        // invalidates the material pipelines and buffers created with that device.
-        #[cfg(test)]
-        if app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
-            && *app.world.resource::<acacia_gpu::GraphicsConfig>()
-                == acacia_gpu::test_helpers::gpu_test_graphics_config()
-            && let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu()
-        {
-            GpuPlugin::insert_device(app, gpu);
-        }
-        GpuPlugin::try_build(app).map_err(|err| {
-            PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
-        })?;
-        graphics = PlayerGraphics::Device {
-            device: app.world.resource::<acacia_gpu::GpuDevice>().clone(),
-            shaders: super::app_stack::shader_library(),
-        };
-    }
+    let graphics = if packages.contains("acacia-rendering") {
+        presenter::install_device(app, project_root, adapter)?
+    } else {
+        PlayerGraphics::Open
+    };
     PlayerComposition::new(
         packages.enabled().to_vec(),
         Default::default(),

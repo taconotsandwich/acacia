@@ -23,9 +23,10 @@ pub mod background_work;
 pub mod builds;
 #[cfg(all(unix, feature = "editor-package-acacia-editor"))]
 pub mod control;
-pub mod editor_shaders;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod frame_diagnostics;
+#[cfg(feature = "editor-package-acacia-editor")]
+mod game_ui_hooks;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -120,6 +121,13 @@ pub mod viewport_startup;
     feature = "editor-package-acacia-rendering3d"
 ))]
 pub mod viewport_world;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod world_transform_3d;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod world_view;
 
 /// Documents for tests, authored the way a project authors them.
 #[cfg(test)]

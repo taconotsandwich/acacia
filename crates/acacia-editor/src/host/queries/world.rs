@@ -4,7 +4,7 @@ use acacia_editor_protocol::routes::{WorldDocumentRoute, WorldRoute};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
-use acacia_node::TransformData2D;
+use acacia_node::{TransformData2D, TransformData3D};
 
 use crate::host::{no_world_document_response, object, string_arg, world_node_value_with_children};
 use crate::state::{EditorPanelSnapshot, NodeDimension};
@@ -161,16 +161,14 @@ pub(in crate::host) fn node_transform_2d(
             );
         }
     };
-    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-    if world_space {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "World-space 2D transforms require acacia-rendering2d".to_string(),
-        );
-    }
-    #[cfg(feature = "editor-package-acacia-rendering2d")]
     let transform = if world_space {
-        let mut chain = vec![transform.clone()];
+        let Some(world) = crate::package::world_transform_2d() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::MissingRoute,
+                "World-space 2D transforms require acacia-rendering2d".to_string(),
+            );
+        };
+        let mut chain = vec![transform];
         let mut parent = node.parent_id.as_deref();
         let mut visited = std::collections::HashSet::from([node.id.as_str()]);
         while let Some(id) = parent {
@@ -189,23 +187,8 @@ pub(in crate::host) fn node_transform_2d(
             chain.push(ancestor.transform_2d.clone().unwrap_or_default());
             parent = ancestor.parent_id.as_deref();
         }
-        let mut locals = chain
-            .into_iter()
-            .rev()
-            .map(|local| acacia_ecs::LocalTransform2D {
-                position: local.position.into(),
-                rotation: local.rotation,
-                scale: local.scale.into(),
-            });
-        let mut global = locals.next().expect("the target is a 2D node").to_global();
-        for local in locals {
-            global = global.combined_with_local(&local);
-        }
-        TransformData2D {
-            position: global.position.to_array(),
-            rotation: global.rotation,
-            scale: global.scale.to_array(),
-        }
+        chain.reverse();
+        (world.compose)(&chain)
     } else {
         transform
     };
@@ -249,15 +232,13 @@ pub(in crate::host) fn node_transform_3d(
             );
         }
     };
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    if world_space {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "World-space 3D transforms require acacia-rendering3d".to_string(),
-        );
-    }
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (position, rotation, scale) = if world_space {
+        let Some(world) = crate::package::world_transform_3d() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::MissingRoute,
+                "World-space 3D transforms require acacia-rendering3d".to_string(),
+            );
+        };
         let mut chain = vec![node];
         let mut parent = node.parent_id.as_deref();
         let mut visited = std::collections::HashSet::from([node.id.as_str()]);
@@ -277,23 +258,17 @@ pub(in crate::host) fn node_transform_3d(
             chain.push(ancestor);
             parent = ancestor.parent_id.as_deref();
         }
-        let mut locals = chain
+        let chain: Vec<TransformData3D> = chain
             .into_iter()
             .rev()
-            .map(|local| acacia_ecs::LocalTransform3D {
-                position: local.position.into(),
-                rotation: glam::Quat::from_array(local.rotation),
-                scale: local.scale.into(),
-            });
-        let mut global = locals.next().expect("the target is a 3D node").to_global();
-        for local in locals {
-            global = global.combined_with_local(&local);
-        }
-        (
-            global.position.to_array(),
-            global.rotation.to_array(),
-            global.scale.to_array(),
-        )
+            .map(|local| TransformData3D {
+                position: local.position,
+                rotation: local.rotation,
+                scale: local.scale,
+            })
+            .collect();
+        let global = (world.compose)(&chain);
+        (global.position, global.rotation, global.scale)
     } else {
         (position, rotation, scale)
     };

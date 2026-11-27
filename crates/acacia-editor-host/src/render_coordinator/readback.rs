@@ -59,17 +59,15 @@ impl super::RenderCoordinator {
         }
         let deadline = Instant::now() + PRESENTED_FRAME_TIMEOUT;
         let mut state = self.state_mut();
+        let game_view = &mut state.views.as_mut().ok_or(super::NO_WORLD_VIEW)?.game_view;
         loop {
             let Some(ring) = session.play_frames() else {
                 return Err("play stopped before it presented a frame".to_string());
             };
             if at_size(ring) {
-                match state
-                    .game_view
-                    .present_ring_frame(ring, session.play_frame_textures())
-                {
+                match game_view.present_ring_frame(ring) {
                     Presentation::Published(_) => break,
-                    Presentation::Unavailable if state.game_view.shows_ring_frame(ring) => break,
+                    Presentation::Unavailable if game_view.shows_ring_frame(ring) => break,
                     Presentation::Unavailable => {
                         return Err("the Game View cannot show the play session's frames".into());
                     }
@@ -83,7 +81,7 @@ impl super::RenderCoordinator {
             }
             std::thread::sleep(Duration::from_millis(1));
         }
-        state.game_view.read_presented_frame()
+        game_view.read_presented_frame()
     }
 }
 

@@ -5,9 +5,7 @@ use crate::state::{EditorPanelSnapshot, Node};
 
 mod project;
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub mod css_stylesheet;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 
 pub fn selected_node_asset_row(
@@ -48,18 +46,13 @@ impl AssetStructurePanel {
         if is_node_asset(asset) {
             return project::node_asset(snapshot, asset);
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
-        {
-            if crate::authoring_source::is_ui_document_asset(asset) {
-                return project::ui_document(snapshot, asset);
-            }
-            if crate::authoring_source::is_css_stylesheet_asset(asset) {
-                return project::css_stylesheet(snapshot, asset);
-            }
-            Self::empty("Select a Node asset, UI document, or CSS stylesheet.")
+        if crate::authoring_source::is_ui_document_asset(asset) {
+            return project::ui_document(snapshot, asset);
         }
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        Self::empty("Select a Node asset to inspect its structure.")
+        if crate::authoring_source::is_css_stylesheet_asset(asset) {
+            return project::css_stylesheet(snapshot, asset);
+        }
+        Self::empty("Select a Node asset, UI document, or CSS stylesheet.")
     }
 
     fn empty(status: &str) -> Self {
@@ -77,9 +70,7 @@ pub enum AssetStructureKind {
     NodeAsset,
     /// A package's structure, labelled by the package.
     Package(&'static str),
-    #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument,
-    #[cfg(feature = "editor-package-acacia-ui")]
     CssStylesheet,
 }
 
@@ -89,9 +80,7 @@ impl AssetStructureKind {
             Self::None => "",
             Self::NodeAsset => "Node Asset",
             Self::Package(label) => label,
-            #[cfg(feature = "editor-package-acacia-ui")]
             Self::UiDocument => "UI Document",
-            #[cfg(feature = "editor-package-acacia-ui")]
             Self::CssStylesheet => "CSS Stylesheet",
         }
     }

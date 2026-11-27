@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::ui_document::css_swatch_color;
 use crate::theme::Rgba8;
 
@@ -19,7 +18,6 @@ fn parse_swatch_color_handles_rgba_rgb_and_invalid() {
     assert_eq!(parse_swatch_color("0.1, 0.2"), transparent);
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn css_swatch_color_handles_hex_and_named_values() {
     assert_eq!(

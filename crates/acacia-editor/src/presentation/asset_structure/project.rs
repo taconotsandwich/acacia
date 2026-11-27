@@ -50,7 +50,6 @@ pub(super) fn node_asset(
     panel
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn ui_document(
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
@@ -90,7 +89,6 @@ pub(super) fn ui_document(
     panel
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn css_stylesheet(
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,

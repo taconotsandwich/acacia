@@ -1,5 +1,6 @@
 use super::ViewportRenderer;
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
+use crate::viewport_contract::game_ui_hooks;
 
 /// Layout-pixel thickness of the selection-highlight outline drawn over the UI
 /// document preview. Kept thin to match the editor's other selection outlines.
@@ -22,46 +23,19 @@ impl ViewportRenderer {
     /// outline appended to that canvas's batch range.
     pub fn ui_document_selection_highlight_rect(&self) -> Option<[f32; 4]> {
         let acacia_id = self.ui_selection_highlight_id.as_deref()?;
-        let store = self
-            .app
-            .world
-            .get_resource::<acacia_ui::UiDocumentStore>()?;
-        // A UI-document preview world always mounts exactly one canvas.
-        let (_entity, state) = store.iter().next()?;
-        selection_highlight_rect(state, acacia_id)
+        (game_ui_hooks()?.element_rect)(&self.app.world, acacia_id)
     }
 
-    /// Publish the current highlight into the preview world as the editor-only
-    /// [`acacia_ui::UiDebugHighlight`] overlay resource, so the UI paint path
-    /// outlines it mode-correctly this frame. Runs before every preview tick. It
-    /// never inserts the resource for worlds that carry no UI selection, leaving
-    /// the world viewport (and shipped games) untouched.
+    /// Publish the current highlight into the preview world through the
+    /// linked game-UI hooks, so the UI paint path outlines it mode-correctly
+    /// this frame. Runs before every preview tick.
     pub(super) fn apply_ui_selection_highlight(&mut self) {
-        let rect = self.ui_document_selection_highlight_rect();
-        let has_resource = self
-            .app
-            .world
-            .get_resource::<acacia_ui::UiDebugHighlight>()
-            .is_some();
-        if rect.is_none() && !has_resource {
+        let Some(hooks) = game_ui_hooks() else {
             return;
-        }
+        };
+        let rect = self.ui_document_selection_highlight_rect();
         let color = accent_rgba_f32(VIEWPORT_SELECTION_ACCENT_RGBA);
-        if let Some(existing) = self
-            .app
-            .world
-            .get_resource_mut::<acacia_ui::UiDebugHighlight>()
-        {
-            existing.rect = rect;
-            existing.color = color;
-            existing.thickness = HIGHLIGHT_THICKNESS;
-        } else {
-            self.app.world.insert_resource(acacia_ui::UiDebugHighlight {
-                rect,
-                color,
-                thickness: HIGHLIGHT_THICKNESS,
-            });
-        }
+        (hooks.highlight)(&mut self.app.world, rect, color, HIGHLIGHT_THICKNESS);
     }
 }
 
@@ -75,20 +49,4 @@ fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
         rgba[2] as f32 / 255.0,
         rgba[3] as f32 / 255.0,
     ]
-}
-
-/// Absolute layout rect of the element carrying `acacia_id`. `None` when no
-/// live element carries the id.
-fn selection_highlight_rect(
-    state: &acacia_ui::MountedUiInstance,
-    acacia_id: &str,
-) -> Option<[f32; 4]> {
-    let dom_index = state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.local_id.as_deref() == Some(acacia_id))? as u32;
-
-    let rect = state.layout_rect(dom_index)?;
-    Some([rect.x, rect.y, rect.width, rect.height])
 }

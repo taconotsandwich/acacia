@@ -5,12 +5,12 @@
 //! waits on the other's GPU.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_editor::play::FrameDescriptor;
-use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
+use acacia_editor::play::frame_handles::{FRAME_SLOT_USAGE, SharedTextureMemory};
 use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
-use acacia_editor::session::{ExportedFrameSlots, FrameSlotExporter};
+use acacia_editor::session::FrameSlotExporter;
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{
     GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer, texture_exchange_over,
@@ -23,13 +23,18 @@ impl ViewportRenderer {
     /// device this renderer samples them with.
     pub fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>> {
         let gpu = self.app.world.get_resource::<GpuDevice>()?.clone();
-        Some(Arc::new(GameViewFrameSlots { gpu }))
+        Some(Arc::new(GameViewFrameSlots {
+            gpu,
+            exported: self.exported_slots.clone(),
+        }))
     }
 }
 
-/// Makes the slot textures of a ring on the GPU on the Game View's device.
+/// Makes the slot textures of a ring on the GPU on the Game View's device,
+/// and keeps them where the renderer finds them by the ring.
 struct GameViewFrameSlots {
     gpu: GpuDevice,
+    exported: ExportedSlots,
 }
 
 impl fmt::Debug for GameViewFrameSlots {
@@ -41,7 +46,7 @@ impl fmt::Debug for GameViewFrameSlots {
 }
 
 impl FrameSlotExporter for GameViewFrameSlots {
-    fn export(&self, frame: FrameDescriptor) -> Result<ExportedFrameSlots, String> {
+    fn export(&self, frame: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String> {
         let descriptor = slot_descriptor(frame);
         let mut textures = Vec::with_capacity(FRAME_RING_SLOTS);
         let mut memories = Vec::with_capacity(FRAME_RING_SLOTS);
@@ -53,13 +58,38 @@ impl FrameSlotExporter for GameViewFrameSlots {
             textures.push(texture);
             memories.push(memory);
         }
-        Ok(ExportedFrameSlots {
-            memories,
-            textures: Arc::new(SlotTextures {
-                descriptor: frame,
-                textures,
-            }),
-        })
+        self.exported.keep(SlotTextures {
+            descriptor: frame,
+            textures,
+        });
+        Ok(memories)
+    }
+}
+
+/// The slot textures the renderer's exporters made, by ring, until the
+/// renderer shows a newer ring.
+#[derive(Clone, Default)]
+pub(super) struct ExportedSlots(Arc<Mutex<Vec<Arc<SlotTextures>>>>);
+
+impl ExportedSlots {
+    fn lock(&self) -> MutexGuard<'_, Vec<Arc<SlotTextures>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn keep(&self, textures: SlotTextures) {
+        self.lock().push(Arc::new(textures));
+    }
+
+    /// The textures made for the ring `descriptor` names, if they were. The
+    /// textures of older rings go, as the renderer shows no ring older than
+    /// one it shows.
+    pub(super) fn for_ring(&self, descriptor: FrameDescriptor) -> Option<Arc<SlotTextures>> {
+        let mut exported = self.lock();
+        exported.retain(|textures| textures.descriptor.generation() >= descriptor.generation());
+        exported
+            .iter()
+            .find(|textures| textures.descriptor == descriptor)
+            .cloned()
     }
 }
 

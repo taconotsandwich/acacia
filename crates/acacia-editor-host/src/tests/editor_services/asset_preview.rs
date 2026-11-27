@@ -231,6 +231,16 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn the_3d_previews_render_when_the_world_view_draws_3d() {
+    let fixture = Fixture::new();
+    let session = fixture.services.session().borrow();
+    assert_eq!(
+        session.presentation().renders_3d,
+        cfg!(feature = "editor-package-acacia-rendering3d")
+    );
+}
+
+#[test]
 fn the_host_opens_the_provider_of_the_selected_asset_and_tells_it_the_asset() {
     let fixture = Fixture::new();
     assert!(fixture.sync("first"));

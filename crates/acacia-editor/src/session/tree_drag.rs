@@ -48,7 +48,6 @@ impl EditorSession {
         (result, Some(drop))
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub fn begin_ui_element_drag(&mut self, source: &str) -> bool {
         use crate::presentation::asset_structure::{AssetStructureKind, AssetStructurePanel};
         self.cancel_ui_element_drag();
@@ -65,12 +64,10 @@ impl EditorSession {
         self.presentation.asset_structure.drag.is_some()
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub fn cancel_ui_element_drag(&mut self) {
         self.presentation.asset_structure.drag = None;
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub fn finish_ui_element_drag(
         &mut self,
         index: i32,

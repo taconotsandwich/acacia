@@ -1,5 +1,6 @@
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
+use crate::viewport_contract::ViewportRenderer;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 use acacia_editor::recent::LauncherService;
 
@@ -24,16 +25,16 @@ fn idle_background_work_builds_no_snapshot() {
     let (_sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
-        ViewportRenderer::new_without_gpu(1, 1),
+        Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
         &session,
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);
@@ -65,16 +66,16 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
     let (sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
-        ViewportRenderer::new_without_gpu(1, 1),
+        Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
         &session,
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);
@@ -133,16 +134,16 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
     let (_sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
-        ViewportRenderer::new_without_gpu(1, 1),
+        Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
         &isolated_session(&temp),
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);
@@ -205,7 +206,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
     let (_sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
-        ViewportRenderer::new_without_gpu(1, 1),
+        Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
         &session.borrow(),
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
@@ -252,11 +253,11 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
     }
 
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);

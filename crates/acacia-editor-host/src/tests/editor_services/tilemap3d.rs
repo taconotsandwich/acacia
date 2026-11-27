@@ -20,7 +20,6 @@ use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse,
 };
-use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::ViewportRenderer;
 
 const TOOL: &str = "acacia.tilemap3d.paint";
@@ -119,12 +118,12 @@ impl TileTools {
                 session: Rc::new(RefCell::new(session)),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
-                renderers: VisibleRenderers {
-                    viewport: ViewportRenderer::new_without_gpu(256, 256),
-                    asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                    game_view: ViewportRenderer::new_without_gpu(1, 1),
-                },
-                thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+                world_views: Some(crate::world_view::WorldViews {
+                    viewport: Box::new(ViewportRenderer::new_without_gpu(256, 256)),
+                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                }),
                 logs,
             })
             .unwrap(),

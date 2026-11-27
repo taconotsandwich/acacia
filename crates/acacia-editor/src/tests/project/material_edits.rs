@@ -1,4 +1,3 @@
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rewrites_material_file() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -22,7 +21,6 @@ fn set_asset_field_rewrites_material_file() {
     assert!(after.contains("alpha_mode = \"opaque\""));
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_can_set_absent_key() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -39,7 +37,6 @@ fn set_asset_field_can_set_absent_key() {
     assert!(after.contains("tiling = [2.0, 3.0]"));
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_undo_restores_exact_prior_bytes() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -63,7 +60,6 @@ fn set_asset_field_undo_restores_exact_prior_bytes() {
     assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rejects_invalid_value() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -95,7 +91,6 @@ fn set_asset_field_rejects_invalid_value() {
     ));
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rejects_invalid_alpha_mode() {
     let (_temp, mut state, service, asset_id, _file) = project_with_material();

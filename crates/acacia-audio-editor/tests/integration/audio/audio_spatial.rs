@@ -30,7 +30,7 @@ use acacia_editor::{
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{ToolModifiers, fixture::managed_editor_dir},
-    render_coordinator::{VIEWPORT_SINGLE_FRAME_REQUEST, VisibleRenderers},
+    render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
     viewport_contract::ViewportRenderer,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
@@ -256,12 +256,12 @@ impl Spatial {
                 session: std::rc::Rc::new(std::cell::RefCell::new(session)),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
-                renderers: VisibleRenderers {
-                    viewport: ViewportRenderer::new_without_gpu(1, 1),
-                    asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                    game_view: ViewportRenderer::new_without_gpu(1, 1),
-                },
-                thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+                world_views: Some(acacia_editor_host::world_view::WorldViews {
+                    viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                }),
                 logs,
             })
             .map(|services| {

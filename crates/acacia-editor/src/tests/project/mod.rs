@@ -24,9 +24,7 @@ include!("lifecycle.rs");
 include!("dotnet_tools.rs");
 mod import_refresh;
 mod managed_importers;
-#[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_css.rs");
-#[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_composition.rs");
 include!("project_root.rs");
 include!("managed_sdk.rs");

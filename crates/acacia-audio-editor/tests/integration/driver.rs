@@ -240,7 +240,6 @@ fn service_thread(
 ) -> SessionThread {
     use acacia_editor_host::{
         editor_services::{EditorServiceInputs, EditorServices},
-        render_coordinator::VisibleRenderers,
         viewport_contract::ViewportRenderer,
     };
     SessionThread::spawn_services(move || {
@@ -249,12 +248,12 @@ fn service_thread(
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
             managed_editor: Default::default(),
             dock,
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new_without_gpu(1, 1),
-                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                game_view: ViewportRenderer::new_without_gpu(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            world_views: Some(acacia_editor_host::world_view::WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
             logs,
         })
     })

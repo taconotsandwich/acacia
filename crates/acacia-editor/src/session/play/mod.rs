@@ -18,7 +18,7 @@ mod live_edits;
 mod running_node;
 mod world;
 
-pub use frames::{ExportedFrameSlots, FrameSlotExporter, SlotTextures};
+pub use frames::FrameSlotExporter;
 pub use input::PLAY_KEY_CHECKS;
 
 /// The running world as the editor last heard of it, for a surface that

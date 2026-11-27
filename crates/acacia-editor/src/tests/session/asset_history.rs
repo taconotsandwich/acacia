@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn asset_journal_matches_transaction_id_not_duplicate_label() {
     let temp = tempfile::tempdir().unwrap();
@@ -58,7 +57,6 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn asset_undo_returns_replay_metadata_for_document_reload() {
     let temp = tempfile::tempdir().unwrap();

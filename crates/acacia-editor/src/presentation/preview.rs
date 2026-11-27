@@ -1,7 +1,6 @@
 use super::asset_structure::AssetStructurePanel;
 use super::assets::selected_asset;
 use super::hierarchy::preorder_indices;
-#[cfg(feature = "editor-package-acacia-ui")]
 use crate::authoring_source::{
     is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source,
 };
@@ -11,7 +10,6 @@ use crate::state::{AssetEntry, EditorPanelSnapshot};
 pub mod provider;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg(feature = "editor-package-acacia-ui")]
 pub enum UiDocumentPreviewMode {
     #[default]
     Document,
@@ -20,7 +18,6 @@ pub enum UiDocumentPreviewMode {
     World2D,
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl UiDocumentPreviewMode {
     pub fn key(self) -> &'static str {
         match self {
@@ -44,7 +41,6 @@ impl UiDocumentPreviewMode {
 pub struct AssetPreviewSelection {
     pub asset_id: String,
     pub element_id: String,
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_mode: UiDocumentPreviewMode,
 }
 
@@ -54,16 +50,9 @@ impl AssetPreviewSelection {
         Self {
             asset_id: structure.asset_id,
             element_id: structure.selected_id,
-            #[cfg(feature = "editor-package-acacia-ui")]
             ui_mode: snapshot.presentation.ui_preview_mode,
         }
     }
-}
-
-/// Whether the editor renders 3D previews: the rendering3d editor package is
-/// linked. A package preview without it shows its facts and no picture.
-pub fn renders_3d() -> bool {
-    cfg!(feature = "editor-package-acacia-rendering3d")
 }
 
 pub fn world_viewport_context(snapshot: &EditorPanelSnapshot) -> (String, String, String, bool) {
@@ -118,7 +107,7 @@ pub fn asset_preview_context(
     };
     if let Some(view) = &snapshot.skeleton_inspection {
         let detail = match &view.data {
-            Ok(_) if !cfg!(feature = "editor-package-acacia-rendering3d") =>
+            Ok(_) if !snapshot.presentation.renders_3d =>
                 "Skeleton rendering requires the rendering3d editor package. Bone properties remain available in the Inspector.".into(),
             Ok(pose) => format!(
                 "{} bones. Select a bone in Asset Structure to inspect its matrices.",
@@ -130,7 +119,7 @@ pub fn asset_preview_context(
             format!("Skeleton: {}", view.asset_name),
             detail,
             "Right-drag to orbit. Rest: blue. Bind: orange. Selected: yellow.".into(),
-            cfg!(feature = "editor-package-acacia-rendering3d") && view.data.is_ok(),
+            snapshot.presentation.renders_3d && view.data.is_ok(),
         );
     }
     if let Some(preview) = snapshot
@@ -145,14 +134,11 @@ pub fn asset_preview_context(
     let image_preview = is_image_path(&asset.path);
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
-    #[cfg(feature = "editor-package-acacia-ui")]
     let ui_preview_message = if is_ui_document_asset(asset) {
         ui_preview_mode_message(snapshot.presentation.ui_preview_mode)
     } else {
         String::new()
     };
-    #[cfg(not(feature = "editor-package-acacia-ui"))]
-    let ui_preview_message = String::new();
     let detail = if image_preview {
         format!("Image {}", asset.path)
     } else if let Some(name) = selected_name {
@@ -166,7 +152,7 @@ pub fn asset_preview_context(
     } else {
         format!("Authoring {}", asset.path)
     };
-    let has_preview = asset_has_preview(asset);
+    let has_preview = asset_has_preview(asset, snapshot.presentation.renders_3d);
     (
         format!("{kind}: {}", asset.name),
         detail,
@@ -175,13 +161,14 @@ pub fn asset_preview_context(
     )
 }
 
-/// Which assets the Asset Preview panel can render. Depends only on the asset,
-/// not on bridge/view state, so it is exercised directly by the sink tests.
-pub fn asset_has_preview(asset: &AssetEntry) -> bool {
+/// Which assets the Asset Preview panel can render. Depends only on the asset
+/// and on whether the World View draws 3D, not on bridge/view state, so it is
+/// exercised directly by the sink tests.
+pub fn asset_has_preview(asset: &AssetEntry, renders_3d: bool) -> bool {
     is_image_path(&asset.path)
         || crate::package::asset_previews()
             .into_iter()
-            .any(|provider| (provider.renders)(asset))
+            .any(|provider| (provider.renders)(asset, renders_3d))
         || is_node_asset(asset)
         || is_ui_document_preview_asset_cfg(asset)
         || is_css_stylesheet_preview_asset_cfg(asset)
@@ -219,31 +206,18 @@ fn node_asset_preview_component_summary(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn is_ui_document_preview_asset_cfg(asset: &AssetEntry) -> bool {
     is_ui_document_asset(asset)
 }
 
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn is_ui_document_preview_asset_cfg(_asset: &AssetEntry) -> bool {
-    false
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
 fn is_css_stylesheet_preview_asset_cfg(asset: &AssetEntry) -> bool {
     is_css_stylesheet_asset(asset)
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn is_css_stylesheet_preview_asset_cfg(_asset: &AssetEntry) -> bool {
-    false
 }
 
 /// Cap the source-text preview so the panel never blocks on a pathologically
 /// large stylesheet. No shared project-file read guard exists to reuse, so this
 /// local cap keeps the read-only text view bounded; the runtime still parses the
 /// full file — only the editor preview is trimmed.
-#[cfg(feature = "editor-package-acacia-ui")]
 const SOURCE_PREVIEW_BYTE_CAP: usize = 512 * 1024;
 
 /// The plain-text source for a `.css` asset, capped at [`SOURCE_PREVIEW_BYTE_CAP`]
@@ -251,7 +225,6 @@ const SOURCE_PREVIEW_BYTE_CAP: usize = 512 * 1024;
 /// UI documents, and kindless assets are left to their existing previews). A read
 /// failure is surfaced as the message text so the panel explains itself rather
 /// than showing an empty box.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub fn css_source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Option<String> {
     if !is_css_stylesheet_asset(asset) {
         return None;
@@ -263,7 +236,6 @@ pub fn css_source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) ->
     Some(text)
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn truncate_source_preview(mut source: String) -> String {
     if source.len() <= SOURCE_PREVIEW_BYTE_CAP {
         return source;
@@ -277,7 +249,6 @@ fn truncate_source_preview(mut source: String) -> String {
     source
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
     match mode {
         UiDocumentPreviewMode::Overlay => {

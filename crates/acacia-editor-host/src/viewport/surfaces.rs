@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
@@ -11,6 +12,7 @@ mod editor_2d;
 mod runtime_camera;
 
 use super::ViewportRenderer;
+use crate::viewport_contract::world_space_canvases;
 
 impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -90,30 +92,20 @@ impl ViewportRenderer {
     }
 
     fn has_world_space_canvas2d(&self) -> bool {
-        let mut found = false;
-        self.app
-            .world
-            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
-                found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
-                    && self.canvas_has_2d_world_placement(canvas);
-            });
-        found
+        world_space_canvases(&self.app.world, IncludeInactive)
+            .iter()
+            .any(|canvas| self.canvas_has_2d_world_placement(canvas.placement))
     }
 
     fn has_world_space_canvas3d(&self) -> bool {
-        let mut found = false;
-        self.app
-            .world
-            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
-                found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
-                    && self.canvas_has_3d_world_placement(canvas);
-            });
-        found
+        world_space_canvases(&self.app.world, IncludeInactive)
+            .iter()
+            .any(|canvas| self.canvas_has_3d_world_placement(canvas.placement))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
-    fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
-        let Some(placement) = canvas.world_placement else {
+    fn canvas_has_2d_world_placement(&self, placement: Option<Entity>) -> bool {
+        let Some(placement) = placement else {
             return false;
         };
         self.app
@@ -128,13 +120,13 @@ impl ViewportRenderer {
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-    fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
-        let _ = canvas;
+    fn canvas_has_2d_world_placement(&self, placement: Option<Entity>) -> bool {
+        let _ = placement;
         false
     }
 
-    fn canvas_has_3d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
-        let Some(placement) = canvas.world_placement else {
+    fn canvas_has_3d_world_placement(&self, placement: Option<Entity>) -> bool {
+        let Some(placement) = placement else {
             return false;
         };
         self.app
@@ -151,17 +143,17 @@ impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn canvas_world_placement_transform_2d(
         &self,
-        canvas: &acacia_ui::UICanvas,
+        placement: Option<Entity>,
     ) -> Option<acacia_ecs::Borrow<'_, GlobalTransform2D>> {
-        let placement = canvas.world_placement?;
+        let placement = placement?;
         self.app.world.get_component::<GlobalTransform2D>(placement)
     }
 
     pub(super) fn canvas_world_placement_transform_3d(
         &self,
-        canvas: &acacia_ui::UICanvas,
+        placement: Option<Entity>,
     ) -> Option<acacia_ecs::Borrow<'_, GlobalTransform3D>> {
-        let placement = canvas.world_placement?;
+        let placement = placement?;
         self.app.world.get_component::<GlobalTransform3D>(placement)
     }
 

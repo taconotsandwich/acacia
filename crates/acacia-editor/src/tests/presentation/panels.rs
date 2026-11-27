@@ -96,7 +96,6 @@ fn preview_selection_cannot_reuse_another_assets_element() {
     assert!(selection.element_id.is_empty());
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 mod ui {
     use super::*;
     use crate::presentation::preview::{UiDocumentPreviewMode, asset_preview_context};

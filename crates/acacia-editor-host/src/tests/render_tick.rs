@@ -14,7 +14,7 @@ mod child_sizes;
 #[test]
 fn game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target() {
     let render = render();
-    if crate::viewport::gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         child_sizes::resizes(&render);
     }
     render.shutdown();
@@ -22,11 +22,11 @@ fn game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target(
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+            game_view: Box::new(ViewportRenderer::new(1, 1)),
+        }),
         0,
     )
 }
@@ -169,7 +169,7 @@ fn a_game_view_shown_again_draws_the_world_replaced_while_it_was_hidden() {
 #[test]
 fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
     let render = render();
-    if !crate::viewport::gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         return;
     }
     let mut session = session(Backend::default());
@@ -185,7 +185,7 @@ fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
                 .is_some()
         })
         .count();
-    let stats = render.state().game_view.debug_stats();
+    let stats = render.test_views().game_view.debug_stats();
     assert_eq!(
         (stats.readback_pending, stats.completed_readbacks),
         (false, 0),
@@ -198,8 +198,8 @@ fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
-    let render = render();
-    if !crate::viewport::gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    let (render, published) = crate::play_tick_workload::render_showing_game_view();
+    if !crate::viewport::gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         return;
     }
     let gpu = crate::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
@@ -214,12 +214,18 @@ fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
     let mut sampled = None;
     for _ in 0..acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS {
         render.request_game_view(crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST);
-        let frame = tick_game_view(&render, &mut session, &dock, size)
-            .surfaces
-            .game_view_frame
-            .expect("a requested frame is drawn while a texture is free");
-        let shown = frame.frames.latest().expect("the drawn frame is shown");
-        sampled = Some((frame.frames, shown));
+        assert!(
+            tick_game_view(&render, &mut session, &dock, size)
+                .surfaces
+                .game_view_frame
+                .is_some(),
+            "a requested frame is drawn while a texture is free"
+        );
+        let frames = published
+            .consumer()
+            .expect("the Game View published its frames");
+        let shown = frames.latest().expect("the drawn frame is shown");
+        sampled = Some((frames, shown));
     }
     let (frames, last) = sampled.expect("frames were sampled");
 
@@ -349,12 +355,12 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     assert!(dock.float_panel(PROFILER));
     for _ in 0..128 {
         let update = tick(&render, &mut session, &dock);
-        if update.surfaces.renderer_advanced && !render.state().viewport.needs_more_frames() {
+        if update.surfaces.renderer_advanced && !render.test_views().viewport.needs_more_frames() {
             break;
         }
     }
     assert!(
-        !render.state().viewport.needs_more_frames(),
+        !render.test_views().viewport.needs_more_frames(),
         "profiling continues after temporal work has converged"
     );
     let update = tick(&render, &mut session, &dock);

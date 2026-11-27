@@ -12,12 +12,13 @@ use acacia_editor_protocol::EditorHostRequest;
 use acacia_node::NodeFile;
 
 use crate::host::EditorHost;
+use crate::play::frame_handles::SharedTextureMemory;
 use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
     FrameDescriptor, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget,
     RenderedFrame, ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
 };
-use crate::session::{ExportedFrameSlots, FrameSlotExporter};
+use crate::session::FrameSlotExporter;
 
 use super::EditorSession;
 
@@ -178,11 +179,6 @@ impl PlayModeBackend for PresentingBackend {
     }
 }
 
-/// Stands in for the textures the Game View makes: the size they were made
-/// at.
-#[derive(Debug, PartialEq)]
-struct Textures(u32, u32);
-
 /// Makes slot textures as the Game View does, or fails to as a device that
 /// cannot export memory does.
 #[derive(Debug, Default)]
@@ -192,16 +188,13 @@ struct Exporter {
 }
 
 impl FrameSlotExporter for Exporter {
-    fn export(&self, descriptor: FrameDescriptor) -> Result<ExportedFrameSlots, String> {
+    fn export(&self, descriptor: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String> {
         let (width, height) = (descriptor.width(), descriptor.height());
         self.exports.lock().unwrap().push((width, height));
         if self.fail {
             return Err("the device cannot export memory".to_owned());
         }
-        Ok(ExportedFrameSlots {
-            memories: Vec::new(),
-            textures: Arc::new(Textures(width, height)),
-        })
+        Ok(Vec::new())
     }
 }
 
@@ -230,11 +223,6 @@ fn shown(session: &EditorSession) -> Option<u64> {
 /// Where the ring the Game View shows keeps its frames.
 fn storage(session: &EditorSession) -> Option<FrameStorage> {
     session.play_frames().map(FrameRing::storage)
-}
-
-/// The textures behind the ring the Game View shows.
-fn textures(session: &EditorSession) -> Option<&Textures> {
-    session.play_frame_textures()?.downcast_ref()
 }
 
 /// How often the console said frames go through memory.
@@ -429,16 +417,21 @@ fn with_textures_to_share_play_presents_into_them_on_the_gpu() {
     session.enter_play_mode().unwrap();
     session.step_play_mode(1).unwrap();
 
+    let first = target(&targets, 0).descriptor.generation();
     assert_eq!(storage(&session), Some(FrameStorage::Gpu));
-    assert_eq!(textures(&session), Some(&Textures(64, 32)));
+    assert_eq!(shown(&session), Some(first));
     session.set_play_viewport(viewport(96, 48, 1.0)).unwrap();
     assert_eq!(
-        textures(&session),
-        Some(&Textures(64, 32)),
-        "the textures shown so far went before the session presented into the new ones"
+        shown(&session),
+        Some(first),
+        "the ring shown so far went before the session presented into the new one"
     );
     session.step_play_mode(1).unwrap();
-    assert_eq!(textures(&session), Some(&Textures(96, 48)));
+    assert_eq!(storage(&session), Some(FrameStorage::Gpu));
+    assert_eq!(
+        shown(&session),
+        Some(target(&targets, 1).descriptor.generation())
+    );
     assert_eq!(*exports.lock().unwrap(), [(64, 32), (96, 48)]);
     assert_eq!(
         *shared.lock().unwrap(),
@@ -452,8 +445,8 @@ fn with_textures_to_share_play_presents_into_them_on_the_gpu() {
 
     session.exit_play_mode().unwrap();
     assert!(
-        session.play_frame_textures().is_none(),
-        "the textures stayed behind the session"
+        session.play_frames().is_none(),
+        "the ring stayed behind the session"
     );
 }
 
@@ -470,7 +463,6 @@ fn textures_that_cannot_be_made_leave_play_in_memory_and_the_console_says_so_onc
     session.enter_play_mode().unwrap();
 
     assert_eq!(storage(&session), Some(FrameStorage::Memory));
-    assert!(session.play_frame_textures().is_none());
     assert_eq!(memory_reports(&session), 1);
 
     session.exit_play_mode().unwrap();
@@ -508,7 +500,6 @@ fn a_session_that_cannot_draw_into_the_textures_enters_through_memory() {
     );
     assert_eq!(storage(&session), Some(FrameStorage::Memory));
     assert_eq!(shown(&session), Some(in_memory.descriptor.generation()));
-    assert!(session.play_frame_textures().is_none());
     assert_eq!(memory_reports(&session), 1);
 }
 

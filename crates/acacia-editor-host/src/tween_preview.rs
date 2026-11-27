@@ -4,14 +4,10 @@ use acacia_app::{App, TickPanic};
 use acacia_ecs::{FrameExecution, World};
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPreview};
 
+use crate::world_view::{FrameOverride, FrameOverrideError, WorldView};
+
 mod bindings;
 pub use bindings::{TweenPreviewBinding, TweenPreviewTarget, resolve_bindings};
-
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod viewport;
 
 /// A viewport's sample request, containing no borrowed world or sampled values.
 /// Every render uses the native restoration guard for exactly that frame.
@@ -84,6 +80,44 @@ impl TweenFramePreview {
                     .unwrap_or_else(|| "panic with non-string payload".into()),
             })),
         }
+    }
+}
+
+/// Draw `view`'s frames with `clip` sampled at `position` over its world,
+/// until the view's frame override is cleared.
+pub fn show(
+    view: &mut dyn WorldView,
+    clip: &TweenClip,
+    bindings: &[TweenPreviewBinding],
+    position: f64,
+) -> Result<(), String> {
+    const NO_WORLD: &str = "Tween viewport preview needs a World View that draws a world";
+    if bindings
+        .iter()
+        .any(|binding| matches!(binding.target, TweenPreviewTarget::Ui { .. }))
+    {
+        let world = view.world_mut().ok_or(NO_WORLD)?;
+        acacia_ui::systems::ui_canvas_sync_system(world);
+        refresh_derived(world);
+    }
+    let shown = &*view;
+    let world = shown.world().ok_or(NO_WORLD)?;
+    let bindings = resolve_bindings(world, bindings, |node| shown.node_entity(node))?;
+    let world = view.world_mut().ok_or(NO_WORLD)?;
+    let preview = TweenFramePreview::new(world, clip.clone(), bindings, position)
+        .map_err(|error| error.to_string())?;
+    view.set_frame_override(Box::new(preview));
+    Ok(())
+}
+
+impl FrameOverride for TweenFramePreview {
+    fn draw(&self, app: &mut App) -> Result<(), FrameOverrideError> {
+        self.render(app).map_err(|error| match error {
+            TweenFrameError::Engine(panic) => FrameOverrideError::Engine(panic),
+            TweenFrameError::Preview(error) => {
+                FrameOverrideError::Override(format!("tween preview stopped: {error}"))
+            }
+        })
     }
 }
 

@@ -103,6 +103,6 @@ fn the_camera_status_describes_the_running_world() {
 
     assert_eq!(
         backend.camera_status().as_deref(),
-        Some("No enabled runtime camera | Camera2D 0 | Camera3D 0 | output 320x240 (1.33:1)")
+        Some("No enabled runtime camera | output 320x240 (1.33:1)")
     );
 }

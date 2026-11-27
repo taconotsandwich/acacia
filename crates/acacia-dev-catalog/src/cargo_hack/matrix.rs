@@ -132,6 +132,8 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-animation2d-editor",
     "acacia-animation3d-editor",
     "acacia-behavior-editor",
+    "acacia-rendering3d-editor",
+    "acacia-rendering-editor",
     "acacia-audio",
     "acacia-audio-core",
     "acacia-audio-codec",

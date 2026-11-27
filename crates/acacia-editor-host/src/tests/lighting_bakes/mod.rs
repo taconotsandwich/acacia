@@ -3,6 +3,7 @@ use acacia_editor::state::EditorState;
 use acacia_light3d::{LightingBakeProfile, ProbeVolumeData};
 
 mod input;
+mod schema;
 mod workflow;
 
 fn saved() -> (tempfile::TempDir, EditorSession) {

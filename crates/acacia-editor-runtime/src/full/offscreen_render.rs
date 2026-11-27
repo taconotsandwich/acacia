@@ -6,26 +6,16 @@
 
 use std::path::Path;
 
-use std::time::{Duration, Instant};
-
 use acacia_app::App;
-use acacia_ecs::World;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::load_named_field_map;
 
-use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
-use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 
-use super::{
-    OwnedApp, SCRIPTS_DIR, imported_assets, present, project_config, render_preview, ui_bridge,
-    world_node,
-};
-
-/// How long a frame may wait on the assets its world names.
-const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
+use super::presenter::{self, PlayAdapter};
+use super::{OwnedApp, SCRIPTS_DIR, imported_assets, project_config, ui_bridge, world_node};
 
 fn with_offscreen_app<T>(
     app: App,
@@ -53,37 +43,22 @@ pub(super) fn render_frame(
     height: u32,
     output: &Path,
 ) -> Result<RenderedFrame, PlayError> {
-    {
-        let (width, height) = (width.max(1), height.max(1));
-        let screen = acacia_runtime::OffscreenScreen {
-            width,
-            height,
-            scale_factor: 1.0,
-            focused: true,
-        };
-        let graphics = present::graphics_config(project_root)?;
-        let (app, composition) = present::build_player_app(project_root, false, screen, &graphics)?;
-        with_offscreen_app(app, |app| {
-            load_world(app, &composition, node_file, project_root)?;
-            let gpu = app
-                .world
-                .get_resource::<GpuDevice>()
-                .ok_or_else(|| {
-                    PlayError::backend("no GPU adapter is available for offscreen rendering")
-                })?
-                .clone();
-            let textures = app
-                .world
-                .get_resource_mut::<TextureStore>()
-                .ok_or_else(|| PlayError::backend("texture store is missing"))?;
-            let target = FrameTargetDescriptor::game_view(width, height)
-                .with_debug_readback()
-                .create(&gpu, textures);
-            app.world.insert_resource(target);
-            settle(app)?;
-            save_frame_target(&app.world, output)
-        })
-    }
+    let presenter = presenter::linked().ok_or_else(|| {
+        PlayError::backend("this Play host links no presenter, so it draws no frames")
+    })?;
+    let (width, height) = (width.max(1), height.max(1));
+    let screen = acacia_runtime::OffscreenScreen {
+        width,
+        height,
+        scale_factor: 1.0,
+        focused: true,
+    };
+    let (app, composition) =
+        presenter::build_player_app(presenter, project_root, false, screen, PlayAdapter::Editor)?;
+    with_offscreen_app(app, |app| {
+        load_world(app, &composition, node_file, project_root)?;
+        presenter.capture(app, width, height, output)
+    })
 }
 
 /// Load `node_file` into `app` the way Play loads it, with the project's
@@ -145,82 +120,16 @@ fn load_world(
             "failed to hydrate UI documents from the import manifest: {error}"
         ))
     })?;
-    // Fill the world's imported mesh, material, and animation handles from
-    // the import store before the placeholders go in, so a placeholder only
-    // stands in for geometry the store cannot serve.
-    imported_assets::hydrate_render_assets_from_project(&mut app.world, project_root).map_err(
-        |error| {
-            PlayError::backend(format!(
-                "failed to hydrate imported render assets from the import manifest: {error}"
-            ))
-        },
-    )?;
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    render_preview::inject_placeholder_geometry(&mut app.world);
+    // Fill the world's imported handles from the import store before the
+    // stand-ins go in, so a stand-in only replaces what the store cannot
+    // serve.
+    imported_assets::hydrate_from_project(&mut app.world, project_root).map_err(|error| {
+        PlayError::backend(format!(
+            "failed to hydrate imported render assets from the import manifest: {error}"
+        ))
+    })?;
+    imported_assets::stand_in(&mut app.world);
     Ok(())
-}
-
-/// Run frames until one starts and ends with no load in flight, so the
-/// frame it draws shows every asset the world names.
-fn settle(app: &mut App) -> Result<(), PlayError> {
-    let deadline = Instant::now() + SETTLE_TIMEOUT;
-    loop {
-        let settled = !loading(&app.world);
-        let pending = acacia_gpu::PipelineCache::pending_lookups_on_thread();
-        app.update();
-        let pipelines_ready = acacia_gpu::PipelineCache::pending_lookups_on_thread() == pending;
-        if settled && !loading(&app.world) && pipelines_ready {
-            app.world
-                .get_resource::<FrameTarget>()
-                .ok_or_else(|| PlayError::backend("the world has no frame target to read"))?
-                .render_result()
-                .map_err(PlayError::backend)?;
-            return Ok(());
-        }
-        if Instant::now() >= deadline {
-            return Err(PlayError::backend(format!(
-                "the world's assets or render pipelines were still loading after {}s",
-                SETTLE_TIMEOUT.as_secs()
-            )));
-        }
-        std::thread::yield_now();
-    }
-}
-
-fn loading(world: &World) -> bool {
-    world
-        .get_resource::<acacia_loader::AssetServer>()
-        .is_some_and(|server| server.has_loads_in_flight() || server.has_pending_import_refreshes())
-}
-
-/// Write the frame `world`'s frame target holds to `output`.
-pub(super) fn save_frame_target(world: &World, output: &Path) -> Result<RenderedFrame, PlayError> {
-    let (Some(gpu), Some(target), Some(textures)) = (
-        world.get_resource::<GpuDevice>(),
-        world.get_resource::<FrameTarget>(),
-        world.get_resource::<TextureStore>(),
-    ) else {
-        return Err(PlayError::backend("the world has no frame target to read"));
-    };
-    target.render_result().map_err(PlayError::backend)?;
-    let texture = textures
-        .texture(target.texture)
-        .map_err(|err| PlayError::backend(format!("render target texture missing: {err}")))?;
-    let (width, height) = (target.width, target.height);
-    let pixels = pollster::block_on(read_texture_rgba8(&gpu, texture, width, height));
-    let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
-    let image = image::RgbaImage::from_raw(width, height, pixels)
-        .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
-    image
-        .save(output)
-        .map_err(|err| PlayError::backend(format!("failed to write image: {err}")))?;
-    Ok(RenderedFrame {
-        path: output.to_path_buf(),
-        width,
-        height,
-        non_blank,
-        mean_luma,
-    })
 }
 
 #[cfg(test)]

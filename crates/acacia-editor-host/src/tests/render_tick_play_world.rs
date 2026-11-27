@@ -21,11 +21,11 @@ use crate::viewport_contract::ViewportRenderer;
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+            game_view: Box::new(ViewportRenderer::new(1, 1)),
+        }),
         0,
     )
 }

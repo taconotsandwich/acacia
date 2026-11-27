@@ -86,7 +86,11 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
             .expect("a first capture warms the renderer up");
 
         let published = presented(&mut renderer, surface);
-        let (frame, shown) = read_back(&gpu, &published.frames);
+        let frames = renderer
+            .published_frames()
+            .consumer()
+            .expect("the renderer published its frames");
+        let (frame, shown) = read_back(&gpu, &frames);
         assert_eq!((frame.width, frame.height), (64, 48));
         assert_eq!(frame.device, gpu.id());
         let captured = renderer
@@ -115,12 +119,13 @@ fn presented_frames_are_never_read_back() {
     let mut renderer = ViewportRenderer::new_with_gpu(64, 48, gpu);
     let before = renderer.last_frame.clone();
 
-    let mut published = None;
     for _ in 0..FRAMES {
-        published = Some(presented(&mut renderer, ViewportSurfaceKind::EditorWorld));
+        presented(&mut renderer, ViewportSurfaceKind::EditorWorld);
     }
-    let frame = published
-        .and_then(|published| published.frames.latest())
+    let frame = renderer
+        .published_frames()
+        .consumer()
+        .and_then(|frames| frames.latest())
         .expect("the last presented frame is the latest");
 
     assert_eq!(frame.generation, FRAMES, "every frame was published");

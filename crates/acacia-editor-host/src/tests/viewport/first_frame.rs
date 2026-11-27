@@ -99,21 +99,26 @@ fn session_selecting(project: &Path, asset: AssetEntry) -> EditorSession {
 
 /// Renderers as the editor starts them, at a 1x1 placeholder, with the Asset
 /// Preview's reading `project`'s import store. None when no GPU is available.
-fn asset_preview_render(project: &Path) -> Option<RenderCoordinator> {
+/// The renderers, and where the Asset Preview publishes the frames it shows.
+fn asset_preview_render(
+    project: &Path,
+) -> Option<(RenderCoordinator, crate::viewport::PublishedFrames)> {
     let mut asset_preview = ViewportRenderer::new(1, 1);
     if !gpu_ready_or_skip(asset_preview.gpu_ready()) {
         return None;
     }
     crate::viewport_startup::configure_viewport_project_assets(&mut asset_preview, project)
         .unwrap();
-    Some(RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview,
-            game_view: ViewportRenderer::new(1, 1),
-        },
+    let frames = asset_preview.published_frames();
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new(1, 1)),
+            asset_preview: Box::new(asset_preview),
+            game_view: Box::new(ViewportRenderer::new(1, 1)),
+        }),
         VIEWPORT_SETTLE_FRAME_REQUESTS,
-    ))
+    );
+    Some((render, frames))
 }
 
 fn tick(
@@ -170,11 +175,11 @@ fn the_2d_view_frames_the_world_at_its_measured_size() {
     crate::viewport_startup::configure_viewport_project_assets(&mut viewport, project.path())
         .unwrap();
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport,
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+            game_view: Box::new(ViewportRenderer::new(1, 1)),
+        }),
         VIEWPORT_SETTLE_FRAME_REQUESTS,
     );
     let dock = DockState::new();
@@ -216,7 +221,7 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
         project.path(),
         AssetEntry::new("marker", "marker", "acacia.node.nodeasset", prefab),
     );
-    let Some(render) = asset_preview_render(project.path()) else {
+    let Some((render, published)) = asset_preview_render(project.path()) else {
         return;
     };
     let mut dock = DockState::new();
@@ -240,7 +245,10 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
         let update = tick(&render, &mut session, &dock, None, measured);
         if let Some(frame) = update.surfaces.asset_preview_frame {
             assert_eq!((frame.width, frame.height), (64, 64));
-            pixels = super::texture_presentation::read_back(&gpu, &frame.frames).1;
+            let frames = published
+                .consumer()
+                .expect("the Asset Preview published its frames");
+            pixels = super::texture_presentation::read_back(&gpu, &frames).1;
             if green_pixels(&pixels, 64).0 > 0 {
                 break;
             }
@@ -277,7 +285,7 @@ fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
             "assets/ui/hud.html",
         ),
     );
-    let Some(render) = asset_preview_render(project.path()) else {
+    let Some((render, _)) = asset_preview_render(project.path()) else {
         return;
     };
     let mut dock = DockState::new();

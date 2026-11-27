@@ -6,7 +6,6 @@ use acacia_editor::package::{
     ASSET_PREVIEWS, ASSET_STRUCTURES, AssetPreviewContext, AssetPreviewProvider,
     AssetStructureProvider,
 };
-use acacia_editor::presentation::preview::renders_3d;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 
 #[cfg(feature = "graph")]
@@ -37,17 +36,18 @@ static SKELETON_STRUCTURE: AssetStructureProvider = AssetStructureProvider {
 };
 
 /// A skeleton renders in the panel by itself once 3D previews render.
-fn renders_skeleton(asset: &AssetEntry) -> bool {
-    renders_3d() && asset.kind == "acacia.animation3d.skeleton"
+fn renders_skeleton(asset: &AssetEntry, renders_3d: bool) -> bool {
+    renders_3d && asset.kind == "acacia.animation3d.skeleton"
 }
 
-fn hint(rendered: &str) -> String {
-    if renders_3d() { rendered } else { NO_RENDERING }.into()
+fn hint(rendered: &str, renders_3d: bool) -> String {
+    if renders_3d { rendered } else { NO_RENDERING }.into()
 }
 
 /// The caption of the selected asset's animation preview, the first of a
 /// clip, an IK solve, a montage, a motion database and a retarget map.
 fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext> {
+    let renders_3d = snapshot.presentation.renders_3d;
     let selected =
         |asset_id: &acacia_core::AssetId| asset_id.to_string() == snapshot.selected_asset_id;
     if let Some(preview) = clip_preview::selected_clip_preview(snapshot) {
@@ -60,8 +60,8 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
                 ),
                 Err(error) => error.clone(),
             },
-            hint(SCRUB_HINT),
-            renders_3d() && preview.frame.pose.is_ok(),
+            hint(SCRUB_HINT, renders_3d),
+            renders_3d && preview.frame.pose.is_ok(),
         ));
     }
     #[cfg(feature = "graph")]
@@ -73,8 +73,11 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
         return Some((
             "Inverse kinematics preview".into(),
             view.title.clone(),
-            hint("Drag a target to move it. Drag elsewhere to orbit."),
-            renders_3d() && view.pose.is_some(),
+            hint(
+                "Drag a target to move it. Drag elsewhere to orbit.",
+                renders_3d,
+            ),
+            renders_3d && view.pose.is_some(),
         ));
     }
     if let Some(view) = snapshot
@@ -89,8 +92,8 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
         return Some((
             "Montage preview".into(),
             detail,
-            hint(SCRUB_HINT),
-            renders_3d() && enabled,
+            hint(SCRUB_HINT, renders_3d),
+            renders_3d && enabled,
         ));
     }
     if let Some(view) = snapshot
@@ -108,8 +111,8 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
         return Some((
             "Motion database preview".into(),
             detail,
-            hint(SCRUB_HINT),
-            renders_3d() && enabled,
+            hint(SCRUB_HINT, renders_3d),
+            renders_3d && enabled,
         ));
     }
     let view = snapshot
@@ -126,16 +129,19 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
                 ),
                 Err(error) => error.clone(),
             },
-            hint(SCRUB_HINT),
-            renders_3d() && preview.pose.is_ok(),
+            hint(SCRUB_HINT, renders_3d),
+            renders_3d && preview.pose.is_ok(),
         ));
     }
     (view.source_skeleton.is_some() && view.target_skeleton.is_some()).then(|| {
         (
             "Retarget rest-pose comparison".into(),
             "Source: blue. Target: orange. Both show their imported rest pose.".into(),
-            hint("Drag to orbit. Choose a source clip in Animation to preview mapped motion."),
-            renders_3d(),
+            hint(
+                "Drag to orbit. Choose a source clip in Animation to preview mapped motion.",
+                renders_3d,
+            ),
+            renders_3d,
         )
     })
 }
