@@ -1,8 +1,5 @@
-//! The details pane: the selected project, the project root and the external
-//! project fields.
+//! The details pane: the selected project and the external project field.
 
-use acacia_core::GraphicsBackendPreference;
-use acacia_launcher::config::graphics_backend_label;
 use acacia_launcher::presentation::project_details;
 
 use super::View;
@@ -12,7 +9,6 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
     let controller = &state.controller;
     let selection = controller.selection();
     let create = controller.wizard().open;
-    view.text("root-input", state.project_root_input.clone());
     view.text("external-path", state.external_path.clone());
     view.text(
         "detail-title",
@@ -62,14 +58,9 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
             )
         }),
     );
-    view.text(
-        "graphics-native",
-        graphics_backend_label(GraphicsBackendPreference::Native),
-    );
     view.flag("browse-mode", !create);
     view.flag("has-selection", selection.is_some());
     view.flag("show-selection-actions", !create && selection.is_some());
     view.flag("can-open", selection.is_some_and(|project| project.valid));
     view.flag("can-browse", !state.folder_open);
-    view.key("graphics-backend", controller.graphics_backend().name());
 }

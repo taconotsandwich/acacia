@@ -12,7 +12,7 @@ use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames};
 
 mod native_dialogs;
 
@@ -23,17 +23,24 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
     install,
 };
 
-fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     let store = LauncherStore::discover().map_err(|error| error.to_string())?;
     let loaded = store.load_config().map_err(|error| error.to_string())?;
     let manifest = current_editor_package_manifest().map_err(|error| error.to_string())?;
     let templates = template_presets().map_err(|error| error.to_string())?;
     let waker = app.world.resource::<FrameDemand>().waker();
     app.add_resource(
-        LauncherState::new(LauncherController::new(store, loaded.config, manifest), templates).with_waker(waker),
+        LauncherState::new(
+            LauncherController::new(store, loaded.config, manifest),
+            templates,
+            boot.engine_identity.clone(),
+        )
+        .with_waker(waker),
     );
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
+    NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;
+    NativeScriptHost::expose_resource::<WindowCommands>(app)?;
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }
 

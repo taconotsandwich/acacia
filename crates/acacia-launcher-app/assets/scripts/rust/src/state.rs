@@ -1,11 +1,20 @@
 use std::{path::PathBuf, task::Waker};
 
 use acacia_core::{GraphicsBackendPreference, Resource};
+use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::LauncherError;
 use acacia_launcher::config::graphics_backend_label;
 use acacia_launcher::launch::progress::OpeningOutcome;
 use acacia_launcher::presentation::{EditorNews, LauncherController, ProjectRemoval};
 use acacia_launcher::store::SystemTrash;
+
+/// The page the launcher shows below its top bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Projects,
+    Settings,
+}
 
 #[derive(Clone, Copy)]
 pub enum FolderTarget {
@@ -26,6 +35,13 @@ pub struct DeleteRequest {
 pub struct LauncherState {
     pub controller: LauncherController,
     pub templates: Vec<(String, String)>,
+    /// The engine build this launcher came from, shown in the top bar and
+    /// Settings.
+    pub engine: EngineBuildIdentity,
+    pub tab: Tab,
+    /// Text the Copy button asked for, waiting for the shell to hand it to
+    /// the window clipboard.
+    pub(crate) clipboard: Option<String>,
     pub status: String,
     pub project_root_input: String,
     pub external_path: String,
@@ -40,12 +56,19 @@ pub struct LauncherState {
 impl Resource for LauncherState {}
 
 impl LauncherState {
-    pub fn new(mut controller: LauncherController, templates: Vec<(String, String)>) -> Self {
+    pub fn new(
+        mut controller: LauncherController,
+        templates: Vec<(String, String)>,
+        engine: EngineBuildIdentity,
+    ) -> Self {
         controller.refresh();
         let project_root_input = controller.project_root().display().to_string();
         Self {
             controller,
             templates,
+            engine,
+            tab: Tab::Projects,
+            clipboard: None,
             project_root_input,
             status: "Ready".into(),
             external_path: String::new(),

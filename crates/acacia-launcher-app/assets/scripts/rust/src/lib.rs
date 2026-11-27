@@ -3,6 +3,7 @@
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames};
 
 mod commands;
 pub mod state;
@@ -11,7 +12,7 @@ use state::LauncherState;
 
 #[script(access(
     resource_read(UiPresentationSnapshot),
-    resource_write(LauncherState, UiPresentationCommands),
+    resource_write(LauncherState, UiPresentationCommands, WindowInputFrames, WindowCommands),
     event_read(UiActionEvent)
 ))]
 #[derive(Clone, Default)]
@@ -49,12 +50,17 @@ impl Update for LauncherShell {
             self.last_action = event.sequence();
             commands::dispatch(&mut state, &event);
         }
-        if self.document == Some(document) && self.revision == state.revision {
-            return;
-        }
-        let view = view::View::from_state(&state);
+        let clipboard = state.clipboard.take();
+        let view = (self.document != Some(document) || self.revision != state.revision)
+            .then(|| view::View::from_state(&state));
         self.revision = state.revision;
         drop(state);
+        if let Some(text) = clipboard {
+            copy(cx, text);
+        }
+        let Some(view) = view else {
+            return;
+        };
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
@@ -63,5 +69,18 @@ impl Update for LauncherShell {
         }
         view.publish(&mut commands, document.0, &mut self.collections);
         self.document = Some(document);
+    }
+}
+
+/// Hand `text` to the window clipboard. The input frames record the pending
+/// write and the window commands carry it to the platform; the script holds
+/// one resource at a time, so the command waits in a local queue between them.
+fn copy(cx: &mut ScriptCtx, text: String) {
+    let mut queued = WindowCommands::default();
+    if let Some(mut frames) = cx.resource_mut::<WindowInputFrames>() {
+        frames.write_clipboard_text(PRIMARY_WINDOW_ID, &mut queued, text);
+    }
+    if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
+        commands.queue.append(&mut queued.queue);
     }
 }

@@ -9,6 +9,8 @@ use crate::state::LauncherState;
 mod inspector;
 mod new_project;
 mod projects;
+mod settings;
+mod top_bar;
 
 #[derive(Default)]
 pub struct View {
@@ -23,16 +25,15 @@ impl View {
         let mut view = Self::default();
         view.text("status", state.status.clone());
         view.text(
-            "selected-name",
-            state
-                .controller
-                .selection()
-                .map(|project| project.name.clone())
-                .unwrap_or("No selection".into()),
+            "status-detail",
+            // Filled while the selected project opens.
+            String::new(),
         );
+        top_bar::show(&mut view, state);
         projects::show(&mut view, state);
         inspector::show(&mut view, state);
         new_project::show(&mut view, state);
+        settings::show(&mut view, state);
         view
     }
 

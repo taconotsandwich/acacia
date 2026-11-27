@@ -74,8 +74,9 @@ fn create_form_warns_about_an_empty_name_and_a_failed_create() {
     assert!(!has_class(&fixture, name_box, "invalid"));
 }
 
-/// Slint redraws the project list after a selection and after every root
-/// change, and the redraw puts the project root back in its field.
+/// Slint redraws the project list after a selection, and the redraw puts the
+/// project root back in its field. Apply stays off while the field names no
+/// folder, and the caption under it says why.
 #[test]
 fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     let mut fixture = Fixture::new();
@@ -85,12 +86,21 @@ fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     select(&mut fixture, &first);
     assert_eq!(fixture.state().project_root_input, root);
     assert_eq!(input(&fixture, "root-input"), root);
+    fixture.click(fixture.element("tab-settings"));
+    let caption = fixture.element("root-caption");
+    assert!(fixture.disabled(fixture.element("apply-root")), "unchanged");
+    assert_eq!(fixture.label(caption), "New projects are created here");
     fixture.text("root-input", "");
-    fixture.click(fixture.element("apply-root"));
-    let status = fixture.state().status.clone();
-    assert!(status.starts_with("Project root failed:"), "{status}");
-    assert_eq!(fixture.state().project_root_input, root);
-    assert_eq!(input(&fixture, "root-input"), root);
+    assert!(fixture.disabled(fixture.element("apply-root")), "empty");
+    assert!(has_class(&fixture, fixture.element("root-box"), "invalid"));
+    assert!(has_class(&fixture, caption, "warn"));
+    assert_eq!(fixture.label(caption), "Enter the folder new projects go in");
+    let elsewhere = fixture.directory.path().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    fixture.text("root-input", elsewhere.to_str().unwrap());
+    assert!(!fixture.disabled(fixture.element("apply-root")), "a new folder");
+    assert!(!has_class(&fixture, caption, "warn"));
+    assert_eq!(fixture.label(caption), "Apply to create new projects here");
 }
 
 /// Slint rescans the projects after Add Existing even when the add fails.

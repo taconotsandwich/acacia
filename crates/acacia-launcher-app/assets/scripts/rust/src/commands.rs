@@ -8,9 +8,12 @@ use acacia_launcher::project::ProjectInfo;
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId};
 use acacia_ui_script::{UiActionEvent, arena_str};
 
-use crate::state::{DeleteRequest, FolderTarget, LauncherState};
+use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
 
 const COMMANDS: &[&str] = &[
+    "tab-projects",
+    "tab-settings",
+    "copy-build",
     "refresh",
     "new-project",
     "cancel-create",
@@ -82,6 +85,12 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
 fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
     state.revision += 1;
     match command {
+        "tab-projects" => state.tab = Tab::Projects,
+        "tab-settings" => state.tab = Tab::Settings,
+        "copy-build" => {
+            state.clipboard = Some(build_text(state));
+            state.status = "Copied build info".into();
+        }
         "refresh" => {
             state.refresh_window();
             state.status = "Projects refreshed".into();
@@ -201,4 +210,12 @@ fn delete_message(project: &ProjectInfo, remove: bool, trash: bool) -> String {
              list:\n{path}"
         ),
     }
+}
+
+/// The engine build as one line for a bug report: version, full commit and
+/// whether the tree was dirty.
+fn build_text(state: &LauncherState) -> String {
+    let engine = &state.engine;
+    let dirty = if engine.is_dirty() { ", dirty" } else { "" };
+    format!("Acacia {} ({}{dirty})", engine.version(), engine.commit())
 }

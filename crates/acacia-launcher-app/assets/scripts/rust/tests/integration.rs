@@ -12,9 +12,12 @@ mod new_project;
 mod parity;
 #[path = "launcher/projects.rs"]
 mod projects;
+#[path = "launcher/settings.rs"]
+mod settings;
 
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::config::LauncherConfig;
 use acacia_launcher::presentation::{LauncherController, ProjectRemoval};
 use acacia_launcher::project::template_presets;
@@ -63,8 +66,19 @@ struct Fixture {
     directory: tempfile::TempDir,
 }
 
+/// The build the fixture launcher says it came from.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn engine(dirty: bool) -> EngineBuildIdentity {
+    EngineBuildIdentity::new("0.4.0".into(), COMMIT.into(), dirty).unwrap()
+}
+
 impl Fixture {
     fn new() -> Self {
+        Self::with_engine(engine(false))
+    }
+
+    fn with_engine(engine: EngineBuildIdentity) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let controller = LauncherController::new(
             LauncherStore::at(directory.path().join("user-data")),
@@ -87,7 +101,10 @@ impl Fixture {
         app.add_resource(primary);
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowInputFrames::default());
-        app.add_resource(LauncherState::new(controller, template_presets().unwrap()));
+        app.add_resource(acacia_input::InputResource::new());
+        app.add_resource(LauncherState::new(controller, template_presets().unwrap(), engine));
+        NativeScriptHost::expose_resource::<WindowInputFrames>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);
@@ -246,6 +263,19 @@ impl Fixture {
 
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
         self.app.world.resource::<LauncherState>()
+    }
+
+    /// The text of the label or field `element`.
+    fn label(&self, element: acacia_ui_api::UiElementId) -> String {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
+    }
+
+    /// Whether `element` is disabled.
+    fn disabled(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.view().is_disabled(document.resolve(element).unwrap())
     }
 }
 

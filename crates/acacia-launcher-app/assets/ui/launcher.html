@@ -1,15 +1,16 @@
 <html>
-<head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="project_list.html"><link rel="ui-component" href="inspector.html"><link rel="ui-component" href="new_project.html"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="launcher.css"></head>
+<head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="project_list.html"><link rel="ui-component" href="inspector.html"><link rel="ui-component" href="new_project.html"><link rel="ui-component" href="settings.html"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="launcher.css"></head>
 <body>
   <div id="launcher">
-    <div class="bar"><label class="title stretch">Local projects</label><button id="new-project" class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button id="refresh" class="flat-button icon" data-action="refresh" aria-label="Refresh project list" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Refresh project list"></ui-use></button></div>
-    <div class="workspace">
+    <div class="bar top-bar"><label class="brand">Acacia</label><div class="tabs"><button id="tab-projects" class="tab" data-bind-class="projects-tab-class" data-action="tab-projects" focusable="false"><label>Projects</label></button><button id="tab-settings" class="tab" data-bind-class="settings-tab-class" data-action="tab-settings" focusable="false"><label>Settings</label></button></div><div class="stretch"></div><label id="build-backend" class="dim" data-bind-text="build-backend"></label><label id="build-version" data-bind-text="build-version"></label><label id="build-commit" class="dim" data-bind-text="build-commit"></label><label id="build-dirty" class="build-tag warn" data-bind-visible="build-dirty">dirty</label></div>
+    <div id="workspace" class="workspace" data-bind-visible="projects-tab">
       <ui-use component="project-list"></ui-use>
       <div id="details" class="details">
         <ui-use component="inspector"></ui-use><ui-use component="new-project"></ui-use>
       </div>
     </div>
-    <div class="status"><label class="stretch" data-bind-text="status"></label><label data-bind-text="selected-name"></label></div>
+    <ui-use component="settings"></ui-use>
+    <div class="status"><label class="stretch" data-bind-text="status"></label><label class="dim" data-bind-text="status-detail"></label></div>
   </div>
 </body>
 </html>

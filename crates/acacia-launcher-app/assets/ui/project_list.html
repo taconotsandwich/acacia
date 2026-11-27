@@ -1,4 +1,4 @@
-<html><head></head><body>
+<html><head><link rel="ui-component" href="tooltip.html"></head><body>
 <template name="project-card">
   <button id="project-card" class="project-card" data-bind-class="$item.class" data-item-key="$key" data-action="project-select" focusable="false">
     <div id="card-body" class="card-body" data-bind-class="$item.validity">
@@ -11,7 +11,7 @@
 </template>
 <ui-component name="project-list">
   <div id="project-list" class="sidebar">
-    <div class="bar cover"><label class="title header-title">Projects</label><label class="dim stretch" data-bind-text="project-root"></label></div>
+    <div class="bar cover"><label class="title header-title">Projects</label><label class="dim stretch" data-bind-text="project-root"></label><button id="new-project" class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button id="refresh" class="flat-button icon" data-action="refresh" aria-label="Refresh project list" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Refresh project list"></ui-use></button></div>
     <list-view id="projects" class="cover" data-items="projects" data-item-template="project-card" item-height="48" overscan="3" data-bind-visible="has-projects"></list-view>
     <div class="empty-projects cover" data-bind-visible="no-projects"><label class="title">No projects yet</label><label class="dim" data-bind-text="empty-projects"></label><button class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><label class="empty-caption" data-bind-text="project-root"></label></div>
   </div>

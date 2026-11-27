@@ -7,11 +7,13 @@ publish = false
 [dependencies]
 acacia-launcher = { path = "../../../../acacia-launcher" }
 acacia-core = { path = "../../../../acacia-core" }
+acacia-engine-identity = { path = "../../../../acacia-engine-identity" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui-script = { path = "../../../../acacia-ui-script" }
 acacia-ui-core = { path = "../../../../acacia-ui-core" }
 acacia-ui-mount = { path = "../../../../acacia-ui-mount" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
+acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
 acacia-events = { path = "../../../../acacia-events", default-features = false, features = ["std", "ecs"] }
@@ -27,7 +29,6 @@ acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-script-fields = { path = "../../../../acacia-script-fields" }
 acacia-binary = { path = "../../../../acacia-binary" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler", features = ["authoring"] }
-acacia-window = { path = "../../../../acacia-window" }
 tempfile = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
