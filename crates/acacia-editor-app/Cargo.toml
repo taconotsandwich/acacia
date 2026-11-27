@@ -43,6 +43,7 @@ acacia-editor-ui = { path = "assets/scripts/rust", default-features = false, opt
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", optional = true }
 acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", optional = true }
@@ -191,6 +192,7 @@ editor-package-acacia-audio = [
     "dep:acacia-audio-session-editor",
     "dep:acacia-audio-mixer-editor",
     "dep:acacia-audio-media-editor",
+    "dep:acacia-audio-authoring-editor",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",

@@ -7,21 +7,11 @@
 //! files.
 
 #[cfg(feature = "shell")]
-mod curve;
-#[cfg(feature = "shell")]
-pub mod delivery;
-#[cfg(feature = "shell")]
-pub mod event;
-#[cfg(feature = "shell")]
 pub mod live;
-#[cfg(feature = "shell")]
-pub mod music;
 #[cfg(feature = "shell")]
 pub mod remote;
 #[cfg(feature = "shell")]
 pub mod spatial;
-#[cfg(feature = "shell")]
-pub mod sync;
 #[cfg(feature = "shell")]
 mod window;
 #[cfg(all(feature = "shell", any(test, feature = "benchmarks")))]
@@ -30,10 +20,6 @@ pub use live::workloads;
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document.rs"]
 mod document_tests;
-
-#[cfg(all(test, feature = "shell"))]
-#[path = "tests/document_templates.rs"]
-mod document_template_tests;
 
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document/check.rs"]

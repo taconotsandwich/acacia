@@ -157,6 +157,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-ffi",
     "acacia-audio-device",
     "acacia-audio-event",
+    "acacia-audio-authoring-editor",
     "acacia-audio-editor",
     "acacia-audio-media-editor",
     "acacia-audio-mixer-editor",

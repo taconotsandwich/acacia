@@ -8,7 +8,7 @@ use std::time::Duration;
 use acacia_audio::{
     AudioBankAsset, AudioLanguageVariants, AudioState, EventState, Fade, Instrument, Quantization,
 };
-use acacia_audio_editor::event::event_template;
+use acacia_audio_authoring_editor::event::event_template;
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
 

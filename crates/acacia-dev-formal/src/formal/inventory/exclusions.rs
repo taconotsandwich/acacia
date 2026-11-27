@@ -57,6 +57,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-animation3d-editor build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
+        package: "acacia-audio-authoring-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-audio-authoring-editor build script compiles the event, music, game-sync and delivery panel HTML into embedded OUT_DIR assets when shell is enabled; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
         package: "acacia-audio-editor",
         target: "build-script-build",
         target_kind: "custom-build",

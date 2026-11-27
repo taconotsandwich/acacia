@@ -340,6 +340,7 @@ _lint-editor *args:
         -p acacia-acceptance \
         -p acacia-animation2d-editor \
         -p acacia-animation3d-editor \
+        -p acacia-audio-authoring-editor \
         -p acacia-audio-editor \
         -p acacia-audio-media-editor \
         -p acacia-audio-mixer-editor \

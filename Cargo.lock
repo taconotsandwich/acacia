@@ -552,6 +552,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-authoring-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-codec",
+ "acacia-audio-effects",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-editor",
+ "acacia-audio-session-editor",
+ "acacia-benchmark-support",
+ "acacia-bindgen",
+ "acacia-editor-build",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-script-rs",
+ "acacia-ui-style",
+ "crossbeam-channel",
+ "serde",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-audio-bank"
 version = "0.1.0"
 dependencies = [
@@ -715,9 +741,8 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-audio-authoring-editor",
  "acacia-audio-codec",
- "acacia-audio-dsp",
- "acacia-audio-effects",
  "acacia-audio-event-model",
  "acacia-audio-media-editor",
  "acacia-audio-mixer",
@@ -726,7 +751,6 @@ dependencies = [
  "acacia-audio-session-editor",
  "acacia-benchmark-support",
  "acacia-binary",
- "acacia-bindgen",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -754,7 +778,6 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
- "acacia-ui-style",
  "acacia-window",
  "criterion",
  "crossbeam-channel",
@@ -1926,6 +1949,7 @@ dependencies = [
  "acacia-animation3d-editor",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-authoring-editor",
  "acacia-audio-editor",
  "acacia-audio-media-editor",
  "acacia-audio-mixer-editor",

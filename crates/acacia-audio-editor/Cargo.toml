@@ -16,6 +16,8 @@ ignored = ["acacia-script-rs"]
 default = ["shell"]
 # The editor windows and the documents they show.
 shell = [
+    "dep:acacia-audio-authoring-editor",
+    "acacia-audio-authoring-editor/shell",
     "dep:acacia-audio-media-editor",
     "acacia-audio-media-editor/shell",
     "dep:acacia-audio-mixer-editor",
@@ -23,13 +25,10 @@ shell = [
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-audio-mixer",
-    "dep:acacia-audio-dsp",
-    "dep:acacia-bindgen",
     "dep:acacia-editor-protocol",
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
-    "dep:acacia-ui-style",
     "dep:glam",
     "dep:toml",
     "acacia-audio/analysis",
@@ -69,20 +68,17 @@ timeline = [
 ]
 
 [dependencies]
+acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", default-features = false, optional = true }
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", default-features = false, optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec" }
-acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
-acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
-acacia-audio-dsp = { path = "../acacia-audio-dsp", optional = true }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio" }
-acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -90,13 +86,13 @@ acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
-acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 glam = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [dev-dependencies]
+acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 toml_edit.workspace = true
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 criterion.workspace = true
