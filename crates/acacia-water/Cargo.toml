@@ -49,7 +49,6 @@ runtime-render = [
     "dep:bytemuck",
     "dep:tracing",
 ]
-shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"], optional = true }

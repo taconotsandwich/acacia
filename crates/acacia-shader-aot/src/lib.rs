@@ -35,14 +35,6 @@ mod material_shader;
 mod package;
 mod project;
 mod selection;
-// Share the authored registries without linking gameplay back into their
-// own shader test toolchains.
-#[cfg(feature = "acacia-environment3d")]
-#[path = "../../acacia-environment/src/shader_registry.rs"]
-mod environment_registry;
-#[cfg(feature = "acacia-water")]
-#[path = "../../acacia-water/src/shader_registry.rs"]
-mod water_registry;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -79,7 +71,10 @@ pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 /// and declared here, and packed content composes no further engine variants.
 pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     #[cfg(feature = "acacia-environment3d")]
-    ("acacia-environment", environment_registry::VARIANT_SETS),
+    (
+        "acacia-environment",
+        acacia_environment3d_shader_aot::VARIANT_SETS,
+    ),
     #[cfg(feature = "acacia-lighting2d")]
     (
         "acacia-lighting2d",
@@ -124,7 +119,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     #[cfg(feature = "acacia-water")]
-    ("acacia-water", water_registry::VARIANT_SETS),
+    ("acacia-water", acacia_water_shader_aot::VARIANT_SETS),
 ];
 
 /// One successfully composed and validated variant, without the composed

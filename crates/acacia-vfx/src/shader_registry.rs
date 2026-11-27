@@ -16,12 +16,72 @@
 
 use acacia_shader::ShaderVariantSet;
 
-use crate::gpu::{
-    DRAW_GPU_SRC, PARTICLE_COLLISION_SRC, PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC,
-    PARTICLE_COMPACT_SRC, PARTICLE_EVENTS_SRC, PARTICLE_SHAPE_PATH, PARTICLE_SHAPE_SRC,
-    PARTICLE_SIM_SRC, PARTICLE_SORT_SRC, PARTICLE_SPAWN_SRC, PARTICLE_VALUES_PATH,
+macro_rules! vfx_shader_source {
+    ($(#[$meta:meta])* $name:ident, $file:literal) => {
+        $(#[$meta])*
+        const $name: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/", $file));
+    };
+}
+
+vfx_shader_source!(
+    /// Shared definitions: the particle layout, program encoding, RNG and
+    /// math every kernel imports.
+    PARTICLE_COMMON_SRC,
+    "particle_common.wgsl"
+);
+vfx_shader_source!(
+    /// Value evaluation over a program's encoded values and curve texture.
     PARTICLE_VALUES_SRC,
-};
+    "particle_values.wgsl"
+);
+vfx_shader_source!(
+    /// Emitter shape sampling.
+    PARTICLE_SHAPE_SRC,
+    "particle_shape.wgsl"
+);
+vfx_shader_source!(
+    /// Spawn kernel (`cs_main`, `cs_commit`).
+    PARTICLE_SPAWN_SRC,
+    "particle_spawn.wgsl"
+);
+vfx_shader_source!(
+    /// Simulation kernel (`cs_main`).
+    PARTICLE_SIM_SRC,
+    "particle_sim.wgsl"
+);
+vfx_shader_source!(
+    /// Compaction kernels (`cs_reset`, `cs_main`, `cs_clear`).
+    PARTICLE_COMPACT_SRC,
+    "particle_compact.wgsl"
+);
+vfx_shader_source!(
+    /// Sub-emitter release kernels (`cs_release`, `cs_commit`).
+    PARTICLE_EVENTS_SRC,
+    "particle_events.wgsl"
+);
+vfx_shader_source!(
+    /// Draw-order sort kernels (`cs_keys`, `cs_step`, `cs_write`).
+    PARTICLE_SORT_SRC,
+    "particle_sort.wgsl"
+);
+vfx_shader_source!(
+    /// Depth-buffer collision kernel (`cs_main`).
+    PARTICLE_COLLISION_SRC,
+    "particle_collision.wgsl"
+);
+vfx_shader_source!(
+    /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
+    DRAW_GPU_SRC,
+    "draw_gpu.wgsl"
+);
+
+/// Canonical import paths of the shared sources, as the kernels `#import`
+/// them relative to `vfx/`.
+const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
+/// See [`PARTICLE_COMMON_PATH`].
+const PARTICLE_VALUES_PATH: &str = "vfx/particle_values.wgsl";
+/// See [`PARTICLE_COMMON_PATH`].
+const PARTICLE_SHAPE_PATH: &str = "vfx/particle_shape.wgsl";
 
 /// The shared definitions only.
 const COMMON: &[(&str, &str)] = &[(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC)];

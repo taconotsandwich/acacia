@@ -1,4 +1,16 @@
+//! The water package's shader groups for player bakes, and the wave and
+//! surface shader registry they draw from.
+
+#![forbid(unsafe_code)]
+
 use acacia_shader::ShaderVariantSet;
+use acacia_shader_groups::ShaderGroup;
+
+pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
+    name: "acacia-water",
+    requires: &[&["acacia-water"]],
+    sets: VARIANT_SETS,
+}];
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     ShaderVariantSet {

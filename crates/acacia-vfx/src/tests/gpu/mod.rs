@@ -48,6 +48,8 @@ fn wgsl_structs_match_their_rust_layouts() {
         ("GpuProgram", std::mem::size_of::<GpuProgram>()),
         ("GpuStep", std::mem::size_of::<GpuStep>()),
         ("SpawnRecord", std::mem::size_of::<SpawnRecord>()),
+        // Only the 3D particle package builds the mesh shape's mirror.
+        #[cfg(feature = "particles3d")]
         (
             "MeshTriangle",
             std::mem::size_of::<crate::shape::MeshTriangleGpu>(),

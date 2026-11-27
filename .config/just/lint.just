@@ -107,6 +107,7 @@ _lint-runtime *args:
         -p acacia-engine-packages \
         -p acacia-environment \
         -p acacia-environment3d-ffi \
+        -p acacia-environment3d-shader-aot \
         -p acacia-fbx \
         -p acacia-ffi-abi \
         -p acacia-file-lock \
@@ -135,6 +136,7 @@ _lint-runtime *args:
         -p acacia-light2d \
         -p acacia-light3d \
         -p acacia-lightbake \
+        -p acacia-lighting2d-shader-aot \
         -p acacia-line \
         -p acacia-loader \
         -p acacia-material \
@@ -163,6 +165,7 @@ _lint-runtime *args:
         -p acacia-physics3d-rapier \
         -p acacia-pkg \
         -p acacia-post \
+        -p acacia-post-shader-aot \
         -p acacia-process-supervisor \
         -p acacia-profiler \
         -p acacia-project \
@@ -175,6 +178,8 @@ _lint-runtime *args:
         -p acacia-rendering2d-import \
         -p acacia-lighting2d-ffi \
         -p acacia-render3d \
+        -p acacia-rendering-shader-aot \
+        -p acacia-rendering2d-shader-aot \
         -p acacia-rendering3d-ffi \
         -p acacia-rendering3d-import \
         -p acacia-rhi \
@@ -194,13 +199,17 @@ _lint-runtime *args:
         -p acacia-scripting-tools \
         -p acacia-shader \
         -p acacia-shader-aot \
+        -p acacia-shader-groups \
+        -p acacia-shader-test-support \
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \
         -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
+        -p acacia-terrain2d-shader-aot \
         -p acacia-terrain3d-ffi \
         -p acacia-terrain3d-import \
+        -p acacia-terrain3d-shader-aot \
         -p acacia-test \
         -p acacia-test-derive \
         -p acacia-test-host \
@@ -208,6 +217,7 @@ _lint-runtime *args:
         -p acacia-tilemap \
         -p acacia-tilemap-ffi \
         -p acacia-tilemap-import \
+        -p acacia-tilemap-shader-aot \
         -p acacia-tilemap3d-ffi \
         -p acacia-tilemap3d-import \
         -p acacia-tree \
@@ -223,10 +233,12 @@ _lint-runtime *args:
         -p acacia-ui-import \
         -p acacia-ui-layout \
         -p acacia-ui-paint \
+        -p acacia-ui-shader-aot \
         -p acacia-ui-style \
         -p acacia-ui-text \
         -p acacia-validation \
         -p acacia-vfx \
+        -p acacia-vfx-shader-aot \
         -p acacia-video \
         -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
@@ -238,6 +250,7 @@ _lint-runtime *args:
         -p acacia-vulkan-video-capabilities \
         -p acacia-water \
         -p acacia-water-ffi \
+        -p acacia-water-shader-aot \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-window-ffi \

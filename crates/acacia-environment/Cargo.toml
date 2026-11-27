@@ -53,7 +53,6 @@ runtime-render = [
     "dep:bytemuck",
     "dep:tracing",
 ]
-shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -79,7 +78,7 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
+acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }

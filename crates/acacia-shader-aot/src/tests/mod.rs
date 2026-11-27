@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "acacia-rendering3d")]
 mod corpus;
 #[cfg(feature = "acacia-rendering3d")]
 mod light_layout;

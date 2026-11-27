@@ -2349,6 +2349,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-environment3d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
@@ -2981,6 +2991,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-lighting2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-line"
 version = "0.1.0"
 dependencies = [
@@ -3604,6 +3624,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-post-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-post",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
@@ -3794,6 +3824,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-render",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-rendering2d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -3830,6 +3870,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "acacia-rendering2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-render2d",
+ "acacia-rendering-shader-aot",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
 ]
 
 [[package]]
@@ -4281,36 +4332,49 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-environment3d-shader-aot",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-import-support",
  "acacia-light2d",
  "acacia-light3d",
+ "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
  "acacia-node",
  "acacia-post",
+ "acacia-post-shader-aot",
  "acacia-process-supervisor",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
  "acacia-rhi",
  "acacia-rhi-ash",
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "acacia-shader",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
  "acacia-terrain",
+ "acacia-terrain2d-shader-aot",
+ "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
+ "acacia-tilemap-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-paint",
+ "acacia-ui-shader-aot",
  "acacia-ui-text",
  "acacia-vfx",
+ "acacia-vfx-shader-aot",
  "acacia-water",
+ "acacia-water-shader-aot",
  "acacia-window",
  "acacia-zone",
  "bytemuck",
@@ -4324,6 +4388,28 @@ dependencies = [
  "serde_json",
  "sha2",
  "spirv",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-shader-groups"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
+]
+
+[[package]]
+name = "acacia-shader-test-support"
+version = "0.1.0"
+dependencies = [
+ "acacia-rhi",
+ "acacia-rhi-ash",
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "naga",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -4440,6 +4526,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-terrain",
+]
+
+[[package]]
 name = "acacia-terrain3d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -4467,6 +4565,19 @@ dependencies = [
  "glam 0.34.2",
  "image",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-terrain3d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-material",
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-terrain",
+ "naga",
 ]
 
 [[package]]
@@ -4639,6 +4750,18 @@ dependencies = [
  "tracing",
  "uuid",
  "zstd",
+]
+
+[[package]]
+name = "acacia-tilemap-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-tilemap",
 ]
 
 [[package]]
@@ -4944,6 +5067,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-ui-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-ui-paint",
+]
+
+[[package]]
 name = "acacia-ui-style"
 version = "0.1.0"
 dependencies = [
@@ -5029,6 +5162,16 @@ dependencies = [
  "tracing",
  "uuid",
  "wgpu",
+]
+
+[[package]]
+name = "acacia-vfx-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-vfx",
 ]
 
 [[package]]
@@ -5205,6 +5348,16 @@ dependencies = [
  "acacia-ecs",
  "acacia-scripting-ffi",
  "acacia-water",
+]
+
+[[package]]
+name = "acacia-water-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
 ]
 
 [[package]]

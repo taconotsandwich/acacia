@@ -1,0 +1,21 @@
+# Build-tool library: the 2D terrain package's shader groups for player
+# bakes. Like acacia-shader-aot it must never enter the shipped runtime
+# dependency graph.
+[package]
+name = "acacia-terrain2d-shader-aot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring", "terrain2d"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
+acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot" }

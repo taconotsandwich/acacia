@@ -1,166 +1,69 @@
+use acacia_shader_groups::ShaderGroup;
+
 use crate::CrateRegistry;
 
-struct PlayerShaderGroup {
-    /// Selected when every requirement holds, and a requirement holds when
-    /// any of its packages is enabled.
-    requirements: &'static [&'static [&'static str]],
-    registry: CrateRegistry,
-}
-
-const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering"]],
-        registry: (
-            "acacia-render/shared",
-            acacia_render::shader_registry::SHARED_VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: (
-            "acacia-render/render3d",
-            acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: (
-            "acacia-material/render3d",
-            acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-post")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-post"]],
-        registry: (
-            "acacia-post/shared",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-rendering3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering3d"]],
-        registry: (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
-    },
+/// The shader groups of every package. Temporary: one line per package's
+/// shader crate until player bakes select the groups another way.
+const PACKAGE_SHADER_GROUPS: &[&[ShaderGroup]] = &[
+    acacia_rendering_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-rendering2d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-rendering2d"]],
-        registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
-    },
+    acacia_rendering2d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-lighting2d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-lighting2d"]],
-        registry: (
-            "acacia-render2d/light2d",
-            acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
-        ),
-    },
+    acacia_lighting2d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-tilemap")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-tilemap"]],
-        registry: (
-            "acacia-tilemap",
-            acacia_tilemap::TILEMAP_DISPLAY_SHADER_VARIANTS,
-        ),
-    },
-    // A lit 2D pass draws tiles among the lit sprites.
-    #[cfg(all(feature = "acacia-tilemap", feature = "acacia-lighting2d"))]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-tilemap"], &["acacia-lighting2d"]],
-        registry: (
-            "acacia-tilemap/light2d",
-            acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
-        ),
-    },
-    #[cfg(feature = "acacia-lighting2d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-lighting2d"]],
-        registry: (
-            "acacia-lighting2d",
-            acacia_light2d::shader_registry::VARIANT_SETS,
-        ),
-    },
-    #[cfg(feature = "acacia-terrain3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-terrain3d"]],
-        registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
-    },
-    #[cfg(feature = "acacia-terrain2d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-terrain2d"]],
-        registry: (
-            "acacia-terrain2d",
-            acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
-        ),
-    },
+    acacia_tilemap_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-post")]
+    acacia_post_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-ui")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-ui"]],
-        registry: (
-            "acacia-ui-paint",
-            acacia_ui_paint::shader_registry::VARIANT_SETS,
-        ),
-    },
+    acacia_ui_shader_aot::SHADER_GROUPS,
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-particles2d", "acacia-particles3d"]],
-        registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
-    },
+    acacia_vfx_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-environment3d")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-environment3d"]],
-        registry: (
-            "acacia-environment",
-            crate::environment_registry::VARIANT_SETS,
-        ),
-    },
+    acacia_environment3d_shader_aot::SHADER_GROUPS,
     #[cfg(feature = "acacia-water")]
-    PlayerShaderGroup {
-        requirements: &[&["acacia-water"]],
-        registry: ("acacia-water", crate::water_registry::VARIANT_SETS),
+    acacia_water_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-terrain2d")]
+    acacia_terrain2d_shader_aot::SHADER_GROUPS,
+    #[cfg(feature = "acacia-terrain3d")]
+    acacia_terrain3d_shader_aot::SHADER_GROUPS,
+    UNMOVED_SHADER_GROUPS,
+];
+
+/// The groups whose package has no shader crate yet.
+const UNMOVED_SHADER_GROUPS: &[ShaderGroup] = &[
+    #[cfg(feature = "acacia-rendering3d")]
+    ShaderGroup {
+        name: "acacia-render3d",
+        requires: &[&["acacia-rendering3d"]],
+        sets: acacia_render3d::shader_registry::VARIANT_SETS,
+    },
+    #[cfg(feature = "acacia-rendering3d")]
+    ShaderGroup {
+        name: "acacia-light3d",
+        requires: &[&["acacia-rendering3d"]],
+        sets: acacia_light3d::shader_registry::VARIANT_SETS,
+    },
+    #[cfg(feature = "acacia-rendering3d")]
+    ShaderGroup {
+        name: "acacia-line",
+        requires: &[&["acacia-rendering3d"]],
+        sets: acacia_line::shader_registry::VARIANT_SETS,
+    },
+    #[cfg(feature = "acacia-rendering3d")]
+    ShaderGroup {
+        name: "acacia-material/render3d",
+        requires: &[&["acacia-rendering3d"]],
+        sets: acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
     },
 ];
 
 /// Select the immutable shader registries reachable from a resolved engine-package set.
 pub fn player_shader_registries<S: AsRef<str>>(enabled_packages: &[S]) -> Vec<CrateRegistry> {
-    PLAYER_SHADER_GROUPS
+    PACKAGE_SHADER_GROUPS
         .iter()
-        .filter(|group| {
-            group.requirements.iter().all(|any_of| {
-                any_of.iter().any(|required| {
-                    enabled_packages
-                        .iter()
-                        .any(|enabled| enabled.as_ref() == *required)
-                })
-            })
-        })
-        .map(|group| group.registry)
+        .flat_map(|groups| groups.iter())
+        .filter(|group| group.selected_by(enabled_packages))
+        .map(|group| (group.name, group.sets))
         .collect()
 }
 

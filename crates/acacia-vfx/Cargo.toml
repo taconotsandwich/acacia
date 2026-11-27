@@ -23,7 +23,7 @@ physics-2d = ["dep:acacia-physics2d"]
 # particle packages does not drag in acacia-physics3d. Mirrors the physics-2d
 # gate above.
 physics-3d = ["dep:acacia-physics3d"]
-shader-authoring = ["particles3d", "acacia-shader/authoring"]
+shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }

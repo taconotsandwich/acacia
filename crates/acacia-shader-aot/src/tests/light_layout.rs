@@ -3,66 +3,16 @@
 
 use super::*;
 
-/// `(member name, byte offset)` of `GpuLight3D` v2.
-const LIGHT_MEMBERS: &[(&str, u32)] = &[
-    ("position_range", 0),
-    ("direction_type", 16),
-    ("color_intensity", 32),
-    ("spot_angles", 48),
-    ("shape", 64),
-    ("params", 80),
-];
-
-fn light_struct_layouts(wgsl: &str) -> Vec<(u32, Vec<(String, u32)>)> {
-    let module = naga::front::wgsl::parse_str(wgsl).expect("validated variant parses");
-    let mut layouter = naga::proc::Layouter::default();
-    layouter.update(module.to_ctx()).unwrap();
-    module
-        .types
-        .iter()
-        .filter(|(_, ty)| ty.name.as_deref() == Some("GpuLight3D"))
-        .map(|(handle, ty)| {
-            let naga::TypeInner::Struct { members, .. } = &ty.inner else {
-                panic!("GpuLight3D must be a struct");
-            };
-            let members = members
-                .iter()
-                .map(|member| (member.name.clone().unwrap_or_default(), member.offset))
-                .collect();
-            (layouter[handle].size, members)
-        })
-        .collect()
-}
-
-/// Asserts every `GpuLight3D` the named registries declare has the uploaded
-/// layout, and returns the `crate/set` names that declare one.
-pub(super) fn light_declaring_sets(crate_names: &[&str]) -> BTreeSet<String> {
-    let runtime_size = std::mem::size_of::<acacia_material::GpuLight3D>() as u32;
-    let expected: Vec<(String, u32)> = LIGHT_MEMBERS
-        .iter()
-        .map(|(name, offset)| ((*name).to_string(), *offset))
-        .collect();
-    let mut declaring_sets = BTreeSet::new();
-
-    for (crate_name, sets) in super::corpus::package_registries(crate_names) {
-        for set in sets {
-            let variants = validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
-            for variant in variants {
-                for (size, members) in light_struct_layouts(&variant.wgsl) {
-                    let label = format!("{crate_name}/{} {:?}", variant.set_name, variant.defines);
-                    assert_eq!(size, runtime_size, "{label}: GpuLight3D size");
-                    assert_eq!(members, expected, "{label}: GpuLight3D members");
-                    declaring_sets.insert(format!("{crate_name}/{}", variant.set_name));
-                }
-            }
-        }
-    }
-    declaring_sets
-}
+use acacia_shader_test_support::light_layout::{LIGHT_RECORD_SIZE, light_declaring_sets};
 
 #[test]
 fn material_lit_passes_declare_the_uploaded_light_record() {
-    let declaring_sets = light_declaring_sets(&["acacia-material"]);
+    assert_eq!(
+        std::mem::size_of::<acacia_material::GpuLight3D>() as u32,
+        LIGHT_RECORD_SIZE
+    );
+    let declaring_sets =
+        light_declaring_sets(&super::corpus::package_registries(&["acacia-material"]));
     for set in [
         "acacia-material/lit_forward",
         "acacia-material/pbr_gbuffer",
@@ -75,15 +25,6 @@ fn material_lit_passes_declare_the_uploaded_light_record() {
             "{set} declares GpuLight3D; found {declaring_sets:?}"
         );
     }
-}
-
-#[test]
-fn volumetric_scatter_declares_the_uploaded_light_record() {
-    let declaring_sets = light_declaring_sets(&["acacia-post"]);
-    assert!(
-        declaring_sets.contains("acacia-post/volumetric_scatter"),
-        "acacia-post/volumetric_scatter declares GpuLight3D; found {declaring_sets:?}"
-    );
 }
 
 #[test]

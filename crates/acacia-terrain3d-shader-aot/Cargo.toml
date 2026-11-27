@@ -1,0 +1,22 @@
+# Build-tool library: the 3D terrain package's shader groups for player
+# bakes. Like acacia-shader-aot it must never enter the shipped runtime
+# dependency graph.
+[package]
+name = "acacia-terrain3d-shader-aot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring", "render-3d"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-material = { path = "../acacia-material" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+naga = { version = "=30.0.1", features = ["wgsl-in"] }

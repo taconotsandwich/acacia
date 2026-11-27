@@ -44,8 +44,6 @@ mod fog_render;
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
 pub mod plugin;
-#[cfg(feature = "shader-authoring")]
-pub mod shader_registry;
 #[cfg(feature = "runtime")]
 pub mod sky_cubemap;
 #[cfg(feature = "runtime-render")]

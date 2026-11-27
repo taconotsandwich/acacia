@@ -100,7 +100,7 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
         ),
         (
             "acacia-environment",
-            acacia_environment::shader_registry::VARIANT_SETS,
+            acacia_environment3d_shader_aot::VARIANT_SETS,
         ),
         ("lighting-direct-test", PROBE_SHADERS),
     ];
