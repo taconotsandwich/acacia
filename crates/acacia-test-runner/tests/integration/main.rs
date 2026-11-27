@@ -15,5 +15,5 @@ mod native_project;
 #[cfg(feature = "build")]
 mod player_project;
 mod support;
-#[cfg(feature = "build")]
+#[cfg(all(feature = "build", feature = "acacia-rendering"))]
 mod video_project;
