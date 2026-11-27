@@ -48,13 +48,6 @@ pub(super) struct BuildBundleOptions {
 }
 
 impl BuildBundleOptions {
-    /// The codesign identity to sign the packaged macOS bundle with. When no
-    /// `--signing-identity` is given, packaging falls back to ad-hoc signing
-    /// (`-`), a fully exercised path that needs no Developer ID.
-    pub(super) fn signing_identity(&self) -> &str {
-        self.signing_identity.as_deref().unwrap_or("-")
-    }
-
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = prepare_clap_args(&args, VALUE_OPTIONS);
         let parsed = parse_clap::<BuildBundleArgs>("bundle build", &clap_args)?;
@@ -118,12 +111,15 @@ pub(super) fn print_build_bundle_help() {
     );
     println!("                                  Headless macOS packaging is not supported.");
     println!("  --signing-identity <id>         codesign identity for a headed macOS package.");
-    println!("                                  Defaults to ad-hoc signing (-) when omitted.");
+    println!(
+        "                                  Overrides ACACIA_CODESIGN_IDENTITY; otherwise ad-hoc (-)."
+    );
     println!("  --notarize-profile <profile>    notarytool keychain profile. When set, the DMG is");
     println!(
         "                                  submitted for notarization and stapled; requires a"
     );
     println!("                                  non-ad-hoc signing identity.");
+    println!("                                  Overrides ACACIA_NOTARIZE_PROFILE when given.");
     println!("  -h, --help                      Show this help.");
 }
 

@@ -104,7 +104,7 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target: "acacia_boot_linkcheck",
         target_kind: "lib",
         target_class: "library",
-        rationale: "acacia-boot-linkcheck library `acacia_boot_linkcheck` unit tests are excluded from correctness evidence because the library has none; the no-std tier's bare_link, qemu_boot and desktop_probe integration tests build and run its firmware artifacts.",
+        rationale: "acacia-boot-linkcheck library `acacia_boot_linkcheck` unit tests are excluded from correctness evidence because the library has none; the no-std tier's bare_link and desktop_probe integration tests and the linux tier's qemu_boot tests build and run its firmware artifacts.",
     },
     ExclusionRow {
         package: "acacia-editor-cli",

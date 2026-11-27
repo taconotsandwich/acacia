@@ -79,7 +79,6 @@ fn defaults_to_staging_without_packaging() {
     assert!(!options.package);
     assert_eq!(options.signing_identity, None);
     assert_eq!(options.notarize_profile, None);
-    assert_eq!(options.signing_identity(), "-");
 }
 
 #[test]
@@ -96,8 +95,8 @@ fn parses_packaging_flags() {
     assert!(options.package);
     assert!(options.release);
     assert_eq!(
-        options.signing_identity(),
-        "Developer ID Application: Acacia"
+        options.signing_identity.as_deref(),
+        Some("Developer ID Application: Acacia")
     );
     assert_eq!(options.notarize_profile.as_deref(), Some("acacia-notary"));
 }

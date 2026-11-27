@@ -4,7 +4,7 @@ coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$
 
 # Collect rust or dotnet coverage; check enforces the floor, html and open render reports; --package selects Rust scope.
 [group("quality")]
-coverage *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq")
+coverage *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} coverage "$0" "$@"; done

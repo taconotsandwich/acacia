@@ -19,11 +19,21 @@ impl Fixture {
         };
         let script = fixture.path("workspace/.config/vendor/tools.cmake");
         fs::create_dir_all(script.parent().unwrap()).unwrap();
-        fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/vendor/tools.cmake"),
-            &script,
-        )
-        .unwrap();
+        for name in [
+            "tools.cmake",
+            "local-tool.cmake",
+            "pkgconf.cmake",
+            "ffmpeg.cmake",
+            "valgrind.cmake",
+        ] {
+            fs::copy(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../.config/vendor")
+                    .join(name),
+                script.parent().unwrap().join(name),
+            )
+            .unwrap();
+        }
         fs::create_dir(fixture.path("mirror")).unwrap();
         fixture.archive(
             "dotnet-sdk-1.0.0-linux-x64.tar.gz",
@@ -40,11 +50,19 @@ impl Fixture {
             &["node-v1.0.0-linux-x64/bin/node"],
         );
         fixture.archive("node-v1.0.0-win-x64.zip", &["node-v1.0.0-win-x64/node.exe"]);
+        fixture.archive(
+            "valgrind-1.0.0.tar.bz2",
+            &[
+                "valgrind-1.0.0/include/valgrind.h",
+                "valgrind-1.0.0/callgrind/callgrind.h",
+                "valgrind-1.0.0/configure",
+            ],
+        );
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
         let sha256 = |name| fixture.digest("sha256", name);
-        let pins = format!(
+        let mut pins = format!(
             "chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
@@ -53,14 +71,27 @@ impl Fixture {
              jq-windows-amd64-sha256 = \"{}\"\n\
              node = \"1.0.0\"\n\
              node-linux-x64-sha256 = \"{}\"\n\
-             node-win-x64-sha256 = \"{}\"\n",
+             node-win-x64-sha256 = \"{}\"\n\
+             pkgconf = \"1.0.0\"\n\
+             pkgconf-source-sha256 = \"{}\"\n\
+             valgrind = \"1.0.0\"\n\
+             valgrind-source-sha256 = \"{}\"\n",
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
+            sha256("jq-linux-amd64"),
+            sha256("valgrind-1.0.0.tar.bz2"),
         );
+        pins += "cmake = \"1.0.0\"\n";
+        for tool in ["ffmpeg", "opus", "libvpx", "svt-av1", "libaom"] {
+            pins += &format!(
+                "{tool} = \"1.0.0\"\n{tool}-source-sha256 = \"{}\"\n",
+                "0".repeat(64)
+            );
+        }
         fs::write(fixture.path("workspace/.config/dev-tools.toml"), pins).unwrap();
         let mut sdk = "schema = 1\nsdk_version = \"1.0.0\"\n".to_owned();
         for (host, archive) in [
@@ -99,6 +130,8 @@ impl Fixture {
                 .args(["cf"])
                 .arg(self.path("mirror").join(name))
                 .arg("--format=zip");
+        } else if name.ends_with(".tar.bz2") {
+            command.args(["cjf"]).arg(self.path("mirror").join(name));
         } else {
             command.args(["czf"]).arg(self.path("mirror").join(name));
         }
@@ -175,6 +208,29 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
         assert_success(&fixture.run(host, &[]));
         for file in files {
             assert!(fixture.path("local").join(file).is_file(), "{host}: {file}");
+        }
+        if host == "linux-x64" {
+            let prefix = fixture.path("local/valgrind/1.0.0");
+            for (name, directory) in [("valgrind.h", "include"), ("callgrind.h", "callgrind")] {
+                assert_eq!(
+                    fs::read_to_string(prefix.join("include/valgrind").join(name)).unwrap(),
+                    format!("valgrind-1.0.0/{directory}/{name}")
+                );
+            }
+            assert_eq!(
+                fs::read_dir(prefix.join("include/valgrind"))
+                    .unwrap()
+                    .count(),
+                2
+            );
+            assert_eq!(fs::read_dir(&prefix).unwrap().count(), 2);
+            assert_eq!(
+                fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
+                format!(
+                    "valgrind 1.0.0\nlinux-x64\nSHA256={}\n",
+                    fixture.digest("sha256", "valgrind-1.0.0.tar.bz2")
+                )
+            );
         }
         assert!(
             fixture
@@ -267,4 +323,110 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
     assert_success(&output);
     assert!(String::from_utf8_lossy(&output.stdout).contains("Skip chrome-for-testing"));
     assert!(!fixture.path("local/chrome-for-testing").exists());
+}
+
+#[test]
+fn macos_source_tools_are_noops_on_linux_and_windows_in_both_modes() {
+    let fixture = Fixture::new();
+    for host in ["linux-x64", "win-x64"] {
+        for check in [
+            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
+            "-DACACIA_LOCAL_CHECK_ONLY=ON",
+        ] {
+            for tool in ["pkgconf", "ffmpeg"] {
+                assert_success(
+                    &fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]),
+                );
+                assert!(!fixture.path("local").join(tool).exists());
+            }
+        }
+    }
+}
+
+#[test]
+fn source_tool_checks_report_missing_installs_without_writing() {
+    let fixture = Fixture::new();
+    for (host, tool) in [
+        ("osx-arm64", "pkgconf"),
+        ("osx-arm64", "ffmpeg"),
+        ("linux-x64", "valgrind"),
+    ] {
+        let output = fixture.run(
+            host,
+            &[
+                &format!("-DACACIA_LOCAL_TOOLS={tool}"),
+                "-DACACIA_LOCAL_CHECK_ONLY=ON",
+            ],
+        );
+        assert!(!output.status.success());
+        assert!(stderr(&output).contains(&format!("{tool} 1.0.0: missing or stale")));
+        assert!(!fixture.path("local").exists());
+    }
+}
+
+#[test]
+fn client_headers_are_linux_only_in_both_modes() {
+    let fixture = Fixture::new();
+    for host in ["osx-arm64", "win-x64"] {
+        for check in [
+            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
+            "-DACACIA_LOCAL_CHECK_ONLY=ON",
+        ] {
+            let output = fixture.run(host, &["-DACACIA_LOCAL_TOOLS=valgrind", check]);
+            assert_success(&output);
+            assert!(String::from_utf8_lossy(&output.stdout).contains("Skip valgrind: Linux only"));
+            assert!(!fixture.path("local/valgrind").exists());
+            assert!(!fixture.path("local/.staging").exists());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_matching_ffmpeg_receipt_still_requires_a_runnable_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new();
+    let args = [
+        "-DACACIA_LOCAL_TOOLS=ffmpeg",
+        "-DACACIA_LOCAL_CHECK_ONLY=ON",
+    ];
+    let trace = fixture.run(
+        "osx-arm64",
+        &[args[0], args[1], "--trace-expand", "--trace-format=json-v1"],
+    );
+    let receipt = stderr(&trace)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find_map(|row| {
+            (row["cmd"] == "acacia_local_ready" && row["args"][0] == "ffmpeg")
+                .then(|| row["args"][2].as_str().unwrap().to_owned())
+        })
+        .expect("FFmpeg receipt check");
+    let prefix = fixture.path("local/ffmpeg/1.0.0");
+    fs::create_dir_all(prefix.join("bin")).unwrap();
+    fs::write(prefix.join(".acacia-local"), receipt).unwrap();
+    let program = prefix.join("bin/ffmpeg");
+    fs::write(&program, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_success(&fixture.run("osx-arm64", &args));
+    fs::write(&program, "#!/bin/sh\nexit 1\n").unwrap();
+    let broken = fixture.run("osx-arm64", &args);
+    assert!(!broken.status.success());
+    assert!(stderr(&broken).contains("ffmpeg 1.0.0: missing or stale"));
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn cmake_bootstrap_keeps_the_host_command_without_creating_local_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/vendor/cmake.sh");
+    let output = super::line_endings::bash_command()
+        .arg(script.to_string_lossy().replace('\\', "/"))
+        .arg(temp.path())
+        .env("ACACIA_LOCAL_ROOT", temp.path().join("local"))
+        .output()
+        .unwrap();
+    assert_success(&output);
+    assert_eq!(output.stdout, b"cmake\n");
+    assert!(!temp.path().join("local").exists());
 }

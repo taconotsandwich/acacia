@@ -18,7 +18,7 @@ quality-input-controls-diagnostics:
 
 # active toolchain and tool pins
 [private, group("quality")]
-[metadata("id=quality.toolchain-pins", "timeout=300", "host=dev-only-host", "needs=cargo-deny,cargo-hack,cargo-llvm-cov,cargo-machete,cargo-mutants,cargo-nextest,chrome-for-testing,dotnet,kani,miri,node")]
+[metadata("id=quality.toolchain-pins", "timeout=300", "host=dev-only-host", "needs=cargo-deny,cargo-hack,cargo-llvm-cov,cargo-machete,cargo-mutants,cargo-nextest,chrome-for-testing,dotnet,kani,mdbook,miri,node,sccache")]
 quality-toolchain-pins:
     cargo run -p acacia-dev-check --locked -- check toolchain
 

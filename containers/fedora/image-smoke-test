@@ -30,6 +30,8 @@ fi
 : "${ACACIA_IMAGE_ANDROID_NDK:=}" "${ACACIA_IMAGE_GRADLE:=}"
 : "${ACACIA_IMAGE_CHROME_FOR_TESTING:=}"
 : "${ACACIA_IMAGE_LLVMPIPE_MESA:=}" "${ACACIA_IMAGE_LLVMPIPE_LLVM:=}"
+: "${ACACIA_IMAGE_QEMU:=}"
+: "${ACACIA_IMAGE_VALGRIND:=}"
 
 failures=0
 
@@ -101,6 +103,27 @@ llvmpipe_versions() {
     llvm="$(rpm -q --requires mesa-vulkan-drivers | grep -m 1 '^libLLVM')" || return 1
     rpm -q --queryformat 'Mesa %{VERSION}' mesa-vulkan-drivers || return 1
     rpm -q --queryformat ' (LLVM %{VERSION})\n' --whatprovides "$llvm"
+}
+
+valgrind_matches_pin() {
+    local output
+    output="$(valgrind --version)" || return 1
+    if [[ "$output" != "valgrind-$ACACIA_IMAGE_VALGRIND" ]]; then
+        printf 'expected "valgrind-%s" in: %s\n' "$ACACIA_IMAGE_VALGRIND" "$(first_line "$output")"
+        return 1
+    fi
+    printf '%s\n' "$output"
+}
+
+qemu_matches_pin() {
+    local output actual
+    output="$(qemu-system-aarch64 --version)" || return 1
+    actual="$(sed -nE '1s/^QEMU emulator version ([^[:space:]]+).*/\1/p' <<<"$output")"
+    if [[ "$actual" != "$ACACIA_IMAGE_QEMU" ]]; then
+        printf 'expected "QEMU emulator version %s" in: %s\n' "$ACACIA_IMAGE_QEMU" "$(first_line "$output")"
+        return 1
+    fi
+    printf '%s\n' "$output"
 }
 
 # Validate the installed package metadata and payloads without invoking the
@@ -205,7 +228,8 @@ check cmp "" cmp --version
 check flock "" flock --version
 check ip /usr/sbin/ip command -v ip
 check tc /usr/sbin/tc command -v tc
-check qemu "" qemu-system-aarch64 --version
+check qemu "QEMU emulator version $ACACIA_IMAGE_QEMU" qemu_matches_pin
+check valgrind "valgrind-$ACACIA_IMAGE_VALGRIND" valgrind_matches_pin
 # The build sandbox's default seccomp profile blocks unshare. The Containerfile
 # marks only that invocation; normal invocations run the live kernel probes.
 if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then

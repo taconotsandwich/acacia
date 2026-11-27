@@ -20,6 +20,7 @@ use super::{
 /// resources) that needs no Developer ID and no keychain, so the whole pipeline
 /// is testable and locally runnable. A Developer ID is the same path with a
 /// different identity string, not a separate code path.
+#[derive(Debug)]
 pub(crate) struct MacosPackageOptions<'a> {
     /// The codesign identity, e.g. `Developer ID Application: …`, or `-` for
     /// ad-hoc.
@@ -30,10 +31,40 @@ pub(crate) struct MacosPackageOptions<'a> {
     pub(crate) notarize_profile: Option<&'a str>,
 }
 
-impl MacosPackageOptions<'_> {
+impl<'a> MacosPackageOptions<'a> {
+    pub(crate) fn for_install(
+        signing_identity: Option<&'a str>,
+        overrides: &'a acacia_build::EnvOverrides,
+    ) -> Self {
+        Self {
+            signing_identity: signing_identity
+                .or_else(|| nonblank(overrides.codesign_identity.as_deref()))
+                .unwrap_or("-"),
+            notarize_profile: None,
+        }
+    }
+
+    pub(super) fn for_package(
+        signing_identity: Option<&'a str>,
+        notarize_profile: Option<&'a str>,
+        overrides: &'a acacia_build::EnvOverrides,
+    ) -> Result<Self, String> {
+        let mut options = Self::for_install(signing_identity, overrides);
+        options.notarize_profile =
+            notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref()));
+        if options.notarize_profile.is_some() && options.is_ad_hoc() {
+            return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
+        }
+        Ok(options)
+    }
+
     fn is_ad_hoc(&self) -> bool {
         self.signing_identity == "-"
     }
+}
+
+fn nonblank(value: Option<&str>) -> Option<&str> {
+    value.filter(|value| !value.trim().is_empty())
 }
 
 fn package_root(root: &Path) -> PathBuf {
@@ -243,7 +274,9 @@ fn codesign(
 
 fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), String> {
     let Some(profile) = options.notarize_profile else {
-        println!("notarization: skipped (pass --notarize-profile <keychain-profile> to enable)");
+        println!(
+            "notarization: skipped (pass --notarize-profile or set ACACIA_NOTARIZE_PROFILE to enable)"
+        );
         return Ok(());
     };
     require_tool_in_path("xcrun")?;

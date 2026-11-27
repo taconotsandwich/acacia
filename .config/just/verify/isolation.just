@@ -204,7 +204,7 @@ isolation-engine-no-std-bare-linkcheck:
     cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- bare_link::
 
 # engine no_std QEMU boot
-[private, metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=no-std", "probe=qemu", "kind=libtest")]
+[private, metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=linux", "probe=qemu", "kind=libtest")]
 [env("ACACIA_REQUIRE_QEMU", "1")]
 isolation-engine-no-std-qemu-boot:
     cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- qemu_boot::

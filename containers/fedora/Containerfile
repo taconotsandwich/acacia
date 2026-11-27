@@ -133,13 +133,15 @@ RUN set -euo pipefail \
            pin llvmpipe_mesa llvmpipe-mesa dev-tools.toml; \
            pin llvmpipe_llvm llvmpipe-llvm dev-tools.toml; \
        } >llvmpipe.env \
+    && pin qemu qemu dev-tools.toml >qemu.env \
+    && pin valgrind valgrind dev-tools.toml >valgrind.env \
     && { \
            pin rustup rustup dev-tools.toml; \
            pin rustup_sha256 rustup-linux-x64-sha256 dev-tools.toml; \
        } >rustup.env \
     && rust="$(value channel rust-toolchain.toml)" \
     && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
-    && for env in jdk android gradle browser dotnet prebuilt crates miri llvmpipe rustup; do . "./$env.env"; done \
+    && for env in jdk android gradle browser dotnet prebuilt crates miri llvmpipe qemu valgrind rustup; do . "./$env.env"; done \
     && gradle="${gradle_url##*/gradle-}" \
     && gradle="${gradle%-*}" \
     && printf '%s\n' \
@@ -166,6 +168,8 @@ RUN set -euo pipefail \
         "ACACIA_IMAGE_CHROME_FOR_TESTING=$chrome" \
         "ACACIA_IMAGE_LLVMPIPE_MESA=$llvmpipe_mesa" \
         "ACACIA_IMAGE_LLVMPIPE_LLVM=$llvmpipe_llvm" \
+        "ACACIA_IMAGE_QEMU=$qemu" \
+        "ACACIA_IMAGE_VALGRIND=$valgrind" \
         >image.env
 
 # What the tool stages need beyond the base image: gcc links cargo install's
@@ -473,12 +477,14 @@ ENV LANG=en_US.UTF-8 \
 # manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
 # single crate's tests. Drop the manifests the loader can never use.
 #
-# The layer also copies the llvmpipe pins, which nothing in it reads: a Mesa or
-# LLVM pin change then installs the packages again, and dnf --refresh brings
-# the versions the image smoke test checks for, where a cached layer would keep
-# the ones it installed before.
+# The layer also copies the llvmpipe, QEMU and Valgrind pins, which nothing
+# in it reads: a Mesa, LLVM, QEMU or Valgrind pin change installs the packages
+# again. dnf --refresh brings the versions the image smoke test checks for,
+# where a cached layer would keep the ones it installed before.
 COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
 COPY --from=pins /pins/llvmpipe.env /tmp/acacia/llvmpipe.env
+COPY --from=pins /pins/qemu.env /tmp/acacia/qemu.env
+COPY --from=pins /pins/valgrind.env /tmp/acacia/valgrind.env
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     set -euo pipefail \
     && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \

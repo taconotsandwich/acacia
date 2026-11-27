@@ -9,8 +9,10 @@ pub const TOOL_NEEDS: &[&str] = &[
     "cargo-mutants",
     "cargo-nextest",
     "kani",
+    "mdbook",
     "miri",
     "node",
+    "sccache",
     "chrome-for-testing",
 ];
 

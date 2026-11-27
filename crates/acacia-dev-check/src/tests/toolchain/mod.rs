@@ -161,6 +161,7 @@ fn committed_tool_pins_are_non_empty() {
         kani_verifier,
         mdbook,
         miri_toolchain,
+        sccache,
     } = &*PINS;
     for pin in [
         cargo_deny,
@@ -173,6 +174,7 @@ fn committed_tool_pins_are_non_empty() {
         kani_verifier,
         mdbook,
         miri_toolchain,
+        sccache,
     ] {
         assert!(
             !pin.is_empty(),
@@ -192,6 +194,8 @@ fn tools_must_name_their_pin_as_a_whole_word() {
             "cargo-nextest 0.9.144 (9718c77af 2026-09-10)\n",
         ),
         ("just", "1.58.0", "just 1.58.0\n"),
+        ("sccache", "0.19.0", "sccache 0.19.0\n"),
+        ("mdbook", "0.5.4", "mdbook v0.5.4\n"),
     ] {
         assert_eq!(
             check_tool(tool, pin, Ok(output.to_string())),
@@ -214,8 +218,38 @@ fn tools_must_name_their_pin_as_a_whole_word() {
         ("cargo-hack", "0.6.45", "cargo-hack 0.6.450\n"),
         ("cargo-hack", "0.6.45", ""),
         ("just", "1.58.0", "just 1.58.01\n"),
+        ("mdbook", "0.5.4", "mdbook v0.5.40\n"),
+        ("mdbook", "0.5.4", "mdbook v0.5.3\n"),
     ] {
         assert!(check_tool(tool, pin, Ok(output.to_string())).is_err());
+    }
+}
+
+#[test]
+fn standalone_cargo_tools_report_the_pin_and_exact_install_command() {
+    for (tool, pin, other) in [
+        ("just", "1.59.0", "1.58.0"),
+        ("sccache", "0.19.0", "0.20.1"),
+        ("mdbook", "0.5.4", "0.5.3"),
+    ] {
+        let prefix = if tool == "mdbook" { "v" } else { "" };
+        assert_eq!(
+            check_cargo_executable(tool, pin, Ok(format!("{tool} {prefix}{pin}\n"))),
+            Ok(format!("{tool} {pin}"))
+        );
+        assert_eq!(
+            check_cargo_executable(tool, pin, Ok(format!("{tool} {prefix}{other}\n"))),
+            Err(format!(
+                "{tool} {pin}: found {tool_version:?}; cargo install --locked {tool} --version {pin}",
+                tool_version = format!("{tool} {prefix}{other}")
+            ))
+        );
+        assert_eq!(
+            check_cargo_executable(tool, pin, Err("executable missing".into())),
+            Err(format!(
+                "{tool} {pin}: executable missing; cargo install --locked {tool} --version {pin}"
+            ))
+        );
     }
 }
 

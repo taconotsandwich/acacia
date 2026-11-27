@@ -196,7 +196,7 @@ fn build_bundle_with_options(
     require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
     require_headed_app_packages(headed)?;
-    validate_packaging_options(&options, platform, headed)?;
+    let package_options = validate_packaging_options(&options, platform, headed, &overrides)?;
     let app_dir = macos_app_dir(&root);
 
     if options.clean {
@@ -268,7 +268,7 @@ fn build_bundle_with_options(
             options.release,
             &import_worker_bin,
             acacia_build::build::BuildOptions {
-                overrides,
+                overrides: overrides.clone(),
                 ..Default::default()
             },
         )?;
@@ -358,10 +358,7 @@ fn build_bundle_with_options(
             StagedBundle::MacosApp(app) => package_macos_app(
                 &root,
                 app,
-                &MacosPackageOptions {
-                    signing_identity: options.signing_identity(),
-                    notarize_profile: options.notarize_profile.as_deref(),
-                },
+                &package_options.expect("headed macOS package options were validated"),
             )?,
             StagedBundle::Tree(bundle_dir) => package_tarball(&root, bundle_dir, target)?,
         };
@@ -413,11 +410,12 @@ fn remove_alternate_macos_stage(
     }
 }
 
-fn validate_packaging_options(
-    options: &BuildBundleOptions,
+fn validate_packaging_options<'a>(
+    options: &'a BuildBundleOptions,
     platform: HostPlatform,
     headed: bool,
-) -> Result<(), String> {
+    overrides: &'a acacia_build::EnvOverrides,
+) -> Result<Option<MacosPackageOptions<'a>>, String> {
     let has_macos_options =
         options.signing_identity.is_some() || options.notarize_profile.is_some();
     if has_macos_options && !options.package {
@@ -435,10 +433,15 @@ fn validate_packaging_options(
                 .to_string(),
         );
     }
-    if options.notarize_profile.is_some() && options.signing_identity() == "-" {
-        return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
+    if options.package && platform.is_macos() && headed {
+        return MacosPackageOptions::for_package(
+            options.signing_identity.as_deref(),
+            options.notarize_profile.as_deref(),
+            overrides,
+        )
+        .map(Some);
     }
-    Ok(())
+    Ok(None)
 }
 
 fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {

@@ -26,7 +26,7 @@ fn catalog() -> Catalog {
     fs::write(
         catalog.root().join("justfile"),
         r#"[group("environment")]
-[metadata("id=environment.required", "host=any", "timeout=30", "needs=dotnet")]
+[metadata("id=environment.required", "host=any", "timeout=30", "needs=dotnet,mdbook,sccache")]
 required:
     @touch "$RUN_STEPS_STATE/started"
 
@@ -47,23 +47,25 @@ other-host:
 
 #[test]
 fn an_unmet_selected_need_stops_before_any_step_and_names_the_fix_and_step() {
-    let catalog = catalog();
-    let output = catalog
-        .command(&["check", "environment", "--keep-going"])
-        .env("RUN_STEPS_UNMET", "dotnet")
-        .output()
-        .unwrap();
-    assert_exit(&output, 1);
-    for expected in [
-        "dotnet",
-        "fixture tool is missing",
-        "install fixture tool",
-        "environment.required",
-    ] {
-        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+    for need in ["dotnet", "mdbook", "sccache"] {
+        let catalog = catalog();
+        let output = catalog
+            .command(&["check", "environment", "--keep-going"])
+            .env("RUN_STEPS_UNMET", need)
+            .output()
+            .unwrap();
+        assert_exit(&output, 1);
+        for expected in [
+            need,
+            "fixture tool is missing",
+            "install fixture tool",
+            "environment.required",
+        ] {
+            assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+        }
+        assert!(ran(&output).is_empty());
+        assert!(catalog.state("started").is_none());
     }
-    assert!(ran(&output).is_empty());
-    assert!(catalog.state("started").is_none());
 }
 
 #[test]
@@ -87,6 +89,13 @@ fn unselected_and_other_host_needs_do_not_block_the_run() {
 #[test]
 fn met_needs_allow_the_selected_steps_to_run() {
     let catalog = catalog();
+    let output = catalog.run(&["plan", "environment", "--json"]);
+    assert_exit(&output, 0);
+    let plan: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        plan["steps"][0]["needs"],
+        json!(["dotnet", "mdbook", "sccache"])
+    );
     let output = catalog.run(&["check", "environment"]);
     assert_exit(&output, 0);
     assert!(stdout(&output).contains("satisfy environment requirements"));

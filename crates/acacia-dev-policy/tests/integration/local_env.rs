@@ -1,11 +1,34 @@
-//! `.config/just/local-env` puts this checkout's pinned local/ tools first on
-//! PATH.
+//! Literal recipe defaults and this checkout's receipted local/ tools.
+
+mod inventory;
+mod pins;
+mod reader;
 
 use std::{
+    collections::BTreeMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn defaults() -> BTreeMap<String, String> {
+    let mut values = BTreeMap::new();
+    for line in fs::read_to_string(root().join(".env")).unwrap().lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once('=').expect("KEY=value");
+        assert!(
+            values.insert(key.to_owned(), value.to_owned()).is_none(),
+            "repeated {key}"
+        );
+    }
+    values
+}
 
 /// Forward slashes, as Bash on Windows reads them.
 fn slashed(path: &Path) -> String {
@@ -20,16 +43,19 @@ impl Checkout {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("checkout");
-        fs::create_dir_all(root.join(".config")).unwrap();
+        fs::create_dir_all(&root).unwrap();
         fs::write(
-            root.join(".config/dev-tools.toml"),
-            "chrome-for-testing = \"3.0.0\"\njq = \"4.0.0\"\nnode = \"2.0.0\"\n",
-        )
-        .unwrap();
-        fs::create_dir_all(root.join("crates/acacia-scripting-build")).unwrap();
-        fs::write(
-            root.join("crates/acacia-scripting-build/dotnet-sdk.toml"),
-            "schema = 1\nsdk_version = \"1.0.0\"\n",
+            root.join(".env"),
+            "ACACIA_LOCAL_PATH_MACOS=dotnet/1.0.0/:node/2.0.0/bin:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_MACOS=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_MACOS=chrome-for-testing/3.0.0/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing\n\
+             ACACIA_LOCAL_PATH_LINUX=dotnet/1.0.0/:node/2.0.0/bin:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_LINUX=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_LINUX=chrome-for-testing/3.0.0/chrome\n\
+             ACACIA_LOCAL_C_INCLUDE_PATH_LINUX=valgrind/5.0.0/include\n\
+             ACACIA_LOCAL_PATH_WINDOWS=dotnet/1.0.0/:node/2.0.0/:jq/4.0.0/\n\
+             ACACIA_LOCAL_DOTNET_ROOT_WINDOWS=dotnet/1.0.0/\n\
+             ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_WINDOWS=chrome-for-testing/3.0.0/chrome.exe\n",
         )
         .unwrap();
         fs::write(
@@ -60,6 +86,7 @@ cygpath() {
             "node/1.9.0",
             "jq/4.0.0",
             "chrome-for-testing/3.0.0",
+            "valgrind/5.0.0",
         ] {
             let folder = self.local().join(folder);
             fs::create_dir_all(&folder).unwrap();
@@ -68,20 +95,28 @@ cygpath() {
     }
 
     fn command(&self, os: &str) -> Command {
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
-        let mut command = super::line_endings::bash_command();
-        command
-            .args([
-                "-ec",
-                r#"
+        self.shell(
+            os,
+            r#"
 before=$PATH
 . "$1"
 acacia_local_env "$2"
 printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TESTING_PATH-unset}"
 "#,
-                "local-env",
-            ])
-            .arg(slashed(&script))
+        )
+    }
+
+    fn shell(&self, os: &str, script: &str) -> Command {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
+        let mut command = super::line_endings::bash_command();
+        for (key, _) in std::env::vars_os() {
+            if key.to_string_lossy().starts_with("ACACIA_LOCAL_") {
+                command.env_remove(key);
+            }
+        }
+        command
+            .args(["-ec", script, "local-env"])
+            .arg(slashed(&source))
             .arg(slashed(&self.dir.path().join("checkout")))
             .env("BASH_ENV", slashed(&self.dir.path().join("startup.sh")))
             .env("LOCAL_OS", os)
@@ -90,6 +125,9 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("ACACIA_CHECK_UNIT")
             .env_remove("ACACIA_CHROME_FOR_TESTING_PATH")
             .env_remove("DOTNET_ROOT")
+            .env_remove("PKG_CONFIG")
+            .env_remove("PKG_CONFIG_PATH")
+            .env_remove("C_INCLUDE_PATH")
             .stdin(Stdio::null());
         command
     }
@@ -162,6 +200,117 @@ fn nothing_changes_without_fetched_tools_or_on_ci_workers() {
     let mut command = checkout.command("Linux");
     command.env("ACACIA_CHECK_UNIT", "1");
     assert_eq!(stdout(command), "\nunset\nunset\n");
+}
+
+#[test]
+fn another_pin_or_an_unreceipted_folder_never_counts() {
+    let checkout = Checkout::new();
+    checkout.fetch();
+    fs::remove_file(checkout.local().join("node/2.0.0/.acacia-local")).unwrap();
+    let local = slashed(&checkout.local());
+    let output = stdout(checkout.command("Linux"));
+    assert!(output.starts_with(&format!("{local}/dotnet/1.0.0:{local}/jq/4.0.0:\n")));
+    assert!(!output.contains("node/"));
+}
+
+#[test]
+fn macos_selects_local_pkgconf_and_prepends_only_receipted_ffmpeg_metadata() {
+    let checkout = Checkout::new();
+    let root = checkout.dir.path().join("checkout");
+    let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
+    defaults += "ACACIA_LOCAL_PKG_CONFIG_MACOS=pkgconf/5.0.0/bin/pkg-config\n\
+                 ACACIA_LOCAL_PKG_CONFIG_PATH_MACOS=ffmpeg/6.0.0/lib/pkgconfig\n";
+    fs::write(root.join(".env"), defaults).unwrap();
+    for prefix in ["pkgconf/5.0.0", "ffmpeg/6.0.0"] {
+        fs::create_dir_all(checkout.local().join(prefix)).unwrap();
+        fs::write(
+            checkout.local().join(prefix).join(".acacia-local"),
+            "receipt",
+        )
+        .unwrap();
+    }
+    let script = r#". "$1"
+acacia_local_env "$2"
+printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
+"#;
+    let local = slashed(&checkout.local());
+    let mut macos = checkout.shell("Darwin", script);
+    macos.env("PKG_CONFIG_PATH", "/host/pkgconfig");
+    assert_eq!(
+        stdout(macos),
+        format!(
+            "{local}/pkgconf/5.0.0/bin/pkg-config\n{local}/ffmpeg/6.0.0/lib/pkgconfig:/host/pkgconfig\n"
+        )
+    );
+    fs::remove_file(checkout.local().join("ffmpeg/6.0.0/.acacia-local")).unwrap();
+    let mut missing = checkout.shell("Darwin", script);
+    missing.env("PKG_CONFIG_PATH", "/host/pkgconfig");
+    assert_eq!(
+        stdout(missing),
+        format!("{local}/pkgconf/5.0.0/bin/pkg-config\n/host/pkgconfig\n")
+    );
+    for (os, unit) in [
+        ("Linux", false),
+        ("MINGW64_NT-10.0", false),
+        ("Darwin", true),
+    ] {
+        let mut other = checkout.shell(os, script);
+        other
+            .env("PKG_CONFIG", "/host/pkg-config")
+            .env("PKG_CONFIG_PATH", "/host/pkgconfig");
+        if os.starts_with("MINGW") {
+            other.env("ACACIA_LOCAL_ROOT", "C:/local");
+        }
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/pkg-config\n/host/pkgconfig\n");
+    }
+}
+
+#[test]
+fn linux_prepends_and_exports_only_receipted_client_headers() {
+    let checkout = Checkout::new();
+    let script = r#". "$1"
+acacia_local_env "$2"
+printenv C_INCLUDE_PATH || printf 'unset\n'
+"#;
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n");
+    let mut missing = checkout.shell("Linux", script);
+    missing.env("C_INCLUDE_PATH", "/host/include");
+    assert_eq!(stdout(missing), "/host/include\n");
+    checkout.fetch();
+    let local = slashed(&checkout.local());
+    assert_eq!(
+        stdout(checkout.shell("Linux", script)),
+        format!("{local}/valgrind/5.0.0/include\n")
+    );
+    let mut linux = checkout.shell("Linux", script);
+    linux.env("C_INCLUDE_PATH", "/host/include:/extra/include");
+    assert_eq!(
+        stdout(linux),
+        format!("{local}/valgrind/5.0.0/include:/host/include:/extra/include\n")
+    );
+    for (os, unit) in [
+        ("Darwin", false),
+        ("MINGW64_NT-10.0", false),
+        ("Linux", true),
+    ] {
+        let mut other = checkout.shell(os, script);
+        other.env("C_INCLUDE_PATH", "/host/include");
+        if os.starts_with("MINGW") {
+            other.env("ACACIA_LOCAL_ROOT", "C:/local");
+        }
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/include\n");
+    }
+    fs::remove_file(checkout.local().join("valgrind/5.0.0/.acacia-local")).unwrap();
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n");
+    let mut unreceipted = checkout.shell("Linux", script);
+    unreceipted.env("C_INCLUDE_PATH", "/host/include");
+    assert_eq!(stdout(unreceipted), "/host/include\n");
 }
 
 #[cfg(unix)]

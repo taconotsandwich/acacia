@@ -51,6 +51,18 @@ fn missing_non_rust_tools_point_at_vendor_tools() {
 }
 
 #[test]
+fn standalone_cargo_tools_are_known_needs_with_pinned_install_hints() {
+    let pins = ToolchainPins::load(&acacia_dev_support::workspace_root().unwrap()).unwrap();
+    for (tool, pin) in [("sccache", &PINS.sccache), ("mdbook", &PINS.mdbook)] {
+        validate(&[tool.to_owned()]).unwrap();
+        assert_eq!(
+            fix(tool, &pins),
+            format!("cargo install --locked {tool} --version {pin}")
+        );
+    }
+}
+
+#[test]
 fn the_environment_subcommand_rejects_unknown_needs() {
     assert!(
         crate::run(vec!["check".into(), "environment".into(), "unknown".into()])

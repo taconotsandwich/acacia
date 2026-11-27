@@ -8,27 +8,32 @@ vendor *args:
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} vendor "$0" "$@"; done
+    cmake=$(/bin/sh {{ quote(justfile_directory() / ".config/vendor/cmake.sh") }} {{ quote(justfile_directory()) }})
     what=all
     case "${1-}" in sources | tools) what=$1; shift ;; esac
-    case "$what" in all | sources) cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }} ;; esac
-    case "$what" in all | tools) cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }} ;; esac
+    case "$what" in all | sources) "$cmake" "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }} ;; esac
+    case "$what" in all | tools) "$cmake" "$@" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }} ;; esac
 
 # Fetch the vendored sources only when they are missing or no longer match their pins.
 [private]
 vendor-ready:
     #!/bin/sh
+    set -eu
+    cmake=$(/bin/sh {{ quote(justfile_directory() / ".config/vendor/cmake.sh") }} {{ quote(justfile_directory()) }})
     sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
-    cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
+    "$cmake" -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec "$cmake" -P "$sources"
 
 # Fetch the named local/ tools only when they are missing or no longer match their pins.
 [private]
 local-ready +tools:
     #!/bin/sh
+    set -eu
     # CI workers bring their own tools.
     [ "${ACACIA_CHECK_UNIT-}" != 1 ] || exit 0
+    cmake=$(/bin/sh {{ quote(justfile_directory() / ".config/vendor/cmake.sh") }} {{ quote(justfile_directory()) }})
     tools=$(printf '%s;' "$@")
     set -- "-DACACIA_LOCAL_TOOLS=${tools%;}" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }}
-    cmake -DACACIA_LOCAL_CHECK_ONLY=ON "$@" >/dev/null 2>&1 || exec cmake "$@"
+    "$cmake" -DACACIA_LOCAL_CHECK_ONLY=ON "$@" >/dev/null 2>&1 || exec "$cmake" "$@"
 
 import ".config/just/deps.just"
 import ".config/just/lint.just"
@@ -57,7 +62,7 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq")
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg" "valgrind")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
@@ -113,18 +118,22 @@ inspect *args:
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
 [group("performance")]
-bench *args:
+bench *args: (local-ready "valgrind")
     #!/usr/bin/env bash
     set -euo pipefail
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bench "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
-bundle *args:
+bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-dev-bundle --locked --features acacia-ui,scripting-rs -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
