@@ -338,7 +338,7 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
 }
 
 fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
-    if !std::env::args().any(|argument| argument == "--bench") {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_none() {
         return;
     }
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])

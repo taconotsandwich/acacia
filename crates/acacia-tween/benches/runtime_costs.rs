@@ -53,7 +53,7 @@ fn tick(world: &mut World) {
 }
 
 fn suite(c: &mut Criterion<Instructions>) {
-    if !std::env::args().any(|argument| argument == "--bench") {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_none() {
         return;
     }
     let samples =
