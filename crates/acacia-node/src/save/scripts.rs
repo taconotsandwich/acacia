@@ -7,145 +7,21 @@ pub(super) fn collect_script_tables(
     entity: Entity,
     node_id: Uuid,
 ) -> Result<acacia_binary::Table, NodeError> {
-    let mut scripts = acacia_binary::Table::new();
+    let hooks = world
+        .get_resource::<ManagedScriptFieldReaders>()
+        .map(|hooks| *hooks);
+    let mut scripts = if let Some(hooks) = hooks {
+        (hooks.collect)(world, entity).map_err(|error| NodeError::ScriptStorage {
+            node: node_id,
+            script: error.script,
+            message: error.message,
+        })?
+    } else {
+        acacia_binary::Table::new()
+    };
     let strict_reference_graph = world
         .get_component::<ScriptReferenceTable>(entity)
         .is_some_and(|table| !table.is_empty());
-
-    if let Some(store) = world.get_resource::<ManagedScriptStore>() {
-        for (script_type_id, script) in store.scripts_for_entity(entity) {
-            let script_label = format!("{:#018x}", script_type_id.0);
-            let stm =
-                world
-                    .get_resource::<ScriptTypeMap>()
-                    .ok_or_else(|| NodeError::ScriptStorage {
-                        node: node_id,
-                        script: script_label.clone(),
-                        message: "the managed script type registry is absent".to_string(),
-                    })?;
-            let script_name =
-                stm.type_name(script_type_id)
-                    .ok_or_else(|| NodeError::ScriptStorage {
-                        node: node_id,
-                        script: script_label.clone(),
-                        message: "the live store entry is not registered".to_string(),
-                    })?;
-            let field_map = world.get_resource::<FieldMapResource>().ok_or_else(|| {
-                NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: "the authoritative field map is absent".to_string(),
-                }
-            })?;
-            let entry =
-                field_map
-                    .get_by_id(script_type_id.0)
-                    .ok_or_else(|| NodeError::ScriptStorage {
-                        node: node_id,
-                        script: script_name.to_string(),
-                        message: "the authoritative field-map layout is absent".to_string(),
-                    })?;
-            let info = stm
-                .get(script_type_id)
-                .expect("registered script type has metadata");
-            let packet_layout = field_map
-                .script_packet_layout_id(script_type_id.0)
-                .map_err(|message| NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: format!("the authoritative packet metadata is invalid: {message}"),
-                })?;
-            let field_map_name_matches = field_map
-                .get_by_name(script_name)
-                .is_some_and(|named| named.type_id == script_type_id.0);
-            let layout_matches = packet_layout == info.layout_fingerprint
-                && info.layout_fingerprint == entry.layout_fingerprint
-                && info.user_field_size == entry.blob_size as usize
-                && info.field_blob_alignment == entry.blob_alignment as usize
-                && info.field_blob_size == script.fixed_fields().len()
-                && field_map_name_matches;
-            if !layout_matches {
-                return Err(NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: "the live fixed-field storage does not match the registered field-map layout"
-                        .to_string(),
-                });
-            }
-
-            let mut fields = blob_to_value_table(script.fixed_fields(), &entry.fields);
-            let omitted_fixed = entry
-                .fields
-                .iter()
-                .find(|field| !fields.contains_key(&field.name));
-            if let Some(field) = omitted_fixed {
-                return Err(NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: format!(
-                        "fixed field {:?} could not be encoded from live storage",
-                        field.name
-                    ),
-                });
-            }
-            if fields.len() != entry.fields.len() {
-                return Err(NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: "the authoritative fixed-field layout contains duplicate field names"
-                        .to_string(),
-                });
-            }
-            let dynamic = store
-                .dynamic_fields(entity)
-                .expect("managed script entity owns dynamic field storage");
-            if let Some((unknown, _)) = dynamic
-                .iter_script(script_type_id.0)
-                .find(|(name, _)| !entry.dynamic_fields.iter().any(|field| field.name == *name))
-            {
-                return Err(NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message: format!(
-                        "stored dynamic field {unknown:?} has no authoritative field-map layout"
-                    ),
-                });
-            }
-
-            for field in &entry.dynamic_fields {
-                let Some(value) = dynamic.get(script_type_id.0, &field.name) else {
-                    continue;
-                };
-                let toml_value = dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
-                    NodeError::ScriptStorage {
-                        node: node_id,
-                        script: script_name.to_string(),
-                        message: format!(
-                            "stored dynamic field {:?} does not match its authoritative layout",
-                            field.name
-                        ),
-                    }
-                })?;
-                fields.insert(field.name.clone(), toml_value);
-            }
-            set_component_table_enabled(
-                &mut fields,
-                acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
-            );
-            if scripts
-                .insert(script_name.to_string(), acacia_binary::Value::Table(fields))
-                .is_some()
-            {
-                return Err(NodeError::ScriptStorage {
-                    node: node_id,
-                    script: script_name.to_string(),
-                    message:
-                        "multiple live store entries resolve to the same canonical script name"
-                            .to_string(),
-                });
-            }
-        }
-    }
 
     super::native_scripts::collect_native_script_tables(world, entity, node_id, &mut scripts)?;
 
@@ -217,41 +93,17 @@ pub(super) fn collect_script_tables(
                             .to_string(),
                     ));
                 }
-                if let Some(store) = world.get_resource::<ManagedScriptStore>()
-                    && let Some(dynamic) = store.dynamic_fields(entity)
-                {
-                    if let Some((unknown, _)) =
-                        dynamic.iter_script(entry.type_id).find(|(name, _)| {
-                            !entry.dynamic_fields.iter().any(|field| field.name == *name)
-                        })
-                    {
-                        return Err(pending_script_storage_error(
-                            node_id,
-                            script_name,
-                            strict_reference_graph,
-                            format!(
-                                "stored dynamic field {unknown:?} has no authoritative field-map layout"
-                            ),
-                        ));
-                    }
-                    for field in &entry.dynamic_fields {
-                        let Some(value) = dynamic.get(entry.type_id, &field.name) else {
-                            continue;
-                        };
-                        let value =
-                                dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
-                                    pending_script_storage_error(
-                                        node_id,
-                                        script_name,
-                                        strict_reference_graph,
-                                        format!(
-                                            "stored dynamic field {:?} does not match its authoritative layout",
-                                            field.name
-                                        ),
-                                    )
-                                })?;
-                        fields.insert(field.name.clone(), value);
-                    }
+                if let Some(hooks) = hooks {
+                    (hooks.collect_dynamic)(world, entity, entry, &mut fields).map_err(
+                        |message| {
+                            pending_script_storage_error(
+                                node_id,
+                                script_name,
+                                strict_reference_graph,
+                                message,
+                            )
+                        },
+                    )?;
                 }
                 set_component_table_enabled(&mut fields, pending_enabled);
                 scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));

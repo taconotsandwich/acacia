@@ -4487,6 +4487,7 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
+ "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-zone",

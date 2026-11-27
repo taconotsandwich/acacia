@@ -299,7 +299,6 @@ _lint-runtime *args:
         --features acacia-net/native-script-replication \
         --features acacia-node/authoring \
         --features acacia-node/dimension-2d \
-        --features acacia-node/script-spawn \
         --features acacia-node/scripting \
         --features acacia-node/std \
         --features acacia-post/post3d \

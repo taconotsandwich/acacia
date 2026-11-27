@@ -62,6 +62,8 @@ mod managed_packet_identity;
 #[cfg(feature = "managed")]
 pub mod managed_phase_dispatch;
 #[cfg(feature = "managed")]
+pub mod managed_script_fields;
+#[cfg(feature = "managed")]
 pub mod managed_script_store;
 pub mod native_script_claims;
 #[doc(hidden)]

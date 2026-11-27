@@ -42,9 +42,9 @@ isolation-node-scripting-only-tests:
 
 # node spawn tests without the 3D package
 [private, group("feature-isolation")]
-[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=per-host", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
-    cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
+    cargo test --locked -p acacia-scripting-ffi --no-default-features --features dimension-2d --test integration script_spawn::
 
 # node-file users checked in one build with acacia-node's default features
 [private, group("feature-isolation")]

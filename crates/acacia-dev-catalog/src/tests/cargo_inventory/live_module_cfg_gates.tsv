@@ -110,7 +110,6 @@ acacia-net	integration	schedule_ordering	all(+authority,+interest,+interpolation
 acacia-net	integration	w45_review	all(+authority,+interest,+replication)
 acacia-node	integration	phase_gate	+authoring
 acacia-node	integration	rust_scripting_boundary	all(+dimension-2d,+scripting)
-acacia-node	integration	script_spawn	+script-spawn
 acacia-node	integration	transform_2d_node	+authoring
 acacia-obj	integration	mesh_feature	+mesh
 acacia-post	integration	froxel_coverage_property	+post3d

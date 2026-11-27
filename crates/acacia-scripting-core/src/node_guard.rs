@@ -21,7 +21,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ecs::resource::Resource;
+use acacia_ecs::node_guard::NodeGuardHooks;
 
 /// Wire code for a general node (no transform of any kind). Mirrors
 /// `acacia_node::NodeDimension::General as u8`.
@@ -31,24 +31,8 @@ pub const DIMENSION_2D: u8 = 1;
 /// Wire code for a 3D node. Mirrors `acacia_node::NodeDimension::D3 as u8`.
 pub const DIMENSION_3D: u8 = 2;
 
-/// Resolves an entity's node-dimension wire code, or `None` when the entity is
-/// dead or carries no marker.
-pub type NodeDimensionLookupFn = fn(&World, Entity) -> Option<u8>;
-
-/// Decides whether a child of one dimension wire code may hang off a parent
-/// of another.
-pub type DimensionEdgeRuleFn = fn(child: u8, parent: u8) -> bool;
-
 /// The node kind rules of one world, inserted by `acacia-node` when it sets
 /// the world up. Every guard here reads them from the world it checks.
-#[derive(Clone, Copy)]
-pub struct NodeGuardHooks {
-    pub dimension_lookup: NodeDimensionLookupFn,
-    pub edge_rule: DimensionEdgeRuleFn,
-}
-
-impl Resource for NodeGuardHooks {}
-
 fn hooks(world: &World) -> Option<NodeGuardHooks> {
     world.get_resource::<NodeGuardHooks>().map(|hooks| *hooks)
 }

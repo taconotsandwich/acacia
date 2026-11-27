@@ -44,8 +44,6 @@ mod reference_persistence;
 pub mod registry;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod save;
-#[cfg(feature = "script-spawn")]
-pub mod script_spawn;
 
 pub use acacia_api_desc::EditorIcons;
 pub use acacia_derive::NodeComponent;

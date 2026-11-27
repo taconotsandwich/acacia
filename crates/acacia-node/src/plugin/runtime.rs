@@ -54,7 +54,6 @@ pub fn register_node_runtime_components(world: &mut World) {
 /// scripting-core dimension guard. `None` means the entity is dead or carries
 /// no marker (a raw, non-node ECS entity), which the guard treats as
 /// unconstrained.
-#[cfg(feature = "scripting")]
 fn lookup_node_dimension_code(world: &World, entity: Entity) -> Option<u8> {
     node_dimension(world, entity).map(NodeDimension::as_u8)
 }
@@ -76,7 +75,6 @@ macro_rules! transform_descriptor {
 
 /// [`validate_dimension_edge_kinds`] over wire codes, for the scripting-core
 /// parent guard. An unknown code is refused.
-#[cfg(feature = "scripting")]
 fn dimension_edge_allowed(child: u8, parent: u8) -> bool {
     match (
         NodeDimension::from_u8(child),
@@ -95,12 +93,14 @@ pub fn ensure_node_runtime(world: &mut World) {
     // Give this world the authoritative dimension lookup and edge rule so the
     // scripting-core write paths (deferred flush, immediate transform/parent
     // setters) consult the marker before inserting a transform or wiring a
-    // parent edge. Idempotent. Without the `scripting` feature there are no
-    // scripting-core write paths to guard, so nothing is inserted.
-    #[cfg(feature = "scripting")]
-    world.insert_resource(acacia_scripting_core::node_guard::NodeGuardHooks {
+    // parent edge. Preserve the command owner's pending lookup on repeated setup.
+    let pending_dimension_lookup = world
+        .get_resource::<acacia_ecs::node_guard::NodeGuardHooks>()
+        .and_then(|hooks| hooks.pending_dimension_lookup);
+    world.insert_resource(acacia_ecs::node_guard::NodeGuardHooks {
         dimension_lookup: lookup_node_dimension_code,
         edge_rule: dimension_edge_allowed,
+        pending_dimension_lookup,
     });
 
     let mut registry = world
@@ -239,9 +239,8 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
     if let Some(dimension) = world.get_component::<NodeDimension>(entity) {
         return Some(*dimension);
     }
-    #[cfg(feature = "scripting")]
     if let Some(dimension) =
-        acacia_scripting_core::script_commands::pending_node_dimension(world, entity)
+        acacia_ecs::node_guard::NodeGuardHooks::pending_dimension(world, entity)
     {
         return NodeDimension::from_u8(dimension);
     }

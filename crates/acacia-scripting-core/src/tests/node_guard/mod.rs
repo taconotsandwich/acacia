@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_ecs::node_guard::NodeDimensionLookupFn;
 
 // A test-local marker mirroring NodeDimension's repr(u8) so these unit tests
 // can exercise the rule logic without depending on acacia-node (which would
@@ -35,6 +36,7 @@ pub(crate) fn test_hooks(lookup: NodeDimensionLookupFn) -> NodeGuardHooks {
     NodeGuardHooks {
         dimension_lookup: lookup,
         edge_rule: stand_in_edge_rule,
+        pending_dimension_lookup: None,
     }
 }
 
@@ -134,6 +136,7 @@ fn hooks_belong_to_the_world_that_holds_them() {
     strict.insert_resource(NodeGuardHooks {
         dimension_lookup: test_lookup,
         edge_rule: refuse_every_edge,
+        pending_dimension_lookup: None,
     });
     strict.register_component::<TestDim>("TestDim");
     let strict_d3 = spawn_dim(&mut strict, DIMENSION_3D);

@@ -42,15 +42,15 @@ net-script-clock-dispatch:
 
 # Rust-only deferred node asset spawning
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.node-commands-native", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=net.node-commands-native", "timeout=600", "host=per-host", "kind=libtest")]
 net-node-commands-native:
-    cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d,dimension-3d --test integration script_spawn::
+    cargo test --locked -p acacia-scripting-ffi --no-default-features --features dimension-2d,dimension-3d --test integration script_spawn::
 
 # managed deferred node asset spawning
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.node-commands-managed", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=net.node-commands-managed", "timeout=600", "host=per-host", "kind=libtest")]
 net-node-commands-managed:
-    cargo test --locked -p acacia-node --features script-spawn --test integration script_spawn::
+    cargo test --locked -p acacia-scripting-ffi --features dimension-2d,dimension-3d --test integration script_spawn::
 
 # native script asset operations and deferred spawning
 [private, group("network-integration"), group("network-fast")]

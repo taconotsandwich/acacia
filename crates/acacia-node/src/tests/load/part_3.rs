@@ -249,43 +249,21 @@ fn add_orphan_self_cycle(table: &mut acacia_scripting_core::ScriptReferenceTable
 }
 
 #[cfg(feature = "managed-scripting")]
-fn install_live_existing_native_reference_owner(world: &mut World, entity: acacia_core::Entity) {
-    use acacia_scripting_core::{
-        CallbackMask, FfiEntity, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot,
-        ScriptTypeId, ScriptTypeMap,
-    };
+fn install_live_existing_native_reference_owner(world: &mut World) {
+    use acacia_scripting_core::managed_script_fields::ManagedScriptFieldReaders;
 
-    let root = 4u64.to_le_bytes();
-    let mut script_types = ScriptTypeMap::new();
-    let script_type_id = ScriptTypeId(REFERENCE_SCRIPT_TYPE);
-    let field_map = world
-        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        .expect("reference script metadata must be installed before registration");
-    let layout_fingerprint = field_map
-        .get_by_id(script_type_id.0)
-        .map(|entry| entry.layout_fingerprint)
-        .expect("reference script metadata must be installed before registration");
-    drop(field_map);
-    script_types.register(
-        script_type_id,
-        REFERENCE_SCRIPT_NAME.to_string(),
-        layout_fingerprint,
-        CallbackMask::ALL,
-    );
-    script_types.register_field_blob(script_type_id, 8, 8, 8);
-    world.insert_resource(script_types);
-
-    let slot = ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::ALL);
-    let mut store = ManagedScriptStore::new();
-    store
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, root.to_vec()),
-            root.len(),
-        )
-        .unwrap();
-    world.insert_resource(store);
+    world.insert_resource(ManagedScriptFieldReaders {
+        collect: |world, _| {
+            let field_map = world.resource::<acacia_scripting_core::field_map::FieldMapResource>();
+            let entry = field_map.get_by_id(REFERENCE_SCRIPT_TYPE).unwrap();
+            let fields = acacia_scripting_core::field_map::blob_to_value_table(
+                &4u64.to_le_bytes(), &entry.fields,
+            );
+            Ok([(REFERENCE_SCRIPT_NAME.to_string(), acacia_binary::Value::Table(fields))]
+                .into_iter().collect())
+        },
+        collect_dynamic: |_, _, _, _| Ok(()),
+    });
 }
 
 #[cfg(feature = "managed-scripting")]
@@ -316,7 +294,7 @@ fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
                     .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
                     .unwrap()
                     .insert_existing_native(REFERENCE_SCRIPT_NAME.to_string());
-                install_live_existing_native_reference_owner(&mut world, entity);
+                install_live_existing_native_reference_owner(&mut world);
             }
             _ => unreachable!(),
         }

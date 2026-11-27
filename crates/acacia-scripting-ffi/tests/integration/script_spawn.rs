@@ -1,12 +1,12 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_node::script_spawn::enqueue_node_file;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension};
 use acacia_scripting_core::script_commands::{
     CoreCommand, DeferredWorldScope, flush_core_commands, push_command,
 };
 use acacia_scripting_core::{StatusCode, spawn::SpawnOptions};
+use acacia_scripting_ffi::script_spawn::enqueue_node_file;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use uuid::Uuid;
 
@@ -15,20 +15,8 @@ fn file() -> NodeFile {
     let nodes = [(root, None), (Uuid::from_u128(11), Some(root))]
         .into_iter()
         .map(|(id, parent)| acacia_node::NodeData {
-            id,
-            name: "Node".into(),
-            order: 0,
             parent,
-            dimension: Some("general".into()),
-            #[cfg(feature = "dimension-2d")]
-            transform_2d: None,
-            #[cfg(feature = "dimension-3d")]
-            transform_3d: None,
-            components: Default::default(),
-            scripts: Default::default(),
-            refs: Default::default(),
-            instance: None,
-            overrides: None,
+            ..acacia_node::NodeData::general(id, "Node")
         })
         .collect();
     NodeFile {

@@ -36,6 +36,7 @@ pub mod event;
 pub mod hierarchy;
 mod id_map;
 pub mod multi_instance;
+pub mod node_guard;
 mod owned_value;
 pub mod query;
 pub mod resource;
