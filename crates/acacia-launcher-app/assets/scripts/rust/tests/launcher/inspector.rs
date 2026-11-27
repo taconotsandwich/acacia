@@ -32,12 +32,10 @@ fn folder_picker_result_updates_the_authored_form_and_survives_document_reload()
 #[test]
 fn icon_buttons_say_what_they_do() {
     let mut fixture = Fixture::new();
-    for (id, words) in [
-        ("refresh", "Refresh project list"),
-        ("browse-external", "Browse for folder"),
-    ] {
-        assert_eq!(fixture.hint(fixture.element(id)).as_deref(), Some(words), "{id}");
-    }
+    assert_eq!(
+        fixture.hint(fixture.element("browse-external")).as_deref(),
+        Some("Browse for folder")
+    );
     let project = {
         let state = fixture.app.world.resource_mut::<LauncherState>();
         let project = state.controller.create("first").unwrap();

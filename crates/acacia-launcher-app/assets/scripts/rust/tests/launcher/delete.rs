@@ -102,7 +102,7 @@ fn delete_asks_a_native_dialog_what_to_remove() {
 
     register(&mut fixture);
     fs::rename(&moved, outside.join("gone")).unwrap();
-    fixture.click(fixture.element("refresh"));
+    fixture.refocus();
     let request = ask(&mut fixture, &moved);
     let name = &request.name;
     assert_eq!(
@@ -184,7 +184,7 @@ fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
     let loose = fixture.directory.path().join("projects").join("loose");
     fs::create_dir_all(&loose).unwrap();
     fs::write(loose.join("acacia.toml"), "").unwrap();
-    fixture.click(fixture.element("refresh"));
+    fixture.refocus();
     let request = ask(&mut fixture, &loose);
     let gone = fixture.directory.path().join("gone");
     fs::rename(&loose, &gone).unwrap();

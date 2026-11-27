@@ -8,9 +8,10 @@ use std::{
 
 use super::*;
 
-fn create(fixture: &mut Fixture, name: &str) -> PathBuf {
+pub(crate) fn create(fixture: &mut Fixture, name: &str) -> PathBuf {
     let path = {
         let state = fixture.app.world.resource_mut::<LauncherState>();
+        state.controller.start_create().unwrap();
         let path = state.controller.create(name).unwrap().path;
         state.revision += 1;
         path
@@ -19,7 +20,7 @@ fn create(fixture: &mut Fixture, name: &str) -> PathBuf {
     path
 }
 
-fn select(fixture: &mut Fixture, path: &Path) {
+pub(crate) fn select(fixture: &mut Fixture, path: &Path) {
     fixture.click(fixture.item("projects", path.to_str().unwrap(), "project-card"));
 }
 
@@ -49,7 +50,7 @@ fn detail_status_warns_until_a_valid_project_is_selected() {
     assert!(!has_class(&fixture, status, "warn"), "create mode");
     fixture.click(fixture.element("cancel-create"));
     fs::rename(&first, fixture.directory.path().join("gone")).unwrap();
-    fixture.click(fixture.element("refresh"));
+    fixture.refocus();
     select(&mut fixture, &first);
     assert!(has_class(&fixture, status, "warn"), "missing selection");
 }
@@ -123,7 +124,7 @@ fn a_failed_add_existing_still_rescans_the_projects() {
     );
 }
 
-/// A Slint project card fills while selected and marks a missing project.
+/// A Slint project card fills while selected and dims a missing project.
 #[test]
 fn project_cards_show_selection_and_validity() {
     let mut fixture = Fixture::new();
@@ -140,7 +141,7 @@ fn project_cards_show_selection_and_validity() {
     ));
     assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
     fs::rename(&second, fixture.directory.path().join("gone")).unwrap();
-    fixture.click(fixture.element("refresh"));
-    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "invalid"));
+    fixture.refocus();
+    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "missing"));
     assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
 }

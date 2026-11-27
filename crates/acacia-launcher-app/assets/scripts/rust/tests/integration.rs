@@ -18,7 +18,7 @@ mod settings;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_engine_identity::EngineBuildIdentity;
-use acacia_launcher::config::LauncherConfig;
+use acacia_launcher::config::{EditorSession, LauncherConfig};
 use acacia_launcher::presentation::{LauncherController, ProjectRemoval};
 use acacia_launcher::project::template_presets;
 use acacia_launcher::store::LauncherStore;
@@ -29,7 +29,9 @@ use acacia_loader::{
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowState, Windows,
+};
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
@@ -75,15 +77,25 @@ fn engine(dirty: bool) -> EngineBuildIdentity {
 
 impl Fixture {
     fn new() -> Self {
-        Self::with_engine(engine(false))
+        Self::with(engine(false), &[])
     }
 
-    fn with_engine(engine: EngineBuildIdentity) -> Self {
+    /// A launcher from the build `engine`, with this test's process on record
+    /// as the editor of each project in `running`, named as created later.
+    fn with(engine: EngineBuildIdentity, running: &[&str]) -> Self {
         let directory = tempfile::tempdir().unwrap();
+        let projects = directory.path().join("projects");
         let controller = LauncherController::new(
             LauncherStore::at(directory.path().join("user-data")),
             LauncherConfig {
-                project_root: directory.path().join("projects"),
+                active_sessions: running
+                    .iter()
+                    .map(|name| EditorSession {
+                        project_path: projects.join(name),
+                        pid: std::process::id(),
+                    })
+                    .collect(),
+                project_root: projects,
                 ..Default::default()
             },
             None,
@@ -225,6 +237,22 @@ impl Fixture {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    /// Switch away from the window and back, as the user does after changing
+    /// projects on disk.
+    fn refocus(&mut self) {
+        for focused in [false, true] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::Focused(focused),
+            });
             self.app.update();
         }
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();

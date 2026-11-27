@@ -14,7 +14,7 @@ const COMMANDS: &[&str] = &[
     "tab-projects",
     "tab-settings",
     "copy-build",
-    "refresh",
+    "clear-filter",
     "new-project",
     "cancel-create",
     "template",
@@ -57,6 +57,7 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
                     "root-input" | "create-root-input" => state.project_root_input = text.into(),
                     "external-path" => state.external_path = text.into(),
                     "package-filter" => state.controller.filter_packages(text),
+                    "project-filter" => state.filter_projects(text),
                     _ => return,
                 }
                 state.revision += 1;
@@ -66,14 +67,16 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
             if matches!(
                 event.changed(),
                 Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
-            ) && event.authored_id() == "graphics-backend" =>
+            ) =>
         {
             let key = event
                 .keys()
                 .and_then(|keys| keys.into_iter().next())
                 .and_then(|key| arena_str(event.arena(), key.text));
-            if let Some(key) = key {
-                state.choose_graphics_backend(key);
+            match (event.authored_id(), key) {
+                ("graphics-backend", Some(key)) => state.choose_graphics_backend(key),
+                ("project-sort", Some(key)) => state.choose_sort(key),
+                _ => {}
             }
         }
         _ => {}
@@ -91,10 +94,7 @@ fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
             state.clipboard = Some(build_text(state));
             state.status = "Copied build info".into();
         }
-        "refresh" => {
-            state.refresh_window();
-            state.status = "Projects refreshed".into();
-        }
+        "clear-filter" => state.filter_projects(""),
         "new-project" => {
             state.project_name.clear();
             state.create_error.clear();

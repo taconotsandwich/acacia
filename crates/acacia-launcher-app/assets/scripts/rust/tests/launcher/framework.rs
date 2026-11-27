@@ -91,7 +91,6 @@ impl ScriptTest for CreateProject {
             }
             14 => {
                 Expect::equal("Delete canceled", state.status.as_str())?;
-                window.element("refresh").click();
             }
             15 => {
                 Expect::equal(1, state.controller.projects().len())?;

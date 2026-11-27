@@ -1,6 +1,8 @@
 //! What the launcher shows: every binding and collection the document reads,
 //! built from the launcher state one region at a time.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
@@ -29,8 +31,9 @@ impl View {
             // Filled while the selected project opens.
             String::new(),
         );
+        let now_ms = unix_now_ms();
         top_bar::show(&mut view, state);
-        projects::show(&mut view, state);
+        projects::show(&mut view, state, now_ms);
         inspector::show(&mut view, state);
         new_project::show(&mut view, state);
         settings::show(&mut view, state);
@@ -74,4 +77,11 @@ impl View {
             collections.publish(commands, document, name, rows);
         }
     }
+}
+
+/// Milliseconds since the Unix epoch, the clock the rows tell time by.
+fn unix_now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }

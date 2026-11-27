@@ -70,7 +70,7 @@ fn the_top_bar_and_about_show_the_engine_build() {
     assert_eq!(shown(&fixture, "about-tree").1, "Built from a clean tree");
     drop(fixture);
 
-    let fixture = Fixture::with_engine(engine(true));
+    let fixture = Fixture::with(engine(true), &[]);
     assert_eq!(shown(&fixture, "build-dirty"), (true, "dirty".into()));
     assert_eq!(
         shown(&fixture, "about-tree").1,
@@ -80,7 +80,7 @@ fn the_top_bar_and_about_show_the_engine_build() {
 
 #[test]
 fn copy_puts_the_full_engine_build_on_the_clipboard() {
-    let mut fixture = Fixture::with_engine(engine(true));
+    let mut fixture = Fixture::with(engine(true), &[]);
     fixture.click(fixture.element("tab-settings"));
     fixture.click(fixture.element("copy-build"));
     let copied: Vec<_> = fixture

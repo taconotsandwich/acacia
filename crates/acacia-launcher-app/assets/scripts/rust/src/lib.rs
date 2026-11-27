@@ -21,6 +21,8 @@ pub struct LauncherShell {
     revision: u64,
     last_action: u64,
     collections: UiCollectionRows,
+    /// Whether the window had focus at the last update, once it has said.
+    window_focused: Option<bool>,
 }
 
 impl Update for LauncherShell {
@@ -36,6 +38,9 @@ impl Update for LauncherShell {
         let Some(document) = document else {
             return;
         };
+        let window_focused = cx
+            .resource::<WindowInputFrames>()
+            .and_then(|frames| Some(frames.get(PRIMARY_WINDOW_ID)?.focused()));
         let events: Vec<_> = cx
             .events::<UiActionEvent>()
             .iter()
@@ -46,6 +51,12 @@ impl Update for LauncherShell {
             return;
         };
         state.poll();
+        // Coming back to the window rescans the projects, which may have
+        // changed on disk while it was away.
+        if self.window_focused == Some(false) && window_focused == Some(true) {
+            state.rescan();
+        }
+        self.window_focused = window_focused;
         for event in events {
             self.last_action = event.sequence();
             commands::dispatch(&mut state, &event);

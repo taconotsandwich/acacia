@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::task::Waker;
 
 use acacia_core::GraphicsBackendPreference;
-use acacia_editor_protocol::startup::snapshot::{StartupVerdict, StepDuration};
+use acacia_editor_protocol::startup::snapshot::{StartupSnapshot, StartupVerdict, StepDuration};
 use acacia_editor_protocol::startup::{StartupFiles, unix_now_ms};
 use acacia_engine_packages::EditorPackageBuildManifest;
 
@@ -17,11 +17,14 @@ use crate::launch::{Launch, launch_project, log_path};
 use crate::project::{
     ProjectInfo, register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
 };
-use crate::sessions::{clean_inactive_sessions, delete_project, unregister_project};
+use crate::sessions::{clean_inactive_sessions, delete_project, editor_running, unregister_project};
 use crate::store::{LauncherStore, Trash};
 
+pub mod list;
 mod wizard;
 pub use wizard::{PackageChoiceRow, ProjectWizard};
+
+use list::{EditorOpen, ProjectList, ProjectRow, ProjectSort};
 
 pub struct LauncherController {
     store: LauncherStore,
@@ -29,6 +32,7 @@ pub struct LauncherController {
     editor_manifest: Option<EditorPackageBuildManifest>,
     projects: Vec<ProjectInfo>,
     selected: Option<PathBuf>,
+    list: ProjectList,
     wizard: ProjectWizard,
     openings: BTreeMap<PathBuf, Opening>,
     news: Arc<Mutex<Vec<(PathBuf, EditorNews)>>>,
@@ -91,6 +95,7 @@ impl LauncherController {
             editor_manifest,
             projects: Vec::new(),
             selected: None,
+            list: ProjectList::default(),
             wizard: ProjectWizard::default(),
             openings: BTreeMap::new(),
             news: Arc::default(),
@@ -110,6 +115,48 @@ impl LauncherController {
     }
     pub fn projects(&self) -> &[ProjectInfo] {
         &self.projects
+    }
+    pub fn list(&self) -> &ProjectList {
+        &self.list
+    }
+    pub fn filter_projects(&mut self, filter: &str) {
+        self.list.filter = filter.to_owned();
+    }
+    pub fn sort_projects(&mut self, sort: ProjectSort) {
+        self.list.sort = sort;
+    }
+    /// The list's rows, each project asking whether an editor has it open
+    /// now.
+    pub fn project_rows(&self) -> Vec<ProjectRow<'_>> {
+        self.list
+            .rows(&self.projects, |project| self.editor_open(&project.path))
+    }
+    /// The editor that has the project at `path` open, if one does. A start
+    /// the launcher follows answers until its editor exits: an editor still
+    /// opening, or whose start ended without opening, has nothing open. Any
+    /// other editor counts by its session or its lock.
+    pub fn editor_open(&self, path: &Path) -> Option<EditorOpen> {
+        if let Some(progress) = self.opening(path) {
+            if progress.outcome != Some(OpeningOutcome::Ready) {
+                return None;
+            }
+            if !progress.exited {
+                return Some(EditorOpen {
+                    since_ms: progress.snapshot.as_ref().and_then(ready_at),
+                });
+            }
+        }
+        let running = editor_running(&self.store, &self.config, path).unwrap_or(false);
+        running.then(|| EditorOpen {
+            since_ms: self
+                .store
+                .startup_files(path)
+                .read_current()
+                .ok()
+                .flatten()
+                .as_ref()
+                .and_then(ready_at),
+        })
     }
     pub fn wizard(&self) -> &ProjectWizard {
         &self.wizard
@@ -393,6 +440,14 @@ impl LauncherController {
     }
 }
 
+/// When the editor of `snapshot` finished opening its project.
+fn ready_at(snapshot: &StartupSnapshot) -> Option<u64> {
+    match snapshot.verdict {
+        Some(StartupVerdict::Ready { at_ms }) => Some(at_ms),
+        _ => None,
+    }
+}
+
 /// How long each step took the last time the project opened, as its editor
 /// kept it. None when it never opened, or that cannot be read.
 fn read_history(files: &StartupFiles) -> Vec<StepDuration> {
@@ -420,20 +475,6 @@ pub fn removable_from_list(external: bool, missing: bool) -> bool {
 /// folder.
 pub fn movable_to_trash(missing: bool) -> bool {
     !missing
-}
-
-pub fn empty_projects_message(project_root: &Path) -> String {
-    if project_root.exists() {
-        format!(
-            "No projects found in {}. Click New Project to create one.",
-            project_root.display()
-        )
-    } else {
-        format!(
-            "Project root does not exist: {}. Click New Project to create it.",
-            project_root.display()
-        )
-    }
 }
 
 pub fn project_details(project: &ProjectInfo) -> String {

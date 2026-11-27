@@ -5,6 +5,7 @@ use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::LauncherError;
 use acacia_launcher::config::graphics_backend_label;
 use acacia_launcher::launch::progress::OpeningOutcome;
+use acacia_launcher::presentation::list::{ProjectRow, ProjectSort};
 use acacia_launcher::presentation::{EditorNews, LauncherController, ProjectRemoval};
 use acacia_launcher::store::SystemTrash;
 
@@ -62,6 +63,7 @@ impl LauncherState {
         engine: EngineBuildIdentity,
     ) -> Self {
         controller.refresh();
+        keep_selection_shown(&mut controller);
         let project_root_input = controller.project_root().display().to_string();
         Self {
             controller,
@@ -125,6 +127,29 @@ impl LauncherState {
             self.present_projects();
             self.revision += 1;
         }
+    }
+
+    /// Order the project list by the sort the select names `key`.
+    pub fn choose_sort(&mut self, key: &str) {
+        if let Some(sort) = ProjectSort::ALL.into_iter().find(|sort| sort.name() == key) {
+            self.controller.sort_projects(sort);
+            self.revision += 1;
+        }
+    }
+
+    /// Narrow the project list to the projects matching `filter`, moving the
+    /// selection to the first one shown when the filter hides it.
+    pub fn filter_projects(&mut self, filter: &str) {
+        self.controller.filter_projects(filter);
+        keep_selection_shown(&mut self.controller);
+    }
+
+    /// Rescan the projects on disk, keeping the selection on a row the list
+    /// shows. What the projects folder field holds stays as typed.
+    pub(crate) fn rescan(&mut self) {
+        self.controller.refresh();
+        keep_selection_shown(&mut self.controller);
+        self.revision += 1;
     }
 
     /// Pick the backend the editor starts on next; `key` is its settings name.
@@ -221,4 +246,20 @@ impl LauncherState {
             (FolderTarget::External, None) => self.status = "External project browse canceled".into(),
         }
     }
+}
+
+/// Select the project the list shows first, unless it shows the selected one.
+fn keep_selection_shown(controller: &mut LauncherController) {
+    let shown: Vec<PathBuf> = controller
+        .project_rows()
+        .into_iter()
+        .filter_map(|row| match row {
+            ProjectRow::Project { project, .. } => Some(project.path.clone()),
+            ProjectRow::Header { .. } => None,
+        })
+        .collect();
+    let selected = controller.selection().map(|project| &project.path);
+    let kept = shown.iter().find(|path| Some(*path) == selected).or(shown.first());
+    let index = kept.and_then(|path| controller.projects().iter().position(|project| &project.path == path));
+    controller.select(index.map_or(-1, |index| index as i32));
 }
