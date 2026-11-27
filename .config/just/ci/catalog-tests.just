@@ -19,7 +19,7 @@ _test-catalog:
       all($steps[] | select(list("host") | index("web")); in_tier("web")) and
       all($steps[] | select(.metadata.id and in_tier("no-std")); list("host") == ["no-std"]) and
       all($steps[] | select(list("host") | index("no-std")); in_tier("no-std")) and
-      all($steps[] | select(list("probe") | index("qemu")); in_tier("no-std")) and
+      all($steps[] | select(list("probe") | index("qemu")); in_tier("linux")) and
       all($steps[] | select(.metadata.id and in_tier("net")); list("host") == ["net"]) and
       all($steps[] | select(list("host") | index("net")); in_tier("net")) and
       ([$steps[] | select(.metadata.id and in_tier("android")) | .metadata.id] | sort) ==

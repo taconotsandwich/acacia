@@ -11,7 +11,7 @@ use super::policy::valid_package;
 /// into an unverified allowlist.
 pub const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-bench",
-    // The no-std tier's isolation steps run all its tests, QEMU boots included.
+    // The no-std tier's isolation steps and the linux tier's QEMU boot run all its tests.
     "acacia-boot-linkcheck",
     "acacia-dev-catalog",
     "acacia-dev-check",
