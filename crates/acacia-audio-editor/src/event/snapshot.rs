@@ -3,12 +3,12 @@
 use acacia_audio::SnapshotData;
 use acacia_editor_rs::UiAction;
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, bus_reference_diagnostics,
-    document_check, parse_valid,
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
 };
+use acacia_audio_session_editor::{audio_panel, document_check};
 
-pub const SNAPSHOT_DATA_TYPE: &str = "acacia.audio.audiosnapshot";
+use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 
 const NAME: &str = "snapshot-name";
 const PRIORITY: &str = "snapshot-priority";

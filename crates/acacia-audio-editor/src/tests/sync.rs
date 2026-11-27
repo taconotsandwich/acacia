@@ -13,8 +13,9 @@ use super::automation::{
 };
 use super::curve::{AutomationDomain, control_points, y_axis};
 use super::parameters::{ParameterForm, parameter_line};
-use crate::document::{curve_surface, document_table, merge_document, panels_for, parameter_axis};
-use crate::event::EVENT_DATA_TYPE;
+use crate::curve::{curve_surface, parameter_axis};
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{document_table, merge_document, panels_for};
 
 pub(super) const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 

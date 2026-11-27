@@ -3,7 +3,7 @@
 
 use std::f32::consts::TAU;
 
-use acacia_audio_editor::audio::{AudioEventId, EventState, Fade, Quantization};
+use acacia_audio::{AudioEventId, EventState, Fade, Quantization};
 
 use super::*;
 use crate::audio_authoring::audio_event::stage::{

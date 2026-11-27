@@ -6,7 +6,7 @@ use acacia_audio::{
     VoiceSend,
 };
 
-use crate::document::{Diagnostic, PanelHost};
+use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
 
 pub(crate) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(Some(field), message)

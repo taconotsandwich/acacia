@@ -7,7 +7,7 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlugin, AudioState,
     HapticMotors, HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
 };
@@ -35,7 +35,7 @@ fn dc(level: f32) -> AudioClip {
     AudioClip::buffered(vec![level; SECONDS].into(), 48_000, 1, SECONDS as u64, 1.0)
 }
 
-fn bus_of(app: &App, name: &str) -> acacia_audio_editor::audio::BusId {
+fn bus_of(app: &App, name: &str) -> acacia_audio::BusId {
     let mixer = app.world.resource::<AudioMixer>();
     mixer
         .find_bus(name)

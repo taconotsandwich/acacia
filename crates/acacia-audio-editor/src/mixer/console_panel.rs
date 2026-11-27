@@ -11,10 +11,11 @@ use acacia_editor_rs::ui::{
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
 
-use crate::document::{AudioPanel, PanelHost, action_text, audio_panel};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text};
 
 use super::console::{BusSwitch, Console, LiveMix, MixSource, Strip};
-use super::panel::MIXER_DATA_TYPE;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 
 const METERS: &str = "mixer-console-meters";
 const STATUS: &str = "mixer-console-status";

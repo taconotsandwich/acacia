@@ -11,9 +11,9 @@ use std::time::Instant;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::action_text;
-use crate::live::LiveLink;
 use crate::live::views::{Refresh, Shown};
+use acacia_audio_session_editor::document::action_text;
+use acacia_audio_session_editor::live::LiveLink;
 
 pub use clip::ClipReading;
 pub use model::{AnalysisText, AnalysisView, HELD_AFTER, SpectrumFields};

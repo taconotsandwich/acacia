@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 
 use acacia_audio::{TimeStretchOptions, TimeStretchQuality};
 
-use super::{Audition, AuditionStatus, Engine, PreviewOutput, Selected, Started, Transport};
+use super::{Audition, AuditionStatus, Engine, Selected, Started, Transport};
 use crate::preview::tests::{LONG, PATIENCE, Preview, wav};
+use acacia_audio_session_editor::output::PreviewOutput;
 
 #[test]
 fn selecting_opens_the_clip_and_plays_nothing() {
@@ -210,7 +211,7 @@ fn a_voice_changed_while_it_plays_can_still_pause() {
         status.settings.rate == 2.0 && status.settings.stretch.tempo == 1.5
     });
 
-    crate::workloads::wait::wait_until("configured audition did not advance", None, || {
+    acacia_benchmark_support::wait_until("configured audition did not advance", None, || {
         (preview.status().position > configured.position).then_some(())
     });
     let changed = preview.status();

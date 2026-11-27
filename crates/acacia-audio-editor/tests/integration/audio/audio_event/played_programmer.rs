@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use acacia_audio_editor::audio::{EventState, Quantization};
-use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio::{EventState, Quantization};
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 use super::stage::{Stage, assert_holds, assert_level, tone};
 use super::*;

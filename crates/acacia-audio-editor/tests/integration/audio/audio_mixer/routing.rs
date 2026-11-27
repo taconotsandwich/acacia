@@ -4,10 +4,8 @@
 
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{
-    AudioClip, AudioMixer, AudioPlugin, AudioState, PlayOptions, SpeakerLayout,
-};
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio::{AudioClip, AudioMixer, AudioPlugin, AudioState, PlayOptions, SpeakerLayout};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;

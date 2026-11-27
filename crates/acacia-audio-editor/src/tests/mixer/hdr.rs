@@ -4,13 +4,13 @@
 use acacia_audio::{HdrConfig, HdrReleaseMode};
 
 use super::console::{AUDITION, BLOCK, Game, NoGame};
-use crate::document::FieldEdit;
 use crate::mixer::MixSource;
 use crate::mixer::hdr::{
     NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window,
     send_window, window_of, window_view, window_view_text, windows_text,
 };
-use crate::mixer::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const HELD: &str = "type = \"AudioMixerSettings\"\n\n[master.hdr]\nthreshold_db = -6.0\nratio = 2.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[buses.hdr]\nthreshold_db = -12.0\nratio = 4.0\nattack_seconds = 0.0\nrelease_seconds = 0.0\nrelease_mode = \"exponential\"\n";

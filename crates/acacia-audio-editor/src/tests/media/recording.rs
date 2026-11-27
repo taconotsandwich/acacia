@@ -15,7 +15,7 @@ use super::take::{FinishedTake, take_name};
 use super::{RecordingForm, RecordingStatus, lines};
 use crate::media::worker::Rig;
 
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 const RATE: u32 = 48_000;
 const CLIP_FRAMES: u32 = 4_800;
@@ -623,7 +623,7 @@ fn the_rigs_own_thread_runs_an_export_through() {
         seconds: Some(5.0),
     });
 
-    let status = crate::workloads::wait::wait_until(
+    let status = acacia_benchmark_support::wait_until(
         "recording export did not finish",
         Some(RECORDING_FINALIZATION_PATIENCE),
         || {

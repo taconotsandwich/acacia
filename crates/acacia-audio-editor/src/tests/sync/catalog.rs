@@ -12,9 +12,9 @@ use super::names::SyncTarget;
 use super::names_tests::{
     GROUP, command, continuous, event_with, group, labeled, parameter, project, stingers, switch,
 };
-use super::project::ProjectDocuments;
 use super::tests::event;
-use crate::document::MIXER_SETTINGS_PATH;
+use acacia_audio_session_editor::catalog::ProjectDocuments;
+use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
 
 fn listed_project() -> ProjectDocuments {
     let mut scored = event_with(vec![

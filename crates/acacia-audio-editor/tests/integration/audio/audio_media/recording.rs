@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 use super::bound;
 use super::midi::tone;

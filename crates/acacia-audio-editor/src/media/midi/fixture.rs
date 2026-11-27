@@ -5,7 +5,7 @@ use acacia_audio::{MidiInstrument, MidiSampleLoop};
 
 use super::rig::MidiLoad;
 use super::{document::new_instrument, document::sampler_template};
-use crate::document::parse_document;
+use acacia_audio_session_editor::document::parse_document;
 
 pub(super) const RATE: u32 = 48_000;
 pub(super) const FRAMES: u32 = 4_800;

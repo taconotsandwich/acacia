@@ -65,7 +65,7 @@ fn options() -> LiveOptions {
 
 /// Exercise the public frame calls and client release against an actual silent socket.
 pub fn stalled_peer(timed: bool) -> Responsiveness {
-    crate::media::run_checked(move || stalled_peer_checked(timed))
+    acacia_benchmark_support::run_checked(move || stalled_peer_checked(timed))
 }
 
 fn stalled_peer_checked(timed: bool) -> Responsiveness {
@@ -79,7 +79,7 @@ fn stalled_peer_checked(timed: bool) -> Responsiveness {
     )
     .unwrap();
 
-    crate::workloads::wait::wait_until("the silent peer did not stall", Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until("the silent peer did not stall", Some(PATIENCE), || {
         peer.accept();
         client.update();
         if matches!(client.status(), LiveStatus::Stalled { .. }) {
@@ -197,7 +197,7 @@ impl Service {
         )
         .unwrap();
 
-        crate::workloads::wait::wait_until(
+        acacia_benchmark_support::wait_until(
             "the first inspection did not arrive",
             Some(PATIENCE),
             || {
@@ -215,7 +215,7 @@ impl Service {
         let first_sequence = client.observation().unwrap().sequence;
         let requests = self.service.status().requests;
         let started = timed.then(Instant::now);
-        crate::workloads::wait::wait_until(
+        acacia_benchmark_support::wait_until(
             "inspections did not keep arriving",
             Some(PATIENCE),
             || {

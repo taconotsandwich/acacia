@@ -15,11 +15,12 @@ use acacia_audio::{
 };
 use acacia_audio_effects::CurveShape;
 
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::document::FieldEdit;
 
 use super::bus_bindings_view::target_text;
+use super::plans::checked;
 use super::rack::{bus_chain, editable_kind};
-use super::{plans::checked, plans::load_mixer};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 const SECTION: &str = "bus_bindings";
 

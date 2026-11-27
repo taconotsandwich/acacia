@@ -20,7 +20,7 @@ use super::close_workload::MIXER;
 use super::rig::{InputCommand, InputRig};
 use super::{InputForm, InputStatus, lines, next_mode};
 use crate::media::worker::Rig;
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 #[path = "input/recording.rs"]
 mod recording;

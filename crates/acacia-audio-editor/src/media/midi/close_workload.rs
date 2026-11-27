@@ -8,8 +8,9 @@ use acacia_audio::MidiEnvelope;
 
 use super::fixture::{FRAMES, RATE, held, load, wav};
 use super::rig::{MidiCommand, MidiLoad, MidiRig, spawn_sampler};
-use crate::media::worker::{Rig, run_checked};
-use crate::preview::PreviewOutput;
+use crate::media::worker::Rig;
+use acacia_audio_session_editor::output::PreviewOutput;
+use acacia_benchmark_support::run_checked;
 
 fn manifest() -> serde_json::Value {
     serde_json::json!({
@@ -96,7 +97,7 @@ pub fn sampler_worker(destination: &Path, timed: bool) -> Duration {
         });
         worker.send(MidiCommand::Send(vec![0x90, 60, 100]));
 
-        crate::workloads::wait::wait_until("sampler never sounded", None, || {
+        acacia_benchmark_support::wait_until("sampler never sounded", None, || {
             let status = worker.status();
             if status
                 .audition

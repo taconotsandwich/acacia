@@ -114,11 +114,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-editor benchmark `live_profiler` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-audio-editor",
+        package: "acacia-audio-session-editor",
         target: "live_timing",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-editor example `live_timing` is excluded from libtest correctness evidence because the benchmark registry owns its live audio editor timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-session-editor example `live_timing` is excluded from libtest correctness evidence because the benchmark registry owns its live audio editor timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-editor",

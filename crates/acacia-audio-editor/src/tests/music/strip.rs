@@ -6,7 +6,7 @@ use acacia_editor_rs::{CurveDomain, CurveEditor, CurvePoint};
 
 use super::super::marker_strip::{MarkerDomain, marker_curve, write_points};
 use super::{event_playing, parse};
-use crate::document::curve_surface;
+use crate::curve::curve_surface;
 
 fn event(markers: &[(f32, &str)]) -> AudioEventDefinition {
     let mut event = parse(&event_playing("one"));

@@ -13,10 +13,13 @@ use std::sync::Arc;
 use acacia_audio::{AudioInspection, AudioLiveEdit, Fade};
 use acacia_audio_mixer::config::db_to_linear;
 
-use crate::document::FieldEdit;
-use crate::live::{LiveCommandId, LiveCommandState, LiveLink, LiveObservation};
+use acacia_audio_session_editor::document::FieldEdit;
+use acacia_audio_session_editor::live::{
+    LiveCommandId, LiveCommandState, LiveLink, LiveObservation,
+};
 
-use super::{plans::load_mixer, plans::plan_set_vca_volume, plans::plan_set_volume};
+use super::plans::{plan_set_vca_volume, plan_set_volume};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 const CLIPPED: f32 = 1.0;
 

@@ -15,7 +15,9 @@ use serde_json::json;
 use super::clip::{ClipReading, ClipRun};
 use super::show::{Units, graph_path, levels_text, loudness_text, spectrum_text};
 use crate::live::views::{LiveSource, mix_edit, status_line};
-use crate::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{
+    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
+};
 
 /// How long a reading goes without news before the view says it is held.
 pub const HELD_AFTER: Duration = Duration::from_secs(1);
@@ -128,19 +130,28 @@ impl<T: Clone> Held<T> {
 }
 
 /// Edits whose effect a reading has to wait for.
-#[derive(Clone, Debug, Default)]
-struct Gate {
-    waiting: Vec<LiveCommandId>,
+#[derive(Clone, Debug)]
+struct Gate<Id> {
+    waiting: Vec<Id>,
     from_sequence: u64,
 }
 
-impl Gate {
-    fn wait_for(&mut self, id: LiveCommandId) {
+impl<Id> Default for Gate<Id> {
+    fn default() -> Self {
+        Self {
+            waiting: Vec::new(),
+            from_sequence: 0,
+        }
+    }
+}
+
+impl<Id: Copy> Gate<Id> {
+    fn wait_for(&mut self, id: Id) {
         self.waiting.push(id);
     }
 
     /// See how the edits stand, and what the game refused.
-    fn settle(&mut self, source: &impl LiveSource) -> Option<String> {
+    fn settle(&mut self, source: &impl LiveSource<CommandId = Id>) -> Option<String> {
         let mut problem = None;
         let from_sequence = &mut self.from_sequence;
         self.waiting.retain(|id| match source.command(*id) {
@@ -170,25 +181,24 @@ impl Gate {
 
 /// A game's bus under analysis.
 #[derive(Debug)]
-struct BusWatch {
+struct BusWatch<Id> {
     bus: BusId,
     path: String,
     options: SpectrumOptions,
     spectrum: Held<SpectrumInspection>,
     loudness: Held<LoudnessInspection>,
-    spectrum_gate: Gate,
-    loudness_gate: Gate,
+    spectrum_gate: Gate<Id>,
+    loudness_gate: Gate<Id>,
     /// Whether the game was last seen running each analyzer.
     spectrum_running: bool,
     loudness_running: bool,
     after_reset: bool,
 }
 
-#[derive(Debug, Default)]
-enum Target {
-    #[default]
+#[derive(Debug)]
+enum Target<Id> {
     Nothing,
-    Bus(Box<BusWatch>),
+    Bus(Box<BusWatch<Id>>),
     Clip {
         path: PathBuf,
         options: SpectrumOptions,
@@ -209,13 +219,13 @@ pub struct AnalysisText {
 }
 
 /// The state of the analysis window.
-#[derive(Debug, Default)]
-pub struct AnalysisView {
+#[derive(Debug)]
+pub struct AnalysisView<Id = LiveCommandId> {
     pub bus_field: String,
     pub clip_field: String,
     pub fields: SpectrumFields,
     pub units: Units,
-    target: Target,
+    target: Target<Id>,
     problem: Option<String>,
     status: Option<LiveStatus>,
     seen: Option<std::sync::Arc<LiveObservation>>,
@@ -224,14 +234,34 @@ pub struct AnalysisView {
     taken: Option<u64>,
 }
 
-impl AnalysisView {
+impl<Id> Default for AnalysisView<Id> {
+    fn default() -> Self {
+        Self {
+            bus_field: String::new(),
+            clip_field: String::new(),
+            fields: SpectrumFields::default(),
+            units: Units::default(),
+            target: Target::Nothing,
+            problem: None,
+            status: None,
+            seen: None,
+            runtime: None,
+            taken: None,
+        }
+    }
+}
+
+impl<Id: Copy> AnalysisView<Id> {
     /// Read a bus of the game, the one the bus box names or Master. The tap on
     /// any bus read before stops first, so only one bus costs the game anything.
-    pub fn analyze_bus(&mut self, source: &mut impl LiveSource) {
+    pub fn analyze_bus(&mut self, source: &mut impl LiveSource<CommandId = Id>) {
         self.problem = self.try_analyze_bus(source).err();
     }
 
-    fn try_analyze_bus(&mut self, source: &mut impl LiveSource) -> Result<(), String> {
+    fn try_analyze_bus(
+        &mut self,
+        source: &mut impl LiveSource<CommandId = Id>,
+    ) -> Result<(), String> {
         let options = self.fields.parse()?;
         let seen = source
             .observation()
@@ -289,7 +319,7 @@ impl AnalysisView {
     }
 
     /// Stop reading, and stop what it costs the game.
-    pub fn stop(&mut self, source: &mut impl LiveSource) {
+    pub fn stop(&mut self, source: &mut impl LiveSource<CommandId = Id>) {
         if let Target::Bus(watch) = &self.target {
             let stops = [
                 json!({"operation": "stop_spectrum", "bus": watch.bus}),
@@ -305,11 +335,11 @@ impl AnalysisView {
     }
 
     /// Measure afresh. A clip is read again from its start.
-    pub fn reset(&mut self, source: &mut impl LiveSource) {
+    pub fn reset(&mut self, source: &mut impl LiveSource<CommandId = Id>) {
         self.problem = self.try_reset(source).err();
     }
 
-    fn try_reset(&mut self, source: &mut impl LiveSource) -> Result<(), String> {
+    fn try_reset(&mut self, source: &mut impl LiveSource<CommandId = Id>) -> Result<(), String> {
         match &mut self.target {
             Target::Nothing => Ok(()),
             Target::Bus(watch) => {
@@ -328,7 +358,7 @@ impl AnalysisView {
     }
 
     /// Take in what has happened. Costs nothing without news.
-    pub fn update(&mut self, source: &mut impl LiveSource, now: Instant) {
+    pub fn update(&mut self, source: &mut impl LiveSource<CommandId = Id>, now: Instant) {
         self.status = source.status();
         if self.status.is_none() {
             self.forget_game();
@@ -370,7 +400,7 @@ impl AnalysisView {
     }
 
     /// The game's audio restarted, and its taps went with it.
-    fn follow_runtime(&mut self, runtime: u64, source: &mut impl LiveSource) {
+    fn follow_runtime(&mut self, runtime: u64, source: &mut impl LiveSource<CommandId = Id>) {
         let restarted = self.runtime.is_some();
         self.runtime = Some(runtime);
         self.taken = None;
@@ -448,7 +478,7 @@ impl AnalysisView {
 
     fn bus_text(
         &self,
-        watch: &BusWatch,
+        watch: &BusWatch<Id>,
         seen: Option<&LiveObservation>,
         now: Instant,
         text: &mut AnalysisText,
@@ -520,7 +550,10 @@ fn clip_text(path: &Path, reading: Option<&ClipReading>, units: Units, text: &mu
     text.graph = graph_path(reading.spectrum.as_ref().unwrap_or(&empty));
 }
 
-fn start_taps(watch: &mut BusWatch, source: &mut impl LiveSource) -> Result<(), String> {
+fn start_taps<Id: Copy>(
+    watch: &mut BusWatch<Id>,
+    source: &mut impl LiveSource<CommandId = Id>,
+) -> Result<(), String> {
     let spectrum = mix_edit(json!({
         "operation": "start_spectrum",
         "bus": watch.bus,

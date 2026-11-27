@@ -4,9 +4,9 @@
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
-use crate::document::{self, DocumentDeck, create_asset};
-use crate::live::{LiveLink, LiveStatus};
 use crate::{delivery, event, live, media, mixer, remote, spatial, sync};
+use acacia_audio_session_editor::document::{self, DocumentDeck, create_asset};
+use acacia_audio_session_editor::live::{LiveLink, LiveStatus};
 
 acacia_editor_rs::package_asset!("audio.html");
 

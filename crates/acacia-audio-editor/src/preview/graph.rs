@@ -21,7 +21,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
 
-use super::{PreviewOutput, SESSION, codec_of};
+use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
 
 const BANK: &str = "graph-audition";
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -276,7 +276,7 @@ impl Audition {
     /// Start an audition with nothing to play yet, on the session's output.
     /// Call on the session thread.
     pub fn start() -> Result<Self, String> {
-        let output = SESSION.with(|session| session.output.get());
+        let output = preview_output();
         let (commands, inbox) = mpsc::channel();
         let (finished, stopped) = mpsc::channel();
         let status = Arc::new(Mutex::new("Starting.".to_owned()));

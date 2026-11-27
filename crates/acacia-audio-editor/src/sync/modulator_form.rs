@@ -10,7 +10,7 @@ use acacia_audio::{
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
-use crate::document::MIXER_SETTINGS_PATH;
+use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
 
 use super::parameters::number;
 

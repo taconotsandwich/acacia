@@ -4,7 +4,7 @@
 
 use acacia_audio::{AudioProcessorsInspection, DspValue};
 
-use crate::document::merge_document;
+use acacia_audio_session_editor::document::merge_document;
 
 use super::rack::{
     ParamPlace, TOP_MIX_LIVE, descriptor, editable_kind, effect_kind, effect_text, param_place,

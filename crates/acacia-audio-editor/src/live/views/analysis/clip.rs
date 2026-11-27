@@ -17,7 +17,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::views::Mailbox;
-use crate::preview::codec_of;
+use acacia_audio_session_editor::output::codec_of;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;

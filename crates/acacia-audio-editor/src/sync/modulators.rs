@@ -1,17 +1,17 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
-use crate::document::project_buses;
 use acacia_audio::{AudioEventDefinition, BusId, ModulationTarget, Modulator, ModulatorSource};
+use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, audio_panel,
-    document_check, parse_document,
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, parse_document,
 };
-use crate::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::modulator_form::{
     ATTACK, CEILING, COMBINATIONS, DECAY, FLOOR, FREQUENCY, HOLD, INVERT, KEY_BUS, MASTER_ID, MAX,

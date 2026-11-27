@@ -19,11 +19,13 @@ use acacia_audio_event_model::{
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
 use crate::event::{
-    EVENT_DATA_TYPE, cases_text, inherits_text, instrument_kind, labels_of, overrides_text,
-    parse_cases, parse_overrides, rename_label,
+    cases_text, inherits_text, instrument_kind, labels_of, overrides_text, parse_cases,
+    parse_overrides, rename_label,
 };
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::fields::{edit_event, error, holds_voices, refusal, show_part};
 

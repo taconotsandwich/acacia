@@ -27,7 +27,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_script_rs::editor::AssetId;
 
-use crate::document::{document_table, merge_document};
+use acacia_audio_session_editor::document::{document_table, merge_document};
 
 /// The seed the audio plugin gives a game.
 pub(super) const SEED: u64 = 0x6163_6163_6961;

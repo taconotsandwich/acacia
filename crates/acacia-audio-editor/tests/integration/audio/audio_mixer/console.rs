@@ -7,11 +7,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_audio_editor::audio::{
-    AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
-};
-use acacia_audio_editor::live::LiveObservation;
-use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
+use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState};
+use acacia_audio_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::live::LiveObservation;
 use acacia_editor::dock::model::DockNode;
 
 use super::{MIXER_PATH, MIXER_WINDOW, UNDO, drag, mixer_editor};

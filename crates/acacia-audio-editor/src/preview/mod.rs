@@ -10,28 +10,25 @@ mod engine;
 #[cfg(feature = "graph")]
 pub mod graph;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Weak};
 
-use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{
-    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorContext, EditorEventKind,
-    asset_preview_provider, json,
+    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorContext,
+    asset_preview_provider,
 };
 
-use crate::document::host;
-pub(crate) use audition::codec_of;
-pub use audition::{
-    Audition, AuditionClip, AuditionSettings, AuditionStatus, PreviewOutput, Transport,
-};
+use acacia_audio_session_editor::document::host;
+pub use audition::{Audition, AuditionClip, AuditionSettings, AuditionStatus, Transport};
 pub use counters::{PreviewCounters, SharedCounters};
 use engine::{Command, Open, PreviewWorker, Report, Subject};
 
-use crate::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::output::{follow_play, preview_output};
 
 thread_local! {
     /// The preview of the session on this thread, which outlives its provider
@@ -41,22 +38,9 @@ thread_local! {
 
 #[derive(Default)]
 struct Session {
-    output: Cell<PreviewOutput>,
     counters: Arc<SharedCounters>,
     /// The thread of the provider running now, which the provider alone keeps.
     commands: RefCell<Weak<Sender<Command>>>,
-}
-
-/// Choose what this session's previews render to, from the next one on. Call
-/// on the session thread.
-pub fn set_preview_output(output: PreviewOutput) {
-    SESSION.with(|session| session.output.set(output));
-}
-
-/// What previews render to. Anything else on the session thread that needs an
-/// output takes the same one. Call on the session thread.
-pub fn preview_output() -> PreviewOutput {
-    SESSION.with(|session| session.output.get())
 }
 
 /// What this session's previews hold, readable from any thread and after the
@@ -77,23 +61,6 @@ pub fn audition(action: Audition) -> bool {
     SESSION
         .with(|session| session.commands.borrow().upgrade())
         .is_some_and(|commands| commands.send(Command::Audition(action)).is_ok())
-}
-
-/// Keep `playing` true while the game has the output, until the returned
-/// subscription is given up.
-pub(crate) fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, String> {
-    let context = EditorContext::current()?;
-    let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
-    playing.store(state.as_str() != Some("Edit"), Ordering::Release);
-    let playing = playing.clone();
-    context
-        .events
-        .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-            playing.store(
-                event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-                Ordering::Release,
-            );
-        })
 }
 
 #[derive(Default)]
@@ -199,7 +166,7 @@ impl AssetPreviewProvider for AudioPreview {
             project: PathBuf::from(&request.project),
             path: request.asset.path.clone(),
             subject,
-            output: SESSION.with(|session| session.output.get()),
+            output: preview_output(),
         };
         self.hear_worker();
         if !self.worker()?.send(Command::Open(open)) {

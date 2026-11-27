@@ -14,7 +14,9 @@ use crate::live::views::{
     LiveSource,
     profiler::{MAX_ROWS, ProfilerText, ProfilerView},
 };
-use crate::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{
+    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
+};
 
 pub const VOICES: usize = 256;
 pub const LOOKS: usize = 50;
@@ -188,6 +190,8 @@ pub fn check() {
 struct Frozen(Arc<LiveObservation>);
 
 impl LiveSource for Frozen {
+    type CommandId = LiveCommandId;
+
     fn status(&self) -> Option<LiveStatus> {
         Some(LiveStatus::Connected { runtime: 1 })
     }

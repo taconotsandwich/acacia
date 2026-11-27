@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioEventId, AudioEvents, AudioState, EventInstance, EventState, Fade, Quantization,
 };
 

@@ -4,18 +4,19 @@ use acacia_audio::{AudioEventDefinition, SnapshotData};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::host;
-use crate::document::project_buses;
-use crate::document::{
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
+use acacia_audio_session_editor::document::host;
+use acacia_audio_session_editor::document::project_buses;
+use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, UndoGroup, action_text,
-    audio_panel,
 };
-use crate::event::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 
-use super::plans::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
+use super::plans::{plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 /// The `type` of the mixer's settings file.
-pub const MIXER_DATA_TYPE: &str = "AudioMixerSettings";
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 
 const BUSES: &str = "mixer-buses";
 const BUS_NAME: &str = "mixer-bus-name";

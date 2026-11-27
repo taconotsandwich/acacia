@@ -12,7 +12,7 @@ use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync,
 };
 
-use crate::document::Diagnostic;
+use acacia_audio_session_editor::document::Diagnostic;
 
 use super::super::fields::{error, fade_text, first_word, parse_fade, parse_sync, rows, sync_text};
 

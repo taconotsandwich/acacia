@@ -26,8 +26,8 @@ use acacia_audio::{
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
-use crate::document::{document_table, merge_document, parse_valid};
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::document::{document_table, merge_document, parse_valid};
+use acacia_audio_session_editor::output::PreviewOutput;
 
 const BLOCK: usize = 256;
 
@@ -164,7 +164,7 @@ impl Stage {
             id
         };
 
-        crate::workloads::wait::wait_until("the event started no voice", None, || {
+        acacia_benchmark_support::wait_until("the event started no voice", None, || {
             self.app.update();
             if self.voices() == 1 {
                 return Some(id);

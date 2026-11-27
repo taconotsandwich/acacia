@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, SelectionMode, Timeline};
 
-use crate::document::Diagnostic;
+use acacia_audio_session_editor::document::Diagnostic;
 
 use super::fields::{
     apply_effect_rows, error, number, parse_fade, parse_layer, parse_send, rows, whole,

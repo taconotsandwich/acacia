@@ -2,7 +2,7 @@
 //! heard, the crossfade between them, and a parameter of owner scope giving two
 //! owners of the one event two different cases.
 
-use acacia_audio_editor::audio::Quantization;
+use acacia_audio::Quantization;
 
 use super::stage::{Stage, assert_level};
 use super::*;

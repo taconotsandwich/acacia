@@ -1,0 +1,88 @@
+[package]
+name = "acacia-audio-session-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = ["shell"]
+shell = [
+    "dep:acacia-bindgen",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-protocol",
+    "dep:acacia-editor-rs",
+    "dep:acacia-loader",
+    "dep:acacia-script-rs",
+    "dep:base64",
+    "dep:toml",
+    "dep:toml_edit",
+    "acacia-audio/authoring",
+    "acacia-audio/wav",
+    "acacia-audio/vorbis",
+    "acacia-audio/flac",
+    "acacia-audio/mp3",
+    "acacia-audio/opus",
+    "acacia-audio/qoa",
+]
+runtime = [
+    "dep:acacia-audio-device",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-runtime",
+    "dep:linkme",
+    "dep:tracing",
+]
+benchmarks = ["shell", "dep:acacia-benchmark-support"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio" }
+acacia-audio-device = { path = "../acacia-audio-device", optional = true }
+acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"], optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-paths = { path = "../acacia-paths" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+base64 = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+toml_edit = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio", "test-support"] }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+crossbeam-channel.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["shell"]
+
+[[example]]
+name = "live_timing"
+required-features = ["benchmarks"]

@@ -65,7 +65,7 @@ impl Booth {
 
     /// Run frames until the runtime's worker has written `frames`.
     fn until_written(&mut self, frames: u64) -> AudioFileRecordingStatus {
-        crate::workloads::wait::wait_until(
+        acacia_benchmark_support::wait_until(
             &format!("recording did not write {frames} frames"),
             None,
             || {
@@ -247,7 +247,7 @@ fn the_frame_limit_ends_the_recording_and_keeps_it() {
     });
     booth.speak(960);
 
-    crate::workloads::wait::wait_until("recording did not complete", None, || {
+    acacia_benchmark_support::wait_until("recording did not complete", None, || {
         if booth.bench.rig.status().recording.is_none() {
             return Some(());
         }

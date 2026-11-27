@@ -7,14 +7,15 @@ use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurvePoint, UiAction};
 
-use crate::document::{
-    AudioPanel, CurveOutcome, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel,
-    parameter_axis,
+use crate::curve::{CurveOutcome, parameter_axis};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
 };
 
-use super::EVENT_DATA_TYPE;
 use super::blend_curve::{BlendCurve, crossfade_curve, crossfade_of};
 use super::fields::show_part;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 const LAYER_NAME: &str = "blend-layer-name";
 const LAYER_PREVIOUS: &str = "blend-layer-previous";

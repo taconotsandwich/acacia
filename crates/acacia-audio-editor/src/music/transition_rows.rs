@@ -13,7 +13,7 @@ use acacia_audio::{
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
-use crate::document::Diagnostic;
+use acacia_audio_session_editor::document::Diagnostic;
 
 use super::fields::{
     double, error, fade_text, first_word, parse_fade, parse_quantization, parse_sync,

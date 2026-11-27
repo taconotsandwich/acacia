@@ -5,9 +5,9 @@ use std::time::Instant;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::{action_text, host};
-use crate::live::LiveOptions;
 use crate::live::views::{Refresh, Shown};
+use acacia_audio_session_editor::document::{action_text, host};
+use acacia_audio_session_editor::live::LiveOptions;
 
 use super::changes::parse_rows;
 use super::controls::controls;

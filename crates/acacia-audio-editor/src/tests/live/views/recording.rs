@@ -12,7 +12,7 @@ use acacia_audio::{
 use super::replay::{compare, pass_of, problems};
 use super::*;
 use crate::live::views::testing::{Game, RATE, Scripted, inspection, observation};
-use crate::live::{LiveClient, LiveCommandState, LiveStatus};
+use acacia_audio_session_editor::live::{LiveClient, LiveCommandState, LiveStatus};
 
 const PATIENCE: Duration = Duration::from_secs(60);
 
@@ -34,10 +34,10 @@ fn is_done(reading: Option<&Reading>) -> bool {
 }
 
 /// Read an opened recording to its end, with no game to run.
-fn settled(view: &mut RecordingView, project: &Path) -> Reading {
+fn settled(view: &mut RecordingView<u64>, project: &Path) -> Reading {
     let link = Scripted::default();
 
-    crate::workloads::wait::wait_until(
+    acacia_benchmark_support::wait_until(
         "recording view did not finish reading",
         Some(PATIENCE),
         || {
@@ -59,7 +59,7 @@ fn write_log(project: &Path, name: &str, log: &AudioCommandCaptureLog) {
     std::fs::write(directory.join(name), serde_json::to_vec(log).unwrap()).unwrap();
 }
 
-fn opened(project: &Path, name: &str) -> (RecordingView, Reading) {
+fn opened(project: &Path, name: &str) -> (RecordingView<u64>, Reading) {
     let mut view = RecordingView::default();
     view.file_field = name.to_owned();
     view.open_named(Some(project));
@@ -400,7 +400,7 @@ fn looks_at_a_game_are_never_called_exact() {
     let (reopened, reading) = opened(project.path(), &saved);
     assert_eq!(reading, Reading::Looks(file));
     assert_eq!(reopened.text(Instant::now()).verdict, text.verdict);
-    let mut newest = RecordingView::default();
+    let mut newest: RecordingView = RecordingView::default();
     newest.open_newest(Some(project.path()));
     assert!(newest.reading().is_none());
     assert!(
@@ -422,7 +422,7 @@ fn looks_count_what_they_missed_and_end_at_the_most_they_hold() {
     };
     let mut view = RecordingView::default();
     view.start_looks(now);
-    let mut see = |view: &mut RecordingView, sequence: u64, runtime: u64| {
+    let mut see = |view: &mut RecordingView<u64>, sequence: u64, runtime: u64| {
         link.observation = Some(observation(sequence, runtime, snapshot.clone()));
         view.update(&link, Some(project.path()), now);
     };
@@ -506,7 +506,7 @@ fn a_game_that_will_not_capture_is_said_to() {
 }
 
 /// A view told the game is capturing.
-fn capturing(project: &Path, now: Instant) -> (RecordingView, Scripted) {
+fn capturing(project: &Path, now: Instant) -> (RecordingView<u64>, Scripted) {
     let mut link = Scripted {
         status: live(),
         ..Default::default()
@@ -562,7 +562,7 @@ fn a_log_that_never_comes_is_said_to_be_elsewhere() {
 #[test]
 fn what_is_not_a_recording_says_so() {
     let project = tempfile::tempdir().unwrap();
-    let mut view = RecordingView::default();
+    let mut view: RecordingView = RecordingView::default();
     view.open_named(Some(project.path()));
     assert!(
         view.text(Instant::now())

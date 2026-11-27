@@ -8,8 +8,10 @@ use acacia_audio::{
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, PanelHost, action_text, audio_panel};
-use crate::event::{EVENT_DATA_TYPE, relabel_cases};
+use crate::event::relabel_cases;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text};
 
 use super::write_event;
 

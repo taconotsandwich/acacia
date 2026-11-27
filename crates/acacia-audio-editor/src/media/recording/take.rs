@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use acacia_audio::{AudioCaptureFormat, AudioFileRecording};
 use acacia_editor_rs::EditorContext;
 
-use crate::document::host;
+use acacia_audio_session_editor::document::host;
 
 const FOLDER: &str = "assets/audio/recordings";
 const DEFAULT_NAME: &str = "take";

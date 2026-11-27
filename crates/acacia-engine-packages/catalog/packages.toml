@@ -63,7 +63,7 @@ editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
 editor_ui_feature_entries = []
 editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-file-lock", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
-acceptance_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-play", "dep:acacia-editor-runtime", "acacia-editor-runtime/test-support", "dep:acacia-import", "acacia-animation2d-editor?/runtime", "acacia-animation3d-editor?/runtime", "acacia-audio-editor?/runtime", "acacia-behavior-editor?/runtime", "acacia-input-editor?/runtime", "acacia-window-editor?/runtime", "dep:acacia-editor-shaders", "acacia-rendering2d-editor?/runtime", "acacia-rendering3d-editor?/runtime", "acacia-rendering-editor?/runtime"]
+acceptance_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-play", "dep:acacia-editor-runtime", "acacia-editor-runtime/test-support", "dep:acacia-import", "acacia-animation2d-editor?/runtime", "acacia-animation3d-editor?/runtime", "acacia-audio-session-editor?/runtime", "acacia-behavior-editor?/runtime", "acacia-input-editor?/runtime", "acacia-window-editor?/runtime", "dep:acacia-editor-shaders", "acacia-rendering2d-editor?/runtime", "acacia-rendering3d-editor?/runtime", "acacia-rendering-editor?/runtime"]
 
 [[packages]]
 id = "acacia-input"
@@ -510,9 +510,9 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-core"]
-crates = ["acacia-audio", "acacia-audio-device", "acacia-audio-event", "acacia-audio-core", "acacia-audio-codec", "acacia-audio-dsp", "acacia-audio-effects", "acacia-audio-spatial", "acacia-audio-clock", "acacia-audio-capture-api", "acacia-audio-analysis", "acacia-audio-pcm", "acacia-audio-voice", "acacia-audio-source-graph", "acacia-audio-midi", "acacia-audio-mixer", "acacia-audio-capture", "acacia-audio-io", "acacia-audio-event-model", "acacia-audio-bank", "acacia-audio-midi-io", "acacia-audio-mixer-control", "acacia-audio-ffi", "acacia-audio-editor", "acacia-audio-import"]
-editor_crates = ["acacia-audio-editor"]
-editor_runtime_crates = ["acacia-audio-editor"]
+crates = ["acacia-audio", "acacia-audio-device", "acacia-audio-event", "acacia-audio-core", "acacia-audio-codec", "acacia-audio-dsp", "acacia-audio-effects", "acacia-audio-spatial", "acacia-audio-clock", "acacia-audio-capture-api", "acacia-audio-analysis", "acacia-audio-pcm", "acacia-audio-voice", "acacia-audio-source-graph", "acacia-audio-midi", "acacia-audio-mixer", "acacia-audio-capture", "acacia-audio-io", "acacia-audio-event-model", "acacia-audio-bank", "acacia-audio-midi-io", "acacia-audio-mixer-control", "acacia-audio-ffi", "acacia-audio-editor", "acacia-audio-session-editor", "acacia-audio-import"]
+editor_crates = ["acacia-audio-editor", "acacia-audio-session-editor"]
+editor_runtime_crates = ["acacia-audio-session-editor"]
 runtime_features = ["acacia-audio"]
 editor_features = ["editor-package-acacia-audio"]
 runtime_feature_entries = ["dep:acacia-audio", "dep:acacia-audio-mixer", "acacia-script-cs?/acacia-audio", "acacia-tween?/audio"]
@@ -525,7 +525,7 @@ facade_features = ["acacia-audio"]
 facade_feature_entries = ["dep:acacia-audio", "acacia-tween?/audio"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-audio", "dep:acacia-audio", "acacia-tween?/audio"]
 build_feature_entries = ["dep:acacia-audio"]
-acceptance_feature_entries = ["dep:acacia-audio", "dep:acacia-audio-device", "dep:acacia-audio-source-graph", "acacia-graph-import?/audio", "dep:acacia-audio-editor"]
+acceptance_feature_entries = ["dep:acacia-audio", "dep:acacia-audio-device", "dep:acacia-audio-source-graph", "acacia-graph-import?/audio", "dep:acacia-audio-session-editor"]
 
 [[packages]]
 id = "acacia-graph"

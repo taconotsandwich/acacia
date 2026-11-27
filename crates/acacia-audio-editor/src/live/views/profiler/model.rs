@@ -11,7 +11,7 @@ use super::show::{
     render_text, summary_text, voice_row, voices_text,
 };
 use crate::live::views::{LiveSource, status_line};
-use crate::live::{LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
 
 /// How long a look may age before the view says how old it is.
 pub const LOOK_AGED_AFTER: Duration = Duration::from_secs(1);

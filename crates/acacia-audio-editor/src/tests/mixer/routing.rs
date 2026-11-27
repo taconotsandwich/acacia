@@ -2,13 +2,14 @@ use acacia_audio::SendTap;
 use acacia_audio_mixer::config::SidechainConfig;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
-use crate::document::FieldEdit;
-use crate::mixer::plans::{load_mixer, plan_remove_bus};
+use crate::mixer::plans::plan_remove_bus;
 use crate::mixer::routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
     plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
     plan_set_vca_member, removal_consequences, routing_problems,
 };
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 const MIXER: &str = r#"
 type = "AudioMixerSettings"

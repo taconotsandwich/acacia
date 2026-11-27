@@ -15,7 +15,7 @@ use super::fixture::{FRAMES, RATE, held, load, wav};
 use super::rig::{MidiCommand, MidiLoad, MidiRig, RenderPlan, render_offline};
 use super::{MidiStatus, lines};
 use crate::media::worker::Rig;
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 #[path = "midi/authoring.rs"]
 mod authoring;

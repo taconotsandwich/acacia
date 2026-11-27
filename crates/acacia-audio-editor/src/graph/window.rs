@@ -11,8 +11,8 @@ use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, edi
 use acacia_graph::GraphSourceDocument;
 use acacia_graph_editor::routes::api as graph_api;
 
-use crate::document::{action_text, host};
 use crate::preview::graph::{Audition, AuditionProgram, compile_audition};
+use acacia_audio_session_editor::document::{action_text, host};
 
 acacia_editor_rs::package_asset!("graph/graph.html");
 

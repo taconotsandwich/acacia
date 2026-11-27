@@ -10,14 +10,15 @@ use acacia_audio::AudioDeviceInfo;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::output::{
     OutputChoice, OutputEntry, OutputHost, RESTART_TEXT, SystemOutputHost, Trial, actual_text,
     buffering_text, devices_text, fallback_text, plan_output_settings, requested_text, try_output,
 };
-use super::panel::MIXER_DATA_TYPE;
-use super::plans::load_mixer;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
+use acacia_audio_session_editor::catalog::load_mixer;
 
 const REQUESTED: &str = "mixer-output-requested";
 const ACTUAL: &str = "mixer-output-actual";

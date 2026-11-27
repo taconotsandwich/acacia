@@ -16,8 +16,8 @@ use super::super::stinger::{
 use super::super::timeline::{MARKERS, apply_text as timeline_text};
 use super::schedule::every_instrument;
 use super::{Stage, authored, event_playing, parse};
-use crate::document::Diagnostic;
 use crate::event::instrument_kind;
+use acacia_audio_session_editor::document::Diagnostic;
 
 const MUSIC_FRAMES: u32 = 32_700;
 const HIT_FRAMES: usize = 3_000;

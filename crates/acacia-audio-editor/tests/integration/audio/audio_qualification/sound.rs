@@ -2,7 +2,7 @@
 //! auditioned in the window that plays a clip on its own.
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_audio_editor::audio::stream::imported::parse_imported_audio;
+use acacia_audio::stream::imported::parse_imported_audio;
 use acacia_audio_editor::preview::{
     AuditionStatus, PreviewCounters, Transport, audition_status, preview_counters,
 };

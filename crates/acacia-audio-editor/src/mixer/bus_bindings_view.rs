@@ -9,7 +9,7 @@ use acacia_audio::{
 use super::bus_bindings::{knows_bus, shape_text, target_problem};
 use super::console::MixSource;
 use super::hdr::NO_GAME;
-use super::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
 
 pub(super) fn target_text(target: &AutomationTarget) -> String {
     match target {

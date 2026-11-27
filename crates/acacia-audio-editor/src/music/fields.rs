@@ -7,11 +7,11 @@ use acacia_audio_event_model::{
     sequence::SequenceMode, sequence::SequenceSettings, stinger::MusicSync,
 };
 
-use crate::document::Diagnostic;
 use crate::event::instrument_kind;
 pub(super) use crate::event::{
     edit_event, error, fade_text, holds_voices, number, parse_fade, rows, show_part,
 };
+use acacia_audio_session_editor::document::Diagnostic;
 
 /// A row's first word, and the rest of it.
 pub(super) fn first_word(row: &str) -> (&str, &str) {

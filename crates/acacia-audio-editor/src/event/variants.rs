@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEventDefinition, EventCommand, Fade, Instrument};
 
-use crate::document::{Diagnostic, PanelHost};
+use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
 
 use super::fields::{error, fade_text, number, parse_fade, show_part};
 

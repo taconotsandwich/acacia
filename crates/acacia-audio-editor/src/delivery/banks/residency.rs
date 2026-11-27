@@ -10,7 +10,7 @@ use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioCodec, AudioMemoryCategory, AudioSampleMemory,
 };
 
-use crate::preview::codec_of;
+use acacia_audio_session_editor::output::codec_of;
 
 use super::groups::{CatalogAsset, GroupClosure};
 

@@ -12,11 +12,12 @@ use acacia_audio_event_model::{
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, audio_panel,
-    parse_valid,
+use crate::event::target_problem;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, parse_valid,
 };
-use crate::event::{EVENT_DATA_TYPE, target_problem};
 
 mod resolver;
 

@@ -7,7 +7,7 @@ use std::{
 };
 
 use super::scrub::{Grain, ScrubStatus, Worker};
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 const RATE: usize = 48_000;
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -56,7 +56,7 @@ pub(super) fn wav(samples: &[i16]) -> Vec<u8> {
 }
 
 pub(super) fn played(status: &Mutex<ScrubStatus>, grains: u64) -> ScrubStatus {
-    crate::workloads::wait::wait_until("never played", Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until("never played", Some(PATIENCE), || {
         let now = status.lock().unwrap().clone();
         if now.grains >= grains && now.is_idle() {
             return Some(now);

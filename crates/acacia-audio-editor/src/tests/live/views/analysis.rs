@@ -11,8 +11,8 @@ use acacia_audio::{
 use super::*;
 use crate::live::views::Refresh;
 use crate::live::views::testing::{Game, RATE, Scripted, inspection, observation, sine, write_wav};
-use crate::live::{LiveClient, LiveStatus};
 use crate::workloads::analysis::longest_reading;
+use acacia_audio_session_editor::live::{LiveClient, LiveStatus};
 
 #[path = "analysis/order.rs"]
 mod order;
@@ -24,7 +24,7 @@ fn live() -> Option<LiveStatus> {
 }
 
 /// A view reading Master from a scripted game, its starts seen through.
-fn reading_master() -> (AnalysisView, Scripted, Instant) {
+fn reading_master() -> (AnalysisView<u64>, Scripted, Instant) {
     let start = Instant::now();
     let mut link = Scripted {
         status: live(),
@@ -94,7 +94,7 @@ fn spectrum(sequence: u64, level: f32) -> SpectrumInspection {
     }
 }
 
-fn view_of(fields: SpectrumFields, clip: &str) -> AnalysisView {
+fn view_of<Id: Copy>(fields: SpectrumFields, clip: &str) -> AnalysisView<Id> {
     let mut view = AnalysisView::default();
     view.fields = fields;
     view.clip_field = clip.to_owned();
@@ -231,10 +231,10 @@ fn a_known_tone_on_a_bus_reads_its_loudness_and_reset_forgets_it() {
     });
 }
 
-fn read_clip(view: &mut AnalysisView, project: &std::path::Path) -> AnalysisText {
+fn read_clip(view: &mut AnalysisView<u64>, project: &std::path::Path) -> AnalysisText {
     view.analyze_clip(Some(project));
 
-    crate::workloads::wait::wait_until("clip analysis did not finish reading", None, || {
+    acacia_benchmark_support::wait_until("clip analysis did not finish reading", None, || {
         let (mut link, now) = (Scripted::default(), Instant::now());
         view.update(&mut link, now);
         let text = view.text(now);
@@ -302,8 +302,8 @@ fn reset_reads_a_clip_again_from_its_start() {
     );
 }
 
-fn read_clip_again(view: &mut AnalysisView) -> AnalysisText {
-    crate::workloads::wait::wait_until("clip analysis did not finish reading", None, || {
+fn read_clip_again(view: &mut AnalysisView<u64>) -> AnalysisText {
+    acacia_benchmark_support::wait_until("clip analysis did not finish reading", None, || {
         let (mut link, now) = (Scripted::default(), Instant::now());
         view.update(&mut link, now);
         let text = view.text(now);
@@ -330,7 +330,7 @@ fn a_clip_that_cannot_be_read_says_why() {
         assert!(text.status.contains(says), "{name}: {text:?}");
         assert!(text.spectrum.is_empty(), "{name}: {text:?}");
     }
-    let mut view = AnalysisView::default();
+    let mut view: AnalysisView = AnalysisView::default();
     view.analyze_clip(Some(project.path()));
     assert!(
         view.text(Instant::now())

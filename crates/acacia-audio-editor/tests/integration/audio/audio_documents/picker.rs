@@ -1,8 +1,8 @@
 //! A document's panels are chosen by name, from the picker its chrome carries.
 
 use super::*;
-use acacia_audio_editor::document::panels_for;
-use acacia_audio_editor::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::panels_for;
 
 fn event_titles() -> Vec<String> {
     panels_for(EVENT_DATA_TYPE)

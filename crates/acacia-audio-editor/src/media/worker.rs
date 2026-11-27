@@ -105,17 +105,3 @@ fn run<R: Rig>(mut rig: R, commands: &Receiver<R::Command>, status: &Mutex<R::St
         *status.lock().unwrap_or_else(PoisonError::into_inner) = rig.status();
     }
 }
-
-#[cfg(any(test, feature = "benchmarks"))]
-pub(crate) fn run_checked<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
-    let (completed, completion) = mpsc::channel();
-    let worker = thread::spawn(move || {
-        let result = run();
-        let _ = completed.send(result);
-    });
-    let result = completion
-        .recv_timeout(Duration::from_secs(30))
-        .expect("media workload did not finish before its hang watchdog");
-    worker.join().expect("media workload thread");
-    result
-}

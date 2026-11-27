@@ -12,7 +12,7 @@ use super::{
     super::document::parse_samples, super::document::range_text, super::document::sampler_template,
 };
 use super::{CONTROL, NOTE_OFF, NOTE_ON, PEDAL, PROGRAM};
-use crate::document::parse_document;
+use acacia_audio_session_editor::document::parse_document;
 
 #[test]
 fn the_check_holds_a_document_to_the_runtimes_rules() {

@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use acacia_audio_editor::audio::{AudioEventId, AudioOwnerId, EventState, Fade, Quantization};
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio::{AudioEventId, AudioOwnerId, EventState, Fade, Quantization};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{MIXER_PATH, MIXER_WINDOW};
 use crate::audio_authoring::audio_event::stage::{Stage, assert_follows, assert_level, rises_from};

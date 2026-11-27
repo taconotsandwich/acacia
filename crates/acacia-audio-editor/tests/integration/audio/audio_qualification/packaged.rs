@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_audio_editor::audio::{AudioEventDefinition, AudioEvents, Quantization};
+use acacia_audio::{AudioEventDefinition, AudioEvents, Quantization};
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, development::mount_project_imports};
 

@@ -22,9 +22,9 @@ use self::rig::{InputCommand, InputRig, spawn_input};
 use super::controls::{Bindings, next, number, on_click, on_field, optional};
 use super::recording::take::{Inbox, format_name, next_format, scratch_file, take_name};
 use super::worker::Worker;
-use crate::document::MIXER_SETTINGS_PATH;
+use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
 
-use crate::preview::{follow_play, preview_output};
+use acacia_audio_session_editor::output::{follow_play, preview_output};
 
 pub mod backend;
 #[cfg(any(test, feature = "benchmarks"))]

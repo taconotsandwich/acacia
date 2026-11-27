@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat,
     AudioStreamBuffering,
 };

@@ -14,7 +14,7 @@ use acacia_editor_rs::{CurveEditor, CurvePoint};
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};
 use super::super::blend_curve::{BlendCurve, BlendDomain, crossfade_of, gain, points_of};
 use super::{EVENT, Runtime, SEED, authored, parse};
-use crate::document::{curve_surface, parameter_axis};
+use crate::curve::{curve_surface, parameter_axis};
 
 const SHAPES: [CurveShape; 5] = [
     CurveShape::Linear,

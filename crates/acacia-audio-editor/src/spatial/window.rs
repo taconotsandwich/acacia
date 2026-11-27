@@ -4,7 +4,7 @@
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::{DocumentDeck, action_text, create_asset, host};
+use acacia_audio_session_editor::document::{DocumentDeck, action_text, create_asset, host};
 
 use super::{
     material::material_template,

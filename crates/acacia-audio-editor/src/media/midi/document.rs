@@ -9,10 +9,10 @@ use acacia_audio::{
     MidiArticulation, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSamplerOptions,
 };
 
-use crate::document::{
-    Diagnostic, asset_reference_diagnostics, bus_reference_diagnostics, document_check,
-    parse_document,
+use acacia_audio_session_editor::document::{
+    Diagnostic, asset_reference_diagnostics, bus_reference_diagnostics, parse_document,
 };
+use acacia_audio_session_editor::document_check;
 
 pub const MIDI_SAMPLER_DATA_TYPE: &str = "acacia.audio.midisampler";
 

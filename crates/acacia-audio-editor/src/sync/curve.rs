@@ -5,7 +5,7 @@ use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
-use crate::document::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis, smooth_axis};
+use crate::curve::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis, smooth_axis};
 
 pub(super) type AutomationCurve = PanelCurve<AutomationDomain>;
 

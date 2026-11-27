@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{EventCommand, Fade, Marker, Region, TimelineAction};
 
-use crate::document::Diagnostic;
+use acacia_audio_session_editor::document::Diagnostic;
 
 use super::fields::{error, fade_text, first_word, number, parse_fade, rows, span};
 

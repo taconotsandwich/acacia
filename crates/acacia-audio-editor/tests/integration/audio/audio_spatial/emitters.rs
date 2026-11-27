@@ -139,7 +139,7 @@ fn a_drag_previews_the_position_and_leaves_the_others() {
 
 #[test]
 fn positions_and_mode_reach_the_runtime_as_authored() {
-    use acacia_audio_editor::audio::{MultiPositionEmitter, MultiPositionMode};
+    use acacia_audio::{MultiPositionEmitter, MultiPositionMode};
 
     let _turn = managed_session_turn();
     let spatial = two_positions();

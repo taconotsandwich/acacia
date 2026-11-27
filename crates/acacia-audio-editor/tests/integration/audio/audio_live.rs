@@ -6,10 +6,10 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
 };
-use acacia_audio_editor::live::endpoint_path;
+use acacia_audio_session_editor::live::endpoint_path;
 
 use super::audio_documents::{AUDIO_WINDOW, Documents};
 use super::*;

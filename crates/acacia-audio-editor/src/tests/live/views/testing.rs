@@ -16,9 +16,8 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::live::{
-    LiveClient, LiveCommandId, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions,
-    LiveStatus,
+use acacia_audio_session_editor::live::{
+    LiveClient, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions, LiveStatus,
 };
 
 use super::LiveSource;
@@ -192,7 +191,7 @@ impl Game {
         what: &str,
         mut done: impl FnMut(&mut LiveClient) -> bool,
     ) {
-        crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
+        acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
             self.frame();
             client.update();
             if done(client) {
@@ -284,6 +283,8 @@ impl Scripted {
 }
 
 impl LiveSource for Scripted {
+    type CommandId = u64;
+
     fn status(&self) -> Option<LiveStatus> {
         self.status.clone()
     }
@@ -292,14 +293,14 @@ impl LiveSource for Scripted {
         self.observation.clone()
     }
 
-    fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
+    fn send(&mut self, edit: AudioLiveEdit) -> Result<Self::CommandId, String> {
         self.sent.push(serde_json::to_value(&edit).unwrap());
         let id = self.sent.len() as u64;
         self.commands.insert(id, LiveCommandState::Pending);
-        Ok(LiveCommandId(id))
+        Ok(id)
     }
 
-    fn command(&self, id: LiveCommandId) -> Option<LiveCommandState> {
-        self.commands.get(&id.0).cloned()
+    fn command(&self, id: Self::CommandId) -> Option<LiveCommandState> {
+        self.commands.get(&id).cloned()
     }
 }

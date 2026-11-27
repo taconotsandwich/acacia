@@ -6,7 +6,7 @@ mod game;
 
 use std::cell::RefCell;
 
-use acacia_audio_editor::audio::config::db_to_linear;
+use acacia_audio::config::db_to_linear;
 
 use crate::audio_documents::{Documents, EVENT_PATH};
 use crate::*;

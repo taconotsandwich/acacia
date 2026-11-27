@@ -6,12 +6,12 @@ use acacia_audio::{
     AudioStreamBuffering,
 };
 
-use crate::document::FieldEdit;
 use crate::mixer::output::{
     OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text,
     fallback_text, plan_output_settings, requested_text, try_output,
 };
-use crate::mixer::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 

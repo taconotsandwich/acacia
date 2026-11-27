@@ -9,14 +9,15 @@ use std::rc::Rc;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
 
-use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, action_text, audio_panel,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, action_text,
 };
 
 use super::console::{LiveMix, MixSource};
 use super::console_panel::injected_source;
 use super::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
-use super::panel::MIXER_DATA_TYPE;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 
 use super::rack::{
     bus_chain, descriptors_text, effect_kind, kinds_text, plan_add_effect, plan_move_effect,

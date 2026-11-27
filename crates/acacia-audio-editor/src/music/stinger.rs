@@ -10,11 +10,13 @@ use acacia_audio_event_model::{
 };
 use acacia_editor_rs::UiAction;
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, document_check, parse_document,
+use crate::event::{instrument_kind, referenced_asset};
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::project_events;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, parse_document,
 };
-use crate::event::{EVENT_DATA_TYPE, instrument_kind, referenced_asset};
-use crate::sync::project_events;
+use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::fields::{
     edit_event, error, holds_voices, number, parse_sync, refusal, rows, show_part, sync_text,

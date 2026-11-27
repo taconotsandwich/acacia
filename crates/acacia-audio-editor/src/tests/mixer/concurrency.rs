@@ -6,12 +6,12 @@ use acacia_audio::{
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
-use crate::document::FieldEdit;
 use crate::mixer::concurrency::{
     event_group_problems, group_problems, group_settings, groups_text, parse_ducking_mode,
     parse_rule, parse_steal_shape, plan_remove_group, plan_set_group,
 };
-use crate::mixer::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 const BARE: &str = "type = \"AudioMixerSettings\"\n";
 const HELD: &str = "type = \"AudioMixerSettings\"\n\n[[concurrency]]\nname = \"Steps\"\n\n[concurrency.settings]\nmax_count = 2\n\n[concurrency.settings.ducking]\nvolume_scale = 0.5\n";

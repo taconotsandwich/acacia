@@ -8,19 +8,20 @@ use acacia_audio_mixer::config::SidechainConfig;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, action_text, audio_panel, host,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, action_text, host,
 };
-use crate::event::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 
-use super::panel::MIXER_DATA_TYPE;
 use super::plans::plan_remove_bus;
 use super::routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
     plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
     plan_set_vca_member, removal_consequences, routing_problems,
 };
-use crate::document::project_buses;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
+use acacia_audio_session_editor::document::project_buses;
 
 const TREE: &str = "mixer-routing-tree";
 const SENDS: &str = "mixer-routing-sends";

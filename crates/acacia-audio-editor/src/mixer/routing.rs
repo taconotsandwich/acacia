@@ -11,11 +11,9 @@ use acacia_audio_mixer::{
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
 
-use super::{
-    plans::bus_index, plans::checked, plans::declared_mixer, plans::load_mixer, plans::named_by,
-    plans::parent_of, plans::removal_of,
-};
-use crate::document::FieldEdit;
+use super::plans::{bus_index, checked, declared_mixer, named_by, parent_of, removal_of};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 /// A send as the routing page edits it.
 #[derive(Clone, Debug, PartialEq)]

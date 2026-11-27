@@ -2,9 +2,9 @@
 //! it was given, the table says how long the mix takes to get there, and the names
 //! the page gave are the ones a game uses.
 
-use acacia_audio_editor::audio::{AudioStateGroup, AudioStateGroupInspection};
-use acacia_audio_editor::document::parse_valid;
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio::{AudioStateGroup, AudioStateGroupInspection};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::parse_valid;
 
 use super::MIXER_PATH;
 use super::state_group::{

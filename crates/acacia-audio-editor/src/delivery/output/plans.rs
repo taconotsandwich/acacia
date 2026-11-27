@@ -5,7 +5,7 @@
 use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::document::FieldEdit;
 
 use super::engine::check_rows;
 

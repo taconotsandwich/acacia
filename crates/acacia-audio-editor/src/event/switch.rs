@@ -8,12 +8,13 @@ use acacia_audio_event_model::{
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
-use super::EVENT_DATA_TYPE;
 use super::fields::{edit_event, error, fade_text, parse_fade, show_part};
 use super::instrument_edit::instrument_kind;
 use super::variants::{inherits_text, overrides_text, parse_overrides};
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 pub(super) const PARAMETER: &str = "switch-parameter";
 pub(super) const CASES: &str = "switch-cases";

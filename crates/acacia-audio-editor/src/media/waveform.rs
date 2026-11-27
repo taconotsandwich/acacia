@@ -15,7 +15,7 @@ use std::thread;
 
 use acacia_audio_codec::stream::decoder::{AudioDecoder, open_bytes};
 
-use crate::preview::codec_of;
+use acacia_audio_session_editor::output::codec_of;
 
 /// How many frames to decode between looks at whether anyone still wants them.
 const CHUNK_FRAMES: usize = 4096;

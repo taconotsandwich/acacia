@@ -14,8 +14,8 @@ use acacia_audio_mixer::config::db_to_linear;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
-use crate::live::LiveOptions;
-use crate::mixer::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::live::LiveOptions;
 
 #[path = "remote/places.rs"]
 mod places;
@@ -148,7 +148,7 @@ fn run_until(
     what: &str,
     done: impl Fn(&RemoteSession) -> bool,
 ) {
-    crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
         if done(session) {
             return Some(());
         }
@@ -265,7 +265,7 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
     drop(game);
     drop(audio);
 
-    crate::workloads::wait::wait_until("the loss goes unseen", Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until("the loss goes unseen", Some(PATIENCE), || {
         if session.status_text() != "Live." {
             return Some(());
         }

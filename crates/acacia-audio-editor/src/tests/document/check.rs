@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{DOCUMENT_CHECKS, diagnose};
+use acacia_audio_session_editor::document::DOCUMENT_CHECKS;
 
 /// Each fixture document's file name, data type and text.
 fn refused_fixtures() -> Vec<(String, String, String)> {
@@ -43,8 +43,10 @@ fn the_save_checks_refuse_every_refused_fixture() {
     for (name, data_type, text) in fixtures {
         // A check that needs the open project cannot run here and says so; that
         // is no refusal of the document.
-        let refusals = diagnose(&data_type, &format!("assets/{name}"), &text)
-            .into_iter()
+        let refusals = DOCUMENT_CHECKS
+            .iter()
+            .filter(|check| check.data_type == data_type)
+            .flat_map(|check| (check.check)(&text))
             .filter(|diagnostic| {
                 diagnostic.is_error() && !diagnostic.message.contains("could not be checked")
             })

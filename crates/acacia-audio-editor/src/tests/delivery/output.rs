@@ -5,8 +5,8 @@ use acacia_audio::{
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
-use crate::document::FieldEdit;
-use crate::mixer::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 use super::engine::{check_rows, open_rows, stage};
 use super::plans::{

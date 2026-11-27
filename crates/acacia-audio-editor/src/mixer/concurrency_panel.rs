@@ -7,17 +7,18 @@ use acacia_audio::ConcurrencySettings;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::project_events;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
 };
-use crate::sync::project_events;
 
 use super::concurrency::{
     group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule, parse_steal_shape,
     plan_remove_group, plan_set_group,
 };
-use super::panel::MIXER_DATA_TYPE;
-use super::plans::load_mixer;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
+use acacia_audio_session_editor::catalog::load_mixer;
 
 const GROUPS: &str = "mixer-concurrency-groups";
 const PROBLEMS: &str = "mixer-concurrency-problems";

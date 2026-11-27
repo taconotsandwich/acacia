@@ -6,7 +6,7 @@ use acacia_audio::{AudioEventDefinition, Marker};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
-use crate::document::{PanelCurve, PanelCurveDomain};
+use crate::curve::{PanelCurve, PanelCurveDomain};
 
 /// The markers the document's handle pool can show.
 const CAPACITY: usize = 16;

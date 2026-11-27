@@ -8,9 +8,9 @@ use std::time::Instant;
 
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::action_text;
-use crate::live::LiveLink;
 use crate::live::views::{Refresh, Shown};
+use acacia_audio_session_editor::document::action_text;
+use acacia_audio_session_editor::live::LiveLink;
 
 pub use model::{LOOK_AGED_AFTER, ProfilerText, ProfilerView};
 pub use show::{MAX_ROWS, block_budget_micros, bytes, share};

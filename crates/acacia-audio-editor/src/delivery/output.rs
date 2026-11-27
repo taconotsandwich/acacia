@@ -13,8 +13,9 @@ use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
-use crate::mixer::{MIXER_DATA_TYPE, load_mixer};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::{MIXER_DATA_TYPE, load_mixer};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use engine::check_rows;
 use plans::{

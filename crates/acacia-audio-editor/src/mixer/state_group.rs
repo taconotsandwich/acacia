@@ -4,7 +4,7 @@
 
 use acacia_audio::{AudioStateEntry, AudioStateGroup, AudioStateTransition, Fade, FadeShape};
 
-use crate::document::{document_table, merge_document};
+use acacia_audio_session_editor::document::{document_table, merge_document};
 
 /// `text` with `edit` made to its group, if the group is still valid after it.
 fn edited(

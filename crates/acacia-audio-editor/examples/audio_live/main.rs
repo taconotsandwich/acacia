@@ -24,7 +24,7 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio_editor::live::endpoint_path;
+use acacia_audio_session_editor::live::endpoint_path;
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_ui::UiDocumentStore;

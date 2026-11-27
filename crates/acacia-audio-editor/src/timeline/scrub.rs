@@ -22,8 +22,8 @@ use acacia_audio::{
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
-use crate::document::host;
-use crate::preview::{PreviewOutput, codec_of, preview_output};
+use acacia_audio_session_editor::document::host;
+use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
 
 const BANK: &str = "timeline-scrub";
 const CLIP: &str = "clip";
@@ -467,7 +467,7 @@ impl OpenSound {
     /// what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        crate::workloads::wait::wait_until(
+        acacia_benchmark_support::wait_until(
             "stream did not supply the next render block",
             None,
             || {

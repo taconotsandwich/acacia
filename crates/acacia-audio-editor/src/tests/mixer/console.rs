@@ -13,10 +13,10 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::document::FieldEdit;
-use crate::live::LiveObservation;
 use crate::mixer::console::{BusSwitch, Console, MixSource, Strip};
-use crate::mixer::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
+use acacia_audio_session_editor::live::LiveObservation;
 
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\nvca = \"Band\"\nvolume_db = -6.0\n\n[[buses]]\nname = \"Voice\"\nid = 2\n\n[[vcas]]\nname = \"Band\"\nvolume_db = 0.0\n";
 

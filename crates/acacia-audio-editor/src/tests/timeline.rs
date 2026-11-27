@@ -14,7 +14,7 @@ use acacia_timeline_editor::project::{
 use super::grain_workload::{played, prepare as silence_then_tone, wav};
 use super::scrub::{Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status};
 use super::track::AudioTrack;
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const RATE: usize = 48_000;
@@ -122,7 +122,7 @@ fn closing_a_sound_frees_its_clip() {
 
     drop(sound);
 
-    crate::workloads::wait::wait_until("The clip outlived its engine", Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until("The clip outlived its engine", Some(PATIENCE), || {
         (clip.upgrade().is_none()).then_some(())
     });
 }
@@ -197,10 +197,10 @@ fn sampling_a_clip_hears_its_sound_once_per_place() {
     let file = silence_then_tone(project.path());
     let sounds = HashMap::from([("id".to_owned(), file.display().to_string())]);
     install(project.path().to_owned(), sounds, None);
-    crate::preview::set_preview_output(PreviewOutput::Manual);
+    acacia_audio_session_editor::output::set_preview_output(PreviewOutput::Manual);
 
     let settled = |grains: u64| {
-        crate::workloads::wait::wait_until("Never played", Some(PATIENCE), || {
+        acacia_benchmark_support::wait_until("Never played", Some(PATIENCE), || {
             let status = scrub_status();
             if status.grains >= grains && status.is_idle() {
                 return Some(status);

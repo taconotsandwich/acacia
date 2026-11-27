@@ -6,9 +6,6 @@ extern crate acacia_editor_ui;
 #[cfg(feature = "graph")]
 extern crate acacia_graph_editor;
 
-#[path = "../../src/workloads/wait.rs"]
-mod workloads;
-
 mod driver;
 use driver::{
     fixture_from, host_frame, managed_session_turn, run_until_idle, service_fixture_with,
@@ -31,9 +28,3 @@ mod audio_editor;
 mod audio_live;
 #[path = "audio/audio_preview.rs"]
 mod audio_preview;
-
-mod live_play_child;
-
-// What the play start gives a Play session.
-#[cfg(feature = "runtime")]
-mod play;

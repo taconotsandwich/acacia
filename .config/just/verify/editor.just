@@ -73,7 +73,7 @@ editor-audio-qualification: import-fixture-worker
 [metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=play-child")]
 editor-audio-live-play: editor-play-child-fixture
-    cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
+    cargo test -p acacia-audio-session-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
 
 # editor UX snapshot tests
 [private, group("editor")]

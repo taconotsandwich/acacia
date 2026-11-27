@@ -8,7 +8,8 @@ use acacia_audio::{
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 pub const CONVERSION_DATA_TYPE: &str = "acacia.audio.audioconversionprofile";
 

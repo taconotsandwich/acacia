@@ -7,8 +7,9 @@ use acacia_audio_event_model::{Timeline, tempo::SegmentCues, tempo::TimelineTemp
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
-use crate::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::fields::{
     double, edit_event, error, holds_voices, may_hold_timeline, refusal, show_part,

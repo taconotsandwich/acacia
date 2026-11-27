@@ -14,11 +14,10 @@ use std::time::Duration;
 
 use acacia_audio::{AudioEventDefinition, Instrument};
 
-use super::audition::{
-    Audition, AuditionStatus, Engine, PreviewOutput, Selected, Started, Transport,
-};
+use super::audition::{Audition, AuditionStatus, Engine, Selected, Started, Transport};
 use super::counters::SharedCounters;
-use crate::document::parse_document;
+use acacia_audio_session_editor::document::parse_document;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 /// How often a playing engine is looked after.
 const TICK: Duration = Duration::from_millis(20);

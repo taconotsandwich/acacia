@@ -2,7 +2,7 @@
 //! so the real input refuses to open: what is proved is the wiring from the
 //! document to the runtime's refusal, and that nothing opens by itself.
 
-use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 use super::bound;
 use crate::audio_documents::Documents;

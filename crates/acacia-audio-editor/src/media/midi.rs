@@ -18,8 +18,8 @@ pub use self::{document::MIDI_SAMPLER_DATA_TYPE, document::sampler_template};
 use super::controls::{Bindings, not_a_number, number, on_click, on_field};
 use super::input::project_mixer;
 use super::worker::Worker;
-use crate::document::{DocumentDeck, create_asset, host};
-use crate::preview::{follow_play, preview_output};
+use acacia_audio_session_editor::document::{DocumentDeck, create_asset, host};
+use acacia_audio_session_editor::output::{follow_play, preview_output};
 
 #[cfg(any(test, feature = "benchmarks"))]
 #[doc(hidden)]

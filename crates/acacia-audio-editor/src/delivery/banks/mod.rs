@@ -14,8 +14,8 @@ use acacia_editor_rs::{
     json,
 };
 
-use crate::document::{action_text, host};
-use crate::live::LiveLink;
+use acacia_audio_session_editor::document::{action_text, host};
+use acacia_audio_session_editor::live::LiveLink;
 use groups::{CatalogAsset, DeliveryPlan, content_groups};
 use residency::{Residency, memory_line, residency_lines};
 

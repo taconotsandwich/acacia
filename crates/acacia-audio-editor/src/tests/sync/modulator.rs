@@ -10,7 +10,7 @@ use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use super::modulator_form::{ModulatorForm, parse_target, target_text};
 use super::modulators::{modulator_line, modulator_problems};
 use super::tests::{EVENT, event, merged};
-use crate::document::Diagnostic;
+use acacia_audio_session_editor::document::Diagnostic;
 
 const SEEDED: ModulatorSource = ModulatorSource::Random {
     min: 0.25,

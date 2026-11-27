@@ -31,9 +31,9 @@ mod syncs;
 
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions};
-use acacia_audio_editor::mixer::load_mixer;
-use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 use crate::audio_authoring::audio_event::stage::Stage;
 use crate::audio_authoring::audio_monitor::game;
@@ -126,7 +126,7 @@ fn clip(stage: &Stage, name: &str) -> Arc<AudioClip> {
 }
 
 /// The bus the stage's mix calls `name`.
-fn bus(stage: &Stage, name: &str) -> acacia_audio_editor::audio::BusId {
+fn bus(stage: &Stage, name: &str) -> acacia_audio::BusId {
     stage
         .app
         .world

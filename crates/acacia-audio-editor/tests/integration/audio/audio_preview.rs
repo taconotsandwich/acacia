@@ -6,9 +6,10 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio_editor::preview::{
-    Audition, AuditionStatus, PreviewCounters, PreviewOutput, Transport, audition, audition_status,
-    preview_counters, set_preview_output,
+    Audition, AuditionStatus, PreviewCounters, Transport, audition, audition_status,
+    preview_counters,
 };
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 use acacia_editor::{
     panels::ASSET_PREVIEW,
     presentation::{asset_structure::AssetStructurePanel, preview::asset_preview_context},

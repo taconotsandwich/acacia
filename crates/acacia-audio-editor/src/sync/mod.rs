@@ -11,14 +11,12 @@ mod modulator_form;
 mod modulators;
 mod names;
 mod parameters;
-mod project;
 
 pub use manager::GameSyncWindow;
-pub(crate) use project::project_events;
 
 use acacia_audio::AudioEventDefinition;
 
-use crate::document::DocumentSession;
+use acacia_audio_session_editor::document::DocumentSession;
 
 /// Change the event and save it as one undo step, returning whether it saved.
 fn write_event(

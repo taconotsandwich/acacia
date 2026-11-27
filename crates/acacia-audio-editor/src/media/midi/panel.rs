@@ -13,8 +13,9 @@ use super::{
     document::new_instrument, document::new_region, document::parse_channels, document::parse_loop,
     document::parse_range, document::parse_samples, document::range_text,
 };
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
 use crate::media::controls::not_a_number;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 acacia_editor_rs::package_asset!("media/midi.html");
 

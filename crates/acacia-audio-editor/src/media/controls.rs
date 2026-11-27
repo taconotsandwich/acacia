@@ -7,7 +7,7 @@ use std::str::FromStr;
 use acacia_editor_rs::EditorGui;
 use acacia_editor_rs::ui::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
-use crate::document::action_text;
+use acacia_audio_session_editor::document::action_text;
 
 /// What a window last wrote to its document.
 #[derive(Default)]

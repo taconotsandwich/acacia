@@ -11,7 +11,7 @@ use crate::live::views::{
     LiveSource,
     analysis::{AnalysisText, AnalysisView, GRAPH_COLUMNS, MAX_ROWS},
 };
-use crate::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{LiveCommandState, LiveObservation, LiveStatus};
 
 use super::live_profiler::empty_inspection;
 
@@ -35,7 +35,7 @@ pub fn longest_reading() -> SpectrumInspection {
 }
 
 pub struct AnalysisWorkload {
-    view: AnalysisView,
+    view: AnalysisView<u64>,
     now: Instant,
 }
 
@@ -129,6 +129,8 @@ struct ReadingSource {
 }
 
 impl LiveSource for ReadingSource {
+    type CommandId = u64;
+
     fn status(&self) -> Option<LiveStatus> {
         Some(LiveStatus::Connected { runtime: 1 })
     }
@@ -137,12 +139,12 @@ impl LiveSource for ReadingSource {
         Some(self.observation.clone())
     }
 
-    fn send(&mut self, _: AudioLiveEdit) -> Result<LiveCommandId, String> {
+    fn send(&mut self, _: AudioLiveEdit) -> Result<Self::CommandId, String> {
         self.commands += 1;
-        Ok(LiveCommandId(self.commands))
+        Ok(self.commands)
     }
 
-    fn command(&self, _: LiveCommandId) -> Option<LiveCommandState> {
+    fn command(&self, _: Self::CommandId) -> Option<LiveCommandState> {
         Some(LiveCommandState::Observed {
             result: AudioLiveEditResult::Accepted,
             sequence: 2,

@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_audio_editor::audio::AudioReflectSettings;
+use acacia_audio::AudioReflectSettings;
 use acacia_loader::{AssetServer, development::mount_project_imports};
 
 use crate::audio_documents::{AUDIO_WINDOW, Documents, MATERIAL_PATH};

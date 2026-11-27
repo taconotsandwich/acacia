@@ -6,12 +6,12 @@ use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError,
     AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
     AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
 };
-use acacia_audio_editor::live::endpoint_path;
+use acacia_audio_session_editor::live::endpoint_path;
 
 use crate::audio_documents::Documents;
 use crate::*;

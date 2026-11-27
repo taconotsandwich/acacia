@@ -6,14 +6,14 @@ use std::sync::Arc;
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, Region, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 
-use crate::document::{DOCUMENT_CHECKS, Diagnostic};
+use acacia_audio_session_editor::document::{DOCUMENT_CHECKS, Diagnostic};
 
-use super::super::EVENT_DATA_TYPE;
 use super::super::sequence::{
     CLIPS, EVENTS, ITEM_CROSSFADE, LOOP_COUNT, MODE_CONTINUOUS, MODE_OFF, MODE_STEP, apply_click,
     apply_text, note,
 };
 use super::{EVENT, Runtime, SEED, authored, parse};
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 fn multi() -> String {
     authored(EVENT, |event| {

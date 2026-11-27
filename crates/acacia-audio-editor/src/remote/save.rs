@@ -5,9 +5,11 @@ use std::collections::HashMap;
 
 use acacia_audio::{AudioEventDefinition, AudioEventInspection};
 
-use crate::document::{DocumentSession, MIXER_SETTINGS_PATH, UndoGroup, host};
-use crate::mixer::{MIXER_CATEGORY, MIXER_DATA_TYPE};
-use crate::sync::project_events;
+use acacia_audio_session_editor::catalog::project_events;
+use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+use acacia_audio_session_editor::document::{
+    DocumentSession, MIXER_SETTINGS_PATH, UndoGroup, host,
+};
 
 use super::authored::{plan_mixer, set_event_default};
 use super::changes::{RemoteChange, Standing};

@@ -6,11 +6,12 @@ use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurveEditKind, UiAction};
 
-use crate::document::{
-    AudioPanel, CurveOutcome, Diagnostic, PanelHost, action_text, audio_panel,
-    bus_reference_diagnostics, document_check, parameter_axis, parse_document,
+use crate::curve::{CurveOutcome, parameter_axis};
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, bus_reference_diagnostics, parse_document,
 };
-use crate::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::curve::{AutomationCurve, automation_curve};
 use super::write_event;

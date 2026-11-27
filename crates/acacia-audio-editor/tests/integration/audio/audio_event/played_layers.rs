@@ -2,8 +2,8 @@
 //! they saved: a nested event under its parent's overrides, parameters and bus,
 //! and a blend layer's dragged curve over the parameter's range.
 
-use acacia_audio_editor::audio::{EventState, Fade};
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio::{EventState, Fade};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::blend::{LAYERED, drag, label, line, pointer};
 use super::stage::{Stage, assert_level};

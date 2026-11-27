@@ -9,8 +9,8 @@ use acacia_audio::{
 };
 
 use super::*;
-use crate::live::LiveStatus;
 use crate::live::views::testing::{Game, Scripted, inspection, observation};
+use acacia_audio_session_editor::live::LiveStatus;
 
 fn live() -> Option<LiveStatus> {
     Some(LiveStatus::Connected { runtime: 1 })

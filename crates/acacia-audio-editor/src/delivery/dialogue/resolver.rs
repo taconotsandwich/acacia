@@ -14,8 +14,8 @@ use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_script_rs::editor::AssetId;
 
-use crate::document::parse_document;
 use crate::event::event_template;
+use acacia_audio_session_editor::document::parse_document;
 
 /// What one start played: the line, or what the engine reported instead.
 pub(super) type Pick = Result<String, String>;

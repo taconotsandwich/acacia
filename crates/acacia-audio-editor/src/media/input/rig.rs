@@ -20,8 +20,8 @@ use acacia_audio::{
 use super::backend::InputBackend;
 use crate::media::recording::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};
-use crate::mixer::load_mixer;
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 const GAME_HAS_OUTPUT: &str = "Input waits while the game plays.";
 

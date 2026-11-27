@@ -4,11 +4,11 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AttenuationModel, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D,
     AudioSourceSettings, AudioSurfaceMaterial, ReverbZoneBounds,
 };
-use acacia_audio_editor::document::parse_valid;
+use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;

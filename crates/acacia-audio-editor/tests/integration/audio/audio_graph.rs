@@ -2,7 +2,7 @@
 //! pipeline with the audio palette, the window for what its panel has no control
 //! for, and an audition that follows each edit of the open graph.
 
-use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_graph::{GraphElementId, GraphNode, NodeId, PortDirection};

@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use acacia_audio::AudioLiveEdit;
-use acacia_audio_editor::live::{LiveClient, LiveCommandState, LiveOptions, endpoint_path};
+use acacia_audio_session_editor::live::{LiveClient, LiveCommandState, LiveOptions, endpoint_path};
 use acacia_editor::play::backend_contract::minimal_world;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor::play::{PlayModeBackend, PlayRunMode};
@@ -27,7 +27,7 @@ fn run_until(
     what: &str,
     done: impl Fn(&LiveClient) -> bool,
 ) {
-    crate::workloads::wait_until(what, Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
         let progress = play.poll(None).expect("a running play child answers polls");
         assert_eq!(
             progress.runtime_error, None,

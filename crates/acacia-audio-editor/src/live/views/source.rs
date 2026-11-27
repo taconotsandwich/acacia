@@ -4,22 +4,26 @@ use std::sync::Arc;
 
 use acacia_audio::AudioLiveEdit;
 
-use crate::live::{
+use acacia_audio_session_editor::live::{
     LiveClient, LiveCommandId, LiveCommandState, LiveLink, LiveObservation, LiveStatus,
 };
 
 pub trait LiveSource {
+    type CommandId: Copy;
+
     /// See [`LiveLink::status`].
     fn status(&self) -> Option<LiveStatus>;
     /// See [`LiveLink::observation`].
     fn observation(&self) -> Option<Arc<LiveObservation>>;
     /// See [`LiveLink::send`].
-    fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String>;
+    fn send(&mut self, edit: AudioLiveEdit) -> Result<Self::CommandId, String>;
     /// See [`LiveLink::command`].
-    fn command(&self, id: LiveCommandId) -> Option<LiveCommandState>;
+    fn command(&self, id: Self::CommandId) -> Option<LiveCommandState>;
 }
 
 impl LiveSource for LiveLink {
+    type CommandId = LiveCommandId;
+
     fn status(&self) -> Option<LiveStatus> {
         LiveLink::status(self)
     }
@@ -38,6 +42,8 @@ impl LiveSource for LiveLink {
 }
 
 impl LiveSource for LiveClient {
+    type CommandId = LiveCommandId;
+
     fn status(&self) -> Option<LiveStatus> {
         Some(LiveClient::status(self).clone())
     }

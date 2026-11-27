@@ -1,10 +1,10 @@
 //! The concurrency page: a group reaches the file and comes back from it, one edit
 //! is one undo step, and what conflicts shows.
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape,
 };
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;

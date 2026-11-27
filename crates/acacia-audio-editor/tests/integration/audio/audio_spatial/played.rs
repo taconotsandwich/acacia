@@ -4,12 +4,13 @@
 
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::spatial::paths::VoicePath;
+use acacia_audio::{
     AudioBankAsset, AudioBankId, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D,
     AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial,
-    MultiPositionEmitter, VoiceId, spatial::paths::VoicePath,
+    MultiPositionEmitter, VoiceId,
 };
-use acacia_audio_editor::document::parse_valid;
+use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_editor::state::ComponentArrayOp;

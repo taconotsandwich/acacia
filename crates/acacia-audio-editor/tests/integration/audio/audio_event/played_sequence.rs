@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{EventState, Fade, Quantization};
+use acacia_audio::{EventState, Fade, Quantization};
 
 use super::stage::{Stage, assert_holds, assert_level, parse, tone};
 use super::*;

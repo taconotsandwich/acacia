@@ -1,7 +1,7 @@
 use acacia_audio::AudioReflectSettings;
 
-use crate::document::{DOCUMENT_CHECKS, parse_valid};
 use crate::spatial::reflect::{Authored, REFLECT_DATA_TYPE, reflect_template};
+use acacia_audio_session_editor::document::{DOCUMENT_CHECKS, parse_valid};
 
 fn checked(text: &str) -> Vec<String> {
     DOCUMENT_CHECKS

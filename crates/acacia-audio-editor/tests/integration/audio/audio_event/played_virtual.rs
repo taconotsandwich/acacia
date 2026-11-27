@@ -2,7 +2,7 @@
 //! the threshold typed decides who leaves, and the behaviour pressed decides what
 //! a voice does about it.
 
-use acacia_audio_editor::audio::{EventState, PlaybackState};
+use acacia_audio::{EventState, PlaybackState};
 
 use super::stage::{LONG, Stage, assert_holds, assert_level, frame_of, ramp, tone};
 use super::*;

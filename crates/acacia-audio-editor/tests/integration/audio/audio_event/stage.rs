@@ -9,12 +9,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_app::App;
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec,
     AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer,
     AudioNotice, AudioPlugin, AudioState, AudioVoiceInspection, Quantization, SnapshotData,
 };
-use acacia_audio_editor::document::parse_valid;
+use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
 
 /// Two seconds of a sound, longer than anything that only needs it to last.

@@ -12,10 +12,11 @@ use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::document::FieldEdit;
 
 use super::console::MixSource;
-use super::{plans::bus_index, plans::checked, plans::declared_mixer, plans::load_mixer};
+use super::plans::{bus_index, checked, declared_mixer};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 pub(super) const NO_GAME: &str = "No game is playing.";
 

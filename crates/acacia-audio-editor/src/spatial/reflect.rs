@@ -8,9 +8,10 @@ use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use serde::{Deserialize, Serialize};
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, document_check, parse_valid,
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, parse_valid,
 };
+use acacia_audio_session_editor::{audio_panel, document_check};
 
 pub(super) const REFLECT_DATA_TYPE: &str = "acacia.audio.audioreflectsettings";
 /// A project has one set of settings, so the hub opens this one document.

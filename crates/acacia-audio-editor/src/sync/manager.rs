@@ -11,11 +11,11 @@ use acacia_editor_rs::{
     EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
 };
 
-use crate::document::{
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+use acacia_audio_session_editor::document::{
     DocumentSession, FieldEdit, MIXER_SETTINGS_PATH, UndoGroup, action_text, host,
 };
-use crate::event::EVENT_DATA_TYPE;
-use crate::mixer::{MIXER_CATEGORY, MIXER_DATA_TYPE};
 
 use super::catalog::{
     SYNC_KINDS, SyncEntry, SyncKind, check_rename, check_scope, index, matches_search,
@@ -23,7 +23,9 @@ use super::catalog::{
 };
 use super::modulator_form::{name_of, named};
 use super::names::SyncTarget;
-use super::project::{ProjectDocuments, STATE_GROUP_DATA_TYPE, project_documents};
+use acacia_audio_session_editor::catalog::{
+    ProjectDocuments, STATE_GROUP_DATA_TYPE, project_documents,
+};
 
 const DOCUMENT: &str = "package://acacia-audio/sync/game_syncs.html";
 

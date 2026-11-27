@@ -13,7 +13,7 @@ use super::super::marker_strip::{MarkerDomain, marker_curve, write_points};
 use super::super::timeline::{ACTIONS, LOOP, MARKERS, REGIONS, TEMPO, TRANSPOSE, apply_text};
 use super::super::transitions::apply_rows;
 use super::{Stage, authored, event_playing, parse};
-use crate::document::curve_surface;
+use crate::curve::curve_surface;
 
 const CLIP_FRAMES: u32 = 32_000;
 /// Where a trigger comes from in the tests that place one: a tenth of a second in.

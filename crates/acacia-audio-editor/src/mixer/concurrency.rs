@@ -9,8 +9,9 @@ use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::plans::{checked, load_mixer};
-use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
+use super::plans::checked;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 const RULES: &str = "prevent_new, stop_oldest, stop_farthest_then_prevent_new, \
                      stop_farthest_then_oldest, stop_lowest_priority, stop_quietest or \

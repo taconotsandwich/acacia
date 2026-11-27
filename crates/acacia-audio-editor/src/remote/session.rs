@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_audio::{AudioEventInspection, AudioLiveEdit, AudioLiveErrorCode};
 
 use crate::live::views::status_line;
-use crate::live::{
+use acacia_audio_session_editor::live::{
     LiveClient, LiveCommandId, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions,
 };
 

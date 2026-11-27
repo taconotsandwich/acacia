@@ -15,8 +15,6 @@ use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::console::NoGame;
-use crate::document::FieldEdit;
-use crate::live::LiveObservation;
 use crate::mixer::MixSource;
 use crate::mixer::bus_bindings::{
     continuous_parameter, parse_points, parse_scope, parse_shape, parse_target,
@@ -27,8 +25,11 @@ use crate::mixer::bus_bindings_view::{
     binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
 };
 use crate::mixer::hdr::NO_GAME;
-use crate::mixer::plans::{load_mixer, plan_remove_bus, plan_rename_bus};
+use crate::mixer::plans::{plan_remove_bus, plan_rename_bus};
 use crate::mixer::rack::{plan_move_effect, plan_remove_effect};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
+use acacia_audio_session_editor::live::LiveObservation;
 
 const BARE: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 

@@ -6,7 +6,7 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio_editor::audio::{AudioEventId, AudioEvents, AudioNotice, AudioState, BeatClock};
+use acacia_audio::{AudioEventId, AudioEvents, AudioNotice, AudioState, BeatClock};
 
 use crate::audio_authoring::audio_event::stage::{Stage as Engine, wave};
 

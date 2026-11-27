@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn a_reading_no_newer_than_the_one_held_does_not_replace_it() {
     let (mut view, mut link, start) = reading_master();
-    let shows = |view: &AnalysisView| view.text(start).spectrum;
+    let shows = |view: &AnalysisView<u64>| view.text(start).spectrum;
 
     link.observation = Some(observation(
         2,

@@ -5,11 +5,12 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, HdrConfig, HdrReleaseMode,
 };
-use acacia_audio_editor::live::LiveObservation;
-use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
+use acacia_audio_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::live::LiveObservation;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;

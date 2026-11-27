@@ -8,12 +8,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin,
     AudioState, AutomationTarget, ParameterKind,
 };
-use acacia_audio_editor::live::LiveObservation;
-use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
+use acacia_audio_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::live::LiveObservation;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::{Documents, EVENT_PATH};

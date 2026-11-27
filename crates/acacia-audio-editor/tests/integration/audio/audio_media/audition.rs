@@ -2,9 +2,9 @@
 //! is asked, and a reimport brings a new waveform.
 
 use acacia_audio_editor::preview::{
-    AuditionStatus, PreviewCounters, PreviewOutput, Transport, audition_status, preview_counters,
-    set_preview_output,
+    AuditionStatus, PreviewCounters, Transport, audition_status, preview_counters,
 };
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 use acacia_editor::panels::ASSET_PREVIEW;
 
 use super::bound;

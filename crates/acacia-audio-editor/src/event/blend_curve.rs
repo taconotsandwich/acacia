@@ -7,7 +7,7 @@ use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
-use crate::document::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis};
+use crate::curve::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis};
 
 /// A crossfade has four corners at most, which is every handle it needs.
 const CAPACITY: usize = 4;

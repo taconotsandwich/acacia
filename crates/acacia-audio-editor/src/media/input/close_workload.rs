@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::backend::LiveInput;
 use super::rig::{InputCommand, spawn_input};
-use crate::media::worker::run_checked;
+use acacia_benchmark_support::run_checked;
 
 pub(super) const MIXER: &str =
     "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
@@ -16,7 +16,7 @@ pub fn run(timed: bool) -> Duration {
             mixer: MIXER.to_owned(),
         });
 
-        crate::workloads::wait::wait_until("input mixer never arrived", None, || {
+        acacia_benchmark_support::wait_until("input mixer never arrived", None, || {
             (worker.status().buses.iter().any(|(_, path)| path == "SFX")).then_some(())
         });
         assert_eq!(worker.status().capture, None);

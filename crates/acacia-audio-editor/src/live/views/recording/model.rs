@@ -11,7 +11,9 @@ use super::file::{LooksFile, ProfileLook, captures_dir, newest_capture, write_lo
 use super::replay::{OpenRun, Reading};
 use super::show::{detail_text, verdict_text};
 use crate::live::views::{LiveSource, mix_edit, status_line};
-use crate::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{
+    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
+};
 
 /// The most looks a recording holds: two minutes at the usual rate.
 pub const MAX_LOOKS: usize = 1200;
@@ -21,15 +23,14 @@ pub const LOG_PATIENCE: Duration = Duration::from_secs(10);
 const LOOK_FOR_LOG_EVERY: Duration = Duration::from_millis(200);
 
 /// Where a capture in the game stands, as far as this view has heard.
-#[derive(Clone, Copy, Debug, Default)]
-enum Capture {
-    #[default]
+#[derive(Clone, Copy, Debug)]
+enum Capture<Id> {
     Idle,
-    Starting(LiveCommandId),
+    Starting(Id),
     Recording {
         since: Instant,
     },
-    Stopping(LiveCommandId),
+    Stopping(Id),
     /// Stopped: the game is writing its log.
     Closing {
         since: Instant,
@@ -92,10 +93,10 @@ pub struct RecordingText {
 }
 
 /// The state of the recording window.
-#[derive(Debug, Default)]
-pub struct RecordingView {
+#[derive(Debug)]
+pub struct RecordingView<Id = LiveCommandId> {
     pub file_field: String,
-    capture: Capture,
+    capture: Capture<Id>,
     /// The newest log before this capture began: the next one is its own.
     before: Option<PathBuf>,
     looks: Option<LooksRun>,
@@ -105,9 +106,28 @@ pub struct RecordingView {
     seen: bool,
 }
 
-impl RecordingView {
+impl<Id> Default for RecordingView<Id> {
+    fn default() -> Self {
+        Self {
+            file_field: String::new(),
+            capture: Capture::Idle,
+            before: None,
+            looks: None,
+            opened: None,
+            problem: None,
+            status: None,
+            seen: false,
+        }
+    }
+}
+
+impl<Id: Copy> RecordingView<Id> {
     /// Ask the game to start capturing what it does.
-    pub fn start_capture(&mut self, source: &mut impl LiveSource, project: Option<&Path>) {
+    pub fn start_capture(
+        &mut self,
+        source: &mut impl LiveSource<CommandId = Id>,
+        project: Option<&Path>,
+    ) {
         self.problem = None;
         if !matches!(self.capture, Capture::Idle) {
             return;
@@ -129,7 +149,7 @@ impl RecordingView {
     }
 
     /// Ask the game to stop capturing and write what it has.
-    pub fn stop_capture(&mut self, source: &mut impl LiveSource) {
+    pub fn stop_capture(&mut self, source: &mut impl LiveSource<CommandId = Id>) {
         self.problem = None;
         if !matches!(self.capture, Capture::Recording { .. }) {
             self.problem = Some("Nothing is being captured.".to_owned());
@@ -211,7 +231,12 @@ impl RecordingView {
     }
 
     /// Take in what has happened.
-    pub fn update(&mut self, source: &impl LiveSource, project: Option<&Path>, now: Instant) {
+    pub fn update(
+        &mut self,
+        source: &impl LiveSource<CommandId = Id>,
+        project: Option<&Path>,
+        now: Instant,
+    ) {
         self.status = source.status();
         let seen = source.observation();
         self.seen = self.status.is_some() && seen.is_some();
@@ -230,7 +255,12 @@ impl RecordingView {
         }
     }
 
-    fn follow_capture(&mut self, source: &impl LiveSource, project: Option<&Path>, now: Instant) {
+    fn follow_capture(
+        &mut self,
+        source: &impl LiveSource<CommandId = Id>,
+        project: Option<&Path>,
+        now: Instant,
+    ) {
         let closing = Capture::Closing {
             since: now,
             looked: None,

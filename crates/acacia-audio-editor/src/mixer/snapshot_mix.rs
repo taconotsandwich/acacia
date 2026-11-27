@@ -11,10 +11,10 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::document::{document_table, merge_document};
+use acacia_audio_session_editor::document::{document_table, merge_document};
 
-use super::plans::load_mixer;
 use super::rack::{bus_chain, descriptor, editable_kind, parameter_value};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 /// `text` with `edit` made to its snapshot. Only what `edit` changes reaches
 /// the text, so comments and keys the model does not hold stay.

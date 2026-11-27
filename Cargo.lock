@@ -89,7 +89,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-device",
- "acacia-audio-editor",
+ "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-behavior",
  "acacia-behavior-editor",
@@ -716,12 +716,12 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-codec",
- "acacia-audio-device",
  "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-event-model",
  "acacia-audio-mixer",
  "acacia-audio-mixer-control",
+ "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-benchmark-support",
  "acacia-binary",
@@ -737,6 +737,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-editor-runtime",
  "acacia-editor-ui",
+ "acacia-engine-packages",
  "acacia-graph",
  "acacia-graph-editor",
  "acacia-import",
@@ -754,17 +755,14 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-style",
  "acacia-window",
- "base64 0.23.1",
  "criterion",
  "crossbeam-channel",
  "glam 0.34.2",
- "linkme",
  "serde",
  "serde_json",
  "tempfile",
  "toml",
  "toml_edit",
- "tracing",
 ]
 
 [[package]]
@@ -1105,6 +1103,40 @@ dependencies = [
 [[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-session-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-audio",
+ "acacia-audio-device",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-bindgen",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-build",
+ "acacia-editor-play",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-paths",
+ "acacia-script-rs",
+ "base64 0.23.1",
+ "crossbeam-channel",
+ "linkme",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "tracing",
+]
 
 [[package]]
 name = "acacia-audio-source-graph"
@@ -1848,6 +1880,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-editor",
+ "acacia-audio-session-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
@@ -3701,7 +3734,7 @@ dependencies = [
  "acacia-animation2d-editor",
  "acacia-animation3d-editor",
  "acacia-asset",
- "acacia-audio-editor",
+ "acacia-audio-session-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-ecs",

@@ -9,9 +9,9 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::document::FieldEdit;
 
-use super::plans::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
 
 /// Where the output page's devices and trial streams come from.
 pub trait OutputHost: Send + Sync + 'static {

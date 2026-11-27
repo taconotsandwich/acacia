@@ -1,4 +1,4 @@
-use acacia_audio_editor::workloads::live_timing::{self, Pace};
+use acacia_audio_session_editor::workloads::live_timing::{self, Pace};
 use acacia_benchmark_support::{record_measurement, set_case};
 
 fn pacing(case: &str, result: &Pace) {

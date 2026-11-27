@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use acacia_audio::{AudioCommandCaptureLog, BusId};
 use serde::{Deserialize, Serialize};
 
-use crate::live::LiveObservation;
+use acacia_audio_session_editor::live::LiveObservation;
 
 /// Written to by `play.rs` as well.
 const CAPTURES_DIR: &str = "audio_captures";

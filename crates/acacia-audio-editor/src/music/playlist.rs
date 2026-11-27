@@ -9,8 +9,10 @@ use acacia_audio_event_model::{playlist::MusicPlaylist, playlist::PlaylistItem};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CollectionField, CollectionRecord, UiAction};
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
-use crate::event::{EVENT_DATA_TYPE, instrument_kind};
+use crate::event::instrument_kind;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::fields::{edit_event, error, number, refusal, show_part};
 

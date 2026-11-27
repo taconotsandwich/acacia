@@ -7,10 +7,11 @@ use acacia_audio::AudioStateGroup;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel, host,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, host,
 };
-use crate::event::SNAPSHOT_DATA_TYPE;
 
 use super::state_group::{
     parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition,
@@ -18,7 +19,7 @@ use super::state_group::{
     states_text, transitions_text,
 };
 
-pub const STATE_GROUP_DATA_TYPE: &str = "acacia.audio.audiostategroup";
+use acacia_audio_session_editor::catalog::STATE_GROUP_DATA_TYPE;
 
 const STATES: &str = "mixer-state-group-states";
 const TRANSITIONS: &str = "mixer-state-group-transitions";

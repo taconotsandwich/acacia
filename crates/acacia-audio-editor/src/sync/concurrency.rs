@@ -8,16 +8,16 @@ use acacia_audio::{AudioConfig, AudioEventDefinition, Instrument, StealingMode};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, audio_panel,
-    document_check, parse_document,
-};
-use crate::event::EVENT_DATA_TYPE;
 use crate::mixer::event_group_problems;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, parse_document,
+};
+use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::modulator_form::{name_of, named};
-use super::project::{project_documents, project_mixer};
 use super::write_event;
+use acacia_audio_session_editor::catalog::{project_documents, project_mixer};
 
 const GROUPS: &str = "sync-concurrency-groups";
 const MAX_INSTANCES: &str = "sync-concurrency-max-instances";

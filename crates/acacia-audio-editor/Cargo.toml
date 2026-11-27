@@ -16,6 +16,8 @@ ignored = ["acacia-script-rs"]
 default = ["shell"]
 # The editor windows and the documents they show.
 shell = [
+    "dep:acacia-audio-session-editor",
+    "acacia-audio-session-editor/shell",
     "dep:acacia-audio-mixer",
     "dep:acacia-audio-dsp",
     "dep:acacia-bindgen",
@@ -24,7 +26,6 @@ shell = [
     "dep:acacia-loader",
     "dep:acacia-script-rs",
     "dep:acacia-ui-style",
-    "dep:base64",
     "dep:glam",
     "dep:toml",
     "dep:toml_edit",
@@ -37,14 +38,8 @@ shell = [
     "acacia-audio/opus",
     "acacia-audio/qoa",
 ]
-# What the package starts in a Play session, which the play child carries.
-runtime = [
-    "dep:acacia-ecs",
-    "dep:acacia-editor-runtime",
-    "dep:linkme",
-    "dep:tracing",
-]
-benchmarks = ["shell"]
+runtime = ["dep:acacia-audio-session-editor", "acacia-audio-session-editor/runtime"]
+benchmarks = ["shell", "dep:acacia-benchmark-support"]
 # The parts that join the editors of other packages, each switched on by that
 # package so an editor without it builds none of it.
 # The Audio Graph window and its audition, which the acacia-graph package
@@ -73,6 +68,8 @@ timeline = [
 ]
 
 [dependencies]
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
+acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
@@ -81,13 +78,10 @@ acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-dsp = { path = "../acacia-audio-dsp", optional = true }
-acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
-acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-audio = { path = "../acacia-audio" }
 acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"], optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -96,16 +90,14 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
-base64 = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
-linkme = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 toml_edit = { workspace = true, optional = true }
-tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
@@ -161,10 +153,6 @@ required-features = ["benchmarks"]
 [[bench]]
 name = "analysis_draw"
 harness = false
-required-features = ["benchmarks"]
-
-[[example]]
-name = "live_timing"
 required-features = ["benchmarks"]
 
 [[example]]

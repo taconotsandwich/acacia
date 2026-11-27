@@ -3,12 +3,13 @@
 use acacia_audio::{AudioEventDefinition, Instrument};
 use acacia_editor_rs::UiAction;
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, audio_panel,
-    bus_reference_diagnostics, document_check, parse_valid,
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics,
+    bus_reference_diagnostics, parse_valid,
 };
+use acacia_audio_session_editor::{audio_panel, document_check};
 
-pub const EVENT_DATA_TYPE: &str = "acacia.audio.audioevent";
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 const NAME: &str = "event-name";
 const BUS: &str = "event-bus";

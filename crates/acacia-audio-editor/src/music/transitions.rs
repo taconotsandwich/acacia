@@ -5,8 +5,10 @@
 use acacia_audio::AudioEventDefinition;
 use acacia_editor_rs::UiAction;
 
-use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
-use crate::event::{EVENT_DATA_TYPE, instrument_kind};
+use crate::event::instrument_kind;
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::fields::{edit_event, error, plays_own_clips, refusal, show_part};
 use super::transition_rows::{parse_transitions, transitions_text};

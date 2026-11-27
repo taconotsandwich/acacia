@@ -204,7 +204,7 @@ acacia-editor = [
     "dep:acacia-import",
     "acacia-animation2d-editor?/runtime",
     "acacia-animation3d-editor?/runtime",
-    "acacia-audio-editor?/runtime",
+    "acacia-audio-session-editor?/runtime",
     "acacia-behavior-editor?/runtime",
     "acacia-input-editor?/runtime",
     "acacia-window-editor?/runtime",
@@ -395,7 +395,7 @@ acacia-audio = [
     "dep:acacia-audio-device",
     "dep:acacia-audio-source-graph",
     "acacia-graph-import?/audio",
-    "dep:acacia-audio-editor",
+    "dep:acacia-audio-session-editor",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -709,7 +709,7 @@ wasmparser = { version = "=0.263.0", default-features = false, features = ["feat
 [target.'cfg(unix)'.dependencies]
 acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
-acacia-audio-editor = { path = "../acacia-audio-editor", default-features = false, optional = true }
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }

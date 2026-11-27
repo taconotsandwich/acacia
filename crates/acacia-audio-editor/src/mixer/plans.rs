@@ -2,21 +2,16 @@
 //! text and checked as a whole before the first edit reaches the file, because
 //! the settings journal does not validate the mixer's rules itself.
 
-use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
+use acacia_app::AuthoringSettingsProvider;
 use acacia_audio::AudioConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{config::BusConfig, config::RetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
 use super::bus_bindings::{names_in_bindings, rename_in_bindings};
-use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
+use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
-/// The mixer `text` declares. A missing file reads as an empty text, and means
-/// the engine's default mixer.
-pub fn load_mixer(text: &str) -> Result<AudioConfig, String> {
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
-    AudioConfig::from_settings_table(&table).map_err(|error| error.to_string())
-}
+use acacia_audio_session_editor::catalog::load_mixer;
 
 /// A file with no `buses` key means the default buses, and an array can only
 /// be appended to as `[[buses]]` tables once the file holds some.

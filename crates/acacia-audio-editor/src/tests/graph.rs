@@ -11,7 +11,7 @@ use acacia_graph::{
 
 use super::{AudioGraphEditorSchema, EMPTY_TEMPLATE, TONE_TEMPLATE};
 use crate::preview::graph::{Audition, AuditionEngine, AuditionProgram, compile_audition};
-use crate::preview::{PreviewOutput, set_preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 /// More than the replacement's crossfade.
 const FRAMES: usize = 4_800;
@@ -330,9 +330,11 @@ fn an_output_that_cannot_open_is_what_the_audition_says() {
     set_preview_output(PreviewOutput::Unavailable);
     let audition = Audition::start().unwrap();
 
-    crate::workloads::wait::wait_until("audition did not report its output failure", None, || {
-        (audition.status().starts_with("No sound: ")).then_some(())
-    });
+    acacia_benchmark_support::wait_until(
+        "audition did not report its output failure",
+        None,
+        || (audition.status().starts_with("No sound: ")).then_some(()),
+    );
 }
 
 /// A 16-bit clip at 48 kHz, at a quarter of full scale.

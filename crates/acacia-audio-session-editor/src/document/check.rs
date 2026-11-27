@@ -81,6 +81,7 @@ pub static DOCUMENT_CHECKS: [DocumentCheck] = [..];
 
 /// Register `check` for the documents of `data_type`. Any number of modules
 /// may register checks of one data type; a document must pass them all.
+#[macro_export]
 macro_rules! document_check {
     ($data_type:expr, $check:path) => {
         const _: () = {
@@ -95,7 +96,6 @@ macro_rules! document_check {
         };
     };
 }
-pub(crate) use document_check;
 
 thread_local! {
     static CHECKED_PATH: RefCell<String> = const { RefCell::new(String::new()) };
@@ -103,7 +103,7 @@ thread_local! {
 
 /// The project path of the document whose checks are running, for a check that
 /// must know where a document stands among the documents it refers to.
-pub(crate) fn checked_path() -> String {
+pub fn checked_path() -> String {
     CHECKED_PATH.with_borrow(Clone::clone)
 }
 
@@ -192,7 +192,7 @@ pub fn bus_reference_diagnostics<'a>(
 
 /// The project's buses as the runtime numbers them. A project with no mixer
 /// settings has only Master.
-pub(crate) fn project_buses() -> Result<Vec<AudioBusEntry>, String> {
+pub fn project_buses() -> Result<Vec<AudioBusEntry>, String> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or("No project is open")?;
     let path = root.join(MIXER_SETTINGS_PATH);
@@ -216,7 +216,3 @@ pub fn project_bus_names() -> Result<Vec<String>, String> {
     };
     Ok(config.buses.into_iter().map(|bus| bus.name).collect())
 }
-
-#[cfg(test)]
-#[path = "../tests/document/check.rs"]
-mod tests;

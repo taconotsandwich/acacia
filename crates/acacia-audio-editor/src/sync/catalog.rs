@@ -14,8 +14,8 @@ use super::names::{
     SyncTarget, visit_binding_parameters, visit_labels, visit_parameters, visit_triggers,
 };
 use super::parameters::scope_name;
-use super::project::ProjectDocuments;
-use crate::document::MIXER_SETTINGS_PATH;
+use acacia_audio_session_editor::catalog::ProjectDocuments;
+use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum SyncKind {

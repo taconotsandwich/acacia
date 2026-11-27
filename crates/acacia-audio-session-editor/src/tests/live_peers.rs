@@ -25,7 +25,7 @@ fn a_peer_silent_for_too_long_is_left_and_tried_again() {
     .unwrap();
 
     let mut gave_up = false;
-    crate::workloads::wait::wait_until("Only one connection was made", None, || {
+    acacia_benchmark_support::wait_until("Only one connection was made", None, || {
         if peer.accepted.len() >= 2 {
             return Some(());
         }

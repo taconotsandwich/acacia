@@ -20,8 +20,8 @@ use acacia_audio_codec::stream::source::StreamSource;
 
 use super::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};
-use crate::mixer::load_mixer;
-use crate::preview::{PreviewOutput, codec_of};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::output::{PreviewOutput, codec_of};
 
 const GAME_HAS_OUTPUT: &str = "Recording waits while the game plays.";
 const GAME_STARTED: &str = "The game started, so the recording stopped.";

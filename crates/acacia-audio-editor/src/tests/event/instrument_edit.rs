@@ -1,6 +1,6 @@
 use super::*;
-use crate::document::panels_for;
-use crate::event::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::document::panels_for;
 
 fn instrument(text: &str) -> Instrument {
     toml::from_str(text).unwrap()

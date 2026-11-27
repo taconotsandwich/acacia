@@ -19,9 +19,9 @@ use self::take::{Inbox, format_name, next_format, scratch_file, take_name};
 use super::controls::{Bindings, next, on_click, on_field, optional};
 use super::input::project_mixer;
 use super::worker::Worker;
-use crate::document::host;
+use acacia_audio_session_editor::document::host;
 
-use crate::preview::{codec_of, follow_play, preview_output};
+use acacia_audio_session_editor::output::{codec_of, follow_play, preview_output};
 
 mod rig;
 pub(super) mod take;

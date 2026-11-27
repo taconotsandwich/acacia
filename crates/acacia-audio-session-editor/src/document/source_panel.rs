@@ -5,8 +5,10 @@
 use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
 use acacia_editor_rs::UiAction;
 
-use super::check::{Diagnostic, asset_reference_diagnostics, document_check, parse_valid};
-use super::panel::{AudioPanel, PanelHost, action_text, audio_panel};
+use super::check::{Diagnostic, asset_reference_diagnostics, parse_valid};
+use super::panel::{AudioPanel, PanelHost, action_text};
+
+use crate::{audio_panel, document_check};
 
 const SOURCE: &str = "audio-source-text";
 

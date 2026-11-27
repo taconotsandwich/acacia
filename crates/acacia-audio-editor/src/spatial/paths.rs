@@ -13,7 +13,7 @@ use acacia_audio::{
 };
 use glam::Vec3;
 
-use crate::document::{host, parse_valid};
+use acacia_audio_session_editor::document::{host, parse_valid};
 
 use super::{
     fields::Fields,

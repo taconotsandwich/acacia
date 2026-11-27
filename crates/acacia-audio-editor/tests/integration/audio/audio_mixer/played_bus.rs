@@ -1,8 +1,8 @@
 //! The HDR and bus bindings pages played from the files saved: what a window lowers
 //! and for how long, what a parameter does to its bus, and what a meter reads.
 
-use acacia_audio_editor::audio::{AudioInspection, AudioMixer, AudioState, Fade};
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio::{AudioInspection, AudioMixer, AudioState, Fade};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::bus_bindings::{bind_volume, declare, meter};
 use super::hdr::{BARE, SET, SHOWN, WINDOWS, type_window};

@@ -1,6 +1,6 @@
 //! The voice graph window on a game under an HDR window.
 
-use acacia_audio_editor::audio::{BusId, HdrConfig, HdrReleaseMode};
+use acacia_audio::{BusId, HdrConfig, HdrReleaseMode};
 
 use super::game::{Game, editor};
 use crate::*;

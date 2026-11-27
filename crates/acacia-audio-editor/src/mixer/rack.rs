@@ -7,10 +7,11 @@
 use acacia_audio::{DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspValue};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
-use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
+use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 use super::bus_bindings::refuse_bound_slots;
-use super::{plans::bus_index, plans::checked, plans::load_mixer};
+use super::plans::{bus_index, checked};
+use acacia_audio_session_editor::catalog::load_mixer;
 
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
 pub fn effect_kinds() -> impl Iterator<Item = DspEffectKind> {

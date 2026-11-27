@@ -11,7 +11,6 @@ use acacia_audio_mixer::{
 };
 
 use super::console::Game;
-use crate::document::FieldEdit;
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 use crate::mixer::rack::{
@@ -22,6 +21,7 @@ use crate::mixer::voice_rack::{
     voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,
     voice_set_bypass, voice_set_parameter,
 };
+use acacia_audio_session_editor::document::FieldEdit;
 
 /// `Gain` by a quarter then a two-bit `Bitcrusher` on Music: 0.5 becomes 0.125,
 /// which crushes to nothing. The other way round 0.5 survives the crush, then

@@ -425,7 +425,7 @@ fn a_rename_reaches_the_mixers_bus_bindings_and_undoes_with_the_events() {
     manager.settle_shown(STATUS, "Renamed 'speed' to 'pace' in 2 documents.");
     let written = file(&manager, MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
-    let mixer = acacia_audio_editor::mixer::load_mixer(&written).unwrap();
+    let mixer = acacia_audio_session_editor::catalog::load_mixer(&written).unwrap();
     assert_eq!(mixer.bus_bindings.parameters[0].name, "pace");
     assert_eq!(mixer.bus_bindings.bindings[0].parameter, "pace");
     assert_eq!(mixer.bus_bindings.meters[0].parameter, "pace");

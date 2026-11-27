@@ -5,11 +5,11 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioBankAsset, AudioLanguageVariants, AudioState, EventState, Fade, Instrument, Quantization,
 };
-use acacia_audio_editor::document::parse_valid;
 use acacia_audio_editor::event::event_template;
+use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
 
 use super::*;

@@ -5,9 +5,9 @@ use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use serde::{Deserialize, Serialize};
 
-use crate::document::{
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, DocumentSource, PanelHost, action_text, asset_reference_diagnostics,
-    audio_panel,
 };
 
 use super::{

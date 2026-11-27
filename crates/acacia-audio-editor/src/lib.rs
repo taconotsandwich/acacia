@@ -2,14 +2,14 @@
 //! editor, and its documents live under `editor-assets/<module>/`, loaded as
 //! `package://acacia-audio/<module>/<document>`.
 //!
-//! [`document`] is the host they share: a module mounts a panel with
+//! The session editor is the host they share: a module mounts a panel with
 //! `audio_panel!` and checks a document with `document_check!`, from its own
 //! files.
 
 #[cfg(feature = "shell")]
-pub mod delivery;
+mod curve;
 #[cfg(feature = "shell")]
-pub mod document;
+pub mod delivery;
 #[cfg(feature = "shell")]
 pub mod event;
 #[cfg(feature = "graph")]
@@ -22,8 +22,6 @@ pub mod media;
 pub mod mixer;
 #[cfg(feature = "shell")]
 pub mod music;
-#[cfg(feature = "runtime")]
-mod play;
 #[cfg(feature = "shell")]
 pub mod preview;
 #[cfg(feature = "shell")]
@@ -39,7 +37,14 @@ mod window;
 #[cfg(all(feature = "shell", any(test, feature = "benchmarks")))]
 #[doc(hidden)]
 pub use live::workloads;
+#[cfg(all(test, feature = "shell"))]
+#[path = "tests/document.rs"]
+mod document_tests;
 
-/// The engine this editor is built on, for its tests in other crates.
-#[doc(hidden)]
-pub use acacia_audio as audio;
+#[cfg(all(test, feature = "shell"))]
+#[path = "tests/document_templates.rs"]
+mod document_template_tests;
+
+#[cfg(all(test, feature = "shell"))]
+#[path = "tests/document/check.rs"]
+mod document_check_tests;

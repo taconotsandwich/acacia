@@ -4,13 +4,13 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use acacia_audio_editor::audio::{
+use acacia_audio::{
     AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioLiveContext,
     AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, PlayOptions,
     VoiceId,
 };
-use acacia_audio_editor::document::parse_document;
-use acacia_audio_editor::mixer::load_mixer;
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::parse_document;
 
 use crate::*;
 

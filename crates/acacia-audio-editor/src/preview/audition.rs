@@ -7,63 +7,23 @@
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+
+use acacia_audio_session_editor::output::{PreviewOutput, codec_of};
 use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioInspection, AudioMixer, AudioOutputMode, AudioPlugin, AudioState, PlayOptions,
-    TimeStretchOptions, VoiceId, VoiceState, switch_audio_output_mode,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer,
+    AudioOutputMode, AudioState, PlayOptions, TimeStretchOptions, VoiceId, VoiceState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
-use acacia_loader::AssetLoaderPlugin;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
 
 const BANK: &str = "preview";
 const CLIP: &str = "clip";
-
-/// What previews render to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PreviewOutput {
-    /// The system's output device, held only while a voice plays.
-    #[default]
-    Device,
-    /// No device: the engine renders at the pace of one and drops the result.
-    Manual,
-    /// A device this platform cannot open, standing in for a host with none.
-    Unavailable,
-}
-
-impl PreviewOutput {
-    /// An engine with the mixer of `config`, holding no device yet.
-    pub(crate) fn engine(self, config: AudioConfig) -> App {
-        let output_backend =
-            (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
-                AudioBackend::CoreAudio
-            } else {
-                AudioBackend::Wasapi
-            });
-        let mut app = App::new();
-        app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
-            output_backend,
-            ..config
-        });
-        app.add_plugin(AudioPlugin::without_output());
-        app
-    }
-
-    /// Take the device, where this output has one.
-    pub(crate) fn open(self, app: &mut App) -> Result<(), acacia_audio::AudioError> {
-        if self != Self::Manual {
-            switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)?;
-        }
-        Ok(())
-    }
-}
 
 /// What the Clip Audition window can ask of the clip the preview has open.
 #[derive(Clone, Debug, PartialEq)]
@@ -464,7 +424,7 @@ impl Engine {
     /// reads what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        crate::workloads::wait::wait_until(
+        acacia_benchmark_support::wait_until(
             "stream did not supply the next render block",
             None,
             || {
@@ -488,25 +448,6 @@ impl Engine {
             .unwrap();
         self.app.update();
         output
-    }
-}
-
-pub(crate) fn codec_of(file: &Path) -> Result<AudioCodec, String> {
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "wav" => Ok(AudioCodec::Wav),
-        "ogg" => Ok(AudioCodec::Vorbis),
-        "opus" => Ok(AudioCodec::Opus),
-        "flac" => Ok(AudioCodec::Flac),
-        "qoa" => Ok(AudioCodec::Qoa),
-        "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor plays."
-        )),
     }
 }
 

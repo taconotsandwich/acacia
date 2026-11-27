@@ -13,7 +13,7 @@ use acacia_audio_event_model::{
     switch::SwitchCase,
 };
 
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::document::FieldEdit;
 
 /// Called with a site's field path and the name it holds.
 pub(super) type Visit<'a> = dyn FnMut(String, &mut String) + 'a;

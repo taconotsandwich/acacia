@@ -86,7 +86,7 @@ fn run_until(
     what: &str,
     done: impl Fn(&LiveClient) -> bool,
 ) {
-    crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
         frame();
         client.update();
         if done(client) {
@@ -444,7 +444,7 @@ fn a_followed_project_survives_play_restarting() {
     // Dropping the client closes the service's end too.
     drop(client);
 
-    crate::workloads::wait::wait_until("The connection stayed open", Some(PATIENCE), || {
+    acacia_benchmark_support::wait_until("The connection stayed open", Some(PATIENCE), || {
         (audio.poll(&mut second) == 0).then_some(())
     });
 }

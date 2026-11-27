@@ -28,7 +28,7 @@ mod voice_rack_panel;
 
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
+use acacia_audio_session_editor::document::{DocumentDeck, MIXER_SETTINGS_PATH};
 
 pub use bus_bindings::{
     continuous_parameter, parse_points, parse_scope, parse_shape, parse_target,
@@ -51,10 +51,8 @@ pub use hdr::{
 pub use live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial};
 pub use output_panel::set_output_host;
-pub use panel::MIXER_DATA_TYPE;
 pub use plans::{
-    load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume,
-    plan_set_volume,
+    plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume, plan_set_volume,
 };
 pub use rack::{
     BusChain, ParamPlace, bus_chain, descriptors_text, effect_kind, effect_kinds, kinds_text,
@@ -74,15 +72,13 @@ pub use state_group::{
     plan_rename_state, plan_set_default_state, plan_set_default_transition, plan_set_transition,
     states_text, transitions_text,
 };
-pub use state_group_panel::STATE_GROUP_DATA_TYPE;
 
 pub use voice_rack::{
     voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,
     voice_set_bypass, voice_set_parameter,
 };
 
-/// The settings category of the project's mixer.
-pub const MIXER_CATEGORY: &str = "audio_mixer";
+use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
 
 /// The mixer window: the deck, open on the project's mixer settings.
 #[derive(Default)]

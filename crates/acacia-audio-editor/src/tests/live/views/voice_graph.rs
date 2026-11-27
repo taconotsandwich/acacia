@@ -10,8 +10,8 @@ use acacia_audio::{
 use serde_json::json;
 
 use super::*;
-use crate::live::LiveStatus;
 use crate::live::views::testing::{Game, Scripted, inspection, observation};
+use acacia_audio_session_editor::live::LiveStatus;
 
 const MASTER: BusId = BusId(0);
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.

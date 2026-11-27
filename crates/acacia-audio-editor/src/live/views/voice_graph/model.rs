@@ -7,7 +7,7 @@ use acacia_audio::VoiceId;
 
 use super::show::{voices_text, windows_text};
 use crate::live::views::{LiveSource, status_line};
-use crate::live::{LiveObservation, LiveStatus};
+use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
 
 /// What the document shows, one value per binding.
 #[derive(Clone, Debug, Default, PartialEq)]

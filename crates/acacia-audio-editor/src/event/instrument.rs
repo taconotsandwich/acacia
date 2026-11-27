@@ -4,15 +4,16 @@ use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, PanelHost, action_text, asset_reference_diagnostics, audio_panel,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::document::{
+    AudioPanel, PanelHost, action_text, asset_reference_diagnostics,
 };
 
-use super::EVENT_DATA_TYPE;
 use super::fields::{edit_event, effect_row, fade_text, layer_row, send_row, show_part};
 use super::instrument_edit::*;
 use super::programmer::ProgrammerPreview;
 use super::variants::*;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 const KIND: &str = "instrument-kind";
 const NOTE: &str = "instrument-note";

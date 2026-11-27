@@ -1,8 +1,8 @@
 //! What the Game Syncs window changed across documents, played from the files it
 //! saved: a game reaches each by the name and scope the window gave it.
 
-use acacia_audio_editor::audio::{AudioEventId, AudioOwnerId, AudioStateGroup, Fade, Quantization};
-use acacia_audio_editor::document::parse_valid;
+use acacia_audio::{AudioEventId, AudioOwnerId, AudioStateGroup, Fade, Quantization};
+use acacia_audio_session_editor::document::parse_valid;
 
 use super::game_syncs::{LIST, NAME, SCOPE, SET_SCOPE, STATUS, file, open, rename};
 use super::*;

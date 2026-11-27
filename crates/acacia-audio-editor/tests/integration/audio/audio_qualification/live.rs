@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio_editor::audio::{AudioBankLoadOptions, AudioClipLoadType, AudioCodec};
+use acacia_audio::{AudioBankLoadOptions, AudioClipLoadType, AudioCodec};
 
 use super::*;
 use crate::audio_authoring::audio_event::stage::LONG;

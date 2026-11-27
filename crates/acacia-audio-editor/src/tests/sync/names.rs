@@ -17,9 +17,9 @@ use acacia_audio_event_model::{
 
 use super::catalog::uses_of;
 use super::names::SyncTarget;
-use super::project::ProjectDocuments;
 use super::tests::{EVENT, event, merged};
-use crate::document::FieldEdit;
+use acacia_audio_session_editor::catalog::ProjectDocuments;
+use acacia_audio_session_editor::document::FieldEdit;
 
 const CLIP: &str = "project://assets/step.wav";
 pub(super) const GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\n\n[[transitions]]\nfrom = \"calm\"\nto = \"alert\"\n\n[[transitions]]\nfrom = \"alert\"\nto = \"calm\"\n";

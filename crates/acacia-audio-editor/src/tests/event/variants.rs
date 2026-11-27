@@ -18,7 +18,7 @@ use super::super::instrument_edit::{
 use super::super::programmer::{Audition, AuditionPlan, AuditionState, AuditionWorker};
 use super::super::variants::*;
 use super::{EVENT, authored, parse, wav};
-use crate::preview::PreviewOutput;
+use acacia_audio_session_editor::output::PreviewOutput;
 
 fn with(instrument: Instrument) -> AudioEventDefinition {
     let mut event = parse(EVENT);
@@ -252,7 +252,7 @@ fn programmer() -> AudioEventDefinition {
 
 /// Pump until `done`, within what any machine manages.
 fn pump_until(audition: &mut Audition, done: impl Fn(&AuditionState) -> bool) -> AuditionState {
-    crate::workloads::wait::wait_until("audition did not reach its expected state", None, || {
+    acacia_benchmark_support::wait_until("audition did not reach its expected state", None, || {
         let state = audition.pump();
         if done(&state) {
             return Some(state);
@@ -305,7 +305,7 @@ fn a_bound_clip_answers_the_request_and_stopping_leaves_nothing() {
     let mut answered = audition(Some(&file));
     pump_until(&mut answered, |state| *state == AuditionState::Playing);
 
-    crate::workloads::wait::wait_until("no voice started", None, || {
+    acacia_benchmark_support::wait_until("no voice started", None, || {
         if answered.holds().0 != 0 {
             return Some(());
         }
@@ -319,7 +319,7 @@ fn a_bound_clip_answers_the_request_and_stopping_leaves_nothing() {
     answered.stop().unwrap();
     pump_until(&mut answered, |state| *state == AuditionState::Ended);
 
-    crate::workloads::wait::wait_until("the voice stayed", None, || {
+    acacia_benchmark_support::wait_until("the voice stayed", None, || {
         if answered.holds().0 == 0 {
             return Some(());
         }
@@ -362,7 +362,7 @@ fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
 }
 
 fn hear(worker: &AuditionWorker, wanted: &AuditionState) {
-    crate::workloads::wait::wait_until(
+    acacia_benchmark_support::wait_until(
         &format!("audition worker did not report {wanted:?}"),
         None,
         || (worker.report().as_ref() == Some(wanted)).then_some(()),

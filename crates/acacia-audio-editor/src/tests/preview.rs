@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::engine::{Command, Open, PreviewWorker, Report, Subject};
-use super::{Audition, AuditionStatus, PreviewCounters, PreviewOutput, SharedCounters, Transport};
+use super::{Audition, AuditionStatus, PreviewCounters, SharedCounters, Transport};
+use acacia_audio_session_editor::output::PreviewOutput;
 
 pub(super) const PATIENCE: Duration = Duration::from_secs(20);
 /// Long enough to still be playing whenever a test looks.

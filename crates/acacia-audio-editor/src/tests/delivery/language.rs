@@ -98,9 +98,10 @@ fn the_report_says_when_nothing_is_missing() {
 
 #[test]
 fn a_language_document_keeps_its_source_panel() {
-    let titles: Vec<_> = crate::document::panels_for(super::LANGUAGE_DATA_TYPE)
-        .iter()
-        .map(|panel| panel.title)
-        .collect();
+    let titles: Vec<_> =
+        acacia_audio_session_editor::document::panels_for(super::LANGUAGE_DATA_TYPE)
+            .iter()
+            .map(|panel| panel.title)
+            .collect();
     assert!(titles.contains(&"Source"), "{titles:?}");
 }

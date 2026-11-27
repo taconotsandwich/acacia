@@ -81,6 +81,7 @@ pub static AUDIO_PANELS: [PanelRegistration] = [..];
 ///     make: || Box::new(EventPanel),
 /// }
 /// ```
+#[macro_export]
 macro_rules! audio_panel {
     ($($field:ident: $value:expr),+ $(,)?) => {
         const _: () = {
@@ -91,7 +92,6 @@ macro_rules! audio_panel {
         };
     };
 }
-pub(crate) use audio_panel;
 
 /// The panels of `data_type`, the one a document opens with first.
 pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {

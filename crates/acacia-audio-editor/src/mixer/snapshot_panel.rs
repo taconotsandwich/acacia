@@ -9,18 +9,18 @@ use acacia_audio::SnapshotData;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, MIXER_SETTINGS_PATH, PanelHost, action_text,
-    audio_panel, host,
+use acacia_audio_session_editor::audio_panel;
+use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, MIXER_SETTINGS_PATH, PanelHost, action_text, host,
 };
-use crate::event::SNAPSHOT_DATA_TYPE;
 
-use super::MIXER_CATEGORY;
-use super::panel::MIXER_DATA_TYPE;
 use super::snapshot_mix::{
     Layer, audition, audition_text, entries_text, plan_remove_bus_volume, plan_remove_effect_value,
     plan_set_bus_volume, plan_set_effect_value,
 };
+use acacia_audio_session_editor::catalog::MIXER_CATEGORY;
+use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 
 const ENTRIES: &str = "mixer-snapshot-entries";
 const RESULT: &str = "mixer-snapshot-result";

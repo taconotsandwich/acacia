@@ -168,7 +168,7 @@ impl DocumentSession {
     }
 
     /// What the document's checks find in its text, as the document at its path.
-    pub(crate) fn checked(&self) -> Vec<Diagnostic> {
+    pub fn checked(&self) -> Vec<Diagnostic> {
         diagnose(&self.data_type, self.path(), self.text())
     }
 

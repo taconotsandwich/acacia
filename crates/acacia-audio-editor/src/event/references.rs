@@ -5,10 +5,13 @@
 
 use acacia_audio::AudioEventDefinition;
 
-use crate::document::host::{self, AssetInfo};
-use crate::document::{Diagnostic, DocumentSession, checked_path, document_check, parse_document};
+use acacia_audio_session_editor::document::host::{self, AssetInfo};
+use acacia_audio_session_editor::document::{
+    Diagnostic, DocumentSession, checked_path, parse_document,
+};
+use acacia_audio_session_editor::document_check;
 
-use super::EVENT_DATA_TYPE;
+use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
 document_check!(EVENT_DATA_TYPE, check_nesting);
 document_check!(EVENT_DATA_TYPE, check_child_overrides);

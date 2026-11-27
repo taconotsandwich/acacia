@@ -3,8 +3,9 @@
 
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
-use crate::document::FieldEdit;
-use crate::mixer::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
+use crate::mixer::{plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::document::FieldEdit;
 
 #[path = "mixer/bus_bindings.rs"]
 mod bus_bindings;
