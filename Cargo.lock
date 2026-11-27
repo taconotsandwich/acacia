@@ -89,7 +89,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-device",
- "acacia-audio-editor",
+ "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-behavior",
  "acacia-behavior-editor",
@@ -552,6 +552,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-authoring-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-codec",
+ "acacia-audio-effects",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-editor",
+ "acacia-audio-session-editor",
+ "acacia-benchmark-support",
+ "acacia-bindgen",
+ "acacia-editor-build",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-script-rs",
+ "acacia-ui-style",
+ "crossbeam-channel",
+ "serde",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-audio-bank"
 version = "0.1.0"
 dependencies = [
@@ -704,67 +730,6 @@ dependencies = [
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
-]
-
-[[package]]
-name = "acacia-audio-editor"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-api-manifest",
- "acacia-app",
- "acacia-asset",
- "acacia-audio",
- "acacia-audio-codec",
- "acacia-audio-device",
- "acacia-audio-dsp",
- "acacia-audio-effects",
- "acacia-audio-event-model",
- "acacia-audio-mixer",
- "acacia-audio-mixer-control",
- "acacia-audio-source-graph",
- "acacia-benchmark-support",
- "acacia-binary",
- "acacia-bindgen",
- "acacia-console",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor",
- "acacia-editor-build",
- "acacia-editor-host",
- "acacia-editor-play",
- "acacia-editor-protocol",
- "acacia-editor-rs",
- "acacia-editor-runtime",
- "acacia-editor-ui",
- "acacia-graph",
- "acacia-graph-editor",
- "acacia-import",
- "acacia-input",
- "acacia-loader",
- "acacia-node",
- "acacia-paths",
- "acacia-project",
- "acacia-runtime",
- "acacia-script-rs",
- "acacia-scripting-core",
- "acacia-timeline-editor",
- "acacia-ui",
- "acacia-ui-api",
- "acacia-ui-compiler",
- "acacia-ui-style",
- "acacia-window",
- "base64 0.23.1",
- "criterion",
- "crossbeam-channel",
- "glam 0.34.2",
- "linkme",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
- "toml_edit",
- "tracing",
 ]
 
 [[package]]
@@ -980,6 +945,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-media-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-codec",
+ "acacia-audio-event-model",
+ "acacia-audio-mixer",
+ "acacia-audio-session-editor",
+ "acacia-audio-source-graph",
+ "acacia-benchmark-support",
+ "acacia-editor",
+ "acacia-editor-build",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-graph",
+ "acacia-graph-editor",
+ "acacia-script-rs",
+ "acacia-timeline-editor",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
 name = "acacia-audio-midi"
 version = "0.1.0"
 dependencies = [
@@ -1083,6 +1074,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-mixer-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-effects",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-session-editor",
+ "acacia-bindgen",
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-script-rs",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "acacia-audio-monitor-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-codec",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-mixer-editor",
+ "acacia-audio-session-editor",
+ "acacia-benchmark-support",
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-paths",
+ "acacia-script-rs",
+ "criterion",
+ "crossbeam-channel",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-audio-pcm"
 version = "0.1.0"
 dependencies = [
@@ -1105,6 +1141,40 @@ dependencies = [
 [[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-session-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-audio",
+ "acacia-audio-device",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-bindgen",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-build",
+ "acacia-editor-play",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-editor-runtime",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-paths",
+ "acacia-script-rs",
+ "base64 0.23.1",
+ "crossbeam-channel",
+ "linkme",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "tracing",
+]
 
 [[package]]
 name = "acacia-audio-source-graph"
@@ -1148,6 +1218,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-spatial-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-audio-session-editor",
+ "acacia-editor-build",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-script-rs",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "acacia-audio-voice"
 version = "0.1.0"
 dependencies = [
@@ -1166,6 +1252,59 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-audio-workspace-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-api-manifest",
+ "acacia-app",
+ "acacia-asset",
+ "acacia-audio",
+ "acacia-audio-authoring-editor",
+ "acacia-audio-event-model",
+ "acacia-audio-media-editor",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-editor",
+ "acacia-audio-monitor-editor",
+ "acacia-audio-session-editor",
+ "acacia-audio-spatial-editor",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-build",
+ "acacia-editor-host",
+ "acacia-editor-play",
+ "acacia-editor-rs",
+ "acacia-editor-runtime",
+ "acacia-editor-ui",
+ "acacia-engine-packages",
+ "acacia-graph",
+ "acacia-graph-editor",
+ "acacia-import",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-project",
+ "acacia-runtime",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-timeline-editor",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-window",
+ "crossbeam-channel",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
 ]
 
 [[package]]
@@ -1848,7 +1987,13 @@ dependencies = [
  "acacia-animation3d-editor",
  "acacia-app",
  "acacia-asset",
- "acacia-audio-editor",
+ "acacia-audio-authoring-editor",
+ "acacia-audio-media-editor",
+ "acacia-audio-mixer-editor",
+ "acacia-audio-monitor-editor",
+ "acacia-audio-session-editor",
+ "acacia-audio-spatial-editor",
+ "acacia-audio-workspace-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",
@@ -3716,7 +3861,7 @@ dependencies = [
  "acacia-animation2d-editor",
  "acacia-animation3d-editor",
  "acacia-asset",
- "acacia-audio-editor",
+ "acacia-audio-session-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-ecs",

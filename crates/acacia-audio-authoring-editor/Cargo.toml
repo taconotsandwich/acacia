@@ -1,0 +1,63 @@
+[package]
+name = "acacia-audio-authoring-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = ["shell"]
+shell = [
+    "dep:acacia-app",
+    "dep:acacia-audio",
+    "acacia-audio/authoring",
+    "dep:acacia-audio-codec",
+    "dep:acacia-audio-effects",
+    "dep:acacia-audio-event-model",
+    "dep:acacia-audio-mixer",
+    "dep:acacia-audio-mixer-editor",
+    "acacia-audio-mixer-editor/shell",
+    "dep:acacia-audio-session-editor",
+    "acacia-audio-session-editor/shell",
+    "dep:acacia-bindgen",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-protocol",
+    "dep:acacia-editor-rs",
+    "dep:acacia-loader",
+    "dep:acacia-script-rs",
+    "dep:acacia-ui-style",
+    "dep:serde",
+    "dep:toml",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"], optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
+acacia-audio-effects = { path = "../acacia-audio-effects", optional = true }
+acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-ui-style = { path = "../acacia-ui-style", optional = true }
+serde = { workspace = true, optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+
+[dev-dependencies]
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+crossbeam-channel.workspace = true
+tempfile.workspace = true
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[lints]
+workspace = true

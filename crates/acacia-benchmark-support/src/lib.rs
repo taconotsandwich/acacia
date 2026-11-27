@@ -251,3 +251,6 @@ pub mod midi_dls_fixture;
 pub mod midi_file_fixture;
 
 pub mod soundfield_fixture;
+
+mod wait;
+pub use wait::{run_checked, wait_until};

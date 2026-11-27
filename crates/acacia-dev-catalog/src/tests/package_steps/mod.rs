@@ -70,7 +70,7 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 "#,
     ),
     (
-        "acacia-audio-editor",
+        "acacia-audio-session-editor",
         r#"
 [dependencies]
 acacia-audio = { path = "../acacia-audio" }
@@ -314,7 +314,7 @@ fn development_dependencies_count_when_the_command_builds_tests() {
 
 #[test]
 fn an_editor_crate_owns_the_editor_package() {
-    let packages = passes("cargo test -p acacia-audio-editor --locked", &[]);
+    let packages = passes("cargo test -p acacia-audio-session-editor --locked", &[]);
 
     assert!(packages.own.contains("acacia-editor"));
     assert!(packages.own.contains("acacia-ui"));

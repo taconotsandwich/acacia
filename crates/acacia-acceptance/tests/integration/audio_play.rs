@@ -4,7 +4,7 @@
 //! Play opens the process's single audio output and a later session takes it
 //! over, so the sessions here take turns.
 
-extern crate acacia_audio_editor;
+extern crate acacia_audio_session_editor;
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};

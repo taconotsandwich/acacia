@@ -88,7 +88,7 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
     assert_eq!(
         crate_ownership_mismatches(
             &workspace,
-            "acacia-audio-editor",
+            "acacia-audio-session-editor",
             "dependencies",
             &dependencies,
             &owners
@@ -113,7 +113,7 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
     assert_eq!(
         crate_ownership_mismatches(
             &workspace,
-            "acacia-audio-editor",
+            "acacia-audio-session-editor",
             "dependencies",
             &graph,
             &owners

@@ -189,8 +189,8 @@ editor-package-acacia-ui = [
 editor-package-acacia-audio = [
     "acacia-editor-runtime?/editor-package-acacia-audio",
     "acacia-editor-shaders?/acacia-audio",
-    "dep:acacia-audio-editor",
-    "acacia-audio-editor/runtime",
+    "dep:acacia-audio-session-editor",
+    "acacia-audio-session-editor/runtime",
 ]
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
@@ -310,7 +310,7 @@ acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = 
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
-acacia-audio-editor = { path = "../acacia-audio-editor", default-features = false, optional = true }
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-persistence-editor = { path = "../acacia-persistence-editor", optional = true }
 acacia-video-editor = { path = "../acacia-video-editor", optional = true }

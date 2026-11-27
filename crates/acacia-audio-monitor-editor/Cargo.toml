@@ -1,0 +1,71 @@
+[package]
+name = "acacia-audio-monitor-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = ["shell"]
+shell = [
+    "dep:acacia-app",
+    "dep:acacia-audio",
+    "acacia-audio/analysis",
+    "dep:acacia-audio-codec",
+    "dep:acacia-audio-mixer",
+    "dep:acacia-audio-mixer-control",
+    "dep:acacia-audio-mixer-editor",
+    "acacia-audio-mixer-editor/shell",
+    "dep:acacia-audio-session-editor",
+    "acacia-audio-session-editor/shell",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-rs",
+    "dep:acacia-loader",
+    "dep:acacia-paths",
+    "dep:acacia-script-rs",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:toml",
+]
+benchmarks = ["shell"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"], optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", optional = true }
+acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-paths = { path = "../acacia-paths", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+
+[dev-dependencies]
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
+crossbeam-channel.workspace = true
+tempfile.workspace = true
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "live_profiler"
+harness = false
+required-features = ["benchmarks"]
+
+[[bench]]
+name = "analysis_draw"
+harness = false
+required-features = ["benchmarks"]

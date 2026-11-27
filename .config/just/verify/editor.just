@@ -66,14 +66,14 @@ editor-workflows: import-fixture-worker
 [metadata("packages=acacia-graph")]
 [metadata("fixtures=import-worker")]
 editor-audio-qualification: import-fixture-worker
-    cargo test -p acacia-audio-editor --features graph --test integration audio_authoring::audio_qualification --locked
+    cargo test -p acacia-audio-workspace-editor --features graph --test integration audio_authoring::audio_qualification --locked
 
 # the editor's live audio client joined to the real Play child
 [private, group("editor")]
 [metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=play-child")]
 editor-audio-live-play: editor-play-child-fixture
-    cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
+    cargo test -p acacia-audio-session-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
 
 # editor UX snapshot tests
 [private, group("editor")]

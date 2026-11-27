@@ -3,17 +3,21 @@ use super::*;
 #[test]
 fn explicit_variant_and_default_rows_obey_the_packages_host_support() {
     let inventory = inventory(vec![(
-        "acacia-audio-editor",
-        library_package("acacia_audio_editor"),
+        "acacia-audio-session-editor",
+        library_package("acacia_audio_session_editor"),
     )]);
     for policy in [
-        "explicit\tbreadth.acacia-audio-editor\tAudio editor tests\tacacia-audio-editor\ttest|-p|acacia-audio-editor|--lib\tlib\t600\tnone\tnone\n",
-        "variant\tbreadth.acacia-audio-editor.full\t-\tacacia-audio-editor\ttest|-p|acacia-audio-editor\t-\t600\tnone\tnone\n",
+        "explicit\tbreadth.acacia-audio-session-editor\tAudio editor tests\tacacia-audio-session-editor\ttest|-p|acacia-audio-session-editor|--lib\tlib\t600\tnone\tnone\n",
+        "variant\tbreadth.acacia-audio-session-editor.full\t-\tacacia-audio-session-editor\ttest|-p|acacia-audio-session-editor\t-\t600\tnone\tnone\n",
         "",
     ] {
         let catalog = policy::parse(policy_fixture(policy)).unwrap();
-        let mut rows =
-            generate_rows(&inventory, &catalog, &packages(&["acacia-audio-editor"])).unwrap();
+        let mut rows = generate_rows(
+            &inventory,
+            &catalog,
+            &packages(&["acacia-audio-session-editor"]),
+        )
+        .unwrap();
         labels::label(&mut rows, &BTreeMap::new(), &[]).unwrap();
         assert_eq!(rows.len(), 1);
         let row = &rows[0];

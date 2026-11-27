@@ -6,7 +6,7 @@ extern crate acacia_animation2d_editor;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 extern crate acacia_animation3d_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
-extern crate acacia_audio_editor;
+extern crate acacia_audio_session_editor;
 #[cfg(feature = "editor-package-acacia-behavior")]
 extern crate acacia_behavior_editor;
 #[cfg(feature = "editor-package-acacia-input")]
