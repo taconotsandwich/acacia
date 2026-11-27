@@ -292,6 +292,7 @@ _lint-runtime *args:
         --features acacia-material/shader-authoring \
         --features acacia-model-import/animation \
         --features acacia-model-import/mesh \
+        --features acacia-navigation2d/physics-2d \
         --features acacia-navigation3d-ffi/test-fixtures \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \

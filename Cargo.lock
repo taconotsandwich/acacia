@@ -3258,6 +3258,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-navigation",
  "acacia-node",
+ "acacia-physics2d",
  "glam 0.34.2",
  "serde",
  "serde_json",

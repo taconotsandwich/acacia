@@ -11,6 +11,8 @@ pub mod config;
 pub mod navmesh;
 pub mod node_descriptors;
 pub mod path;
+#[cfg(feature = "physics-2d")]
+pub mod physics;
 pub mod plugin;
 pub mod query;
 pub mod source;

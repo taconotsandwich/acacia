@@ -53,6 +53,7 @@ acacia-physics2d = [
     "acacia-terrain?/physics-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-particles2d?/physics-2d",
+    "acacia-navigation2d-ffi?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",

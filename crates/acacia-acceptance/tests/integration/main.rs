@@ -190,6 +190,12 @@ mod audio_play;
 // live editor host, with the Animation panel that previews them.
 #[cfg(all(unix, feature = "shell-panels"))]
 mod graph_animation3d;
+#[cfg(all(
+    feature = "acacia-navigation2d",
+    feature = "acacia-physics2d",
+    feature = "acacia-tilemap"
+))]
+mod navigation2d_physics2d;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]

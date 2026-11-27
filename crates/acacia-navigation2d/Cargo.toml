@@ -9,6 +9,7 @@ ignored = ["acacia-binary"]
 
 [features]
 default = []
+physics-2d = ["dep:acacia-physics2d"]
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
@@ -26,6 +27,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, optional = true }

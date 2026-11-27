@@ -12,6 +12,10 @@ pub(crate) fn scene_builder(world: &World) -> NavMeshBuilder2D {
     world.query_each::<Entity, Active, With<NavMeshSurface2D>>(|entity| entities.push(entity));
     world.query_each::<Entity, Active, With<NavMeshSource>>(|entity| entities.push(entity));
     world.query_each::<Entity, Active, With<NavMeshObstacle2D>>(|entity| entities.push(entity));
+    #[cfg(feature = "physics-2d")]
+    world.query_each::<Entity, Active, With<acacia_physics2d::Collider2D>>(|entity| {
+        entities.push(entity);
+    });
     let mut builder = NavMeshBuilder2D::new();
     add_entities(world, entities, &mut builder);
     builder
@@ -26,7 +30,13 @@ pub(crate) fn add_sources(world: &World, root: Entity, builder: &mut NavMeshBuil
 fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshBuilder2D) {
     entities.sort_unstable();
     entities.dedup();
+    #[cfg(feature = "physics-2d")]
+    let layers = world
+        .get_resource::<crate::NavigationConfig2D>()
+        .map_or(u32::MAX, |config| config.obstacle_layers);
     for entity in entities {
+        #[cfg(feature = "physics-2d")]
+        crate::physics::collect_entity(world, entity, layers, builder);
         let transform = world
             .get_component::<GlobalTransform2D>(entity)
             .map_or(Affine2::IDENTITY, |transform| transform.affine());

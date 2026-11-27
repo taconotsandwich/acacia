@@ -440,6 +440,7 @@ acacia-physics2d = [
     "dep:acacia-physics2d-rapier",
     "acacia-terrain?/physics-2d",
     "acacia-tilemap?/physics-2d",
+    "acacia-navigation2d?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
