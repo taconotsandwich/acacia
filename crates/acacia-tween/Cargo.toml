@@ -16,7 +16,7 @@ camera-3d = ["dimension-3d", "dep:acacia-render3d"]
 material = ["dep:acacia-material", "dep:acacia-render3d", "dep:acacia-shader", "dep:uuid"]
 ui = ["dep:acacia-ui", "dep:acacia-ui-api", "dep:acacia-ui-style", "dep:acacia-ui-paint"]
 test-fixtures = [ "dep:acacia-ui-compiler", "acacia-ui-compiler/authoring", "dep:acacia-loader", "dep:acacia-window"]
-ffi = []
+script-bridge = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

@@ -448,7 +448,7 @@ fn verify_ticket(
 /// clock, or replay validation; the accepting authenticator owns those checks.
 /// It still validates the complete bounded ACJT envelope before any identity
 /// becomes visible to gameplay.
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(crate) fn decode_validated_ticket_identity(
     ticket: &[u8],

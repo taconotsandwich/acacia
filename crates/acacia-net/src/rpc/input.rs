@@ -8,22 +8,22 @@ use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession, networ
 use acacia_core::Resource;
 use acacia_ecs::World;
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 thread_local! {
     static ACKNOWLEDGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 pub(super) struct InputAcknowledgmentScope(bool);
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 impl InputAcknowledgmentScope {
     pub(super) fn enter() -> Self {
         Self(ACKNOWLEDGED.replace(false))
     }
 }
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 impl Drop for InputAcknowledgmentScope {
     fn drop(&mut self) {
         ACKNOWLEDGED.set(self.0);
@@ -69,7 +69,7 @@ impl ScriptRpcExecution {
     /// Acknowledge the caller's InputTick after this callback commits successfully.
     /// InputTick must advance once per simulated input for this script attachment;
     /// an acknowledgment the server would discard returns its reason here.
-    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     pub(crate) fn acknowledge(self) -> Result<(), ScriptRpcError> {
         self.input?;
         if !acacia_scripting_core::script_commands::is_deferred() {

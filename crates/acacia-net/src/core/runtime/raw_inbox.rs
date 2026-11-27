@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicUsize;
-#[cfg(all(test, feature = "ffi"))]
+#[cfg(all(test, feature = "script-bridge"))]
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -18,24 +18,24 @@ use super::{RawInboxEntry, RawInboxPush};
 /// without monomorphising over the managed message type. Both record count and
 /// encoded bytes are bounded; a shared atomic budget prevents multiplying the
 /// per-type byte cap by an arbitrary number of registrations.
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 pub(crate) type RawInboxQueue = Arc<Mutex<RawInboxBuffer>>;
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 #[derive(Default)]
 struct RawPeerInbox {
     queue: VecDeque<(ChannelKind, Vec<u8>)>,
     bytes: usize,
 }
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 #[derive(Default)]
 pub(super) struct RawInboxBudget {
     pub(super) total_bytes: AtomicUsize,
     peer_bytes: Mutex<HashMap<ConnectionId, usize>>,
 }
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 impl RawInboxBudget {
     fn try_reserve(&self, peer: ConnectionId, bytes: usize) -> bool {
         if bytes == 0 {
@@ -69,13 +69,13 @@ impl RawInboxBudget {
         release_bytes(&self.total_bytes, bytes);
     }
 
-    #[cfg(all(test, feature = "ffi"))]
+    #[cfg(all(test, feature = "script-bridge"))]
     pub(super) fn total_bytes(&self) -> usize {
         self.total_bytes.load(Ordering::Relaxed)
     }
 }
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 pub(crate) struct RawInboxBuffer {
     pub(crate) lossless: bool,
     peers: HashMap<ConnectionId, RawPeerInbox>,
@@ -86,7 +86,7 @@ pub(crate) struct RawInboxBuffer {
     budget: Arc<RawInboxBudget>,
 }
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 impl RawInboxBuffer {
     pub(super) fn new(budget: Arc<RawInboxBudget>) -> Self {
         Self {
@@ -104,7 +104,7 @@ impl RawInboxBuffer {
         self.len
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) fn front_payload_len(&self) -> Option<usize> {
         let peer = self.ready.front()?;
         self.peers
@@ -239,7 +239,7 @@ impl RawInboxBuffer {
     }
 }
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 impl Drop for RawInboxBuffer {
     fn drop(&mut self) {
         for (peer, queue) in &self.peers {

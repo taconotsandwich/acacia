@@ -38,7 +38,7 @@ pub(crate) fn install(app: &mut App) {
         acacia_script_time::time::SCRIPT_TIME_SET,
         EARLY,
     );
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     {
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, CALLBACKS, "script_network_pump");

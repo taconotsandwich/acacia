@@ -152,7 +152,7 @@ net-native-host-assets:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.websocket-only-sdk", "timeout=600", "host=per-host")]
 net-websocket-only-sdk:
-    cargo check --locked -p acacia-net --no-default-features --features ffi,websocket,dimension-2d
+    cargo check --locked -p acacia-net --no-default-features --features script-bridge,websocket,dimension-2d
 
 # native libraries for network API tests
 [private, group("network-integration"), group("network-fast")]

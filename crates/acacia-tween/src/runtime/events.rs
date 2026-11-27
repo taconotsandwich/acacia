@@ -188,7 +188,7 @@ impl Notification {
                 drop(reservation);
                 match callback {
                     crate::output::OutputCallback::Native(_) => sink.released(1),
-                    #[cfg(feature = "ffi")]
+                    #[cfg(feature = "script-bridge")]
                     crate::output::OutputCallback::Managed(id) => managed(world, id, 0),
                 }
             }
@@ -200,7 +200,7 @@ impl Notification {
                 callback: ResolvedCallback::Native(callback),
                 ..
             } => invoke(sink, playback, || callback(world)),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             Self::Marker {
                 callback: ResolvedCallback::Managed(id),
                 ..
@@ -212,7 +212,7 @@ impl Notification {
                 drop(reservation);
                 sink.released(1);
             }
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             Self::Release {
                 callback: ResolvedCallback::Managed(id),
                 reservation,

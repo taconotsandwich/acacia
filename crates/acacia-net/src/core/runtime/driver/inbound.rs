@@ -99,7 +99,7 @@ impl NetDriver {
                     // when one is present so a Rust system observing the
                     // same type continues to work (rare in practice;
                     // useful for tests that probe both surfaces).
-                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
                     let raw_inbox = self
                         .shared
                         .raw_inboxes
@@ -107,11 +107,11 @@ impl NetDriver {
                         .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
-                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
                     let raw_routed = raw_inbox.is_some();
-                    #[cfg(not(any(feature = "ffi", feature = "script-replication")))]
+                    #[cfg(not(any(feature = "script-bridge", feature = "script-replication")))]
                     let raw_routed = false;
-                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         let outcome = q.push(from, channel, &frame.payload);
@@ -298,9 +298,9 @@ impl NetDriver {
 
     pub(super) fn push_event(&self, ev: NetEvent) {
         let ev = bound_event_detail(ev);
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         let engine_event = ev.clone();
-        #[cfg(not(feature = "ffi"))]
+        #[cfg(not(feature = "script-bridge"))]
         let engine_event = ev;
         let engine_dropped = push_bounded_event(
             &self.shared.event_buffer,
@@ -312,7 +312,7 @@ impl NetDriver {
                 .engine_events_dropped
                 .fetch_add(1, Ordering::Relaxed);
         }
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         {
             let ffi_dropped = push_bounded_event(
                 &self.shared.ffi_event_buffer,

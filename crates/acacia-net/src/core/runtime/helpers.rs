@@ -39,14 +39,14 @@ pub(super) fn reset_session_event_queues(shared: &RuntimeShared) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     shared
         .ffi_event_buffer
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
     shared.engine_events_dropped.store(0, Ordering::Relaxed);
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     shared.ffi_events_dropped.store(0, Ordering::Relaxed);
 }
 

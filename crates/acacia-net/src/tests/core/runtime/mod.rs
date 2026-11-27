@@ -185,7 +185,7 @@ fn engine_event_overflow_is_observable_without_ffi() {
     assert_eq!(session.engine_events_dropped(), 3);
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn raw_inbox_releases_bytes_on_drain_and_rejects_global_pressure() {
     let budget = Arc::new(RawInboxBudget::default());
@@ -205,7 +205,7 @@ fn raw_inbox_releases_bytes_on_drain_and_rejects_global_pressure() {
     assert_eq!(dropped.bytes_dropped, 2);
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
     let budget = Arc::new(RawInboxBudget::default());
@@ -237,7 +237,7 @@ fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
     assert_eq!(second.2, b"healthy");
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn raw_inbox_peer_byte_limit_is_shared_across_message_types() {
     let budget = Arc::new(RawInboxBudget::default());
@@ -356,7 +356,7 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
     assert_eq!(queue.front().unwrap().from, ConnectionId(2));
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn reliable_protocol_inbox_retains_existing_records_until_overflow_disconnect() {
     let budget = Arc::new(RawInboxBudget::default());

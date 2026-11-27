@@ -39,9 +39,9 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-ffi = ["script-replication", "interest"]
+script-bridge = ["script-replication", "interest"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
-ffi-quic = ["ffi", "quic"]
+ffi-quic = ["script-bridge", "quic"]
 
 # W7: workspace-wide `server` feature gate. See the design notes
 # Build and Deployment section. Server builds elide client-only paths

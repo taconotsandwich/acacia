@@ -6,7 +6,7 @@ use std::sync::{
 };
 
 pub(crate) mod queue;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub mod registry;
 
 static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
@@ -52,16 +52,16 @@ pub(crate) type OutputFunction = Arc<dyn Fn(&mut World, TweenValue) + Send + Syn
 #[derive(Clone)]
 pub(crate) enum OutputCallback {
     Native(OutputFunction),
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     Managed(u64),
 }
 impl OutputCallback {
     fn same(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Native(a), Self::Native(b)) => Arc::ptr_eq(a, b),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             (Self::Managed(a), Self::Managed(b)) => a == b,
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             _ => false,
         }
     }

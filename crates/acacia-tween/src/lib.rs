@@ -200,6 +200,6 @@ impl Plugin for TweenPlugin {
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
-#[cfg(all(test, feature = "ffi"))]
+#[cfg(all(test, feature = "script-bridge"))]
 #[path = "tests/output.rs"]
 mod output_tests;

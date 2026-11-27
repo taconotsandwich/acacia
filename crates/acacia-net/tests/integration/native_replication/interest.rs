@@ -226,7 +226,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 #[test]
 fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     use acacia_net::ffi::{

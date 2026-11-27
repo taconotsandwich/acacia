@@ -87,7 +87,7 @@ for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3
 done
 
 stage acacia_http -p acacia-http-cdylib
-stage acacia_net -p acacia-net-cdylib --features acacia-net/ffi
+stage acacia_net -p acacia-net-cdylib --features acacia-net/script-bridge
 if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel

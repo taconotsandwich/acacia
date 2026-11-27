@@ -87,12 +87,12 @@ pub struct PlaybackLease {
     elapsed_bits: AtomicU64,
     completed_cycles: AtomicU64,
     pub managed_observer: AtomicU64,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) callback_budget: Arc<crate::capacity::CallbackBudget>,
 }
 
 impl PlaybackLease {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn reserve_managed_observer(&self, kind: usize) -> Result<bool, TweenError> {
         if kind > 1 {
             return Err(TweenError::InvalidValue);
@@ -112,7 +112,7 @@ impl PlaybackLease {
         callback_budget: Arc<crate::capacity::CallbackBudget>,
     ) -> Self {
         // Only the managed observer reserves through its lease.
-        #[cfg(not(feature = "ffi"))]
+        #[cfg(not(feature = "script-bridge"))]
         drop(callback_budget);
         Self {
             session: snapshot.id.session,
@@ -123,7 +123,7 @@ impl PlaybackLease {
             elapsed_bits: AtomicU64::new(snapshot.elapsed.to_bits()),
             completed_cycles: AtomicU64::new(snapshot.completed_cycles),
             managed_observer: AtomicU64::new(0),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             callback_budget,
             snapshot: Mutex::new(snapshot),
         }
@@ -262,7 +262,7 @@ impl PlaybackLease {
         result
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn observe_retirement(&self, notify: Box<dyn FnOnce(TweenSnapshot) + Send>) -> bool {
         let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
         let snapshot = self.snapshot();

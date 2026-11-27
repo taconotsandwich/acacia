@@ -4,9 +4,9 @@ mod assets;
 mod clock;
 mod readiness;
 mod rpc;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 mod rpc_dispatch;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 mod rpc_send;
 
 use acacia_app::App;

@@ -322,7 +322,7 @@ impl OutputDelivery {
                     callback(world, TweenValue::from_stored(self.kind, self.components))
                 })
             }
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             OutputCallback::Managed(id) => {
                 world
                     .get_resource_mut::<crate::CompletionQueueFfi>()

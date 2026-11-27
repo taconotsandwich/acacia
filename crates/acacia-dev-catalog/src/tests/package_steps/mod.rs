@@ -17,7 +17,7 @@ const MEMBERS: &[(&str, &str)] = &[
 [features]
 audio = ["dep:acacia-audio"]
 ui = ["dep:acacia-ui"]
-ffi = ["acacia-audio?/script-bridge"]
+script-bridge = ["acacia-audio?/script-bridge"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -291,7 +291,7 @@ fn a_host_whose_defaults_turn_packages_on_fails_without_no_default_features() {
 
 #[test]
 fn a_weak_dependency_feature_turns_no_package_on() {
-    let packages = passes("cargo test -p acacia-tween --features ffi", &[]);
+    let packages = passes("cargo test -p acacia-tween --features script-bridge", &[]);
 
     assert_eq!(packages.on, ids(&["acacia-tweening"]));
 }

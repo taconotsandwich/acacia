@@ -19,7 +19,7 @@
 //! those entry points are plain `extern "C"`; entry points that read or write
 //! a raw buffer carry Rust's caller-safety qualifier.
 //!
-//! The implementation lives behind `#[cfg(feature = "ffi")]`. Default
+//! The implementation lives behind `#[cfg(feature = "script-bridge")]`. Default
 //! builds do not link it.
 
 #[cfg(test)]

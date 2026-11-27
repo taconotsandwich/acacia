@@ -9,7 +9,7 @@ name = "acacia_http"
 
 [features]
 default = []
-ffi = []
+script-bridge = []
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }

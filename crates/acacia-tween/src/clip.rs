@@ -18,7 +18,7 @@ pub(crate) type NativeCallback = Arc<dyn Fn(&mut World) + Send + Sync>;
 pub(crate) enum ClipCallback {
     Native(NativeCallback),
     Named(Arc<str>),
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     Managed(u64),
 }
 
@@ -27,7 +27,7 @@ impl core::fmt::Debug for ClipCallback {
         match self {
             Self::Native(_) => f.write_str("NativeCallback"),
             Self::Named(name) => f.debug_tuple("NamedCallback").field(name).finish(),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             Self::Managed(id) => f.debug_tuple("ManagedCallback").field(id).finish(),
         }
     }

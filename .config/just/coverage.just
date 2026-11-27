@@ -68,7 +68,7 @@ _coverage-dotnet:
     #!/bin/sh
     set -eu
     mkdir -p coverage/dotnet
-    cargo build -p acacia-net --features ffi --locked
+    cargo build -p acacia-net --features script-bridge --locked
     for project in \
         dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj \
         dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj \

@@ -73,7 +73,7 @@ pub mod plugins;
 
 // C ABI for the C# bridge. Off by default; the module rustdoc is the contract
 // C# agents consume.
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub mod ffi;
 #[cfg(test)]
 #[path = "tests/test_dispatch/mod.rs"]

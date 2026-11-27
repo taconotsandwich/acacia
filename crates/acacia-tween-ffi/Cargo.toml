@@ -20,7 +20,7 @@ test-fixtures = []
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
-acacia-tween = { path = "../acacia-tween", features = ["ffi"] }
+acacia-tween = { path = "../acacia-tween", features = ["script-bridge"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 glam.workspace = true
 serde_json.workspace = true

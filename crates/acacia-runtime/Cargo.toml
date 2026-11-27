@@ -79,9 +79,9 @@ scripting = [
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
     "acacia-audio?/script-bridge",
-    "acacia-http?/ffi",
+    "acacia-http?/script-bridge",
     "acacia-navigation-core?/ffi",
-    "acacia-net?/ffi",
+    "acacia-net?/script-bridge",
 ]
 editor-host = [
     "acacia-api-desc/authoring",

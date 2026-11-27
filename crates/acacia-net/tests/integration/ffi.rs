@@ -4,11 +4,11 @@
 //! `&mut World` on the thread-local world pointer that the FFI uses,
 //! and drive the FFI entry points the way a C# bridge would.
 //!
-//! All tests are gated on the `ffi` Cargo feature so they only run
+//! All tests are gated on the `script-bridge` Cargo feature so they only run
 //! when that feature is enabled. Run with:
 //!
 //! ```bash
-//! cargo test --package acacia-net --features ffi --test integration -- ffi::
+//! cargo test --package acacia-net --features script-bridge --test integration -- ffi::
 //! ```
 
 use std::net::SocketAddr;

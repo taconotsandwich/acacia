@@ -327,7 +327,7 @@ impl HttpServer {
         shared.complete(request_id, response)
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn completion_wire_limits(
         &self,
         generation: u64,

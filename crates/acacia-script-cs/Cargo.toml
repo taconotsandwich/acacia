@@ -200,7 +200,7 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
-    "acacia-net/ffi",
+    "acacia-net/script-bridge",
 ]
 acacia-persistence = [
     "acacia-core",
