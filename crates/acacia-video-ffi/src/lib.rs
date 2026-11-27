@@ -47,3 +47,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_video_surface_token,
     ],
 }
+
+pub mod ffi_types {
+    include!("ffi_types_video.rs");
+}

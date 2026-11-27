@@ -1,4 +1,6 @@
-use acacia_scripting_core::*;
+use crate::ffi_types::FfiActionEvent;
+use crate::ffi_types::FfiActionPhase;
+use crate::ffi_types::FfiIntentEntry;
 
 pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     match p {

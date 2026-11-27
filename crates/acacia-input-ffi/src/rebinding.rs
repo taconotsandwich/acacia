@@ -1,11 +1,13 @@
 use super::bindings::{empty_key, encode, intern, resolve};
 use super::names::name;
+use crate::ffi_types::FfiInputBindingKey;
+use crate::ffi_types::FfiInputRebindState;
 use acacia_input::rebind::RebindStatus;
 use acacia_input::{InputConflictPolicy, InputRebind, InputRebindOptions, InputResource};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{FfiInputBindingKey, FfiInputRebindState, report};
+use acacia_scripting_core::report;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

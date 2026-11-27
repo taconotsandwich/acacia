@@ -5,10 +5,22 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-particles3d = { path = "../acacia-particles3d" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["particles3d"] }
+acacia-vfx = { path = "../acacia-vfx", default-features = false }
+glam.workspace = true
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+uuid.workspace = true
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

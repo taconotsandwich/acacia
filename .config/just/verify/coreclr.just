@@ -121,13 +121,13 @@ coreclr-project-tests-managed:
 
 # managed authoring routes and rejected startup cleanup
 [private, group("test-framework")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-input,acacia-rendering")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-ui")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 coreclr-project-tests-managed-editor:
-    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-rendering --test integration -- managed_editor_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-ui --test integration -- managed_editor_project:: --ignored
 
 # managed CoreCLR audio parity with the native acceptance probes
 [private, group("test-framework")]

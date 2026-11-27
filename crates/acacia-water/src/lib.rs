@@ -4,14 +4,12 @@
 //! spectrum, so a height query gives the same answer with or without a GPU
 //! and at any render quality. The GPU adds only the shorter waves that are
 //! drawn but never queried. The component that authors a surface and the
-//! world's queryable surfaces sit behind the `runtime` feature, and their
-//! scripting API behind `ffi`.
+//! world's queryable surfaces sit behind the `runtime` feature; their
+//! scripting API lives in acacia-water-ffi.
 
 #[cfg(feature = "runtime")]
 pub mod buoyancy;
 pub mod cascade;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 mod fft;
 pub mod field;
 #[cfg(feature = "physics-3d")]

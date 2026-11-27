@@ -15,7 +15,7 @@ namespace Acacia.Engine.Particles3D;
 public sealed class CpuParticleSystem3D : ParticleSystem3D
 {
     internal CpuParticleSystem3D(EntityRef entity)
-        : base(entity, ParticleSystemNative.Cpu3D, nameof(CpuParticleSystem3D))
+        : base(entity, ParticleSystemNative.Cpu, nameof(CpuParticleSystem3D))
     {
     }
 

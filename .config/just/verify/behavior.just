@@ -166,6 +166,6 @@ behavior-native-managed-task-exit:
 
 # Behavior authored in the editor runs in a brain
 [private, group("behavior")]
-[metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
+[metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=dev-only-host", "kind=libtest", "resource=dotnet-output,acacia-acceptance-bin", "needs=dotnet")]
 behavior-editor-authored-graph-runs:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior,acacia-graph,test-support --test script_lifecycle behavior_lifecycle::behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1
+    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-behavior,acacia-graph --test integration behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1

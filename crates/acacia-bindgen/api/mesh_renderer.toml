@@ -2,6 +2,7 @@
 name = "MeshFilter"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiMeshFilter"
 fields = [
     { name = "mesh", type = "AssetRef<Mesh>" },
@@ -12,6 +13,7 @@ name = "GlobalIllumination"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["ProbeVolumes", "Lightmap"]
 
@@ -19,6 +21,7 @@ variants = ["ProbeVolumes", "Lightmap"]
 name = "MeshRenderer"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiMeshRenderer"
 fields = [
     { name = "material", type = "AssetRef<Material>" },
@@ -33,6 +36,7 @@ fields = [
 name = "SkinInfluence"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiSkinInfluence"
 fields = [
     { name = "joint0", type = "u16" },
@@ -49,6 +53,7 @@ fields = [
 name = "Decal"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiDecal"
 fields = [
     { name = "material", type = "AssetRef<Material>" },
@@ -61,6 +66,7 @@ fields = [
 name = "BillboardRenderer"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiBillboardRenderer"
 fields = [
     { name = "material", type = "AssetRef<Material>" },

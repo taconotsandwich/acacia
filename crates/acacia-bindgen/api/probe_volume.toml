@@ -3,6 +3,7 @@ name = "ProbeVolumeMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Baked"]
 
@@ -10,6 +11,7 @@ variants = ["Baked"]
 name = "ProbeVolume"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiProbeVolume"
 fields = [
     { name = "mode", type = "ProbeVolumeMode" },

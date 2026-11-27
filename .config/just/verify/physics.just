@@ -10,7 +10,7 @@ physics-3d-api:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 physics-3d-ffi:
-    cargo nextest run -p acacia-physics3d --no-default-features --features ffi --test integration --locked
+    cargo nextest run -p acacia-physics3d-ffi --test integration --locked
 
 # physics 2D API tests
 [private, group("physics")]
@@ -24,7 +24,7 @@ physics-2d-api:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 physics-2d-ffi:
-    cargo nextest run -p acacia-physics2d --no-default-features --features ffi --test integration --locked
+    cargo nextest run -p acacia-physics2d-ffi --test integration --locked
 
 # physics 3D rapier backend phase-gate tests
 [private, group("physics")]

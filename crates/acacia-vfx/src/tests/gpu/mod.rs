@@ -52,7 +52,7 @@ fn wgsl_structs_match_their_rust_layouts() {
         #[cfg(feature = "particles3d")]
         (
             "MeshTriangle",
-            std::mem::size_of::<crate::shape::MeshTriangleGpu>(),
+            std::mem::size_of::<crate::mesh_source::MeshTriangleGpu>(),
         ),
         ("DrawEmitter", std::mem::size_of::<GpuDrawEmitter>()),
         ("SortStep", std::mem::size_of::<GpuSortStep>()),

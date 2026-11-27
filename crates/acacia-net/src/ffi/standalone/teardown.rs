@@ -83,7 +83,7 @@ fn report_foreign_sessions(remaining: u64, retained_on_thread: usize, failures: 
     }
 }
 
-pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(), String> {
+pub(crate) fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(), String> {
     let _lifecycle = STANDALONE_LIFECYCLE_GATE
         .lock()
         .map_err(|_| "standalone network lifecycle gate is poisoned".to_string())?;

@@ -116,7 +116,7 @@ pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), Statu
 }
 
 pub(super) fn ffi_from_pending_mesh_renderer(
-    pending: acacia_scripting_core::script_commands::PendingMeshRenderer,
+    pending: crate::overlays::PendingMeshRenderer,
     base: Option<FfiMeshRenderer>,
 ) -> Option<FfiMeshRenderer> {
     let mut out = match base {

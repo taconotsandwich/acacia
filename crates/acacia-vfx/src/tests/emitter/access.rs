@@ -8,15 +8,15 @@ use crate::parameters::{ParameterDecl, ParameterKind};
 use crate::test_support::{Env, rate_effect, step_env};
 use crate::value::ParticleValue;
 
-fn emitter() -> CpuParticleSystem3D {
-    CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new()))
+fn emitter() -> TestCpuSystem {
+    TestCpuSystem::from_ref(AssetRef::new(AssetId::new()))
 }
 
-fn step_at(emitter: &mut CpuParticleSystem3D, effect: &ParticleEffect, dt: f32, at: Vec3) {
+fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Vec3) {
     step_env(emitter, effect, dt, Env::at(at));
 }
 
-fn read(emitter: &CpuParticleSystem3D) -> Vec<Particle3D> {
+fn read(emitter: &TestCpuSystem) -> Vec<TestParticle> {
     let mut particles = Vec::new();
     emitter.read_particles(&mut particles);
     particles
@@ -29,7 +29,7 @@ fn emit_with_overrides_the_spawned_values() {
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(
         2,
-        EmitParams3D::new()
+        TestEmitParams::new()
             .with_position(Vec3::new(1.0, 2.0, 3.0))
             .with_velocity(Vec3::X)
             .with_lifetime(0.75)
@@ -60,7 +60,7 @@ fn emit_with_takes_world_positions_in_a_local_space_effect() {
     step_at(&mut emitter, &effect, 0.25, at);
     emitter.emit_with(
         1,
-        EmitParams3D::new().with_position(Vec3::new(11.0, 0.0, 0.0)),
+        TestEmitParams::new().with_position(Vec3::new(11.0, 0.0, 0.0)),
     );
     step_at(&mut emitter, &effect, 0.25, at);
     let particles = read(&emitter);
@@ -79,7 +79,7 @@ fn emit_with_a_shape_offset_adds_the_shape_sample() {
     let mut emitter = emitter();
     emitter.emit_with(
         8,
-        EmitParams3D::new()
+        TestEmitParams::new()
             .with_position(Vec3::new(5.0, 0.0, 0.0))
             .with_velocity(Vec3::ZERO)
             .with_shape_offset(),
@@ -103,8 +103,7 @@ fn scaled_effect() -> ParticleEffect {
 #[test]
 fn a_stopped_system_reads_its_effect_parameters() {
     let effect = scaled_effect();
-    let mut emitter =
-        CpuParticleSystem3D::from_authored(AssetRef::new(AssetId::new()), 0, 0, false);
+    let mut emitter = TestCpuSystem::from_authored(AssetRef::new(AssetId::new()), 0, 0, false);
     assert!(!emitter.has_parameter("scale"), "not loaded yet");
     assert_eq!(emitter.parameter("scale"), None);
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
@@ -166,7 +165,7 @@ fn parameter_overrides_round_trip_through_serde() {
     emitter.set_parameter("on", ParameterValue::Bool(true));
     emitter.set_parameter("count", ParameterValue::Int(-3));
     let value = acacia_binary::to_value(&emitter).expect("serializes");
-    let back: CpuParticleSystem3D = acacia_binary::from_value(value).expect("deserializes");
+    let back: TestCpuSystem = acacia_binary::from_value(value).expect("deserializes");
     assert_eq!(back.parameters, emitter.parameters);
     let kinds: Vec<ParameterKind> = back
         .parameters
@@ -199,7 +198,7 @@ fn written_particles_read_back_in_world_space() {
     let at = Vec3::new(0.0, 5.0, 0.0);
     step_at(&mut emitter, &effect, 0.25, at);
 
-    let mut particle = Particle3D::new(Vec3::new(1.0, 5.0, 0.0), Vec3::Y, 2.0);
+    let mut particle = TestParticle::new(Vec3::new(1.0, 5.0, 0.0), Vec3::Y, 2.0);
     particle.age = 0.5;
     particle.size = 4.0;
     particle.color = Vec4::new(0.0, 1.0, 0.0, 1.0);
@@ -220,7 +219,7 @@ fn rewriting_particles_keeps_the_survivors_seeds() {
     let seeds = emitter.particles().seeds().to_vec();
     assert_eq!(seeds.len(), 4);
     let mut particles = read(&emitter);
-    particles.push(Particle3D::new(Vec3::ZERO, Vec3::ZERO, 1.0));
+    particles.push(TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0));
     assert_eq!(emitter.write_particles(&particles), 5);
     let after = emitter.particles().seeds();
     assert_eq!(&after[..4], &seeds[..]);

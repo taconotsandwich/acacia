@@ -12,18 +12,18 @@ use super::{
 };
 use crate::{TweenBindings, TweenClip, TweenError, TweenValue};
 
-pub(crate) struct PreviewLease {
+pub struct PreviewLease {
     abandoned: AtomicBool,
     restored: AtomicBool,
 }
 
 impl PreviewLease {
     #[cfg(feature = "ffi")]
-    pub(crate) fn is_restored(&self) -> bool {
+    pub fn is_restored(&self) -> bool {
         self.restored.load(Ordering::Acquire)
     }
     #[cfg(feature = "ffi")]
-    pub(crate) fn abandon(&self) {
+    pub fn abandon(&self) {
         self.abandoned.store(true, Ordering::Release);
     }
 }
@@ -110,7 +110,7 @@ impl Drop for TweenPreview<'_> {
     }
 }
 
-pub(crate) fn begin(
+pub fn begin(
     world: &mut World,
     clip: &TweenClip,
     bindings: &TweenBindings,
@@ -224,11 +224,7 @@ pub(super) fn check_target_conflicts(
     }
 }
 
-pub(crate) fn seek(
-    world: &mut World,
-    lease: &Arc<PreviewLease>,
-    time: f64,
-) -> Result<(), TweenError> {
+pub fn seek(world: &mut World, lease: &Arc<PreviewLease>, time: f64) -> Result<(), TweenError> {
     crate::error::validate_time(time)?;
     world
         .resource_scope::<Previews, _>(|world, previews| {
@@ -254,7 +250,7 @@ pub(crate) fn seek(
         .ok_or(TweenError::InvalidHandle)?
 }
 
-pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<(), TweenError> {
+pub fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<(), TweenError> {
     if lease.restored.load(Ordering::Acquire) {
         return Ok(());
     }

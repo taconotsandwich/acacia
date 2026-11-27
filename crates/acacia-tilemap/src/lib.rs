@@ -46,8 +46,6 @@ pub mod bounds_int;
 mod camera_viewport;
 #[cfg(feature = "physics-2d")]
 pub mod collision;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 #[cfg(feature = "render")]
 pub mod frame_prep;
 #[cfg(feature = "render")]

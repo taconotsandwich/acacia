@@ -46,7 +46,7 @@ fn validate_camera(world: &World, entity: Entity, deferred: bool) -> StatusCode 
     if world
         .get_component::<acacia_render3d::Camera3D>(entity)
         .is_none()
-        && !(deferred && script_commands::overlay_get_camera(entity).is_some())
+        && !(deferred && crate::overlays::overlay_get_camera(entity).is_some())
     {
         set_last_error("entity has no Camera3D");
         return StatusCode::ComponentNotFound;

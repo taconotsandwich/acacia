@@ -68,55 +68,39 @@
 //! order) are unit-tested in [`crate::instance`] and below; the draws are
 //! checked on a software adapter.
 
+use crate::events::kit::ParticleEvents;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::buffer::ParticleBuffer;
 use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext};
 use crate::effect::{BlendMode, ModifierDesc, ParticleEffect, RenderConfig, RenderMode, SortMode};
-#[cfg(feature = "particles2d")]
-use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
-use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::ParticleDimension;
 use crate::geometry::{TrailStyle, VfxGeometryVertex, build_trail_ribbons};
 use crate::instance::{self, ParticleInstance3D};
+use crate::mesh_source::{VfxMeshSource, resolve_mesh_geometry};
 use crate::random::{ParticleRandom, channel};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
 use crate::space::SimVec;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
-#[cfg(feature = "particles3d")]
-use acacia_ecs::GlobalTransform3D;
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
-#[cfg(feature = "particles3d")]
-use acacia_mesh::Mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-#[cfg(feature = "particles2d")]
-use acacia_render2d::{
-    Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_with_transform, build_view_projection,
-};
-#[cfg(feature = "particles3d")]
-use acacia_render3d::{Camera3D, main_camera3d};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
-#[cfg(feature = "particles2d")]
-use glam::Vec2;
 use glam::Vec3;
 
 include!("render/targets.rs");
 include!("render/resources.rs");
+include!("render/registry.rs");
 include!("render/draw_order.rs");
 include!("render/draw_ring.rs");
 include!("render/scratch.rs");
@@ -125,7 +109,6 @@ include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/output_depth.rs");
 include!("render/feature.rs");
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 include!("render/gpu_draw.rs");
 #[cfg(test)]
 #[path = "tests/render/geometry_tests/mod.rs"]

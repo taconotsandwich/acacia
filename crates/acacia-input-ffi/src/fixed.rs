@@ -1,11 +1,12 @@
 use super::common::{action_value_to_ffi_control_value, write_custom_payload};
 use super::user_access::write_user;
+use crate::ffi_types::FfiFixedActionSample;
 use acacia_input::{InputResource, MapId};
 use acacia_scripting_core::abi::{Out, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world};
 use acacia_scripting_core::ffi::time::fixed_tick_count;
-use acacia_scripting_core::{FfiBool, FfiFixedActionSample, report};
+use acacia_scripting_core::{FfiBool, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

@@ -1,5 +1,5 @@
+use crate::types::FfiLight2D;
 use acacia_core::Entity;
-use acacia_scripting_core::FfiLight2D;
 use glam::Vec2;
 
 #[path = "commands/apply.rs"]

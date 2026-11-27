@@ -1,5 +1,5 @@
+use crate::ffi_types::FfiControlValue;
 use acacia_input::{ActionId, ActionValue, ActionValueType, InputResource};
-use acacia_scripting_core::FfiControlValue;
 use acacia_scripting_core::abi::copy_exact;
 use std::mem::MaybeUninit;
 

@@ -1,6 +1,7 @@
+use std::any::Any;
 use std::net::{SocketAddr, TcpListener as StdTcpListener};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc as std_mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc as std_mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -11,14 +12,24 @@ use tokio::sync::oneshot;
 use crate::route::{ExecutionKind, RouteId, RouteTable};
 use crate::{HttpError, HttpServerConfig};
 
-#[cfg(feature = "ffi")]
-use super::HttpPumpCallback;
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
 use super::transport::server_thread_main;
 use super::{
     HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats,
     RequestAborted, RequestProbe, lock,
 };
+
+/// Admits every `HttpServer::start` in the process. The returned guard is held
+/// until that start returns; an error refuses the start.
+pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, String>;
+
+static START_ADMISSION: OnceLock<HttpStartAdmission> = OnceLock::new();
+
+/// Installs the start admission once per process; later installs keep the
+/// first.
+pub fn install_start_admission(admission: HttpStartAdmission) {
+    START_ADMISSION.get_or_init(|| admission);
+}
 
 struct ActiveServer {
     shared: Arc<RunShared>,
@@ -51,8 +62,6 @@ struct ServerInner {
     ready: Arc<AtomicBool>,
     stats: Arc<StatsAtomic>,
     fatal_error: Mutex<Option<String>>,
-    #[cfg(feature = "ffi")]
-    pump_callback: Mutex<Option<HttpPumpCallback>>,
 }
 
 #[derive(Clone)]
@@ -72,8 +81,6 @@ impl HttpServer {
                 ready: Arc::new(AtomicBool::new(false)),
                 stats: Arc::new(StatsAtomic::default()),
                 fatal_error: Mutex::new(None),
-                #[cfg(feature = "ffi")]
-                pump_callback: Mutex::new(None),
             }),
         }
     }
@@ -104,10 +111,11 @@ impl HttpServer {
 
     pub fn start(&self, config: HttpServerConfig) -> Result<HttpStartInfo, HttpError> {
         config.validate()?;
-        #[cfg(feature = "ffi")]
-        let _managed_play_admission =
-            acacia_scripting_core::dispatch::enter_managed_play_service_start()
-                .map_err(HttpError::Runtime)?;
+        let _admission = START_ADMISSION
+            .get()
+            .map(|admit| admit())
+            .transpose()
+            .map_err(HttpError::Runtime)?;
         let _transition = lock(&self.inner.transition);
         let mut lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {
@@ -273,16 +281,6 @@ impl HttpServer {
         lock(&self.inner.fatal_error).clone()
     }
 
-    #[cfg(feature = "ffi")]
-    pub fn register_pump_callback(&self, callback: Option<HttpPumpCallback>) {
-        *lock(&self.inner.pump_callback) = callback;
-    }
-
-    #[cfg(feature = "ffi")]
-    pub(super) fn pump_callback(&self) -> Option<HttpPumpCallback> {
-        *lock(&self.inner.pump_callback)
-    }
-
     pub fn try_next_request(&self) -> Result<Option<HttpRequest>, HttpError> {
         let shared = self.active_shared()?;
         shared.try_next()
@@ -330,7 +328,7 @@ impl HttpServer {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn completion_wire_limits(
+    pub fn completion_wire_limits(
         &self,
         generation: u64,
         request_id: u64,

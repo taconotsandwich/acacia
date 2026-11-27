@@ -63,11 +63,6 @@ use acacia_tilemap::TilemapPlugin;
 use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::UiPlugin;
-#[cfg(any(
-    feature = "editor-package-acacia-particles2d",
-    feature = "editor-package-acacia-particles3d"
-))]
-use acacia_vfx::VfxPlugin;
 #[cfg(feature = "editor-package-acacia-water")]
 use acacia_water::WaterPlugin;
 
@@ -102,11 +97,10 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // headless-safe (descriptor registration is guarded on the registry; the
     // GPU render paths live in separate *RenderPlugin types we don't add here).
     // VFX particles (the CPU and GPU particle systems of each dimension).
-    #[cfg(any(
-        feature = "editor-package-acacia-particles2d",
-        feature = "editor-package-acacia-particles3d"
-    ))]
-    app.add_plugin(VfxPlugin);
+    #[cfg(feature = "editor-package-acacia-particles3d")]
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    #[cfg(feature = "editor-package-acacia-particles2d")]
+    app.add_plugin(acacia_particles2d::ParticlePlugin2D);
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain3d")]
     app.add_plugin(TerrainPlugin3D);

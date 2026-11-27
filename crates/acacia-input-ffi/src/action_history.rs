@@ -1,7 +1,9 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 use super::user_access::read_user;
+use crate::ffi_types::FfiActionPhase;
+use crate::ffi_types::FfiIntentEntry;
 use acacia_scripting_core::abi::{Out, query_out_slice};
-use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry, report};
+use acacia_scripting_core::{FfiBool, report};
 use std::mem::MaybeUninit;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

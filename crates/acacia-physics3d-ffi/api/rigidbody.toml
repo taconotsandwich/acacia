@@ -1,0 +1,199 @@
+[[types]]
+name = "BodyType3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "physics3d"
+public = true
+variants = ["Dynamic", "Kinematic", "Static"]
+
+[[types]]
+name = "BVec3"
+kind = "struct"
+generate_ffi = true
+rust_module = "physics3d"
+public = true
+fields = [
+    { name = "x", type = "u8" },
+    { name = "y", type = "u8" },
+    { name = "z", type = "u8" },
+]
+
+[[types]]
+name = "Rigidbody3D"
+kind = "struct"
+generate_ffi = true
+rust_module = "physics3d"
+csharp_name = "FfiRigidbody3D"
+fields = [
+    { name = "gravity_scale", type = "f32" },
+    { name = "linear_damping", type = "f32" },
+    { name = "angular_damping", type = "f32" },
+    { name = "mass_override", type = "f32" },
+    { name = "freeze_rotation", type = "BVec3" },
+    { name = "freeze_position", type = "BVec3" },
+    { name = "body_type", type = "BodyType3D" },
+    { name = "ccd_enabled", type = "u8" },
+    { name = "has_mass_override", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_rigidbody3d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Rigidbody3D" },
+]
+doc = "Read the Rigidbody3D component from an entity."
+
+[[functions]]
+name = "acacia_rigidbody3d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Rigidbody3D" },
+]
+doc = "Write the Rigidbody3D component on an entity."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_force"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "force", type = "*const Vec3" },
+]
+doc = "Apply a continuous force to the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_impulse"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec3" },
+]
+doc = "Apply an instant impulse to the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_torque"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "torque", type = "*const Vec3" },
+]
+doc = "Apply a continuous torque to the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_torque_impulse"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec3" },
+]
+doc = "Apply an instant torque impulse to the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_force_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "force", type = "*const Vec3" },
+    { name = "point", type = "*const Vec3" },
+]
+doc = "Apply a continuous force at a world-space point on the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_impulse_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec3" },
+    { name = "point", type = "*const Vec3" },
+]
+doc = "Apply an instant impulse at a world-space point on the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_get_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the linear velocity of the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_set_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "velocity", type = "*const Vec3" },
+]
+doc = "Set the linear velocity of the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_get_angular_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the angular velocity of the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_set_angular_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "velocity", type = "*const Vec3" },
+]
+doc = "Set the angular velocity of the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_move_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "target", type = "*const Vec3" },
+]
+doc = "Move a kinematic rigidbody to a target position on the next physics step."
+
+[[functions]]
+name = "acacia_rigidbody3d_move_rotation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "target", type = "*const Quat" },
+]
+doc = "Rotate a kinematic rigidbody to a target rotation on the next physics step."
+
+[[functions]]
+name = "acacia_rigidbody3d_get_mass"
+returns = "f32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the computed mass of the rigidbody (auto-computed or overridden)."
+
+[[functions]]
+name = "acacia_rigidbody3d_get_center_of_mass"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Get the world-space center of mass of the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_is_sleeping"
+returns = "bool"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Check whether the rigidbody is currently sleeping."
+
+[[functions]]
+name = "acacia_rigidbody3d_wake_up"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Wake up a sleeping rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_sleep"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Put a rigidbody to sleep."

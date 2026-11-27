@@ -4,9 +4,9 @@ use acacia_ecs::World;
 fn particle_system_is_not_a_renderer() {
     crate::register();
     let mut world = World::new();
-    world.register_component::<acacia_vfx::CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<acacia_particles3d::CpuParticleSystem3D>("CpuParticleSystem3D");
     let entity = world.spawn();
-    world.add_component(entity, acacia_vfx::CpuParticleSystem3D::default());
+    world.add_component(entity, acacia_particles3d::CpuParticleSystem3D::default());
 
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 31),
@@ -26,10 +26,10 @@ fn particle_system_is_not_a_renderer() {
 fn particle_system_base_finds_either_backend() {
     crate::register();
     let mut world = World::new();
-    world.register_component::<acacia_vfx::CpuParticleSystem3D>("CpuParticleSystem3D");
-    world.register_component::<acacia_vfx::GpuParticleSystem3D>("GpuParticleSystem3D");
+    world.register_component::<acacia_particles3d::CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<acacia_particles3d::GpuParticleSystem3D>("GpuParticleSystem3D");
     let entity = world.spawn();
-    world.add_component(entity, acacia_vfx::GpuParticleSystem3D::default());
+    world.add_component(entity, acacia_particles3d::GpuParticleSystem3D::default());
 
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 66),
@@ -40,7 +40,7 @@ fn particle_system_base_finds_either_backend() {
         Some(66)
     );
 
-    world.add_component(entity, acacia_vfx::CpuParticleSystem3D::default());
+    world.add_component(entity, acacia_particles3d::CpuParticleSystem3D::default());
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_count(&world, entity, 9),
         Some(2)

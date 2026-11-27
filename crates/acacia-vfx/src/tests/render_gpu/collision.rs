@@ -1,5 +1,4 @@
 use super::*;
-use acacia_render::feature::RenderFeature;
 
 #[test]
 fn depth_collision_keeps_depth_copy_in_compiled_graph() {
@@ -8,7 +7,10 @@ fn depth_collision_keeps_depth_copy_in_compiled_graph() {
         b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
-    acacia_post::DepthCopyFeature.build(&mut graph, &World::new());
+    graph.add_compute_pass("depth_copy", |b| {
+        b.read("depth");
+        b.write_color(DEPTH_LINEAR, acacia_gpu::TextureFormat::R32Float);
+    });
     // Use the executor's actual declaration without allocating a device slot.
     register_depth_collision_pass(&mut graph);
     graph.set_output("color");

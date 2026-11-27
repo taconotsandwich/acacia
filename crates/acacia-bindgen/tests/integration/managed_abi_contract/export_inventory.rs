@@ -48,11 +48,27 @@ const RUNTIME_LIBRARY_EXPRESSIONS: &[&str] = &[
     "WorldNetLibName",
 ];
 
-const DYNAMICALLY_RESOLVED_EXPORTS: &[&str] = &[
-    "acacia_ffi_main_program_marker",
-    "acacia_http_abi_v1",
-    "acacia_http_server_status",
-    "acacia_net_authenticated_abi_v1",
+const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
+    (
+        "acacia_ffi_main_program_marker",
+        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
+    ),
+    (
+        "acacia_http_abi_v1",
+        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
+    ),
+    (
+        "acacia_http_server_status",
+        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
+    ),
+    (
+        "acacia_net_authenticated_abi_v1",
+        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
+    ),
+    (
+        "acacia_test_package_ffi_register",
+        "dotnet/Acacia/Engine/Tests/NativeFfiFixture.cs",
+    ),
 ];
 
 const ERROR_IMPORT_LOCATIONS: &[&str] = &[
@@ -90,6 +106,11 @@ pub(super) fn validate_managed_export_inventory(
             return errors;
         }
     };
+    for (path, lines) in &supplemental.rust_entry_points {
+        if lines.len() != 1 {
+            errors.push(format!("supplemental retention references Rust entry point {path} {} times on lines {lines:?}", lines.len()));
+        }
+    }
 
     let runtime_imports = select_runtime_imports(root, imports, &mut errors);
     let managed_symbols = validate_managed_duplicates(root, &runtime_imports, &mut errors);
@@ -97,12 +118,12 @@ pub(super) fn validate_managed_export_inventory(
     let direct = directly_retained_exports(root, &mut errors);
     let dynamic = DYNAMICALLY_RESOLVED_EXPORTS
         .iter()
-        .map(|symbol| (*symbol).to_owned())
+        .map(|(symbol, _)| (*symbol).to_owned())
         .collect();
     validate_retained_parity(
         &managed_symbols,
         generated_references,
-        &supplemental,
+        &supplemental.exports,
         &direct,
         &dynamic,
         &mut errors,
@@ -302,18 +323,16 @@ fn validate_managed_duplicates(
 }
 
 fn validate_dynamic_exports(root: &Path, managed: &BTreeSet<String>, errors: &mut Vec<String>) {
-    let resolver_path = root.join("dotnet/Acacia/Engine/NativeLibraryResolver.cs");
-    let resolver = match fs::read_to_string(&resolver_path) {
-        Ok(source) => source,
-        Err(error) => {
-            errors.push(format!(
-                "cannot read dynamic export resolver {}: {error}",
-                resolver_path.display()
-            ));
-            return;
-        }
-    };
-    for symbol in DYNAMICALLY_RESOLVED_EXPORTS {
+    for (symbol, path) in DYNAMICALLY_RESOLVED_EXPORTS {
+        let resolver = match fs::read_to_string(root.join(path)) {
+            Ok(source) => source,
+            Err(error) => {
+                errors.push(format!(
+                    "cannot read dynamic export resolver {path}: {error}"
+                ));
+                continue;
+            }
+        };
         if managed.contains(*symbol) {
             errors.push(format!(
                 "dynamic-only export exception {symbol} now has a managed native import declaration"
@@ -323,7 +342,7 @@ fn validate_dynamic_exports(root: &Path, managed: &BTreeSet<String>, errors: &mu
         let occurrences = resolver.matches(&quoted).count();
         if occurrences != 1 {
             errors.push(format!(
-                "dynamic-only export exception {symbol} appears {occurrences} times in NativeLibraryResolver.cs"
+                "dynamic-only export exception {symbol} appears {occurrences} times in {path}"
             ));
         }
     }

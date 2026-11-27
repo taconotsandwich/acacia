@@ -123,6 +123,7 @@ _lint-runtime *args:
         -p acacia-graph-view-build \
         -p acacia-graph-view-ui \
         -p acacia-http \
+        -p acacia-http-ffi \
         -p acacia-http-cdylib \
         -p acacia-image \
         -p acacia-import \
@@ -224,6 +225,7 @@ _lint-runtime *args:
         -p acacia-tilemap3d-import \
         -p acacia-tree \
         -p acacia-tween \
+        -p acacia-tween-ffi \
         -p acacia-ufbx \
         -p acacia-ui \
         -p acacia-ui-ffi \
@@ -241,6 +243,8 @@ _lint-runtime *args:
         -p acacia-validation \
         -p acacia-vfx \
         -p acacia-vfx-shader-aot \
+        -p acacia-particles2d \
+        -p acacia-particles3d \
         -p acacia-video \
         -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
@@ -271,9 +275,8 @@ _lint-runtime *args:
         --features acacia-bindgen/ui \
         --features acacia-boot-linkcheck/bare \
         {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
-        --features acacia-cloth/ffi \
         --features acacia-dylib/loader \
-        --features acacia-environment/ffi \
+        --features acacia-environment/runtime \
         --features acacia-import/import-worker \
         --features acacia-import/import-worker-fixtures \
         --features acacia-import-cli/acacia-import-fbx \
@@ -283,7 +286,6 @@ _lint-runtime *args:
         --features acacia-input/authoring \
         --features acacia-light2d/shader-authoring \
         --features acacia-light3d/shader-authoring \
-        --features acacia-line/ffi \
         --features acacia-line/shader-authoring \
         --features acacia-loader/authoring \
         --features acacia-material/shader-authoring \
@@ -299,12 +301,9 @@ _lint-runtime *args:
         --features acacia-node/script-spawn \
         --features acacia-node/scripting \
         --features acacia-node/std \
-        --features acacia-physics2d/ffi \
-        --features acacia-physics3d/ffi \
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \
-        --features acacia-render2d/ffi \
         --features acacia-render2d/lighting-2d \
         --features acacia-render2d/render \
         --features acacia-render2d/shader-authoring \
@@ -315,22 +314,20 @@ _lint-runtime *args:
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \
         --features acacia-shader-aot/acacia-rendering \
-        --features acacia-terrain/ffi \
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
         --features acacia-terrain/source \
         --features acacia-terrain/terrain2d \
-        --features acacia-tilemap/ffi \
+        --features acacia-terrain3d-ffi/authoring \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
         --features acacia-tween/dimension-3d \
-        --features acacia-tween/ffi \
+        --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \
-        --features acacia-water/ffi \
         --features acacia/acacia-audio \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \

@@ -1,14 +1,8 @@
 use super::*;
 use crate::simulate::StepInputs;
 
-#[cfg(feature = "particles3d")]
-type CpuEmitter = crate::CpuParticleSystem3D;
-#[cfg(not(feature = "particles3d"))]
-type CpuEmitter = crate::CpuParticleSystem2D;
-#[cfg(feature = "particles3d")]
-type GpuEmitter = crate::GpuParticleSystem3D;
-#[cfg(not(feature = "particles3d"))]
-type GpuEmitter = crate::GpuParticleSystem2D;
+type CpuEmitter = crate::test_support::components::TestCpuSystem;
+type GpuEmitter = crate::test_support::components::TestGpuSystem;
 
 fn effects() -> (CompiledEffect, Vec<Option<Arc<CompiledEffect>>>) {
     let mut parent = parent_effect(1, vec![sub(SubEmitterEventDesc::Birth, child_ref(), 1)]);

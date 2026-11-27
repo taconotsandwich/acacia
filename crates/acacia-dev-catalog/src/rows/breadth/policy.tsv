@@ -5,7 +5,6 @@ explicit	breadth.acacia-audio-ffi.surface	acacia-audio-ffi surface breadth tests
 explicit	breadth.acacia-behavior.graph	acacia-behavior.graph breadth tests	acacia-behavior	test|-p|acacia-behavior|--features|graph-authoring|--lib	lib	600	none	none
 explicit	breadth.acacia-build.nativeaot	acacia-build.nativeaot breadth tests	acacia-build	test|-p|acacia-build|--lib|build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig|--|--ignored|--exact	lib	600	sibling-import-worker	dotnet-toolchain
 explicit	breadth.acacia-cli.editor-sessions	CLI editor session end-to-end tests	acacia-cli	test|-p|acacia-cli|--no-default-features|--features|import-worker-fixtures,acacia-navigation3d|--test|integration|--|editor_sessions::	test:integration	1200	import-worker-play-child-managed-editor	dotnet-toolchain
-explicit	breadth.acacia-cloth.ffi	acacia-cloth ffi breadth tests	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|integration	test:integration	600	none	none
 explicit	breadth.acacia-core.fresh-ids	acacia-core no_std fresh ID tests	acacia-core	test|-p|acacia-core|--no-default-features|--test|integration	test:integration	300	none	none
 explicit	breadth.acacia-dylib.hot-reload	acacia-dylib.hot-reload breadth tests	acacia-dylib	test|-p|acacia-dylib|--features|hot-reload|--test|integration|--|test_reload	test:integration	600	none	none
 explicit	breadth.acacia-editor-app.lib	Editor application plugin tests	acacia-editor-app	test|-p|acacia-editor-app|--features|import-worker-fixtures|--lib	lib	1800	import-worker	gpu-adapter
@@ -23,7 +22,6 @@ explicit	breadth.acacia-editor-ui.integration	Editor UI integration breadth test
 explicit	breadth.acacia-fbx.animation	acacia-fbx.animation breadth tests	acacia-fbx	test|-p|acacia-fbx|--no-default-features|--features|animation|--test|integration|--|no_mesh_feature::	test:integration	600	none	none
 explicit	breadth.acacia-light2d.shader	acacia-light2d.shader breadth tests	acacia-light2d	test|-p|acacia-light2d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_compile::	test:integration	600	none	none
 explicit	breadth.acacia-light3d.shader	acacia-light3d.shader breadth tests	acacia-light3d	test|-p|acacia-light3d|--no-default-features|--features|shader-authoring|--test|integration	test:integration	600	none	none
-explicit	breadth.acacia-line.ffi	acacia-line ffi breadth tests	acacia-line	test|-p|acacia-line|--no-default-features|--features|ffi|--test|integration|--|ffi::	test:integration	600	none	none
 explicit	breadth.acacia-line.shader	acacia-line.shader breadth tests	acacia-line	test|-p|acacia-line|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
 explicit	breadth.acacia-material.advanced-graph	acacia-material.advanced-graph breadth tests	acacia-material	test|-p|acacia-material|--test|integration|--|advanced_graph::	test:integration	600	none	none
 explicit	breadth.acacia-material.shader	acacia-material.shader breadth tests	acacia-material	test|-p|acacia-material|--no-default-features|--features|shader-authoring|--test|integration|--|lighting_ibl_variant::	test:integration	600	none	none
@@ -34,7 +32,6 @@ explicit	breadth.acacia-net.ffi-quic	acacia-net.ffi-quic breadth tests	acacia-ne
 explicit	breadth.acacia-post.shader	acacia-post.shader breadth tests	acacia-post	test|-p|acacia-post|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
 explicit	breadth.acacia-project.managed-output-exclusions	managed project output exclusions	acacia-project	test|--locked|-p|acacia-project|--jobs|1|--lib|scaffold::tests::redirected_outputs_exclude_conventional_bin_and_obj_compile_items|--|--ignored|--exact	lib	780	none	dotnet-toolchain
 explicit	breadth.acacia-render.shader	acacia-render.shader breadth tests	acacia-render	test|-p|acacia-render|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
-explicit	breadth.acacia-render2d.ffi	acacia-render2d ffi breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|ffi|--test|integration|--|ffi::	test:integration	600	none	none
 explicit	breadth.acacia-render2d.lighting	acacia-render2d.lighting breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|lighting-2d|--test|integration|--|light2d_mrt::	test:integration	600	none	none
 explicit	breadth.acacia-render2d.shader	acacia-render2d.shader breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_parse::	test:integration	600	none	none
 explicit	breadth.acacia-render3d.shader	acacia-render3d.shader breadth tests	acacia-render3d	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
@@ -47,16 +44,13 @@ explicit	breadth.acacia-shader-aot.metal	acacia-shader-aot.metal breadth tests	a
 explicit	breadth.acacia-shader.graph	acacia-shader.graph breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|graph-authoring|--test|integration|--|graph_authoring::	test:integration	600	none	none
 explicit	breadth.acacia-shader.phase	acacia-shader.phase breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|authoring,compute|--test|integration|--|shader_phase_gate::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.authoring	acacia-terrain.authoring breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|authoring,terrain3d|--test|integration|--|end_to_end::|end_to_end_asset_io::|streaming_asset_io::|node_descriptor::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.ffi	acacia-terrain ffi breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring,terrain3d|--test|integration|--|ffi::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.ffi-render	acacia-terrain.ffi-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring,render-3d|--test|integration|--|ffi::release_tile_enqueues_render_cleanup_when_queue_is_installed	test:integration	600	none	none
 explicit	breadth.acacia-terrain.physics	acacia-terrain.physics breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,terrain3d|--test|integration|--|streaming_collider_integration::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.physics-render	acacia-terrain.physics-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,render-3d|--test|integration|--|multi_terrain::|terrain_despawn_cleanup::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring,render-3d|--test|integration|--|shader_parse::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.source	acacia-terrain.source breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|source|--test|integration|--|directory_loader::	test:integration	600	none	none
-explicit	breadth.acacia-tilemap.ffi	acacia-tilemap ffi breadth tests	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|ffi|--test|integration|--|ffi::	test:integration	600	none	none
 explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|integration|--|property_tests::|snapshot_tests::|system_tests::	test:integration	600	none	none
-explicit	breadth.acacia-tween.ffi	acacia-tween ffi breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|ffi,dimension-3d|--test|integration|--|ffi::	test:integration	600	none	none
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|integration|--|profiler_tests::	test:integration	600	none	none
+default	-	-	acacia-tween-ffi	test|-p|acacia-tween-ffi|--features|dimension-3d	-	600	none	none
 variant	breadth.acacia-boot.bare	-	acacia-boot	test|-p|acacia-boot|--features|bare	-	600	none	none
 variant	breadth.acacia-boot.desktop	-	acacia-boot	test|-p|acacia-boot|--features|desktop	-	600	none	none
 variant	breadth.acacia-dylib	-	acacia-dylib	test|-p|acacia-dylib|--features|loader	-	600	none	none
@@ -85,10 +79,9 @@ default	-	-	acacia-derive	-	-	300	none	none
 default	-	-	acacia-editor-cli	test|-p|acacia-editor-cli|--features|import-worker-fixtures	-	600	import-worker-play-child	none
 default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures,test-support	-	1800	import-worker-play-child	gpu-adapter
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
-default	-	-	acacia-environment	test|-p|acacia-environment|--features|ffi,authoring,runtime-render	-	600	none	none
+default	-	-	acacia-environment	test|-p|acacia-environment|--features|authoring,runtime-render	-	600	none	none
 default	-	-	acacia-gpu	-	-	1200	none	gpu-adapter
 default	-	-	acacia-graph-editor	test|-p|acacia-graph-editor|--features|host,shell	-	1200	import-worker-managed-editor	dotnet-toolchain
-default	-	-	acacia-http	test|-p|acacia-http|--features|ffi	-	600	none	none
 default	-	-	acacia-import	test|-p|acacia-import|--features|import-worker-fixtures	-	1200	import-worker	none
 default	-	-	acacia-input	test|-p|acacia-input|--features|authoring,test-support	-	600	none	none
 default	-	-	acacia-input-editor	test|-p|acacia-input-editor|--features|runtime,host	-	600	none	none
@@ -115,16 +108,19 @@ default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-terrain-editor	test|-p|acacia-terrain-editor|--features|host	-	600	none	none
+default	-	-	acacia-terrain3d-ffi	test|-p|acacia-terrain3d-ffi|--features|authoring	-	600	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	-	600	none	none
 default	-	-	acacia-tilemap-editor	test|-p|acacia-tilemap-editor|--features|host	-	600	none	none
 default	-	-	acacia-timeline-editor	test|-p|acacia-timeline-editor|--features|shell	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-tweening-editor	-	-	1200	import-worker	none
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
-default	-	-	acacia-vfx	test|-p|acacia-vfx|--features|ffi	-	1200	none	gpu-adapter
 default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host	-	600	none	none
-default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3d	-	600	none	none
 default	-	-	acacia-window-editor	test|-p|acacia-window-editor|--features|runtime	-	600	none	none
-variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
+default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
+default	-	-	acacia-particles2d	-	-	1200	none	none
+default	-	-	acacia-particles3d	-	-	1200	none	none
+default	-	-	acacia-water	test|-p|acacia-water|--features|authoring,physics-3d	-	600	none	none
+variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring	-	600	none	none
 variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none
 variant	breadth.acacia-audio-core.hrtf	-	acacia-audio-core	test|-p|acacia-audio-core|--features|hrtf,wav	-	600	none	none
 variant	breadth.acacia-audio-codec.full	-	acacia-audio-codec	test|-p|acacia-audio-codec|--all-features	-	600	none	none

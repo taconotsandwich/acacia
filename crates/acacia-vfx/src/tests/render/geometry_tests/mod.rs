@@ -1,5 +1,12 @@
 use super::*;
 
+fn mesh_source() -> VfxMeshSource {
+    VfxMeshSource {
+        geometry: |_, _, _, _| false,
+        samples: |_, _| None,
+    }
+}
+
 fn effect_with_mode(mode: RenderMode) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
     effect.render.mode = mode;
@@ -51,19 +58,19 @@ fn mesh_mode_without_an_authored_mesh_stays_visible() {
 fn effect_mesh_reads_the_authored_reference() {
     let effect = effect_with_mode(RenderMode::Mesh);
     assert_eq!(
-        effect_mesh(&effect),
+        effect_mesh(&effect, Some(&mesh_source())),
         None,
         "an effect that authored no mesh must resolve to none"
     );
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn effect_mesh_ignores_a_nil_reference() {
     let mut effect = effect_with_mode(RenderMode::Mesh);
     let id = AssetId::new();
     effect.render.mesh = crate::effect::MeshRef::new(id);
-    assert_eq!(effect_mesh(&effect), Some(id));
+    assert_eq!(effect_mesh(&effect, None), None);
+    assert_eq!(effect_mesh(&effect, Some(&mesh_source())), Some(id));
     effect.render.mesh = crate::effect::MeshRef::nil();
-    assert_eq!(effect_mesh(&effect), None);
+    assert_eq!(effect_mesh(&effect, Some(&mesh_source())), None);
 }

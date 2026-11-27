@@ -1,3 +1,7 @@
+use crate::ffi_types::FfiReflectionProbe;
+use crate::ffi_types::FfiReflectionProbeInfluence;
+use crate::ffi_types::FfiReflectionProbeMode;
+use crate::ffi_types::FfiReflectionProbeUpdate;
 use acacia_light3d::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
 };
@@ -5,10 +9,7 @@ use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice,
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{
-    FfiEntity, FfiReflectionProbe, FfiReflectionProbeInfluence, FfiReflectionProbeMode,
-    FfiReflectionProbeUpdate, StatusCode, report,
-};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const KEY: &str = "acacia.render3d.ReflectionProbe";
 

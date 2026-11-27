@@ -3,149 +3,84 @@ using System.Numerics;
 namespace Acacia.Engine.Particles;
 
 /// <summary>
-/// Drains the native particle event readers once per frame and sends each event
-/// to scripts as its 3D or 2D managed type.
+/// Drains the native particle event readers of each built dimension once per
+/// frame; <c>ParticleEventDispatcher2D</c> and <c>ParticleEventDispatcher3D</c>
+/// send each event to scripts as its managed type.
 /// </summary>
 internal static class ParticleEventDispatcher
 {
     private const int ChunkSize = 64;
 
-    private static bool s_nativeEventsAvailable = true;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+    private static bool s_native2DEventsAvailable = true;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+    private static bool s_native3DEventsAvailable = true;
+#endif
+
+    /// <summary>A native reader: copies up to <c>capacity</c> events to <c>data</c>.</summary>
+    internal delegate int Reader(nint data, int capacity);
+
+    /// <summary>Sends one chunk of native events to scripts.</summary>
+    internal delegate void Dispatcher<T>(ReadOnlySpan<T> events);
 
     internal static void DrainAndDispatch()
     {
-        if (!s_nativeEventsAvailable)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+        DrainWhileAvailable(ref s_native2DEventsAvailable, Particles2D.ParticleEventDispatcher2D.Drain);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+        DrainWhileAvailable(ref s_native3DEventsAvailable, Particles3D.ParticleEventDispatcher3D.Drain);
+#endif
+    }
+
+    // A native library built without a dimension's particles lacks its readers.
+    private static void DrainWhileAvailable(ref bool available, Action drain)
+    {
+        if (!available)
             return;
 
         try
         {
-            DrainDeaths();
-            DrainCollisions();
-            DrainFinished();
+            drain();
         }
         catch (EntryPointNotFoundException)
         {
-            s_nativeEventsAvailable = false;
+            available = false;
         }
         catch (DllNotFoundException)
         {
-            s_nativeEventsAvailable = false;
+            available = false;
         }
     }
 
-    private static unsafe void DrainDeaths()
+    /// <summary>Read and dispatch one kind's events in chunks until the reader runs dry.</summary>
+    internal static unsafe void Drain<T>(Reader read, Dispatcher<T> dispatch, string kind)
+        where T : unmanaged
     {
-        Span<FfiParticleDeathEvent> buffer = stackalloc FfiParticleDeathEvent[ChunkSize];
+        Span<T> buffer = stackalloc T[ChunkSize];
         int count;
         do
         {
-            fixed (FfiParticleDeathEvent* data = buffer)
-                count = Checked(NativeMethods.acacia_particle_death_events_read((nint)data, buffer.Length), "death");
-            DispatchNativeDeaths(buffer[..count]);
+            fixed (T* data = buffer)
+                count = read((nint)data, buffer.Length);
+            if (count < 0 || count > ChunkSize)
+                throw new InvalidOperationException($"Native particle {kind} event drain failed.");
+            dispatch(buffer[..count]);
         } while (count == ChunkSize);
     }
 
-    private static unsafe void DrainCollisions()
+    /// <summary>Refuse an event a reader of another dimension should have returned.</summary>
+    internal static void RequireDimension(byte dimension, byte expected)
     {
-        Span<FfiParticleCollisionEvent> buffer = stackalloc FfiParticleCollisionEvent[ChunkSize];
-        int count;
-        do
+        if (dimension != expected)
         {
-            fixed (FfiParticleCollisionEvent* data = buffer)
-                count = Checked(NativeMethods.acacia_particle_collision_events_read((nint)data, buffer.Length), "collision");
-            DispatchNativeCollisions(buffer[..count]);
-        } while (count == ChunkSize);
-    }
-
-    private static unsafe void DrainFinished()
-    {
-        Span<FfiParticleSystemFinishedEvent> buffer = stackalloc FfiParticleSystemFinishedEvent[ChunkSize];
-        int count;
-        do
-        {
-            fixed (FfiParticleSystemFinishedEvent* data = buffer)
-                count = Checked(NativeMethods.acacia_particle_finished_events_read((nint)data, buffer.Length), "finished");
-            DispatchNativeFinished(buffer[..count]);
-        } while (count == ChunkSize);
-    }
-
-    private static int Checked(int count, string kind)
-    {
-        if (count < 0 || count > ChunkSize)
-            throw new InvalidOperationException($"Native particle {kind} event drain failed.");
-        return count;
-    }
-
-    internal static void DispatchNativeDeaths(ReadOnlySpan<FfiParticleDeathEvent> events)
-    {
-        foreach (var native in events)
-        {
-            Vector3 position = ToVector3(native.Position);
-            Vector3 velocity = ToVector3(native.Velocity);
-            RuntimeReferenceGuards.RequireFinite(position, nameof(ParticleDeathEvent.Position));
-            RuntimeReferenceGuards.RequireFinite(velocity, nameof(ParticleDeathEvent.Velocity));
-            RuntimeReferenceGuards.RequireFinite(native.Lifetime, nameof(ParticleDeathEvent.Lifetime));
-            if (native.Lifetime < 0f)
-                throw new InvalidOperationException("Particle death event lifetime must be non-negative.");
-
-            Node? emitter = NodeOf(native.Emitter);
-            if (Is2D(native.Dimension))
-            {
-                Events.Send(new ParticleDeathEvent2D(
-                    emitter, ToVector2(position), ToVector2(velocity), native.Lifetime));
-            }
-            else
-            {
-                Events.Send(new ParticleDeathEvent(emitter, position, velocity, native.Lifetime));
-            }
+            throw new InvalidOperationException(
+                $"Native particle event named dimension {dimension} where {expected} was expected.");
         }
     }
 
-    internal static void DispatchNativeCollisions(ReadOnlySpan<FfiParticleCollisionEvent> events)
-    {
-        foreach (var native in events)
-        {
-            Vector3 position = ToVector3(native.Position);
-            Vector3 normal = ToVector3(native.Normal);
-            RuntimeReferenceGuards.RequireFinite(position, nameof(ParticleCollisionEvent.Position));
-            RuntimeReferenceGuards.RequireFinite(normal, nameof(ParticleCollisionEvent.Normal));
+    internal static Node? NodeOf(Entity entity) => entity.Bits == 0 ? null : Node.TryFromEntity(entity);
 
-            Node? emitter = NodeOf(native.Emitter);
-            Node? collided = NodeOf(native.CollidedEntity);
-            if (Is2D(native.Dimension))
-            {
-                Events.Send(new ParticleCollisionEvent2D(
-                    emitter, ToVector2(position), ToVector2(normal), collided));
-            }
-            else
-            {
-                Events.Send(new ParticleCollisionEvent(emitter, position, normal, collided));
-            }
-        }
-    }
-
-    internal static void DispatchNativeFinished(ReadOnlySpan<FfiParticleSystemFinishedEvent> events)
-    {
-        foreach (var native in events)
-        {
-            Node? emitter = NodeOf(native.Emitter);
-            if (Is2D(native.Dimension))
-                Events.Send(new ParticleSystemFinishedEvent2D(emitter));
-            else
-                Events.Send(new ParticleSystemFinishedEvent(emitter));
-        }
-    }
-
-    private static bool Is2D(byte dimension) => dimension switch
-    {
-        ParticleSystemNative.Dimension2D => true,
-        ParticleSystemNative.Dimension3D => false,
-        _ => throw new InvalidOperationException($"Native particle event named unknown dimension {dimension}."),
-    };
-
-    private static Node? NodeOf(Entity entity) => entity.Bits == 0 ? null : Node.TryFromEntity(entity);
-
-    private static Vector3 ToVector3(Vec3 value) => new(value.X, value.Y, value.Z);
-
-    private static Vector2 ToVector2(Vector3 value) => new(value.X, value.Y);
+    internal static Vector3 ToVector3(Vec3 value) => new(value.X, value.Y, value.Z);
 }

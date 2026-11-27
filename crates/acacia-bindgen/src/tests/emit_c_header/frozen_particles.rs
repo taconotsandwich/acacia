@@ -14,7 +14,7 @@ use crate::type_size::{
     FieldSize, compute_struct_size, field_alignment, field_size, parse_fixed_array,
 };
 
-const PACKAGE: &str = "internal-particles";
+const PACKAGES: [&str; 2] = ["acacia-particles2d", "acacia-particles3d"];
 
 #[test]
 fn the_particle_abi_matches_its_snapshot() {
@@ -27,9 +27,12 @@ fn render(model: &ApiModel) -> String {
     let mut functions: Vec<_> = model
         .functions
         .iter()
-        .filter(|f| f.package == PACKAGE)
+        .filter(|f| PACKAGES.contains(&f.package.as_str()))
         .collect();
-    assert!(!functions.is_empty(), "no function is in package {PACKAGE}");
+    assert!(
+        !functions.is_empty(),
+        "no function is in packages {PACKAGES:?}"
+    );
     functions.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut out = String::from("# Functions\n\n");

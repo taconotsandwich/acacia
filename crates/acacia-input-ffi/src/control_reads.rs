@@ -1,9 +1,10 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
+use crate::ffi_types::FfiControlValue;
 use acacia_input::{ActionValue, InputResource};
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiControlValue, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 /// # Safety
 /// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0, and

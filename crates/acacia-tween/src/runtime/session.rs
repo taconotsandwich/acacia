@@ -21,7 +21,7 @@ pub(crate) fn ensure_creation_allowed(world: &mut World) -> Result<(), TweenErro
     }
 }
 
-pub(crate) fn begin_reset(world: &mut World) -> bool {
+pub fn begin_reset(world: &mut World) -> bool {
     if world.get_resource::<ResetState>().is_none() {
         world.insert_resource(ResetState::default());
     }
@@ -48,7 +48,7 @@ pub(crate) fn begin_reset(world: &mut World) -> bool {
     true
 }
 
-pub(crate) fn end_reset(world: &mut World) {
+pub fn end_reset(world: &mut World) {
     if let Some(state) = world.get_resource_mut::<ResetState>() {
         state.active = false;
     }
@@ -57,7 +57,7 @@ pub(crate) fn end_reset(world: &mut World) {
     }
 }
 
-pub(crate) fn drain_reset(world: &mut World) -> TweenDispatchReport {
+pub fn drain_reset(world: &mut World) -> TweenDispatchReport {
     let mut report = TweenDispatchReport::default();
     if world
         .get_resource::<ResetState>()

@@ -4,6 +4,11 @@
 //! method or two, and disposes — verifying that the extern wrappers move data
 //! correctly across the boundary and that ownership / disposal is sound.
 
+use acacia_collections_ffi::ffi_types::FfiAabb3D;
+use acacia_collections_ffi::ffi_types::FfiBvhHandle;
+use acacia_collections_ffi::ffi_types::FfiNearestResult;
+use acacia_collections_ffi::ffi_types::FfiRayHit;
+use acacia_collections_ffi::ffi_types::FfiSpatialHandle;
 use acacia_collections_ffi::{
     acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_dispose,
     acacia_collections_bvh_tree_insert, acacia_collections_bvh_tree_len,
@@ -16,9 +21,6 @@ use acacia_collections_ffi::{
     acacia_collections_spatial_map_query_sphere, acacia_collections_spatial_map_remove,
 };
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::{
-    FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
-};
 use glam::Vec3;
 
 fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {

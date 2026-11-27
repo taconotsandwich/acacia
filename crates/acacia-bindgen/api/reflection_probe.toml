@@ -3,6 +3,7 @@ name = "ReflectionProbeMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Baked", "Realtime"]
 
@@ -11,6 +12,7 @@ name = "ReflectionProbeUpdate"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["OnLoad", "EveryFrame", "OnDemand"]
 
@@ -19,6 +21,7 @@ name = "ReflectionProbeInfluence"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Box", "Sphere"]
 
@@ -26,6 +29,7 @@ variants = ["Box", "Sphere"]
 name = "ReflectionProbe"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiReflectionProbe"
 fields = [
     { name = "mode", type = "ReflectionProbeMode" },

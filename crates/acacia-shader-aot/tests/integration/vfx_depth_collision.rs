@@ -6,12 +6,10 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_particles3d::{EmitParams3D, GpuParticleSystem3D};
 use acacia_render::{RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
-use acacia_vfx::{
-    CollisionMode, EmitParams3D, GpuParticleSystem3D, ParticleEffect, ParticleValue,
-    SimulationSpace, VfxPlugin, VfxRenderPlugin,
-};
+use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};
 use glam::Vec3;
 
 use super::mixed_camera_jobs::bare_mixed_app_with;
@@ -26,8 +24,8 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         false,
         &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
     );
-    app.add_plugin(VfxPlugin);
-    app.add_plugin(VfxRenderPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
     app.world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
@@ -144,7 +142,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .map(str::to_owned)
                 .collect()
         };
-        let particles = acacia_vfx::unstable::read_gpu_particles(&app.world, emitter)
+        let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter)
             .expect("the emitter has a GPU slot");
         assert_eq!(particles.len(), 1, "frame {frame}");
         let particle = &particles[0];

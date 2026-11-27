@@ -30,7 +30,7 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
                 size_y: 3.0,
                 radius: 2.0,
                 luminance: 999.0,
-                atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+                atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
             };
             let expected_range = |data: &FfiLight| {
                 if kind == FfiLightType::RECT {

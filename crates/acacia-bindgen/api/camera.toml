@@ -3,6 +3,7 @@ name = "ProjectionType"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Perspective", "Orthographic"]
 
@@ -11,6 +12,7 @@ name = "CameraClearMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Sky", "SolidColor", "DepthOnly", "DontClear"]
 
@@ -19,6 +21,7 @@ name = "CameraRenderType"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Base", "Overlay"]
 
@@ -27,6 +30,7 @@ name = "ExposureMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Fixed", "Automatic", "Physical"]
 
@@ -35,6 +39,7 @@ name = "ExposureMetering"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "rendering3d"
 public = true
 variants = ["Average", "CenterWeighted", "Spot"]
 
@@ -42,6 +47,7 @@ variants = ["Average", "CenterWeighted", "Spot"]
 name = "Camera3D"
 kind = "struct"
 generate_ffi = true
+rust_module = "rendering3d"
 csharp_name = "FfiCamera3D"
 fields = [
     { name = "fov", type = "f32" },

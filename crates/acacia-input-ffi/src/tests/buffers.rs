@@ -247,7 +247,7 @@ fn custom_reads_and_override_issues_name_negative_capacities() {
 
     let mut world = setup_world_with_input();
     let status = enter_world(&mut world, |_| {
-        let mut summary = acacia_scripting_core::FfiInputOverrideSummary {
+        let mut summary = crate::ffi_types::FfiInputOverrideSummary {
             toml: 0,
             count: 0,
             issues: 0,

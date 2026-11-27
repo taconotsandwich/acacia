@@ -1,25 +1,25 @@
 use super::*;
+use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
+
+use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
+use glam::Quat;
 
 mod test_helpers;
 use acacia_core::AssetId;
+use acacia_loader::Handle;
 use glam::Vec3;
 
 use crate::effect::Burst;
+use crate::parameters::ParameterValue;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
 
 /// The component these tests drive. Every system shares one emitter core,
 /// so the tests hold for each; this one exists in every particle build.
-#[cfg(feature = "particles3d")]
-type Emitter = CpuParticleSystem3D;
-#[cfg(not(feature = "particles3d"))]
-type Emitter = CpuParticleSystem2D;
+type Emitter = TestCpuSystem;
 
 /// The GPU system of [`Emitter`]'s dimension, for the frame-plan tests.
-#[cfg(feature = "particles3d")]
-type GpuEmitter = GpuParticleSystem3D;
-#[cfg(not(feature = "particles3d"))]
-type GpuEmitter = GpuParticleSystem2D;
+type GpuEmitter = TestGpuSystem;
 
 /// A `Point` effect emitting `rate` particles per second at speed 1, each
 /// living long enough to outlast the test.
@@ -84,12 +84,12 @@ fn new_records_effect_id_and_starts_playing() {
 fn taking_event_buffers_preserves_internal_capacity() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.core.death_events.reserve(4);
-    let death_capacity = emitter.core.death_events.capacity();
+    emitter.core_mut().death_events.reserve(4);
+    let death_capacity = emitter.core().death_events.capacity();
     emitter
-        .core
+        .core_mut()
         .death_events
-        .push(crate::events::ParticleDeathEvent::new(
+        .push(crate::test_support::events::TestDeathEvent::new(
             Vec3::ONE,
             Vec3::ZERO,
             1.0,
@@ -97,15 +97,15 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
     let deaths = emitter.take_death_events();
     assert_eq!(deaths.len(), 1);
-    assert!(emitter.core.death_events.is_empty());
-    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
+    assert!(emitter.core().death_events.is_empty());
+    assert_eq!(emitter.core().death_events.capacity(), death_capacity);
 
-    emitter.core.collision_events.reserve(4);
-    let collision_capacity = emitter.core.collision_events.capacity();
+    emitter.core_mut().collision_events.reserve(4);
+    let collision_capacity = emitter.core().collision_events.capacity();
     emitter
-        .core
+        .core_mut()
         .collision_events
-        .push(crate::events::ParticleCollisionEvent::new(
+        .push(crate::test_support::events::TestCollisionEvent::new(
             Vec3::ZERO,
             Vec3::Y,
             None,
@@ -113,20 +113,23 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
     let collisions = emitter.take_collision_events();
     assert_eq!(collisions.len(), 1);
-    assert!(emitter.core.collision_events.is_empty());
-    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core().collision_events.is_empty());
+    assert_eq!(
+        emitter.core().collision_events.capacity(),
+        collision_capacity
+    );
 }
 
 #[test]
 fn draining_event_buffers_preserves_internal_capacity() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.core.death_events.reserve(4);
-    let death_capacity = emitter.core.death_events.capacity();
+    emitter.core_mut().death_events.reserve(4);
+    let death_capacity = emitter.core().death_events.capacity();
     emitter
-        .core
+        .core_mut()
         .death_events
-        .push(crate::events::ParticleDeathEvent::new(
+        .push(crate::test_support::events::TestDeathEvent::new(
             Vec3::ONE,
             Vec3::ZERO,
             1.0,
@@ -134,15 +137,15 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
     let deaths = emitter.drain_death_events().count();
     assert_eq!(deaths, 1);
-    assert!(emitter.core.death_events.is_empty());
-    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
+    assert!(emitter.core().death_events.is_empty());
+    assert_eq!(emitter.core().death_events.capacity(), death_capacity);
 
-    emitter.core.collision_events.reserve(4);
-    let collision_capacity = emitter.core.collision_events.capacity();
+    emitter.core_mut().collision_events.reserve(4);
+    let collision_capacity = emitter.core().collision_events.capacity();
     emitter
-        .core
+        .core_mut()
         .collision_events
-        .push(crate::events::ParticleCollisionEvent::new(
+        .push(crate::test_support::events::TestCollisionEvent::new(
             Vec3::ZERO,
             Vec3::Y,
             None,
@@ -150,8 +153,11 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
     let collisions = emitter.drain_collision_events().count();
     assert_eq!(collisions, 1);
-    assert!(emitter.core.collision_events.is_empty());
-    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core().collision_events.is_empty());
+    assert_eq!(
+        emitter.core().collision_events.capacity(),
+        collision_capacity
+    );
 }
 
 #[test]
@@ -194,21 +200,6 @@ fn state_machine_play_pause_stop_restart() {
     assert_eq!(emitter.pending_emit(), 2);
 }
 
-#[cfg(feature = "particles2d")]
-#[test]
-fn emit_queues_pending_and_accumulates() {
-    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 5;
-    // emit no longer spawns directly; it accumulates a pending count that
-    // the simulate step drains (and caps at max_particles).
-    emitter.emit(10);
-    assert_eq!(emitter.particle_count(), 0);
-    assert_eq!(emitter.pending_emit(), 10);
-    // Repeated calls in one frame add up.
-    emitter.emit(3);
-    assert_eq!(emitter.pending_emit(), 13);
-}
-
 #[test]
 fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
@@ -228,15 +219,6 @@ fn clear_resets_particles_accumulator_and_pending() {
     emitter.clear();
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(emitter.pending_emit(), 0);
-}
-
-#[cfg(feature = "particles2d")]
-#[test]
-fn emitter_2d_constructs_and_plays() {
-    let id = AssetId::new();
-    let emitter = CpuParticleSystem2D::new(Handle::new(id));
-    assert_eq!(emitter.effect.id(), id);
-    assert!(emitter.is_playing());
 }
 
 #[test]
@@ -274,10 +256,8 @@ fn auto_play_true_default_starts_playing() {
 /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
 /// back in.
 fn deserialize_emitter_with_auto_play(auto_play: bool) -> Emitter {
-    let emitter = Emitter {
-        auto_play,
-        ..Default::default()
-    };
+    let mut emitter = Emitter::default();
+    emitter.auto_play = auto_play;
     let json = serde_json::to_string(&emitter).expect("serialize");
     serde_json::from_str(&json).expect("deserialize")
 }
@@ -331,6 +311,7 @@ fn auto_play_true_emits_immediately() {
 
 fn gpu_emitter() -> GpuEmitter {
     let mut emitter = GpuEmitter::new(Handle::new(AssetId::new()));
+    assert!(emitter.is_playing(), "the fixture starts its timeline");
     emitter.max_particles = 1000;
     emitter
 }
@@ -365,7 +346,7 @@ fn gpu_plans_release_the_cpu_rate() {
     }
     assert_eq!(total, 100);
     assert_eq!(
-        emitter.core.particles.count(),
+        emitter.core().particles.count(),
         0,
         "the CPU buffer stays empty"
     );
@@ -400,6 +381,7 @@ fn gpu_plans_respect_the_global_budget() {
 fn a_paused_gpu_emitter_plans_nothing() {
     let mut emitter = gpu_emitter();
     emitter.pause();
+    assert!(emitter.is_paused());
     let plan = gpu_plan(&mut emitter, &moving_effect(100.0, 1000), 0.1, true, None);
     assert!(plan.is_empty());
 }
@@ -478,11 +460,8 @@ fn a_gpu_emitter_counts_what_the_device_reported() {
     assert_eq!(emitter.particle_count(), 12);
 }
 
-/// [`EmitParams3D`](crate::EmitParams3D) or its 2D twin, for [`GpuEmitter`].
-#[cfg(feature = "particles3d")]
-type GpuEmitParams = crate::emitter::EmitParams3D;
-#[cfg(not(feature = "particles3d"))]
-type GpuEmitParams = crate::emitter::EmitParams2D;
+/// [`TestEmitParams`](crate::TestEmitParams) or its 2D twin, for [`GpuEmitter`].
+type GpuEmitParams = crate::test_support::components::TestEmitParams;
 
 /// A one-shot effect: `count` particles at the start, living `lifetime`.
 fn burst_once(count: u32, lifetime: f32) -> ParticleEffect {
@@ -499,7 +478,7 @@ fn seconds_to_finish(emitter: &mut GpuEmitter, effect: &ParticleEffect) -> Optio
     for frame in 1..=100 {
         let plan = gpu_plan(emitter, effect, 0.1, true, None);
         gpu_completion::submit(emitter, plan);
-        if emitter.state() == EmitterState::Stopped {
+        if emitter.is_stopped() {
             return Some(frame as f32 * 0.1);
         }
     }
@@ -536,6 +515,13 @@ fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
     emitter.set_parameter("life", crate::parameters::ParameterValue::Float(2.0));
     let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
     assert!(finished > 2.0, "finished after {finished} s");
+    assert!(emitter.reset_parameter("life"));
+    emitter.restart(true);
+    let reset = seconds_to_finish(&mut emitter, &effect).expect("the reset lifetime finishes");
+    assert!(
+        reset < 1.0,
+        "the effect's default lifetime applies after reset ({reset} s)"
+    );
 }
 
 #[test]
@@ -558,7 +544,7 @@ fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
         emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
         let plan = emitter.take_gpu_plan();
         gpu_completion::submit(&mut emitter, plan);
-        if emitter.state() == EmitterState::Stopped {
+        if !emitter.is_alive() {
             finished = Some(frame as f32 * 0.1);
             break;
         }
@@ -595,10 +581,7 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
     assert_eq!(emitter.state(), EmitterState::Stopped);
 }
 
-#[cfg(feature = "particles3d")]
 mod access;
-#[cfg(feature = "particles3d")]
 mod capacity_routing;
 mod gpu_completion;
-#[cfg(feature = "particles3d")]
 mod lifecycle;

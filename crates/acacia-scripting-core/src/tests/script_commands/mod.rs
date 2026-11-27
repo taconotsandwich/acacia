@@ -1,8 +1,4 @@
 use super::*;
-#[cfg(feature = "dimension-2d")]
-use crate::types::FfiLight2D;
-#[cfg(feature = "dimension-3d")]
-use crate::types::{FfiLight, FfiRigidbody3D};
 use acacia_ecs::World;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
@@ -25,9 +21,6 @@ fn setup() -> World {
 mod deferred_value_drop;
 #[path = "flush.rs"]
 mod flush;
-#[cfg(feature = "dimension-2d")]
-#[path = "overlay_2d.rs"]
-mod overlay_2d;
 #[cfg(feature = "dimension-3d")]
 #[path = "overlay_3d.rs"]
 mod overlay_3d;

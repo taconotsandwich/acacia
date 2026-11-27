@@ -1,8 +1,10 @@
+use crate::types::FfiLight2D;
+use crate::types::FfiLightType2D;
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
 fn invalid_light2d<T>(message: &str) -> Result<T, StatusCode> {
@@ -171,7 +173,7 @@ pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>
         // pending whole-light write so it observes its own writes within the same
         // callback (even before the deferred command is flushed to the world).
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light2d(e)
+            && let Some(light) = crate::overlays::overlay_get_light2d(e)
         {
             out.write(light);
             return StatusCode::Ok;
@@ -214,7 +216,7 @@ pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>
         let e = acacia_core::Entity::from(entity);
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
-        acacia_scripting_core::script_commands::overlay_record_light2d(e, ffi_light);
+        crate::overlays::overlay_record_light2d(e, ffi_light);
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Lighting2dCommand::SetLight2D {
                 entity: e,

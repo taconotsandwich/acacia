@@ -24,15 +24,6 @@ runtime = [
     "dep:serde",
     "dep:acacia-zone",
 ]
-# The environment domain's C ABI for the managed bridge. acacia-runtime turns
-# it on with the acacia-environment3d package so the exports reach the program
-# image the managed side resolves `acacia_ffi` against.
-ffi = [
-    "runtime",
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-    "dep:uuid",
-]
 # What the renderer takes from the scene: the cubemap sky a scene authors
 # reaches the 3D renderer through this tier, and the atmosphere's lookup
 # tables are built on the GPU in it, lit by the scene's atmosphere lights,
@@ -67,14 +58,12 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"], optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
-uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
@@ -90,10 +79,7 @@ serde_json.workspace = true
 
 [[test]]
 name = "integration"
-required-features = ["ffi"]
+required-features = ["runtime"]
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

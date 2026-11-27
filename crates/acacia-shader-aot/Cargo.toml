@@ -43,8 +43,8 @@ render-tests = [
     "acacia-ui/test-support",
     "acacia-ui-paint/dimension-2d",
     "acacia-ui-paint/dimension-3d",
-    "acacia-vfx/particles2d",
-    "acacia-vfx/particles3d",
+    "dep:acacia-particles2d",
+    "dep:acacia-particles3d",
 ]
 default = [
     "render-tests",
@@ -103,6 +103,8 @@ acacia-rendering = [
     "dep:acacia-shader-groups",
     "dep:acacia-rendering-shader-aot",
     "dep:acacia-shader-test-support",
+    "dep:acacia-vfx",
+    "dep:acacia-vfx-shader-aot",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-window = ["acacia-rendering"]
@@ -197,13 +199,11 @@ acacia-behavior = ["acacia-core"]
 acacia-collections = ["acacia-core"]
 acacia-particles2d = [
     "acacia-rendering2d",
-    "dep:acacia-vfx",
-    "dep:acacia-vfx-shader-aot",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
-    "dep:acacia-vfx",
-    "dep:acacia-vfx-shader-aot",
+    "dep:acacia-particles3d",
 ]
 acacia-water = [
     "acacia-rendering3d",
@@ -245,6 +245,8 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, feature
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"], optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
+acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 
 # Each package's shader groups, each turned on by its package.
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }

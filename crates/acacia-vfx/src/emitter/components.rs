@@ -1,63 +1,102 @@
-// ---------------------------------------------------------------------------
-// Emitter component definitions
-// ---------------------------------------------------------------------------
+//! The particle system component definition.
 
-/// The default [`simulation_speed`](CpuParticleSystem3D::simulation_speed).
-const fn default_speed() -> f32 {
-    1.0
-}
-
-/// Generate a concrete particle system component for one dimension and
+/// Define a concrete particle system component for one dimension and
 /// backend.
 ///
-/// The four systems are identical apart from the particle vector type and the
+/// The systems are identical apart from the particle vector type and the
 /// backend, so a macro keeps them in lockstep while still producing concrete
-/// (non-generic) component types. All runtime state lives in the shared
-/// [`EmitterCore`]; the backend-only halves come from `define_emitter_cpu!`
-/// and `define_emitter_gpu!`.
-macro_rules! define_emitter {
+/// (non-generic) component types. A component stores its authored fields and
+/// an `EmitterCore`; every method forwards to
+/// `unstable::component_kit::system`, so its logic is written once.
+///
+/// The invoking module imports what the component's fields and signatures
+/// name: `AssetRef`, `Handle`, `ParticleEffect`, `SeedMode`,
+/// `FinishedAction`, `ParameterOverrides`, `ParameterValue`, `EmitterCore`,
+/// `EmitterState`, `ParticleBackend`, `StopBehavior`, `EmitParams`,
+/// `ParticleSystemComponent` and, for a CPU system, `Particle`,
+/// `ParticleDeathEvent` and `ParticleCollisionEvent`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! define_particle_system {
+    (@backend Cpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {
+        impl $name {
+            /// The death events of the most recent step (empty unless the
+            /// effect publishes death events or releases a sub-emitter on
+            /// death). Positions and velocities are in world space.
+            pub fn death_events(&self) -> &[$death] {
+                $crate::unstable::component_kit::system::death_events(self)
+            }
+
+            /// The collision events of the most recent step (empty unless the
+            /// effect collides with the world and publishes collisions or
+            /// releases a sub-emitter on collision).
+            pub fn collision_events(&self) -> &[$collision] {
+                $crate::unstable::component_kit::system::collision_events(self)
+            }
+
+            /// Append every live particle, in world space, to `out` after
+            /// clearing it.
+            pub fn read_particles(&self, out: &mut Vec<Particle<$vec>>) {
+                out.clear();
+                out.extend(self.live_particles());
+            }
+
+            /// The live particles, in world space, one at a time: what
+            /// [`read_particles`](Self::read_particles) collects, with no
+            /// buffer to fill.
+            pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
+                $crate::unstable::component_kit::system::live_particles(self)
+            }
+
+            /// Replace the live particles with `particles` (world space),
+            /// keeping the first [`max_particles`](Self::max_particles) of
+            /// them (the effect's cap when that is `0`), and none before the
+            /// effect has loaded. The `i`-th particle written keeps the random
+            /// seed of the `i`-th live one, so a read-modify-write that keeps
+            /// the order keeps every survivor's per-particle random values;
+            /// written colors, sizes and rotations become the particles' start
+            /// values, which over-lifetime modifiers keep scaling. Returns how
+            /// many were written.
+            pub fn write_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
+                self.write_particles_from(particles.iter().copied())
+            }
+
+            /// [`write_particles`](Self::write_particles) from an iterator,
+            /// so the particles need not be collected first.
+            pub fn write_particles_from<I>(&mut self, particles: I) -> u32
+            where
+                I: IntoIterator<Item = Particle<$vec>>,
+                I::IntoIter: ExactSizeIterator,
+            {
+                $crate::unstable::component_kit::system::write_particles_from(self, particles)
+            }
+        }
+    };
+    (@backend Gpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {};
     (
         $(#[$meta:meta])*
-        $name:ident, $vec:ty, $doc_dim:literal, $backend:ident,
-        shadow = $shadow:ident = $shadow_str:literal
+        $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident,
+        shadow = $shadow:ident = $shadow_str:literal,
+        events = $events:ty, $death:ty, $collision:ty
     ) => {
-        /// Authored (serde-visible) fields of the emitter, used purely as the
-        /// `#[serde(from)]` source so deserialization runs through the same
-        /// `auto_play` initialization as every other constructor.
-        #[derive(serde::Deserialize)]
-        struct $shadow {
-            effect: AssetRef<ParticleEffect>,
-            #[serde(default)]
-            seed: u64,
-            #[serde(default)]
-            seed_mode: SeedMode,
-            #[serde(default)]
-            max_particles: u32,
-            #[serde(default = "default_true")]
-            auto_play: bool,
-            #[serde(default = "default_speed")]
-            simulation_speed: f32,
-            #[serde(default)]
-            sorting_order: i32,
-            #[serde(default)]
-            finished_action: FinishedAction,
-            #[serde(default)]
-            parameters: ParameterOverrides,
-        }
+        /// The authored fields, the `#[serde(from)]` source, so
+        /// deserialization runs through the same `auto_play` initialization
+        /// as every other constructor.
+        type $shadow = $crate::unstable::component_kit::AuthoredParticleSystem;
 
         impl From<$shadow> for $name {
-            fn from(shadow: $shadow) -> Self {
+            fn from(authored: $shadow) -> Self {
                 Self {
-                    seed_mode: shadow.seed_mode,
-                    simulation_speed: shadow.simulation_speed,
-                    sorting_order: shadow.sorting_order,
-                    finished_action: shadow.finished_action,
-                    parameters: shadow.parameters,
+                    seed_mode: authored.seed_mode,
+                    simulation_speed: authored.simulation_speed,
+                    sorting_order: authored.sorting_order,
+                    finished_action: authored.finished_action,
+                    parameters: authored.parameters,
                     ..Self::from_authored(
-                        shadow.effect,
-                        shadow.seed,
-                        shadow.max_particles,
-                        shadow.auto_play,
+                        authored.effect,
+                        authored.seed,
+                        authored.max_particles,
+                        authored.auto_play,
                     )
                 }
             }
@@ -67,7 +106,7 @@ macro_rules! define_emitter {
         #[doc = concat!("A ", $doc_dim, " particle system component.")]
         #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
         #[component(enableable)]
-        // Deserialize routes through the authored-fields shadow so `auto_play`
+        // Deserialize routes through the authored fields so `auto_play`
         // decides the starting state. Serialize stays derived (it skips the
         // runtime state).
         #[serde(from = $shadow_str)]
@@ -114,12 +153,62 @@ macro_rules! define_emitter {
 
             /// Particles, timeline and events (runtime-only).
             #[serde(skip)]
-            core: EmitterCore<$vec>,
+            core: EmitterCore<$vec, $events>,
         }
 
         impl Default for $name {
             fn default() -> Self {
                 Self::from_authored(AssetRef::nil(), 0, 0, true)
+            }
+        }
+
+        impl ParticleSystemComponent for $name {
+            type Vec = $vec;
+            type Events = $events;
+            const BACKEND: ParticleBackend = ParticleBackend::$backend;
+
+            fn effect_ref(&self) -> AssetRef<ParticleEffect> {
+                self.effect
+            }
+
+            fn authored_seed(&self) -> u64 {
+                self.seed
+            }
+
+            fn seed_mode(&self) -> SeedMode {
+                self.seed_mode
+            }
+
+            fn max_particles(&self) -> u32 {
+                self.max_particles
+            }
+
+            fn simulation_speed(&self) -> f32 {
+                self.simulation_speed
+            }
+
+            fn sorting_order(&self) -> i32 {
+                self.sorting_order
+            }
+
+            fn finished_action(&self) -> FinishedAction {
+                self.finished_action
+            }
+
+            fn parameters(&self) -> &ParameterOverrides {
+                &self.parameters
+            }
+
+            fn parameters_mut(&mut self) -> &mut ParameterOverrides {
+                &mut self.parameters
+            }
+
+            fn core(&self) -> &EmitterCore<$vec, $events> {
+                &self.core
+            }
+
+            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<$vec, $events>) {
+                (&self.parameters, &mut self.core)
             }
         }
 
@@ -140,19 +229,17 @@ macro_rules! define_emitter {
                 max_particles: u32,
                 auto_play: bool,
             ) -> Self {
-                let mut core = EmitterCore::new(auto_play);
-                core.random_seed = draw_random_seed(seed);
                 Self {
                     effect,
                     seed,
                     seed_mode: SeedMode::Fixed,
                     max_particles,
                     auto_play,
-                    simulation_speed: default_speed(),
+                    simulation_speed: 1.0,
                     sorting_order: 0,
                     finished_action: FinishedAction::None,
                     parameters: ParameterOverrides::new(),
-                    core,
+                    core: $crate::unstable::component_kit::system::new_core(seed, auto_play),
                 }
             }
 
@@ -173,69 +260,188 @@ macro_rules! define_emitter {
                 }
             }
 
-            /// The particle cap this emitter runs with for an effect whose own
-            /// cap is `effect_max`: its own
-            /// [`max_particles`](Self::max_particles) when non-zero, otherwise
-            /// the effect's. The CPU buffer, the CPU render upload and the GPU
-            /// slot request all size from this one value.
-            pub(crate) fn capacity_for(&self, effect_max: u32) -> u32 {
-                if self.max_particles == 0 {
-                    effect_max
-                } else {
-                    self.max_particles
-                }
+            /// Start playing from the beginning (when stopped), resume (when
+            /// paused) or start emitting again (when finishing; the live
+            /// particles stay). Does nothing while playing.
+            pub fn play(&mut self) {
+                $crate::unstable::component_kit::system::play(self);
             }
 
-            /// The seed this play runs with: [`seed`](Self::seed) for
-            /// [`SeedMode::Fixed`], the play's drawn seed for
-            /// [`SeedMode::Random`].
-            pub(crate) fn active_seed(&self) -> u64 {
-                match self.seed_mode {
-                    SeedMode::Fixed => self.seed,
-                    SeedMode::Random => self.core.random_seed,
-                }
+            /// Freeze the emitter, keeping its particles.
+            pub fn pause(&mut self) {
+                $crate::unstable::component_kit::system::pause(self);
             }
 
-            /// Draw the seed a [`SeedMode::Random`] emitter's next play uses.
-            fn reseed(&mut self) {
-                self.core.random_seed = draw_random_seed(self.seed);
+            /// Stop emitting and let the live particles finish their
+            /// lifetimes: [`stop_with`](Self::stop_with) and
+            /// [`StopBehavior::StopEmitting`].
+            pub fn stop(&mut self) {
+                self.stop_with(StopBehavior::StopEmitting);
             }
 
-            /// `dt` scaled by [`simulation_speed`](Self::simulation_speed).
-            pub(crate) fn scaled_dt(&self, dt: f32) -> f32 {
-                let speed = self.simulation_speed;
-                if speed.is_finite() && speed > 0.0 {
-                    dt * speed
-                } else {
-                    0.0
-                }
+            /// Stop emitting, keeping or clearing the live particles as
+            /// `behavior` says.
+            pub fn stop_with(&mut self, behavior: StopBehavior) {
+                $crate::unstable::component_kit::system::stop_with(self, behavior);
             }
 
-            /// The shared runtime state.
-            #[allow(dead_code)]
-            pub(crate) fn core(&self) -> &EmitterCore<$vec> {
-                &self.core
+            /// Clear every particle and play again from the beginning. With
+            /// `keep_seed` the play replays the previous one's particles; without
+            /// it a [`SeedMode::Random`] emitter draws a new seed.
+            pub fn restart(&mut self, keep_seed: bool) {
+                $crate::unstable::component_kit::system::restart(self, keep_seed);
             }
 
-            /// The live particle buffer, in storage space (the emitter's
-            /// frame for a local-space effect).
-            #[allow(dead_code)]
-            pub(crate) fn particles(&self) -> &ParticleBuffer<$vec> {
-                &self.core.particles
+            /// Clear all live particles (including every sub-emitter's), any
+            /// queued emit and any queued [`simulate`](Self::simulate), without
+            /// changing the playback state.
+            pub fn clear(&mut self) {
+                $crate::unstable::component_kit::system::clear(self);
             }
 
-            /// Mutable access to the live particle buffer.
-            #[allow(dead_code)]
-            pub(crate) fn particles_mut(&mut self) -> &mut ParticleBuffer<$vec> {
-                &mut self.core.particles
+            /// Advance the emitter by `seconds` at once, in fixed 1/30 s
+            /// steps, and leave it paused: the way to start an effect partway
+            /// through or to scrub it. With `restart` it first starts over from
+            /// the beginning with the same seed; otherwise it continues from
+            /// where it is (a stopped emitter starts playing). Events are not
+            /// reported for the skipped time and sub-emitters do not advance.
+            ///
+            /// Runs at the emitter's next update, with its effect. Repeated
+            /// calls before then add up; a restart drops the time queued
+            /// before it.
+            pub fn simulate(&mut self, seconds: f32, restart: bool) {
+                $crate::unstable::component_kit::system::simulate(self, seconds, restart);
             }
 
-            /// Take the finished flag the last step set, if any.
-            pub(crate) fn take_finished(&mut self) -> bool {
-                std::mem::take(&mut self.core.finished)
+            /// Queue `count` particles for the next simulation step, which
+            /// spawns them with the same shape and start values as the
+            /// effect's own emission (up to the particle cap). Repeated calls
+            /// in one frame add up. A [`Stopped`](EmitterState::Stopped)
+            /// emitter runs without emitting of its own and finishes once the
+            /// particles die.
+            pub fn emit(&mut self, count: u32) {
+                $crate::unstable::component_kit::system::emit(self, count);
+            }
+
+            /// [`emit`](Self::emit) with `params` overriding the particles'
+            /// spawn position, velocity or start values.
+            pub fn emit_with(&mut self, count: u32, params: EmitParams<$vec>) {
+                $crate::unstable::component_kit::system::emit_with(self, count, params);
+            }
+
+            /// Particles queued by [`emit`](Self::emit) and
+            /// [`emit_with`](Self::emit_with) and not yet spawned.
+            pub fn pending_emit(&self) -> u32 {
+                $crate::unstable::component_kit::system::pending_emit(self)
+            }
+
+            /// The current playback state. A non-looping effect finishes on
+            /// its own once its emission ended and its last particle died.
+            pub fn state(&self) -> EmitterState {
+                $crate::unstable::component_kit::system::state(self)
+            }
+
+            /// Whether the emitter is [`Playing`](EmitterState::Playing).
+            pub fn is_playing(&self) -> bool {
+                self.state() == EmitterState::Playing
+            }
+
+            /// Whether the emitter is [`Paused`](EmitterState::Paused).
+            pub fn is_paused(&self) -> bool {
+                self.state() == EmitterState::Paused
+            }
+
+            /// Whether the emitter is [`Stopped`](EmitterState::Stopped).
+            pub fn is_stopped(&self) -> bool {
+                self.state() == EmitterState::Stopped
+            }
+
+            /// Whether the emitter's timeline still releases particles (its
+            /// start delay counts). Queued emits do not.
+            pub fn is_emitting(&self) -> bool {
+                $crate::unstable::component_kit::system::is_emitting(self)
+            }
+
+            /// Whether the emitter has anything left: it is not
+            /// [`Stopped`](EmitterState::Stopped). A paused emitter is alive.
+            pub fn is_alive(&self) -> bool {
+                self.state() != EmitterState::Stopped
+            }
+
+            /// Number of live particles (sub-emitters' excluded). On the GPU
+            /// backend this is the device's count as of its latest readback,
+            /// a few frames behind (and zero on the web, which has none).
+            pub fn particle_count(&self) -> u32 {
+                $crate::unstable::component_kit::system::particle_count(self)
+            }
+
+            /// Total live particles across every sub-emitter (the parent's own
+            /// [`particle_count`](Self::particle_count) excluded).
+            pub fn sub_emitter_particle_count(&self) -> u32 {
+                $crate::unstable::component_kit::system::sub_emitter_particle_count(self)
+            }
+
+            /// Seconds simulated since playback started (the start delay
+            /// included).
+            pub fn playback_time(&self) -> f32 {
+                $crate::unstable::component_kit::system::playback_time(self)
+            }
+
+            /// Override the effect parameter `name` for this instance. The
+            /// value must have the declared type; an override the effect does
+            /// not declare with that type is ignored with a warning.
+            pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {
+                $crate::unstable::component_kit::system::set_parameter(self, name, value);
+            }
+
+            /// The value parameter `name` runs with: this instance's override
+            /// when it applies, else the effect's default. `None` when the
+            /// effect does not declare `name`, or has not loaded yet.
+            pub fn parameter(&self, name: &str) -> Option<ParameterValue> {
+                $crate::unstable::component_kit::system::parameter(self, name)
+            }
+
+            /// Whether the effect declares parameter `name`. `false` until the
+            /// effect has loaded.
+            pub fn has_parameter(&self, name: &str) -> bool {
+                $crate::unstable::component_kit::system::has_parameter(self, name)
+            }
+
+            /// Drop this instance's override of `name`, so the effect's
+            /// default applies again. Returns whether there was one.
+            pub fn reset_parameter(&mut self, name: &str) -> bool {
+                $crate::unstable::component_kit::system::reset_parameter(self, name)
+            }
+
+            /// Advance this emitter by `dt` seconds of frame time (scaled by
+            /// [`simulation_speed`](Self::simulation_speed)) with the emitter
+            /// at `position`, oriented by `rotation`.
+            ///
+            /// The standalone entry point, for driving an emitter outside the
+            /// engine's simulate systems: full level of detail, always in
+            /// view, no global budget, no collision, no mesh data (a
+            /// `MeshSurface` shape spawns at the origin) and no sub-emitters.
+            /// Events it reports name
+            /// [`Entity::PLACEHOLDER`](acacia_core::Entity::PLACEHOLDER) as their
+            /// emitter. Compiles `effect` on every call; the systems share one
+            /// compiled form per asset.
+            ///
+            /// A GPU system only records the step for the GPU executor,
+            /// which runs it in the engine's render systems; standalone, its
+            /// particles never simulate.
+            pub fn simulate_step(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                position: $vec,
+                rotation: $rot,
+            ) {
+                $crate::unstable::component_kit::system::simulate_step(
+                    self, effect, dt, position, rotation,
+                );
             }
         }
 
-        define_emitter_controls!($name, $vec);
+        $crate::define_particle_system!(@backend $backend, $name, $vec, $death, $collision);
     };
 }

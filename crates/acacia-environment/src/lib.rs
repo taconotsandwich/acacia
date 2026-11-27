@@ -3,8 +3,8 @@
 //! The CPU model in [`atmosphere`] is the reference the GPU passes are tested
 //! against and the twin gameplay code queries, so it carries no GPU or ECS
 //! dependency. The components that author it sit behind the `runtime`
-//! feature, what hands them to the renderer behind `runtime-render`, and
-//! their scripting API behind `ffi`.
+//! feature and what hands them to the renderer behind `runtime-render`; their
+//! scripting API lives in acacia-environment3d-ffi.
 
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
@@ -34,10 +34,6 @@ pub mod fog;
 pub use fog::{InvalidVolumetricFog, VolumetricFog};
 #[cfg(feature = "runtime-render")]
 mod environment_capture;
-#[cfg(feature = "ffi")]
-pub mod ffi;
-#[cfg(feature = "ffi")]
-pub mod ffi_medium;
 #[cfg(feature = "runtime-render")]
 mod fog_render;
 #[cfg(feature = "runtime")]

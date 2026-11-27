@@ -1,7 +1,7 @@
 use crate::camera::FfiCamera3D;
+use crate::ffi_types::FfiLight;
 use crate::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer};
 use acacia_core::Entity;
-use acacia_scripting_core::FfiLight;
 
 #[path = "commands/apply.rs"]
 mod apply;

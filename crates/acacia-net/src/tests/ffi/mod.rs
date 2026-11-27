@@ -558,3 +558,27 @@ fn managed_play_and_standalone_session_admission_are_mutually_exclusive() {
     acacia_scripting_core::dispatch::finish_managed_play();
     reset_standalone_test_state();
 }
+
+#[test]
+fn registered_managed_play_admission_counts_standalone_sessions() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+    register();
+    ACTIVE_STANDALONE_SESSION_COUNT.store(1, Ordering::SeqCst);
+
+    let error = acacia_scripting_core::dispatch::begin_managed_play_session()
+        .expect_err("registered admission must see the standalone session");
+    assert!(error.contains("1 standalone network session(s)"), "{error}");
+    assert!(!acacia_scripting_core::dispatch::managed_play_active());
+
+    ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
+    acacia_scripting_core::dispatch::begin_managed_play_session()
+        .expect("registered admission must claim an idle process");
+    assert!(acacia_scripting_core::dispatch::managed_play_active());
+    acacia_scripting_core::dispatch::finish_managed_play_session();
+    assert!(!acacia_scripting_core::dispatch::managed_play_active());
+    acacia_scripting_core::dispatch::stop_managed_play_sessions(std::time::Duration::from_secs(1))
+        .expect("no standalone session is left to stop");
+
+    reset_standalone_test_state();
+}

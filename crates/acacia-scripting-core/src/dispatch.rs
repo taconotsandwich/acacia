@@ -1,7 +1,8 @@
 use std::sync::{
-    Mutex, MutexGuard,
+    Mutex, MutexGuard, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
+use std::time::Duration;
 
 use acacia_ecs::{World, resource::Resource};
 
@@ -72,6 +73,46 @@ pub fn finish_managed_play() {
 
 pub fn managed_play_active() -> bool {
     MANAGED_PLAY_ACTIVE.load(Ordering::SeqCst)
+}
+
+/// Managed play admission for a package whose own sessions must never overlap
+/// managed play. `begin` claims the generation through
+/// `try_begin_managed_play_and_block_service_starts` and returns whether
+/// service starts were already blocked; `finish` releases it through
+/// `finish_managed_play`; `stop_sessions` stops and destroys those sessions.
+#[derive(Clone, Copy)]
+pub struct ManagedPlayHooks {
+    pub begin: fn() -> Result<bool, String>,
+    pub finish: fn(),
+    pub stop_sessions: fn(Duration) -> Result<(), String>,
+}
+
+static MANAGED_PLAY_HOOKS: OnceLock<ManagedPlayHooks> = OnceLock::new();
+
+/// Installs the hooks once per process; later installs keep the first.
+pub fn install_managed_play_hooks(hooks: ManagedPlayHooks) {
+    MANAGED_PLAY_HOOKS.get_or_init(|| hooks);
+}
+
+pub fn begin_managed_play_session() -> Result<bool, String> {
+    match MANAGED_PLAY_HOOKS.get() {
+        Some(hooks) => (hooks.begin)(),
+        None => try_begin_managed_play_and_block_service_starts()
+            .ok_or_else(|| "a managed play generation is already active".to_string()),
+    }
+}
+
+pub fn finish_managed_play_session() {
+    match MANAGED_PLAY_HOOKS.get() {
+        Some(hooks) => (hooks.finish)(),
+        None => finish_managed_play(),
+    }
+}
+
+pub fn stop_managed_play_sessions(timeout: Duration) -> Result<(), String> {
+    MANAGED_PLAY_HOOKS
+        .get()
+        .map_or(Ok(()), |hooks| (hooks.stop_sessions)(timeout))
 }
 
 pub type ScriptDispatchScopeFn = fn(&mut World, &mut dyn FnMut(&mut World)) -> bool;

@@ -1,11 +1,7 @@
-//! Thin C ABI facade crate for `acacia-http`.
-//!
-//! The wrapper forwards `acacia-http` exports unchanged so native loaders see
-//! the stable `libacacia_http` filename.
-
 #![forbid(unsafe_code)]
 
-pub use acacia_http::*;
+#[used]
+static RETAIN_HTTP_EXPORTS: fn() = acacia_http_ffi::retain_domain_ffi_exports;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

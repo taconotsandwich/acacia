@@ -110,7 +110,7 @@ isolation-runtime-featureless-build:
 [private, group("feature-isolation")]
 [metadata("id=isolation.tween-ffi-test-compile", "timeout=180", "host=per-host")]
 isolation-tween-ffi-test-compile:
-    cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run --locked
+    cargo test -p acacia-tween-ffi --no-default-features --features dimension-3d --test integration --no-run --locked
 
 # physics2d FFI 2D-only build
 [private, group("feature-isolation")]

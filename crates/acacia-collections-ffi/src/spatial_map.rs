@@ -1,7 +1,9 @@
+use crate::ffi_types::FfiAabb3D;
+use crate::ffi_types::FfiSpatialHandle;
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle, report};
+use acacia_scripting_core::report;
 use glam::Vec3;
 
 use super::{

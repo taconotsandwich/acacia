@@ -29,11 +29,11 @@ namespace Acacia.Engine.Particles2D;
 /// </remarks>
 public abstract partial class ParticleSystem2D : Component2D
 {
-    internal ParticleSystem2D(EntityRef entity, byte kind, string typeName)
+    internal ParticleSystem2D(EntityRef entity, byte backend, string typeName)
     {
         Entity = entity;
         Transform2D = Transform2D.For(entity.Inner);
-        Native = new ParticleSystemNative(entity.Inner, kind, typeName);
+        Native = new ParticleSystemNative2D(entity.Inner, backend, typeName);
     }
 
     private protected ParticleSystemNative Native { get; }

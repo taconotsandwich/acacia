@@ -1,0 +1,161 @@
+//! Cell, tilemap-local and world coordinates, and raycasts through the
+//! cells. These read the committed component during deferred dispatch.
+
+use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use glam::IVec3;
+
+use crate::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap};
+
+/// Convert a world position to the cell that holds it, under the tilemap's
+/// global transform and cell size. Pure math: cells outside the bounds are
+/// returned, not clamped. `InvalidArgument` when the position is not
+/// finite or the transform has no inverse.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_world_to_tile(
+    entity: FfiEntity,
+    world_position: FfiVec3,
+    out_cell: Out<'_, [i32; 3]>,
+) -> StatusCode {
+    if out_cell.is_null() {
+        return report("out_cell", ArgError::Null { len: None });
+    }
+    let world_position = match finite(world_position, "world position") {
+        Ok(position) => position,
+        Err(status) => return status,
+    };
+    with_tilemap(entity, |world, e, tilemap| {
+        let transform = match global_transform(world, e) {
+            Ok(transform) => transform,
+            Err(status) => return status,
+        };
+        let Some(cell) = tilemap.world_to_tile(world_position, &transform) else {
+            set_last_error("the tilemap's world transform has no inverse");
+            return StatusCode::InvalidArgument;
+        };
+        out_cell.write(cell.to_array());
+        StatusCode::Ok
+    })
+}
+
+/// Convert a cell to its world-space centre under the tilemap's global
+/// transform and cell size. Pure math: cells outside the bounds are
+/// accepted.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_tile_to_world(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    z: i32,
+    out_world_position: Out<'_, FfiVec3>,
+) -> StatusCode {
+    if out_world_position.is_null() {
+        return report("out_world_position", ArgError::Null { len: None });
+    }
+    with_tilemap(entity, |world, e, tilemap| {
+        let transform = match global_transform(world, e) {
+            Ok(transform) => transform,
+            Err(status) => return status,
+        };
+        let centre = tilemap.tile_to_world(IVec3::new(x, y, z), &transform);
+        out_world_position.write(ffi_vec3(centre));
+        StatusCode::Ok
+    })
+}
+
+/// Convert a tilemap-local position to the cell that holds it.
+/// `InvalidArgument` when the position is not finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_local_to_tile(
+    entity: FfiEntity,
+    local_position: FfiVec3,
+    out_cell: Out<'_, [i32; 3]>,
+) -> StatusCode {
+    if out_cell.is_null() {
+        return report("out_cell", ArgError::Null { len: None });
+    }
+    let local_position = match finite(local_position, "local position") {
+        Ok(position) => position,
+        Err(status) => return status,
+    };
+    with_tilemap(entity, |_, _, tilemap| {
+        out_cell.write(tilemap.local_to_tile(local_position).to_array());
+        StatusCode::Ok
+    })
+}
+
+/// Convert a cell to its tilemap-local centre.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_tile_to_local(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    z: i32,
+    out_local_position: Out<'_, FfiVec3>,
+) -> StatusCode {
+    if out_local_position.is_null() {
+        return report("out_local_position", ArgError::Null { len: None });
+    }
+    with_tilemap(entity, |_, _, tilemap| {
+        let centre = tilemap.tile_to_local(IVec3::new(x, y, z));
+        out_local_position.write(ffi_vec3(centre));
+        StatusCode::Ok
+    })
+}
+
+/// Find the first occupied cell along the world ray from `origin` towards
+/// `direction`, no further than `max_distance` world units. A hit writes
+/// the cell, the face normal (three `i32`s each), the world distance, the
+/// cell value and `out_found = 1`; a miss writes `out_found = 0` only, as
+/// does a zero direction or a transform with no inverse.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn acacia_tilemap3d_raycast(
+    entity: FfiEntity,
+    origin: FfiVec3,
+    direction: FfiVec3,
+    max_distance: f32,
+    out_cell: Out<'_, [i32; 3]>,
+    out_normal: Out<'_, [i32; 3]>,
+    out_distance: Out<'_, f32>,
+    out_tile: Out<'_, i32>,
+    out_orientation: Out<'_, u8>,
+    out_found: Out<'_, u8>,
+) -> StatusCode {
+    let outputs = match HitOutputs::new(
+        out_cell,
+        out_normal,
+        out_distance,
+        out_tile,
+        out_orientation,
+        out_found,
+    ) {
+        Ok(outputs) => outputs,
+        Err(status) => return status,
+    };
+    let ray = finite(origin, "ray origin").and_then(|origin| {
+        let direction = finite(direction, "ray direction")?;
+        if max_distance.is_nan() || max_distance < 0.0 {
+            set_last_error(&format!("max distance {max_distance} is not zero or more"));
+            return Err(StatusCode::InvalidArgument);
+        }
+        Ok((origin, direction))
+    });
+    let (origin, direction) = match ray {
+        Ok(ray) => ray,
+        Err(status) => return status,
+    };
+    with_tilemap(entity, |world, e, tilemap| {
+        let transform = match global_transform(world, e) {
+            Ok(transform) => transform,
+            Err(status) => return status,
+        };
+        outputs.write(tilemap.raycast(origin, direction, max_distance, &transform))
+    })
+}

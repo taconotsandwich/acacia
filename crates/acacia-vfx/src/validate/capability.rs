@@ -124,13 +124,9 @@ fn uses_collision_events(effect: &ParticleEffect) -> bool {
 /// one about the target as a whole names `backend`.
 pub fn validate_effect_for(effect: &ParticleEffect, target: ValidationTarget) -> EffectReport {
     let mut report = validate_effect(effect);
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     let compiled = (target.backend == ParticleBackend::Gpu)
         .then(|| crate::compiled::CompiledEffect::compile(effect));
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     let compiled = compiled.as_ref();
-    #[cfg(not(any(feature = "particles2d", feature = "particles3d")))]
-    let compiled = None;
     report
         .diagnostics
         .extend(capability_errors(effect, compiled, target));
@@ -167,7 +163,6 @@ pub(crate) fn capability_errors(
 }
 
 /// Whether the effect fits the GPU kernels' fixed-size program.
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn program_limits(
     checker: &mut Checker<'_>,
     compiled: Option<&CompiledEffect>,
@@ -194,12 +189,4 @@ fn program_limits(
         };
         checker.error(path, overflow.to_string());
     }
-}
-
-#[cfg(not(any(feature = "particles2d", feature = "particles3d")))]
-fn program_limits(
-    _checker: &mut Checker<'_>,
-    _compiled: Option<&CompiledEffect>,
-    _dimension: ParticleDimension,
-) {
 }

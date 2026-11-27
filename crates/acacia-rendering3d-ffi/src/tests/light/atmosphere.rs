@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::FfiAtmosphereLight;
+use crate::ffi_types::FfiAtmosphereLight;
 
 #[test]
 fn directional_atmosphere_roles_round_trip_and_validate() {

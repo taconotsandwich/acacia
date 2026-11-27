@@ -1,4 +1,8 @@
 pub fn register() {
+    #[cfg(feature = "acacia-tweening")]
+    acacia_tween_ffi::register();
+    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
+    crate::test_fixtures::tween::retain_domain_ffi_exports();
     #[cfg(feature = "acacia-behavior")]
     acacia_behavior_ffi::register();
     #[cfg(feature = "acacia-audio")]
@@ -21,8 +25,6 @@ pub fn register() {
     acacia_navigation2d_ffi::register();
     #[cfg(feature = "acacia-navigation3d")]
     acacia_navigation3d_ffi::register();
-    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    acacia_vfx::ffi::register();
     #[cfg(feature = "acacia-particles2d")]
     acacia_particles2d_ffi::register();
     #[cfg(feature = "acacia-particles3d")]
@@ -41,6 +43,10 @@ pub fn register() {
     acacia_ui_ffi::register();
     #[cfg(feature = "acacia-persistence")]
     acacia_persistence_ffi::register();
+    #[cfg(feature = "acacia-http")]
+    acacia_http_ffi::register();
+    #[cfg(feature = "acacia-networking")]
+    acacia_net::ffi::register();
     #[cfg(feature = "acacia-terrain2d")]
     acacia_terrain2d_ffi::register();
     #[cfg(feature = "acacia-terrain3d")]

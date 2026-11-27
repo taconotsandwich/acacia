@@ -218,3 +218,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_windows_get_ids,
     ],
 }
+
+pub mod ffi_types {
+    include!("ffi_types_window.rs");
+}

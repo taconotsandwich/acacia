@@ -15,59 +15,35 @@
 
 use std::sync::Arc;
 
-use acacia_app::Time;
 use acacia_core::{AssetId, Entity};
-#[cfg(feature = "particles2d")]
-use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "particles3d")]
-use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Commands, EventWriter, IncludeInactive, Query, Res, ResMut};
+use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
 use acacia_loader::{AssetServer, HandleState};
-#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
-use acacia_physics2d::{
-    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
-};
-#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
-use acacia_physics3d::PhysicsWorld3D;
-#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
-use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-#[cfg(feature = "particles2d")]
-use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, ScreenSize, viewport_rect};
-#[cfg(feature = "particles3d")]
-use acacia_render3d::{Camera3D, Frustum};
-#[cfg(feature = "particles2d")]
-use glam::Vec2;
 use glam::{Vec3, Vec4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext, Op, sheet_frame};
 use crate::effect::ParticleEffect;
-#[cfg(feature = "particles2d")]
-use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::emitter::{
-    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent, PlanInputs,
-    RunState, StepScratch,
+    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
+    ParticleSystemExt, PlanInputs, RunState, StepScratch,
 };
-use crate::events::{
-    CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
-    ParticleDimension, ParticleSystemFinishedEvent,
-};
+use crate::events::kit::ParticleEvents;
+use crate::events::{CollisionConfig, CollisionHit, CollisionProvider, ParticleDimension};
 use crate::lod::lod_spawn_scale;
+use crate::mesh_source::SurfaceSamples;
 use crate::parameters::ParameterOverrides;
 use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
-use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
+use crate::space::{EmitterTransform, SimFrame, SimVec};
 use crate::sub_emitter::TriggerPoint;
 use crate::validate::ValidationTarget;
 
 include!("simulate/collision.rs");
 include!("simulate/core.rs");
 include!("simulate/execute.rs");
-include!("simulate/providers.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
+include!("simulate/frame.rs");
 #[cfg(test)]
 #[path = "tests/simulate/mod.rs"]
 mod tests;

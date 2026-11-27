@@ -1,10 +1,8 @@
 use super::*;
 use acacia_core::AssetRef;
 use acacia_loader::AssetServer;
-use acacia_vfx::{
-    CpuParticleSystem3D, GpuParticleSystem3D, ParticleColor, ParticleEffect, ParticleValue,
-    VfxPlugin, VfxRenderPlugin,
-};
+use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
+use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 
 const VFX: Extra = Extra {
     registries: &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
@@ -28,8 +26,8 @@ fn assert_scaled_depth(on_gpu: bool) {
                     "want the reference blue mesh, got {reference:?}"
                 );
                 app.add_resource(acacia_app::Time::new());
-                app.add_plugin(VfxPlugin);
-                app.add_plugin(VfxRenderPlugin);
+                app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+                app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
                 let mut effect = ParticleEffect::default();
                 effect.lifecycle.max_particles = 4;
                 effect.emission.rate_over_time = ParticleValue::constant(0.0);

@@ -2,6 +2,7 @@
 name = "InputTouch"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "finger_id", type = "i32" },
     { name = "phase", type = "u8" },

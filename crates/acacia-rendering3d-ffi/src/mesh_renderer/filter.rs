@@ -22,7 +22,7 @@ pub extern "C" fn acacia_mesh_filter_get(
             return StatusCode::EntityDead;
         }
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(mesh) = acacia_scripting_core::script_commands::overlay_get_mesh_filter(e)
+            && let Some(mesh) = crate::overlays::overlay_get_mesh_filter(e)
         {
             out.write(FfiMeshFilter { mesh });
             return StatusCode::Ok;
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_mesh_filter_set(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            acacia_scripting_core::script_commands::overlay_record_mesh_filter(e, ffi_filter.mesh);
+            crate::overlays::overlay_record_mesh_filter(e, ffi_filter.mesh);
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::Render3dCommand::SetMeshFilter {
                     entity: e,

@@ -1,6 +1,40 @@
 use super::*;
 
 #[test]
+fn package_rust_outputs_are_checked_in_their_owning_crates() {
+    let model = ApiModel::load_workspace(&acacia_bindgen::api_sources::workspace_root()).unwrap();
+    let timeline =
+        load_timeline(&acacia_bindgen::api_sources::workspace_root().join(TIMELINE_INPUT));
+    let expected = expected_outputs(&model, &timeline);
+    let root = tempfile::tempdir().unwrap();
+    for (path, content) in &expected {
+        let path = root.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    let generated_dir = Path::new(ENGINE_CSHARP_DIR);
+    assert!(
+        binding_drift(root.path(), &expected, generated_dir)
+            .unwrap()
+            .is_empty()
+    );
+
+    let missing = "crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs";
+    let changed = "crates/acacia-input-ffi/src/ffi_types_input.rs";
+    std::fs::remove_file(root.path().join(missing)).unwrap();
+    std::fs::write(root.path().join(changed), "stale").unwrap();
+    let mut drift = binding_drift(root.path(), &expected, generated_dir).unwrap();
+    drift.sort();
+    assert_eq!(
+        drift,
+        [
+            format!("{changed} (content differs)"),
+            format!("{missing} (missing)")
+        ]
+    );
+}
+
+#[test]
 fn csharp_cleaner_preserves_timeline_generated_files() {
     let root = std::env::temp_dir().join(format!("acacia-bindgen-cleaner-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

@@ -12,11 +12,6 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node/authoring",
 ]
-ffi = [
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-    "acacia-scripting-core/dimension-2d",
-]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -25,7 +20,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 hashbrown = { workspace = true }
@@ -40,12 +34,5 @@ uuid = { workspace = true, features = ["v4"] }
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse"] }
 
-[[test]]
-name = "integration"
-required-features = ["ffi"]
-
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

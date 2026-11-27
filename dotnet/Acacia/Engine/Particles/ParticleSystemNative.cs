@@ -1,20 +1,16 @@
 namespace Acacia.Engine.Particles;
 
 /// <summary>
-/// The native calls shared by the four particle systems: one ABI
-/// (<c>acacia_particle_system_*</c>) that names the component by its system
-/// kind code.
+/// The native calls shared by the particle systems of one dimension: each
+/// dimension's ABI (<c>acacia_particle_system2d_*</c> or
+/// <c>acacia_particle_system3d_*</c>) names the component by its backend code.
 /// </summary>
-internal sealed class ParticleSystemNative
+internal abstract class ParticleSystemNative
 {
-    /// <summary>The ABI system kind code of a <c>CpuParticleSystem2D</c>.</summary>
-    internal const byte Cpu2D = 1;
-    /// <summary>The ABI system kind code of a <c>CpuParticleSystem3D</c>.</summary>
-    internal const byte Cpu3D = 2;
-    /// <summary>The ABI system kind code of a <c>GpuParticleSystem2D</c>.</summary>
-    internal const byte Gpu2D = 3;
-    /// <summary>The ABI system kind code of a <c>GpuParticleSystem3D</c>.</summary>
-    internal const byte Gpu3D = 4;
+    /// <summary>The ABI backend code of a CPU particle system.</summary>
+    internal const byte Cpu = 1;
+    /// <summary>The ABI backend code of a GPU particle system.</summary>
+    internal const byte Gpu = 2;
 
     /// <summary>The ABI event dimension code of a 2D particle system.</summary>
     internal const byte Dimension2D = 1;
@@ -22,19 +18,39 @@ internal sealed class ParticleSystemNative
     internal const byte Dimension3D = 2;
 
     private readonly Entity _entity;
-    private readonly byte _kind;
+    private readonly byte _backend;
     private readonly string _typeName;
 
-    internal ParticleSystemNative(Entity entity, byte kind, string typeName)
+    private protected ParticleSystemNative(Entity entity, byte backend, string typeName)
     {
         _entity = entity;
-        _kind = kind;
+        _backend = backend;
         _typeName = typeName;
     }
 
-    internal Entity Entity => _entity;
-    internal byte Kind => _kind;
+    private protected Entity Entity => _entity;
+    private protected byte Backend => _backend;
     internal string TypeName => _typeName;
+
+    // -- Native calls --------------------------------------------------------
+
+    internal abstract StatusCode NativeGet(nint data);
+    internal abstract StatusCode NativeSet(nint data);
+    internal abstract StatusCode NativeGetStatus(nint status);
+    internal abstract StatusCode NativePlay();
+    internal abstract StatusCode NativePause();
+    internal abstract StatusCode NativeStop(byte behavior);
+    internal abstract StatusCode NativeRestart(byte keepSeed);
+    internal abstract StatusCode NativeClear();
+    internal abstract StatusCode NativeSimulate(float seconds, byte restart);
+    internal abstract StatusCode NativeEmit(uint count);
+    internal abstract StatusCode NativeEmitWith(uint count, nint overrides);
+    internal abstract StatusCode NativeSetParameter(nint name, int length, nint value);
+    internal abstract StatusCode NativeGetParameter(nint name, int length, nint value);
+    internal abstract StatusCode NativeHasParameter(nint name, int length, nint has);
+    internal abstract StatusCode NativeResetParameter(nint name, int length, nint removed);
+    internal abstract StatusCode NativeGetParticles(nint destination, int capacity, nint live);
+    internal abstract StatusCode NativeSetParticles(nint particles, int count, nint written);
 
     // -- Authored fields ---------------------------------------------------
 
@@ -140,7 +156,7 @@ internal sealed class ParticleSystemNative
     internal unsafe FfiParticleSystemStatus Status()
     {
         FfiParticleSystemStatus status;
-        Check(NativeMethods.acacia_particle_system_get_status(_entity, _kind, (nint)(&status)));
+        Check(NativeGetStatus((nint)(&status)));
         return status;
     }
 
@@ -158,25 +174,25 @@ internal sealed class ParticleSystemNative
 
     // -- Playback ------------------------------------------------------------
 
-    internal void Play() => Check(NativeMethods.acacia_particle_system_play(_entity, _kind));
+    internal void Play() => Check(NativePlay());
 
-    internal void Pause() => Check(NativeMethods.acacia_particle_system_pause(_entity, _kind));
+    internal void Pause() => Check(NativePause());
 
     internal void Stop(ParticleStopBehavior behavior)
     {
         EnumGuards.ThrowIfUndefined(behavior, nameof(behavior));
-        Check(NativeMethods.acacia_particle_system_stop(_entity, _kind, (byte)behavior));
+        Check(NativeStop((byte)behavior));
     }
 
     internal void Restart(bool keepSeed) =>
-        Check(NativeMethods.acacia_particle_system_restart(_entity, _kind, keepSeed ? (byte)1 : (byte)0));
+        Check(NativeRestart(keepSeed ? (byte)1 : (byte)0));
 
-    internal void Clear() => Check(NativeMethods.acacia_particle_system_clear(_entity, _kind));
+    internal void Clear() => Check(NativeClear());
 
     internal void Simulate(float seconds, bool restart)
     {
         RuntimeReferenceGuards.RequireNonNegative(seconds, nameof(seconds));
-        Check(NativeMethods.acacia_particle_system_simulate(_entity, _kind, seconds, restart ? (byte)1 : (byte)0));
+        Check(NativeSimulate(seconds, restart ? (byte)1 : (byte)0));
     }
 
     internal void Emit(int count)
@@ -185,7 +201,7 @@ internal sealed class ParticleSystemNative
             throw new ArgumentOutOfRangeException(nameof(count), count, "Emit count cannot be negative.");
         if (count == 0)
             return;
-        Check(NativeMethods.acacia_particle_system_emit(_entity, _kind, (uint)count));
+        Check(NativeEmit((uint)count));
     }
 
     internal unsafe void Emit(int count, in FfiParticleEmitParams overrides)
@@ -195,7 +211,7 @@ internal sealed class ParticleSystemNative
         if (count == 0)
             return;
         fixed (FfiParticleEmitParams* data = &overrides)
-            Check(NativeMethods.acacia_particle_system_emit_with(_entity, _kind, (uint)count, (nint)data));
+            Check(NativeEmitWith((uint)count, (nint)data));
     }
 
     // -- Particle access -----------------------------------------------------
@@ -207,8 +223,7 @@ internal sealed class ParticleSystemNative
         int live;
         fixed (FfiParticle* data = destination)
         {
-            Check(NativeMethods.acacia_particle_system_get_particles(
-                _entity, _kind, (nint)data, destination.Length, (nint)(&live)));
+            Check(NativeGetParticles((nint)data, destination.Length, (nint)(&live)));
         }
         if (live < 0)
             throw new InvalidOperationException($"Native {_typeName} returned a negative particle count.");
@@ -222,8 +237,7 @@ internal sealed class ParticleSystemNative
         int written;
         fixed (FfiParticle* data = particles)
         {
-            Check(NativeMethods.acacia_particle_system_set_particles(
-                _entity, _kind, (nint)data, particles.Length, (nint)(&written)));
+            Check(NativeSetParticles((nint)data, particles.Length, (nint)(&written)));
         }
         return written;
     }
@@ -239,12 +253,12 @@ internal sealed class ParticleSystemNative
     private unsafe FfiParticleSystem Read()
     {
         FfiParticleSystem data;
-        Check(NativeMethods.acacia_particle_system_get(_entity, _kind, (nint)(&data)));
+        Check(NativeGet((nint)(&data)));
         return data;
     }
 
     private unsafe void Write(FfiParticleSystem data) =>
-        Check(NativeMethods.acacia_particle_system_set(_entity, _kind, (nint)(&data)));
+        Check(NativeSet((nint)(&data)));
 
     private TEnum ReadEnum<TEnum>(TEnum value, string property) where TEnum : struct, Enum
     {
