@@ -121,7 +121,7 @@ bench *args:
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
-bundle *args:
+bundle *args: vendor-ready
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
