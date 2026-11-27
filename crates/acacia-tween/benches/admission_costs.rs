@@ -52,7 +52,7 @@ fn prepared(live: u32, mode: u8, offset: f32) -> World {
 }
 
 fn suite(c: &mut Criterion<Instructions>) {
-    if !std::env::args().any(|argument| argument == "--bench") {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_none() {
         return;
     }
     let samples = BenchmarkSamples::require(&["sample-3d-minimal"]).unwrap();
