@@ -341,6 +341,7 @@ _lint-editor *args:
         -p acacia-animation2d-editor \
         -p acacia-animation3d-editor \
         -p acacia-audio-editor \
+        -p acacia-audio-mixer-editor \
         -p acacia-audio-session-editor \
         -p acacia-behavior-editor \
         -p acacia-editor \

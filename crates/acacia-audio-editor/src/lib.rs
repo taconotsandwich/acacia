@@ -19,8 +19,6 @@ pub mod live;
 #[cfg(feature = "shell")]
 pub mod media;
 #[cfg(feature = "shell")]
-pub mod mixer;
-#[cfg(feature = "shell")]
 pub mod music;
 #[cfg(feature = "shell")]
 pub mod preview;

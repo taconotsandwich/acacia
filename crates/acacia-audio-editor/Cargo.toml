@@ -16,6 +16,8 @@ ignored = ["acacia-script-rs"]
 default = ["shell"]
 # The editor windows and the documents they show.
 shell = [
+    "dep:acacia-audio-mixer-editor",
+    "acacia-audio-mixer-editor/shell",
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-audio-mixer",
@@ -68,6 +70,7 @@ timeline = [
 ]
 
 [dependencies]
+acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec" }

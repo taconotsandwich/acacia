@@ -44,6 +44,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
+acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
@@ -187,6 +188,7 @@ editor-package-acacia-audio = [
     "acacia-editor-shaders/acacia-audio",
     "dep:acacia-audio-editor",
     "dep:acacia-audio-session-editor",
+    "dep:acacia-audio-mixer-editor",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",

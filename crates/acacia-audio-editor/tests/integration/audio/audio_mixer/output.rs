@@ -7,7 +7,7 @@ use acacia_audio::{
     AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat,
     AudioStreamBuffering,
 };
-use acacia_audio_editor::mixer::{OutputHost, set_output_host};
+use acacia_audio_mixer_editor::mixer::{OutputHost, set_output_host};
 
 use super::{DIAGNOSTICS, MIXER_PATH, UNDO, mixer_editor};
 use crate::managed_session_turn;

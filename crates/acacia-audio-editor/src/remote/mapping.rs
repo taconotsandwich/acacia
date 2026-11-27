@@ -9,7 +9,7 @@ use acacia_audio::{
 };
 use serde_json::Value;
 
-use crate::mixer::{ParamPlace, param_place};
+use acacia_audio_mixer_editor::mixer::{ParamPlace, param_place};
 
 use super::controls::gain_db;
 

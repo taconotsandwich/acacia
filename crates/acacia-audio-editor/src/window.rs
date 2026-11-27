@@ -4,7 +4,8 @@
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
-use crate::{delivery, event, live, media, mixer, remote, spatial, sync};
+use crate::{delivery, event, live, media, remote, spatial, sync};
+use acacia_audio_mixer_editor::mixer::AudioMixerWindow;
 use acacia_audio_session_editor::document::{self, DocumentDeck, create_asset};
 use acacia_audio_session_editor::live::{LiveLink, LiveStatus};
 
@@ -56,7 +57,7 @@ impl EditorWindow for AudioWindow {
             window.create_document(gui, "New Audio Snapshot", event::snapshot_template)
         })?;
         graph_buttons(gui)?;
-        hub_opens::<mixer::AudioMixerWindow>(gui, "audio-open-mixer")?;
+        hub_opens::<AudioMixerWindow>(gui, "audio-open-mixer")?;
         hub_opens::<sync::GameSyncWindow>(gui, "audio-open-game-syncs")?;
         hub_opens::<spatial::SpatialWindow>(gui, "audio-open-spatial")?;
         hub_opens::<delivery::AudioDeliveryWindow>(gui, "audio-open-delivery")?;

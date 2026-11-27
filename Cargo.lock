@@ -721,6 +721,7 @@ dependencies = [
  "acacia-audio-event-model",
  "acacia-audio-mixer",
  "acacia-audio-mixer-control",
+ "acacia-audio-mixer-editor",
  "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-benchmark-support",
@@ -1078,6 +1079,26 @@ dependencies = [
  "acacia-loader",
  "crossbeam-channel",
  "serde",
+]
+
+[[package]]
+name = "acacia-audio-mixer-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio",
+ "acacia-audio-effects",
+ "acacia-audio-mixer",
+ "acacia-audio-mixer-control",
+ "acacia-audio-session-editor",
+ "acacia-bindgen",
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-script-rs",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1880,6 +1901,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio-editor",
+ "acacia-audio-mixer-editor",
  "acacia-audio-session-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",

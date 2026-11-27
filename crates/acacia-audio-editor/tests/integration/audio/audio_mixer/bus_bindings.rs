@@ -12,7 +12,7 @@ use acacia_audio::{
     AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin,
     AudioState, AutomationTarget, ParameterKind,
 };
-use acacia_audio_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 

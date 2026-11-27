@@ -14,7 +14,7 @@ use super::super::authored::{plan_mixer, set_event_default};
 use super::super::changes::keep;
 use super::*;
 use crate::live::views::mix_edit;
-use crate::mixer::{parse_release_mode, plan_set_window};
+use acacia_audio_mixer_editor::mixer::{parse_release_mode, plan_set_window};
 use acacia_audio_session_editor::document::FieldEdit;
 
 pub(super) const EVENT: &str = r#"type = "acacia.audio.audioevent"

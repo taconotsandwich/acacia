@@ -4,7 +4,7 @@
 use acacia_audio::{AudioEventDefinition, ParameterDefinition, ParameterKind};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
-use crate::mixer::{
+use acacia_audio_mixer_editor::mixer::{
     ParamPlace, SendChoice, bus_chain, param_place, plan_add_send, plan_remove_window,
     plan_set_binding_parameter, plan_set_parameter, plan_set_send, plan_set_vca_volume,
     plan_set_volume, plan_set_window, window_of,

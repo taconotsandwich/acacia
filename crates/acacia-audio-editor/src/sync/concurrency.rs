@@ -8,7 +8,7 @@ use acacia_audio::{AudioConfig, AudioEventDefinition, Instrument, StealingMode};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::mixer::event_group_problems;
+use acacia_audio_mixer_editor::mixer::event_group_problems;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, parse_document,

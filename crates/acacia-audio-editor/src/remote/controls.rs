@@ -9,7 +9,7 @@ use acacia_audio::{
 use acacia_audio_mixer::config::db_to_linear;
 
 use crate::live::views::mix_edit;
-use crate::mixer::parse_release_mode;
+use acacia_audio_mixer_editor::mixer::parse_release_mode;
 
 /// A fader's gain in decibels, to a thousandth: the file need not say more, and a
 /// value played as text reads back as that text. Silence is the fader's floor.
