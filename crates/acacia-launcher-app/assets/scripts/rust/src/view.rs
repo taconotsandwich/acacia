@@ -1,0 +1,76 @@
+//! What the launcher shows: every binding and collection the document reads,
+//! built from the launcher state one region at a time.
+
+use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
+use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+
+use crate::state::LauncherState;
+
+mod inspector;
+mod new_project;
+mod projects;
+
+#[derive(Default)]
+pub struct View {
+    text: Vec<(&'static str, String)>,
+    flags: Vec<(&'static str, bool)>,
+    keys: Vec<(&'static str, &'static str)>,
+    collections: Vec<(&'static str, Vec<UiCollectionRow>)>,
+}
+
+impl View {
+    pub fn from_state(state: &LauncherState) -> Self {
+        let mut view = Self::default();
+        view.text("status", state.status.clone());
+        view.text(
+            "selected-name",
+            state
+                .controller
+                .selection()
+                .map(|project| project.name.clone())
+                .unwrap_or("No selection".into()),
+        );
+        projects::show(&mut view, state);
+        inspector::show(&mut view, state);
+        new_project::show(&mut view, state);
+        view
+    }
+
+    fn text(&mut self, name: &'static str, text: impl Into<String>) {
+        self.text.push((name, text.into()));
+    }
+
+    fn flag(&mut self, name: &'static str, flag: bool) {
+        self.flags.push((name, flag));
+    }
+
+    fn key(&mut self, name: &'static str, key: &'static str) {
+        self.keys.push((name, key));
+    }
+
+    fn rows(&mut self, name: &'static str, rows: Vec<UiCollectionRow>) {
+        self.collections.push((name, rows));
+    }
+
+    pub fn publish(
+        self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        collections: &mut UiCollectionRows,
+    ) {
+        for (name, text) in self.text {
+            let value = commands.text_value(&text);
+            commands.set_binding(document, UiBindingId::from_name(name), value);
+        }
+        for (name, flag) in self.flags {
+            commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(flag));
+        }
+        for (name, key) in self.keys {
+            let value = UiValue::new(UiValueData::CollectionKey(commands.text_key(key)));
+            commands.set_binding(document, UiBindingId::from_name(name), value);
+        }
+        for (name, rows) in self.collections {
+            collections.publish(commands, document, name, rows);
+        }
+    }
+}

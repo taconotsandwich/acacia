@@ -1,0 +1,204 @@
+//! The launcher's actions: the authored action names it answers, and what each
+//! one asks of the launcher state.
+
+use std::path::PathBuf;
+
+use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
+use acacia_launcher::project::ProjectInfo;
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId};
+use acacia_ui_script::{UiActionEvent, arena_str};
+
+use crate::state::{DeleteRequest, FolderTarget, LauncherState};
+
+const COMMANDS: &[&str] = &[
+    "refresh",
+    "new-project",
+    "cancel-create",
+    "template",
+    "package",
+    "apply-root",
+    "browse-root",
+    "browse-external",
+    "add-existing",
+    "create-project",
+    "open-editor",
+    "reveal",
+    "delete-project",
+    "project-select",
+];
+
+/// Apply one UI action, a command or an edited field, to `state`.
+pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
+    match event.payload() {
+        Some(UiActionPayloadData::Command(command)) => {
+            if let Some(name) = COMMANDS
+                .iter()
+                .find(|name| command.action == UiActionId::from_name(name))
+            {
+                if *name == "project-select" {
+                    if let Some(key) = event.item_text_key() {
+                        state.select(key);
+                    }
+                } else {
+                    run(state, name, event.item_text_key());
+                }
+            }
+        }
+        Some(UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
+            if let Some(text) = event.text() {
+                match event.authored_id() {
+                    "project-name" => {
+                        state.project_name = text.into();
+                        state.create_error.clear();
+                    }
+                    "root-input" | "create-root-input" => state.project_root_input = text.into(),
+                    "external-path" => state.external_path = text.into(),
+                    "package-filter" => state.controller.filter_packages(text),
+                    _ => return,
+                }
+                state.revision += 1;
+            }
+        }
+        Some(UiActionPayloadData::Value(_))
+            if matches!(
+                event.changed(),
+                Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+            ) && event.authored_id() == "graphics-backend" =>
+        {
+            let key = event
+                .keys()
+                .and_then(|keys| keys.into_iter().next())
+                .and_then(|key| arena_str(event.arena(), key.text));
+            if let Some(key) = key {
+                state.choose_graphics_backend(key);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Run the command `command`, for the collection item `key` when it came from
+/// one.
+fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
+    state.revision += 1;
+    match command {
+        "refresh" => {
+            state.refresh_window();
+            state.status = "Projects refreshed".into();
+        }
+        "new-project" => {
+            state.project_name.clear();
+            state.create_error.clear();
+            state.project_root_input = state.controller.project_root().display().to_string();
+            state.status = match state.controller.start_create() {
+                Ok(()) => "Choose packages for a new project".into(),
+                Err(error) => format!("Default template failed to load: {error}"),
+            };
+        }
+        "cancel-create" => {
+            state.controller.cancel_create();
+            state.create_error.clear();
+            state.status = "Create canceled".into();
+        }
+        "template" => {
+            if let Some(key) = key {
+                state.status = match state.controller.apply_template(key) {
+                    Ok(()) => format!("Applied {key} template"),
+                    Err(error) => format!("Template failed: {error}"),
+                };
+            }
+        }
+        "package" => {
+            if let Some(key) = key
+                && let Some(row) = state.controller.wizard().rows().iter().find(|row| row.id == key)
+            {
+                let enabled = !row.requested;
+                state.status = if state.controller.toggle_package(key, enabled) {
+                    format!("{} {key}", if enabled { "Selected" } else { "Removed" })
+                } else {
+                    "Package cannot be changed".into()
+                };
+            }
+        }
+        "apply-root" => state.apply_root(PathBuf::from(&state.project_root_input)),
+        "browse-root" => state.request_folder(FolderTarget::Root),
+        "browse-external" => state.request_folder(FolderTarget::External),
+        "add-existing" => {
+            state.status = match state.controller.register(PathBuf::from(&state.external_path)) {
+                Ok(project) => {
+                    state.external_path.clear();
+                    format!("Added {}", project.name)
+                }
+                Err(error) => format!("Add external failed: {error}"),
+            };
+            state.refresh_window();
+        }
+        "create-project" => match state.controller.create(&state.project_name) {
+            Ok(project) => {
+                state.project_name.clear();
+                state.create_error.clear();
+                state.present_projects();
+                state.status = format!("Created {}", project.name);
+            }
+            Err(error) => {
+                state.create_error = format!("Create failed: {error}");
+                state.status = state.create_error.clone();
+            }
+        },
+        "open-editor" => {
+            state.status = match state.controller.open(state.controller.selected_index()) {
+                Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
+                Ok(ProjectOpen::AlreadyOpen) => "Already open in editor".into(),
+                Ok(ProjectOpen::NotStarted(reason)) => format!("Open failed: {reason}"),
+                Err(error) => format!("Open failed: {error}"),
+            };
+            state.refresh_window();
+        }
+        "reveal" => {
+            state.status = match state.controller.reveal(state.controller.selected_index()) {
+                Ok(()) => "Revealed project".into(),
+                Err(error) => format!("Reveal failed: {error}"),
+            };
+            state.refresh_window();
+        }
+        // The open dialog answers for the project it names.
+        "delete-project" if !state.delete_open => {
+            if let Some(project) = state.controller.selection() {
+                let remove = removable_from_list(project.external, project.missing);
+                let trash = movable_to_trash(project.missing);
+                state.delete_request = Some(DeleteRequest {
+                    path: project.path.clone(),
+                    name: project.name.clone(),
+                    message: delete_message(project, remove, trash),
+                    remove,
+                    trash,
+                });
+                state.delete_open = true;
+            }
+            state.present_projects();
+        }
+        _ => {}
+    }
+}
+
+/// What each removal the dialog offers does: Remove from List drops only the
+/// launcher's entry, and Move to Trash moves the folder to the Trash and
+/// drops the entry with it.
+fn delete_message(project: &ProjectInfo, remove: bool, trash: bool) -> String {
+    let (name, path) = (&project.name, project.path.display());
+    match (remove, trash) {
+        (true, true) => format!(
+            "Remove {name} from the list, or move it to Trash?\n\nRemove from List forgets \
+             the project and leaves its folder in place. Move to Trash moves the folder to the \
+             Trash:\n{path}"
+        ),
+        (true, false) => format!(
+            "Remove {name} from the list?\n\nIts folder is missing, so only its entry in the \
+             list goes:\n{path}"
+        ),
+        _ => format!(
+            "Move {name} to Trash?\n\nIts folder moves to the Trash and the project leaves the \
+             list:\n{path}"
+        ),
+    }
+}

@@ -1,0 +1,29 @@
+<html><head><link rel="ui-component" href="tooltip.html"></head><body>
+<template name="package-card">
+  <div class="package-card" data-bind-class="$item.class" data-item-key="$key">
+    <div class="package-bar"></div>
+    <div class="package-labels">
+      <label class="package-name" data-bind-text="$item.name"></label>
+      <label class="package-description" data-bind-text="$item.description" data-bind-visible="$item.package"></label>
+      <label class="package-state" data-bind-text="$item.state" data-bind-visible="$item.package"></label>
+    </div>
+    <button id="package-toggle" class="flat-button package-toggle" data-bind-class="$item.toggle" data-action="package" data-bind-enabled="$item.editable" data-bind-visible="$item.action-visible" focusable="false"><img class="add-icon" src="project://assets/ui/icons/plus-circle.png"><img class="remove-icon" src="project://assets/ui/icons/minus-circle.png"><label data-bind-text="$item.action"></label></button>
+    <ui-use component="bound-tooltip" text="$item.tooltip" anchor="package-toggle"></ui-use>
+  </div>
+</template>
+<template name="template-chip">
+  <button id="template-chip" class="chip" data-bind-class="$item.class" data-item-key="$key" data-action="template" data-bind-text="$item.label" focusable="false"></button>
+</template>
+<ui-component name="new-project">
+  <div class="create" data-bind-visible="create-mode">
+    <div class="create-form">
+      <div class="form-row"><div class="label-field"><label class="field-caption">Project name</label><div id="name-box" class="field-box" data-bind-class="name-box"><input id="project-name" data-bind-value="project-name" placeholder="project-name"></div></div><div class="label-field"><label class="field-caption">Project root</label><div class="field-box"><input id="create-root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button class="flat-button prominent" data-action="apply-root" focusable="false"><label>Apply Root</label></button></div>
+      <label id="create-caption" class="create-caption" data-bind-class="caption-tone" data-bind-text="create-caption"></label>
+    </div>
+    <div class="rule"></div>
+    <div class="bar"><label class="title header-title">Engine Packages</label><label class="dim stretch">acacia.toml</label></div>
+    <div class="bar soft"><label class="dim">Template:</label><div id="templates" class="chips" data-items="templates" data-item-template="template-chip"></div><div class="filter-box"><input id="package-filter" data-bind-value="package-filter" placeholder="Filter packages"></div></div>
+    <div id="packages" data-items="packages" data-item-template="package-card"></div>
+  </div>
+</ui-component>
+</body></html>

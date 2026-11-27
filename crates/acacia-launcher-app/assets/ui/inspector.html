@@ -1,0 +1,16 @@
+<html><head><link rel="ui-component" href="tooltip.html"></head><body>
+<ui-component name="inspector">
+  <div class="bar"><label class="title header-title" data-bind-text="detail-title"></label><label class="dim stretch" data-bind-text="detail-path"></label></div><div class="bar soft">
+    <label id="detail-status" class="dim stretch" data-bind-class="detail-tone" data-bind-text="detail-status"></label>
+    <button id="cancel-create" class="flat-button" data-action="cancel-create" data-bind-visible="create-mode" focusable="false"><label>Cancel</label></button>
+    <button id="create-project" class="flat-button prominent" data-action="create-project" data-bind-enabled="can-create" data-bind-visible="create-mode" focusable="false"><label>Create Project</label></button>
+    <div class="row" data-bind-visible="show-selection-actions"><button id="open-editor" class="flat-button prominent" data-action="open-editor" data-bind-enabled="can-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><label>Open Editor</label></button><button id="reveal" class="flat-button icon" data-action="reveal" focusable="false"><img src="project://assets/ui/icons/folder.png"><ui-use component="tooltip" text="Reveal in Finder"></ui-use></button><button id="delete-project" class="flat-button icon destructive" data-action="delete-project" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Delete project"></ui-use></button></div>
+  </div><div class="browse" data-bind-visible="browse-mode">
+    <label class="detail-body" data-bind-text="detail-body"></label>
+    <div class="fields">
+      <div class="form-row"><div class="label-field"><label class="field-caption">Project root</label><div class="field-box"><input id="root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button id="browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="apply-root" class="flat-button prominent" data-action="apply-root" focusable="false"><label>Apply Root</label></button><div class="label-field graphics-field"><label class="field-caption">Graphics</label><select id="graphics-backend" class="field-box" data-bind-selected-key="graphics-backend"><option id="graphics-native" value="native" data-bind-text="graphics-native"></option><option id="graphics-wgpu" value="wgpu">wgpu</option></select></div></div>
+      <div class="form-row"><div class="label-field"><label class="field-caption">External project</label><div class="field-box"><input id="external-path" data-bind-value="external-path" placeholder="/path/to/project"></div></div><button id="browse-external" class="flat-button icon" data-action="browse-external" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="add-existing" class="flat-button" data-action="add-existing" focusable="false"><img src="project://assets/ui/icons/folder-plus.png"><label>Add Existing</label></button></div>
+    </div>
+  </div>
+</ui-component>
+</body></html>

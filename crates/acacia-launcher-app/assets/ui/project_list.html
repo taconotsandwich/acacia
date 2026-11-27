@@ -1,0 +1,19 @@
+<html><head></head><body>
+<template name="project-card">
+  <button id="project-card" class="project-card" data-bind-class="$item.class" data-item-key="$key" data-action="project-select" focusable="false">
+    <div id="card-body" class="card-body" data-bind-class="$item.validity">
+      <div class="card-bar"></div>
+      <label class="card-name" data-bind-text="$item.name"></label>
+      <label class="card-path" data-bind-text="$item.path"></label>
+      <label class="card-status" data-bind-text="$item.status"></label>
+    </div>
+  </button>
+</template>
+<ui-component name="project-list">
+  <div class="sidebar">
+    <div class="bar cover"><label class="title header-title">Projects</label><label class="dim stretch" data-bind-text="project-root"></label></div>
+    <list-view id="projects" class="cover" data-items="projects" data-item-template="project-card" item-height="48" overscan="3" data-bind-visible="has-projects"></list-view>
+    <div class="empty-projects cover" data-bind-visible="no-projects"><label class="title">No projects yet</label><label class="dim" data-bind-text="empty-projects"></label><button class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><label class="empty-caption" data-bind-text="project-root"></label></div>
+  </div>
+</ui-component>
+</body></html>
