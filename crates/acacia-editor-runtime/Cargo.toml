@@ -490,7 +490,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 # Bakes the shader library the play backend's offscreen player assembly embeds.
 # Mirrors the editor shell's bake so Play and the headless `render_frame` path
 # have the `ShaderVariantCache` the material and UI GPU pipelines require.
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false }
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
 
 [dev-dependencies]
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
