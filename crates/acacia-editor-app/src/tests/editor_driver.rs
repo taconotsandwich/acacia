@@ -243,7 +243,6 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
     compiled.to_bytes()
 }
 
-#[cfg(not(test))]
 pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
     let bytes = compiled_document_bytes(include_str!("../../assets/ui/editor.html"));
     std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())

@@ -35,6 +35,7 @@ use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]
+#[allow(dead_code)]
 mod support;
 use support::*;
 
