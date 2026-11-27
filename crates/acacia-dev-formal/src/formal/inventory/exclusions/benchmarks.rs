@@ -100,11 +100,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-editor example `audio-live` is excluded from libtest correctness evidence because the benchmark registry owns its managed live audio timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-audio-editor",
+        package: "acacia-audio-media-editor",
         target: "grain_timing",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-editor example `grain_timing` is excluded from libtest correctness evidence because the benchmark registry owns its grain timeline timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-media-editor example `grain_timing` is excluded from libtest correctness evidence because the benchmark registry owns its grain timeline timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-editor",
@@ -121,11 +121,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-session-editor example `live_timing` is excluded from libtest correctness evidence because the benchmark registry owns its live audio editor timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-audio-editor",
+        package: "acacia-audio-media-editor",
         target: "media_close",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-editor example `media_close` is excluded from libtest correctness evidence because the benchmark registry owns its audio media close latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-media-editor example `media_close` is excluded from libtest correctness evidence because the benchmark registry owns its audio media close latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-event",

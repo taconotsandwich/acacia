@@ -16,6 +16,7 @@ pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     host_frame(app);
 }
 
+#[cfg(feature = "timeline")]
 pub(crate) fn click_at(app: &mut App, position: [f32; 2]) {
     pointer_frame(app, position, true);
     pointer_frame(app, position, false);

@@ -16,6 +16,8 @@ ignored = ["acacia-script-rs"]
 default = ["shell"]
 # The editor windows and the documents they show.
 shell = [
+    "dep:acacia-audio-media-editor",
+    "acacia-audio-media-editor/shell",
     "dep:acacia-audio-mixer-editor",
     "acacia-audio-mixer-editor/shell",
     "dep:acacia-audio-session-editor",
@@ -30,7 +32,6 @@ shell = [
     "dep:acacia-ui-style",
     "dep:glam",
     "dep:toml",
-    "dep:toml_edit",
     "acacia-audio/analysis",
     "acacia-audio/authoring",
     "acacia-audio/wav",
@@ -48,11 +49,9 @@ benchmarks = ["shell", "dep:acacia-benchmark-support"]
 # enables: audio graphs import only with that package.
 graph = [
     "shell",
-    "dep:acacia-audio-source-graph",
-    "acacia-audio-source-graph/graph-authoring",
+    "acacia-audio-media-editor/graph",
     "dep:acacia-graph-editor",
     "dep:acacia-graph",
-    "acacia-audio/graph-authoring",
     "acacia-editor-rs/graph",
     "acacia-editor-host/editor-package-acacia-graph",
     "acacia-editor-ui/editor-package-acacia-graph",
@@ -61,7 +60,7 @@ graph = [
 # enables.
 timeline = [
     "shell",
-    "dep:acacia-editor",
+    "acacia-audio-media-editor/timeline",
     "dep:acacia-timeline-editor",
     "acacia-timeline-editor/shell",
     "acacia-editor/editor-package-acacia-timeline",
@@ -70,12 +69,12 @@ timeline = [
 ]
 
 [dependencies]
+acacia-audio-media-editor = { path = "../acacia-audio-media-editor", default-features = false, optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
-acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
@@ -84,7 +83,6 @@ acacia-audio-dsp = { path = "../acacia-audio-dsp", optional = true }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio" }
 acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
-acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -97,9 +95,9 @@ glam = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
-toml_edit = { workspace = true, optional = true }
 
 [dev-dependencies]
+toml_edit.workspace = true
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
@@ -156,14 +154,6 @@ required-features = ["benchmarks"]
 [[bench]]
 name = "analysis_draw"
 harness = false
-required-features = ["benchmarks"]
-
-[[example]]
-name = "grain_timing"
-required-features = ["benchmarks", "timeline"]
-
-[[example]]
-name = "media_close"
 required-features = ["benchmarks"]
 
 [[example]]

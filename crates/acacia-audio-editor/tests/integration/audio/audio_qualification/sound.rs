@@ -3,7 +3,7 @@
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_audio::stream::imported::parse_imported_audio;
-use acacia_audio_editor::preview::{
+use acacia_audio_media_editor::preview::{
     AuditionStatus, PreviewCounters, Transport, audition_status, preview_counters,
 };
 use acacia_core::AssetId;

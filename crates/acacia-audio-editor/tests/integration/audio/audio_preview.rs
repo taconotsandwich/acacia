@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use acacia_audio_editor::preview::{
+use acacia_audio_media_editor::preview::{
     Audition, AuditionStatus, PreviewCounters, Transport, audition, audition_status,
     preview_counters,
 };

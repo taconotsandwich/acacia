@@ -4,7 +4,8 @@
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
-use crate::{delivery, event, live, media, remote, spatial, sync};
+use crate::{delivery, event, live, remote, spatial, sync};
+use acacia_audio_media_editor::media;
 use acacia_audio_mixer_editor::mixer::AudioMixerWindow;
 use acacia_audio_session_editor::document::{self, DocumentDeck, create_asset};
 use acacia_audio_session_editor::live::{LiveLink, LiveStatus};
@@ -152,12 +153,12 @@ fn live_line(live: &LiveLink) -> String {
 #[cfg(feature = "graph")]
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
     hub_button(gui, "audio-new-graph", |window, _| {
-        crate::graph::create_graph(window.new_name.trim()).map(|_| ())
+        acacia_audio_media_editor::graph::create_graph(window.new_name.trim()).map(|_| ())
     })?;
     hub_button(gui, "audio-new-empty-graph", |window, _| {
-        crate::graph::create_empty_graph(window.new_name.trim()).map(|_| ())
+        acacia_audio_media_editor::graph::create_empty_graph(window.new_name.trim()).map(|_| ())
     })?;
-    hub_opens::<crate::graph::AudioGraphWindow>(gui, "audio-open-graph")
+    hub_opens::<acacia_audio_media_editor::graph::AudioGraphWindow>(gui, "audio-open-graph")
 }
 
 /// An editor built without the acacia-graph package has no Audio Graph window,

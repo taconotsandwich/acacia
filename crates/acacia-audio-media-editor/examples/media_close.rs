@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_audio_editor::media::{input, midi};
+use acacia_audio_media_editor::media::{input, midi};
 use acacia_benchmark_support::{record_measurement, set_case};
 
 fn main() -> Result<(), String> {

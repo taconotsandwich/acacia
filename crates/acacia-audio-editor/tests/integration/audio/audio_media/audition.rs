@@ -1,7 +1,7 @@
 //! The Clip Audition window over the preview it drives: nothing plays until it
 //! is asked, and a reimport brings a new waveform.
 
-use acacia_audio_editor::preview::{
+use acacia_audio_media_editor::preview::{
     AuditionStatus, PreviewCounters, Transport, audition_status, preview_counters,
 };
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};

@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use acacia_audio_editor::timeline::{ScrubStatus, scrub_status};
+use acacia_audio_media_editor::timeline::{ScrubStatus, scrub_status};
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 use acacia_editor::presentation::{inspector::InspectorRow, options::reference_options};
 use acacia_editor::state::TimelinePanelView;
