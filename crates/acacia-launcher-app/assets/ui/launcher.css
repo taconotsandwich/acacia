@@ -27,8 +27,8 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .flat-button:disabled { background-color: transparent; color: var(--text-faint); }
 .flat-button:disabled img { opacity: 0.5; }
 .flat-button.prominent:disabled { border-color: var(--line-soft); background-color: var(--surface-2); }
-.workspace { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-.sidebar { display: flex; flex-direction: column; width: 340px; flex-shrink: 0; background-color: var(--surface-2); border-right-width: 1px; border-style: solid; border-color: var(--line); }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); flex-grow: 1; min-height: 0; }
+.sidebar { display: flex; flex-direction: column; min-width: 0; background-color: var(--surface-2); border-right-width: 1px; border-style: solid; border-color: var(--line); }
 .cover { margin-right: -1px; }
 #projects { flex-grow: 1; min-height: 0; }
 .project-card { display: flex; flex-direction: column; width: 100%; height: 48px; background-color: var(--surface-2); border-bottom-width: 1px; border-style: solid; border-color: var(--line-soft); pointer-events: auto; }
@@ -47,7 +47,7 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .empty-projects label { width: 100%; height: 20px; flex-shrink: 0; align-content: center; text-align: center; }
 .empty-projects .flat-button { width: 132px; margin: 8px 0 4px; }
 .empty-projects .empty-caption { font-size: 10px; color: var(--text-faint); }
-.details { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; background-color: var(--surface-2); }
+.details { display: flex; flex-direction: column; min-width: 0; background-color: var(--surface-2); }
 .browse, .create { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
 .detail-body { height: 86px; flex-shrink: 0; padding: 8px; line-height: 15px; background-color: var(--surface-0); color: var(--text-dim); white-space: pre-wrap; overflow-wrap: anywhere; border-bottom-width: 1px; border-style: solid; border-color: var(--line-soft); }
 .fields { display: flex; flex-direction: column; flex-shrink: 0; padding: 8px; gap: 6px; }

@@ -12,6 +12,7 @@ use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands};
 
 mod native_dialogs;
 
@@ -31,12 +32,19 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     app.add_resource(
         LauncherState::new(LauncherController::new(store, loaded.config, manifest), templates).with_waker(waker),
     );
-    app.world
-        .resource_mut::<acacia_window::WindowCommands>()
-        .set_title("Acacia Launcher");
-    app.world
-        .resource_mut::<acacia_window::WindowCommands>()
-        .set_min_size_for(acacia_window::PRIMARY_WINDOW_ID, Some([760, 480]));
+    open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }
+
+/// Open the launcher filling the screen, and never smaller than the project
+/// list beside the inspector needs.
+fn open_window(window: &mut WindowCommands) {
+    window.set_title("Acacia Launcher");
+    window.set_min_size_for(PRIMARY_WINDOW_ID, Some([960, 600]));
+    window.set_maximized_for(PRIMARY_WINDOW_ID, true);
+}
+
+#[cfg(test)]
+#[path = "tests/lib/mod.rs"]
+mod tests;

@@ -10,6 +10,8 @@ mod inspector;
 mod new_project;
 #[path = "launcher/parity.rs"]
 mod parity;
+#[path = "launcher/projects.rs"]
+mod projects;
 
 use acacia_app::App;
 use acacia_core::Entity;
