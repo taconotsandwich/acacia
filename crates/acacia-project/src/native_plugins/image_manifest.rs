@@ -26,6 +26,8 @@ pub(super) fn render(
             "play-backend"
         };
         child_features.push(backend.to_owned());
+        // Play accepts both node dimensions even when no render package is on.
+        child_features.extend(["dimension-2d", "dimension-3d"].map(str::to_owned));
         child_features.extend(acacia_engine_packages::cargo_features_for_packages(
             acacia_engine_packages::CargoFeatureContext::PlayChild,
             &project
