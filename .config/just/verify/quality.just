@@ -33,7 +33,7 @@ quality-dependency-contract:
 
 # managed ABI generated-artifact parity
 [private, group("quality")]
-[metadata("id=quality.managed-abi-contract", "timeout=300", "host=per-host", "resource=acacia-bindgen-bin", "kind=nextest", "needs=cargo-nextest,node")]
+[metadata("id=quality.managed-abi-contract", "timeout=300", "host=dev-only-host", "resource=acacia-bindgen-bin", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
@@ -89,7 +89,7 @@ quality-cargo-deny:
 
 # ratcheted mutation-score floor for the pinned render scope
 [private, group("quality")]
-[metadata("id=quality.mutation-score", "timeout=3600", "host=per-host", "needs=cargo-mutants")]
+[metadata("id=quality.mutation-score", "timeout=3600", "host=dev-only-host", "needs=cargo-mutants")]
 quality-mutation-score:
     cargo run -p acacia-dev-check --locked -- mutants render
 

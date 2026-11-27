@@ -7,4 +7,4 @@ pub mod matrix;
 mod selections;
 
 #[path = "cargo_hack/platforms.rs"]
-mod platforms;
+pub(crate) mod platforms;

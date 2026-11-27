@@ -1,6 +1,6 @@
 # GPU particle kernels against the CPU backend, in 3D and 2D
 [private, group("gpu")]
-[metadata("id=gpu.particle-parity", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.particle-parity", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -9,7 +9,7 @@ gpu-particle-parity:
 
 # Check VFX collisions against scene depth.
 [private, group("gpu")]
-[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -54,7 +54,7 @@ gpu-tilemap-frame-upload:
 
 # Terrain2D painter order and mapped normals
 [private, group("gpu")]
-[metadata("id=gpu.terrain2d", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.terrain2d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -72,7 +72,7 @@ gpu-light2d-plugin:
 
 # Tilemap3D chunks drawn as static instance batches
 [private, group("gpu")]
-[metadata("id=gpu.tilemap3d", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.tilemap3d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

@@ -66,7 +66,7 @@ formal-reachability-tilemap-collision-regeneration:
 
 # compile the reviewed render pass cost benchmark configuration
 [private, group("quality")]
-[metadata("id=formal.reachability.render-pass-costs", "timeout=740", "host=per-host")]
+[metadata("id=formal.reachability.render-pass-costs", "timeout=740", "host=dev-only-host")]
 formal-reachability-render-pass-costs:
     cargo check --locked -p acacia-shader-aot --bench render_pass_costs --features gpu-timings
 

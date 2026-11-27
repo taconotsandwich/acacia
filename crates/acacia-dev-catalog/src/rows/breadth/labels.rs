@@ -8,7 +8,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::{cargo_selection::command_selection, step_catalog::CatalogStep};
+use crate::{
+    cargo_hack::platforms::supports_windows, cargo_selection::command_selection,
+    step_catalog::CatalogStep,
+};
 
 use super::{Capability, Host, Row, RowKind};
 
@@ -32,6 +35,10 @@ pub(super) fn label(
             continue;
         };
         let packages = command_selection(&row.args)?.cargo.packages;
+        let mut windows = true;
+        for package in &packages {
+            windows &= supports_windows(package)?;
+        }
         let mut after_host_step = false;
         for id in row.waits {
             let host = hosts
@@ -45,6 +52,8 @@ pub(super) fn label(
                 .any(|package| MAC_ONLY_PACKAGES.contains(package))
         {
             Host::MacOsAarch64
+        } else if !windows {
+            Host::DevOnlyHost
         } else if libtest.capability.probe().is_some()
             || after_host_step
             || packages.is_empty()

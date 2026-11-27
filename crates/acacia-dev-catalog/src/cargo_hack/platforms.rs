@@ -1,7 +1,7 @@
 // Host authoring, import, packaging and developer tools support macOS/Linux.
 // Runtime libraries, their macros and runtime probes retain Windows coverage.
 // Keep this exhaustive: a new workspace member needs an explicit support choice.
-pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
+pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
     match package {
         "acacia-acceptance"
         | "acacia-api-manifest"

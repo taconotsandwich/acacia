@@ -44,7 +44,19 @@ fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Optio
             .find(|(prefix, _)| target.starts_with(prefix))
             .map(|(_, label)| format!("pins `--target {target}`, a `{label}` target"));
     }
-    let packages = cargo
+    let packages = selected_packages(cargo);
+    if packages.is_empty() {
+        return Some("names no package and pins no --target".to_owned());
+    }
+    let found = packages
+        .iter()
+        .filter_map(|package| cfgs.get(*package).map(|cfg| format!("{package} {cfg}")))
+        .collect::<Vec<_>>();
+    (!found.is_empty()).then(|| found.join("; "))
+}
+
+fn selected_packages<'a>(cargo: &[&'a str]) -> Vec<&'a str> {
+    cargo
         .iter()
         .zip(cargo.iter().skip(1))
         .filter(|&(flag, _)| matches!(*flag, "-p" | "--package"))
@@ -54,15 +66,40 @@ fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Optio
                 .iter()
                 .filter_map(|arg| arg.strip_prefix("--package=")),
         )
-        .collect::<Vec<_>>();
-    if packages.is_empty() {
-        return Some("names no package and pins no --target".to_owned());
+        .collect()
+}
+
+#[test]
+fn named_steps_for_development_crates_require_a_development_host() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let inventory = CargoInventory::workspace(&root).unwrap();
+    let mut findings = Vec::new();
+    for step in named_steps(&root).unwrap() {
+        if !matches!(step.host.as_str(), "any" | "per-host") {
+            continue;
+        }
+        let args = step.args();
+        let cargo = args.split(|arg| *arg == "--").next().unwrap_or_default();
+        let selected = if step.program() == "cargo" {
+            selected_packages(cargo)
+        } else {
+            Vec::new()
+        };
+        for package in selected
+            .into_iter()
+            .chain(step.packages.iter().map(String::as_str))
+            .filter(|package| inventory.packages.contains_key(*package))
+        {
+            if !crate::cargo_hack::platforms::supports_windows(package).unwrap() {
+                findings.push(format!("{}: {package}", step.id));
+            }
+        }
     }
-    let found = packages
-        .iter()
-        .filter_map(|package| cfgs.get(*package).map(|cfg| format!("{package} {cfg}")))
-        .collect::<Vec<_>>();
-    (!found.is_empty()).then(|| found.join("; "))
+    assert!(
+        findings.is_empty(),
+        "steps for unsupported Windows crates need a development host:\n{}",
+        findings.join("\n")
+    );
 }
 
 /// Why an `any` step's result depends on a step it runs after, given each

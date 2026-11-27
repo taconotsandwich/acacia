@@ -33,7 +33,7 @@ fn row(package: &'static str, capability: Capability, waits: &'static [&'static 
 
 fn labelled(row: Row) -> Result<(Host, &'static [&'static str]), String> {
     let cfgs = BTreeMap::from([(
-        "fixture-winit".to_owned(),
+        "acacia-winit".to_owned(),
         "tests `cfg(unix)` in src/lib.rs".to_owned(),
     )]);
     let mut fixture = catalog_step("fixture.worker", None, &["cargo", "build"]);
@@ -49,29 +49,29 @@ fn labelled(row: Row) -> Result<(Host, &'static [&'static str]), String> {
 fn a_row_runs_once_unless_its_result_can_differ_by_host() {
     let any = Ok((Host::Any, &["any"][..]));
     let per_host = Ok((Host::PerHost, &["host"][..]));
-    assert_eq!(labelled(row("fixture-ecs", Capability::None, &[])), any);
+    assert_eq!(labelled(row("acacia-ecs", Capability::None, &[])), any);
     assert_eq!(
         labelled(row(
-            "fixture-ecs",
+            "acacia-ecs",
             Capability::DotnetToolchain,
             &["fixture.tool"]
         )),
         any
     );
     assert_eq!(
-        labelled(row("fixture-winit", Capability::None, &[])),
+        labelled(row("acacia-winit", Capability::None, &[])),
         per_host
     );
     assert_eq!(
-        labelled(row("fixture-ecs", Capability::GpuAdapter, &[])),
+        labelled(row("acacia-ecs", Capability::GpuAdapter, &[])),
         per_host
     );
     assert_eq!(
-        labelled(row("fixture-ecs", Capability::AudioOutputDevice, &[])),
+        labelled(row("acacia-ecs", Capability::AudioOutputDevice, &[])),
         per_host
     );
     assert_eq!(
-        labelled(row("fixture-ecs", Capability::None, &["fixture.worker"])),
+        labelled(row("acacia-ecs", Capability::None, &["fixture.worker"])),
         per_host
     );
 }
@@ -80,7 +80,7 @@ fn a_row_runs_once_unless_its_result_can_differ_by_host() {
 fn a_row_that_needs_an_apple_platform_runs_on_the_mac() {
     let mac = Ok((Host::MacOsAarch64, &["macos"][..]));
     assert_eq!(
-        labelled(row("fixture-winit", Capability::MetalToolchain, &[])),
+        labelled(row("acacia-winit", Capability::MetalToolchain, &[])),
         mac
     );
     for package in MAC_ONLY_PACKAGES {
@@ -90,6 +90,6 @@ fn a_row_that_needs_an_apple_platform_runs_on_the_mac() {
 
 #[test]
 fn a_row_cannot_wait_for_an_unknown_step() {
-    let error = labelled(row("fixture-ecs", Capability::None, &["fixture.missing"])).unwrap_err();
+    let error = labelled(row("acacia-ecs", Capability::None, &["fixture.missing"])).unwrap_err();
     assert!(error.contains("fixture.missing"), "{error}");
 }

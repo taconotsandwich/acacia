@@ -30,7 +30,7 @@ fast-complexity:
 
 # wgpu external texture ban
 [private, group("fast")]
-[metadata("id=fast.external-texture", "timeout=900", "host=per-host")]
+[metadata("id=fast.external-texture", "timeout=900", "host=dev-only-host")]
 fast-external-texture:
     cargo run -p acacia-dev-check --locked -- external-texture
 
@@ -136,7 +136,7 @@ fast-windows-jobserver:
 
 # CLI help, version, and failure output contracts
 [private, group("fast")]
-[metadata("id=fast.cli-command-output", "timeout=1200", "host=per-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
+[metadata("id=fast.cli-command-output", "timeout=1200", "host=dev-only-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-command-output:
@@ -144,7 +144,7 @@ fast-cli-command-output:
 
 # acacia build lighting writes probe volume data beside the scene
 [private, group("fast")]
-[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest", "needs=cargo-nextest", "packages=acacia-rendering3d")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest", "packages=acacia-rendering3d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
@@ -197,7 +197,7 @@ fast-script-rs-persistence-tests:
 
 # default-feature import format contracts
 [private, group("fast")]
-[metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest", "packages=every")]
+[metadata("id=fast.import-format-contracts", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=every")]
 fast-import-format-contracts:
     cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
 
@@ -210,7 +210,7 @@ fast-import-cli-worker-imports: import-fixture-worker
 
 # sprite atlas option rejection contract
 [private, group("fast")]
-[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
@@ -265,7 +265,7 @@ fast-editor-host-tests: import-fixture-worker editor-managed-declarations
 
 # managed source ownership regression tests
 [private, group("fast")]
-[metadata("id=fast.managed-source-tests", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.managed-source-tests", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-source-tests:
@@ -273,7 +273,7 @@ fast-managed-source-tests:
 
 # editor managed engine assembly sniff
 [private, group("fast")]
-[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-engine-sniff:
@@ -301,7 +301,7 @@ fast-runtime-plugin-embedded-host:
 
 # editor runtime in a native plugin embedded host, as the editor app links it
 [private, group("fast")]
-[metadata("id=fast.editor-runtime-plugin-embedded-host", "timeout=900", "host=per-host")]
+[metadata("id=fast.editor-runtime-plugin-embedded-host", "timeout=900", "host=dev-only-host")]
 fast-editor-runtime-plugin-embedded-host:
     cargo check -p acacia-editor-runtime --features acacia-runtime/native-plugin-embedded --locked
 
@@ -505,13 +505,13 @@ fast-test-framework-host-docs:
 
 # project test framework documentation tests
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-runner-docs", "timeout=1200", "host=per-host")]
+[metadata("id=fast.test-framework-runner-docs", "timeout=1200", "host=dev-only-host")]
 fast-test-framework-runner-docs:
     cargo test --locked -p acacia-test-runner --no-default-features --doc
 
 # project test worker transport, selection, and report contracts
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-runner", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest,node")]
+[metadata("id=fast.test-framework-runner", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-runner:

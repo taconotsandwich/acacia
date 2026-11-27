@@ -32,7 +32,7 @@ tilemap-viewport-end-to-end:
 
 # tilemap collision integration tests
 [private, group("tilemap")]
-[metadata("id=tilemap.collision-integration", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest", "packages=acacia-tilemap,acacia-physics2d")]
+[metadata("id=tilemap.collision-integration", "timeout=240", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest", "packages=acacia-tilemap,acacia-physics2d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
@@ -88,7 +88,7 @@ tilemap-tilemap3d-node:
 
 # Tilemap3D chunk colliders under rapier
 [private, group("tilemap")]
-[metadata("id=tilemap.tilemap3d-collision", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest", "packages=acacia-tilemap3d,acacia-physics3d")]
+[metadata("id=tilemap.tilemap3d-collision", "timeout=240", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest", "packages=acacia-tilemap3d,acacia-physics3d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-collision:
