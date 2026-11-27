@@ -448,43 +448,6 @@ pub(crate) fn build_adjacency(polygons: &mut [NavMeshPolygon3D]) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Retriangulation entry point for runtime obstacle carving
-// ---------------------------------------------------------------------------
-
-/// Retriangulate a polygon outline into convex polygons and append them to the
-/// supplied `polygons` / `area_ids` slices, building adjacency for the new
-/// polygons. Exposed to the runtime obstacle-carving branch which uses the
-/// same merge logic when re-tessellating boundary regions.
-pub(crate) fn retriangulate_polygons(
-    outline_indices: &[u32],
-    vertices: &[Vec3],
-    max_verts: usize,
-    area_id: u8,
-    polygons: &mut Vec<NavMeshPolygon3D>,
-    area_ids: &mut Vec<u8>,
-) {
-    let triangles = ear_clip(outline_indices, vertices);
-    let mut tri_polys: Vec<Vec<u32>> = triangles
-        .into_iter()
-        .map(|t| vec![t[0], t[1], t[2]])
-        .collect();
-    merge_polygons(&mut tri_polys, vertices, max_verts.clamp(3, 6));
-    for poly_verts in tri_polys {
-        let mut pol = NavMeshPolygon3D::default();
-        for (slot, &v) in poly_verts.iter().enumerate() {
-            if slot < 6 {
-                pol.vertex_indices[slot] = v;
-            }
-        }
-        pol.vertex_count = poly_verts.len().min(6) as u8;
-        pol.area = area_id;
-        polygons.push(pol);
-        area_ids.push(area_id);
-    }
-    build_adjacency(polygons);
-}
-
 #[cfg(test)]
 #[path = "../tests/bake/mesh/mod.rs"]
 mod tests;

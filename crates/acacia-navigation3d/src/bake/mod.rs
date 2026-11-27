@@ -16,7 +16,6 @@
 //! pass runs). Off-mesh links pass through unchanged.
 
 pub(crate) mod carve;
-pub(crate) mod clip;
 pub(crate) mod contour;
 pub(crate) mod detail;
 pub mod incremental;
