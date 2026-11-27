@@ -57,7 +57,7 @@ fn bootstrap_cmake() -> Tool {
     }
 }
 
-/// Expand the real install call without downloading or installing anything.
+/// Expand the real receipt check without downloading or installing anything.
 /// This reads the installer's pins and executable layout rather than copying
 /// either authority into the test.
 fn install_call(host: &str, tool: &str) -> Option<Tool> {
@@ -76,7 +76,7 @@ fn install_call(host: &str, tool: &str) -> Option<Tool> {
         .unwrap()
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .filter(|row| row["cmd"] == "acacia_local_install")
+        .filter(|row| row["cmd"] == "acacia_local_ready")
         .collect::<Vec<_>>();
     if calls.is_empty() {
         assert!(
@@ -90,7 +90,7 @@ fn install_call(host: &str, tool: &str) -> Option<Tool> {
     assert_eq!(args[0], tool);
     Some(Tool {
         version: args[1].as_str().unwrap().to_owned(),
-        executable: args[7].as_str().unwrap().to_owned(),
+        executable: args[3].as_str().unwrap().to_owned(),
     })
 }
 

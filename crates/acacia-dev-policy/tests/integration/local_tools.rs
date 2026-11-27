@@ -19,11 +19,15 @@ impl Fixture {
         };
         let script = fixture.path("workspace/.config/vendor/tools.cmake");
         fs::create_dir_all(script.parent().unwrap()).unwrap();
-        fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/vendor/tools.cmake"),
-            &script,
-        )
-        .unwrap();
+        for name in ["tools.cmake", "local-tool.cmake", "pkgconf.cmake"] {
+            fs::copy(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../.config/vendor")
+                    .join(name),
+                script.parent().unwrap().join(name),
+            )
+            .unwrap();
+        }
         fs::create_dir(fixture.path("mirror")).unwrap();
         fixture.archive(
             "dotnet-sdk-1.0.0-linux-x64.tar.gz",
@@ -53,13 +57,16 @@ impl Fixture {
              jq-windows-amd64-sha256 = \"{}\"\n\
              node = \"1.0.0\"\n\
              node-linux-x64-sha256 = \"{}\"\n\
-             node-win-x64-sha256 = \"{}\"\n",
+             node-win-x64-sha256 = \"{}\"\n\
+             pkgconf = \"1.0.0\"\n\
+             pkgconf-source-sha256 = \"{}\"\n",
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
+            sha256("jq-linux-amd64"),
         );
         fs::write(fixture.path("workspace/.config/dev-tools.toml"), pins).unwrap();
         let mut sdk = "schema = 1\nsdk_version = \"1.0.0\"\n".to_owned();
@@ -267,6 +274,35 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
     assert_success(&output);
     assert!(String::from_utf8_lossy(&output.stdout).contains("Skip chrome-for-testing"));
     assert!(!fixture.path("local/chrome-for-testing").exists());
+}
+
+#[test]
+fn pkgconf_is_a_noop_on_linux_and_windows_in_both_modes() {
+    let fixture = Fixture::new();
+    for host in ["linux-x64", "win-x64"] {
+        for check in [
+            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
+            "-DACACIA_LOCAL_CHECK_ONLY=ON",
+        ] {
+            assert_success(&fixture.run(host, &["-DACACIA_LOCAL_TOOLS=pkgconf", check]));
+            assert!(!fixture.path("local/pkgconf").exists());
+        }
+    }
+}
+
+#[test]
+fn pkgconf_check_only_reports_the_missing_source_build_without_writing() {
+    let fixture = Fixture::new();
+    let output = fixture.run(
+        "osx-arm64",
+        &[
+            "-DACACIA_LOCAL_TOOLS=pkgconf",
+            "-DACACIA_LOCAL_CHECK_ONLY=ON",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("pkgconf 1.0.0: missing or stale"));
+    assert!(!fixture.path("local").exists());
 }
 
 #[cfg(not(target_os = "macos"))]
