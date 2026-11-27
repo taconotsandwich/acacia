@@ -63,6 +63,8 @@ Read the skill before acting in that situation.
 
 - Before editing code, planning a refactor or crate split, touching Cargo
   manifests, or committing: read `.agents/skills/acacia-change/SKILL.md`.
+- Before adding, renaming or reviewing a public Rust, C# or C ABI name, or
+  designing a system's API: read `.agents/skills/acacia-api/SKILL.md`.
 - Before committing, after rebasing, or when asked whether a change passes:
   read `.agents/skills/acacia-verify/SKILL.md`.
 - When a check, CI run or row is red, flaky or timing out: read
