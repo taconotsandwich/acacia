@@ -126,7 +126,7 @@ net-node-asset-ffi:
 
 # generated browser world bridge
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.browser-bindings", "timeout=600", "host=per-host", "kind=libtest")]
+[metadata("id=net.browser-bindings", "timeout=600", "host=dev-only-host", "kind=libtest")]
 net-browser-bindings:
     cargo test --locked -p acacia-bindgen --lib emit_web_bridge
 

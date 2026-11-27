@@ -1,6 +1,6 @@
 # build target and profile contract tests
 [private, group("release")]
-[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-build-target-profile-contracts:
@@ -8,7 +8,7 @@ release-build-target-profile-contracts:
 
 # desktop bundle contract tests
 [private, group("release")]
-[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-desktop-bundle-contracts:
@@ -34,13 +34,13 @@ release-editor-build-streaming:
 
 # release minimal CLI build
 [private, group("release")]
-[metadata("id=release.cli-minimal-build", "timeout=600", "host=per-host")]
+[metadata("id=release.cli-minimal-build", "timeout=600", "host=dev-only-host")]
 release-cli-minimal-build:
     cargo build -p acacia-cli --release --no-default-features --locked
 
 # release default-feature CLI build
 [private, group("release")]
-[metadata("id=release.cli-default-build", "timeout=900", "host=per-host", "packages=every")]
+[metadata("id=release.cli-default-build", "timeout=900", "host=dev-only-host", "packages=every")]
 release-cli-default-build:
     cargo build -p acacia-cli --release --locked
 

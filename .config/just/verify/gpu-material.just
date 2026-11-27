@@ -1,6 +1,6 @@
 # Probe-volume atlas texels and table uploaded for indirect lighting
 [private, group("gpu")]
-[metadata("id=gpu.lighting-indirect", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.lighting-indirect", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -9,7 +9,7 @@ gpu-lighting-indirect:
 
 # Area, sphere, spot and sun lights on PBR surfaces against their integrated light, and the clusters
 [private, group("gpu")]
-[metadata("id=gpu.lighting-direct", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.lighting-direct", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

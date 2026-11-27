@@ -1,18 +1,18 @@
 # import CLI default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=per-host")]
+[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=dev-only-host")]
 isolation-import-cli-default-check:
     cargo check --all-targets -p acacia-import-cli --locked
 
 # import CLI default-feature unsupported-format negative test
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=per-host", "kind=libtest")]
+[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=dev-only-host", "kind=libtest")]
 isolation-import-cli-default-negative-test:
     cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension --locked -- --exact
 
 # import default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-default-check", "timeout=600", "host=per-host")]
+[metadata("id=isolation.import-default-check", "timeout=600", "host=dev-only-host")]
 isolation-import-default-check:
     cargo check --all-targets -p acacia-import --locked
 
@@ -84,19 +84,19 @@ isolation-cloth-runtime-build:
 
 # gltf no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.gltf-featureless-build", "timeout=300", "host=any")]
+[metadata("id=isolation.gltf-featureless-build", "timeout=300", "host=dev-only-host")]
 isolation-gltf-featureless-build:
     cargo build -p acacia-gltf --no-default-features --locked
 
 # fbx no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.fbx-featureless-build", "timeout=300", "host=any")]
+[metadata("id=isolation.fbx-featureless-build", "timeout=300", "host=dev-only-host")]
 isolation-fbx-featureless-build:
     cargo build -p acacia-fbx --no-default-features --locked
 
 # obj no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.obj-featureless-build", "timeout=300", "host=any")]
+[metadata("id=isolation.obj-featureless-build", "timeout=300", "host=dev-only-host")]
 isolation-obj-featureless-build:
     cargo build -p acacia-obj --no-default-features --locked
 

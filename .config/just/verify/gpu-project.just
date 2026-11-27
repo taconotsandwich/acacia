@@ -68,7 +68,7 @@ gpu-runtime-present:
 
 # UI composition, text, and atlas pixel contracts
 [private, group("gpu")]
-[metadata("id=gpu.ui-pixels", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.ui-pixels", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -113,7 +113,7 @@ gpu-host-model-thumbnails:
 
 # scripting FFI GPU readback and texture contracts
 [private, group("gpu")]
-[metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=acacia-acceptance-bin,gpu", "kind=libtest", "packages=acacia-rendering")]
+[metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=acacia-acceptance-bin,gpu", "kind=libtest", "packages=acacia-rendering")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

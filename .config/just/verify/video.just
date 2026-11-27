@@ -1,7 +1,7 @@
 # video fixture generator, built before the playback core tests: their
 # large-fixture test runs it with `cargo run` under a 120 second limit while
 # the rest of the suite decodes, so that run must only find it fresh
-[private, metadata("id=video.fixture-generator", "timeout=900", "host=per-host")]
+[private, metadata("id=video.fixture-generator", "timeout=900", "host=dev-only-host")]
 video-fixture-generator:
     cargo build --locked -p acacia-video-fixtures
 
@@ -11,7 +11,7 @@ video-playback-core: video-fixture-generator
     cargo test -p acacia-video --locked
 
 # video decode backend conformance
-[private, metadata("id=video.decode-conformance", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
+[private, metadata("id=video.decode-conformance", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-decode-conformance:
@@ -28,7 +28,7 @@ video-videotoolbox-registry:
     cargo test -p acacia-video-videotoolbox --test integration a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d --locked -- --ignored --exact --nocapture
 
 # video importer tests
-[private, metadata("id=video.importer", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[private, metadata("id=video.importer", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
@@ -42,7 +42,7 @@ video-packed-lifecycle:
     cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --nocapture
 
 # Packaged fixture identity and captured-frame correctness.
-[private, metadata("id=video.packaged-contract", "timeout=3600", "host=per-host", "probe=packed-player-host,gpu-adapter-any,audio-output-device", "resource=gpu,audio-device", "kind=libtest", "packages=acacia-video")]
+[private, metadata("id=video.packaged-contract", "timeout=3600", "host=dev-only-host", "probe=packed-player-host,gpu-adapter-any,audio-output-device", "resource=gpu,audio-device", "kind=libtest", "packages=acacia-video")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

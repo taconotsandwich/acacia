@@ -90,7 +90,7 @@ gpu-temporal-aa:
 
 # Kept textures reaching the next frame of their camera view
 [private, group("gpu")]
-[metadata("id=gpu.temporal-views", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.temporal-views", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -99,7 +99,7 @@ gpu-temporal-views:
 
 # Luminance each camera view measures for automatic exposure
 [private, group("gpu")]
-[metadata("id=gpu.auto-exposure", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.auto-exposure", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -108,7 +108,7 @@ gpu-auto-exposure:
 
 # Volumetric fog applied to the lit scene by each pixel's depth
 [private, group("gpu")]
-[metadata("id=gpu.volumetric-fog", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.volumetric-fog", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -117,7 +117,7 @@ gpu-volumetric-fog:
 
 # Volumetric fog builds its pipelines on the first frame only, run alone
 [private, group("gpu")]
-[metadata("id=gpu.volumetric-fog-builds", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.volumetric-fog-builds", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -135,7 +135,7 @@ gpu-render2d-camera-jobs:
 
 # 2D frame preparation and viewport pixel contracts
 [private, group("gpu")]
-[metadata("id=gpu.render2d-frame", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render2d-frame", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -144,7 +144,7 @@ gpu-render2d-frame:
 
 # 3D geometry and lighting pixel contracts on wgpu and the native backend
 [private, group("gpu")]
-[metadata("id=gpu.render3d-bindings", "timeout=1200", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render3d-bindings", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -153,7 +153,7 @@ gpu-render3d-bindings:
 
 # Pipeline ownership, device reuse and scene warm-up
 [private, group("gpu")]
-[metadata("id=gpu.pipeline-cache", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.pipeline-cache", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -190,7 +190,7 @@ gpu-render3d-mesh-lightmap-uv:
 
 # Check per-frame render pass contracts.
 [private, group("gpu")]
-[metadata("id=gpu.frame-passes", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.frame-passes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -199,7 +199,7 @@ gpu-frame-passes:
 
 # Check retained render pass contracts.
 [private, group("gpu")]
-[metadata("id=gpu.kept-passes", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.kept-passes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -208,7 +208,7 @@ gpu-kept-passes:
 
 # Check render output capture contracts.
 [private, group("gpu")]
-[metadata("id=gpu.capture-outputs", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.capture-outputs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -217,7 +217,7 @@ gpu-capture-outputs:
 
 # Check render graph volume contracts.
 [private, group("gpu")]
-[metadata("id=gpu.graph-volumes", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.graph-volumes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -226,7 +226,7 @@ gpu-graph-volumes:
 
 # Check render output sizing.
 [private, group("gpu")]
-[metadata("id=gpu.output-sizing", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.output-sizing", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -234,7 +234,7 @@ gpu-output-sizing:
     cargo test -p acacia-shader-aot --test integration --locked -- output_sizing::
 # Resident static instance rendering contracts
 [private, group("gpu")]
-[metadata("id=gpu.static-instances", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.static-instances", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

@@ -75,6 +75,7 @@ pub enum Host {
     Any,
     /// Every host, whose results can differ, so each runs it.
     PerHost,
+    DevOnlyHost,
     NoStd,
     LinuxX86_64,
     MacOsAarch64,
@@ -159,6 +160,7 @@ impl Host {
         match self {
             Self::Any => "any",
             Self::PerHost => "per-host",
+            Self::DevOnlyHost => "dev-only-host",
             Self::NoStd => "no-std",
             Self::LinuxX86_64 => "linux-x86_64",
             Self::MacOsAarch64 => "macos-aarch64",

@@ -111,14 +111,14 @@ behavior-identity-stale-completion:
 
 # Behavior identity: a command for another graph revision
 [private, group("behavior")]
-[metadata("id=behavior.identity.graph-revision", "timeout=600", "host=per-host", "kind=libtest")]
+[metadata("id=behavior.identity.graph-revision", "timeout=600", "host=dev-only-host", "kind=libtest")]
 [metadata("packages=every", "resource=acacia-acceptance-bin")]
 behavior-identity-graph-revision:
     cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-behavior,acacia-graph --test integration inspection::behavior::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
 
 # Behavior identity: an inspection row of an older revision
 [private, group("behavior")]
-[metadata("id=behavior.identity.inspection-revision", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=behavior.identity.inspection-revision", "timeout=600", "host=dev-only-host", "kind=libtest")]
 behavior-identity-inspection-revision:
     cargo test --locked -p acacia-graph-editor --features behavior --lib behavior_inspector::tests::a_row_of_an_older_revision_moves_nothing -- --exact
 
