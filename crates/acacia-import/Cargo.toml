@@ -22,7 +22,6 @@ default = [
     "acacia-rendering2d",
     "acacia-animation2d",
     "acacia-tilemap",
-    "acacia-import-aseprite",
     "acacia-lighting2d",
     "acacia-post",
     "acacia-rendering3d",
@@ -143,11 +142,6 @@ acacia-import-obj = [
     "dep:acacia-obj",
     "acacia-obj/mesh",
 ]
-acacia-import-aseprite = [
-    "acacia-rendering2d",
-    "acacia-tilemap",
-    "dep:acacia-aseprite",
-]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
@@ -216,7 +210,6 @@ acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-audio-import = { path = "../acacia-audio-import", optional = true }
 acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
-acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }

@@ -52,7 +52,6 @@ _lint-runtime *args:
         -p acacia-api-desc \
         -p acacia-api-manifest \
         -p acacia-app \
-        -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
         -p acacia-audio-codec \

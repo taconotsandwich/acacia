@@ -229,20 +229,6 @@ shader_aot_feature_entries = ["dep:acacia-tilemap", "dep:acacia-tilemap-shader-a
 acceptance_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render"]
 
 [[packages]]
-id = "acacia-import-aseprite"
-display_name = "Aseprite Import"
-description = "Editor and build-time import for native Aseprite documents."
-kind = "optional"
-domain = "tooling"
-requires = ["acacia-rendering2d", "acacia-tilemap"]
-crates = ["acacia-aseprite"]
-runtime_features = []
-import_features = ["acacia-import-aseprite"]
-editor_features = ["editor-package-acacia-import-aseprite"]
-editor_app_features = ["editor-package-acacia-import-aseprite"]
-import_feature_entries = ["dep:acacia-aseprite"]
-
-[[packages]]
 id = "acacia-lighting2d"
 display_name = "2D Lighting"
 description = "Opt-in 2D lights, shadow casters, normal-mapped sprites, and the Light2D fullscreen pass."

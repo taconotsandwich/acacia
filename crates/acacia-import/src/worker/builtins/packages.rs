@@ -39,11 +39,6 @@ const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
 const PACKAGE_IMPORT_FBX: &str = "acacia-import-fbx";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-obj"))]
 const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
-#[cfg(all(
-    any(test, feature = "import-worker"),
-    feature = "acacia-import-aseprite"
-))]
-const PACKAGE_IMPORT_ASEPRITE: &str = "acacia-import-aseprite";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-terrain3d"))]
 const PACKAGE_TERRAIN: &str = "acacia-terrain3d";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-tilemap3d"))]
@@ -85,8 +80,6 @@ pub(super) fn register_enabled_importers(
     register_fbx_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-import-obj")]
     register_obj_importer(registry, &package_enabled);
-    #[cfg(feature = "acacia-import-aseprite")]
-    register_aseprite_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
     if package_enabled(PACKAGE_AUDIO) {
         acacia_audio_import::register(registry);
@@ -113,7 +106,6 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",
         feature = "acacia-import-obj",
-        feature = "acacia-import-aseprite",
         feature = "acacia-audio",
         feature = "acacia-video",
         feature = "acacia-terrain3d",
@@ -261,19 +253,6 @@ fn register_obj_importer(
 ) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
         acacia_obj::register(registry);
-    }
-}
-
-#[cfg(all(
-    any(test, feature = "import-worker"),
-    feature = "acacia-import-aseprite"
-))]
-fn register_aseprite_importer(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if package_enabled(PACKAGE_IMPORT_ASEPRITE) {
-        registry.register_builtin(acacia_aseprite::AsepriteImporter);
     }
 }
 

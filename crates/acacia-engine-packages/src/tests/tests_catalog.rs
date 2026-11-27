@@ -130,24 +130,6 @@ fn timeline_includes_audio_track_dependency() {
 }
 
 #[test]
-fn aseprite_import_is_an_independent_tooling_package() {
-    let resolved = resolve_engine_packages(["acacia-import-aseprite"]).unwrap();
-    assert!(resolved.contains("acacia-rendering"));
-    assert!(resolved.contains("acacia-rendering2d"));
-    assert!(resolved.contains("acacia-import-aseprite"));
-    assert!(!resolved.contains("acacia-animation2d"));
-    assert!(runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
-    assert!(server_runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
-    let spec = package_spec("acacia-import-aseprite").unwrap();
-    assert!(spec.runtime_feature_entries.is_empty());
-    assert!(spec.server_runtime_features.is_empty());
-    assert_eq!(
-        cargo_features_for_package(CargoFeatureContext::Import, "acacia-import-aseprite"),
-        ["acacia-import-aseprite"]
-    );
-}
-
-#[test]
 fn platform_build_package_registers_no_target_by_itself() {
     let resolved = resolve_engine_packages([PLATFORM_BUILD_PACKAGE]).unwrap();
     assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
@@ -274,7 +256,6 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(two_d.packages.contains("acacia-rendering2d"));
     assert!(two_d.packages.contains("acacia-animation2d"));
     assert!(two_d.packages.contains("acacia-rendering"));
-    assert!(two_d.packages.contains("acacia-import-aseprite"));
     assert!(!two_d.packages.contains("acacia-timeline"));
     assert!(!two_d.packages.contains("acacia-rendering3d"));
     let three_d_leaks = two_d

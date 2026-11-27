@@ -21,7 +21,6 @@ default = [
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-animation2d",
     "editor-package-acacia-tilemap",
-    "editor-package-acacia-import-aseprite",
     "editor-package-acacia-lighting2d",
     "editor-package-acacia-post",
     "editor-package-acacia-rendering3d",
@@ -55,10 +54,6 @@ default = [
 editor-package-acacia-input = [
     "dep:acacia-input",
     "acacia-input/authoring",
-]
-editor-package-acacia-import-aseprite = [
-    "editor-package-acacia-rendering2d",
-    "editor-package-acacia-tilemap",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",

@@ -88,7 +88,7 @@ fn reverse_sampling_uses_each_frames_authored_duration() {
 }
 
 #[test]
-fn ping_pong_repeat_counts_match_aseprite_directional_traversals() {
+fn ping_pong_repeat_counts_match_directional_traversals() {
     let offsets = [0.0, 1.0, 2.0, 3.0, 4.0];
     assert_eq!(
         playback_repeat_duration(&offsets, 1, PlaybackDirection::PingPong),
@@ -129,7 +129,7 @@ fn ping_pong_repeat_counts_match_aseprite_directional_traversals() {
 }
 
 #[test]
-fn ping_pong_reverse_repeat_counts_match_aseprite_directional_traversals() {
+fn ping_pong_reverse_repeat_counts_match_directional_traversals() {
     let offsets = [0.0, 1.0, 2.0, 3.0, 4.0];
     assert_eq!(
         playback_repeat_duration(&offsets, 1, PlaybackDirection::PingPongReverse),

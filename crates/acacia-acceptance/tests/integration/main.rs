@@ -131,21 +131,10 @@ mod animation2d_audio;
 mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
-// The editor registering and editing a source the Aseprite importer reads,
-// with the import worker fixture its project uses.
-#[cfg(all(
-    unix,
-    feature = "acacia-editor",
-    feature = "acacia-import-aseprite",
-    feature = "import-worker-fixtures"
-))]
-mod aseprite_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
 mod graph_animation3d_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]
 mod graph_audio;
-#[cfg(all(feature = "harness", feature = "acacia-import-aseprite"))]
-mod import_aseprite_catalog;
 #[cfg(all(feature = "harness", feature = "acacia-rendering3d"))]
 mod import_baked_lighting;
 #[cfg(all(
