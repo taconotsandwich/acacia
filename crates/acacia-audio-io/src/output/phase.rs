@@ -48,7 +48,7 @@ pub(super) use timestamp::HostTime;
 pub(crate) const DEVICE_ID: &str = "phase:default";
 pub(crate) const DEVICE_NAME: &str = "PHASE system output";
 
-pub(crate) fn available() -> bool {
+pub fn available() -> bool {
     acacia_audio_mixer::backend::phase::available()
 }
 

@@ -18,7 +18,12 @@ fn refused_fixtures() -> Vec<(String, String, String)> {
     let mut fixtures = std::fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| path.is_file())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .extension()
+                    .is_some_and(|extension| extension == "acaciadata")
+        })
         .map(|path| {
             let text = std::fs::read_to_string(&path).unwrap();
             let header = toml::from_str::<toml::Table>(&text).unwrap();

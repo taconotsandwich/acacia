@@ -36,6 +36,24 @@ pub enum Input {
 }
 
 impl Input {
+    fn canonicalized(&self) -> std::io::Result<Self> {
+        match self {
+            Self::File(path) => {
+                let path = std::path::absolute(path)?;
+                match (path.parent(), path.file_name()) {
+                    // Keep the leaf name: replacements and removals must match
+                    // even when the file does not exist anymore.
+                    (Some(parent), Some(name)) => Ok(Self::File(parent.canonicalize()?.join(name))),
+                    _ => Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "a watched file must have a file name",
+                    )),
+                }
+            }
+            Self::Tree(path) => Ok(Self::Tree(path.canonicalize()?)),
+        }
+    }
+
     /// Editors save by replacing a file, which ends a watch on the file itself, so
     /// a file is watched through its directory.
     fn watched(&self) -> Option<(&Path, RecursiveMode)> {
@@ -109,6 +127,10 @@ fn run_until_stopped(
     inputs: &[Input],
     stop: &AtomicBool,
 ) -> Result<(), CliError> {
+    let inputs = inputs
+        .iter()
+        .map(Input::canonicalized)
+        .collect::<std::io::Result<Vec<_>>>()?;
     let watch_error =
         |error: notify::Error| CliError::Other(format!("cannot watch files: {error}"));
     let mut watcher = EventWatcher::new(QUIET).map_err(watch_error)?;
@@ -126,7 +148,7 @@ fn run_until_stopped(
             if stop.load(Ordering::SeqCst) {
                 break None;
             }
-            if let Some(path) = changed_input(&watcher, inputs) {
+            if let Some(path) = changed_input(&watcher, &inputs) {
                 break Some(path);
             }
             if running && child_has_exited(&mut child)? {

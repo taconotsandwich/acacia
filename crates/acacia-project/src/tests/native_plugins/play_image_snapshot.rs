@@ -146,6 +146,7 @@ fn retained_host_survives_relocation_and_checks_its_new_source_tree() {
     let parent = tempfile::tempdir().unwrap();
     let relocated = parent.path().join("relocated");
     fs::rename(destination.path(), &relocated).unwrap();
+    let relocated = relocated.canonicalize().unwrap();
     assert_eq!(
         retained_host(&relocated).unwrap(),
         relocated.join(host_name())

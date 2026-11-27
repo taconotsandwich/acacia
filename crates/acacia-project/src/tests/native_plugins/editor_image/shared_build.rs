@@ -47,7 +47,7 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
         return;
     }
 
-    let root = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     for name in ["first", "second"] {
         let project = root.path().join(name);
         std::fs::create_dir_all(project.join("plugin")).unwrap();
