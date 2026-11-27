@@ -110,6 +110,12 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
             assert!(defaults.contains_key(&key), ".env is missing {key}");
         }
+        if suffix == "MACOS" {
+            for purpose in ["PKG_CONFIG", "PKG_CONFIG_PATH"] {
+                let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
+                assert!(defaults.contains_key(&key), ".env is missing {key}");
+            }
+        }
         let mut installed = tools
             .iter()
             .filter_map(|tool| install_call(&host, tool).map(|call| (tool.as_str(), call)))
@@ -150,6 +156,12 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     assert!(relative.is_empty(), "{key}");
                 } else if key.starts_with("ACACIA_LOCAL_CHROME_FOR_TESTING_PATH_") {
                     assert_eq!(tool, "chrome-for-testing");
+                    assert_eq!(relative, call.executable, "{key}: executable drift");
+                } else if key.starts_with("ACACIA_LOCAL_PKG_CONFIG_PATH_") {
+                    assert_eq!(tool, "ffmpeg");
+                    assert_eq!(relative, "lib/pkgconfig");
+                } else if key.starts_with("ACACIA_LOCAL_PKG_CONFIG_") {
+                    assert_eq!(tool, "pkgconf");
                     assert_eq!(relative, call.executable, "{key}: executable drift");
                 } else {
                     panic!("unknown local tool variable: {key}");

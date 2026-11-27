@@ -1,9 +1,11 @@
 # Lint runtime, editor, dev or cli; fmt, unsafe and taffy check source policies; --quick skips dependencies.
 [group("quality")]
-lint *args:
+lint *args: (local-ready "pkgconf" "ffmpeg")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} lint "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     scope=all
     quick=false
     case "${1-}" in runtime|editor|dev|cli|fmt|unsafe|taffy) scope=$1; shift ;; esac

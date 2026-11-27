@@ -72,7 +72,19 @@ cygpath() {
     }
 
     fn command(&self, os: &str) -> Command {
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
+        self.shell(
+            os,
+            r#"
+before=$PATH
+. "$1"
+acacia_local_env "$2"
+printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TESTING_PATH-unset}"
+"#,
+        )
+    }
+
+    fn shell(&self, os: &str, script: &str) -> Command {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
         let mut command = super::line_endings::bash_command();
         for (key, _) in std::env::vars_os() {
             if key.to_string_lossy().starts_with("ACACIA_LOCAL_") {
@@ -80,17 +92,8 @@ cygpath() {
             }
         }
         command
-            .args([
-                "-ec",
-                r#"
-before=$PATH
-. "$1"
-acacia_local_env "$2"
-printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TESTING_PATH-unset}"
-"#,
-                "local-env",
-            ])
-            .arg(slashed(&script))
+            .args(["-ec", script, "local-env"])
+            .arg(slashed(&source))
             .arg(slashed(&self.dir.path().join("checkout")))
             .env("BASH_ENV", slashed(&self.dir.path().join("startup.sh")))
             .env("LOCAL_OS", os)
@@ -99,6 +102,8 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("ACACIA_CHECK_UNIT")
             .env_remove("ACACIA_CHROME_FOR_TESTING_PATH")
             .env_remove("DOTNET_ROOT")
+            .env_remove("PKG_CONFIG")
+            .env_remove("PKG_CONFIG_PATH")
             .stdin(Stdio::null());
         command
     }
@@ -182,6 +187,61 @@ fn another_pin_or_an_unreceipted_folder_never_counts() {
     let output = stdout(checkout.command("Linux"));
     assert!(output.starts_with(&format!("{local}/dotnet/1.0.0:{local}/jq/4.0.0:\n")));
     assert!(!output.contains("node/"));
+}
+
+#[test]
+fn macos_selects_local_pkgconf_and_prepends_only_receipted_ffmpeg_metadata() {
+    let checkout = Checkout::new();
+    let root = checkout.dir.path().join("checkout");
+    let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
+    defaults += "ACACIA_LOCAL_PKG_CONFIG_MACOS=pkgconf/5.0.0/bin/pkg-config\n\
+                 ACACIA_LOCAL_PKG_CONFIG_PATH_MACOS=ffmpeg/6.0.0/lib/pkgconfig\n";
+    fs::write(root.join(".env"), defaults).unwrap();
+    for prefix in ["pkgconf/5.0.0", "ffmpeg/6.0.0"] {
+        fs::create_dir_all(checkout.local().join(prefix)).unwrap();
+        fs::write(
+            checkout.local().join(prefix).join(".acacia-local"),
+            "receipt",
+        )
+        .unwrap();
+    }
+    let script = r#". "$1"
+acacia_local_env "$2"
+printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
+"#;
+    let local = slashed(&checkout.local());
+    let mut macos = checkout.shell("Darwin", script);
+    macos.env("PKG_CONFIG_PATH", "/host/pkgconfig");
+    assert_eq!(
+        stdout(macos),
+        format!(
+            "{local}/pkgconf/5.0.0/bin/pkg-config\n{local}/ffmpeg/6.0.0/lib/pkgconfig:/host/pkgconfig\n"
+        )
+    );
+    fs::remove_file(checkout.local().join("ffmpeg/6.0.0/.acacia-local")).unwrap();
+    let mut missing = checkout.shell("Darwin", script);
+    missing.env("PKG_CONFIG_PATH", "/host/pkgconfig");
+    assert_eq!(
+        stdout(missing),
+        format!("{local}/pkgconf/5.0.0/bin/pkg-config\n/host/pkgconfig\n")
+    );
+    for (os, unit) in [
+        ("Linux", false),
+        ("MINGW64_NT-10.0", false),
+        ("Darwin", true),
+    ] {
+        let mut other = checkout.shell(os, script);
+        other
+            .env("PKG_CONFIG", "/host/pkg-config")
+            .env("PKG_CONFIG_PATH", "/host/pkgconfig");
+        if os.starts_with("MINGW") {
+            other.env("ACACIA_LOCAL_ROOT", "C:/local");
+        }
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/pkg-config\n/host/pkgconfig\n");
+    }
 }
 
 #[cfg(unix)]

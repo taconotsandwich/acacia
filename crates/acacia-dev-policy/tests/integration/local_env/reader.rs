@@ -10,23 +10,8 @@ impl Checkout {
     }
 
     fn read(&self, script: &str) -> Command {
-        let command = self.command("Linux");
-        let args = command
-            .get_args()
-            .skip(3)
-            .map(std::ffi::OsStr::to_os_string)
-            .collect::<Vec<_>>();
-        let mut reader = super::super::line_endings::bash_command();
-        reader.args(["-ec", script, "reader"]).args(args);
-        for (key, value) in command.get_envs() {
-            if let Some(value) = value {
-                reader.env(key, value);
-            } else {
-                reader.env_remove(key);
-            }
-        }
+        let mut reader = self.shell("Linux", script);
         reader.env("ACACIA_CHECK_UNIT", "1").env_remove("ENV_PROBE");
-        reader.stdin(Stdio::null());
         reader
     }
 

@@ -62,7 +62,7 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq")
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
@@ -126,10 +126,12 @@ bench *args:
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
-bundle *args: vendor-ready
+bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-dev-bundle --locked --features acacia-ui,scripting-rs -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
