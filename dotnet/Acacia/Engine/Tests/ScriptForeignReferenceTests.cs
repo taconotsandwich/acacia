@@ -145,6 +145,31 @@ public sealed class ScriptForeignReferenceTests
     }
 
     [Fact]
+    public void The_end_of_a_callback_with_an_attached_foreign_link_allocates_nothing()
+    {
+        const int warmCallbacks = 8;
+        const int measuredCallbacks = 16;
+        var storage = new Storage { Attachment = Attached };
+        _ = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
+
+        for (int callback = 0; callback < warmCallbacks; callback++)
+        {
+            ScriptOwnerCache.BeginImplicitWriteBatch();
+            ScriptOwnerCache.EndImplicitWriteBatch();
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int callback = 0; callback < measuredCallbacks; callback++)
+        {
+            ScriptOwnerCache.BeginImplicitWriteBatch();
+            ScriptOwnerCache.EndImplicitWriteBatch();
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void A_script_change_and_an_outside_change_to_other_fields_both_survive_a_callback()
     {
         var storage = new Storage { Power = 4, Label = "loaded", Attachment = Attached };

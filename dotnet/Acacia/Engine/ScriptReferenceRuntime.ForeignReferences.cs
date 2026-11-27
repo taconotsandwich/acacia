@@ -68,7 +68,9 @@ public static partial class ScriptReferenceRuntime
     private static readonly Dictionary<Type, ForeignReferenceAdapter> AdaptersByStorageType = new();
     private static readonly ConditionalWeakTable<object, ForeignLink> LinksByForeign = new();
     private static readonly ConditionalWeakTable<IAcaciaReferenceObject, ForeignLink> LinksByStorage = new();
+    private static readonly List<WeakReference<ForeignLink>> ForeignLinksForSync = new();
     private static bool s_hasForeignLinks;
+    private static int s_foreignLinkGeneration;
 
     /// <summary>
     /// Registers <typeparamref name="TStorage"/>, a class this assembly generated and wove, as
@@ -193,9 +195,10 @@ public static partial class ScriptReferenceRuntime
     {
         if (!Volatile.Read(ref s_hasForeignLinks))
             return;
-        foreach (KeyValuePair<object, ForeignLink> entry in LinksByForeign)
+        int generation = Volatile.Read(ref s_foreignLinkGeneration);
+        var nextLink = 0;
+        while (TakeForeignLinkForSync(generation, ref nextLink) is { } link)
         {
-            ForeignLink link = entry.Value;
             if (link.Storage.AcaciaReferenceAttachment.IsAttached)
                 link.Sync();
         }
@@ -215,8 +218,30 @@ public static partial class ScriptReferenceRuntime
             AdaptersByStorageType.Clear();
             LinksByForeign.Clear();
             LinksByStorage.Clear();
+            ForeignLinksForSync.Clear();
+            Interlocked.Increment(ref s_foreignLinkGeneration);
             Volatile.Write(ref s_hasForeignLinks, false);
         }
+    }
+
+    private static ForeignLink? TakeForeignLinkForSync(int generation, ref int nextLink)
+    {
+        lock (ForeignGate)
+        {
+            if (generation != s_foreignLinkGeneration)
+                return null;
+            while (nextLink < ForeignLinksForSync.Count)
+            {
+                WeakReference<ForeignLink> weakLink = ForeignLinksForSync[nextLink];
+                if (weakLink.TryGetTarget(out ForeignLink? link))
+                {
+                    nextLink++;
+                    return link;
+                }
+                ForeignLinksForSync.RemoveAt(nextLink);
+            }
+        }
+        return null;
     }
 
     private static ForeignLink? LinkOfForeign(object? value)
@@ -246,6 +271,7 @@ public static partial class ScriptReferenceRuntime
     {
         LinksByForeign.AddOrUpdate(link.Foreign, link);
         LinksByStorage.AddOrUpdate(link.Storage, link);
+        ForeignLinksForSync.Add(new WeakReference<ForeignLink>(link));
         Volatile.Write(ref s_hasForeignLinks, true);
     }
 }
