@@ -1,10 +1,6 @@
 #[test]
 fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_behaviors() {
-    let dir = std::env::temp_dir().join(format!(
-        "acacia_named_field_map_{}_{}",
-        std::process::id(),
-        std::thread::current().name().unwrap_or("test")
-    ));
+    let dir = std::env::temp_dir().join(format!("acacia_named_field_map_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let current_id = xxhash_rust::xxh64::xxh64(b"Game.Current", 0);
