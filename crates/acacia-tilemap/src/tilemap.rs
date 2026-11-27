@@ -288,6 +288,19 @@ impl Tilemap2D {
         self.cells.get_tile(cell)
     }
 
+    pub fn cell_has_navigation(&self, cell: IVec2, tileset: &Tileset) -> bool {
+        self.get_tile(cell)
+            .tile_id()
+            .is_some_and(|id| self.tile_has_navigation(id, tileset))
+    }
+
+    pub fn tile_has_navigation(&self, tile_id: u32, tileset: &Tileset) -> bool {
+        usize::try_from(tile_id)
+            .ok()
+            .and_then(|id| tileset.tiles.get(id))
+            .is_some_and(|def| def.navigation.is_some())
+    }
+
     /// Set the tile at `cell`. A tile outside the bounds grows them to hold
     /// it; clearing a cell outside them changes nothing. Fails only when the
     /// grown bounds cannot be held, see [`TilemapBoundsError`].

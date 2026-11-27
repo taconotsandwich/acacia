@@ -36550,6 +36550,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Whether the cell holds a tile with navigation. Requires a loaded tileset and sees the calling script's deferred tile writes. Empty cells return false.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_navigation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_cell_has_navigation_native(Entity entity, int x, int y, IntPtr out_has_navigation);
+
+    internal static StatusCode acacia_tilemap_cell_has_navigation(Entity entity, int x, int y, IntPtr out_has_navigation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_cell_has_navigation_native(entity, x, y, out_has_navigation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_cell_has_navigation_native(entity, x, y, out_has_navigation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_cell_has_navigation", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Whether a tileset tile definition has navigation. Requires a loaded tileset; out-of-range ids fail with InvalidArgument.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_navigation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_has_navigation_native(Entity entity, int tile_id, IntPtr out_has_navigation);
+
+    internal static StatusCode acacia_tilemap_tile_has_navigation(Entity entity, int tile_id, IntPtr out_has_navigation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_has_navigation_native(entity, tile_id, out_has_navigation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_has_navigation_native(entity, tile_id, out_has_navigation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_has_navigation", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

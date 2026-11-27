@@ -34,9 +34,10 @@ pub use codec::{
 
 mod cells;
 pub use cells::{
-    acacia_tilemap_cell_has_collision, acacia_tilemap_compress_bounds,
-    acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection, acacia_tilemap_get_tile,
-    acacia_tilemap_resize_bounds, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+    acacia_tilemap_cell_has_collision, acacia_tilemap_cell_has_navigation,
+    acacia_tilemap_compress_bounds, acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection,
+    acacia_tilemap_get_tile, acacia_tilemap_resize_bounds, acacia_tilemap_set_tile,
+    acacia_tilemap_tile_has_collision, acacia_tilemap_tile_has_navigation,
 };
 
 mod properties;
@@ -59,6 +60,7 @@ acacia_scripting_core::domain_ffi_exports! {
     domain: "tilemap",
     exports: [
         acacia_tilemap_cell_has_collision,
+        acacia_tilemap_cell_has_navigation,
         acacia_tilemap_compress_bounds,
         acacia_tilemap_get_cell_bounds,
         acacia_tilemap_get_projection,
@@ -75,6 +77,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap_tile_data_resize_bounds,
         acacia_tilemap_tile_data_set_tile,
         acacia_tilemap_tile_has_collision,
+        acacia_tilemap_tile_has_navigation,
         acacia_tilemap_tile_property_bool,
         acacia_tilemap_tile_property_f64,
         acacia_tilemap_tile_property_i64,

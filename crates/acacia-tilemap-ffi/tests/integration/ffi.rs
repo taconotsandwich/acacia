@@ -35,6 +35,7 @@ use crate::slot::Slot;
 
 mod bounds;
 mod codec;
+mod navigation;
 mod properties;
 
 fn setup_world() -> World {

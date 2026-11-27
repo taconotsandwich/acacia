@@ -4405,6 +4405,8 @@ acacia_status_code acacia_tilemap_get_tile(acacia_entity entity, int32_t x, int3
 acacia_status_code acacia_tilemap_set_tile(acacia_entity entity, int32_t x, int32_t y, int32_t tile_id);
 acacia_status_code acacia_tilemap_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
+acacia_status_code acacia_tilemap_cell_has_navigation(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_navigation);
+acacia_status_code acacia_tilemap_tile_has_navigation(acacia_entity entity, int32_t tile_id, uint8_t* out_has_navigation);
 acacia_status_code acacia_tilemap_tile_property_bool(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_value, uint8_t* out_found);
 acacia_status_code acacia_tilemap_tile_property_i64(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, int64_t* out_value, uint8_t* out_found);
 acacia_status_code acacia_tilemap_tile_property_f64(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, double* out_value, uint8_t* out_found);

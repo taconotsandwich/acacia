@@ -278,3 +278,56 @@ pub extern "C" fn acacia_tilemap_tile_has_collision(
         StatusCode::Ok
     })
 }
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap_cell_has_navigation(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    out_has_navigation: Out<'_, u8>,
+) -> StatusCode {
+    if out_has_navigation.is_null() {
+        return report("out_has_navigation", ArgError::Null { len: None });
+    }
+    with_tilemap(entity, |world, e, tilemap| {
+        let tileset = match loaded_tileset(world, tilemap) {
+            Ok(tileset) => tileset,
+            Err(status) => return status,
+        };
+        let cell = IVec2::new(x, y);
+        let has = if is_deferred() {
+            observed_tile(e, tilemap, cell)
+                .tile_id()
+                .is_some_and(|id| tilemap.tile_has_navigation(id, &tileset))
+        } else {
+            tilemap.cell_has_navigation(cell, &tileset)
+        };
+        out_has_navigation.write(u8::from(has));
+        StatusCode::Ok
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap_tile_has_navigation(
+    entity: FfiEntity,
+    tile_id: i32,
+    out_has_navigation: Out<'_, u8>,
+) -> StatusCode {
+    if out_has_navigation.is_null() {
+        return report("out_has_navigation", ArgError::Null { len: None });
+    }
+    with_tilemap(entity, |world, _, tilemap| {
+        let tileset = match loaded_tileset(world, tilemap) {
+            Ok(tileset) => tileset,
+            Err(status) => return status,
+        };
+        let id = match checked_tile_id(&tileset, tile_id) {
+            Ok(id) => id,
+            Err(status) => return status,
+        };
+        out_has_navigation.write(u8::from(tilemap.tile_has_navigation(id, &tileset)));
+        StatusCode::Ok
+    })
+}
