@@ -1,0 +1,230 @@
+//! A running game takes the imports the editor publishes while it runs: Play
+//! mounts the generation it entered with, and a refresh mounts the newest.
+
+use acacia_editor_play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor_runtime::test_support::write_test_manifest;
+use acacia_node::{NodeFile, create_node, save_world_node};
+use std::path::Path;
+use std::sync::Arc;
+use uuid::Uuid;
+
+use acacia_asset::{
+    AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
+    ProjectImportStore,
+};
+use acacia_core::AssetId;
+
+const HUD_PATH: &str = "assets/ui/hud.html";
+
+/// The bytes an import writes for `markup`. Play mounts the compiled document
+/// the importer staged, so the fixture stages exactly that.
+pub(super) fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document(HUD_PATH, markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
+/// Put `markup` on disk and publish it as the import of document `id` that
+/// Play will find.
+pub(super) fn publish_ui_document(project: &Path, id: AssetId, markup: &str) {
+    let source = project.join(HUD_PATH);
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(&source, markup).unwrap();
+    let type_name = "acacia.uicore.compileduidocument";
+    let target = ImportTarget::editor();
+    let mut write = ProjectImportStore::begin_write(project).unwrap();
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+        "schema = 1\n\n[[assets]]\nid = \"{id}\"\npath = \"{HUD_PATH}\"\nkey = \"project://{HUD_PATH}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+    ))
+    .unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(format!("{id}.uidocdata"));
+    std::fs::write(&staged, compiled_ui_document(markup)).unwrap();
+    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+    let object_sha256 = prepared.outputs().next().unwrap().object_sha256().clone();
+    let action = ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            id,
+            AssetKey::project(HUD_PATH).unwrap(),
+            acacia_asset::hash_file(&source).unwrap(),
+        )
+        .unwrap(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        target.clone(),
+        ImporterActionIdentity::new(
+            "ui-document",
+            "v1",
+            "v1",
+            "acacia-ui",
+            "acacia-test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    write
+        .manifest_mut(&target)
+        .upsert(ImportRecord {
+            action,
+            outputs: vec![ManifestOutput {
+                asset_id: id,
+                subasset: None,
+                type_name: type_name.to_string(),
+                object_sha256,
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+}
+
+fn hud(element: &str) -> String {
+    format!("<!doctype html><html><body><div id=\"{element}\">Score</div></body></html>")
+}
+
+/// The element ids the running game's one canvas holds, of those asked about.
+fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
+    let snapshots = backend.ui_canvas_snapshots().unwrap();
+    let [snapshot] = snapshots.as_slice() else {
+        return Vec::new();
+    };
+    let mut mirrored = acacia_ui::MountedUiInstance::new(
+        Arc::new(
+            acacia_ui::CompiledUiDocument::from_bytes(&compiled_ui_document(
+                "<html><body></body></html>",
+            ))
+            .unwrap(),
+        ),
+        None,
+    );
+    acacia_ui::snapshot::restore(&mut mirrored, &snapshot.presentation).unwrap();
+    elements
+        .iter()
+        .filter(|element| mirrored.element_handle(element).is_some())
+        .map(|element| (*element).to_owned())
+        .collect()
+}
+
+fn step_until_shown(backend: &mut RuntimePlayBackend, element: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        backend.step(1).unwrap();
+        if shown(backend, &["first", "second"]) == [element] {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the canvas never showed {element}: {:?}",
+            shown(backend, &["first", "second"])
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let id = AssetId::new();
+    publish_ui_document(project.path(), id, &hud("first"));
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&ui_canvas_world(id), project.path()).unwrap();
+    step_until_shown(&mut backend, "first");
+
+    publish_ui_document(project.path(), id, &hud("second"));
+    for _ in 0..10 {
+        backend.step(1).unwrap();
+    }
+    assert_eq!(
+        shown(&backend, &["first", "second"]),
+        ["first"],
+        "Play holds the generation it entered with until it is refreshed"
+    );
+
+    backend.refresh_imports().unwrap();
+    step_until_shown(&mut backend, "second");
+    backend.exit().unwrap();
+}
+
+fn ui_canvas_world(document: AssetId) -> NodeFile {
+    let mut app = RuntimePlayBackend::build_app();
+    let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
+    app.world.assign_id(entity);
+    app.world.add_component(
+        entity,
+        acacia_ui::UICanvas {
+            document: acacia_loader::Handle::<acacia_ui::CompiledUiDocument>::new(document),
+            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [1280.0, 720.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+        },
+    );
+    save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
+        .expect("world should serialize")
+}
+
+#[test]
+fn enter_hydrates_ui_documents_for_live_play_snapshots() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let asset_id = AssetId::new();
+    let markup = "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>";
+    publish_ui_document(project.path(), asset_id, markup);
+
+    let world = ui_canvas_world(asset_id);
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+    backend.step(1).unwrap();
+
+    {
+        let world = backend.play_session().unwrap().world();
+        let server = world.resource::<acacia_loader::AssetServer>();
+        let imported = server
+            .load_key::<acacia_ui::CompiledUiDocument>("project://assets/ui/hud.html")
+            .expect("Play scripts can resolve imported assets by canonical key");
+        assert_eq!(imported.id(), asset_id);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while imported.state() == acacia_loader::HandleState::Loading {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "imported document load timed out"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(
+            imported.get().is_some(),
+            "the imported document loads through AssetServer"
+        );
+    }
+
+    let snapshots = backend.ui_canvas_snapshots().unwrap();
+    assert_eq!(snapshots.len(), 1);
+    let mut mirrored = acacia_ui::MountedUiInstance::new(
+        std::sync::Arc::new(
+            acacia_ui::CompiledUiDocument::from_bytes(&compiled_ui_document(
+                "<html><body></body></html>",
+            ))
+            .unwrap(),
+        ),
+        None,
+    );
+    acacia_ui::snapshot::restore(&mut mirrored, &snapshots[0].presentation).unwrap();
+    assert!(mirrored.element_handle("probe").is_some());
+}

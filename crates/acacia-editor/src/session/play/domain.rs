@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -266,15 +265,6 @@ impl PlayDomain {
             .as_ref()
             .filter(|_| self.session_state.is_active())
             .map(PlayFrames::shown)
-    }
-
-    /// The textures behind the slots of the ring [`Self::frames`] returns,
-    /// when it keeps its frames on the GPU.
-    pub(super) fn frame_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
-        self.frames
-            .as_ref()
-            .filter(|_| self.session_state.is_active())
-            .and_then(PlayFrames::shown_textures)
     }
 
     /// Advance the session by `frames` frames, or, while Play runs on the

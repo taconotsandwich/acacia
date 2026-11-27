@@ -1,0 +1,178 @@
+//! The World View: the renderer behind the Viewport, the Asset Preview, the
+//! Game View and the model thumbnails. The render coordinator schedules it;
+//! the editor's composition root links one in, or none.
+
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::frame_ring::FrameRing;
+use acacia_editor::session::FrameSlotExporter;
+use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_node::{NodeData, NodeFile};
+use acacia_profiler::ProfilerSnapshot;
+use glam::Vec3;
+
+use crate::render_coordinator::VisibleRenderers;
+use crate::viewport_contract::{
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
+    TransformValues, ViewportDebugStats, ViewportViewMode,
+};
+
+/// One surface of the World View, as the editor host drives it.
+pub trait WorldView {
+    fn apply_runtime_snapshot(
+        &mut self,
+        live: &[NodeData],
+        ui_snapshots: &[PlayUiCanvasSnapshot],
+    ) -> Result<(), String>;
+    fn capture_frame(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, String>;
+    /// Drop the frame override, if there is one; whether there was.
+    fn clear_frame_override(&mut self) -> bool;
+    fn clear_screen_camera_preview_target(&mut self) -> bool;
+    /// Whether the view draws 3D worlds, which the 3D previews need.
+    fn draws_3d(&self) -> bool;
+    fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3];
+    fn end_gizmo_drag(&mut self);
+    fn execute_command(&mut self, input: &str) -> acacia_console::CommandResult;
+    fn export_trace(&self) -> String;
+    fn fly_view(&mut self, dir: Vec3, dt: f32);
+    fn follows_game_camera_effects(&self) -> bool;
+    fn frame_node(&mut self, node_id: &str) -> bool;
+    fn frame_node_bounds(&mut self, node_id: &str, center: Vec3, extents: Vec3) -> bool;
+    fn frame_origin(&mut self);
+    fn frame_selected(&mut self) -> bool;
+    fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>>;
+    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues>;
+    fn gpu_ready(&self) -> bool;
+    fn has_pending_readback(&self) -> bool;
+    fn height(&self) -> u32;
+    fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])>;
+    fn look_view(&mut self, dx: f32, dy: f32);
+    fn navigation_overlay_visible(&self) -> bool;
+    fn needs_more_frames(&self) -> bool;
+    fn orbit_view(&mut self, dx: f32, dy: f32);
+    fn pan_view(&mut self, dx: f32, dy: f32);
+    fn pick_node_at(&self, x: f32, y: f32) -> Option<String>;
+    fn pipelines_need_frame(&self) -> bool;
+    fn poll_pending_frame(&mut self) -> Option<Vec<u8>>;
+    fn present(&mut self, surface: ViewportSurfaceKind) -> Presentation;
+    /// Show the newest frame Play presented into `ring`, from the textures
+    /// the view's [`Self::frame_slot_exporter`] made when the ring keeps its
+    /// frames on the GPU.
+    fn present_ring_frame(&mut self, ring: &FrameRing) -> Presentation;
+    fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot;
+    fn profiling_enabled(&self) -> bool;
+    fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]);
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String>;
+    fn refresh_imported_assets(
+        &mut self,
+        changed: &[AssetId],
+        removed: &[AssetId],
+    ) -> Result<ImportedAssetRefresh, String>;
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String>;
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String>;
+    fn render_runtime(&mut self) -> Vec<u8>;
+    fn resize(&mut self, width: u32, height: u32);
+    fn resize_display(&mut self, width: u32, height: u32, scale_factor: f64);
+    fn runtime_camera_status(&self) -> String;
+    fn scale_factor(&self) -> f64;
+    fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]>;
+    fn selected_node_id(&self) -> Option<&str>;
+    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>);
+    fn set_follow_game_camera_effects(&mut self, enabled: bool);
+    /// Draw every frame through `frame` in place of a plain update, until
+    /// cleared or until it fails.
+    fn set_frame_override(&mut self, frame: Box<dyn FrameOverride>);
+    fn set_gizmo_tool(&mut self, tool: GizmoTool);
+    fn set_gizmo_visible(&mut self, visible: bool);
+    fn set_navigation_overlay_visible(&mut self, visible: bool);
+    fn set_profiling_enabled(&mut self, on: bool);
+    fn set_screen_camera_preview_target(
+        &mut self,
+        width: u32,
+        height: u32,
+        scale_factor: f64,
+    ) -> bool;
+    fn set_selection(&mut self, node_id: Option<String>);
+    fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>);
+    fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>);
+    fn set_view_mode(&mut self, mode: ViewportViewMode);
+    /// Stand `markers` in the world the view shows, framing their bounds
+    /// when `frame` is set.
+    fn show_preview_markers(
+        &mut self,
+        markers: &acacia_editor::package::PreviewMarkers,
+        frame: bool,
+    );
+    fn shows_ring_frame(&self, ring: &FrameRing) -> bool;
+    fn startup_stats(&self) -> ViewportDebugStats;
+    fn tool_view(&self) -> ToolView;
+    fn trim_presentation(&mut self);
+    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool;
+    fn ui_document_element_at_normalized(&self, normalized: [f32; 2]) -> Option<String>;
+    fn view_mode(&self) -> ViewportViewMode;
+    fn width(&self) -> u32;
+    /// The world the view shows, which package code reads and marks; `None`
+    /// for a view that keeps no world.
+    fn world(&self) -> Option<&acacia_ecs::World>;
+    fn world_mut(&mut self) -> Option<&mut acacia_ecs::World>;
+    /// The authoring node `entity` of the shown world was loaded from.
+    fn entity_node(&self, entity: Entity) -> Option<&str>;
+    /// The entity of the shown world authoring node `node` was loaded as.
+    fn node_entity(&self, node: &str) -> Option<Entity>;
+    fn zoom_view(&mut self, delta: f32);
+    /// The extension gizmo lines kept for the next frame.
+    fn extension_gizmos(&self) -> &[GizmoLine];
+    fn debug_stats(&self) -> ViewportDebugStats;
+    /// Treat the view's device as lost when `device_lost` is set, as a lost GPU
+    /// is; whether the view lost one.
+    fn apply_device_loss(&mut self, device_lost: bool) -> bool;
+}
+
+/// A frame a package draws in place of the World View's plain update, as the
+/// tween preview draws its sampled values.
+pub trait FrameOverride {
+    /// Update and draw one frame of `app`.
+    fn draw(&self, app: &mut acacia_app::App) -> Result<(), FrameOverrideError>;
+}
+
+/// Why a frame override could not draw its frame.
+pub enum FrameOverrideError {
+    /// The engine panicked, as a plain update can.
+    Engine(acacia_app::TickPanic),
+    /// The override failed; the view drops it and draws plain frames again.
+    Override(String),
+}
+
+/// The World Views the editor's composition root hands the editor services.
+pub struct WorldViews {
+    pub viewport: Box<dyn WorldView>,
+    pub asset_preview: Box<dyn WorldView>,
+    pub game_view: Box<dyn WorldView>,
+    pub thumbnails: Box<dyn WorldView>,
+}
+
+impl WorldViews {
+    /// The visible surfaces, and the thumbnails' World View.
+    pub fn split(self) -> (VisibleRenderers, Box<dyn WorldView>) {
+        let Self {
+            viewport,
+            asset_preview,
+            game_view,
+            thumbnails,
+        } = self;
+        (
+            VisibleRenderers {
+                viewport,
+                asset_preview,
+                game_view,
+            },
+            thumbnails,
+        )
+    }
+}

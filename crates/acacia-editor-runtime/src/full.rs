@@ -23,10 +23,14 @@ use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
-mod camera_status;
+pub mod camera_status;
 mod clock;
+#[cfg(feature = "project-tests")]
+pub mod editor_capture;
 mod enter;
-mod imported_assets;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod imported_animation3d;
+pub mod imported_assets;
 pub mod inspection;
 mod live_world;
 mod logs;
@@ -38,9 +42,8 @@ mod node_hierarchy;
 mod offscreen_render;
 pub mod play_setup;
 mod play_start;
-mod present;
+pub mod presenter;
 mod project_config;
-mod render_preview;
 mod script_command;
 mod script_reload;
 pub mod session;
@@ -77,11 +80,8 @@ pub struct RuntimePlayBackend {
     test_host: Option<acacia_test::TestHost>,
     #[cfg(feature = "project-tests")]
     test_gpu_adapter: Option<acacia_test::TestGpuAdapter>,
-    #[cfg(all(
-        feature = "project-tests",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
-    test_editor_viewport: Option<std::rc::Weak<std::cell::RefCell<testing::EditorViewport>>>,
+    #[cfg(feature = "project-tests")]
+    test_editor_viewport: Option<std::rc::Weak<testing::CaptureCell>>,
     viewport: PlayViewport,
     /// Where play shows its frames. A session entered with it draws through
     /// the player's own plugin assembly; `exit` clears it.
@@ -299,7 +299,7 @@ impl RuntimePlayBackend {
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
     #[cfg(any(test, feature = "test-support"))]
-    fn build_app() -> App {
+    pub fn build_app() -> App {
         app_stack::build_physics_app()
     }
 
@@ -319,7 +319,12 @@ impl RuntimePlayBackend {
         app: &mut App,
         project_root: &Path,
     ) -> Result<(), PlayError> {
-        project_config::apply_engine_packages(app, project_root, Self::new().game_screen())
+        project_config::apply_engine_packages(
+            app,
+            project_root,
+            Self::new().game_screen(),
+            presenter::PlayAdapter::Project,
+        )
     }
 
     /// Load the source project's native C-ABI plugins into `app` and wire any

@@ -3,7 +3,6 @@ mod bytes;
 mod create;
 pub(in crate::host) mod fields;
 mod mutations;
-#[cfg(feature = "editor-package-acacia-ui")]
 mod ui_documents;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AssetsRoute};
@@ -31,19 +30,13 @@ pub(in crate::host) fn dispatch(
         }
         #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
         AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => unavailable("acacia-rendering3d"),
-        #[cfg(feature = "editor-package-acacia-rendering")]
         AssetsRoute::AssetsEditorAssetsCreateMaterial => host.assets_create_material_route(request),
-        #[cfg(not(feature = "editor-package-acacia-rendering"))]
-        AssetsRoute::AssetsEditorAssetsCreateMaterial => unavailable("acacia-rendering"),
         AssetsRoute::AssetsEditorAssetsCreateDataAsset => {
             host.assets_create_data_asset_route(request)
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::AssetsEditorAssetsCreateUIDocument => {
             with_ui_package(host, |host| host.assets_create_ui_document_route(request))
         }
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        AssetsRoute::AssetsEditorAssetsCreateUIDocument => unavailable("acacia-ui"),
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => {
             match crate::package::new_asset("animation-clip").and_then(|kind| kind.create_route) {
                 Some(route) => route(host, request),
@@ -104,37 +97,24 @@ pub(in crate::host) fn dispatch(
         }
         AssetsRoute::AssetsEditorAssetsEditFields => host.edit_asset_fields_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::AssetsCssAssetsSetStylesheetField => {
             host.set_css_stylesheet_field_route(request)
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::UIUIDocumentsSetElementField => with_ui_package(host, |host| {
             host.set_ui_document_element_field_route(request)
         }),
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::UIUIDocumentsSetStylesheetField => with_ui_package(host, |host| {
             host.set_ui_document_stylesheet_field_route(request)
         }),
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::UIUIDocumentsSetStyleProperty => with_ui_package(host, |host| {
             host.set_ui_document_style_property_route(request)
         }),
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::UIUIDocumentsInsertElementTemplate => with_ui_package(host, |host| {
             host.insert_ui_document_element_template_route(request)
         }),
-        #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::UIUIDocumentsPrepareAuthoringIds => with_ui_package(host, |host| {
             host.prepare_ui_document_authoring_ids_route(request)
         }),
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        AssetsRoute::AssetsCssAssetsSetStylesheetField
-        | AssetsRoute::UIUIDocumentsSetElementField
-        | AssetsRoute::UIUIDocumentsSetStylesheetField
-        | AssetsRoute::UIUIDocumentsSetStyleProperty
-        | AssetsRoute::UIUIDocumentsInsertElementTemplate
-        | AssetsRoute::UIUIDocumentsPrepareAuthoringIds => unavailable("acacia-ui"),
         AssetsRoute::AssetsEditorAssetsStartAssetEditing
         | AssetsRoute::AssetsEditorAssetsStopAssetEditing => command_response(
             EditorCommandResult::no_op(
@@ -147,7 +127,6 @@ pub(in crate::host) fn dispatch(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn with_ui_package(
     host: &mut EditorSession,
     action: impl FnOnce(&mut EditorSession) -> EditorHostResponse,

@@ -19,43 +19,32 @@ pub fn create_material_asset(
     name: &str,
     base_color: [f32; 4],
 ) -> Result<(String, AssetId), EditorProjectError> {
-    #[cfg(not(feature = "editor-package-acacia-rendering"))]
-    {
-        let _ = (service, state, name, base_color);
-        Err(EditorProjectError::EnginePackageDisabled(
-            "acacia-rendering",
-        ))
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/materials/{stem}.acaciadata");
+    let material_path = project_dir.join(&relative_path);
+    if material_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            material_path.display().to_string(),
+        ));
     }
-
-    #[cfg(feature = "editor-package-acacia-rendering")]
-    {
-        let project_dir = open_project_dir_from_state(state)?;
-        let stem = normalize_asset_stem(name)?;
-        let relative_path = format!("assets/materials/{stem}.acaciadata");
-        let material_path = project_dir.join(&relative_path);
-        if material_path.exists() {
-            return Err(EditorProjectError::AssetPathExists(
-                material_path.display().to_string(),
-            ));
-        }
-        if let Some(parent) = material_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let [r, g, b, a] = base_color;
-        let content = format!(
-            "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
-        );
-        std::fs::write(&material_path, content)?;
-        let asset_id = match import_project_asset(service, state, &relative_path, false) {
-            Ok(id) => id,
-            Err(err) => {
-                let _ = std::fs::remove_file(&material_path);
-                return Err(err);
-            }
-        };
-        state.report_info(format!("Created material {stem}."), "assets");
-        Ok((relative_path, asset_id))
+    if let Some(parent) = material_path.parent() {
+        std::fs::create_dir_all(parent)?;
     }
+    let [r, g, b, a] = base_color;
+    let content = format!(
+        "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
+    );
+    std::fs::write(&material_path, content)?;
+    let asset_id = match import_project_asset(service, state, &relative_path, false) {
+        Ok(id) => id,
+        Err(err) => {
+            let _ = std::fs::remove_file(&material_path);
+            return Err(err);
+        }
+    };
+    state.report_info(format!("Created material {stem}."), "assets");
+    Ok((relative_path, asset_id))
 }
 
 /// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested or

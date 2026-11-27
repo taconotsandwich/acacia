@@ -14,7 +14,7 @@ use super::tilemap3d;
 use super::ui;
 #[cfg(feature = "editor-package-acacia-video")]
 use super::video;
-use super::{pipeline, render3d};
+use super::{pipeline, plugins, render3d};
 
 #[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
@@ -37,11 +37,10 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
     app.add_plugin(acacia_shader::ShaderPlugin::new(
-        crate::editor_shaders::editor_shader_library(),
+        acacia_editor_shaders::editor_shader_library(),
     ));
     render3d::add_plugins(&mut app);
-    #[cfg(feature = "editor-package-acacia-environment3d")]
-    app.add_plugin(acacia_environment::EnvironmentPlugin);
+    plugins::add_linked(&mut app);
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-rendering3d"

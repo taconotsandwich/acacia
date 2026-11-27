@@ -128,7 +128,6 @@ impl EditorSession {
             );
         }
         self.presentation.select_structure(&structure.asset_id, id);
-        #[cfg(feature = "editor-package-acacia-ui")]
         if structure.kind == crate::presentation::asset_structure::AssetStructureKind::UiDocument {
             self.presentation.select_ui_element(&structure.asset_id, id);
         }

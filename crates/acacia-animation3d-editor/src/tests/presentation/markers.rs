@@ -11,7 +11,7 @@ fn bind(index: usize) -> Vec3 {
     Vec3::new(index as f32, 1.0, 0.0)
 }
 
-fn pose() -> SkeletonPoseView {
+pub(crate) fn pose() -> SkeletonPoseView {
     SkeletonPoseView {
         bones: (0..2)
             .map(|index| SkeletonBoneView {

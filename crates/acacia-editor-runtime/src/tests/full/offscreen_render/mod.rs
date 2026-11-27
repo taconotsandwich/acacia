@@ -70,5 +70,3 @@ fn offscreen_app_reports_and_combines_shutdown_failures() {
     );
     assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
 }
-
-mod render_errors;

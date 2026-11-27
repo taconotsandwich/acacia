@@ -1,18 +1,36 @@
-use crate::render_coordinator::VisibleRenderers;
 use crate::scene_view_mode;
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_startup::{
     configure_viewport_project_assets, load_initial_world, project_supports_render,
 };
+use crate::world_view::{WorldView, WorldViews};
 use acacia_editor::{session::EditorSession, state::ConsoleEntry};
 use acacia_paths::AcaciaPaths;
+
+/// The four renderers of the World View, before the editor schedules them.
+pub struct Renderers {
+    pub viewport: ViewportRenderer,
+    pub asset_preview: ViewportRenderer,
+    pub game_view: ViewportRenderer,
+    pub thumbnails: ViewportRenderer,
+}
+
+impl Renderers {
+    pub fn into_world_views(self) -> WorldViews {
+        WorldViews {
+            viewport: Box::new(self.viewport),
+            asset_preview: Box::new(self.asset_preview),
+            game_view: Box::new(self.game_view),
+            thumbnails: Box::new(self.thumbnails),
+        }
+    }
+}
 
 /// Native renderer construction belongs to the frontend; all four render
 /// domains then receive the same project configuration through this path.
 pub fn initialize_renderers(
     session: &mut EditorSession,
-    visible: &mut VisibleRenderers,
-    thumbnails: &mut ViewportRenderer,
+    visible: &mut Renderers,
     user_paths: Option<&AcaciaPaths>,
 ) {
     crate::viewport_input::apply_active_tool(
@@ -30,7 +48,7 @@ pub fn initialize_renderers(
         (&mut visible.viewport, "viewport"),
         (&mut visible.game_view, "game view"),
         (&mut visible.asset_preview, "asset preview"),
-        (thumbnails, "model thumbnails"),
+        (&mut visible.thumbnails, "model thumbnails"),
     ] {
         if let Err(error) = configure_viewport_project_assets(renderer, &project) {
             session.push_console_entry(ConsoleEntry::error(error, source));
@@ -51,9 +69,10 @@ pub fn initialize_renderers(
             None
         }
     };
-    visible
-        .viewport
-        .set_view_mode(saved.unwrap_or_else(|| scene_view_mode::project_default(&project)));
+    WorldView::set_view_mode(
+        &mut visible.viewport,
+        saved.unwrap_or_else(|| scene_view_mode::project_default(&project)),
+    );
     // The scene view and the Game View both draw with the project's authored
     // renderer. The editor camera names none, so the scene view takes the
     // project default, as any camera that names none does.
@@ -94,7 +113,7 @@ pub fn initialize_renderers(
                     "viewport",
                 ));
             }
-            if let Err(error) = visible.game_view.reload_runtime_world(&world) {
+            if let Err(error) = WorldView::reload_runtime_world(&mut visible.game_view, &world) {
                 session.push_console_entry(ConsoleEntry::error(
                     format!("game view world load failed: {error}"),
                     "game view",

@@ -16,6 +16,7 @@ use super::picking2d;
 use super::picking3d::nearest_tilemap3d_hit;
 use super::picking3d::ray_canvas3d_world;
 use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
+use crate::viewport_contract::world_space_canvases;
 
 impl ViewportRenderer {
     /// Test support for direct 3D camera assertions. Production input must go
@@ -88,24 +89,18 @@ impl ViewportRenderer {
             nearest = Some((t, entity));
         }
 
-        {
-            self.app
-                .world
-                .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
-                    if canvas.mode != acacia_ui::RenderMode::WorldSpace
-                        || !self.entity_to_node.contains_key(&entity)
-                    {
-                        return;
-                    }
-                    let Some(transform) = self.canvas_world_placement_transform_3d(canvas) else {
-                        return;
-                    };
-                    if let Some(t) = ray_canvas3d_world(origin, dir, &transform, canvas.world_size)
-                        && nearest.is_none_or(|(best, _)| t < best)
-                    {
-                        nearest = Some((t, entity));
-                    }
-                });
+        for canvas in world_space_canvases(&self.app.world, Active) {
+            if !self.entity_to_node.contains_key(&canvas.entity) {
+                continue;
+            }
+            let Some(transform) = self.canvas_world_placement_transform_3d(canvas.placement) else {
+                continue;
+            };
+            if let Some(t) = ray_canvas3d_world(origin, dir, &transform, canvas.world_size)
+                && nearest.is_none_or(|(best, _)| t < best)
+            {
+                nearest = Some((t, canvas.entity));
+            }
         }
 
         if !view_2d

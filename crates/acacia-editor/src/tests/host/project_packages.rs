@@ -497,7 +497,6 @@ fn host_engine_packages_set_rejects_required_engine_package() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_ui_authoring_requires_ui_package() {
     let temp = tempfile::tempdir().unwrap();
@@ -535,7 +534,6 @@ fn host_reports_missing_routes_and_bad_arguments() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn host_lists_builtin_importer_descriptors() {
     let temp = tempfile::tempdir().unwrap();

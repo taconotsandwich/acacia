@@ -6,11 +6,11 @@ use std::time::{Duration, Instant};
 
 fn renderer() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     )
 }

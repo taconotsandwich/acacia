@@ -11,10 +11,9 @@ pub(super) fn install(
     height: u32,
 ) -> Result<(), PlayError> {
     {
-        super::super::imported_assets::hydrate_render_assets_from_project(&mut app.world, project)
-            .map_err(|error| {
-                PlayError::backend(format!("hydrate live test render assets: {error}"))
-            })?;
+        super::super::imported_assets::hydrate_from_project(&mut app.world, project).map_err(
+            |error| PlayError::backend(format!("hydrate live test render assets: {error}")),
+        )?;
         acacia_test_host::rendering::install(&mut app.world, width, height)
             .map_err(|error| PlayError::backend(error.to_string()))?;
         Ok(())

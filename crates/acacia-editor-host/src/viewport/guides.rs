@@ -88,7 +88,7 @@ impl ViewportRenderer {
                         #[cfg(feature = "editor-package-acacia-rendering2d")]
                         if let Some(rect) = self.editor_2d_view_rect() {
                             if let Some(transform) =
-                                self.canvas_world_placement_transform_2d(canvas)
+                                self.canvas_world_placement_transform_2d(canvas.world_placement)
                             {
                                 self.draw_canvas2d_rect(
                                     marks,
@@ -100,7 +100,9 @@ impl ViewportRenderer {
                             }
                             return;
                         }
-                        if let Some(transform) = self.canvas_world_placement_transform_3d(canvas) {
+                        if let Some(transform) =
+                            self.canvas_world_placement_transform_3d(canvas.world_placement)
+                        {
                             self.draw_canvas3d_rect(
                                 marks,
                                 &transform,

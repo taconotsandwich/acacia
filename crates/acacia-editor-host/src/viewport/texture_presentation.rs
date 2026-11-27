@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_editor::play::FrameDescriptor;
 use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
@@ -14,6 +14,27 @@ use acacia_render::frame_target::FrameTarget;
 use super::ViewportRenderer;
 use super::frame_slots::{SharedSlots, SlotTextures};
 use crate::viewport_contract::{Presentation, PublishedSurface};
+
+/// The exchange holding the frame a renderer showed last, which the UI
+/// samples. The renderer moves to another exchange when it shows a frame a
+/// play session drew in its own textures, so the UI asks for the exchange
+/// each time it is told of a new frame.
+#[derive(Clone, Default)]
+pub struct PublishedFrames(Arc<Mutex<Option<TextureConsumer>>>);
+
+impl PublishedFrames {
+    /// The exchange holding the frame shown, once a frame was.
+    pub fn consumer(&self) -> Option<TextureConsumer> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn show(&self, consumer: &TextureConsumer) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(consumer.clone());
+    }
+}
 
 /// The textures a renderer publishes its frames into.
 pub(super) struct TexturePresentation {
@@ -129,7 +150,7 @@ impl ViewportRenderer {
         // The slot textures of a ring no session presents into any more go,
         // once the UI samples them no more.
         presentation.shared = None;
-        let frames = presentation.consumer.clone();
+        self.published.show(&presentation.consumer);
         let overlay = match surface {
             ViewportSurfaceKind::EditorWorld => self.authoring_overlay(),
             ViewportSurfaceKind::RuntimeGameView => None,
@@ -138,20 +159,15 @@ impl ViewportRenderer {
             kind: surface,
             width,
             height,
-            frames,
             overlay,
         })
     }
 
     /// Publish the newest frame a play session presented into `ring`, as the
     /// session drew it, when it is newer than the frame shown. The renderer
-    /// draws nothing for it. A ring that keeps its frames on the GPU needs
-    /// the `textures` behind its slots, as the Game View's exporter made them.
-    pub fn present_ring_frame(
-        &mut self,
-        ring: &FrameRing,
-        textures: Option<&(dyn Any + Send + Sync)>,
-    ) -> Presentation {
+    /// draws nothing for it. A ring that keeps its frames on the GPU is
+    /// shown from the textures this renderer's exporter made for its slots.
+    pub fn present_ring_frame(&mut self, ring: &FrameRing) -> Presentation {
         let format = ring.descriptor().texture_format();
         if !self.gpu_ready() || format != self.target.format {
             return Presentation::Unavailable;
@@ -168,9 +184,16 @@ impl ViewportRenderer {
             .presentation
             .get_or_insert_with(|| TexturePresentation::new(&gpu, format));
         let shown = presentation.shown_sequence(ring);
+        let textures = self.exported_slots.for_ring(ring.descriptor());
         if ring.storage() == FrameStorage::Gpu {
-            let textures = textures.and_then(|textures| textures.downcast_ref::<SlotTextures>());
-            return present_shared_frame(presentation, &gpu, ring, textures, shown);
+            return present_shared_frame(
+                presentation,
+                &self.published,
+                &gpu,
+                ring,
+                textures.as_deref(),
+                shown,
+            );
         }
         if ring.newest_sequence() <= shown {
             return Presentation::Unavailable;
@@ -215,13 +238,25 @@ impl ViewportRenderer {
         }
         presentation.producer.publish(slot);
         presentation.ring_frame = Some((ring.descriptor(), sequence));
+        self.published.show(&presentation.consumer);
         Presentation::Published(PublishedSurface {
             kind: ViewportSurfaceKind::RuntimeGameView,
             width,
             height,
-            frames: presentation.consumer.clone(),
             overlay: None,
         })
+    }
+
+    /// The exchange holding the frame this renderer showed last, for the UI
+    /// to sample.
+    pub fn published_frames(&self) -> PublishedFrames {
+        self.published.clone()
+    }
+
+    /// Publish the frames this renderer shows through `frames`, which the UI
+    /// already holds.
+    pub fn publish_frames_to(&mut self, frames: PublishedFrames) {
+        self.published = frames;
     }
 
     /// Whether the frame shown is one a play session presented into `ring`.
@@ -283,6 +318,7 @@ impl ViewportRenderer {
 /// the slot's texture, when it is newer than the frame `shown`.
 fn present_shared_frame(
     presentation: &mut TexturePresentation,
+    published: &PublishedFrames,
     gpu: &GpuDevice,
     ring: &FrameRing,
     textures: Option<&SlotTextures>,
@@ -309,11 +345,11 @@ fn present_shared_frame(
     match shared.publish_newest(ring, shown) {
         Ok(Some(sequence)) => {
             presentation.ring_frame = Some((descriptor, sequence));
+            published.show(shared.consumer());
             Presentation::Published(PublishedSurface {
                 kind: ViewportSurfaceKind::RuntimeGameView,
                 width: ring.width(),
                 height: ring.height(),
-                frames: shared.consumer().clone(),
                 overlay: None,
             })
         }

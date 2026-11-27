@@ -10,7 +10,6 @@ use acacia_editor::dock::controller::DockState;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
-use acacia_editor_host::render_coordinator::VisibleRenderers;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_ui::dock::EditorDock;
@@ -135,12 +134,12 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
             )),
             managed_editor: Default::default(),
             dock: DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new_without_gpu(1, 1),
-                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                game_view: ViewportRenderer::new_without_gpu(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            world_views: Some(acacia_editor_host::world_view::WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
             logs,
         })
     })

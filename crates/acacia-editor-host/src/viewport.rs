@@ -50,7 +50,7 @@ mod guides2d;
 mod guides3d;
 #[path = "viewport/interaction.rs"]
 mod interaction;
-mod lighting;
+pub(crate) mod lighting;
 #[path = "viewport/navigation.rs"]
 mod navigation;
 #[path = "viewport/navigation_overlay.rs"]
@@ -102,6 +102,8 @@ mod ui_selection_highlight;
 mod world_hydration;
 #[path = "viewport/world_loading.rs"]
 mod world_loading;
+#[path = "viewport/world_view.rs"]
+mod world_view;
 
 use acacia_asset::ImportTarget;
 use acacia_core::Entity;
@@ -142,6 +144,7 @@ pub use readback::opaque_black;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
 use screen_camera_preview::ScreenCameraPreviewTarget;
+pub use texture_presentation::PublishedFrames;
 
 #[cfg(test)]
 use crate::viewport_contract::TransformValues;
@@ -193,8 +196,8 @@ pub struct ViewportRenderer {
     /// The runtime nodes play snapshots named that the current world load
     /// could not show, each reported once rather than on every snapshot.
     skipped_runtime_nodes: HashSet<uuid::Uuid>,
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    pub(crate) tween_preview: Option<crate::tween_preview::TweenFramePreview>,
+    /// The frame a package draws in place of the plain update, if any.
+    frame_override: Option<Box<dyn crate::world_view::FrameOverride>>,
     /// One immutable project-import generation and its exact target. The
     /// snapshot is refreshed at the start of each hydration operation and
     /// shared by every callback in that operation.
@@ -257,6 +260,10 @@ pub struct ViewportRenderer {
     tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
+    /// The exchange of the frame shown, which the UI holds.
+    published: PublishedFrames,
+    /// The slot textures made for the rings Play presents into.
+    exported_slots: frame_slots::ExportedSlots,
     scale_factor: f64,
     current_surface: RenderSurface,
     /// The `data-acacia-id` of the element highlighted in the UI-document Asset

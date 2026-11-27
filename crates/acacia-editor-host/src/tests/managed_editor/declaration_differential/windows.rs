@@ -3,7 +3,6 @@ use super::*;
 pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        render_coordinator::VisibleRenderers,
         viewport_contract::ViewportRenderer,
     };
     let (_, logs) = acacia_console::LogCollector::channel();
@@ -15,12 +14,12 @@ pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorSer
             )),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: renderer(),
-                asset_preview: renderer(),
-                game_view: renderer(),
-            },
-            thumbnail_renderer: renderer(),
+            world_views: Some(crate::world_view::WorldViews {
+                viewport: Box::new(renderer()),
+                asset_preview: Box::new(renderer()),
+                game_view: Box::new(renderer()),
+                thumbnails: Box::new(renderer()),
+            }),
             logs,
         })
         .unwrap(),

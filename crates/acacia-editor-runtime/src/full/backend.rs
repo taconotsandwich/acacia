@@ -10,7 +10,7 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render,
+    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, presenter,
     project_config, script_command, script_reload, session_extension, ui_bridge, world_node,
 };
 
@@ -85,8 +85,10 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // The editor shows the frame the last tick drew.
-        if frames > 0 {
-            super::present::present_frame(&mut session.app.world)?;
+        if frames > 0
+            && let Some(presenter) = presenter::linked()
+        {
+            presenter.present(&mut session.app.world)?;
         }
         let logs = logs::drain_session_logs(session);
         Ok(PlayStepResult {
@@ -255,8 +257,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         // A session that presents answers with the frame it drew last, which
         // is the frame the Game View shows.
         if let Some(session) = self.session.as_ref()
+            && let Some(presenter) = presenter::linked()
             && let Some(frame) =
-                super::present::save_presented_frame(&session.app.world, width, height, output)?
+                presenter.save_presented(&session.app.world, width, height, output)?
         {
             return Ok(frame);
         }

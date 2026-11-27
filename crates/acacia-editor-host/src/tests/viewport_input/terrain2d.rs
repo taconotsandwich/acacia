@@ -4,6 +4,7 @@ use std::rc::Rc;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::NodeComponent;
+use acacia_rendering2d_editor as _;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};
 use glam::{Mat4, Vec2};
 
@@ -15,7 +16,6 @@ use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers,
 };
-use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{ViewportRenderer, ViewportViewMode};
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
 
@@ -66,12 +66,12 @@ impl ShapeTools {
                 session: Rc::new(RefCell::new(session)),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
-                renderers: VisibleRenderers {
-                    viewport,
-                    asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                    game_view: ViewportRenderer::new_without_gpu(1, 1),
-                },
-                thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+                world_views: Some(crate::world_view::WorldViews {
+                    viewport: Box::new(viewport),
+                    asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                    thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                }),
                 logs,
             })
             .unwrap(),

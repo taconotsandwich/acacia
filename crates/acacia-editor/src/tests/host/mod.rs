@@ -65,10 +65,6 @@ impl EditorFixture {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-#[path = "world_space_2d.rs"]
-mod world_space_2d;
-
 #[path = "active_tool.rs"]
 mod active_tool;
 #[path = "asset_bytes.rs"]

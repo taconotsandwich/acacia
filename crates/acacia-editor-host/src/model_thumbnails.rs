@@ -1,5 +1,5 @@
-use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_preview::thumbnail_preview_world;
+use crate::world_view::WorldView;
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
 use std::collections::{HashSet, VecDeque};
@@ -107,9 +107,9 @@ impl ThumbnailQueue {
 /// Advance the model-thumbnail pipeline by one step. Renders at most one model at
 /// a time using the non-blocking `render_runtime`/`poll_pending_frame` idiom, so
 /// a single call never blocks the UI thread. A no-op when the dedicated device is
-/// unavailable (`gpu_ready() == false`).
+/// unavailable (`gpu_ready() == false`) or the editor links no World View.
 pub struct ModelThumbnails {
-    renderer: ViewportRenderer,
+    renderer: Option<Box<dyn WorldView>>,
     queue: ThumbnailQueue,
     cached: HashSet<ThumbnailKey>,
 }
@@ -129,7 +129,7 @@ pub struct RenderedThumbnail {
 }
 
 impl ModelThumbnails {
-    pub fn new(renderer: ViewportRenderer) -> Self {
+    pub fn new(renderer: Option<Box<dyn WorldView>>) -> Self {
         Self {
             renderer,
             queue: ThumbnailQueue::new(),
@@ -142,10 +142,11 @@ impl ModelThumbnails {
         changed: &[AssetId],
         removed: &[AssetId],
     ) -> Result<(), String> {
-        let result = self
-            .renderer
-            .refresh_imported_assets(changed, removed)
-            .map(|_| ());
+        let result = self.renderer.as_mut().map_or(Ok(()), |renderer| {
+            renderer
+                .refresh_imported_assets(changed, removed)
+                .map(|_| ())
+        });
         self.queue.invalidate_all();
         self.cached.clear();
         result
@@ -158,6 +159,9 @@ impl ModelThumbnails {
             cached,
         } = self;
         let mut update = ThumbnailUpdate::default();
+        let Some(renderer) = renderer.as_deref_mut() else {
+            return update;
+        };
         if !renderer.gpu_ready() {
             // Graceful degradation: no fourth device, so keep the placeholders.
             return update;
@@ -231,7 +235,7 @@ impl ModelThumbnails {
 /// and kick the first settle frame. On any load failure the target is marked
 /// failed (kept out of the retry-loop) and no capture starts.
 fn start_capture(
-    renderer: &mut ViewportRenderer,
+    renderer: &mut dyn WorldView,
     queued: &mut HashSet<ThumbnailKey>,
     failed: &mut HashSet<ThumbnailKey>,
     in_flight: &mut Option<InFlight>,

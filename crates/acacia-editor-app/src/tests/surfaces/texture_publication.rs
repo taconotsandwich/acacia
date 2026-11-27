@@ -105,16 +105,16 @@ fn replace_preview(generation: u64) {
             .app_mut()
             .world
             .resource_mut::<SurfaceFrames>()
-            .receive(
+            .show(
                 SurfaceKind::GameView,
                 None,
-                Some(PublishedSurface {
+                PublishedSurface {
                     kind: ViewportSurfaceKind::RuntimeGameView,
                     width: 16,
                     height: 16,
-                    frames: consumer,
                     overlay: None,
-                }),
+                },
+                consumer,
             );
         offered += 1;
         let pixels = renderer

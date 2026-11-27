@@ -62,7 +62,6 @@ mod asset_registry;
 #[path = "project/build.rs"]
 mod build;
 mod collision_settings;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/css_authoring.rs"]
 mod css_authoring;
 #[path = "project/data_inspector.rs"]
@@ -109,7 +108,6 @@ mod scripts;
 mod settings;
 mod settings_tables;
 mod tag_settings;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
 pub use asset_bytes::{
@@ -158,7 +156,6 @@ use build::{
     run_cancellable_command, run_streaming_command, workspace_root,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
-#[cfg(feature = "editor-package-acacia-ui")]
 pub use css_authoring::edit_css_stylesheet_field_journaled;
 pub use curve_keys::{
     CurveKeyEdit, CurveRules, CurveValueKind, apply_key_edit, key_value_text, trim_float,
@@ -230,7 +227,6 @@ pub(crate) use settings_tables::table_editors;
 pub use settings_tables::{SETTINGS_TABLE_EDITORS, SettingsTableEditor};
 #[cfg(test)]
 use std::process::Command;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{
     create_ui_document_asset, delete_ui_document_element_journaled,
     duplicate_ui_document_element_journaled, edit_ui_document_element_field_journaled,

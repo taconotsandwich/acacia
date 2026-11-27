@@ -97,6 +97,7 @@ fn target<'a>(project: &'a str, asset: Option<&'a AssetEntry>) -> AssetPreviewTa
         project_path: project,
         asset,
         panel_visible: true,
+        renders_3d: false,
     }
 }
 
@@ -114,7 +115,7 @@ fn a_typed_asset_selects_its_provider_by_data_type_alone() {
         provider("wave", &[WAVE], &[], 2),
     ];
     let selected = |asset: &AssetEntry| {
-        asset_preview_provider_for(&providers, asset).map(|provider| provider.id.clone())
+        asset_preview_provider_for(&providers, asset, false).map(|provider| provider.id.clone())
     };
     assert_eq!(selected(&typed_asset("a", WAVE)).as_deref(), Some("wave"));
     assert_eq!(selected(&typed_asset("b", BANK)).as_deref(), Some("bank"));
@@ -130,7 +131,7 @@ fn an_asset_without_a_data_type_selects_by_extension() {
     ];
     let selected = |path: &str| {
         let asset = AssetEntry::new("a", "a", "acacia.audio", path);
-        asset_preview_provider_for(&providers, &asset).map(|provider| provider.id.clone())
+        asset_preview_provider_for(&providers, &asset, false).map(|provider| provider.id.clone())
     };
     assert_eq!(selected("assets/a.ogg").as_deref(), Some("dotted"));
     assert_eq!(selected("assets/a.FLAC").as_deref(), Some("bare"));
@@ -148,11 +149,13 @@ fn the_lowest_order_then_the_lowest_id_previews_an_asset() {
         provider("a-tied", &[WAVE], &[], 9),
     ];
     assert_eq!(
-        asset_preview_provider_for(&providers, &asset).unwrap().id,
+        asset_preview_provider_for(&providers, &asset, false)
+            .unwrap()
+            .id,
         "z-first"
     );
     assert_eq!(
-        asset_preview_provider_for(&providers[2..], &asset)
+        asset_preview_provider_for(&providers[2..], &asset, false)
             .unwrap()
             .id,
         "a-tied"
@@ -163,7 +166,7 @@ fn the_lowest_order_then_the_lowest_id_previews_an_asset() {
 fn an_asset_the_panel_renders_itself_opens_no_provider() {
     let image = AssetEntry::new("image", "image", "acacia.image.texture", "assets/a.png");
     let providers = [provider("png", &[], &[".png"], 0)];
-    assert_eq!(asset_preview_provider_for(&providers, &image), None);
+    assert_eq!(asset_preview_provider_for(&providers, &image, false), None);
 
     let mut backend = FakeBackend::default();
     let mut owner = AssetPreviewOwner::default();

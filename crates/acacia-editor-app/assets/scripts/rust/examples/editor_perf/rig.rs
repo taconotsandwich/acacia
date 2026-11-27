@@ -155,7 +155,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
         app.add_resource(acacia_loader::AssetServer::new());
     }
     app.add_plugin(acacia_shader::ShaderPlugin::new(
-        acacia_editor_host::editor_shaders::editor_shader_library(),
+        acacia_editor_shaders::editor_shader_library(),
     ));
     app.add_plugin(acacia_render::RenderCorePlugin);
     if app.world.get_resource::<RenderPipeline>().is_none() {

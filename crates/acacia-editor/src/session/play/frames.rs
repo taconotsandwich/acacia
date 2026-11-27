@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,48 +15,29 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// Makes the GPU textures behind the slots of a ring that keeps its frames on
 /// the GPU, on the device the Game View samples them with, in memory the play
-/// session can map.
+/// session can map. The exporter's own side keeps the textures, and the Game
+/// View finds them by the descriptor of the ring it shows.
 pub trait FrameSlotExporter: fmt::Debug + Send + Sync {
-    /// One texture matching `descriptor` per slot of a ring, made as
+    /// Make one texture matching `descriptor` per slot of a ring, as
     /// [`FRAME_SLOT_USAGE`](crate::play::frame_handles::FRAME_SLOT_USAGE)
-    /// says the slots are used, and the memory behind each.
-    fn export(&self, descriptor: FrameDescriptor) -> Result<ExportedFrameSlots, String>;
-}
-
-/// The textures behind the slots of one ring, in slot order.
-pub struct ExportedFrameSlots {
-    /// The memory the play session maps each texture by.
-    pub memories: Vec<SharedTextureMemory>,
-    /// The textures, of a type only the exporter's own side knows; the
-    /// Game View samples them through
-    /// [`EditorSession::play_frame_textures`](crate::session::EditorSession::play_frame_textures).
-    pub textures: SlotTextures,
-}
-
-/// Textures a [`FrameSlotExporter`] made, kept with their ring.
-pub type SlotTextures = Arc<dyn Any + Send + Sync>;
-
-/// One ring a session was told to present into, and the textures behind its
-/// slots when it keeps its frames on the GPU.
-#[derive(Debug)]
-pub(super) struct PresentedRing {
-    ring: FrameRing,
-    textures: Option<SlotTextures>,
+    /// says the slots are used, and return the memory the play session maps
+    /// each by, in slot order.
+    fn export(&self, descriptor: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String>;
 }
 
 /// The rings a play session that draws its own frames presents into.
 #[derive(Debug)]
 pub(super) struct PlayFrames {
     /// The ring the session was last told to present into.
-    current: PresentedRing,
+    current: FrameRing,
     /// The ring shown before a resize, kept until the session has presented
     /// into `current`, so the Game View never goes blank in between.
-    previous: Option<PresentedRing>,
+    previous: Option<FrameRing>,
     scale: f64,
 }
 
 impl PlayFrames {
-    pub(super) fn new(ring: PresentedRing, scale: f64) -> Self {
+    pub(super) fn new(ring: FrameRing, scale: f64) -> Self {
         Self {
             current: ring,
             previous: None,
@@ -69,12 +49,12 @@ impl PlayFrames {
     /// session maps it, so a crash on either side leaves none behind. A file
     /// that cannot go now goes with the ring.
     pub(super) fn unlink(&mut self) {
-        let _ = self.current.ring.unlink();
+        let _ = self.current.unlink();
     }
 
     /// The size the session presents at.
     pub(super) fn size(&self) -> (u32, u32) {
-        (self.current.ring.width(), self.current.ring.height())
+        (self.current.width(), self.current.height())
     }
 
     /// Whether the session already presents at `viewport`'s size and scale.
@@ -84,14 +64,14 @@ impl PlayFrames {
 
     /// Whether the session presents into GPU textures.
     pub(super) fn on_gpu(&self) -> bool {
-        self.current.textures.is_some()
+        self.current.storage() == FrameStorage::Gpu
     }
 
     /// Present into `ring` from now on. The ring shown so far stays until
     /// the session presents into the new one.
-    pub(super) fn replace(&mut self, ring: PresentedRing, scale: f64) {
+    pub(super) fn replace(&mut self, ring: FrameRing, scale: f64) {
         let shown = std::mem::replace(&mut self.current, ring);
-        if has_frame(&shown.ring) {
+        if has_frame(&shown) {
             self.previous = Some(shown);
         }
         self.scale = scale;
@@ -100,25 +80,15 @@ impl PlayFrames {
     /// Let go of the ring shown before a resize once the session has
     /// presented into the new one.
     pub(super) fn settle(&mut self) {
-        if has_frame(&self.current.ring) {
+        if has_frame(&self.current) {
             self.previous = None;
         }
     }
 
     /// The ring holding the frame to show.
     pub(super) fn shown(&self) -> &FrameRing {
-        &self.shown_ring().ring
-    }
-
-    /// The textures behind the slots of the ring [`Self::shown`] returns,
-    /// when it keeps its frames on the GPU.
-    pub(super) fn shown_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
-        self.shown_ring().textures.as_deref()
-    }
-
-    fn shown_ring(&self) -> &PresentedRing {
         match &self.previous {
-            Some(previous) if !has_frame(&self.current.ring) => previous,
+            Some(previous) if !has_frame(&self.current) => previous,
             _ => &self.current,
         }
     }
@@ -152,7 +122,7 @@ impl FrameSharing {
         &mut self,
         backend: &mut (dyn PlayModeBackend + Send),
         viewport: PlayViewport,
-    ) -> Result<PresentedRing, PlayError> {
+    ) -> Result<FrameRing, PlayError> {
         if let Some(exporter) = self.exporter.as_deref().filter(|_| !self.refused) {
             match present_on_gpu(backend, exporter, viewport) {
                 Err(PlayError::FramesNotShared(reason)) => self.refuse(reason),
@@ -161,10 +131,7 @@ impl FrameSharing {
         }
         let (ring, target) = new_ring(viewport, FrameStorage::Memory)?;
         backend.set_present(target)?;
-        Ok(PresentedRing {
-            ring,
-            textures: None,
-        })
+        Ok(ring)
     }
 
     /// Show frames through memory from now on, as the session cannot use
@@ -197,20 +164,17 @@ fn present_on_gpu(
     backend: &mut (dyn PlayModeBackend + Send),
     exporter: &dyn FrameSlotExporter,
     viewport: PlayViewport,
-) -> Result<PresentedRing, PlayError> {
+) -> Result<FrameRing, PlayError> {
     let (ring, target) = new_ring(viewport, FrameStorage::Gpu)?;
-    let exported = exporter
+    let memories = exporter
         .export(ring.descriptor())
         .map_err(PlayError::FramesNotShared)?;
     backend.share_frame_slots(SharedFrameSlots {
         descriptor: ring.descriptor(),
-        memories: exported.memories,
+        memories,
     })?;
     backend.set_present(target)?;
-    Ok(PresentedRing {
-        ring,
-        textures: Some(exported.textures),
-    })
+    Ok(ring)
 }
 
 /// A new ring of `viewport`'s size keeping its frames in `storage`, and the

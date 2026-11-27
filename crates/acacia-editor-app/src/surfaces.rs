@@ -4,7 +4,7 @@ use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
     render_coordinator::tick::EditorSurfaceMetrics,
     session_thread::{AssetPreviewPicture, SessionHandle},
-    viewport_contract::{AuthoringOverlay, PublishedFrames, PublishedSurface},
+    viewport_contract::{AuthoringOverlay, PublishedSurface},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use acacia_ui::{UICanvas, UiDocumentStore};
@@ -26,13 +26,45 @@ struct ImageFrame {
 
 struct TextureFrame {
     kind: SurfaceKind,
-    frames: PublishedFrames,
+    frames: acacia_gpu::TextureConsumer,
     #[cfg(feature = "editor-package-acacia-rendering")]
     sampled: Option<(u64, u64)>,
 }
 
+/// Where the UI samples the frames of each surface: where the World View that
+/// renders it publishes them. An editor that links no World View shows no
+/// rendered frames.
+#[derive(Clone, Default)]
+pub struct SurfaceSources {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub world: acacia_editor_host::viewport::PublishedFrames,
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub asset_preview: acacia_editor_host::viewport::PublishedFrames,
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub game_view: acacia_editor_host::viewport::PublishedFrames,
+}
+
+impl SurfaceSources {
+    /// The exchange holding the frame shown on `kind`.
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    fn frames(&self, kind: SurfaceKind) -> Option<acacia_gpu::TextureConsumer> {
+        match kind {
+            SurfaceKind::World => self.world.consumer(),
+            SurfaceKind::AssetPreview => self.asset_preview.consumer(),
+            SurfaceKind::GameView => self.game_view.consumer(),
+            SurfaceKind::WorldOverlay | SurfaceKind::AssetOverlay => None,
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+    fn frames(&self, _: SurfaceKind) -> Option<acacia_gpu::TextureConsumer> {
+        None
+    }
+}
+
 #[derive(Default)]
 struct SurfaceFrames {
+    sources: SurfaceSources,
     revision: u64,
     images: Vec<ImageFrame>,
     /// The surfaces shown as the frames a renderer publishes, which the UI
@@ -42,8 +74,11 @@ struct SurfaceFrames {
 }
 impl Resource for SurfaceFrames {}
 
-pub fn install(app: &mut App) {
-    app.add_resource(SurfaceFrames::default());
+pub fn install(app: &mut App, sources: SurfaceSources) {
+    app.add_resource(SurfaceFrames {
+        sources,
+        ..SurfaceFrames::default()
+    });
     app.world
         .resource_mut::<UiDynamicFramePumps>()
         .register(pump);
@@ -214,12 +249,26 @@ impl SurfaceFrames {
         surface: Option<PublishedSurface>,
     ) {
         let Some(surface) = surface else { return };
+        let Some(frames) = self.sources.frames(kind) else {
+            return;
+        };
+        self.show(kind, overlay, surface, frames);
+    }
+
+    /// Show `surface` on `kind` as the latest of `frames`.
+    fn show(
+        &mut self,
+        kind: SurfaceKind,
+        overlay: Option<SurfaceKind>,
+        surface: PublishedSurface,
+        frames: acacia_gpu::TextureConsumer,
+    ) {
         self.revision += 1;
         let (width, height) = (surface.width, surface.height);
         self.replace(kind, width, height, None);
         self.textures.push(TextureFrame {
             kind,
-            frames: surface.frames,
+            frames,
             #[cfg(feature = "editor-package-acacia-rendering")]
             sampled: None,
         });
@@ -315,6 +364,7 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         return;
     };
     let SurfaceFrames {
+        sources: _,
         revision,
         images,
         textures,

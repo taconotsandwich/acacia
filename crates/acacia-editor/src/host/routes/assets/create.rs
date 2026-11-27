@@ -1,4 +1,3 @@
-#[cfg(feature = "editor-package-acacia-rendering")]
 use crate::host::optional_color_arg;
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
@@ -22,7 +21,6 @@ impl EditorSession {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering")]
     pub(super) fn assets_create_material_route(
         &mut self,
         request: &EditorHostRequest,

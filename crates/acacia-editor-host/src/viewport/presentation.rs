@@ -91,8 +91,7 @@ impl ViewportRenderer {
         let mut marks = OverlayMarks::new(self.width, self.height);
         // Selection guides use restored authoring transforms, so they do not
         // describe the transient pose captured by the tween preview frame.
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        if self.tween_preview.is_some() {
+        if self.frame_override.is_some() {
             return marks;
         }
         #[cfg(feature = "editor-package-acacia-rendering2d")]

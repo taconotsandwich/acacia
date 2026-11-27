@@ -15,11 +15,10 @@ use crate::editor_ui_documents::EditorUiDocuments;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
-use crate::render_coordinator::{
-    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers,
-};
+use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
+use crate::world_view::WorldViews;
 
 mod asset_import;
 mod asset_preview;
@@ -49,8 +48,8 @@ pub struct EditorServiceInputs {
     pub session: Rc<RefCell<EditorSession>>,
     pub managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     pub dock: DockState,
-    pub renderers: VisibleRenderers,
-    pub thumbnail_renderer: ViewportRenderer,
+    /// The World Views the editor links, or none.
+    pub world_views: Option<WorldViews>,
     pub logs: LogCollectorReceiver,
 }
 
@@ -147,12 +146,12 @@ impl EditorServices {
             session: Rc::new(RefCell::new(session)),
             managed_editor: Rc::default(),
             dock: DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: renderer(),
-                asset_preview: renderer(),
-                game_view: renderer(),
-            },
-            thumbnail_renderer: renderer(),
+            world_views: Some(WorldViews {
+                viewport: Box::new(renderer()),
+                asset_preview: Box::new(renderer()),
+                game_view: Box::new(renderer()),
+                thumbnails: Box::new(renderer()),
+            }),
             logs,
         })?;
         services.agentic_board.set_headless(true);
@@ -163,22 +162,30 @@ impl EditorServices {
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
         );
+        let (visible, thumbnails) = inputs.world_views.map(WorldViews::split).unzip();
         {
             let mut session = inputs.session.borrow_mut();
             session.install_play_backend(PlayChild::new())?;
             // Play presents into textures the Game View samples where the
             // frames land, while the session can use them.
-            if let Some(exporter) = inputs.renderers.game_view.frame_slot_exporter() {
+            if let Some(exporter) = visible
+                .as_ref()
+                .and_then(|views| views.game_view.frame_slot_exporter())
+            {
                 session.set_play_frame_exporter(exporter);
             }
+            // The 3D previews render only through a World View that draws 3D.
+            session.presentation_mut().renders_3d = visible
+                .as_ref()
+                .is_some_and(|views| views.asset_preview.draws_3d());
             // User-scope settings are stored under the same user directories as
             // the dock layout.
             session.set_user_paths(inputs.dock.user_paths().cloned());
         }
-        let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
+        let render = RenderCoordinator::new(visible, VIEWPORT_SETTLE_FRAME_REQUESTS);
         let background = BackgroundWorkCoordinator::new(
             inputs.logs,
-            inputs.thumbnail_renderer,
+            thumbnails,
             &inputs.session.borrow(),
             Rc::clone(&project_windows),
         );

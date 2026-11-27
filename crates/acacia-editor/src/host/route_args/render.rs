@@ -5,7 +5,6 @@ use acacia_editor_protocol::{
 use super::host_number;
 
 /// Coerce a host value to a 4-component vector (a list of exactly 4 numbers).
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
     match value {
@@ -20,7 +19,6 @@ pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) fn optional_color_arg(
     request: &EditorHostRequest,
     name: &str,

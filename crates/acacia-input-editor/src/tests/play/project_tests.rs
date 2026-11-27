@@ -79,7 +79,7 @@ fn finish(backend: &mut RuntimePlayBackend) -> TestResult {
 
 #[test]
 fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing() {
-    let (_project, mut backend) = start("WaitingCase", 10, &["acacia-script-rs", "acacia-ui"]);
+    let (_project, mut backend) = start("WaitingCase", 10, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let aliases = backend.test_fixture_aliases().unwrap().clone();
     let node = aliases["TestRoot"].uuid();
@@ -95,6 +95,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
     .unwrap();
     {
         let app = backend.play_session_mut().unwrap().app_mut();
+        app.add_plugin(acacia_ui::UiPlugin);
         let canvas = app.world.lookup_by_id(node).unwrap();
         let mounted = acacia_ui::systems::build_canvas_state_from_doc(
             &document,

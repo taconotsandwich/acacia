@@ -91,15 +91,6 @@ impl EditorSession {
                     Vec::new(),
                 );
             }
-            #[cfg(not(feature = "editor-package-acacia-ui"))]
-            AssetCreation::UiDocument => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include acacia-ui.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
             AssetCreation::Tween => {
                 let Some(kind) = crate::package::new_asset("tween") else {
                     return EditorCommandResult::failed(
@@ -126,7 +117,6 @@ impl EditorSession {
             }
             #[cfg(feature = "editor-package-acacia-graph")]
             AssetCreation::Graph(template) => self.create_graph_from_template(template, &name),
-            #[cfg(feature = "editor-package-acacia-ui")]
             AssetCreation::UiDocument => {
                 let (result, path) = self.create_ui_document(&name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))

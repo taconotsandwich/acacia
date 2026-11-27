@@ -39,11 +39,11 @@ fn asset_refresh_invalidates_cached_preview_and_preserves_settling_budget() {
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new_without_gpu(1, 1),
-            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-            game_view: ViewportRenderer::new_without_gpu(1, 1),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
         0,
     )
 }
@@ -60,10 +60,10 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     assert!(
         render
-            .state()
+            .test_views()
             .viewport
-            .app
-            .world
+            .world()
+            .expect("the rendering World View keeps a world")
             .lookup_by_id(node)
             .is_some()
     );
@@ -80,22 +80,34 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     );
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
-        let state = render.state();
-        assert!(state.viewport.app.world.lookup_by_id(node).is_none());
-        assert!(state.game_view.app.world.lookup_by_id(node).is_none());
+        let views = render.test_views();
+        assert!(
+            views
+                .viewport
+                .world()
+                .expect("the rendering World View keeps a world")
+                .lookup_by_id(node)
+                .is_none()
+        );
+        assert!(
+            views
+                .game_view
+                .world()
+                .expect("the rendering World View keeps a world")
+                .lookup_by_id(node)
+                .is_none()
+        );
     }
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     let _ = node;
-    let mut state = render.state_mut();
-    let mut key = state.active_viewport_preview.take();
+    let mut key = render.state_mut().active_viewport_preview.take();
     assert!(
         !crate::viewport_preview::sync_authoring_viewport_preview(
             &session,
-            &mut state.viewport,
+            &mut *render.test_views_mut().viewport,
             &mut key
         )
         .unwrap()
     );
-    drop(state);
     render.shutdown();
 }

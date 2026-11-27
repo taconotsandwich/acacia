@@ -15,11 +15,6 @@ impl ViewportRenderer {
         self.extension_gizmo_points = points;
     }
 
-    #[cfg(test)]
-    pub(crate) fn extension_gizmos(&self) -> &[GizmoLine] {
-        &self.extension_gizmos
-    }
-
     /// Draw the gizmo drawers' segments and points through the camera the
     /// scene view draws its 3D world from, under the selection outline.
     pub(super) fn draw_extension_gizmos(&self, marks: &mut OverlayMarks) {

@@ -1,21 +1,21 @@
 # project test live renderer frame evidence
 [private, group("test-framework"), group("gpu")]
-[metadata("id=gpu.project-tests-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.project-tests-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-project-tests-capture:
-    cargo test --locked -p acacia-editor-runtime --lib full::testing::tests::rendering_tests --features project-tests,import-worker-fixtures
+    cargo test --locked -p acacia-acceptance --test integration --features project-tests,import-worker-fixtures -- runtime_capture::
 
 # project test authoring mutation, undo, and scoped viewport capture
 [private, group("test-framework"), group("gpu")]
-[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 gpu-project-tests-editor-capture: import-fixture-worker
-    cargo test --locked -p acacia-editor-runtime --lib full::testing::editor_rendering_tests --features project-tests,import-worker-fixtures
+    cargo test --locked -p acacia-acceptance --test integration --features project-tests,import-worker-fixtures -- runtime_editor_capture::
 
 # viewport capture freshness and failed readback rejection
 [private, group("test-framework"), group("gpu")]
@@ -28,17 +28,17 @@ gpu-project-tests-viewport-capture:
 
 # runtime offscreen render tests
 [private, group("gpu"), group("gpu-runtime")]
-[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 gpu-runtime-offscreen-render: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --test render_frame --features test-support --locked --
+    cargo test -p acacia-acceptance --test integration --features package-parity --locked -- render_frame::
 
 # Play against the CLI-built player of a whole project, frame for frame
 [private, group("gpu"), group("gpu-runtime")]
-[metadata("id=gpu.project-frames", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=gpu.project-frames", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -46,25 +46,25 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 [env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
-    cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures,test-support --test project_frames --locked --
+    cargo test -p acacia-acceptance --features package-parity,import-worker-fixtures --test integration --locked -- project_frames::
 
 # Check runtime package rendering.
 [private, group("gpu"), group("gpu-runtime")]
-[metadata("id=gpu.runtime-packages", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.runtime-packages", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-packages:
-    cargo test --locked -p acacia-editor-runtime --features test-support --lib full::tests::package_parity::
+    cargo test --locked -p acacia-acceptance --features package-parity --test integration -- package_parity:: rendered_geometry:: runtime_hydration::
 
 # Check runtime frame presentation.
 [private, group("gpu"), group("gpu-runtime")]
-[metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-present:
-    cargo test -p acacia-editor-runtime --features test-support --lib full::tests::present:: --locked
+    cargo test -p acacia-acceptance --features package-parity --test integration --locked -- runtime_present:: runtime_configuration:: runtime_ui::
 
 # UI composition, text, and atlas pixel contracts
 [private, group("gpu")]

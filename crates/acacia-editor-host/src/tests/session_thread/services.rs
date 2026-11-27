@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
-    viewport_contract::ViewportRenderer,
-};
+use crate::{editor_services::EditorServiceInputs, viewport_contract::ViewportRenderer};
 use std::{cell::RefCell, rc::Rc};
 
 #[test]
@@ -73,12 +70,12 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
             session: Rc::new(RefCell::new(isolated_session(recents))),
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new_without_gpu(1, 1),
-                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                game_view: ViewportRenderer::new_without_gpu(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            world_views: Some(crate::world_view::WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
             logs,
         })
     })

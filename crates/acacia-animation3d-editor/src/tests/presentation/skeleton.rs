@@ -1,6 +1,32 @@
 use super::*;
 use acacia_editor::state::{AssetEntry, EditorState, SkeletonBoneView, SkeletonInspectionView};
 
+#[test]
+fn a_skeleton_opens_a_provider_unless_the_world_view_draws_3d() {
+    use acacia_editor::presentation::preview::provider::{
+        AssetPreviewProvider, asset_preview_provider_for,
+    };
+
+    let skeleton = AssetEntry::new(
+        "skeleton",
+        "Skeleton",
+        "acacia.animation3d.skeleton",
+        "assets/model.fbx#skeleton.acaciadata",
+    );
+    let providers = [AssetPreviewProvider {
+        id: "data".into(),
+        display_name: "data".into(),
+        extensions: vec![".acaciadata".into()],
+        ..Default::default()
+    }];
+    let selected = |renders_3d| {
+        asset_preview_provider_for(&providers, &skeleton, renders_3d)
+            .map(|provider| provider.id.clone())
+    };
+    assert_eq!(selected(false).as_deref(), Some("data"));
+    assert_eq!(selected(true), None);
+}
+
 fn pose() -> SkeletonPoseView {
     let parents = [None, Some(0), Some(0), Some(1), Some(2)];
     let paths = [

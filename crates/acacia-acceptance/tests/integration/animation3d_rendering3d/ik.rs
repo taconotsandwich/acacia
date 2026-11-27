@@ -10,12 +10,9 @@ use acacia_editor::{presentation::preview::AssetPreviewSelection, session::Edito
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     game_view_metrics::ViewportSurfaceMetrics,
-    render_coordinator::{
-        VisibleRenderers,
-        surfaces::{
-            AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive,
-            WorldViewportSurfaceDrive,
-        },
+    render_coordinator::surfaces::{
+        AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive,
+        WorldViewportSurfaceDrive,
     },
     viewport_contract::ViewportRenderer,
 };
@@ -89,12 +86,12 @@ impl Panel {
                 session: Rc::new(RefCell::new(open_session(&root, &bytes, schema))),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
-                renderers: VisibleRenderers {
-                    viewport: ViewportRenderer::new(1, 1),
-                    asset_preview: ViewportRenderer::new(1, 1),
-                    game_view: ViewportRenderer::new(1, 1),
-                },
-                thumbnail_renderer: ViewportRenderer::new(1, 1),
+                world_views: Some(acacia_editor_host::world_view::WorldViews {
+                    viewport: Box::new(ViewportRenderer::new(1, 1)),
+                    asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+                    game_view: Box::new(ViewportRenderer::new(1, 1)),
+                    thumbnails: Box::new(ViewportRenderer::new(1, 1)),
+                }),
                 logs,
             })
         })

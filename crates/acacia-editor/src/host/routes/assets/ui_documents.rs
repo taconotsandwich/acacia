@@ -34,7 +34,6 @@ pub(super) fn require_ui_package(host: &EditorSession) -> Result<(), EditorHostR
 }
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn assets_create_ui_document_route(
         &mut self,
         request: &EditorHostRequest,
@@ -47,7 +46,6 @@ impl EditorSession {
         command_response(result, path.map(EditorHostValue::String))
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn set_ui_document_element_field_route(
         &mut self,
         request: &EditorHostRequest,
@@ -74,7 +72,6 @@ impl EditorSession {
         )
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn set_ui_document_stylesheet_field_route(
         &mut self,
         request: &EditorHostRequest,
@@ -101,7 +98,6 @@ impl EditorSession {
         )
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn set_ui_document_style_property_route(
         &mut self,
         request: &EditorHostRequest,
@@ -128,7 +124,6 @@ impl EditorSession {
         )
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn insert_ui_document_element_template_route(
         &mut self,
         request: &EditorHostRequest,
@@ -146,7 +141,6 @@ impl EditorSession {
         command_response(result, inserted_id.map(EditorHostValue::String))
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn prepare_ui_document_authoring_ids_route(
         &mut self,
         request: &EditorHostRequest,

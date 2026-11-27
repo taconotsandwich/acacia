@@ -17,7 +17,7 @@ use super::camera::{
 };
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
-use super::{ViewportGpuState, ViewportRenderer, gizmo, grid};
+use super::{PublishedFrames, ViewportGpuState, ViewportRenderer, gizmo, grid};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
@@ -119,8 +119,7 @@ impl ViewportRenderer {
             world_entities: Vec::new(),
             entity_to_node: HashMap::new(),
             skipped_runtime_nodes: Default::default(),
-            #[cfg(feature = "editor-package-acacia-tweening")]
-            tween_preview: None,
+            frame_override: None,
             import_store: None,
             project_root: None,
             gizmo_axes,
@@ -148,6 +147,8 @@ impl ViewportRenderer {
             tool_shapes: Vec::new(),
             tool_meshes: HashMap::new(),
             presentation: None,
+            published: PublishedFrames::default(),
+            exported_slots: Default::default(),
             scale_factor: 1.0,
             current_surface: RenderSurface::Editor,
             ui_selection_highlight_id: None,

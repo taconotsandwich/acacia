@@ -244,7 +244,7 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --features test-support --locked -- --skip full::tests::present:: --skip full::tests::package_parity:: --skip full::offscreen_render::tests::render_errors::
+    cargo test -p acacia-editor-runtime --features test-support --locked
 
 # Play child protocol and manifest tests
 [private, group("fast")]

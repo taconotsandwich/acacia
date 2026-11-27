@@ -9,7 +9,7 @@ use crate::viewport::gpu_ready_or_skip;
 #[test]
 fn a_game_view_capture_equals_the_frame_the_play_session_draws_into_shared_textures() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -49,7 +49,7 @@ fn a_game_view_capture_equals_the_frame_the_play_session_draws_into_shared_textu
 #[test]
 fn paused_resize_repaints_shared_textures_without_advancing_the_game() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
@@ -61,7 +61,7 @@ fn paused_resize_repaints_shared_textures_without_advancing_the_game() {
 #[test]
 fn idle_and_new_play_frames_preserve_the_game_view_updates() {
     let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+    if !gpu_ready_or_skip(render.test_views().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }

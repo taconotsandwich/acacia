@@ -18,6 +18,12 @@ extern crate acacia_input_editor;
 extern crate acacia_navigation_core_editor;
 #[cfg(feature = "editor-package-acacia-persistence")]
 extern crate acacia_persistence_editor;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+extern crate acacia_rendering2d_editor;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+extern crate acacia_rendering3d_editor;
+#[cfg(feature = "editor-package-acacia-rendering")]
+extern crate acacia_rendering_editor;
 #[cfg(feature = "editor-package-acacia-video")]
 extern crate acacia_video_editor;
 #[cfg(feature = "editor-package-acacia-window")]

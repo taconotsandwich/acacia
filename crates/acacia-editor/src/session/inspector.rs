@@ -282,7 +282,6 @@ impl EditorSession {
                     value,
                 );
             }
-            #[cfg(feature = "editor-package-acacia-ui")]
             "ui-element-field" => {
                 self.presentation_mut()
                     .select_ui_element(&row.raw_value, &row.component);
@@ -293,7 +292,6 @@ impl EditorSession {
                     value,
                 );
             }
-            #[cfg(feature = "editor-package-acacia-ui")]
             "ui-stylesheet-field" => {
                 self.presentation_mut()
                     .select_ui_element(&row.raw_value, &panel.ui_selection.element_id);
@@ -304,13 +302,11 @@ impl EditorSession {
                     value,
                 );
             }
-            #[cfg(feature = "editor-package-acacia-ui")]
             "css-stylesheet-field" => {
                 self.presentation_mut()
                     .select_structure(&row.raw_value, field);
                 return self.set_css_stylesheet_field(&row.raw_value, field, value);
             }
-            #[cfg(feature = "editor-package-acacia-ui")]
             kind if kind.starts_with("ui-style-") => {
                 self.presentation_mut()
                     .select_ui_element(&row.raw_value, &row.component);

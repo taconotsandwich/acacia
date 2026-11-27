@@ -79,9 +79,14 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(acacia_runtime::application::subscribe_logs(logs));
     #[cfg(unix)]
     let control_project = project.clone();
-    let thread =
-        SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu))
-            .map_err(|error| error.to_string())?;
+    // The UI samples the frames the World Views publish where they publish
+    // them.
+    let sources = surfaces::SurfaceSources::default();
+    let published = sources.clone();
+    let thread = SessionThread::spawn_services(move || {
+        services::create(&project, receiver, &startup, gpu, published)
+    })
+    .map_err(|error| error.to_string())?;
     thread
         .handle()
         .with_services(|services| services.initialize_extensions(false))
@@ -114,7 +119,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     acacia_editor_ui::game_text::install(app);
     native_windows::install(app);
     native_dialogs::install(app);
-    surfaces::install(app);
+    surfaces::install(app, sources);
     asset_images::install(app);
     NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;

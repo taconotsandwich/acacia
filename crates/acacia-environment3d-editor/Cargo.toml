@@ -1,0 +1,21 @@
+[package]
+name = "acacia-environment3d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-environment3d package's editor: the World View draws the
+# atmosphere, sky, fog and clouds a scene authors through the package's
+# plugin, linked into the editor for projects that enable the package.
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-environment3d"] }
+acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime-render"] }
+linkme.workspace = true
+
+[dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false }
+
+[lints]
+workspace = true

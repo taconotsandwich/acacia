@@ -1,8 +1,7 @@
 use acacia_gpu::{GpuDevice, GraphicsConfig};
 
 use super::EditorServices;
-use crate::render_coordinator::VisibleRenderers;
-use crate::startup::renderers::initialize_renderers;
+use crate::startup::renderers::{Renderers, initialize_renderers};
 use crate::viewport_contract::ViewportRenderer;
 
 impl EditorServices {
@@ -24,21 +23,22 @@ impl EditorServices {
             format!("Capture is unavailable: this session cannot open a GPU device: {error}")
         })?;
         let renderer = || ViewportRenderer::new_with_gpu(1, 1, gpu.clone());
-        let mut renderers = VisibleRenderers {
+        let mut renderers = Renderers {
             viewport: renderer(),
             asset_preview: renderer(),
             game_view: renderer(),
+            // Headless sessions show no thumbnails, so this one only completes
+            // the set.
+            thumbnails: renderer(),
         };
         let mut session = self.session.borrow_mut();
-        // Headless sessions show no thumbnails, so this one only completes the set.
-        let mut thumbnails = renderer();
         initialize_renderers(
             &mut session,
             &mut renderers,
-            &mut thumbnails,
             self.dock.borrow().user_paths(),
         );
-        self.render.replace_renderers(renderers);
+        let (visible, _thumbnails) = renderers.into_world_views().split();
+        self.render.replace_renderers(visible);
         self.render.reflect_authoring(&session)
     }
 }

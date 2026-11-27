@@ -31,7 +31,7 @@ fn fixture(_app: &mut App, setup: &PlaySetup<'_>) -> Result<(), PlayError> {
 #[test]
 fn enter_runs_the_linked_play_setup_for_the_played_project() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-rendering2d"], "");
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let user = tempfile::tempdir().unwrap();
     let user_paths = AcaciaPaths::from_root(user.path());
     let data_dir = user_paths.data_dir().to_owned();
@@ -50,7 +50,7 @@ fn enter_runs_the_linked_play_setup_for_the_played_project() {
 #[test]
 fn a_play_setup_that_fails_stops_the_entry() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-rendering2d"], "");
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     std::fs::write(project.path().join(REFUSE), "").unwrap();
     let mut backend = RuntimePlayBackend::new();
 

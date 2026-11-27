@@ -32,7 +32,7 @@ use crate::{
         RenderCoordinator, VisibleRenderers,
         tick::{EditorFrameUpdate, EditorSurfaceMetrics},
     },
-    viewport::ViewportRenderer,
+    viewport::{PublishedFrames, ViewportRenderer},
     viewport_input::ViewportInput,
 };
 
@@ -325,14 +325,22 @@ impl PlayModeBackend for PresentingBackend {
 }
 
 pub(crate) fn render() -> RenderCoordinator {
-    RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
+    render_showing_game_view().0
+}
+
+/// The renderers, and where the Game View publishes the frames it shows.
+pub(crate) fn render_showing_game_view() -> (RenderCoordinator, PublishedFrames) {
+    let game_view = ViewportRenderer::new(1, 1);
+    let frames = game_view.published_frames();
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(ViewportRenderer::new(1, 1)),
+            asset_preview: Box::new(ViewportRenderer::new(1, 1)),
+            game_view: Box::new(game_view),
+        }),
         0,
-    )
+    );
+    (render, frames)
 }
 
 pub(crate) fn viewport(width: u32, height: u32) -> PlayViewport {
@@ -367,6 +375,7 @@ pub(crate) fn tick_game_view_at(
 
 pub struct PlayTickWorkload {
     render: RenderCoordinator,
+    frames: PublishedFrames,
     gpu: GpuDevice,
     session: EditorSession,
     dock: DockState,
@@ -376,7 +385,7 @@ pub struct PlayTickWorkload {
 
 impl PlayTickWorkload {
     pub fn new(size: (u32, u32), storage: FrameStorage) -> Result<Self, String> {
-        let render = render();
+        let (render, frames) = render_showing_game_view();
         if !render.game_view_gpu_ready() {
             render.shutdown();
             return Err("the Game View GPU is unavailable".into());
@@ -399,6 +408,7 @@ impl PlayTickWorkload {
         assert_eq!(session.play_frames().map(FrameRing::storage), Some(storage));
         let mut workload = Self {
             render,
+            frames,
             gpu,
             session,
             dock,
@@ -443,11 +453,15 @@ impl PlayTickWorkload {
     pub fn sample_presented_frame(&mut self) {
         let update = self.presented.take().expect("tick before sampling");
         assert_eq!(update.surfaces.play_error, None);
-        let surface = update
-            .surfaces
-            .game_view_frame
-            .expect("a new frame is shown");
-        let frame = surface.frames.latest().unwrap();
+        assert!(
+            update.surfaces.game_view_frame.is_some(),
+            "a new frame is shown"
+        );
+        let frames = self
+            .frames
+            .consumer()
+            .expect("the Game View published its frames");
+        let frame = frames.latest().unwrap();
         let submitted = self
             .gpu
             .submit(
@@ -458,7 +472,7 @@ impl PlayTickWorkload {
                     .finish(),
             )
             .unwrap();
-        surface.frames.mark_sampled(frame.generation, submitted);
+        frames.mark_sampled(frame.generation, submitted);
         self.gpu.wait_for(submitted).unwrap();
     }
 }

@@ -127,30 +127,31 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
 fn open_render_project(
     project: &Path,
     paths: &acacia_paths::AcaciaPaths,
-) -> (EditorSession, crate::render_coordinator::VisibleRenderers) {
-    open_render_project_into(
+) -> (EditorSession, crate::world_view::WorldViews) {
+    let (session, renderers) = open_render_project_into(
         project,
         paths,
         crate::viewport_contract::ViewportRenderer::new(64, 64),
-    )
+    );
+    (session, renderers.into_world_views())
 }
 
 fn open_render_project_into(
     project: &Path,
     paths: &acacia_paths::AcaciaPaths,
     viewport: crate::viewport_contract::ViewportRenderer,
-) -> (EditorSession, crate::render_coordinator::VisibleRenderers) {
-    use crate::{render_coordinator::VisibleRenderers, viewport_contract::ViewportRenderer};
+) -> (EditorSession, renderers::Renderers) {
+    use crate::viewport_contract::ViewportRenderer;
     let prepared = prepare_editor(project, false, None).unwrap();
     assert!(prepared.failure.is_none(), "{:?}", prepared.failure);
     let mut session = prepared.session;
-    let mut visible = VisibleRenderers {
+    let mut visible = renderers::Renderers {
         viewport,
         asset_preview: ViewportRenderer::new(1, 1),
         game_view: ViewportRenderer::new(1, 1),
+        thumbnails: ViewportRenderer::new(1, 1),
     };
-    let mut thumbnails = ViewportRenderer::new(1, 1);
-    renderers::initialize_renderers(&mut session, &mut visible, &mut thumbnails, Some(paths));
+    renderers::initialize_renderers(&mut session, &mut visible, Some(paths));
     (session, visible)
 }
 
@@ -192,7 +193,7 @@ fn the_scene_view_first_opens_in_the_mode_the_project_renders() {
 fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        viewport_contract::{ViewportRenderer, ViewportViewMode},
+        viewport_contract::ViewportViewMode,
     };
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
@@ -210,8 +211,7 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
         session: std::rc::Rc::new(std::cell::RefCell::new(session)),
         managed_editor: Default::default(),
         dock: acacia_editor::dock::controller::DockState::with_paths(paths.clone()),
-        renderers,
-        thumbnail_renderer: ViewportRenderer::new(1, 1),
+        world_views: Some(renderers),
         logs,
     })
     .unwrap();

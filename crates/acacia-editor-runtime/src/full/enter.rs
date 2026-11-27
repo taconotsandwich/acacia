@@ -8,6 +8,7 @@ use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
 use super::play_setup::{self, PlaySetup};
+use super::presenter::{self, PlayAdapter};
 use super::project_config::scripts_dir_has_runtime_config;
 use super::{
     OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, project_config,
@@ -18,53 +19,48 @@ impl RuntimePlayBackend {
     fn build_session_app(
         &self,
         managed: bool,
-        _root: &Path,
+        root: &Path,
     ) -> Result<(acacia_app::App, Option<PlayerComposition>), PlayError> {
-        if let Some(graphics) = self.player_graphics(_root)? {
+        if let Some(presenter) = presenter::linked()
+            && let Some(adapter) = self.player_adapter()
+        {
             let (app, composition) =
-                super::present::build_player_app(_root, managed, self.game_screen(), &graphics)?;
+                presenter::build_player_app(presenter, root, managed, self.game_screen(), adapter)?;
             return Ok((app, Some(composition)));
         }
         let mut app = acacia_app::App::new();
         app.add_plugins(acacia_app::MinimalPlugins);
-        #[cfg(feature = "project-tests")]
-        if let Some(config) = self.test_graphics(_root)? {
-            app.add_resource(config);
-        }
         Ok((app, None))
     }
 
-    /// The graphics of a session that draws the game through the player's
+    /// The adapter of a session that draws the game through the player's
     /// own assembly: one presenting into the Game View, or a project test
     /// that captures offscreen.
-    fn player_graphics(
-        &self,
-        root: &Path,
-    ) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
+    fn player_adapter(&self) -> Option<PlayAdapter> {
         if self.present.is_some() {
-            return super::present::graphics_config(root).map(Some);
+            return Some(PlayAdapter::Editor);
         }
         #[cfg(feature = "project-tests")]
         if self.test_offscreen {
-            return self.test_graphics(root);
+            return self.test_adapter();
         }
-        Ok(None)
+        None
     }
 
-    /// The project's graphics on the adapter a project test asks for.
+    /// The adapter a session's headless app opens a device on.
+    fn session_adapter(&self) -> PlayAdapter {
+        #[cfg(feature = "project-tests")]
+        if let Some(adapter) = self.test_adapter() {
+            return adapter;
+        }
+        PlayAdapter::Project
+    }
+
+    /// The adapter a project test asks for.
     #[cfg(feature = "project-tests")]
-    fn test_graphics(&self, root: &Path) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
-        if self.test_host.is_none() {
-            return Ok(None);
-        }
-        let mut config = project_config::graphics_config(root)?;
-        if let Some(adapter) = self.test_gpu_adapter {
-            config.adapter.software = match adapter {
-                acacia_test::TestGpuAdapter::Hardware => acacia_gpu::SoftwareAdapterPolicy::Forbid,
-                acacia_test::TestGpuAdapter::Software => acacia_gpu::SoftwareAdapterPolicy::Require,
-            };
-        }
-        Ok(Some(config))
+    fn test_adapter(&self) -> Option<PlayAdapter> {
+        self.test_host.as_ref()?;
+        Some(super::testing::play_adapter(self.test_gpu_adapter))
     }
 
     pub(super) fn enter_with(
@@ -166,7 +162,12 @@ impl RuntimePlayBackend {
                 )?;
             // A presenting session already runs the player's own packages.
             if player.is_none() {
-                project_config::apply_engine_packages(&mut app, project_root, self.game_screen())?;
+                project_config::apply_engine_packages(
+                    &mut app,
+                    project_root,
+                    self.game_screen(),
+                    self.session_adapter(),
+                )?;
                 if want_scripts {
                     super::app_stack::install_scripting(&mut app);
                 }
@@ -280,8 +281,8 @@ impl RuntimePlayBackend {
             if player.is_none() {
                 app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
             }
-            if let Some(present) = self.present.as_ref() {
-                super::present::open(&mut app.world, present, &mut self.frame_slots)?;
+            if let (Some(present), Some(presenter)) = (self.present.as_ref(), presenter::linked()) {
+                presenter.open(&mut app.world, present, &mut self.frame_slots)?;
             }
 
             let entity_count = load.all_entities.len();

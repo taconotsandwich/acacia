@@ -19,9 +19,6 @@ use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
-#[path = "support/managed_project.rs"]
-mod managed_project_support;
-
 fn copy_dir_all(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
     for entry in std::fs::read_dir(src).unwrap() {
@@ -39,7 +36,12 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 fn copy_scaffold_project(dst: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     copy_dir_all(&fixture, dst);
-    managed_project_support::enable_csharp_scripting(dst);
+    let path = dst.join("acacia.toml");
+    let mut manifest: toml::Value =
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    manifest["engine"]["packages"]["enabled"] =
+        toml::Value::Array(vec![toml::Value::String("acacia-script-cs".into())]);
+    std::fs::write(path, toml::to_string_pretty(&manifest).unwrap()).unwrap();
 }
 
 /// Engine output dir, from `ACACIA_ENGINE_DIR` or the workspace debug build.

@@ -28,15 +28,16 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
         ViewportSurfaceKind::RuntimeGameView,
     ] {
         let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu.clone());
+        let published = renderer.published_frames();
         // The UI draws every frame it is handed before the next one is drawn.
         for _ in 0..3 * MAX_TEXTURE_EXCHANGE_SLOTS {
-            let Presentation::Published(published) = renderer.present(surface) else {
+            let Presentation::Published(_) = renderer.present(surface) else {
                 panic!("{surface:?} drew no frame though the UI was done with every texture");
             };
-            let frame = published
-                .frames
-                .latest()
-                .expect("the presented frame is shown");
+            let frames = published
+                .consumer()
+                .expect("the presented frame's exchange is published");
+            let frame = frames.latest().expect("the presented frame is shown");
             assert_eq!(frame.device, gpu.id(), "{surface:?} drew on another device");
             let offered = UiDynamicFrame {
                 width: frame.width,
@@ -44,7 +45,7 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
                 revision: frame.generation,
                 payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
                     frame: &frame,
-                    consumer: &published.frames,
+                    consumer: &frames,
                 }),
             };
             let admitted = sources.admit(source, &offered);
@@ -58,7 +59,7 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
                 .expect("wait for the device")
                 .latest_completed
                 .expect("the frame was drawn");
-            published.frames.mark_sampled(frame.generation, drawn);
+            frames.mark_sampled(frame.generation, drawn);
         }
     }
 }

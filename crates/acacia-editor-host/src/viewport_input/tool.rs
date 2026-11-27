@@ -5,13 +5,14 @@ use super::ViewportPointer;
 use crate::editor_services::EditorServices;
 use crate::managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
-use crate::viewport_contract::{GizmoTool, ViewportRenderer};
+use crate::viewport_contract::GizmoTool;
+use crate::world_view::WorldView;
 use acacia_editor::session::EditorCommandResult;
 use acacia_editor::state::{BuiltinTool, ToolId};
 
 /// Show the transform gizmo the active tool drives. Select and declared
 /// tools show none.
-pub fn apply_active_tool(renderer: &mut ViewportRenderer, tool: &ToolId) {
+pub fn apply_active_tool(renderer: &mut dyn WorldView, tool: &ToolId) {
     let gizmo = match tool.builtin() {
         Some(BuiltinTool::Move) => Some(GizmoTool::Move),
         Some(BuiltinTool::Rotate) => Some(GizmoTool::Rotate),

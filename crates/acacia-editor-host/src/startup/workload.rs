@@ -18,7 +18,6 @@ mod rendered {
     use super::*;
 
     use crate::{
-        render_coordinator::VisibleRenderers,
         startup::{prepare_editor, renderers},
         viewport_contract::ViewportRenderer,
     };
@@ -51,13 +50,13 @@ mod rendered {
             return Err(failure);
         }
         let mut session = prepared.session;
-        let mut visible = VisibleRenderers {
+        let mut visible = renderers::Renderers {
             viewport: ViewportRenderer::new_with_gpu(64, 64, gpu.clone()),
             asset_preview: ViewportRenderer::new_with_gpu(1, 1, gpu.clone()),
             game_view: ViewportRenderer::new_with_gpu(1, 1, gpu.clone()),
+            thumbnails: ViewportRenderer::new_with_gpu(1, 1, gpu),
         };
-        let mut thumbnails = ViewportRenderer::new_with_gpu(1, 1, gpu);
-        renderers::initialize_renderers(&mut session, &mut visible, &mut thumbnails, Some(&paths));
+        renderers::initialize_renderers(&mut session, &mut visible, Some(&paths));
         observed(StartupPhase::Initialized);
         let pixels = visible.viewport.capture_frame(
             ViewportSurfaceKind::EditorWorld,

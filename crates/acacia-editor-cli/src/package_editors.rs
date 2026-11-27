@@ -12,6 +12,8 @@ extern crate acacia_input_editor;
     feature = "editor-package-acacia-navigation3d"
 ))]
 extern crate acacia_navigation_core_editor;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+extern crate acacia_rendering2d_editor;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 extern crate acacia_terrain_editor;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]

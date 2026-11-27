@@ -11,6 +11,7 @@ use super::picking2d_geometry::canvas2d_world_hit;
 use super::picking2d_geometry::terrain2d_world_hit;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::picking2d_geometry::tilemap_world_hit;
+use crate::viewport_contract::world_space_canvases;
 
 /// Draw-order key for 2D picking. Larger means drawn later (visually on top),
 /// so picking the maximum key returns the topmost hit.
@@ -127,23 +128,16 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
             }
         });
 
-    {
-        renderer
-            .app
-            .world
-            .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
-                if canvas.mode != acacia_ui::RenderMode::WorldSpace
-                    || !renderer.entity_to_node.contains_key(&entity)
-                {
-                    return;
-                }
-                let Some(transform) = renderer.canvas_world_placement_transform_2d(canvas) else {
-                    return;
-                };
-                if canvas2d_world_hit(world_pt, &transform, canvas.world_size) {
-                    consider(Pick2dKey::Canvas(canvas.sort_order), entity);
-                }
-            });
+    for canvas in world_space_canvases(&renderer.app.world, Active) {
+        if !renderer.entity_to_node.contains_key(&canvas.entity) {
+            continue;
+        }
+        let Some(transform) = renderer.canvas_world_placement_transform_2d(canvas.placement) else {
+            continue;
+        };
+        if canvas2d_world_hit(world_pt, &transform, canvas.world_size) {
+            consider(Pick2dKey::Canvas(canvas.sort_order), canvas.entity);
+        }
     }
 
     let (_, entity) = best?;

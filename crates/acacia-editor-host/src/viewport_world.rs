@@ -12,6 +12,8 @@ mod canonicalize;
 mod navigation;
 #[path = "viewport_world/pipeline.rs"]
 mod pipeline;
+#[path = "viewport_world/plugins.rs"]
+pub mod plugins;
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport_world/composition.rs"]
@@ -37,8 +39,6 @@ pub use acacia_world_hydrate::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,
 };
-#[cfg(feature = "editor-package-acacia-animation3d")]
-pub use acacia_world_hydrate::{hydrate_animation_assets, refresh_animation_assets};
 #[cfg(test)]
 pub use app::build_editor_viewport_app;
 pub use app::build_editor_viewport_app_with_gpu;

@@ -248,7 +248,7 @@ gpu-static-instances:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render-frame-outcomes:
-    cargo test --locked -p acacia-editor-runtime --features test-support --lib full::offscreen_render::tests::render_errors::
+    cargo test --locked -p acacia-rendering-editor --features runtime,test-support --lib tests::render_errors::
 
 # Check camera motion blur rendering.
 [private, group("gpu")]

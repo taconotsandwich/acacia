@@ -14,12 +14,12 @@ fn window_state() -> SessionState {
             session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new())),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: renderer(),
-                asset_preview: renderer(),
-                game_view: renderer(),
-            },
-            thumbnail_renderer: renderer(),
+            world_views: Some(crate::world_view::WorldViews {
+                viewport: Box::new(renderer()),
+                asset_preview: Box::new(renderer()),
+                game_view: Box::new(renderer()),
+                thumbnails: Box::new(renderer()),
+            }),
             logs,
         })
         .unwrap(),

@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo, read_target_feature_names};
+use super::cargo_manifest::{
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info, read_target_feature_names,
+};
 use super::contracts::{
     CrateActivation, FeatureLeaks, activated_crate_target, activated_engine_dependencies,
     crate_ownership_map, crate_ownership_mismatches, engine_dependency_reachable,
@@ -109,15 +111,31 @@ fn generated_context_features_cover_catalog_package_surface() {
 }
 
 #[test]
-fn editor_runtime_world_hydration_tracks_rendering_and_animation_packages() {
+fn editor_runtime_hydration_follows_the_package_that_owns_each_asset() {
     let rendering_entries = generated_cargo_feature_entries_for_package(
-        CargoFeatureContext::EditorRuntime,
+        CargoFeatureContext::PlayChild,
         "acacia-rendering3d",
     );
     assert!(
         rendering_entries
             .iter()
-            .any(|i| i == "dep:acacia-world-hydrate")
+            .any(|i| i == "dep:acacia-rendering3d-editor")
+    );
+    assert!(
+        rendering_entries
+            .iter()
+            .any(|i| i == "acacia-rendering3d-editor/runtime")
+    );
+    let rendering_manifest = read_cargo_manifest_info(
+        &workspace_root().join("crates/acacia-rendering3d-editor/Cargo.toml"),
+    )
+    .unwrap();
+    assert!(
+        !rendering_manifest
+            .dependencies
+            .get("acacia-world-hydrate")
+            .unwrap()
+            .optional
     );
 
     let animation_entries = generated_cargo_feature_entries_for_package(
@@ -127,7 +145,13 @@ fn editor_runtime_world_hydration_tracks_rendering_and_animation_packages() {
     assert!(
         animation_entries
             .iter()
-            .any(|i| i == "acacia-world-hydrate?/animation3d")
+            .any(|i| i == "acacia-animation3d/runtime")
+    );
+    assert!(
+        !animation_entries
+            .iter()
+            .any(|i| i.contains("acacia-world-hydrate")),
+        "the animation package hydrates its own assets, without the rendering package's crate"
     );
 }
 

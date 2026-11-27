@@ -23,7 +23,7 @@ use crate::navigation_bakes::NavigationBakes;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use crate::thumbnails::ThumbnailCache;
-use crate::viewport_contract::ViewportRenderer;
+use crate::world_view::WorldView;
 
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 
@@ -59,7 +59,7 @@ pub struct BackgroundWorkUpdate {
 impl BackgroundWorkCoordinator {
     pub fn new(
         logs: LogCollectorReceiver,
-        thumbnail_renderer: ViewportRenderer,
+        thumbnail_renderer: Option<Box<dyn WorldView>>,
         session: &EditorSession,
         project_windows: Rc<ProjectWindowCoordinator>,
     ) -> Self {

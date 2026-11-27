@@ -3,6 +3,7 @@
 
 use acacia_animation3d_editor::clip_preview::ClipPreviewSnapshot;
 use acacia_editor::{presentation::asset_structure::AssetStructurePanel, session::EditorSession};
+use acacia_editor_host::editor_services::EditorServices;
 
 use super::*;
 
@@ -21,7 +22,7 @@ impl SkeletalClipFixture {
     fn new(rigs: &'static [(&'static str, f32)]) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("clips");
-        let thread = SessionThread::spawn(move || {
+        let thread = SessionThread::spawn_services(move || {
             EditorSession::create_project(&root, None).unwrap();
             let path = root.join("acacia.toml");
             let mut manifest: toml::Table =
@@ -39,7 +40,7 @@ impl SkeletalClipFixture {
                 let imported = session.import_asset(&format!("assets/{name}.gltf"));
                 assert!(imported.is_success(), "{imported:?}");
             }
-            session
+            EditorServices::headless(session)
         })
         .unwrap();
         let (app, thread, entity) = fixture_from(thread);

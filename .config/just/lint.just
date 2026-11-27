@@ -350,6 +350,7 @@ _lint-editor *args:
         -p acacia-editor-host \
         -p acacia-editor-mcp \
         -p acacia-editor-runtime \
+        -p acacia-editor-shaders \
         -p acacia-editor-app \
         -p acacia-editor-theme \
         -p acacia-editor-ui \
@@ -365,6 +366,9 @@ _lint-editor *args:
         -p acacia-persistence-editor \
         -p acacia-physics2d-editor \
         -p acacia-play-child \
+        -p acacia-rendering2d-editor \
+        -p acacia-rendering3d-editor \
+        -p acacia-rendering-editor \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
         -p acacia-tilemap2d-editor \
@@ -372,12 +376,13 @@ _lint-editor *args:
         -p acacia-tweening-editor \
         -p acacia-video-editor \
         -p acacia-window-editor \
+        -p acacia-environment3d-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
+        --features acacia-acceptance/project-tests \
         --features acacia-acceptance/acacia-tweening \
         --features acacia-acceptance/acacia-rendering2d \
         --features acacia-acceptance/acacia-rendering3d \
-        --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \
         --features acacia-animation2d-editor/runtime \
         --features acacia-animation3d-editor/runtime \
@@ -389,6 +394,9 @@ _lint-editor *args:
         --features acacia-audio-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
+        --features acacia-rendering2d-editor/runtime \
+        --features acacia-rendering3d-editor/runtime \
+        --features acacia-rendering-editor/runtime \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-timeline-editor/shell \
@@ -398,7 +406,6 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/editor-package-acacia-navigation3d \
         --features acacia-editor/editor-package-acacia-rendering3d \
-        --features acacia-editor/editor-package-acacia-ui \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \
         -- -D warnings

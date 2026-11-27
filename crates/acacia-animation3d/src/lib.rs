@@ -21,6 +21,8 @@ pub mod debug;
 #[cfg(feature = "runtime")]
 pub mod fbik;
 #[cfg(feature = "runtime")]
+pub mod hydrate;
+#[cfg(feature = "runtime")]
 pub mod ik;
 #[cfg(feature = "runtime")]
 pub mod inertialization;

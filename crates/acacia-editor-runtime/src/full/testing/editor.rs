@@ -8,12 +8,10 @@ use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_test::{FailureKind, TestFailure, native::EditorRouteCallback};
 
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub(super) mod viewport;
+use crate::full::editor_capture::OpenEditorCapture;
 
 pub(super) struct EditorTestHost {
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    viewport: Option<Rc<RefCell<viewport::EditorViewport>>>,
+    viewport: Option<Rc<super::CaptureCell>>,
     session: Rc<RefCell<EditorSession>>,
     // Drop the session before removing the project it owns.
     _project: tempfile::TempDir,
@@ -69,21 +67,20 @@ impl EditorTestHost {
             Ok(())
         })?;
         Ok(Self {
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
             viewport: None,
             session,
             _project: project,
         })
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(super) fn install_viewport(
         &mut self,
+        open: OpenEditorCapture,
         width: u32,
         height: u32,
         adapter: Option<acacia_test::TestGpuAdapter>,
-    ) -> Result<std::rc::Weak<RefCell<viewport::EditorViewport>>, TestFailure> {
-        let viewport = Rc::new(RefCell::new(viewport::EditorViewport::new(
+    ) -> Result<std::rc::Weak<super::CaptureCell>, TestFailure> {
+        let viewport = Rc::new(RefCell::new(open(
             self.session.clone(),
             width,
             height,

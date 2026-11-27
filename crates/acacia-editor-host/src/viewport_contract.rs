@@ -146,18 +146,14 @@ pub enum ToolShape {
     },
 }
 
-/// The frames a surface publishes for the UI to sample. A build without
-/// rendering publishes none.
-pub type PublishedFrames = acacia_gpu::TextureConsumer;
-
-/// A surface whose new frame is the latest of `frames`: `kind`, `width` by
-/// `height`, with `overlay` drawn over it.
+/// A surface whose World View published a new frame: `kind`, `width` by
+/// `height`, with `overlay` drawn over it. The UI samples the frame where
+/// the World View that drew it publishes its frames.
 #[derive(Clone)]
 pub struct PublishedSurface {
     pub kind: acacia_editor::viewport::ViewportSurfaceKind,
     pub width: u32,
     pub height: u32,
-    pub frames: PublishedFrames,
     pub overlay: Option<AuthoringOverlay>,
 }
 
@@ -176,9 +172,62 @@ pub struct ImportedAssetRefresh {
     pub materials: usize,
 }
 
+/// The transform gizmo the Viewport shows for the active tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GizmoTool {
+    Move,
+    Rotate,
+    Scale,
+}
+
+/// A world-space game-UI canvas, as the World View places and picks it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldSpaceCanvas {
+    pub entity: acacia_core::Entity,
+    /// The entity whose transform places the canvas in the world.
+    pub placement: Option<acacia_core::Entity>,
+    pub world_size: [f32; 2],
+    pub sort_order: i32,
+}
+
+/// The game-UI hooks the World View calls, so it names no UI crate. The
+/// editor host links them.
+pub struct GameUiHooks {
+    pub package: &'static str,
+    /// The world-space canvases of a world under a policy.
+    pub world_space_canvases:
+        fn(&acacia_ecs::World, acacia_ecs::ActivityPolicyKind) -> Vec<WorldSpaceCanvas>,
+    /// The `data-acacia-id` of the authored element at a window position on
+    /// the one canvas a UI-document preview world mounts.
+    pub element_at: fn(&acacia_ecs::World, [f32; 2]) -> Option<String>,
+    /// The canvas-layout rect `[x, y, width, height]` of the element carrying
+    /// an id on that canvas.
+    pub element_rect: fn(&acacia_ecs::World, &str) -> Option<[f32; 4]>,
+    /// Outline a rect on that canvas in a color at a thickness, or clear the
+    /// outline. A world that never had one gets none.
+    pub highlight: fn(&mut acacia_ecs::World, Option<[f32; 4]>, [f32; 4], f32),
+}
+
+#[linkme::distributed_slice]
+pub static GAME_UI_HOOKS: [GameUiHooks];
+
+/// The linked game-UI hooks.
+pub fn game_ui_hooks() -> Option<&'static GameUiHooks> {
+    GAME_UI_HOOKS.first()
+}
+
+/// The world-space canvases of `world` under `policy`, none without linked
+/// game UI.
+pub fn world_space_canvases(
+    world: &acacia_ecs::World,
+    policy: impl Into<acacia_ecs::ActivityPolicyKind>,
+) -> Vec<WorldSpaceCanvas> {
+    game_ui_hooks().map_or_else(Vec::new, |hooks| {
+        (hooks.world_space_canvases)(world, policy.into())
+    })
+}
+
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 pub use crate::viewport::ViewportRenderer;
 #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-pub use crate::viewport_base::{GizmoTool, ViewportRenderer};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub use acacia_gizmos::GizmoTool;
+pub use crate::viewport_base::ViewportRenderer;

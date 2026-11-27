@@ -2,10 +2,8 @@ use super::{
     InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row,
     inspector_section_rows_for_mode, is_internal_node_section,
 };
-#[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::asset_inspector::css_asset_inspector_rows;
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
-#[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::ui_document::ui_document_inspector_rows;
 use crate::presentation::{AssetElementSelection, asset_structure::AssetStructurePanel};
 use crate::session::{ComponentEditorGui, DefaultFields};
@@ -28,7 +26,6 @@ impl InspectorPanel {
         } else {
             ""
         };
-        #[cfg(feature = "editor-package-acacia-ui")]
         let ui_rows = {
             let view = &snapshot.presentation.inspector.ui_document;
             let selection = if structure.kind
@@ -49,14 +46,11 @@ impl InspectorPanel {
                 view.collapsed,
             )
         };
-        #[cfg(feature = "editor-package-acacia-ui")]
         let focused = ui_rows.as_ref().is_some_and(|rows| {
             rows.focused_element
                 && structure.asset_id == rows.selected_asset_id
                 && structure.selected_id == rows.selected_element_id
         });
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        let focused = false;
         let mut panel = Self {
             rows: Vec::new(),
             target: InspectorTarget::from_snapshot(snapshot, selected_structure_id),
@@ -87,12 +81,10 @@ impl InspectorPanel {
             if let Some(rows) = node_asset_inspector_rows(snapshot, selected_structure_id) {
                 panel.rows.extend(rows);
             }
-            #[cfg(feature = "editor-package-acacia-ui")]
             if let Some(rows) = css_asset_inspector_rows(snapshot, selected_structure_id) {
                 panel.rows.extend(rows);
             }
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         if let Some(rows) = ui_rows {
             if focused {
                 panel.target = InspectorTarget {

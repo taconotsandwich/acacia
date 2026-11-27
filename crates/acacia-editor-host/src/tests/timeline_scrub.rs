@@ -33,11 +33,11 @@ fn fixture() -> Option<(RenderCoordinator, EditorSession)> {
     let gpu = crate::viewport_world::shared_test_gpu()?;
     let renderer = || ViewportRenderer::new_with_gpu(16, 16, gpu.clone());
     let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: renderer(),
-            asset_preview: renderer(),
-            game_view: renderer(),
-        },
+        Some(VisibleRenderers {
+            viewport: Box::new(renderer()),
+            asset_preview: Box::new(renderer()),
+            game_view: Box::new(renderer()),
+        }),
         0,
     );
     let mut state = acacia_editor::state::EditorState::default();
@@ -88,7 +88,7 @@ fn failed_capture_releases_scrub_ownership_and_keeps_authoring_available() {
     };
     render.preview_timeline_at(&session, 0.5);
     assert!(render.timeline_scrub_active());
-    render.state_mut().viewport.apply_device_loss(true);
+    render.test_views_mut().viewport.apply_device_loss(true);
     let update = render.scrub_timeline(&session, TimelineScrubAction::Update { time: 1.0 });
     assert!(update.response.error.is_some());
     assert_eq!(update.playhead, Some(1.0));

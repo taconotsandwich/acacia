@@ -1,3 +1,8 @@
+#[cfg(all(unix, feature = "acacia-editor", feature = "acacia-rendering"))]
+use acacia_rendering_editor as _;
+#[cfg(all(unix, feature = "acacia-editor", feature = "acacia-rendering2d"))]
+use acacia_rendering2d_editor as _;
+
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
 
@@ -5,6 +10,18 @@
 // the package editors on unix only.
 #[cfg(all(unix, feature = "acacia-editor"))]
 mod inspection;
+
+// Play against a packaged player, across every package this build links.
+#[cfg(all(unix, feature = "package-parity"))]
+mod package_parity;
+
+// The runtime's offscreen frames of the geometry the 3D package's editor
+// hydrates or stands in for.
+#[cfg(all(unix, feature = "package-parity", feature = "acacia-rendering3d"))]
+mod rendered_geometry;
+
+#[cfg(all(unix, feature = "package-parity", feature = "acacia-rendering3d"))]
+mod runtime_hydration;
 
 // The package editors driven through a live editor host, with the import
 // worker fixture its project loads use.
@@ -217,3 +234,20 @@ mod particle_dimensions;
 
 #[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
 pub mod behavior_authored;
+
+#[cfg(all(unix, feature = "package-parity"))]
+mod project_frames;
+#[cfg(all(unix, feature = "package-parity"))]
+mod render_frame;
+#[cfg(all(unix, feature = "project-tests"))]
+mod runtime_capture;
+#[cfg(all(unix, feature = "package-parity"))]
+mod runtime_configuration;
+#[cfg(all(unix, feature = "project-tests"))]
+mod runtime_editor_capture;
+#[cfg(all(unix, feature = "package-parity"))]
+mod runtime_present;
+#[cfg(all(unix, feature = "package-parity"))]
+mod runtime_ui;
+#[cfg(all(unix, feature = "package-parity"))]
+mod video_presentation;

@@ -317,7 +317,6 @@ pub(super) fn asset_name(path: &str) -> String {
         .to_string()
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn is_ui_document_path(path: &str) -> bool {
     matches!(
         Path::new(path).extension().and_then(|value| value.to_str()),
@@ -325,7 +324,6 @@ pub(super) fn is_ui_document_path(path: &str) -> bool {
     )
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn is_css_stylesheet_path(path: &str) -> bool {
     matches!(
         Path::new(path).extension().and_then(|value| value.to_str()),

@@ -1,0 +1,32 @@
+[package]
+name = "acacia-rendering3d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-rendering3d package's editor: the 3D cameras the Game View's
+# status line describes in Play, and the imported meshes and materials read
+# into screenshot and project-test worlds, linked into the editor and run for
+# projects that enable the package.
+
+[features]
+runtime = ["dep:acacia-editor-runtime"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-material = { path = "../acacia-material" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-render3d = { path = "../acacia-render3d" }
+acacia-world-hydrate = { path = "../acacia-world-hydrate" }
+linkme.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["runtime"]
+
+[lints]
+workspace = true

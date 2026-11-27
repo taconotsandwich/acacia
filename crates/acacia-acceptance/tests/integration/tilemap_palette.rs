@@ -15,7 +15,6 @@ use acacia_editor_host::{
         fixture::{build_fixture_assembly, managed_editor_dir},
         presentation::EditorDeclarationSnapshot,
     },
-    render_coordinator::VisibleRenderers,
     session_thread::SessionThread,
     viewport_contract::ViewportRenderer,
 };
@@ -127,12 +126,12 @@ fn palette_editor() -> (
             session: Rc::new(RefCell::new(session)),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new_without_gpu(256, 256),
-                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
-                game_view: ViewportRenderer::new_without_gpu(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            world_views: Some(acacia_editor_host::world_view::WorldViews {
+                viewport: Box::new(ViewportRenderer::new_without_gpu(256, 256)),
+                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            }),
             logs,
         })
         .map(|services| {

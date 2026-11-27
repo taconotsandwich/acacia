@@ -4,13 +4,7 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-[features]
-animation3d = ["dep:acacia-animation3d"]
-
 [dependencies]
-acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = [
-    "runtime",
-], optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -26,10 +20,7 @@ acacia-render3d = { path = "../acacia-render3d" }
 tracing = { workspace = true }
 
 [dev-dependencies]
-acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
-glam = { workspace = true }
 image = { workspace = true }
-serde = { workspace = true }
 toml = { workspace = true, features = ["parse"] }
 
 [lints]
