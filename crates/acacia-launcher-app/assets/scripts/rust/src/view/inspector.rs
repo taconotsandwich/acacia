@@ -24,11 +24,15 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
     let present = selection.filter(|project| !project.missing);
     let busy = selection.is_some_and(|project| state.editor_busy(&project.path));
     let open = selection.is_some_and(|project| controller.editor_open(&project.path).is_some());
+    let blocked = state.open_blocked.as_deref();
     view.flag("has-selection", selection.is_some());
     view.flag("no-selection", selection.is_none());
     view.flag("folder-present", present.is_some());
     view.flag("folder-missing", selection.is_some() && present.is_none());
-    view.flag("can-open", !busy && present.is_some_and(|project| project.valid));
+    view.flag(
+        "can-open",
+        !busy && blocked.is_none() && present.is_some_and(|project| project.valid),
+    );
     view.flag("can-reveal", present.is_some());
     view.flag(
         "can-remove",
@@ -38,7 +42,9 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         "can-trash",
         !busy && selection.is_some_and(|project| movable_to_trash(project.missing)),
     );
-    let reason = selection.map_or_else(String::new, |project| action_reason(project, Editor { busy, open }));
+    let reason = selection.map_or_else(String::new, |project| {
+        action_reason(project, Editor { busy, open, blocked })
+    });
     view.flag("has-reason", !reason.is_empty());
     view.text("action-reason", reason);
     view.flag("can-browse", !state.folder_open);
@@ -46,20 +52,25 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
 }
 
 /// Where the selected project stands with the editor.
-struct Editor {
+struct Editor<'a> {
     /// An editor is opening it or has it open.
     busy: bool,
     /// The editor has it open, past its start.
     open: bool,
+    /// Why no project can be opened at all.
+    blocked: Option<&'a str>,
 }
 
 /// Why some of the selected project's actions are off, the first reason that
-/// applies, or nothing when they are all on: a missing folder, a check that
-/// stops the editor opening it, or an editor that has it.
+/// applies, or nothing when they are all on: a missing folder, no editor to
+/// open it with, a check that stops the editor opening it, or an editor that
+/// has it.
 fn action_reason(project: &ProjectInfo, editor: Editor) -> String {
     let blocking = project.checks.iter().find(|check| check.blocks_open());
     if project.missing {
         "Folder not found, so it cannot be opened or revealed".into()
+    } else if let Some(blocked) = editor.blocked {
+        blocked.into()
     } else if let Some(check) = blocking {
         format!("{}: {}", check.title(), check.detail())
     } else if !project.valid {

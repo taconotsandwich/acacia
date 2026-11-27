@@ -10,6 +10,8 @@ mod inspector;
 mod keys;
 #[path = "launcher/new_project.rs"]
 mod new_project;
+#[path = "launcher/notices.rs"]
+mod notices;
 #[path = "launcher/parity.rs"]
 mod parity;
 #[path = "launcher/progress.rs"]

@@ -3,8 +3,9 @@
 extern crate acacia_launcher_ui;
 
 use acacia_app::{App, FrameDemand};
+use acacia_launcher::LauncherError;
 use acacia_launcher::launch::current_editor_package_manifest;
-use acacia_launcher::presentation::LauncherController;
+use acacia_launcher::presentation::{LauncherController, notices};
 use acacia_launcher::project::template_presets;
 use acacia_launcher::store::LauncherStore;
 use acacia_launcher_ui::state::LauncherState;
@@ -26,17 +27,30 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
 fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     let store = LauncherStore::discover().map_err(|error| error.to_string())?;
     let loaded = store.load_config().map_err(|error| error.to_string())?;
-    let manifest = current_editor_package_manifest().map_err(|error| error.to_string())?;
+    // Without the editor, or its package list, the launcher still lists and
+    // manages projects; the notice says what cannot be done.
+    let (manifest, editor_problem) = match current_editor_package_manifest() {
+        Ok(manifest) => (manifest, None),
+        Err(error) => (None, Some(error)),
+    };
     let templates = template_presets().map_err(|error| error.to_string())?;
     let waker = app.world.resource::<FrameDemand>().waker();
-    app.add_resource(
-        LauncherState::new(
-            LauncherController::new(store, loaded.config, manifest),
-            templates,
-            boot.engine_identity.clone(),
-        )
-        .with_waker(waker),
-    );
+    let mut state = LauncherState::new(
+        LauncherController::new(store, loaded.config, manifest),
+        templates,
+        boot.engine_identity.clone(),
+    )
+    .with_waker(waker);
+    for entry in &loaded.set_aside {
+        state.tell(notices::set_aside(entry));
+    }
+    if let Some(error) = editor_problem {
+        if let LauncherError::EditorNotFound(path) = &error {
+            state.open_blocked = Some(format!("No editor found at {path}"));
+        }
+        state.tell(notices::editor_problem(&error));
+    }
+    app.add_resource(state);
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
     NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;

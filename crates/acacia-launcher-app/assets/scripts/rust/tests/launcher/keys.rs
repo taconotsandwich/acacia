@@ -132,12 +132,16 @@ fn the_arrows_step_the_selection_when_focus_is_on_nothing() {
 #[test]
 fn enter_opens_the_selected_project() {
     let (mut fixture, keys) = listed();
+    // The fixture launcher has no editor beside it, so each start fails
+    // before the editor runs, and stays on the project to say why.
     let opened = |fixture: &Fixture| {
-        let status = &fixture.state().status;
-        status.starts_with("Open failed:") || status.starts_with("Opening")
+        let controller = &fixture.state().controller;
+        controller
+            .selection()
+            .is_some_and(|project| controller.opening(&project.path).is_some())
     };
     fixture.press(&[], "Enter");
-    assert!(opened(&fixture), "{}", fixture.state().status);
+    assert!(opened(&fixture));
 
     for _ in 0..6 {
         fixture.press(&[], "Tab");
@@ -153,7 +157,7 @@ fn enter_opens_the_selected_project() {
     }
     assert!(fixture.focused(row(&fixture, &keys[0])));
     fixture.press(&[], "Enter");
-    assert!(opened(&fixture), "{}", fixture.state().status);
+    assert!(opened(&fixture));
     assert_eq!(selection(&fixture).as_ref(), Some(&keys[0]));
 }
 

@@ -9,6 +9,7 @@ use crate::state::LauncherState;
 
 mod inspector;
 mod new_project;
+pub(crate) mod notices;
 mod progress;
 mod projects;
 mod settings;
@@ -29,6 +30,7 @@ impl View {
         view.text("status", state.status.clone());
         let now_ms = unix_now_ms();
         top_bar::show(&mut view, state);
+        notices::show(&mut view, state);
         projects::show(&mut view, state, now_ms);
         inspector::show(&mut view, state);
         progress::show(&mut view, state, now_ms);

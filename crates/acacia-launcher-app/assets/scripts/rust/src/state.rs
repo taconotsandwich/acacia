@@ -8,6 +8,8 @@ use acacia_launcher::LauncherError;
 use acacia_launcher::config::graphics_backend_label;
 use acacia_launcher::launch::progress::OpeningOutcome;
 use acacia_launcher::presentation::list::{ProjectRow, ProjectSort};
+use acacia_launcher::presentation::notices::{self, Notice};
+use acacia_launcher::presentation::opening::clock;
 use acacia_launcher::presentation::{EditorNews, LauncherController, ProjectRemoval};
 use acacia_launcher::store::SystemTrash;
 
@@ -56,6 +58,16 @@ pub struct LauncherState {
     pub folder_open: bool,
     pub delete_request: Option<DeleteRequest>,
     pub delete_open: bool,
+    /// Why no project can be opened, when none can: no editor sits beside
+    /// the launcher.
+    pub open_blocked: Option<String>,
+    /// What the launcher says about itself until each is dismissed, keyed
+    /// by the number it was told under.
+    pub(crate) notices: Vec<(u64, Notice)>,
+    /// What the launcher says about one project, until it is dismissed or
+    /// the project opens again.
+    pub(crate) project_notices: Vec<(PathBuf, Notice)>,
+    told: u64,
     /// How each start the launcher follows stood at the last poll.
     openings: Vec<OpeningStamp>,
 }
@@ -97,6 +109,10 @@ impl LauncherState {
             folder_open: false,
             delete_request: None,
             delete_open: false,
+            open_blocked: None,
+            notices: Vec::new(),
+            project_notices: Vec::new(),
+            told: 0,
             openings: Vec::new(),
         }
     }
@@ -110,23 +126,75 @@ impl LauncherState {
         self
     }
 
+    /// Say `notice` across the top of the project list until it is
+    /// dismissed.
+    pub fn tell(&mut self, notice: Notice) {
+        self.told += 1;
+        self.notices.push((self.told, notice));
+        self.revision += 1;
+    }
+
+    /// Say `notice` about the project at `path`, in place of what was said
+    /// about it before.
+    pub fn tell_project(&mut self, path: &Path, notice: Notice) {
+        self.forget_project_notice(path);
+        self.project_notices.push((path.to_owned(), notice));
+        self.revision += 1;
+    }
+
+    /// What the launcher says about the project at `path`, while it says it.
+    pub(crate) fn project_notice(&self, path: &Path) -> Option<&Notice> {
+        self.project_notices
+            .iter()
+            .find(|(project, _)| project == path)
+            .map(|(_, notice)| notice)
+    }
+
+    pub(crate) fn forget_project_notice(&mut self, path: &Path) {
+        self.project_notices.retain(|(project, _)| project != path);
+    }
+
+    /// The notice told under `id`, while it shows.
+    pub(crate) fn dismiss_notice(&mut self, id: u64) {
+        self.notices.retain(|(told, notice)| *told != id || !notice.dismissable);
+    }
+
+    /// The name of the project at `path`, for what the launcher says about
+    /// it; one no longer listed goes by its folder.
+    pub(crate) fn name_of(&self, path: &Path) -> String {
+        self.controller
+            .projects()
+            .iter()
+            .find(|project| project.path == path)
+            .map(|project| project.name.clone())
+            .or_else(|| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| path.display().to_string())
+    }
+
     pub fn poll(&mut self) {
-        for (_, news) in self.controller.take_news() {
+        for (path, news) in self.controller.take_news() {
+            let name = self.name_of(&path);
             self.status = match news {
-                EditorNews::Ended(OpeningOutcome::Ready) => "Opened project in editor".into(),
-                EditorNews::Ended(OpeningOutcome::Cancelled) => "Cancelled opening the project".into(),
-                EditorNews::Ended(
-                    OpeningOutcome::Failed { reason }
-                    | OpeningOutcome::NotStarted { reason }
-                    | OpeningOutcome::Unfollowable { reason },
-                ) => format!("Open failed: {reason}"),
-                EditorNews::Ended(OpeningOutcome::Exited { status, .. }) => format!(
-                    "Open failed: the editor exited ({})",
-                    status.as_deref().unwrap_or("status unknown")
-                ),
-                EditorNews::Closed { crash: None } => "Editor closed".into(),
+                EditorNews::Ended(OpeningOutcome::Ready) => {
+                    let took = self
+                        .controller
+                        .opening(&path)
+                        .map(|progress| format!(" in {}", clock(progress.elapsed_ms(unix_now_ms()))))
+                        .unwrap_or_default();
+                    format!("Opened {name}{took}")
+                }
+                EditorNews::Ended(OpeningOutcome::Cancelled) => {
+                    format!("Stopped the editor for {name}")
+                }
+                // A start that went wrong stays on its row and in its panel,
+                // and a crash in the project's notice, so the status line,
+                // which only confirms, does not say it again.
+                EditorNews::Ended(_) => String::new(),
+                EditorNews::Closed { crash: None } => format!("{name} closed"),
                 EditorNews::Closed { crash: Some(crash) } => {
-                    format!("Editor quit unexpectedly ({crash})")
+                    let notice = notices::editor_crashed(&name, &crash, self.controller.startup_log(&path));
+                    self.tell_project(&path, notice);
+                    String::new()
                 }
             };
             self.revision += 1;
@@ -262,7 +330,10 @@ impl LauncherState {
             Err(LauncherError::ProjectNotFound(_)) => {
                 format!("{name}'s folder is already gone; nothing moved to Trash")
             }
-            Err(error) if trash => format!("Delete failed: {error}"),
+            Err(error) if trash => {
+                self.tell_project(&request.path, notices::trash_failed(name, &error));
+                format!("Delete failed: {error}")
+            }
             Err(error) => format!("Remove failed: {error}"),
         };
         self.refresh_window();
@@ -289,9 +360,12 @@ impl LauncherState {
         match (target, path) {
             (FolderTarget::Root, Some(path)) => self.apply_root(path),
             (FolderTarget::Import, Some(path)) => {
-                self.status = match self.controller.register(path) {
+                self.status = match self.controller.register(path.clone()) {
                     Ok(project) => format!("Imported {}", project.name),
-                    Err(error) => format!("Import failed: {error}"),
+                    Err(error) => {
+                        self.tell(notices::import_failed(&path, &error));
+                        format!("Import failed: {error}")
+                    }
                 };
                 // Slint rescans after an add, failed or not.
                 self.refresh_window();

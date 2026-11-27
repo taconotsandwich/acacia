@@ -3,12 +3,14 @@
 
 use std::path::PathBuf;
 
+use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
-use acacia_launcher::project::ProjectInfo;
+use acacia_launcher::project::{ProjectInfo, reveal_project};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId, UiValueData};
 use acacia_ui_script::{UiActionEvent, arena_str};
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
+use crate::view::notices;
 
 const COMMANDS: &[&str] = &[
     "tab-projects",
@@ -32,6 +34,8 @@ const COMMANDS: &[&str] = &[
     "remove-project",
     "trash-project",
     "project-select",
+    "notice-action",
+    "dismiss-notice",
 ];
 
 /// Apply one UI action, a command or an edited field, to `state`.
@@ -144,6 +148,33 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
         "create-project" => create(state, true),
         "create-only" => create(state, false),
         "open-editor" => state.status = open_selection(state),
+        "notice-action" => {
+            let action = key.and_then(|key| shown_notice(state, key)?.action);
+            match action {
+                Some(NoticeAction::Reveal { path, .. }) => {
+                    state.status = match reveal_project(&path) {
+                        Ok(()) => format!("Revealed {}", path.display()),
+                        Err(error) => format!("Reveal failed: {error}"),
+                    };
+                    state.refresh_window();
+                }
+                Some(NoticeAction::OpenSettings) => state.tab = Tab::Settings,
+                None => {}
+            }
+        }
+        "dismiss-notice" => match key.and_then(|key| key.strip_prefix("notice:")) {
+            Some(told) => {
+                if let Ok(told) = told.parse() {
+                    state.dismiss_notice(told);
+                }
+            }
+            None if key == Some("project") => {
+                if let Some(path) = selected_path(state) {
+                    state.forget_project_notice(&path);
+                }
+            }
+            None => {}
+        },
         "stop-editor" => {
             if let Some(path) = selected_path(state) {
                 state.status = if state.controller.stop_editor(&path) {
@@ -200,6 +231,16 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
     }
 }
 
+/// The notice whose row is keyed `key`, across the top or on the selected
+/// project.
+fn shown_notice(state: &LauncherState, key: &str) -> Option<Notice> {
+    notices::global(state)
+        .into_iter()
+        .chain(notices::for_selection(state))
+        .find(|(shown, _)| shown == key)
+        .map(|(_, notice)| notice)
+}
+
 /// Create the project the sheet describes, and open it when `open` says
 /// to: the new project is the selection, so it is the one that opens.
 fn create(state: &mut LauncherState, open: bool) {
@@ -207,11 +248,12 @@ fn create(state: &mut LauncherState, open: bool) {
         Ok(project) => {
             state.project_name.clear();
             state.create_error.clear();
-            state.status = if open {
-                let opened = open_selection(state);
-                format!("Created {}. {opened}", project.name)
+            let created = format!("Created {}", project.name);
+            let opened = if open { open_selection(state) } else { String::new() };
+            state.status = if opened.is_empty() {
+                created
             } else {
-                format!("Created {}", project.name)
+                format!("{created}. {opened}")
             };
         }
         Err(error) => {
@@ -221,12 +263,20 @@ fn create(state: &mut LauncherState, open: bool) {
     }
 }
 
-/// Open the selected project in the editor, and say how that went.
+/// Open the selected project in the editor, and say how that went. What was
+/// said about it before goes with the new start.
 fn open_selection(state: &mut LauncherState) -> String {
+    if let Some(blocked) = &state.open_blocked {
+        return blocked.clone();
+    }
+    if let Some(path) = selected_path(state) {
+        state.forget_project_notice(&path);
+    }
     let status = match state.controller.open(state.controller.selected_index()) {
         Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
         Ok(ProjectOpen::AlreadyOpen) => "Already open in editor".into(),
-        Ok(ProjectOpen::NotStarted(reason)) => format!("Open failed: {reason}"),
+        // Its panel says why.
+        Ok(ProjectOpen::NotStarted(_)) => String::new(),
         Err(error) => format!("Open failed: {error}"),
     };
     state.refresh_window();

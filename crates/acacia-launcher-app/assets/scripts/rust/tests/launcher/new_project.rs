@@ -77,9 +77,11 @@ fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
     assert!(created.join("acacia.toml").is_file());
     assert!(created.join(".git").exists());
     assert_eq!(fixture.state().controller.selection().unwrap().path, created);
-    // Create and open goes on to open the project it made.
-    let status = fixture.state().status.clone();
-    assert!(status.starts_with("Created new-project. "), "{status}");
+    // Create and open goes on to open the project it made. The fixture has
+    // no editor, so that start fails, and its panel, not the status line,
+    // says why.
+    assert!(fixture.state().controller.opening(&created).is_some());
+    assert_eq!(fixture.state().status, "Created new-project");
 }
 
 /// Create makes the project and selects it without opening an editor on it.

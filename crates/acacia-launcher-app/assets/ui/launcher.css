@@ -38,12 +38,19 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .flat-button:disabled { background-color: transparent; color: var(--text-faint); }
 .flat-button:disabled img { opacity: 0.5; }
 .flat-button.prominent:disabled { border-color: var(--line-soft); background-color: var(--surface-2); }
-.flat-button.primary { padding: 0 7px; border-width: 1px; border-color: var(--text); background-color: var(--text); color: var(--surface-0); }
+.flat-button.primary { padding: 0 7px; border-width: 1px; border-style: solid; border-color: var(--text); background-color: var(--text); color: var(--surface-0); }
 .flat-button.primary img { filter: brightness(0); }
 .flat-button.primary:hover { border-color: var(--accent); background-color: var(--accent); }
 .flat-button.primary:active { border-color: var(--text-dim); background-color: var(--text-dim); }
 .flat-button.primary:disabled { border-color: var(--line-soft); background-color: var(--surface-2); color: var(--text-faint); }
 .flat-button.primary:disabled img { filter: none; }
+.projects-page { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+.toolbar { height: 32px; gap: 6px; padding: 0 8px; background-color: var(--surface-2); }
+.notices { display: flex; flex-direction: column; flex-shrink: 0; }
+.notice { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; min-height: 28px; gap: 6px; padding: 2px 8px; background-color: var(--surface-3); border-bottom-width: 1px; border-style: solid; border-color: var(--line); }
+.notice-text { flex-grow: 1; min-width: 0; line-height: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice.warn .notice-text { color: var(--warn); }
+.notice.error .notice-text { color: var(--danger); }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); flex-grow: 1; min-height: 0; }
 .sidebar { display: flex; flex-direction: column; min-width: 0; background-color: var(--surface-2); border-right-width: 1px; border-style: solid; border-color: var(--line); }
 .cover { margin-right: -1px; }

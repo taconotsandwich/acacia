@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use acacia_launcher::presentation::list::{EditorOpen, ProjectRow, ProjectSection};
+use acacia_launcher::presentation::notices::{Notice, NoticeTone};
 use acacia_launcher::presentation::opening::OpeningPanel;
 use acacia_launcher::project::ProjectInfo;
 use acacia_ui_script::UiCollectionRow;
@@ -46,6 +47,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
                 project,
                 open,
                 progress::panel(state, project, now_ms).as_ref(),
+                state.project_notice(&project.path),
                 selection.is_some_and(|selected| selected.path == project.path),
                 now_ms,
             ),
@@ -76,6 +78,7 @@ fn card(
     project: &ProjectInfo,
     open: Option<EditorOpen>,
     opening: Option<&OpeningPanel>,
+    notice: Option<&Notice>,
     selected: bool,
     now_ms: u64,
 ) -> UiCollectionRow {
@@ -83,7 +86,10 @@ fn card(
         .text("title", "")
         .text(
             "subtitle",
-            opening.map_or_else(|| subtitle(project), |panel| panel.row.clone()),
+            opening
+                .map(|panel| panel.row.clone())
+                .or_else(|| notice.map(|notice| notice.text.clone()))
+                .unwrap_or_else(|| subtitle(project)),
         )
         .text("name", &project.name)
         .text("path", project.path.display().to_string())
@@ -95,7 +101,7 @@ fn card(
         )
         .text("class", if selected { "selected" } else { "" })
         .text("validity", validity(project))
-        .text("dot", dot(project, open, opening))
+        .text("dot", dot(project, open, opening, notice))
         .number("progress", opening.map_or(0.0, |panel| panel.overall.into()))
         .flag("opening", opening.is_some_and(|panel| panel.failure.is_none()))
         .flag("header", false)
@@ -112,9 +118,10 @@ fn status(project: &ProjectInfo, open: Option<EditorOpen>, now_ms: u64) -> Strin
     opened_ago(project.last_opened_unix, now_ms / 1000)
 }
 
-/// The line under a project's name, unless its project is opening: that its
-/// folder is gone, the check that stops the editor opening it or else the
-/// first one it fails, why it cannot be opened, or where it is.
+/// The line under a project's name, unless its project is opening or the
+/// launcher has something to say about it: that its folder is gone, the
+/// check that stops the editor opening it or else the first one it fails,
+/// why it cannot be opened, or where it is.
 fn subtitle(project: &ProjectInfo) -> String {
     let check = project
         .checks
@@ -143,11 +150,22 @@ fn validity(project: &ProjectInfo) -> &'static str {
     }
 }
 
-/// The status dot: a start under way or one that went wrong, an open
-/// editor, a missing folder, a project that fails a check, or an idle one.
-fn dot(project: &ProjectInfo, open: Option<EditorOpen>, opening: Option<&OpeningPanel>) -> &'static str {
+/// The status dot: a start under way or one that went wrong, the tone of
+/// what the launcher says about the project, an open editor, a missing
+/// folder, a project that fails a check, or an idle one.
+fn dot(
+    project: &ProjectInfo,
+    open: Option<EditorOpen>,
+    opening: Option<&OpeningPanel>,
+    notice: Option<&Notice>,
+) -> &'static str {
     if let Some(panel) = opening {
         if panel.failure.is_some() { "failed" } else { "opening" }
+    } else if let Some(notice) = notice {
+        match notice.tone {
+            NoticeTone::Warn => "warn",
+            NoticeTone::Error => "failed",
+        }
     } else if open.is_some() {
         "running"
     } else if project.missing {

@@ -182,7 +182,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
         fixture.label(fixture.item("projects", &key, "card-subtitle")),
         "The project did not open"
     );
-    assert!(fixture.state().status.contains("could not be opened"));
+    assert_eq!(fixture.state().status, "");
 
     drop(report);
     follow_until(&mut fixture, &project, |progress| progress.exited);
@@ -226,7 +226,7 @@ fn an_editor_that_could_not_start_says_why_and_can_be_tried_again() {
     assert!(!fixture.shows(fixture.element("cancel-opening")));
     assert!(!fixture.shows(fixture.element("retry-blocked")));
     assert!(enabled(&fixture, fixture.element("retry-opening")));
-    assert!(fixture.state().status.starts_with("Open failed: "));
+    assert_eq!(fixture.state().status, "");
 
     fixture.click(fixture.element("dismiss-opening"));
 

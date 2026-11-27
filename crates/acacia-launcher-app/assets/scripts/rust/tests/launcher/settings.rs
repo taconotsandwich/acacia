@@ -36,14 +36,14 @@ fn native() -> &'static str {
 fn the_tabs_switch_between_the_projects_and_settings() {
     let mut fixture = Fixture::new();
     assert_eq!(fixture.state().tab, Tab::Projects);
-    assert!(visible(&fixture, "workspace"));
+    assert!(visible(&fixture, "projects-page"));
     assert!(!visible(&fixture, "settings"));
     assert!(has_class(&fixture, "tab-projects", "active"));
     assert!(!has_class(&fixture, "tab-settings", "active"));
 
     fixture.click(fixture.element("tab-settings"));
     assert_eq!(fixture.state().tab, Tab::Settings);
-    assert!(!visible(&fixture, "workspace"));
+    assert!(!visible(&fixture, "projects-page"));
     assert!(visible(&fixture, "settings"));
     assert!(!has_class(&fixture, "tab-projects", "active"));
     assert!(has_class(&fixture, "tab-settings", "active"));
@@ -54,7 +54,7 @@ fn the_tabs_switch_between_the_projects_and_settings() {
 
     fixture.click(fixture.element("tab-projects"));
     assert_eq!(fixture.state().tab, Tab::Projects);
-    assert!(visible(&fixture, "workspace"));
+    assert!(visible(&fixture, "projects-page"));
     assert!(!visible(&fixture, "settings"));
 }
 

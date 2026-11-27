@@ -21,6 +21,7 @@ use crate::sessions::{clean_inactive_sessions, delete_project, editor_running, u
 use crate::store::{LauncherStore, Trash};
 
 pub mod list;
+pub mod notices;
 pub mod opening;
 mod wizard;
 pub use wizard::{PackageChoiceRow, ProjectWizard};
