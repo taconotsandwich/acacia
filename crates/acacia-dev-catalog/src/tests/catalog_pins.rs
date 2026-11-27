@@ -50,7 +50,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
     );
 
     for (id, expected) in [
-        ("fast.line-cap", &["just", "check", "line-cap"][..]),
+        ("fast.source-caps", &["just", "lint", "caps"][..]),
         ("fast.unsafe-budget", &["just", "lint", "unsafe"]),
         ("fast.taffy-calc-off", &["just", "lint", "taffy"]),
         (

@@ -24,7 +24,7 @@ const AREAS: &[&str] = &[
     "World",
 ];
 
-/// Routes named before these rules. A ratchet like .config/line-cap.tsv: a
+/// Routes named before these rules. A ratchet like .config/source-caps.tsv: a
 /// route renamed to fit loses its entry, or the test fails, and no new route
 /// joins. Keep sorted.
 const UNCONFORMING: &[&str] = &[

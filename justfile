@@ -60,7 +60,7 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
+# Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks.
 [group("quality")]
 check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg" "valgrind")
     #!/usr/bin/env bash
@@ -77,7 +77,6 @@ check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
         shift
         cargo run --quiet -p acacia-bindgen --features ui --locked -- --check "$@"
         exec cargo run --quiet -p acacia-editor-cli --bin acacia-editor-routes --locked -- --check ;;
-    line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
     "" | -*) set -- check fast "$@" ;;
     *) set -- check "$@" ;;

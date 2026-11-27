@@ -1,4 +1,4 @@
-# Lint runtime, editor, dev or cli; fmt, unsafe and taffy check source policies; --quick skips dependencies.
+# Lint runtime, editor, dev or cli; fmt, caps, unsafe and taffy check source policies; --quick skips dependencies.
 [group("quality")]
 lint *args: (local-ready "pkgconf" "ffmpeg")
     #!/bin/sh
@@ -8,9 +8,9 @@ lint *args: (local-ready "pkgconf" "ffmpeg")
     acacia_local_env {{ quote(justfile_directory()) }}
     scope=all
     quick=false
-    case "${1-}" in runtime|editor|dev|cli|fmt|unsafe|taffy) scope=$1; shift ;; esac
+    case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy) scope=$1; shift ;; esac
     case "${1-}" in --quick) quick=true; shift ;; esac
-    [ "$#" -eq 0 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|unsafe|taffy] [--quick]' >&2; exit 2; }
+    [ "$#" -eq 0 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick]' >&2; exit 2; }
     if [ "$quick" = true ]; then
         set -- --no-deps
         if [ "$scope" = editor ]; then
@@ -18,13 +18,16 @@ lint *args: (local-ready "pkgconf" "ffmpeg")
         fi
     fi
     case "$scope" in
-    fmt|unsafe|taffy)
+    fmt|caps|unsafe|taffy)
         [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; } ;;
     esac
     editor=false
-    case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) editor=true ;; esac
+    if [ "$scope" = all ]; then
+        case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) editor=true ;; esac
+    fi
     case "$scope" in
     fmt) exec cargo fmt --check ;;
+    caps) exec {{ quote(justfile_directory() / ".config/just/source-caps") }} ;;
     unsafe) exec just _lint-unsafe ;;
     taffy) exec just _lint-taffy ;;
     all)
