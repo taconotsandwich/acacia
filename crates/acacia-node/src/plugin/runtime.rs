@@ -48,6 +48,19 @@ pub fn register_node_runtime_components(world: &mut World) {
     world.register_clonable_component::<Disabled>("Disabled");
     NodeInstance::register(world);
     NodeInstanceSource::register(world);
+
+    // Give this world the authoritative dimension lookup and edge rule so the
+    // scripting-core write paths (deferred flush, immediate transform/parent
+    // setters) consult the marker before inserting a transform or wiring a
+    // parent edge. Preserve the command owner's pending lookup on repeated setup.
+    let pending_dimension_lookup = world
+        .get_resource::<acacia_ecs::node_guard::NodeGuardHooks>()
+        .and_then(|hooks| hooks.pending_dimension_lookup);
+    world.insert_resource(acacia_ecs::node_guard::NodeGuardHooks {
+        dimension_lookup: lookup_node_dimension_code,
+        edge_rule: dimension_edge_allowed,
+        pending_dimension_lookup,
+    });
 }
 
 /// Resolve an entity's node-dimension marker to its wire code, for the
@@ -89,19 +102,6 @@ pub fn ensure_node_runtime(world: &mut World) {
     register_node_runtime_components(world);
     world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     DynamicComponents::register(world);
-
-    // Give this world the authoritative dimension lookup and edge rule so the
-    // scripting-core write paths (deferred flush, immediate transform/parent
-    // setters) consult the marker before inserting a transform or wiring a
-    // parent edge. Preserve the command owner's pending lookup on repeated setup.
-    let pending_dimension_lookup = world
-        .get_resource::<acacia_ecs::node_guard::NodeGuardHooks>()
-        .and_then(|hooks| hooks.pending_dimension_lookup);
-    world.insert_resource(acacia_ecs::node_guard::NodeGuardHooks {
-        dimension_lookup: lookup_node_dimension_code,
-        edge_rule: dimension_edge_allowed,
-        pending_dimension_lookup,
-    });
 
     let mut registry = world
         .remove_resource::<NodeComponentRegistry>()
