@@ -9,6 +9,7 @@
         <label id="card-subtitle" class="card-path" data-bind-text="$item.subtitle"></label>
         <ui-use component="bound-tooltip" text="$item.path" anchor="card-subtitle"></ui-use>
         <label id="card-status" class="card-status" data-bind-text="$item.status"></label>
+        <progress id="card-progress" class="card-progress" min="0" max="1" data-bind-value="$item.progress" data-bind-visible="$item.opening"></progress>
       </div>
     </button>
   </div>

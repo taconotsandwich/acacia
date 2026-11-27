@@ -12,6 +12,8 @@ mod keys;
 mod new_project;
 #[path = "launcher/parity.rs"]
 mod parity;
+#[path = "launcher/progress.rs"]
+mod progress;
 #[path = "launcher/projects.rs"]
 mod projects;
 #[path = "launcher/settings.rs"]

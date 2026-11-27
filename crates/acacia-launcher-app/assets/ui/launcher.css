@@ -57,8 +57,8 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .card-body { position: relative; display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 6px 8px 0 16px; }
 .card-body label, .package-labels label { flex-shrink: 0; }
 .status-dot { position: absolute; left: 6px; top: 10px; width: 6px; height: 6px; border-radius: 3px; background-color: var(--line-strong); }
-.status-dot.running { background-color: var(--accent); }
-.status-dot.opening { background-color: transparent; border-width: 1px; border-style: solid; border-color: var(--accent); }
+.status-dot.running { background-color: var(--ok); }
+.status-dot.opening { background-color: var(--text); }
 .status-dot.warn { background-color: var(--warn); }
 .status-dot.failed { background-color: var(--danger); }
 .status-dot.missing { background-color: transparent; border-width: 1px; border-style: solid; border-color: var(--line-strong); }
@@ -174,3 +174,42 @@ input[type="checkbox"].git-check:checked + .git-box .git-dot { display: block; }
 .package-toggle.adds .add-icon, .package-toggle.removes .remove-icon { display: flex; }
 .package-toggle.adds label, .package-toggle.removes label { display: none; }
 .tab:focus-visible, .flat-button:focus-visible, .template-card:focus-visible, input[type="checkbox"].git-check:focus-visible, .project-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pane { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+.card-progress { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background-color: var(--line-soft); }
+.opening-panel { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+.opening-body { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 10px; gap: 10px; }
+.opening-heading { font-weight: 700; line-height: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.opening-elapsed { flex-shrink: 0; align-self: flex-start; line-height: 15px; }
+.opening-summary, .opening-note { flex-shrink: 0; line-height: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.segments { display: flex; flex-direction: row; flex-shrink: 0; height: 6px; gap: 2px; }
+.segment { display: flex; flex-direction: row; flex-basis: 0; min-width: 0; }
+.segment.w1 { flex-grow: 1; }
+.segment.w2 { flex-grow: 2; }
+.segment.w3 { flex-grow: 3; }
+.segment.w4 { flex-grow: 4; }
+.segment.w5 { flex-grow: 5; }
+.segment.w6 { flex-grow: 6; }
+.segment.w7 { flex-grow: 7; }
+.segment.w8 { flex-grow: 8; }
+.segment.w9 { flex-grow: 9; }
+.segment.w10 { flex-grow: 10; }
+.segment.w11 { flex-grow: 11; }
+.segment.w12 { flex-grow: 12; }
+.segment-fill { flex-grow: 1; border-radius: 1px; background-color: var(--surface-4); }
+.segment-fill.done { background-color: var(--text-dim); }
+.segment-fill.running { background-color: var(--text); }
+.segment-fill.failed, .segment-fill.cancelled { background-color: var(--danger); }
+.opening-current { display: flex; flex-direction: column; flex-shrink: 0; gap: 5px; padding: 8px; border-width: 1px; border-style: solid; border-color: var(--line); border-radius: 2px; }
+.current-title { flex-shrink: 0; }
+.current-bar { flex-shrink: 0; width: 100%; height: 4px; border-radius: 1px; background-color: var(--surface-4); }
+.opening-quiet { color: var(--warn); }
+.opening-failure { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; }
+.failure-reason { color: var(--danger); line-height: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.failure-log { padding: 6px 8px; border-width: 1px; border-style: solid; border-color: var(--line); border-radius: 2px; background-color: var(--surface-1); color: var(--text-dim); font-size: 10px; line-height: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.startup-steps { display: flex; flex-direction: column; flex-shrink: 0; gap: 3px; }
+.startup-step { display: flex; flex-direction: row; flex-shrink: 0; gap: 8px; color: var(--text-dim); }
+.startup-step.running { color: var(--text); }
+.startup-step.pending { opacity: 0.6; }
+.startup-step.failed, .startup-step.cancelled { color: var(--danger); }
+.step-elapsed { flex-shrink: 0; }
+.opening-actions { display: flex; flex-direction: row; flex-shrink: 0; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }

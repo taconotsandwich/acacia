@@ -377,6 +377,43 @@ fn opening_a_project_that_is_opening_leaves_it_to_its_editor() {
 }
 
 #[test]
+fn every_start_followed_is_listed_with_its_log_once_there_is_one() {
+    let root = tempfile::tempdir().unwrap();
+    let mut controller = controller(root.path());
+    let failed = controller.create("not-started-project").unwrap().path;
+    let opening = controller.create("opening-project").unwrap().path;
+    let report = editor_report(&controller, &opening, 4242);
+    report.record(step(StartupStep::Boot));
+    controller.refresh();
+    let index = controller
+        .projects()
+        .iter()
+        .position(|project| project.path == failed)
+        .unwrap();
+    let ProjectOpen::NotStarted(reason) = controller.open(index as i32).unwrap() else {
+        panic!("the test binary has no editor beside it");
+    };
+
+    let followed: Vec<_> = controller
+        .openings()
+        .map(|(project, progress)| (project.to_owned(), progress.outcome))
+        .collect();
+    assert_eq!(
+        followed,
+        [
+            (failed.clone(), Some(OpeningOutcome::NotStarted { reason })),
+            (opening.clone(), None),
+        ]
+    );
+    assert_eq!(controller.startup_log(&opening), None);
+    let log = log_path(&controller.store, &opening);
+    fs::create_dir_all(log.parent().unwrap()).unwrap();
+    fs::write(&log, "editor log\n").unwrap();
+    assert_eq!(controller.startup_log(&opening), Some(log));
+    drop(report);
+}
+
+#[test]
 fn a_start_compares_with_the_last_start_that_opened() {
     let root = tempfile::tempdir().unwrap();
     let (mut controller, path) = with_project(root.path(), "timed-project");

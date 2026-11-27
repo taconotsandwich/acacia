@@ -1,12 +1,14 @@
-//! The project list: its filter and sort, and the Running and Recent rows.
+//! The project list: its filter and sort, and the Running and Recent rows,
+//! each opening project with a bar of how far its start has got.
 
 use std::path::Path;
 
 use acacia_launcher::presentation::list::{EditorOpen, ProjectRow, ProjectSection};
+use acacia_launcher::presentation::opening::OpeningPanel;
 use acacia_launcher::project::ProjectInfo;
 use acacia_ui_script::UiCollectionRow;
 
-use super::View;
+use super::{View, progress};
 use crate::state::LauncherState;
 
 pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
@@ -43,6 +45,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             ProjectRow::Project { project, open } => card(
                 project,
                 open,
+                progress::panel(state, project, now_ms).as_ref(),
                 selection.is_some_and(|selected| selected.path == project.path),
                 now_ms,
             ),
@@ -63,26 +66,45 @@ fn header(section: ProjectSection, count: usize) -> UiCollectionRow {
         .text("class", "")
         .text("validity", "")
         .text("dot", "")
+        .number("progress", 0.0)
+        .flag("opening", false)
         .flag("header", true)
         .flag("project", false)
 }
 
-fn card(project: &ProjectInfo, open: Option<EditorOpen>, selected: bool, now_ms: u64) -> UiCollectionRow {
+fn card(
+    project: &ProjectInfo,
+    open: Option<EditorOpen>,
+    opening: Option<&OpeningPanel>,
+    selected: bool,
+    now_ms: u64,
+) -> UiCollectionRow {
     UiCollectionRow::new(project.path.to_string_lossy())
         .text("title", "")
-        .text("subtitle", subtitle(project))
+        .text(
+            "subtitle",
+            opening.map_or_else(|| subtitle(project), |panel| panel.row.clone()),
+        )
         .text("name", &project.name)
         .text("path", project.path.display().to_string())
-        .text("status", status(project, open, now_ms))
+        .text(
+            "status",
+            opening
+                .filter(|panel| panel.started)
+                .map_or_else(|| status(project, open, now_ms), |panel| panel.elapsed.clone()),
+        )
         .text("class", if selected { "selected" } else { "" })
         .text("validity", validity(project))
-        .text("dot", dot(project, open))
+        .text("dot", dot(project, open, opening))
+        .number("progress", opening.map_or(0.0, |panel| panel.overall.into()))
+        .flag("opening", opening.is_some_and(|panel| panel.failure.is_none()))
         .flag("header", false)
         .flag("project", true)
 }
 
 /// The right of a row: that an editor has the project open, or when it was
-/// last opened.
+/// last opened. A row opening its project shows how long the start has run,
+/// once the editor started.
 fn status(project: &ProjectInfo, open: Option<EditorOpen>, now_ms: u64) -> String {
     if open.is_some() {
         return "Open in editor".into();
@@ -90,9 +112,9 @@ fn status(project: &ProjectInfo, open: Option<EditorOpen>, now_ms: u64) -> Strin
     opened_ago(project.last_opened_unix, now_ms / 1000)
 }
 
-/// The line under a project's name: that its folder is gone, the check that
-/// stops the editor opening it or else the first one it fails, why it cannot
-/// be opened, or where it is.
+/// The line under a project's name, unless its project is opening: that its
+/// folder is gone, the check that stops the editor opening it or else the
+/// first one it fails, why it cannot be opened, or where it is.
 fn subtitle(project: &ProjectInfo) -> String {
     let check = project
         .checks
@@ -121,10 +143,12 @@ fn validity(project: &ProjectInfo) -> &'static str {
     }
 }
 
-/// The status dot: an open editor, a missing folder, a project that fails a
-/// check, or an idle one.
-fn dot(project: &ProjectInfo, open: Option<EditorOpen>) -> &'static str {
-    if open.is_some() {
+/// The status dot: a start under way or one that went wrong, an open
+/// editor, a missing folder, a project that fails a check, or an idle one.
+fn dot(project: &ProjectInfo, open: Option<EditorOpen>, opening: Option<&OpeningPanel>) -> &'static str {
+    if let Some(panel) = opening {
+        if panel.failure.is_some() { "failed" } else { "opening" }
+    } else if open.is_some() {
         "running"
     } else if project.missing {
         "missing"

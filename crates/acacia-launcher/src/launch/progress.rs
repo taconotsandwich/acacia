@@ -247,7 +247,7 @@ pub fn progress_fraction(progress: &OpeningProgress, history: &[StepDuration], n
         match step.state {
             StepState::Done => done += weight,
             StepState::Running => {
-                done += weight * running_share(progress, &step, timed.then_some(weight), now_ms);
+                done += weight * running_share(progress, &step, timed.then_some(weight), now_ms).unwrap_or(0.0);
             }
             // The start ended on this step, or has not reached it.
             StepState::Pending | StepState::Failed | StepState::Cancelled => {}
@@ -257,8 +257,25 @@ pub fn progress_fraction(progress: &OpeningProgress, history: &[StepDuration], n
     fraction.clamp(0.0, 1.0) as f32
 }
 
-/// How much of the running `step` is done, from 0 to 1.
-fn running_share(progress: &OpeningProgress, step: &StepProgress, expected_ms: Option<f64>, now_ms: u64) -> f64 {
+/// How far the running step of `progress` has got at `now_ms`, from 0 to 1:
+/// by its items when it counts them, and otherwise by its time against the
+/// last start, in `history`. `None` when it can tell neither, or no step runs.
+pub fn step_fraction(progress: &OpeningProgress, history: &[StepDuration], now_ms: u64) -> Option<f32> {
+    let step = progress.running()?;
+    let expected = history
+        .iter()
+        .find(|last| last.step == step.step)
+        .map(|last| last.ms as f64);
+    running_share(progress, &step, expected, now_ms).map(|share| share as f32)
+}
+
+/// How much of the running `step` is done, from 0 to 1, when it can tell.
+fn running_share(
+    progress: &OpeningProgress,
+    step: &StepProgress,
+    expected_ms: Option<f64>,
+    now_ms: u64,
+) -> Option<f64> {
     if let Some(StartupItem {
         done,
         total: Some(total),
@@ -266,13 +283,13 @@ fn running_share(progress: &OpeningProgress, step: &StepProgress, expected_ms: O
     }) = progress.item()
         && *total > 0
     {
-        return (*done as f64 / *total as f64).min(1.0);
+        return Some((*done as f64 / *total as f64).min(1.0));
     }
     match (expected_ms, step.started_ms) {
         (Some(expected), Some(started)) if expected > 0.0 => {
-            (now_ms.saturating_sub(started) as f64 / expected).min(1.0)
+            Some((now_ms.saturating_sub(started) as f64 / expected).min(1.0))
         }
-        _ => 0.0,
+        _ => None,
     }
 }
 

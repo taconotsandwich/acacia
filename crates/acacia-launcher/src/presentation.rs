@@ -21,6 +21,7 @@ use crate::sessions::{clean_inactive_sessions, delete_project, editor_running, u
 use crate::store::{LauncherStore, Trash};
 
 pub mod list;
+pub mod opening;
 mod wizard;
 pub use wizard::{PackageChoiceRow, ProjectWizard};
 
@@ -300,6 +301,23 @@ impl LauncherController {
     pub fn opening(&self, path: &Path) -> Option<OpeningProgress> {
         let opening = self.openings.get(path)?;
         Some(opening.progress.lock().unwrap().clone())
+    }
+
+    /// Every start the launcher follows, by the project it opens.
+    pub fn openings(&self) -> impl Iterator<Item = (&Path, OpeningProgress)> {
+        self.openings
+            .iter()
+            .map(|(project, opening)| (project.as_path(), opening.progress.lock().unwrap().clone()))
+    }
+
+    /// The log of the editor opening `path`, once there is one.
+    pub fn startup_log(&self, path: &Path) -> Option<PathBuf> {
+        Some(log_path(&self.store, path)).filter(|log| log.is_file())
+    }
+
+    /// Show the log of the editor opening `path` in the file manager.
+    pub fn reveal_startup_log(&self, path: &Path) -> Result<(), LauncherError> {
+        reveal_project(log_path(&self.store, path))
     }
 
     /// How long each step took the last time the project at `path` opened,

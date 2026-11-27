@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::task::Waker;
 
 use acacia_core::{GraphicsBackendPreference, Resource};
+use acacia_editor_protocol::startup::unix_now_ms;
 use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::LauncherError;
 use acacia_launcher::config::graphics_backend_label;
@@ -55,6 +56,20 @@ pub struct LauncherState {
     pub folder_open: bool,
     pub delete_request: Option<DeleteRequest>,
     pub delete_open: bool,
+    /// How each start the launcher follows stood at the last poll.
+    openings: Vec<OpeningStamp>,
+}
+
+/// What of a start the launcher shows: the view is built again when one
+/// moves on, ends or exits, and every second on the clock of one under way.
+#[derive(PartialEq)]
+struct OpeningStamp {
+    project: PathBuf,
+    updated_ms: u64,
+    ended: bool,
+    exited: bool,
+    unreadable: bool,
+    second: Option<u64>,
 }
 impl Resource for LauncherState {}
 
@@ -82,6 +97,7 @@ impl LauncherState {
             folder_open: false,
             delete_request: None,
             delete_open: false,
+            openings: Vec::new(),
         }
     }
 
@@ -115,6 +131,32 @@ impl LauncherState {
             };
             self.revision += 1;
         }
+        let second = unix_now_ms() / 1000;
+        let openings: Vec<_> = self
+            .controller
+            .openings()
+            .map(|(project, progress)| OpeningStamp {
+                project: project.to_owned(),
+                updated_ms: progress.updated_ms(),
+                ended: progress.outcome.is_some(),
+                exited: progress.exited,
+                unreadable: progress.read_error.is_some(),
+                second: progress.outcome.is_none().then_some(second),
+            })
+            .collect();
+        if openings == self.openings {
+            return;
+        }
+        // An editor that exits leaves Running, and its start is forgotten
+        // unless it failed.
+        let exited = openings
+            .iter()
+            .any(|opening| opening.exited && !self.openings.contains(opening));
+        self.openings = openings;
+        if exited {
+            self.controller.refresh();
+        }
+        self.revision += 1;
     }
 
     pub fn select(&mut self, key: &str) {

@@ -1,8 +1,7 @@
 //! What the launcher shows: every binding and collection the document reads,
 //! built from the launcher state one region at a time.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
+use acacia_editor_protocol::startup::unix_now_ms;
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
@@ -10,6 +9,7 @@ use crate::state::LauncherState;
 
 mod inspector;
 mod new_project;
+mod progress;
 mod projects;
 mod settings;
 mod top_bar;
@@ -18,6 +18,7 @@ mod top_bar;
 pub struct View {
     text: Vec<(&'static str, String)>,
     flags: Vec<(&'static str, bool)>,
+    numbers: Vec<(&'static str, f64)>,
     keys: Vec<(&'static str, &'static str)>,
     collections: Vec<(&'static str, Vec<UiCollectionRow>)>,
 }
@@ -26,15 +27,11 @@ impl View {
     pub fn from_state(state: &LauncherState) -> Self {
         let mut view = Self::default();
         view.text("status", state.status.clone());
-        view.text(
-            "status-detail",
-            // Filled while the selected project opens.
-            String::new(),
-        );
         let now_ms = unix_now_ms();
         top_bar::show(&mut view, state);
         projects::show(&mut view, state, now_ms);
         inspector::show(&mut view, state);
+        progress::show(&mut view, state, now_ms);
         new_project::show(&mut view, state);
         settings::show(&mut view, state);
         view
@@ -46,6 +43,10 @@ impl View {
 
     fn flag(&mut self, name: &'static str, flag: bool) {
         self.flags.push((name, flag));
+    }
+
+    fn number(&mut self, name: &'static str, number: f64) {
+        self.numbers.push((name, number));
     }
 
     fn key(&mut self, name: &'static str, key: &'static str) {
@@ -69,6 +70,9 @@ impl View {
         for (name, flag) in self.flags {
             commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(flag));
         }
+        for (name, number) in self.numbers {
+            commands.set_binding(document, UiBindingId::from_name(name), UiValue::number(number));
+        }
         for (name, key) in self.keys {
             let value = UiValue::new(UiValueData::CollectionKey(commands.text_key(key)));
             commands.set_binding(document, UiBindingId::from_name(name), value);
@@ -77,11 +81,4 @@ impl View {
             collections.publish(commands, document, name, rows);
         }
     }
-}
-
-/// Milliseconds since the Unix epoch, the clock the rows tell time by.
-fn unix_now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }

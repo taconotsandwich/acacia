@@ -25,6 +25,9 @@ const COMMANDS: &[&str] = &[
     "create-project",
     "create-only",
     "open-editor",
+    "stop-editor",
+    "dismiss-opening",
+    "show-log",
     "reveal",
     "remove-project",
     "trash-project",
@@ -141,6 +144,28 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
         "create-project" => create(state, true),
         "create-only" => create(state, false),
         "open-editor" => state.status = open_selection(state),
+        "stop-editor" => {
+            if let Some(path) = selected_path(state) {
+                state.status = if state.controller.stop_editor(&path) {
+                    "Stopping the editor...".into()
+                } else {
+                    "This editor was not started here and cannot be stopped from here".into()
+                };
+            }
+        }
+        "dismiss-opening" => {
+            if let Some(path) = selected_path(state) {
+                state.controller.dismiss(&path);
+            }
+        }
+        "show-log" => {
+            if let Some(path) = selected_path(state) {
+                state.status = match state.controller.reveal_startup_log(&path) {
+                    Ok(()) => "Revealed the editor log".into(),
+                    Err(error) => format!("Reveal failed: {error}"),
+                };
+            }
+        }
         "reveal" => {
             state.status = match state.controller.reveal(state.controller.selected_index()) {
                 Ok(()) => "Revealed project".into(),
@@ -206,6 +231,10 @@ fn open_selection(state: &mut LauncherState) -> String {
     };
     state.refresh_window();
     status
+}
+
+fn selected_path(state: &LauncherState) -> Option<PathBuf> {
+    state.controller.selection().map(|project| project.path.clone())
 }
 
 /// What the removal the dialog asks about does: Move to Trash moves the

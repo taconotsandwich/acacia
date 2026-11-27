@@ -3374,6 +3374,7 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
+ "acacia-editor-protocol",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-events",

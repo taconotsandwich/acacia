@@ -78,9 +78,18 @@ impl ScriptTest for CreateProject {
                     .item(project.path.to_string_lossy().into_owned(), "project-card")
                     .click();
             }
-            12 => window.element("more-actions").click(),
-            13 => window.element("trash-project").click(),
-            14 => {
+            12 => {
+                // No editor sits beside the test launcher, so the open fails
+                // before the editor starts, and says so in place of the
+                // inspector.
+                window
+                    .element("opening-heading")
+                    .expect_text("Couldn't start the editor");
+                window.element("dismiss-opening").click();
+            }
+            13 => window.element("more-actions").click(),
+            14 => window.element("trash-project").click(),
+            15 => {
                 drop(state);
                 // The native dialog answers Cancel.
                 let mut state = cx.resource_mut::<LauncherState>().unwrap();
@@ -90,7 +99,7 @@ impl ScriptTest for CreateProject {
                     .ok_or_else(|| TestFailure::assertion("Trash asked no dialog".to_string()))?;
                 state.delete_result(request, None);
             }
-            15 => {
+            16 => {
                 Expect::equal("Delete canceled", state.status.as_str())?;
                 Expect::equal(1, state.controller.projects().len())?;
                 Expect::is_true(state.controller.projects()[0].path.join("acacia.toml").is_file())?;
