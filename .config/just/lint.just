@@ -196,6 +196,7 @@ _lint-runtime *args:
         -p acacia-script-cs \
         -p acacia-script-manifest \
         -p acacia-script-rs \
+        -p acacia-script-time \
         -p acacia-script-rs-derive \
         -p acacia-scripting-build \
         -p acacia-scripting-core \
@@ -298,7 +299,6 @@ _lint-runtime *args:
         --features acacia-net/native-script-replication \
         --features acacia-node/authoring \
         --features acacia-node/dimension-2d \
-        --features acacia-node/script-spawn \
         --features acacia-node/scripting \
         --features acacia-node/std \
         --features acacia-post/post3d \

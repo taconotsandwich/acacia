@@ -1,7 +1,7 @@
 use super::{FromFfi, IntoFfi};
+use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::AudioError;
 use acacia_audio_spatial::{GeometryDimension, GeometryOcclusionOptions};
-use acacia_scripting_core::FfiAudioGeometryOcclusionOptions;
 
 impl IntoFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
     fn into_ffi(self) -> FfiAudioGeometryOcclusionOptions {

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_net::replication::{network_time, set_network_owner};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
     let component = registry

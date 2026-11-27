@@ -1,16 +1,17 @@
 use super::*;
 use crate::device::FfiAudioPlayOptions;
-use crate::device::types::FfiAudioPreset;
 use crate::device::voice::with_audio_state_mut;
+use crate::ffi_types::FfiAudioPreset;
+use crate::ffi_types::{
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
+};
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::state::options::Placement;
+use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
-use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
-};
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
 pub mod types;

@@ -176,6 +176,12 @@ fn attach_script_storage(
         world.insert_resource(ManagedScriptStore::new());
         crate::systems::index::ensure_dispatch_index(world);
     }
+    if world
+        .get_resource::<acacia_scripting_core::managed_script_fields::ManagedScriptFieldReaders>()
+        .is_none()
+    {
+        crate::node_persistence::install(world);
+    }
 
     let fixed_blob_size = (field_blob_size != 0).then_some(field_blob_size);
     let has_dynamic_fields = script_has_dynamic_fields(world, tid);

@@ -1,9 +1,9 @@
 use super::*;
+use crate::ffi_types::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
 use acacia_audio_analysis::AudioClipAnalysisState;
 use acacia_audio_core::AudioClip;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
 
 fn asset(samples: Vec<f32>) -> u64 {
     let frames = samples.len() as u64;
@@ -232,7 +232,7 @@ fn failed_jobs_retain_their_error_and_bad_create_does_not_publish_a_handle() {
 #[cfg(feature = "analysis")]
 #[test]
 fn spectral_results_and_onset_events_cross_the_offline_abi() {
-    use acacia_scripting_core::{
+    use crate::ffi_types::{
         FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioSpectrumSnapshot,
     };
 

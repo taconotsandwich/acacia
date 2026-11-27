@@ -15,8 +15,8 @@
 //! panic can cross the dylib boundary (see [`crate::registry::records`]).
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::script_commands::DeferredCommandScope;
-use acacia_scripting_core::time::TimeResource;
 
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;

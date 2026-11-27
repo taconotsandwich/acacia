@@ -19,7 +19,7 @@ fn package_rust_outputs_are_checked_in_their_owning_crates() {
             .is_empty()
     );
 
-    let missing = "crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs";
+    let missing = "crates/acacia-audio-ffi/src/ffi_types_audio/part_1.rs";
     let changed = "crates/acacia-input-ffi/src/ffi_types_input.rs";
     std::fs::remove_file(root.path().join(missing)).unwrap();
     std::fs::write(root.path().join(changed), "stale").unwrap();
@@ -28,8 +28,8 @@ fn package_rust_outputs_are_checked_in_their_owning_crates() {
     assert_eq!(
         drift,
         [
-            format!("{changed} (content differs)"),
-            format!("{missing} (missing)")
+            format!("{missing} (missing)"),
+            format!("{changed} (content differs)")
         ]
     );
 }

@@ -13,7 +13,7 @@ use crate::{
 #[derive(Clone)]
 pub(crate) enum ResolvedCallback {
     Native(NativeCallback),
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     Managed(u64),
 }
 
@@ -91,7 +91,7 @@ impl TweenBindings {
     pub(crate) fn callback(&self, callback: &ClipCallback) -> Result<ResolvedCallback, TweenError> {
         match callback {
             ClipCallback::Native(callback) => Ok(ResolvedCallback::Native(callback.clone())),
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             ClipCallback::Managed(id) => Ok(ResolvedCallback::Managed(*id)),
             ClipCallback::Named(name) => self
                 .callbacks

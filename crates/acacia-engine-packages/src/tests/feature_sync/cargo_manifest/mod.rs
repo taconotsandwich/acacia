@@ -97,7 +97,7 @@ serde = "1"
 acacia-net = { path = "../acacia-net", features = ["ffi-quic"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-acacia-net = { path = "../acacia-net", features = ["ffi"], optional = true }
+acacia-net = { path = "../acacia-net", features = ["script-bridge"], optional = true }
 "#,
     )
     .unwrap();
@@ -120,7 +120,7 @@ acacia-net = { path = "../acacia-net", features = ["ffi"], optional = true }
         .collect::<BTreeSet<_>>();
     assert_eq!(
         net_features,
-        BTreeSet::from(["ffi".to_string(), "ffi-quic".to_string()]),
+        BTreeSet::from(["ffi-quic".to_string(), "script-bridge".to_string()]),
         "features must union across target dependency tables"
     );
 }

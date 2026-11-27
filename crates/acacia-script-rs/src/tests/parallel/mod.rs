@@ -18,9 +18,9 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
+use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
-use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
-use acacia_scripting_core::time::TimeResource;
 
 use super::install_declared_script_nodes;
 use crate::__private::{EMPTY_ACCESS, access_list, access_name};

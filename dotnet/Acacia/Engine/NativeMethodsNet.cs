@@ -165,7 +165,7 @@ internal struct FfiStandaloneQuicServer
 internal static partial class NativeMethods
 {
     // Network-FFI cdylib name. Produced by `cargo build --package
-    // acacia-net-cdylib --features acacia-net/ffi` as `libacacia_net.so`
+    // acacia-net-cdylib --features acacia-net/script-bridge` as `libacacia_net.so`
     // (Unix) / `acacia_net.dll` (Windows) / `libacacia_net.dylib` (macOS). Separate from
     // `BindgenLibName = "acacia_ffi"` (the runtime aggregate) because the
     // network ABI ships in its own cdylib so dotnet-test hosts can load

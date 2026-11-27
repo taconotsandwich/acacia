@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle};
+use acacia_audio_ffi::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 
 #[test]
 fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {

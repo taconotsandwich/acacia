@@ -1,6 +1,6 @@
 use super::articulation::{articulation_info, resolve_articulation};
 use super::*;
-use acacia_scripting_core::FfiMidiSampleOptions;
+use crate::ffi_types::FfiMidiSampleOptions;
 
 pub(super) fn resolve_bank_options(
     value: FfiMidiBankOptions,

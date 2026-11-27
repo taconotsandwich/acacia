@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioClock;
 #[test]
 fn route_changes_keep_their_cause_when_delivered_through_the_c_abi() {
     use crate::events::notices::acacia_audio_poll_notices;
-    use acacia_scripting_core::FfiAudioNotice;
+    use crate::ffi_types::FfiAudioNotice;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut app = app();
     let clock = app.world.resource::<AudioClock>().0.clone();

@@ -38,13 +38,13 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
     transfer(&client, &server);
     ecs_ir_apply(&mut server.world);
     assert!(ready(&server));
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     assert_eq!(ffi_ready(&mut server), 1);
     server
         .world
         .resource::<ReplicationBridgeSession>()
         .disconnect_peer(ConnectionId(7));
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     assert_eq!(ffi_ready(&mut server), 0);
     ecs_ir_apply(&mut server.world);
     assert!(!ready(&server));
@@ -57,7 +57,7 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
     );
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 fn ffi_ready(app: &mut App) -> u8 {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     enter_world(&mut app.world, |_| crate::ffi::acacia_net_peer_ready(7))

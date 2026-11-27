@@ -1,9 +1,9 @@
 use acacia_app::app::App;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::Phase;
+use acacia_script_time::time::install_script_time;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
-use acacia_scripting_core::time::install_script_time;
 
 use crate::ffi::collision_events::{
     dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d,

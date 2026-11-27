@@ -1,5 +1,6 @@
 use super::core::AudioSourceFfiDomain;
 use crate::device::source_data::source_data;
+use crate::ffi_types::{FfiAudioAttenuationPoint, FfiAudioSource};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
@@ -9,9 +10,7 @@ use acacia_audio_spatial::{
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::{
-    FfiAudioAttenuationPoint, FfiAudioSource, FfiEntity, StatusCode, script_commands,
-};
+use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
 
 fn error(message: &str, status: StatusCode) -> StatusCode {
     set_last_error(message);

@@ -114,6 +114,7 @@ members = [
     "crates/acacia-script-cs",
     "crates/acacia-script-manifest",
     "crates/acacia-script-rs",
+    "crates/acacia-script-time",
     "crates/acacia-scripting-core",
     "crates/acacia-scripting-ffi",
     "crates/acacia-scripting-build",

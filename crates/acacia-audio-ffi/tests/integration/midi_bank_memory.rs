@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::FfiAudioMemoryUsage;
+use acacia_audio_ffi::ffi_types::FfiAudioMemoryUsage;
 
 const BLANK_USAGE: FfiAudioMemoryUsage = FfiAudioMemoryUsage {
     limit_bytes: 0,

@@ -1,6 +1,70 @@
 use super::support::*;
 
 #[test]
+fn standalone_attachment_saves_its_live_fields_without_the_scripting_plugin() {
+    let mut world = setup_world();
+    world.remove_resource::<ManagedScriptStore>();
+    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: TYPE_ID.0,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Count".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: 11i32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let fingerprint = entry.layout_fingerprint;
+    let mut field_map = FieldMapResource::from_entries(vec![entry]);
+    field_map.register_name(FIELD_MAP_SCRIPT_NAME.to_owned(), TYPE_ID.0);
+    world.insert_resource(field_map);
+    acacia_node::ensure_node_runtime(&mut world);
+    let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
+    world.assign_id(entity);
+    PendingScriptFields::register(&mut world);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields(
+        FIELD_MAP_SCRIPT_NAME.to_owned(),
+        authored_fields("Count = 29\n"),
+    );
+    world.add_component(entity, pending);
+
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            register_type_with_metadata(TYPE_ID, FIELD_MAP_SCRIPT_NAME, fingerprint),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_script_attach(entity.into(), TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        let saved = scope.with_mut(|world| {
+            acacia_node::save_node(
+                world,
+                &world.resource::<acacia_node::NodeComponentRegistry>(),
+                uuid::Uuid::from_u128(0xA77A),
+                "Standalone attachment",
+                &[entity],
+            )
+            .unwrap()
+        });
+        assert_eq!(
+            saved.nodes[0].scripts[FIELD_MAP_SCRIPT_NAME]["Count"].as_integer(),
+            Some(29)
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher::new());

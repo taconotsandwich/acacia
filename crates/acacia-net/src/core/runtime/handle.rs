@@ -24,7 +24,7 @@ use super::budgets::{
 };
 use super::helpers::reset_session_event_queues;
 use super::{DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 use super::{RawInboxBuffer, RawInboxQueue};
 
 impl NetRuntimeHandle {
@@ -326,8 +326,8 @@ impl NetRuntimeHandle {
 
     /// Get a clone of the raw inbox handle for `type_id`, or `None` if
     /// no raw inbox is registered for that wire id. Only used by the
-    /// `ffi` feature today.
-    #[cfg(feature = "ffi")]
+    /// `script-bridge` feature today.
+    #[cfg(feature = "script-bridge")]
     pub(crate) fn raw_inbox_handle(&self, type_id: MessageTypeId) -> Option<RawInboxQueue> {
         self.inner
             .raw_inboxes
@@ -337,7 +337,7 @@ impl NetRuntimeHandle {
             .cloned()
     }
 
-    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
         Arc::new(Mutex::new(RawInboxBuffer::new(
             self.inner.raw_inbox_budget.clone(),
@@ -347,7 +347,7 @@ impl NetRuntimeHandle {
     /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
     /// this in place of `attach_inbox::<T>` so messages from C# never need
     /// a Rust-side `T` for decoding.
-    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     pub(crate) fn attach_raw_inbox(&self, type_id: MessageTypeId, queue: RawInboxQueue) {
         self.inner
             .raw_inboxes
@@ -359,7 +359,7 @@ impl NetRuntimeHandle {
     /// Returns true if a typed *or* raw inbox is currently registered for
     /// `type_id`. Used by the C ABI for an "already registered" check.
     pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
-        #[cfg(any(feature = "ffi", feature = "script-replication"))]
+        #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
         if self
             .inner
             .raw_inboxes
@@ -397,7 +397,7 @@ impl NetRuntimeHandle {
 
     /// Destructively drain at most `capacity` C-ABI lifecycle events. Events
     /// beyond the requested capacity remain queued for the next call.
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) fn drain_ffi_events(&self, capacity: usize) -> Vec<NetEvent> {
         let mut events = self
             .inner
@@ -408,7 +408,7 @@ impl NetRuntimeHandle {
         events.drain(..count).collect()
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) fn event_drop_counts(&self) -> (u64, u64) {
         (
             self.engine_events_dropped(),

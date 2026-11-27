@@ -268,7 +268,7 @@ impl AssetSeam {
     #[cfg(feature = "assets")]
     pub fn local() -> Self {
         Self {
-            spawn_node: acacia_node::script_spawn::enqueue_node_asset,
+            spawn_node: acacia_scripting_ffi::script_spawn::enqueue_node_asset,
             with_loaded: |handle, visit| with_loaded_asset(handle, visit).map_err(flatten),
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),

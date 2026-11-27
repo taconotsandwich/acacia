@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::sync::Arc;
 
 use acacia_ecs::{ExecutionPlacement, Phase, Schedule, ScheduleNodeKey};
-use acacia_scripting_core::schedule_sets::{
+use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_DECLARED_FIXED_SET,
     NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };

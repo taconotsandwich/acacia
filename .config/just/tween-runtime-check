@@ -139,7 +139,7 @@ def main():
         if args.acceptance:
             run("native", cargo + ["--all-features"])
             run("allocations", cargo + ["--no-default-features", "--features",
-                "dimension-2d,dimension-3d,ffi,audio,camera-2d,camera-3d,material,ui,test-fixtures",
+                "dimension-2d,dimension-3d,script-bridge,audio,camera-2d,camera-3d,material,ui,test-fixtures",
                 "--test", "allocations"])
         run("bridge-build", [".config/just/managed-native-ffi", "--tween-adapters"])
         if args.acceptance:
@@ -149,7 +149,7 @@ def main():
             for attempt in range(1, 4):
                 native = f"performance-native-{attempt}"
                 facade = f"performance-managed-{attempt}"
-                run(native, cargo + ["--no-default-features", "--features", "dimension-3d,ffi", "--test", "performance",
+                run(native, cargo + ["--no-default-features", "--features", "dimension-3d,script-bridge", "--test", "performance",
                                      "--", "--ignored", "--nocapture", "--test-threads=1"])
                 run(facade, managed + ["--filter", "FullyQualifiedName~MeasurePlaybackCostsWhenExplicitlyRequested"],
                     {"ACACIA_TWEEN_PERF": "1"})

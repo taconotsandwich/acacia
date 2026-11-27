@@ -2,7 +2,7 @@ use acacia_audio_clock::AudioClock;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::{DspClock, Quantization};
 
-pub use acacia_scripting_core::FfiAudioQuantization;
+use crate::ffi_types::FfiAudioQuantization;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};

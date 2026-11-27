@@ -42,21 +42,21 @@ mod driver;
 mod handle;
 mod helpers;
 mod owner;
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 mod raw_inbox;
 
 #[cfg(feature = "tap")]
 use budgets::TypedWireBudget;
 pub(crate) use owner::create;
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 use raw_inbox::RawInboxBudget;
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 pub(crate) use raw_inbox::{RawInboxBuffer, RawInboxQueue};
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 pub(crate) type RawInboxEntry = (ConnectionId, ChannelKind, Vec<u8>);
 
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 #[derive(Default)]
 pub(crate) struct RawInboxPush {
     pub(crate) stored: bool,
@@ -71,7 +71,7 @@ use budgets::{
     COMMAND_QUEUE_BYTE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY, TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
     release_bytes, try_reserve_bytes,
 };
-#[cfg(all(test, feature = "ffi"))]
+#[cfg(all(test, feature = "script-bridge"))]
 use budgets::{
     RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
     RAW_INBOX_QUEUE_CAPACITY_PER_PEER,
@@ -162,22 +162,22 @@ pub(crate) struct RuntimeShared {
     /// frame payload into the matching raw queue *in addition* to (or
     /// instead of, depending on which is registered) the typed decoder.
     /// Decoupling avoids forcing Rust-side monomorphisation for C# types.
-    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     pub(crate) raw_inboxes: Mutex<HashMap<MessageTypeId, RawInboxQueue>>,
     command_bytes: AtomicUsize,
     typed_inbox_bytes: Arc<AtomicUsize>,
-    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     raw_inbox_budget: Arc<RawInboxBudget>,
     /// Engine-facing lifecycle queue drained into ECS events in EarlyUpdate.
     pub(crate) event_buffer: Mutex<VecDeque<NetEvent>>,
     /// Independent destructive queue for the C ABI. It must not read the ECS
     /// front buffer because that would repeat events on partial drains.
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) ffi_event_buffer: Mutex<VecDeque<NetEvent>>,
     /// Generation-scoped overflow counters. They reset when a new session
     /// start command is applied and remain observable after stop.
     pub(crate) engine_events_dropped: std::sync::atomic::AtomicU64,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub(crate) ffi_events_dropped: std::sync::atomic::AtomicU64,
     pub(crate) stats: Mutex<NetStats>,
     pub(crate) session: Mutex<SessionStatus>,

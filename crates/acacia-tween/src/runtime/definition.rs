@@ -21,9 +21,9 @@ pub(crate) struct PreparedNode {
 #[derive(Debug)]
 pub(crate) struct PreparedClip {
     pub nodes: Vec<PreparedNode>,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub target_names: hashbrown::HashSet<Arc<str>>,
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub callback_names: hashbrown::HashSet<Arc<str>>,
 }
 
@@ -32,19 +32,19 @@ impl PreparedClip {
         measure_stage!(Preparation);
         let mut nodes = Vec::new();
         append(clip, None, 0., &mut nodes)?;
-        #[cfg(feature = "ffi")]
+        #[cfg(feature = "script-bridge")]
         let (target_names, callback_names) = names(&nodes);
         Ok(Arc::new(Self {
             nodes,
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             target_names,
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             callback_names,
         }))
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 fn names(nodes: &[PreparedNode]) -> (hashbrown::HashSet<Arc<str>>, hashbrown::HashSet<Arc<str>>) {
     use crate::{clip::ClipCallback, target::TargetBinding};
     let mut targets = hashbrown::HashSet::new();

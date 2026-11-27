@@ -217,6 +217,7 @@ dependencies = [
  "acacia-loader",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
+ "acacia-script-time",
  "acacia-scripting-core",
  "acacia-tree",
  "linkme",
@@ -236,15 +237,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-time"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+]
+
+[[package]]
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
- "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-script-time",
  "glam",
  "xxhash-rust",
 ]

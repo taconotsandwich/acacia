@@ -40,9 +40,10 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
 }
 
 fn pcm_push_ffi_roundtrip(channels: u16) {
+    use crate::ffi_types::{FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus};
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode};
 
     use crate::device::pcm_stream::{
         acacia_audio_pcm_stream_finish, acacia_audio_pcm_stream_flush,

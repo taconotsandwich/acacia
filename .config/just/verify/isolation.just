@@ -42,9 +42,9 @@ isolation-node-scripting-only-tests:
 
 # node spawn tests without the 3D package
 [private, group("feature-isolation")]
-[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=per-host", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
-    cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
+    cargo test --locked -p acacia-scripting-ffi --no-default-features --features dimension-2d --test integration script_spawn::
 
 # node-file users checked in one build with acacia-node's default features
 [private, group("feature-isolation")]
@@ -195,7 +195,7 @@ isolation-runtime-wasm-render-check:
 [private, group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-aarch64-check", "timeout=600", "host=no-std")]
 isolation-engine-no-std-aarch64-check:
-    cargo check -p acacia -p acacia-script-rs -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
+    cargo check -p acacia -p acacia-script-rs -p acacia-script-time -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4 --locked
 
 # engine no_std bare linkcheck
 [private, group("feature-isolation")]

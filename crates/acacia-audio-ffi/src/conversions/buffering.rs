@@ -1,5 +1,5 @@
 use super::IntoFfi;
-use acacia_scripting_core::FfiAudioStreamBuffering;
+use crate::ffi_types::FfiAudioStreamBuffering;
 
 impl IntoFfi<FfiAudioStreamBuffering> for acacia_audio_mixer::AudioStreamBuffering {
     fn into_ffi(self) -> FfiAudioStreamBuffering {

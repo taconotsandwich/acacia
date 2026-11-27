@@ -4,6 +4,7 @@ namespace = "Acacia.Engine"
 name = "MidiBankOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiBankOptions"
 fields = [{ name = "max_file_bytes", type = "u32" }, { name = "max_decoded_bytes", type = "u32" }, { name = "max_samples", type = "u32" }, { name = "max_instruments", type = "u32" }, { name = "max_regions", type = "u32" }]
 
@@ -11,6 +12,7 @@ fields = [{ name = "max_file_bytes", type = "u32" }, { name = "max_decoded_bytes
 name = "MidiBankInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiBankInfo"
 fields = [{ name = "decoded_bytes", type = "u64" }, { name = "samples", type = "u32" }, { name = "instruments", type = "u32" }]
 
@@ -18,6 +20,7 @@ fields = [{ name = "decoded_bytes", type = "u64" }, { name = "samples", type = "
 name = "MidiEnvelope"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiEnvelope"
 fields = [{ name = "attack_seconds", type = "f32" }, { name = "decay_seconds", type = "f32" }, { name = "sustain", type = "f32" }, { name = "release_seconds", type = "f32" }, { name = "velocity_attack_cents", type = "f32" }, { name = "key_decay_cents", type = "f32" }]
 
@@ -25,6 +28,7 @@ fields = [{ name = "attack_seconds", type = "f32" }, { name = "decay_seconds", t
 name = "MidiArticulation"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiArticulation"
 fields = [{ name = "amplitude", type = "MidiEnvelope" }, { name = "pitch", type = "MidiEnvelope" }, { name = "pitch_envelope_cents", type = "f32" }, { name = "pan", type = "f32" }, { name = "lfo_hz", type = "f32" }, { name = "lfo_delay_seconds", type = "f32" }, { name = "lfo_pitch_cents", type = "f32" }, { name = "lfo_gain_db", type = "f32" }, { name = "mod_wheel_pitch_cents", type = "f32" }, { name = "mod_wheel_gain_db", type = "f32" }, { name = "key_tracking", type = "u8" }]
 
@@ -32,6 +36,7 @@ fields = [{ name = "amplitude", type = "MidiEnvelope" }, { name = "pitch", type 
 name = "MidiSampleOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiSampleOptions"
 fields = [{ name = "loop_start", type = "u64" }, { name = "loop_length", type = "u64" }, { name = "fine_tune_cents", type = "f32" }, { name = "gain_db", type = "f32" }, { name = "root_key", type = "u8" }, { name = "looping", type = "u8" }]
 
@@ -39,6 +44,7 @@ fields = [{ name = "loop_start", type = "u64" }, { name = "loop_length", type = 
 name = "MidiRegion"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiRegion"
 fields = [{ name = "sample_options", type = "MidiSampleOptions" }, { name = "articulation", type = "MidiArticulation" }, { name = "sample", type = "u32" }, { name = "key_group", type = "u16" }, { name = "key_low", type = "u8" }, { name = "key_high", type = "u8" }, { name = "velocity_low", type = "u8" }, { name = "velocity_high", type = "u8" }, { name = "self_non_exclusive", type = "u8" }, { name = "has_articulation", type = "u8" }]
 
@@ -46,6 +52,7 @@ fields = [{ name = "sample_options", type = "MidiSampleOptions" }, { name = "art
 name = "MidiInstrument"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiInstrument"
 fields = [{ name = "articulation", type = "MidiArticulation" }, { name = "first_region", type = "u32" }, { name = "region_count", type = "u32" }, { name = "name_offset", type = "u32" }, { name = "name_length", type = "u32" }, { name = "bank", type = "u16" }, { name = "program", type = "u8" }, { name = "drums", type = "u8" }]
 

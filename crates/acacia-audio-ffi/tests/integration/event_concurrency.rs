@@ -1,12 +1,12 @@
 use super::*;
 use acacia_audio_ffi::conversions::IntoFfi;
-use acacia_scripting_core::{
+use acacia_audio_ffi::ffi_types::{
     FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings,
 };
 
 #[test]
 fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_until_the_next_poll() {
-    use acacia_scripting_core::{
+    use acacia_audio_ffi::ffi_types::{
         FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice,
     };
     fn play(clip: u64, concurrency: &FfiAudioConcurrencyOptions, out: Out<'_, u32>) -> StatusCode {

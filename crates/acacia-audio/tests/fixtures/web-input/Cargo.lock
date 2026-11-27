@@ -681,16 +681,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-time"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+]
+
+[[package]]
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
- "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-script-time",
  "dashmap",
  "glam",
  "serde",
@@ -715,6 +723,7 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
+ "acacia-script-time",
  "acacia-scripting-core",
  "dashmap",
  "glam",

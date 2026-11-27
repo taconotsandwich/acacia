@@ -11,7 +11,7 @@ use crate::test_prelude::*;
 use std::sync::Mutex;
 
 use acacia_ecs::{ActivityPolicyKind, Entity, Name, Parent, World};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 use super::eq_record;
 use super::{

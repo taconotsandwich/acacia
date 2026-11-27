@@ -265,7 +265,7 @@ pub use acacia_scripting_core::ScriptTypeId;
 // - `cx.resource::<TimeResource>()` - without taking a second dependency just to
 // spell the type. The plugin's own `TypeId` for it is *not* the host's; the name
 // seam is what makes the lookup work.
-pub use acacia_scripting_core::time::TimeResource;
+pub use acacia_script_time::time::TimeResource;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

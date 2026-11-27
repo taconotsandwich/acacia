@@ -161,8 +161,8 @@ fn refused_polling_storage_releases_earlier_controller_admission() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
+use crate::ffi_types::FfiAudioConcurrencyDecision;
+use crate::ffi_types::FfiAudioNotice;
 use acacia_audio_device::event::concurrency::SharedConcurrency;
-use acacia_scripting_core::FfiAudioConcurrencyDecision;
-use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;

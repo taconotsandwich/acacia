@@ -1,4 +1,4 @@
-use crate::{output::OutputState, *};
+use crate::output::OutputState;
 
 #[test]
 fn undrained_output_transport_is_bounded_and_keeps_cleanup_and_restore_space() {

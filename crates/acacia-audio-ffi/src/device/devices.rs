@@ -6,10 +6,11 @@
 
 use std::time::Duration;
 
+use crate::ffi_types::FfiAudioDeviceInfo;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::{FfiAudioDeviceInfo, StatusCode};
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::value;

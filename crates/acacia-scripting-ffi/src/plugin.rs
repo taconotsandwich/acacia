@@ -46,6 +46,7 @@ impl Plugin for ScriptingPlugin {
         ));
         app.add_resource(ScriptStorageEpoch::default());
         app.add_resource(ManagedScriptStore::new());
+        crate::node_persistence::install(&mut app.world);
         app.add_resource(ManagedLifecycleRegistry::new());
         app.add_resource(crate::lifecycle_graph::ManagedLifecycleFrame::default());
         app.add_resource(crate::lifecycle_graph::ManagedLifecycleGraphState::default());

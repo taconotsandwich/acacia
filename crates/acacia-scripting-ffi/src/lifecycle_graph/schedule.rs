@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use acacia_app::App;
 use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey};
-use acacia_scripting_core::ScriptTypeMap;
-use acacia_scripting_core::managed_lifecycle::{
-    ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
-};
-use acacia_scripting_core::schedule_sets::{
+use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
     NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
     NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+};
+use acacia_scripting_core::ScriptTypeMap;
+use acacia_scripting_core::managed_lifecycle::{
+    ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 
@@ -79,7 +79,7 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     configure_update_order(app, &groups);
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
-        acacia_scripting_core::time::SCRIPT_FIXED_TIME_SET,
+        acacia_script_time::time::SCRIPT_FIXED_TIME_SET,
         PREPARE_FIXED,
     );
     // The input step reads the fixed tick the script clock has just advanced,
@@ -87,10 +87,7 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     // handlers destroy or disable is not dispatched on this step.
     if crate::systems::sequential::has_fixed_step_hooks() {
         for (before, after) in [
-            (
-                acacia_scripting_core::time::SCRIPT_FIXED_TIME_SET,
-                INPUT_FIXED,
-            ),
+            (acacia_script_time::time::SCRIPT_FIXED_TIME_SET, INPUT_FIXED),
             (INPUT_FIXED, PREPARE_FIXED),
         ] {
             app.schedule

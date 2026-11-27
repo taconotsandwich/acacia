@@ -1,9 +1,10 @@
 use super::{change, read};
 use crate::device::modulation;
+use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 use crate::value;
 use acacia_audio_core::AudioEventId;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{In, Out};
-use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 
 /// Configures the event's modulator in `slot` for current and future voices;
 /// a null `modulator` clears it. Writes the new installation handle to `out`,

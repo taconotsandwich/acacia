@@ -34,7 +34,7 @@ use acacia_ecs::{
     Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule,
     World,
 };
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 use crate::__private::{EMPTY_ACCESS, access_list, access_name};
 use crate::access::{ResourceAccessRegistry, resolve_script_access};

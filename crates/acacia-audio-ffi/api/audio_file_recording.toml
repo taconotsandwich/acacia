@@ -4,6 +4,7 @@ namespace = "Acacia.Engine"
 name = "AudioFileRecordingStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioFileRecordingStatus"
 fields = [
     { name = "frames", type = "u64" },

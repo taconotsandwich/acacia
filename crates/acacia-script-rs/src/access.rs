@@ -97,7 +97,7 @@ pub use resources::{
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its
 /// [`type_name`](core::any::type_name), with any generic arguments dropped
-/// (`acacia_scripting_core::time::TimeResource` -> `"TimeResource"`).
+/// (`acacia_script_time::time::TimeResource` -> `"TimeResource"`).
 ///
 /// This is the **one** derivation every name-keyed seam in this crate shares -
 /// [`resource_name`] and [`event_name`] are both it - and both sides of the

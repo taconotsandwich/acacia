@@ -11,7 +11,7 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode, report};
 
-use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
+use crate::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// Load a node asset by stable asset id. Returns a non-zero node asset handle
 /// on success, or 0 on error.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

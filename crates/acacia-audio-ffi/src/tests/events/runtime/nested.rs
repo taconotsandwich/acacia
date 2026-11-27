@@ -43,9 +43,10 @@ fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
 
 #[test]
 fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
+    use crate::ffi_types::FfiAudioNotice;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioNotice, StatusCode};
     let mut h = Harness::new(8);
     h.clip("tone", 48);
     let mut leaf = definition(Instrument::Single {

@@ -11,7 +11,7 @@ mod authority;
     feature = "rpc"
 ))]
 mod cross_module;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 mod ffi;
 #[cfg(feature = "interpolation")]
 mod interpolation;

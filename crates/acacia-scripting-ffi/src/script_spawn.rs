@@ -12,7 +12,7 @@ use acacia_scripting_core::script_commands::{self, CoreCommand, WorldCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
 use uuid::Uuid;
 
-use crate::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions};
+use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions};
 
 mod placement;
 
@@ -23,7 +23,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
         .ok_or_else(|| failure(StatusCode::InvalidHandle, "invalid node asset handle"))?;
     let typed = asset
         .handle()
-        .typed::<crate::NodeAsset>()
+        .typed::<acacia_node::NodeAsset>()
         .ok_or_else(|| failure(StatusCode::InvalidHandle, "handle is not a NodeAsset"))?;
     match typed.state() {
         HandleState::Loaded => {}
@@ -74,7 +74,12 @@ pub fn enqueue_node_file(
             "NodeComponentRegistry not found",
         ));
     }
-    let dimension = crate::node_file_root_dimension(&file)
+    if let Some(mut hooks) =
+        WorldAccess::from_shared(world).get_resource_mut::<acacia_ecs::node_guard::NodeGuardHooks>()
+    {
+        hooks.pending_dimension_lookup = Some(script_commands::pending_node_dimension);
+    }
+    let dimension = acacia_node::node_file_root_dimension(&file)
         .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
     validate_parent(world, options.parent, dimension)?;
     placement::root_placement(&file, options, None)?;
@@ -130,9 +135,9 @@ fn validate_parent(
     if !world.is_alive(parent) {
         return Err(failure(StatusCode::EntityDead, "spawn parent is not alive"));
     }
-    let parent_dimension = crate::node_dimension(world, parent)
+    let parent_dimension = acacia_node::node_dimension(world, parent)
         .ok_or_else(|| failure(StatusCode::InvalidArgument, "spawn parent is not a node"))?;
-    crate::validate_dimension_edge_kinds(dimension, parent_dimension).map_err(|_| {
+    acacia_node::validate_dimension_edge_kinds(dimension, parent_dimension).map_err(|_| {
         failure(
             StatusCode::DimensionMismatch,
             "spawn parent has an incompatible dimension",
@@ -163,7 +168,7 @@ fn apply_spawn(
         return failure(StatusCode::InternalError, "NodeComponentRegistry not found");
     };
     let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
-        let instance = crate::instantiate_node_file_with_sources(
+        let instance = acacia_node::instantiate_node_file_with_sources(
             world,
             &registry,
             file,
@@ -178,13 +183,13 @@ fn apply_spawn(
         if let Some(parent) = options.parent {
             world.set_parent(root, parent);
         }
-        crate::mark_node_entities(world, &instance.load.all_entities);
+        acacia_node::mark_node_entities(world, &instance.load.all_entities);
         world.propagate_active_hierarchy();
         #[cfg(feature = "dimension-2d")]
         world.propagate_transforms_2d();
         #[cfg(feature = "dimension-3d")]
         world.propagate_transforms_3d();
-        Ok::<_, crate::NodeError>(())
+        Ok::<_, acacia_node::NodeError>(())
     }));
     world.insert_resource(registry);
     let status = match result {

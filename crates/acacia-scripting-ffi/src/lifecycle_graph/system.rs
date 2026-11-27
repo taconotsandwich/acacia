@@ -5,11 +5,11 @@ use acacia_ecs::query::access::Access;
 use acacia_ecs::system::function_system::System;
 use acacia_ecs::world::World;
 use acacia_ecs::world_access::WorldAccess;
+use acacia_script_time::time::with_script_time_snapshot;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleDescriptor;
 use acacia_scripting_core::managed_phase_dispatch::ManagedPhasePacket;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::time::with_script_time_snapshot;
 
 use super::frame::{ManagedLifecycleFrame, ManagedLifecycleStage};
 

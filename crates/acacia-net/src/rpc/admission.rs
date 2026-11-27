@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 use super::ScriptRpcInbox;
 use super::{RpcTarget, ScriptRpcDirection, ScriptRpcError};
 use crate::core::net::ConnectionId;
@@ -133,7 +133,7 @@ impl<'a> SendState<'a> {
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub(crate) fn preflight(
     world: &World,
     entity: Entity,

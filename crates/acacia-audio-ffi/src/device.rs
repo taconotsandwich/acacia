@@ -15,8 +15,6 @@ use crate::value::status_from_audio_error;
 pub(crate) use clip::resolve_audio_clip_handle;
 pub(crate) use options::{marker_positions, resolve_play_options};
 
-pub mod types;
-
 pub mod concurrency;
 
 pub mod ambisonics;
@@ -139,7 +137,7 @@ pub mod concurrency_notices;
 
 mod surface;
 pub use surface::{
-    FfiAudioPlayOptions, FfiAudioQuantization, acacia_audio_ambisonic_conversion_matrix,
+    FfiAudioPlayOptions, acacia_audio_ambisonic_conversion_matrix,
     acacia_audio_ambisonic_decoding_matrix, acacia_audio_ambisonic_encoding_matrix,
     acacia_audio_ambisonic_rotation_matrix, acacia_audio_analysis_create,
     acacia_audio_analysis_get_envelope, acacia_audio_analysis_get_error,

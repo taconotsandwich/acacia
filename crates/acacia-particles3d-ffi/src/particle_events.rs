@@ -12,9 +12,9 @@ use acacia_core::Resource;
 use acacia_particles3d::{
     ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
 };
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
     report,

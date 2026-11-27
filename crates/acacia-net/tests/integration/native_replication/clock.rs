@@ -2,7 +2,7 @@ use super::*;
 use acacia_net::replication::{EcsIrReplicationStatus, NetworkClock, NetworkScriptExt};
 use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
 use acacia_script_rs::ctx::ScriptSeams;
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 #[test]
 fn rust_scripts_read_the_authority_clock_through_registered_resources() {

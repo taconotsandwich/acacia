@@ -1,9 +1,9 @@
 use super::{FromFfi, IntoFfi};
+use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_clock::{EffectHandle, EffectTarget};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
-use acacia_scripting_core::FfiAudioEffectHandle;
 
 impl IntoFfi<FfiAudioEffectHandle> for EffectHandle {
     fn into_ffi(self) -> FfiAudioEffectHandle {

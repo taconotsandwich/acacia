@@ -15,11 +15,11 @@ use acacia_script_rs::{
     register_script_components, resolve_script_access, run_native_application_signal,
     run_native_fixed_update, run_native_late_update, run_native_update,
 };
-use acacia_scripting_core::schedule_sets::{
+use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
     NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };
-use acacia_scripting_core::time::{TimeResource, install_script_time};
+use acacia_script_time::time::{TimeResource, install_script_time};
 use acacia_scripting_core::{
     NativeScriptClaims, PendingScriptFields, ScriptReferenceFieldRegistry,
 };

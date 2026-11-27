@@ -307,7 +307,7 @@ impl NetworkSession {
 
     /// Generation-scoped counts of lifecycle records discarded because the
     /// bounded engine and FFI queues overflowed, respectively.
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn event_drop_counts(&self) -> (u64, u64) {
         self.runtime.event_drop_counts()
     }

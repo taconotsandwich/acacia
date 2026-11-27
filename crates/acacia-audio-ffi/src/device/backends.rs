@@ -1,4 +1,4 @@
-use acacia_scripting_core::FfiAudioBackendInfo;
+use crate::ffi_types::FfiAudioBackendInfo;
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
 

@@ -4,6 +4,7 @@ namespace = "Acacia.Engine"
 name = "MidiFileInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileInfo"
 fields = [{ name = "division", type = "u16" }, { name = "tracks", type = "u16" }, { name = "sequences", type = "u16" }, { name = "format", type = "u8" }]
 
@@ -11,6 +12,7 @@ fields = [{ name = "division", type = "u16" }, { name = "tracks", type = "u16" }
 name = "MidiFileTrackInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileTrackInfo"
 fields = [{ name = "duration_ticks", type = "u64" }, { name = "event_count", type = "u32" }]
 
@@ -18,6 +20,7 @@ fields = [{ name = "duration_ticks", type = "u64" }, { name = "event_count", typ
 name = "MidiFileEventInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileEventInfo"
 fields = [{ name = "tick", type = "u64" }, { name = "byte_count", type = "u32" }, { name = "kind", type = "u8" }, { name = "detail", type = "u8" }]
 
@@ -25,6 +28,7 @@ fields = [{ name = "tick", type = "u64" }, { name = "byte_count", type = "u32" }
 name = "MidiFileTimelineInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileTimelineInfo"
 fields = [{ name = "duration_frames", type = "u64" }, { name = "sample_rate", type = "u32" }, { name = "event_count", type = "u32" }, { name = "sequence", type = "u16" }]
 
@@ -32,6 +36,7 @@ fields = [{ name = "duration_frames", type = "u64" }, { name = "sample_rate", ty
 name = "MidiFileTimedInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileTimedInfo"
 fields = [{ name = "sample", type = "u64" }, { name = "event", type = "MidiFileEventInfo" }, { name = "track", type = "u16" }]
 
@@ -39,6 +44,7 @@ fields = [{ name = "sample", type = "u64" }, { name = "event", type = "MidiFileE
 name = "MidiFileDispatchInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFileDispatchInfo"
 fields = [{ name = "scheduled_sample", type = "u64" }, { name = "actual_sample", type = "u64" }, { name = "iteration", type = "u64" }, { name = "timed", type = "MidiFileTimedInfo" }]
 
@@ -46,6 +52,7 @@ fields = [{ name = "scheduled_sample", type = "u64" }, { name = "actual_sample",
 name = "MidiFilePlaybackStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiFilePlaybackStatus"
 fields = [{ name = "position_frame", type = "u64" }, { name = "iteration", type = "u64" }, { name = "dispatched", type = "u64" }, { name = "late", type = "u64" }, { name = "flags", type = "u8" }]
 

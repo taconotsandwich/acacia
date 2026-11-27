@@ -2,6 +2,7 @@
 name = "AudioSampleMemory"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSampleMemory"
 fields = [{ name = "limit_bytes", type = "u64" }, { name = "pcm_bytes", type = "u64" }, { name = "encoded_bytes", type = "u64" }, { name = "peak_bytes", type = "u64" }, { name = "rejected_allocations", type = "u64" }]
 
@@ -9,6 +10,7 @@ fields = [{ name = "limit_bytes", type = "u64" }, { name = "pcm_bytes", type = "
 name = "AudioBankInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioBankInfo"
 fields = [{ name = "id", type = "u64" }, { name = "asset_count", type = "u32" }, { name = "residency_leases", type = "u32" }, { name = "pinned", type = "u8" }, { name = "unloading", type = "u8" }]
 
@@ -121,6 +123,7 @@ params = [{ name = "handle", type = "u64" }, { name = "raw_category", type = "i3
 name = "AudioMemoryUsage"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioMemoryUsage"
 fields = [{ name = "limit_bytes", type = "u64" }, { name = "reserved_bytes", type = "u64" }, { name = "peak_bytes", type = "u64" }, { name = "rejected_allocations", type = "u64" }]
 
@@ -140,6 +143,7 @@ params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }
 name = "AudioReverbZone"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioReverbZone"
 fields = [
     { name = "center_x", type = "f32" },
@@ -205,6 +209,7 @@ params = [{ name = "voice", type = "u32" }, { name = "level", type = "*mut f32" 
 name = "AudioGeometryOcclusionOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioGeometryOcclusionOptions"
 fields = [
     { name = "occlusion", type = "f32" },
@@ -241,6 +246,7 @@ params = [
 name = "AudioCue"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCue"
 fields = [
     { name = "frame", type = "u64" },
@@ -252,6 +258,7 @@ fields = [
 name = "AudioSampleLoop"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSampleLoop"
 fields = [
     { name = "start", type = "u64" },
@@ -330,6 +337,7 @@ params = [
 name = "AudioBusCpuCost"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioBusCpuCost"
 fields = [
     { name = "exclusive_avg_micros", type = "u64" },
@@ -373,6 +381,7 @@ doc = "Read explicit bus solo state, or 255 on error."
 name = "AudioStreamBufferOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioStreamBufferOptions"
 fields = [
     { name = "ring_ms", type = "u32" },
@@ -400,6 +409,7 @@ doc = "Prepare and apply encoded stream buffers while preserving unread PCM and 
 name = "AudioStreamBufferStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioStreamBufferStatus"
 fields = [
     { name = "active_decoders", type = "u32" },
@@ -422,6 +432,7 @@ doc = "Read encoded decoder buffering and cumulative refill activity from the la
 name = "AudioGranularOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioGranularOptions"
 fields = [
     { name = "grains_per_second", type = "f32" },
@@ -543,6 +554,7 @@ params = [
 name = "AudioGranularStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioGranularStatus"
 fields = [
     { name = "playhead_seconds", type = "f64" },
@@ -564,6 +576,7 @@ params = [
 name = "AudioOscillatorOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioOscillatorOptions"
 fields = [
     { name = "frequency", type = "f64" },
@@ -674,6 +687,7 @@ doc = "Read the last accepted oscillator configuration. Non-oscillator voices ar
 name = "AudioConcurrencyGroup"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConcurrencyGroup"
 web_borrows = [{ pointer = "name", length = "length" }]
 fields = [
@@ -685,6 +699,7 @@ fields = [
 name = "AudioConcurrencyOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConcurrencyOptions"
 web_borrows = [{ pointer = "groups", length = "group_count" }]
 fields = [
@@ -698,6 +713,7 @@ fields = [
 name = "AudioPcmStreamOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioPcmStreamOptions"
 fields = [
     { name = "sample_rate", type = "u32" },
@@ -714,6 +730,7 @@ fields = [
 name = "AudioPcmStreamStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioPcmStreamStatus"
 fields = [
     { name = "capacity_frames", type = "u64" },
@@ -802,6 +819,7 @@ doc = "Finish and release the producer handle. Its voice drains queued audio."
 name = "AudioAutomationPoint"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioAutomationPoint"
 fields = [
     { name = "dsp_sample", type = "u64" },
@@ -813,6 +831,7 @@ fields = [
 name = "AudioAutomationTarget"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioAutomationTarget"
 fields = [
     { name = "generation", type = "u64" },
@@ -930,6 +949,7 @@ fields = [
 name = "AudioVoiceSend"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioVoiceSend"
 fields = [
     { name = "bus", type = "u32" },
@@ -1007,6 +1027,7 @@ params = [
 name = "AudioEffectHandle"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioEffectHandle"
 fields = [
     { name = "generation", type = "u64" },
@@ -1042,6 +1063,7 @@ params = [
 name = "AudioVoiceStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioVoiceStatus"
 fields = [
     { name = "dsp_sample", type = "u64" },
@@ -1056,6 +1078,7 @@ fields = [
 name = "AudioVoiceMarker"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioVoiceMarker"
 fields = [
     { name = "dsp_sample", type = "u64" },
@@ -1142,6 +1165,7 @@ params = [
 name = "AudioDiagnostics"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioDiagnostics"
 fields = [
     { name = "voices_rejected", type = "u64" },
@@ -1187,6 +1211,7 @@ params = []
 name = "AudioNotice"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioNotice"
 fields = [
     { name = "kind", type = "u32" },
@@ -1204,6 +1229,7 @@ fields = [
 name = "AudioDeviceInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioDeviceInfo"
 fields = [
     { name = "kind", type = "u8" },
@@ -1217,6 +1243,7 @@ fields = [
 name = "AudioDeviceListChange"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioDeviceListChange"
 fields = [
     { name = "previous_generation", type = "u64" },
@@ -1262,6 +1289,7 @@ params = [
 name = "AudioStreamBuffering"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioStreamBuffering"
 doc = "Device-rate buffering. Present bits: 1=requested_frames, 2=requested_latency_nanos, 4=callback_frames, 8=maximum_frames, 16=target_frames, 32=prebuffer_frames, 64=minimum_request_frames, 128=fragment_frames, 256=device_latency_nanos. Unset fields are unknown or inapplicable; zero with its bit set is a known value."
 fields = [
@@ -1281,6 +1309,7 @@ fields = [
 name = "AudioOutputFormat"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioOutputFormat"
 fields = [
     { name = "sample_rate", type = "u32" },
@@ -1293,6 +1322,7 @@ fields = [
 name = "AudioInputFormat"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputFormat"
 fields = [
     { name = "device_sample_rate", type = "u32" },
@@ -1308,6 +1338,7 @@ fields = [
 name = "AudioInputPosition"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputPosition"
 fields = [
     { name = "captured", type = "u64" },
@@ -1319,6 +1350,7 @@ fields = [
 name = "AudioInputDiagnostics"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputDiagnostics"
 fields = [
     { name = "overflow_frames", type = "u64" },
@@ -1331,6 +1363,7 @@ fields = [
 name = "AudioSpectrumSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSpectrumSnapshot"
 fields = [
     { name = "sample_rate", type = "u32" },
@@ -1346,6 +1379,7 @@ fields = [
 name = "AudioConstantQSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConstantQSnapshot"
 fields = [
     { name = "min_hz", type = "f32" },
@@ -1360,6 +1394,7 @@ fields = [
 name = "AudioLoudnessSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioLoudnessSnapshot"
 fields = [
     { name = "momentary_lufs", type = "f32" },
@@ -1380,6 +1415,7 @@ fields = [
 name = "AudioEnvelopeSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioEnvelopeSnapshot"
 fields = [
     { name = "level", type = "f32" },
@@ -1392,6 +1428,7 @@ fields = [
 name = "AudioCaptureStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCaptureStatus"
 fields = [
     { name = "frames", type = "u64" },
@@ -1834,6 +1871,7 @@ doc = "Set the AudioListener2D blend weight for an entity."
 name = "AudioSource"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSource"
 fields = [
     { name = "bus_id", type = "u32" },
@@ -1902,6 +1940,7 @@ doc = "Write the AudioSource2D properties to an entity."
 name = "AudioBusInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioBusInfo"
 fields = [
     { name = "id", type = "u32" },
@@ -1914,6 +1953,7 @@ fields = [
 name = "AudioBusMeter"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioBusMeter"
 fields = [
     { name = "channels", type = "u32" },
@@ -2133,6 +2173,7 @@ params = [
 name = "AudioCpuCost"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCpuCost"
 fields = [
     { name = "avg_micros", type = "u64" },
@@ -2154,6 +2195,7 @@ params = [
 name = "AudioSidechain"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSidechain"
 fields = [
     { name = "threshold_db", type = "f32" },
@@ -2215,6 +2257,7 @@ params = [
 name = "AudioListener"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioListener"
 fields = [
     { name = "position_x", type = "f32" },
@@ -2238,6 +2281,7 @@ fields = [
 name = "AudioSpeakerLayout"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioSpeakerLayout"
 fields = [
     { name = "channels", type = "u16" },
@@ -2249,6 +2293,7 @@ fields = [
 name = "AudioMixMatrix"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioMixMatrix"
 web_borrows = [{ pointer = "gains", length = "gain_count" }]
 fields = [
@@ -2421,6 +2466,7 @@ doc = "Read the effective selection after the latest event update, including par
 name = "AudioCone"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioCone"
 fields = [
     { name = "inner_angle", type = "f32" },
@@ -2548,6 +2594,7 @@ params = [
 name = "AudioQuantization"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioQuantization"
 fields = [{ name = "kind", type = "u8" }, { name = "multiple", type = "u8" }]
 
@@ -2604,6 +2651,7 @@ params = [
 name = "AudioConcurrencyDecision"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConcurrencyDecision"
 fields = [
     { name = "owner", type = "u64" },
@@ -2623,6 +2671,7 @@ fields = [
 name = "AudioConcurrencyDiagnostics"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConcurrencyDiagnostics"
 fields = [
     { name = "rejected", type = "u64" },
@@ -2652,6 +2701,7 @@ params = [{ name = "out", type = "*mut AudioConcurrencyDiagnostics" }]
 name = "AudioConcurrencySettings"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioConcurrencySettings"
 fields = [
     { name = "max_count", type = "u32" },
@@ -2716,6 +2766,7 @@ params = [
 name = "AudioTransitionStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioTransitionStatus"
 fields = [
     { name = "destination_seconds", type = "f64" },
@@ -3231,6 +3282,7 @@ params = [
 name = "AudioBackendInfo"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioBackendInfo"
 fields = [
     { name = "backend", type = "u8" },
@@ -3636,6 +3688,7 @@ params = [
 name = "AudioLatencyCompensationStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioLatencyCompensationStatus"
 fields = [
     { name = "budget_frames", type = "u32" },
@@ -3677,6 +3730,7 @@ params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" 
 name = "AudioPcmRead"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioPcmRead"
 fields = [
     { name = "source_frame", type = "u64" },
@@ -3693,6 +3747,7 @@ fields = [
 name = "AudioInputDriftStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputDriftStatus"
 fields = [
     { name = "correction_ppm", type = "f32" },
@@ -3715,6 +3770,7 @@ params = [
 name = "AudioInputProcessingCapabilities"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputProcessingCapabilities"
 fields = [
     { name = "echo_cancellation", type = "u8" },
@@ -3726,6 +3782,7 @@ fields = [
 name = "AudioInputProcessingStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioInputProcessingStatus"
 fields = [
     { name = "echo_cancellation", type = "u8" },
@@ -3754,6 +3811,7 @@ params = [
 name = "AudioPcmFormat"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioPcmFormat"
 fields = [
     { name = "sample_rate", type = "u32" },
@@ -3764,6 +3822,7 @@ fields = [
 name = "AudioPcmStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioPcmStatus"
 fields = [
     { name = "available_frames", type = "u64" },
@@ -3858,6 +3917,7 @@ params = [
 name = "AudioRecordingStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioRecordingStatus"
 fields = [
     { name = "frames", type = "u64" },
@@ -4059,6 +4119,7 @@ params = [
 name = "AudioOnsetEvent"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioOnsetEvent"
 fields = [
     { name = "dsp_sample", type = "u64" },
@@ -4070,6 +4131,7 @@ fields = [
 name = "AudioOnsetSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioOnsetSnapshot"
 fields = [
     { name = "flux", type = "f32" },
@@ -4144,6 +4206,7 @@ params = [
 name = "AudioClipAnalysisOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioClipAnalysisOptions"
 fields = [
     { name = "flags", type = "u32" },
@@ -4176,6 +4239,7 @@ fields = [
 name = "AudioClipAnalysisProgress"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioClipAnalysisProgress"
 fields = [
     { name = "processed_frames", type = "u64" },
@@ -4312,6 +4376,7 @@ params = [
 name = "AudioModulator"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioModulator"
 fields = [
     { name = "seed", type = "u64" },
@@ -4344,6 +4409,7 @@ fields = [
 name = "AudioModulatorHandle"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioModulatorHandle"
 fields = [
     { name = "id", type = "u64" },
@@ -4598,6 +4664,7 @@ doc = "Last accepted clip transport target, or NaN when unavailable."
 name = "AudioGraphClip"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioGraphClip"
 fields = [
     { name = "key", type = "*const u8" },
@@ -5000,6 +5067,7 @@ doc = "Decode first-order audio to named speakers. Mono uses W, stereo uses W/Y,
 name = "AudioAmbisonicOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioAmbisonicOptions"
 fields = [
     { name = "format", type = "u8" },
@@ -5179,6 +5247,7 @@ params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, 
 name = "AudioAttenuationPoint"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiAudioAttenuationPoint"
 fields = [
     { name = "distance", type = "f32" },

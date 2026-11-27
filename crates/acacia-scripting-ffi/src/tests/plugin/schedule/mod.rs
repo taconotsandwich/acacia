@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use acacia_app::{MinimalPlugins, Time};
 use acacia_ecs::{FixedTimestep, Resource};
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 use super::*;
 use crate::ScriptingPlugin;

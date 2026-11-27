@@ -12,10 +12,11 @@ use acacia_benchmark_support::AudioPluginFixture;
 
 #[test]
 fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
+    use crate::ffi_types::FfiAudioEffectHandle;
     use acacia_ecs::World;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
     fn plugin_load(path: &[u8], out: Out<'_, u64>) -> StatusCode {
         // SAFETY: `path` holds `path.len()` readable bytes and names the
         // fixture library, which obeys the processor SDK contract.

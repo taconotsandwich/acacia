@@ -1,6 +1,6 @@
 use super::*;
+use crate::ffi_types::FfiMidiAccessStatus;
 use acacia_audio_midi_io::{MidiAccessState, MidiAccessStatus, MidiDevices};
-use acacia_scripting_core::FfiMidiAccessStatus;
 pub(crate) enum Snapshot {
     Access(MidiAccessStatus),
     Ports(Vec<MidiPortInfo>),

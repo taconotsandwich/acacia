@@ -2,7 +2,7 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_app::App;
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::{NativeScriptClaims, PendingScriptFields};
 
 use crate::{

@@ -87,7 +87,7 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
 /// Put the app in fixed step `step`, the step its sends take as input tick.
 /// An app without a fixed step schedule keeps its step count in its clock.
 fn at_fixed_step(app: &mut App, step: u64) {
-    use acacia_scripting_core::time::TimeResource;
+    use acacia_script_time::time::TimeResource;
     if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
         fixed.tick_count = step;
         return;
@@ -254,7 +254,7 @@ fn verify_compiled_client_prediction(
 ) {
     server
         .world
-        .insert_resource(acacia_scripting_core::time::TimeResource {
+        .insert_resource(acacia_script_time::time::TimeResource {
             fixed_tick_count: 400,
             fixed_elapsed: 5.0,
             ..Default::default()

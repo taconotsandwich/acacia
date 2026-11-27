@@ -133,7 +133,7 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
             fixed_elapsed: 10.0,
             scale: 0.5,
         };
-        crate::time::with_script_time_snapshot(snapshot, || {
+        acacia_script_time::time::with_script_time_snapshot(snapshot, || {
             crate::ffi::world_ptr::with_world_access_blocked(|| {
                 assert_eq!(acacia_time_get_frame_count(), 80);
                 assert_eq!(acacia_time_get_fixed_tick_count(), 40);
@@ -147,9 +147,10 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
             let worker = std::thread::spawn((|| acacia_time_get_fixed_tick_count()) as fn() -> _);
             assert_eq!(worker.join().unwrap(), 0);
             let failed = std::panic::catch_unwind(|| {
-                crate::time::with_script_time_snapshot(TimeResource::default(), || {
-                    panic!("callback")
-                });
+                acacia_script_time::time::with_script_time_snapshot(
+                    TimeResource::default(),
+                    || panic!("callback"),
+                );
             });
             assert!(failed.is_err());
             assert_eq!(acacia_time_get_fixed_tick_count(), 40);

@@ -118,7 +118,7 @@ pub(super) fn emit_peer(
     );
 
     let time = world
-        .get_resource::<acacia_scripting_core::time::TimeResource>()
+        .get_resource::<acacia_script_time::time::TimeResource>()
         .map_or_else(Default::default, |time| *time);
     let time = super::super::ecs_ir_wire::EcsIrSnapshotTime::from_time(&time)?;
     let mut pending = PendingChunk::new(time);

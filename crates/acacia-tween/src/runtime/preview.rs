@@ -18,11 +18,11 @@ pub struct PreviewLease {
 }
 
 impl PreviewLease {
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn is_restored(&self) -> bool {
         self.restored.load(Ordering::Acquire)
     }
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn abandon(&self) {
         self.abandoned.store(true, Ordering::Release);
     }

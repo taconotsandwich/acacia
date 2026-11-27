@@ -1,51 +1,51 @@
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 use acacia_core::Entity;
 use acacia_core::Resource;
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 use crate::core::net::ConnectionId;
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 use super::{
     NetworkIdentityError, ReplicationBridgeSession, disconnect_network_peer, set_network_owner,
 };
 
 /// Host entrypoints into the existing script command queue, shared by both scripting languages.
 #[cfg_attr(
-    not(any(feature = "native-script-replication", feature = "ffi")),
+    not(any(feature = "native-script-replication", feature = "script-bridge")),
     derive(Default)
 )]
 pub struct NetworkScriptCommands {
     pub(crate) rpc_budget: crate::rpc::budget::RpcSendBudget,
-    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     set_owner: fn(Entity, Option<ConnectionId>, u64) -> Result<(), NetworkIdentityError>,
-    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     disconnect: fn(ConnectionId, u64) -> Result<(), NetworkIdentityError>,
-    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     send_rpc:
         fn(crate::rpc::script_commands::ScriptRpcRequest) -> Result<(), crate::rpc::ScriptRpcError>,
 }
 
 impl Resource for NetworkScriptCommands {}
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 impl Default for NetworkScriptCommands {
     fn default() -> Self {
         Self {
             rpc_budget: Default::default(),
-            #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             set_owner: enqueue_owner_change,
-            #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             disconnect: enqueue_disconnect,
-            #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             send_rpc: crate::rpc::script_commands::enqueue_rpc,
         }
     }
 }
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 impl NetworkScriptCommands {
     pub(crate) fn send_rpc(
         &self,
@@ -76,7 +76,7 @@ impl NetworkScriptCommands {
     }
 }
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 pub(crate) fn enqueue_owner_change(
     entity: Entity,
     owner: Option<ConnectionId>,
@@ -99,7 +99,7 @@ pub(crate) fn enqueue_owner_change(
     Ok(())
 }
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 pub(crate) fn enqueue_disconnect(
     peer: ConnectionId,
     generation: u64,

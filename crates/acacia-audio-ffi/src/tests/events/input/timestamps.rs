@@ -14,9 +14,10 @@ fn host(nanos: u64, delay: u64) -> CaptureTimestamp {
 
 #[test]
 fn ffi_reads_preserve_timestamps_and_gap_metadata() {
+    use crate::ffi_types::FfiAudioPcmRead;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioPcmRead, StatusCode};
     let clock = clock(48_000);
     clock.advance(5000);
     let (mut writer, reader) = ring(4, 1, &clock);

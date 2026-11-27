@@ -197,7 +197,7 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
-    "acacia-net/ffi",
+    "acacia-net/script-bridge",
 ]
 acacia-persistence = [
     "acacia-core",
@@ -288,6 +288,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-http-ffi = { path = "../acacia-http-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core", optional = true }

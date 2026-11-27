@@ -1,5 +1,6 @@
 use super::support::{audio_world, make_audio_handle, play};
 use acacia_audio::{AudioClock, AudioCommand, BeatClock};
+use acacia_audio_ffi::ffi_types::FfiAudioQuantization;
 use acacia_audio_ffi::*;
 
 use acacia_scripting_core::StatusCode;

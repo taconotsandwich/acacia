@@ -177,7 +177,7 @@ impl Fixture {
         app.world = world;
         app.add_plugin(EcsIrReplicationPlugin);
         app.world
-            .insert_resource(acacia_scripting_core::time::TimeResource {
+            .insert_resource(acacia_script_time::time::TimeResource {
                 fixed_tick_count: 300,
                 fixed_elapsed: 5.0,
                 ..Default::default()
@@ -231,7 +231,7 @@ impl Fixture {
             return;
         }
         world
-            .resource_mut::<acacia_scripting_core::time::TimeResource>()
+            .resource_mut::<acacia_script_time::time::TimeResource>()
             .fixed_tick_count = step;
     }
 

@@ -62,7 +62,6 @@ console = ["std", "dep:acacia-console"]
 # managed scripts. Off: node files carrying script tables are rejected; the
 # runtime has no save/authoring surface.
 scripting = ["dep:acacia-scripting-core"]
-script-spawn = ["std", "scripting", "acacia-scripting-core/assets"]
 managed-scripting = ["std", "scripting", "acacia-scripting-core/managed"]
 
 [dependencies]

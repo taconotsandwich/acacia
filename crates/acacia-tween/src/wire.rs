@@ -1,5 +1,5 @@
 use std::sync::Arc;
-#[cfg(feature = "ffi")]
+#[cfg(feature = "script-bridge")]
 pub mod bindings;
 pub mod ease;
 
@@ -193,7 +193,7 @@ impl WireTarget {
             {
                 return Err(TweenError::InvalidComposition);
             }
-            #[cfg(feature = "ffi")]
+            #[cfg(feature = "script-bridge")]
             {
                 let state = crate::output::registry::resolve(
                     self.output.ok_or(TweenError::MissingBinding)?,
@@ -207,7 +207,7 @@ impl WireTarget {
                     crate::output::OutputCallback::Managed(callback),
                 )));
             }
-            #[cfg(not(feature = "ffi"))]
+            #[cfg(not(feature = "script-bridge"))]
             return Err(TweenError::MissingBinding);
         }
         if let Some(name) = &self.name {
@@ -440,13 +440,13 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                     }
                     ClipContent::Callback(ClipCallback::Named(name.as_str().into()))
                 } else {
-                    #[cfg(feature = "ffi")]
+                    #[cfg(feature = "script-bridge")]
                     {
                         ClipContent::Callback(ClipCallback::Managed(
                             node.callback.ok_or(TweenError::MissingBinding)?,
                         ))
                     }
-                    #[cfg(not(feature = "ffi"))]
+                    #[cfg(not(feature = "script-bridge"))]
                     {
                         return Err(TweenError::InvalidComposition);
                     }

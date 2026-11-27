@@ -1,4 +1,5 @@
-use crate::device::types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorValue};
+use crate::ffi_types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorValue};
+use crate::ffi_types::{FfiAudioModulator, FfiAudioVoiceSend};
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
@@ -10,7 +11,6 @@ use acacia_audio_voice::{
     voice::routing::VoiceSend,
 };
 use acacia_scripting_core::abi;
-use acacia_scripting_core::{FfiAudioModulator, FfiAudioVoiceSend};
 use std::borrow::Cow;
 
 /// Borrows one of a preset's nested arrays, refusing more than `max` values.

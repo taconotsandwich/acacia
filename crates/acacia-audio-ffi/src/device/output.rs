@@ -4,12 +4,11 @@
 use crate::conversions::IntoFfi;
 use core::mem::MaybeUninit;
 
+use crate::ffi_types::{FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{
-    FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
-};
 
 use super::{status, status_from_audio_error};
 use crate::value;

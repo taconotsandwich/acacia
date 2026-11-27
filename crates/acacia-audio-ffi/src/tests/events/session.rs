@@ -20,8 +20,9 @@ fn app() -> acacia_app::App {
 
 #[test]
 fn session_queries_and_ordered_notices_cross_the_c_abi() {
+    use crate::ffi_types::FfiAudioNotice;
+    use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioNotice, StatusCode};
     let mut app = app();
     let clock = app.world.resource::<AudioClock>().0.clone();
     let mut message = [0; 64];

@@ -22,12 +22,13 @@ dimension-3d = [
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "host-time", "managed"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-script-time = { path = "../acacia-script-time", features = ["host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "script-spawn"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
@@ -45,6 +46,7 @@ xxhash-rust.workspace = true
 web-time = "=1.1.0"
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The lifecycle graph tests prove declared nodes overlap on worker threads,

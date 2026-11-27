@@ -1,10 +1,10 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::access;
 use crate::status::StatusCode;
-use crate::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 
 fn read_time<T>(read: impl FnOnce(&TimeResource) -> T) -> T {
-    let time = crate::time::script_time_snapshot()
+    let time = acacia_script_time::time::script_time_snapshot()
         .or_else(|| access::read_resource_optional::<TimeResource, _>(|time| *time).flatten())
         .unwrap_or_default();
     read(&time)
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_time_get_fixed_tick_count() -> u64 {
 /// The current fixed iteration count, as [`acacia_time_get_fixed_tick_count`]
 /// reports it.
 pub fn fixed_tick_count() -> u64 {
-    if let Some(time) = crate::time::script_time_snapshot() {
+    if let Some(time) = acacia_script_time::time::script_time_snapshot() {
         return time.fixed_tick_count;
     }
     access::read_resource_optional::<acacia_ecs::FixedTimestep, _>(|fixed| fixed.tick_count)

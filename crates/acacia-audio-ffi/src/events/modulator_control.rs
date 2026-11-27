@@ -1,9 +1,10 @@
 use crate::conversions::modulator::encode;
 use crate::conversions::modulator::resolve;
+use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 
 use super::status_from_audio_error;
 use crate::device::modulation;

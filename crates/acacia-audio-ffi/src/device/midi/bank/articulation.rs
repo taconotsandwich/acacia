@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::{FfiMidiArticulation, FfiMidiEnvelope};
+use crate::ffi_types::{FfiMidiArticulation, FfiMidiEnvelope};
 
 fn resolve_envelope(value: FfiMidiEnvelope) -> acacia_audio_midi::bank::MidiEnvelope {
     acacia_audio_midi::bank::MidiEnvelope {

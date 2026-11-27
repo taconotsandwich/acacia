@@ -3,7 +3,7 @@
 //! publishes, and the cross-language collision error.
 
 use acacia_binary::Value;
-use acacia_scripting_core::time::TimeResource;
+use acacia_script_time::time::TimeResource;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
 

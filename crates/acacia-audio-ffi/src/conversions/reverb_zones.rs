@@ -1,8 +1,8 @@
 use super::{FromFfi, IntoFfi};
+use crate::ffi_types::FfiAudioReverbZone;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_spatial::reverb_zone::invalid;
 use acacia_audio_spatial::{ReverbZone, ReverbZoneBounds};
-use acacia_scripting_core::FfiAudioReverbZone;
 use glam::{Quat, Vec3};
 
 impl FromFfi<FfiAudioReverbZone> for ReverbZone {

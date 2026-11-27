@@ -72,7 +72,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
             self.resource::<ReplicationBridgeSession>().as_deref()?,
             self.resource::<super::EcsIrReplicationStatus>().as_deref(),
             self.resource::<super::NetworkClock>().as_deref(),
-            self.resource::<acacia_scripting_core::time::TimeResource>()
+            self.resource::<acacia_script_time::time::TimeResource>()
                 .as_deref(),
             peer,
         )

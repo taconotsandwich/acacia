@@ -221,11 +221,9 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
 }
 
 fn rust_output_path(api_root: &Path, rust_out: &Path, name: &str) -> PathBuf {
-    if let Some(package) = name
-        .strip_prefix("ffi_types_")
-        .and_then(|name| name.strip_suffix(".rs"))
-        .filter(|package| *package != "audio")
-    {
+    let module = name.split('/').next().unwrap_or(name);
+    let module = module.strip_suffix(".rs").unwrap_or(module);
+    if let Some(package) = module.strip_prefix("ffi_types_") {
         return api_root
             .join("crates")
             .join(format!("acacia-{package}-ffi"))

@@ -4,6 +4,7 @@ namespace = "Acacia.Engine"
 name = "MidiSamplerOptions"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiSamplerOptions"
 fields = [
     { name = "max_voices", type = "u16" },
@@ -20,6 +21,7 @@ fields = [
 name = "MidiSamplerStatus"
 kind = "struct"
 generate_ffi = true
+rust_module = "audio"
 csharp_name = "FfiMidiSamplerStatus"
 fields = [
     { name = "position_frames", type = "u64" },

@@ -2,10 +2,13 @@ use std::{ptr, sync::Arc};
 
 use acacia_audio::{AudioClip, AudioClipData, MidiArticulation, MidiBankOptions, MidiEnvelope};
 
+use acacia_audio_ffi::ffi_types::{
+    FfiMidiArticulation, FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiEnvelope, FfiMidiInstrument,
+    FfiMidiRegion, FfiMidiSampleOptions,
+};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::{
-    FfiMidiArticulation, FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiEnvelope, FfiMidiInstrument,
-    FfiMidiRegion, FfiMidiSampleOptions, StatusCode,
+    StatusCode,
     abi::Out,
     assets::{loaded_asset, release_asset_handle},
 };

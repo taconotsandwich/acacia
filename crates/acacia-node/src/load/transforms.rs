@@ -67,7 +67,7 @@ fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeErr
 }
 
 #[cfg(feature = "dimension-3d")]
-pub(crate) fn local_transform_from_data(
+pub fn local_transform_from_data(
     node_id: Uuid,
     transform: &TransformData3D,
 ) -> Result<LocalTransform3D, NodeError> {
@@ -81,7 +81,7 @@ pub(crate) fn local_transform_from_data(
 }
 
 #[cfg(feature = "dimension-2d")]
-pub(crate) fn local_transform_2d_from_data(
+pub fn local_transform_2d_from_data(
     node_id: Uuid,
     transform: &TransformData2D,
 ) -> Result<LocalTransform2D, NodeError> {
@@ -102,7 +102,7 @@ pub(crate) fn local_transform_2d_from_data(
 }
 
 #[cfg(feature = "dimension-3d")]
-pub(crate) fn validate_root_transform_override(
+pub fn validate_root_transform_override(
     node_id: Uuid,
     transform: LocalTransform3D,
 ) -> Result<LocalTransform3D, NodeError> {
@@ -126,7 +126,7 @@ pub(crate) fn validate_root_transform_override(
 }
 
 #[cfg(feature = "dimension-2d")]
-pub(crate) fn validate_root_transform_2d_override(
+pub fn validate_root_transform_2d_override(
     node_id: Uuid,
     transform: LocalTransform2D,
 ) -> Result<LocalTransform2D, NodeError> {

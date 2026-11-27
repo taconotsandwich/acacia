@@ -44,7 +44,7 @@ pub struct EcsIrSnapshotTime {
 
 impl EcsIrSnapshotTime {
     pub fn from_time(
-        time: &acacia_scripting_core::time::TimeResource,
+        time: &acacia_script_time::time::TimeResource,
     ) -> Result<Self, EcsIrWireError> {
         let elapsed = std::time::Duration::try_from_secs_f64(time.fixed_elapsed)
             .map_err(|_| EcsIrWireError::InvalidClock)?;

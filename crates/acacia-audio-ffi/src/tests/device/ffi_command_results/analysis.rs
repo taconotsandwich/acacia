@@ -1,9 +1,9 @@
 use super::*;
-use acacia_audio_analysis::*;
-use acacia_scripting_core::{
+use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
     FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
+use acacia_audio_analysis::*;
 
 /// Loudness no call writes, to tell a written one apart.
 const NO_LOUDNESS: FfiAudioLoudnessSnapshot = FfiAudioLoudnessSnapshot {

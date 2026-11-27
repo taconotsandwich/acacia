@@ -4,7 +4,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetInbox, NetMessage};
 use crate::core::runtime::NetCommand;
-#[cfg(any(feature = "ffi", feature = "script-replication"))]
+#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 use crate::core::runtime::RawInboxQueue;
 use crate::core::sender::Sender;
 
@@ -162,7 +162,7 @@ impl NetworkSession {
     /// The queue stores `(from, channel, payload_bytes)` triples in
     /// receive order. Drain semantics match [`crate::NetInbox`]: a single
     /// consumer per type.
-    #[cfg(any(feature = "ffi", feature = "script-replication"))]
+    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     pub(crate) fn register_raw_recv(
         &self,
         type_id: MessageTypeId,
@@ -180,7 +180,7 @@ impl NetworkSession {
 
     /// True if any inbox (typed or raw) is currently registered for
     /// `type_id`. Used by the C ABI to short-circuit double-registration.
-    #[cfg(feature = "ffi")]
+    #[cfg(feature = "script-bridge")]
     pub fn has_raw_inbox(&self, type_id: MessageTypeId) -> bool {
         self.runtime.has_inbox(type_id)
     }

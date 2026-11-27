@@ -17,6 +17,7 @@ std = [
     "acacia-loader/std",
     "acacia-node/std",
     "acacia-script-rs/std",
+    "acacia-script-time/std",
     "acacia-scripting-core/std",
     "tracing/std",
 ]
@@ -68,7 +69,8 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
     "plugin",
     "node-components",
 ] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-script-time = { path = "../acacia-script-time", default-features = false, features = ["host-time"] }
 libc = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 talc = { workspace = true }

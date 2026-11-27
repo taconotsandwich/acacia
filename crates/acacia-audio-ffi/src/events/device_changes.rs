@@ -1,6 +1,7 @@
+use crate::ffi_types::{FfiAudioDeviceInfo, FfiAudioDeviceListChange};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiAudioDeviceInfo, FfiAudioDeviceListChange, StatusCode};
 
 use crate::device::devices;
 use crate::value;

@@ -1,8 +1,8 @@
 use super::fade::resolve_fade;
 use super::{FromFfi, IntoFfi};
+use crate::ffi_types::FfiAudioConcurrencySettings;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode};
-use acacia_scripting_core::FfiAudioConcurrencySettings;
 
 impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
     fn from_ffi(raw: FfiAudioConcurrencySettings) -> Result<Self, AudioError> {

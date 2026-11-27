@@ -1,12 +1,12 @@
 use super::*;
+use crate::ffi_types::{
+    FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
+};
 use acacia_audio_core::BusId;
 use acacia_audio_device::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_scripting_core::{
-    FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
-};
 
 #[cfg(feature = "analysis")]
 #[path = "ffi_command_results/analysis.rs"]

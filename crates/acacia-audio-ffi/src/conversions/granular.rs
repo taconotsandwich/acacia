@@ -1,6 +1,6 @@
 use super::IntoFfi;
+use crate::ffi_types::FfiAudioGranularOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_scripting_core::FfiAudioGranularOptions;
 
 impl IntoFfi<FfiAudioGranularOptions> for GranularOptions {
     fn into_ffi(self) -> FfiAudioGranularOptions {

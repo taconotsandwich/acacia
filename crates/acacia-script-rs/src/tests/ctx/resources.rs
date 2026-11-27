@@ -69,7 +69,7 @@ fn resources_read_and_mutate_through_generics() {
 fn canonical_resource_name_is_the_bare_type_ident() {
     assert_eq!(crate::resource_name::<Score>(), "Score");
     assert_eq!(
-        crate::resource_name::<acacia_scripting_core::time::TimeResource>(),
+        crate::resource_name::<acacia_script_time::time::TimeResource>(),
         "TimeResource"
     );
 }

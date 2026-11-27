@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::FfiAudioTransitionStatus;
+use acacia_audio_ffi::ffi_types::FfiAudioTransitionStatus;
 
 #[test]
 fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
