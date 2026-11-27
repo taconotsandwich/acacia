@@ -12,6 +12,7 @@
 //! The Animation panel's controls have their own UI tests in the editor's `animation_sprite`
 //! suite. The graph commands are tested at this same level in `behavior_graphs`.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::cell::RefCell;
 use std::path::Path;
 
@@ -123,7 +124,7 @@ fn add_frame(session: &mut EditorSession, sprite: &str, duration: &str) {
 }
 
 fn set_condition(session: &mut EditorSession, edge: EdgeId, condition: &str) {
-    let (edited, _) = session.set_graph_edge_property(
+    let (edited, _) = session.graphs_mut().set_graph_edge_property(
         edge,
         property_key(Keys::PROPERTY_CONDITION),
         Some(GraphValue::String(condition.to_string())),
@@ -284,10 +285,12 @@ struct Machine {
 /// A machine with a state whose tree plays the sprite task, and a transition out of it. The
 /// task's clip is left for the caller to pick.
 fn author_machine(session: &mut EditorSession) -> Machine {
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_PARALLEL_REGIONS,
+    });
     assert!(created.is_success(), "{}", created.message);
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     enter(session, named(&document, "Gameplay").id);
     let idle = named(&document, "Idle");
     let attacking = create(session, Keys::NODE_STATE);
@@ -310,7 +313,7 @@ fn author_machine(session: &mut EditorSession) -> Machine {
 }
 
 fn pick_asset(session: &mut EditorSession, node: NodeId, property: &str, asset: AssetId) {
-    let (assigned, _) = session.set_graph_node_property(
+    let (assigned, _) = session.graphs_mut().set_graph_node_property(
         node,
         property_key(&field(property)),
         Some(GraphValue::Asset(GraphAssetValue {
@@ -394,15 +397,15 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
         assert_runs_in_play(&mut session, json!({}));
 
         // Undo and redo the graph edit.
-        let authored = session.graph_snapshot().unwrap();
+        let authored = session.graphs().graph_snapshot().unwrap();
         assert!(session.undo().is_success());
         assert_ne!(
-            session.graph_snapshot().unwrap().document,
+            session.graphs().graph_snapshot().unwrap().document,
             authored.document
         );
         assert!(session.redo().is_success());
         assert_eq!(
-            session.graph_snapshot().unwrap().document,
+            session.graphs().graph_snapshot().unwrap().document,
             authored.document
         );
         imported(&session);
@@ -431,9 +434,14 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     {
         let mut session = services_b.session().borrow_mut();
         assert_runs_in_play(&mut session, json!({ "graph": graph_asset.to_string() }));
-        let opened = session.open_graph_asset(&graph_asset.to_string());
+        let opened = session
+            .graphs_mut()
+            .open_graph_asset(&graph_asset.to_string());
         assert!(opened.is_success(), "{}", opened.message);
-        assert_eq!(session.graph_snapshot().unwrap().document, authored);
+        assert_eq!(
+            session.graphs().graph_snapshot().unwrap().document,
+            authored
+        );
         assert_eq!(errors(&session), Vec::<String>::new());
 
         let selected = session.select_asset(&clip);

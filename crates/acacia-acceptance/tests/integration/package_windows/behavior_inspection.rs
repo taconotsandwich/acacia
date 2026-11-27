@@ -3,6 +3,7 @@
 //! compiled child, running a graph authored through this editor, answering the routes the window
 //! uses.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -136,10 +137,12 @@ struct Authored {
 /// a body machine, each state holding a tree whose task keeps running, and a transition waiting
 /// on a condition the brain never makes true.
 fn author(session: &mut EditorSession) -> Authored {
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_PARALLEL_REGIONS,
+    });
     assert!(created.is_success(), "{}", created.message);
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let state_of = |region: &GraphNode| -> GraphNode {
         snapshot.document.children(Some(region.id))[0].clone()
     };
@@ -152,7 +155,7 @@ fn author(session: &mut EditorSession) -> Authored {
     let attacking = create(session, Keys::NODE_STATE);
     set_text(session, attacking.id, Keys::PROPERTY_NAME, "Attacking");
     let attack = connect(session, &idle, &attacking);
-    let (edited, _) = session.set_graph_edge_property(
+    let (edited, _) = session.graphs_mut().set_graph_edge_property(
         attack,
         property_key(Keys::PROPERTY_CONDITION),
         Some(GraphValue::String("Ready".to_string())),
@@ -172,7 +175,12 @@ fn author(session: &mut EditorSession) -> Authored {
     imported(session);
     assert_eq!(errors(session), Vec::<String>::new());
     Authored {
-        asset: session.graph_snapshot().unwrap().asset_id.to_string(),
+        asset: session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .asset_id
+            .to_string(),
         gameplay: gameplay.id,
         idle: idle.id,
         attacking: attacking.id,
@@ -296,6 +304,7 @@ _graph = "{}"
     let document = services
         .session()
         .borrow()
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .document;
@@ -314,7 +323,15 @@ _graph = "{}"
             .step_play_mode(frames)
             .unwrap();
     };
-    let view = || services.session().borrow().graph_snapshot().unwrap().view;
+    let view = || {
+        services
+            .session()
+            .borrow()
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .view
+    };
 
     // Both machines of the one graph answer: states and tasks, each with its execution, its
     // authored node and the revision it was compiled from.
@@ -420,7 +437,7 @@ _graph = "{}"
         );
         imported(&session);
         assert_ne!(
-            authored_revision(&session.graph_snapshot().unwrap().document),
+            authored_revision(&session.graphs().graph_snapshot().unwrap().document),
             Some(revision)
         );
     }

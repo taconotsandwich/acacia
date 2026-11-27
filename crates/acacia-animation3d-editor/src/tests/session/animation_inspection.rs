@@ -11,6 +11,8 @@ use acacia_animation3d::inspection::{AnimationEntryTarget, AnimationPreviewError
 use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult};
 use acacia_core::{Asset, AssetId};
 use acacia_graph::{GraphElementId, GraphSourceDocument};
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 
 use crate::retarget_authoring::{AnimationClip3D, Skeleton};
 
@@ -117,7 +119,7 @@ impl AnimatedProject {
     }
 
     fn selected_elements(&self) -> Vec<GraphElementId> {
-        let view = self.session.graph_snapshot().unwrap().view;
+        let view = self.session.graphs().graph_snapshot().unwrap().view;
         view.selection.into_iter().collect()
     }
 }
@@ -246,7 +248,10 @@ fn an_asset_entry_selects_the_asset() {
 fn following_an_asset_entry_out_of_the_graph_leaves_the_preview_running() {
     let mut project = AnimatedProject::new();
     let (source, _) = project.running();
-    let opened = project.session.open_graph_asset(&project.graph.to_string());
+    let opened = project
+        .session
+        .graphs_mut()
+        .open_graph_asset(&project.graph.to_string());
     assert!(opened.is_success(), "{opened:?}");
 
     let reached = project
@@ -254,7 +259,7 @@ fn following_an_asset_entry_out_of_the_graph_leaves_the_preview_running() {
         .navigate_animation_entry(source, AnimationEntryTarget::Asset(project.clip));
 
     assert_eq!(reached, Ok(()));
-    assert!(project.session.graph_snapshot().is_none());
+    assert!(project.session.graphs().graph_snapshot().is_none());
     assert_eq!(project.session.animation_inspection_source(), Some(source));
     assert!(project.session.inspect_animation(source).is_ok());
 }
@@ -458,7 +463,7 @@ fn a_source_changed_on_disk_makes_what_the_preview_shows_stale() {
         })
     );
     assert!(
-        project.session.graph_snapshot().is_none(),
+        project.session.graphs().graph_snapshot().is_none(),
         "a stale node opens nothing"
     );
 }
@@ -467,11 +472,14 @@ fn a_source_changed_on_disk_makes_what_the_preview_shows_stale() {
 fn an_edit_of_the_open_graph_ends_its_preview() {
     let mut project = AnimatedProject::new();
     let (source, _) = project.running();
-    let opened = project.session.open_graph_asset(&project.graph.to_string());
+    let opened = project
+        .session
+        .graphs_mut()
+        .open_graph_asset(&project.graph.to_string());
     assert!(opened.is_success(), "{opened:?}");
     assert!(project.session.inspect_animation(source).is_ok());
 
-    let (edited, _) = project.session.set_graph_node_property(
+    let (edited, _) = project.session.graphs_mut().set_graph_node_property(
         project.authored.jump,
         key(Keys::PROPERTY_CLIP),
         Some(asset_value(project.skeleton)),

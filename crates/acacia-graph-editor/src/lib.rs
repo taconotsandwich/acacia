@@ -5,6 +5,15 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "host")]
+pub mod graph_authoring;
+#[cfg(feature = "host")]
+pub mod project;
+#[cfg(feature = "host")]
+pub mod session;
+#[cfg(feature = "host")]
+pub mod snapshot;
+
+#[cfg(feature = "host")]
 mod extension_hooks;
 #[cfg(feature = "host")]
 pub mod frame;

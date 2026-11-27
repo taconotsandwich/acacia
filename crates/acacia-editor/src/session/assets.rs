@@ -34,8 +34,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
-                    #[cfg(feature = "editor-package-acacia-graph")]
-                    self.sync_graph_session_after_assets_changed();
+                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                     EditorCommandResult::succeeded(
                         format!("Renamed asset {asset_id}."),
                         "assets",
@@ -75,8 +74,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
-                    #[cfg(feature = "editor-package-acacia-graph")]
-                    self.sync_graph_session_after_assets_changed();
+                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                     EditorCommandResult::succeeded(
                         format!("Moved asset {asset_id}."),
                         "assets",
@@ -108,8 +106,7 @@ impl EditorSession {
                 if operation.has_effect() {
                     self.record_asset_removal(operation, rows);
                 }
-                #[cfg(feature = "editor-package-acacia-graph")]
-                self.sync_graph_session_after_assets_changed();
+                self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 EditorCommandResult::succeeded(
                     "Deleted selected asset.",
                     "assets",

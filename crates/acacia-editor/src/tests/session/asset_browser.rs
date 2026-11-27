@@ -68,8 +68,11 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
     let before = session.snapshot();
     let requests = [
         (
-            cfg!(feature = "editor-package-acacia-graph"),
-            AssetCreation::Graph("acacia.shader.template.unlit"),
+            false,
+            AssetCreation::Template {
+                kind: "graph",
+                template: "acacia.shader.template.unlit",
+            },
         ),
         // acacia-animation3d-editor, acacia-timeline-editor and
         // acacia-tweening-editor register these kinds, and these tests do not

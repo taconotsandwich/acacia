@@ -221,12 +221,6 @@ impl EditorState {
                 (player.default_width, player.default_height)
             },
             asset_importers: Err(String::new()),
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph_editor: None,
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph_node_create_options: Vec::new(),
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph_templates: Vec::new(),
             // Reference field values are the one query fact the state owns: the
             // field-map layouts behind them never leave it.
             component_reference_values: self.component_reference_values(),

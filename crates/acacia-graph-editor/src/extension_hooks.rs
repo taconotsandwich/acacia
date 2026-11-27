@@ -2,11 +2,13 @@
 //! session: each schema as data, and hooks that ask the declaring editor
 //! about connections and validation.
 
+use crate::session::GraphEditing;
 use std::collections::BTreeMap;
 
-use acacia_editor::session::{
-    EditorSession, GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks,
-};
+use crate::session::schemas::GraphChoiceRequest;
+use crate::session::schemas::GraphConnectionProposal;
+use crate::session::schemas::GraphSchemaHooks;
+use acacia_editor::session::EditorSession;
 use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
 use serde_json::{Value, json};
 
@@ -21,7 +23,7 @@ static HOOKS: EditorExtensionHooks = EditorExtensionHooks {
 };
 
 fn reset_graph_schemas(session: &mut EditorSession) {
-    session.replace_graph_schemas(Vec::new(), None);
+    session.graphs_mut().replace_graph_schemas(Vec::new(), None);
 }
 
 /// Read the schema of every domain the running `rust` editors declare and
@@ -64,7 +66,7 @@ fn install_graph_schemas(
             rust: bound,
         }) as Box<dyn GraphSchemaHooks + Send>
     });
-    session.replace_graph_schemas(schemas, hooks);
+    session.graphs_mut().replace_graph_schemas(schemas, hooks);
     failures
 }
 

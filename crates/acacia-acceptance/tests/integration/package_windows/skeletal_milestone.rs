@@ -14,6 +14,7 @@
 //! The rows hold what the pose is made of. They do not hold bone values, which a running game does
 //! not report, so those are checked only in the pose preview of the authored graph.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -324,7 +325,12 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         routed(route, arguments, &mut services.session().borrow_mut())
     };
     let selection = || {
-        let snapshot = services.session().borrow().graph_snapshot().unwrap();
+        let snapshot = services
+            .session()
+            .borrow()
+            .graphs()
+            .graph_snapshot()
+            .unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;

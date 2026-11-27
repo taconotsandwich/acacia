@@ -1,5 +1,7 @@
 //! Reading a running game. All the editor has of it is what the backend answers.
 
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -322,7 +324,7 @@ fn a_node_of_a_revision_the_document_has_left_is_refused() {
             authored,
         })
     );
-    assert!(project.session.graph_snapshot().is_none());
+    assert!(project.session.graphs().graph_snapshot().is_none());
 }
 
 #[test]

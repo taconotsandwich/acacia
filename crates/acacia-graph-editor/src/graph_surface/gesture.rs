@@ -1,3 +1,4 @@
+use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_graph::{NodeId, PortDirection};
@@ -95,7 +96,7 @@ impl GraphGesture {
         additive: bool,
     ) -> GraphGesturePreview {
         self.capture = None;
-        let Some(snapshot) = session.graph_snapshot() else {
+        let Some(snapshot) = session.graphs().graph_snapshot() else {
             return GraphGesturePreview::default();
         };
         if !point.into_iter().all(f32::is_finite) {
@@ -197,7 +198,7 @@ impl GraphGesture {
             return GraphGestureEnd::default();
         };
         if cancelled
-            || !session.graph_snapshot().is_some_and(|snapshot| {
+            || !session.graphs().graph_snapshot().is_some_and(|snapshot| {
                 snapshot.asset_id == capture.document
                     && snapshot.revision == capture.revision
                     && snapshot.view.region == capture.region
@@ -210,12 +211,16 @@ impl GraphGesture {
             Gesture::Pan { context_menu } => {
                 end.context_menu = context_menu && !capture.moved;
                 capture.moved.then(|| {
-                    session.set_graph_viewport(preview.pan.unwrap_or(capture.pan), capture.zoom)
+                    session
+                        .graphs_mut()
+                        .set_graph_viewport(preview.pan.unwrap_or(capture.pan), capture.zoom)
                 })
             }
-            Gesture::Center { .. } => {
-                Some(session.set_graph_viewport(preview.pan.unwrap_or(capture.pan), capture.zoom))
-            }
+            Gesture::Center { .. } => Some(
+                session
+                    .graphs_mut()
+                    .set_graph_viewport(preview.pan.unwrap_or(capture.pan), capture.zoom),
+            ),
             Gesture::Canvas(hit) => {
                 if let Some(band) = preview.marquee {
                     let start = surface_point([band.x, band.y], capture.pan, capture.zoom);
@@ -225,10 +230,18 @@ impl GraphGesture {
                         width: band.width / capture.zoom,
                         height: band.height / capture.zoom,
                     });
-                    Some(session.select_graph_elements(elements, capture.additive))
+                    Some(
+                        session
+                            .graphs_mut()
+                            .select_graph_elements(elements, capture.additive),
+                    )
                 } else if !capture.moved {
                     end.canvas_click = true;
-                    Some(session.select_graph_element_by_id(hit.kind, &hit.id, capture.additive))
+                    Some(session.graphs_mut().select_graph_element_by_id(
+                        hit.kind,
+                        &hit.id,
+                        capture.additive,
+                    ))
                 } else {
                     None
                 }
@@ -239,12 +252,20 @@ impl GraphGesture {
                         surface_point(capture.cursor, capture.pan, capture.zoom),
                         &id,
                     )
-                    .filter(|parent| capture.moved && session.graph_node_accepts(parent, &id));
+                    .filter(|parent| {
+                        capture.moved && session.graphs().graph_node_accepts(parent, &id)
+                    });
                 if let Some(parent) = landing {
-                    Some(session.move_graph_node_to_region(&id, Some(&parent)).0)
+                    Some(
+                        session
+                            .graphs_mut()
+                            .move_graph_node_to_region(&id, Some(&parent))
+                            .0,
+                    )
                 } else if capture.moved {
                     let (_, position) = preview.node.expect("captured node preview");
                     let result = session
+                        .graphs_mut()
                         .move_graph_node(
                             &id,
                             position[0] - capture.origin[0],
@@ -252,12 +273,17 @@ impl GraphGesture {
                         )
                         .0;
                     if result.is_success() {
-                        session.select_graph_element_by_id("node", &id, false);
+                        session
+                            .graphs_mut()
+                            .select_graph_element_by_id("node", &id, false);
                     }
                     Some(result)
                 } else {
-                    let selected =
-                        session.select_graph_element_by_id("node", &id, capture.additive);
+                    let selected = session.graphs_mut().select_graph_element_by_id(
+                        "node",
+                        &id,
+                        capture.additive,
+                    );
                     end.node_click = Some(id);
                     Some(selected)
                 }
@@ -269,8 +295,8 @@ impl GraphGesture {
                         capture.zoom,
                     );
                     if let Some(hit) = hit.filter(|hit| hit != &id) {
-                        if session.graph_ports_can_connect(&id, &hit) {
-                            Some(session.connect_graph_ports(&id, &hit).0)
+                        if session.graphs().graph_ports_can_connect(&id, &hit) {
+                            Some(session.graphs_mut().connect_graph_ports(&id, &hit).0)
                         } else {
                             end.rejected_port = hit;
                             None
@@ -354,13 +380,13 @@ pub fn zoom_graph_at(
     if !zoom.is_finite() || !point.into_iter().all(f32::is_finite) {
         return None;
     }
-    let view = session.graph_snapshot()?.view;
+    let view = session.graphs().graph_snapshot()?.view;
     let zoom = zoom.clamp(0.2, 4.0);
     if view.zoom == zoom {
         return None;
     }
     let under_pointer = surface_point(point, view.pan, view.zoom);
-    Some(session.set_graph_viewport(
+    Some(session.graphs_mut().set_graph_viewport(
         [
             point[0] - under_pointer[0] * zoom,
             point[1] - under_pointer[1] * zoom,

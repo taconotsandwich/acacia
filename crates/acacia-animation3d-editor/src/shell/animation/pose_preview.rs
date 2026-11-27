@@ -2,6 +2,9 @@ use crate::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseGraphPreviewView};
 use crate::session::PosePreviewing;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_graph_editor::session::GraphEditing;
+#[cfg(feature = "graph")]
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
@@ -32,6 +35,7 @@ impl PosePreview {
         self.parameters.publish(commands);
         let view = snapshot.extensions.get::<PoseGraphPreviewView>();
         let authored = snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .is_some_and(|graph| graph.document.domain.key.as_str() == ANIMATION_GRAPH_DOMAIN_KEY);
@@ -117,7 +121,7 @@ impl PosePreview {
         let row = event.item_text_key().and_then(state_of_row);
         let result = session.command(move |session| match (id.as_str(), row) {
             ("pose-preview-open", _) => {
-                let Some(graph) = session.graph_snapshot() else {
+                let Some(graph) = session.graphs().graph_snapshot() else {
                     return no_graph();
                 };
                 session.open_pose_preview(graph.asset_id)
@@ -186,7 +190,11 @@ fn reveal(
             .source_node
     });
     match source {
-        Some(source) => session.select_graph_element_by_id("node", &source.to_string(), false),
+        Some(source) => {
+            session
+                .graphs_mut()
+                .select_graph_element_by_id("node", &source.to_string(), false)
+        }
         None => no_graph(),
     }
 }

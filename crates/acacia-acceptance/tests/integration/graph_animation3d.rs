@@ -6,12 +6,14 @@ use acacia_animation3d::graph::authoring::{
     AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
 };
 use acacia_app::App;
-use acacia_editor::session::{GraphConnectionProposal, GraphSchemaHooks};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
     GraphNode, GraphSchemaProvider, GraphSourceDocument, GraphValue, NodeId, PortId, VariableId,
 };
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::session::schemas::GraphConnectionProposal;
+use acacia_graph_editor::session::schemas::GraphSchemaHooks;
 use acacia_ui::UiDocumentStore;
 
 use crate::editor_driver::{run_until_idle, wait};
@@ -89,7 +91,9 @@ fn fixture_packages(
     thread
         .handle()
         .with_session(|session| {
-            session.replace_graph_schemas(vec![schema], Some(Box::new(AnimationHooks)))
+            session
+                .graphs_mut()
+                .replace_graph_schemas(vec![schema], Some(Box::new(AnimationHooks)))
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -99,7 +103,7 @@ fn fixture_packages(
 fn document(thread: &SessionThread) -> GraphDocument {
     thread
         .handle()
-        .with_session(|session| session.graph_snapshot().unwrap().document)
+        .with_session(|session| session.graphs().graph_snapshot().unwrap().document)
         .unwrap()
 }
 
@@ -109,7 +113,7 @@ fn created(app: &mut App, thread: &SessionThread, kind: &str) -> GraphNode {
     let id = thread
         .handle()
         .with_session(move |session| {
-            let (result, outcome) = session.create_graph_node(&kind, 0.0, 150.0);
+            let (result, outcome) = session.graphs_mut().create_graph_node(&kind, 0.0, 150.0);
             assert!(result.is_success(), "{}", result.message);
             let id = outcome
                 .unwrap()
@@ -120,7 +124,9 @@ fn created(app: &mut App, thread: &SessionThread, kind: &str) -> GraphNode {
                     _ => None,
                 })
                 .unwrap();
-            session.select_graph_element(Some(GraphElementId::Node(id)), false);
+            session
+                .graphs_mut()
+                .select_graph_element(Some(GraphElementId::Node(id)), false);
             id
         })
         .unwrap();
@@ -421,7 +427,7 @@ fn a_two_dimensional_blend_space_places_and_drags_samples_on_its_plane() {
     // Nothing is shown for a node that places nothing.
     thread
         .handle()
-        .with_session(|session| session.select_graph_element(None, false))
+        .with_session(|session| session.graphs_mut().select_graph_element(None, false))
         .unwrap();
     run_until_idle(&mut app);
     assert!(!has_item(

@@ -3,6 +3,8 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use crate::{
     graph_projection::{
         GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection, GraphRect,
@@ -148,6 +150,7 @@ impl Plane {
             bounds[2] <= 0.0
                 || !state
                     .snapshot
+                    .graph_panel()
                     .graph_editor
                     .as_ref()
                     .is_some_and(|graph| drag.target.current(graph))
@@ -269,6 +272,7 @@ impl Graph {
                 let text = position_text(plane, self.plane.place(at, plane.two_axes));
                 Some(commit_edit(target, session, move |session, target| {
                     session
+                        .graphs_mut()
                         .add_graph_node_list_element_with(
                             &target.owner,
                             &target.property,
@@ -302,6 +306,7 @@ impl Graph {
                 let text = position_text(plane, moved);
                 Some(commit_edit(target, session, move |session, target| {
                     session
+                        .graphs_mut()
                         .set_graph_node_list_element_by_text(
                             &target.owner,
                             &target.property,
@@ -336,13 +341,16 @@ impl Graph {
                     component: -1,
                 };
                 Some(commit_edit(target, session, |session, target| {
-                    session.create_graph_variable(&target.property).0
+                    session
+                        .graphs_mut()
+                        .create_graph_variable(&target.property)
+                        .0
                 }))
             }
             "graph-variable-remove" => {
                 let (_, target) = self.shown_property(event)?;
                 Some(commit_edit(target, session, |session, target| {
-                    session.delete_graph_variable(&target.owner).0
+                    session.graphs_mut().delete_graph_variable(&target.owner).0
                 }))
             }
             _ => None,

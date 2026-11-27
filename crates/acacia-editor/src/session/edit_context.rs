@@ -18,6 +18,14 @@ impl EditorSession {
 }
 
 impl EditContext<'_> {
+    pub fn state(&mut self) -> &mut EditorState {
+        &mut self.session.workspace.state
+    }
+
+    pub fn document_closed(&mut self, subject: super::PreviewSubject) {
+        self.session.previews_document_closed(subject);
+    }
+
     /// Run `edit` with the open project's import service and the editor state.
     pub fn project<T, E: From<EditorProjectError>>(
         &mut self,

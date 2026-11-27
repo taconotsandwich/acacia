@@ -1,5 +1,7 @@
 use crate::graph_surface::GraphSurfaceState;
 use crate::graph_surface::{ContextAction, GraphMenuView};
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -109,7 +111,7 @@ impl Menus {
         let Some((kind, context)) = session
             .with_services(move |services| {
                 let mut session = services.session().borrow_mut();
-                let snapshot = session.graph_snapshot()?;
+                let snapshot = session.graphs().graph_snapshot()?;
                 let surface = [
                     (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
                     (point[1] - snapshot.view.pan[1]) / snapshot.view.zoom,
@@ -219,7 +221,8 @@ impl Menus {
                 Some(Ok(()))
             }
             "graph-delete" => Some(acacia_editor_ui::actions::result(
-                session.command(|session| session.delete_selected_graph_elements().0)?,
+                session
+                    .command(|session| session.graphs_mut().delete_selected_graph_elements().0)?,
             )),
             "graph-create-option" | "graph-enum-option" => {
                 Some(self.choose(session, event.item_text_key().map(str::to_owned)))
@@ -240,7 +243,7 @@ impl Menus {
                 // top-left: 86 right of the row and 4 + 22 down it.
                 let point = session.with_services(move |services| {
                     let session = services.session().borrow();
-                    let snapshot = session.graph_snapshot()?;
+                    let snapshot = session.graphs().graph_snapshot()?;
                     let projection =
                         crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
                     let row = projection
@@ -275,6 +278,7 @@ impl Menus {
             != session
                 .read()
                 .snapshot
+                .graph_panel()
                 .graph_editor
                 .as_ref()
                 .map(|graph| (graph.asset_id, graph.revision))
@@ -302,6 +306,7 @@ impl Menus {
         session.with_services(move |services| {
             let mut session = services.session().borrow_mut();
             let Some(snapshot) = session
+                .graphs()
                 .graph_snapshot()
                 .filter(|graph| (graph.asset_id, graph.revision) == context)
             else {
@@ -316,7 +321,7 @@ impl Menus {
                     .domain::<GraphSurfaceState>()
                     .frame_selection(&mut session, [bounds[2], bounds[3]])
             } else if key == "select-all" {
-                session.select_graph_elements(
+                session.graphs_mut().select_graph_elements(
                     services.domain::<GraphSurfaceState>().selectable_elements(),
                     false,
                 )

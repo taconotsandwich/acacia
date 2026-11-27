@@ -1,4 +1,6 @@
 use crate::routes::GraphRoute;
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -25,11 +27,10 @@ fn query(
 
 use acacia_graph::GraphElementId;
 
+use crate::graph_authoring::{
+    GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption, GraphViewState,
+};
 use acacia_editor::{
-    graph_authoring::{
-        GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
-        GraphViewState,
-    },
     host::{
         command_response, object,
         route_args::{f32_arg, optional_string_arg, string_arg, vec2_arg},
@@ -57,13 +58,13 @@ fn dispatch(
         GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),
-        GraphRoute::Close => command_response(session.close_graph_asset(), None),
+        GraphRoute::Close => command_response(session.graphs_mut().close_graph_asset(), None),
         GraphRoute::Snapshot => graph_snapshot(&session.snapshot()),
         GraphRoute::Select => session.graph_select_route(request),
         GraphRoute::CreateNode => session.graph_create_node_route(request),
         GraphRoute::MoveNode => session.graph_move_node_route(request),
         GraphRoute::DeleteSelection => {
-            let (result, outcome) = session.delete_selected_graph_elements();
+            let (result, outcome) = session.graphs_mut().delete_selected_graph_elements();
             graph_edit_response(result, outcome)
         }
         GraphRoute::ConnectPorts => session.graph_connect_ports_route(request),
@@ -73,7 +74,7 @@ fn dispatch(
         GraphRoute::FindDocument => session.graph_find_document_route(request),
         GraphRoute::RevealNode => session.graph_reveal_node_route(request),
         GraphRoute::FrameSelection => {
-            let result = session.frame_graph_selection();
+            let result = session.graphs_mut().frame_graph_selection();
             session.graph_view_command_response(result)
         }
     }
@@ -127,7 +128,9 @@ impl GraphRoutes for EditorSession {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, asset_id) = self.create_graph_from_template(&template, &name);
+        let (result, asset_id) = self
+            .graphs_mut()
+            .create_graph_from_template(&template, &name);
         if result.status == EditorCommandStatus::Failed {
             return command_response(result, None);
         }
@@ -158,7 +161,7 @@ impl GraphRoutes for EditorSession {
             Ok(asset) => asset,
             Err(response) => return response,
         };
-        let result = self.open_graph_asset(&asset);
+        let result = self.graphs_mut().open_graph_asset(&asset);
         self.graph_snapshot_command_response(result)
     }
 
@@ -167,7 +170,7 @@ impl GraphRoutes for EditorSession {
             Ok(graph) => graph,
             Err(response) => return response,
         };
-        let found = match self.find_graph_document(&graph) {
+        let found = match self.graphs().find_graph_document(&graph) {
             Ok(found) => found,
             Err(error) => {
                 return EditorHostResponse::error(
@@ -200,12 +203,12 @@ impl GraphRoutes for EditorSession {
             Ok(node) => node,
             Err(response) => return response,
         };
-        let result = self.reveal_graph_node(&graph, &node);
+        let result = self.graphs_mut().reveal_graph_node(&graph, &node);
         self.graph_snapshot_command_response(result)
     }
 
     fn graph_reload_route(&mut self) -> EditorHostResponse {
-        let result = self.reload_graph_asset();
+        let result = self.graphs_mut().reload_graph_asset();
         self.graph_snapshot_command_response(result)
     }
 
@@ -226,8 +229,11 @@ impl GraphRoutes for EditorSession {
             Ok(additive) => additive,
             Err(response) => return response,
         };
-        let result =
-            self.select_graph_element_by_id(&kind, id.as_deref().unwrap_or_default(), additive);
+        let result = self.graphs_mut().select_graph_element_by_id(
+            &kind,
+            id.as_deref().unwrap_or_default(),
+            additive,
+        );
         self.graph_view_command_response(result)
     }
 
@@ -240,7 +246,7 @@ impl GraphRoutes for EditorSession {
             Ok(position) => position,
             Err(response) => return response,
         };
-        let (result, outcome) = self.create_graph_node(&kind, x, y);
+        let (result, outcome) = self.graphs_mut().create_graph_node(&kind, x, y);
         graph_edit_response(result, outcome)
     }
 
@@ -253,7 +259,7 @@ impl GraphRoutes for EditorSession {
             Ok(position) => position,
             Err(response) => return response,
         };
-        let (result, outcome) = self.move_graph_node(&node, x, y);
+        let (result, outcome) = self.graphs_mut().move_graph_node(&node, x, y);
         graph_edit_response(result, outcome)
     }
 
@@ -266,7 +272,7 @@ impl GraphRoutes for EditorSession {
             Ok(to) => to,
             Err(response) => return response,
         };
-        let (result, outcome) = self.connect_graph_ports(&from, &to);
+        let (result, outcome) = self.graphs_mut().connect_graph_ports(&from, &to);
         graph_edit_response(result, outcome)
     }
 
@@ -275,7 +281,7 @@ impl GraphRoutes for EditorSession {
             Ok(edge) => edge,
             Err(response) => return response,
         };
-        let (result, outcome) = self.disconnect_graph_edge(&edge);
+        let (result, outcome) = self.graphs_mut().disconnect_graph_edge(&edge);
         graph_edit_response(result, outcome)
     }
 
@@ -292,7 +298,9 @@ impl GraphRoutes for EditorSession {
             Ok(value) => value,
             Err(response) => return response,
         };
-        let (result, outcome) = self.set_graph_node_property_by_text(&node, &property, &value);
+        let (result, outcome) = self
+            .graphs_mut()
+            .set_graph_node_property_by_text(&node, &property, &value);
         graph_edit_response(result, outcome)
     }
 
@@ -305,7 +313,7 @@ impl GraphRoutes for EditorSession {
             Ok(zoom) => zoom,
             Err(response) => return response,
         };
-        let result = self.set_graph_viewport(pan, zoom);
+        let result = self.graphs_mut().set_graph_viewport(pan, zoom);
         self.graph_view_command_response(result)
     }
 
@@ -328,14 +336,18 @@ impl GraphRoutes for EditorSession {
             return command_response(result, None);
         }
         let value = self
+            .graphs()
             .graph_snapshot()
             .map(|snapshot| graph_view_value(&snapshot.view));
         command_response(result, value)
     }
 
     fn current_graph_snapshot_value(&self) -> Result<Option<EditorHostValue>, EditorHostResponse> {
-        self.graph_snapshot()
-            .map(|snapshot| graph_snapshot_value(snapshot, self.graph_node_create_options()))
+        self.graphs()
+            .graph_snapshot()
+            .map(|snapshot| {
+                graph_snapshot_value(snapshot, self.graphs().graph_node_create_options())
+            })
             .transpose()
     }
 }
@@ -524,10 +536,13 @@ fn optional_bool_arg(
 }
 
 fn graph_snapshot(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    let Some(graph) = snapshot.graph_editor.clone() else {
+    let Some(graph) = snapshot.graph_panel().graph_editor.clone() else {
         return EditorHostResponse::success(Some(acacia_editor_protocol::EditorHostValue::Null));
     };
-    match graph_snapshot_value(graph, snapshot.graph_node_create_options.clone()) {
+    match graph_snapshot_value(
+        graph,
+        snapshot.graph_panel().graph_node_create_options.clone(),
+    ) {
         Ok(value) => EditorHostResponse::success(Some(value)),
         Err(response) => response,
     }

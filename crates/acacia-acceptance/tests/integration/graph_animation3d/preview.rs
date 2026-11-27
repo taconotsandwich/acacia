@@ -6,7 +6,8 @@ use acacia_animation3d_editor::retarget_authoring::{AnimationClip3D, Skeleton};
 use acacia_animation3d_editor::session::PosePreviewing;
 use acacia_api_desc::DescriptorKey;
 use acacia_core::{Asset, AssetId};
-use acacia_editor::graph_authoring::GraphImportState;
+use acacia_graph_editor::graph_authoring::GraphImportState;
+use acacia_graph_editor::session::GraphEditing;
 
 use crate::rig;
 
@@ -101,7 +102,10 @@ pub(super) fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphN
     let id = thread
         .handle()
         .with_session(move |session| {
-            let (result, outcome) = session.create_graph_node(Keys::NODE_PLAY_CLIP, -900.0, y);
+            let (result, outcome) =
+                session
+                    .graphs_mut()
+                    .create_graph_node(Keys::NODE_PLAY_CLIP, -900.0, y);
             assert!(result.is_success(), "{}", result.message);
             let id = outcome
                 .unwrap()
@@ -112,7 +116,7 @@ pub(super) fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphN
                     _ => None,
                 })
                 .unwrap();
-            let (result, _) = session.set_graph_node_property_by_text(
+            let (result, _) = session.graphs_mut().set_graph_node_property_by_text(
                 &id.to_string(),
                 Keys::PROPERTY_CLIP,
                 &clip.to_string(),
@@ -158,7 +162,7 @@ pub(super) fn import_two_clip_rig(
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.set_graph_setting_by_text(
+            let (result, _) = session.graphs_mut().set_graph_setting_by_text(
                 Keys::PROPERTY_SKELETON,
                 None,
                 &skeleton.to_string(),
@@ -196,8 +200,10 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     thread
         .handle()
         .with_session(|session| {
-            let view = session.graph_snapshot().unwrap().view;
-            session.set_graph_viewport([view.pan[0], view.pan[1] - 300.0], view.zoom)
+            let view = session.graphs().graph_snapshot().unwrap().view;
+            session
+                .graphs_mut()
+                .set_graph_viewport([view.pan[0], view.pan[1] - 300.0], view.zoom)
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -256,10 +262,10 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.disconnect_graph_edge(&old_edge);
+            let (result, _) = session.graphs_mut().disconnect_graph_edge(&old_edge);
             assert!(result.is_success(), "{}", result.message);
             for (from, to) in &wires {
-                let (result, _) = session.connect_graph_ports(from, to);
+                let (result, _) = session.graphs_mut().connect_graph_ports(from, to);
                 assert!(result.is_success(), "{}", result.message);
             }
         })
@@ -268,7 +274,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     let import_state = |thread: &SessionThread| {
         thread
             .handle()
-            .with_session(|session| session.graph_snapshot().unwrap().import_state)
+            .with_session(|session| session.graphs().graph_snapshot().unwrap().import_state)
             .unwrap()
     };
     assert_eq!(import_state(&thread), GraphImportState::Imported);
@@ -347,7 +353,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     press(&mut app, entity, &far_row, "pose-preview-reveal");
     let selected = thread
         .handle()
-        .with_session(|session| session.graph_snapshot().unwrap().view.primary)
+        .with_session(|session| session.graphs().graph_snapshot().unwrap().view.primary)
         .unwrap();
     assert_eq!(selected, Some(GraphElementId::Node(far_node.id)));
 
@@ -357,7 +363,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.set_graph_node_list_element_by_text(
+            let (result, _) = session.graphs_mut().set_graph_node_list_element_by_text(
                 &rename,
                 Keys::PROPERTY_STATES,
                 1,
@@ -382,7 +388,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.disconnect_graph_edge(&far_edge);
+            let (result, _) = session.graphs_mut().disconnect_graph_edge(&far_edge);
             assert!(result.is_success(), "{}", result.message);
         })
         .unwrap();
@@ -473,16 +479,16 @@ fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.set_graph_node_property(
+            let (result, _) = session.graphs_mut().set_graph_node_property(
                 node,
                 DescriptorKey::new(Keys::PROPERTY_STATES).unwrap(),
                 Some(GraphValue::List(states)),
             );
             assert!(result.is_success(), "{}", result.message);
-            let (result, _) = session.disconnect_graph_edge(&old_edge);
+            let (result, _) = session.graphs_mut().disconnect_graph_edge(&old_edge);
             assert!(result.is_success(), "{}", result.message);
             for (from, to) in &wires {
-                let (result, _) = session.connect_graph_ports(from, to);
+                let (result, _) = session.graphs_mut().connect_graph_ports(from, to);
                 assert!(result.is_success(), "{}", result.message);
             }
         })
@@ -521,7 +527,7 @@ fn a_graph_without_a_skeleton_says_what_its_preview_needs() {
     thread
         .handle()
         .with_session(|session| {
-            let (result, _) = session.create_graph_variable(Keys::TYPE_FLOAT);
+            let (result, _) = session.graphs_mut().create_graph_variable(Keys::TYPE_FLOAT);
             assert!(result.is_success(), "{}", result.message);
         })
         .unwrap();

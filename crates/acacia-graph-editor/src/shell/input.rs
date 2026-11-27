@@ -1,4 +1,6 @@
 use crate::graph_surface::GraphSurfaceState;
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use crate::{
     graph_projection::{GraphRect, MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
@@ -127,6 +129,7 @@ impl Input {
         let context = session
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .map(|graph| (graph.asset_id, graph.revision));
@@ -273,6 +276,7 @@ impl Graph {
         if session
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .map(|graph| (graph.asset_id, graph.revision))
@@ -395,6 +399,7 @@ impl Graph {
             let (gesture, preview, context) = session.with_services(move |services| {
                 let session = services.session().borrow();
                 let context = session
+                    .graphs()
                     .graph_snapshot()
                     .map(|graph| (graph.asset_id, graph.revision));
                 let preview = gesture.begin(
@@ -539,7 +544,11 @@ impl Graph {
         self.input.cancel_capture();
         session
             .with_session(move |session| {
-                let Some(zoom) = session.graph_snapshot().map(|graph| graph.view.zoom) else {
+                let Some(zoom) = session
+                    .graphs()
+                    .graph_snapshot()
+                    .map(|graph| graph.view.zoom)
+                else {
                     return Ok(());
                 };
                 zoom_graph_at(session, zoom * step, point)

@@ -8,12 +8,13 @@ use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Animat
 use acacia_behavior::BehaviorGraph;
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
-use acacia_editor::graph_authoring::GraphImportState;
 use acacia_editor::host::EditorHost;
 use acacia_editor::presentation::options::filter_assets_by_kind;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{DiagnosticSeverity, GraphValue};
+use acacia_graph_editor::graph_authoring::GraphImportState;
+use acacia_graph_editor::session::GraphEditing;
 
 use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
@@ -50,17 +51,17 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
 
         // Undo takes the pick back from the document and the source, and redo
         // returns exactly what was picked.
-        let authored = session.graph_snapshot().unwrap();
+        let authored = session.graphs().graph_snapshot().unwrap();
         assert_eq!(saved(&authored.source_path), authored.document);
         assert!(session.undo().is_success());
-        let undone = session.graph_snapshot().unwrap();
+        let undone = session.graphs().graph_snapshot().unwrap();
         assert_ne!(
             held(&undone.document, task, "Parameter"),
             Some(GraphValue::String("speed".to_string()))
         );
         assert_eq!(saved(&undone.source_path), undone.document);
         assert!(session.redo().is_success());
-        let redone = session.graph_snapshot().unwrap();
+        let redone = session.graphs().graph_snapshot().unwrap();
         assert_eq!(redone.document, authored.document);
         assert_eq!(saved(&redone.source_path), authored.document);
         imported(&session);
@@ -76,10 +77,15 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
     install_linked_editors(&reopened, &project.root, &[GRAPH_EDITOR]);
     {
         let mut session = reopened.session().borrow_mut();
-        let opened = session.open_graph_asset(&asset.to_string());
+        let opened = session.graphs_mut().open_graph_asset(&asset.to_string());
         assert!(opened.is_success(), "{}", opened.message);
-        assert_eq!(session.graph_snapshot().unwrap().document, authored);
-        let offered = session.graph_node_property_options(&task.to_string(), &field("Parameter"));
+        assert_eq!(
+            session.graphs().graph_snapshot().unwrap().document,
+            authored
+        );
+        let offered = session
+            .graphs()
+            .graph_node_property_options(&task.to_string(), &field("Parameter"));
         let selected: Vec<_> = offered
             .iter()
             .filter(|option| option.selected)
@@ -126,7 +132,9 @@ fn a_name_its_assets_no_longer_offer_is_located_on_its_row_and_stays_held() {
         on_row(task, "Parameter", DiagnosticSeverity::Warning)
     );
     // What it holds stays in the list, marked, beside what the graph now offers.
-    let offered = session.graph_node_property_options(&task.to_string(), &field("Parameter"));
+    let offered = session
+        .graphs()
+        .graph_node_property_options(&task.to_string(), &field("Parameter"));
     assert_eq!(
         offered
             .iter()
@@ -190,7 +198,7 @@ fn an_asset_field_offers_only_what_its_type_expects() {
     let project = Project::new();
     let mut session = project.services.session().borrow_mut();
     open_tree(&mut session, Keys::NODE_SEQUENCE);
-    let behavior = session.graph_snapshot().unwrap().asset_id;
+    let behavior = session.graphs().graph_snapshot().unwrap().asset_id;
     let set_float = create(&mut session, SET_FLOAT).id;
     let play = create(&mut session, PLAY_MONTAGE).id;
 
@@ -258,12 +266,13 @@ fn a_target_no_runtime_id_can_name_fails_the_import_on_its_row() {
     imported(&session);
     assert_eq!(errors(&session), Vec::<String>::new());
 
-    let (_, _) = session.set_graph_node_property(
+    let (_, _) = session.graphs_mut().set_graph_node_property(
         task,
         property_key(&field("Target")),
         Some(GraphValue::U64(u64::from(u32::MAX) + 1)),
     );
-    let GraphImportState::Failed(failure) = session.graph_snapshot().unwrap().import_state else {
+    let GraphImportState::Failed(failure) = session.graphs().graph_snapshot().unwrap().import_state
+    else {
         panic!("a target no id can name fails the import");
     };
     assert!(failure.contains("behavior.task_value"), "{failure}");
@@ -310,11 +319,13 @@ fn tasks_of_one_parallel_claiming_one_thing_warn_on_the_later_one() {
 fn gameplay_and_body_regions_or_sibling_states_claiming_one_thing_do_not_warn() {
     let project = Project::new();
     let mut session = project.services.session().borrow_mut();
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_PARALLEL_REGIONS,
+    });
     assert!(created.is_success(), "{}", created.message);
 
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     for name in ["Gameplay", "Body"] {
         let machine = named(&document, name).id;
         let idle = document
@@ -351,10 +362,12 @@ fn gameplay_and_body_regions_or_sibling_states_claiming_one_thing_do_not_warn() 
 fn a_completion_policy_and_a_failure_transition_are_authored_on_their_rows() {
     let project = Project::new();
     let mut session = project.services.session().borrow_mut();
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_STATE_MACHINE));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_STATE_MACHINE,
+    });
     assert!(created.is_success(), "{}", created.message);
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     let idle = named(&document, "Idle");
     enter(&mut session, idle.id);
     let tree = create(&mut session, Keys::NODE_BT);
@@ -380,7 +393,7 @@ fn a_completion_policy_and_a_failure_transition_are_authored_on_their_rows() {
     let failed = create(&mut session, Keys::NODE_STATE);
     set_text(&mut session, failed.id, Keys::PROPERTY_NAME, "Failed");
     let edge = connect(&mut session, &idle, &failed);
-    let (edited, _) = session.set_graph_edge_property(
+    let (edited, _) = session.graphs_mut().set_graph_edge_property(
         edge,
         property_key(Keys::PROPERTY_ON_STATUS),
         Some(GraphValue::Enum(property_key(Keys::STATUS_FAILURE))),
@@ -398,7 +411,12 @@ fn an_asset_lists_the_behavior_graph_that_references_it() {
     let task = create(&mut session, PLAY_MONTAGE).id;
     pick_asset(&mut session, task, "Montage", project.montage);
     imported(&session);
-    let behavior = session.graph_snapshot().unwrap().asset_id.to_string();
+    let behavior = session
+        .graphs()
+        .graph_snapshot()
+        .unwrap()
+        .asset_id
+        .to_string();
 
     let dependencies = |session: &mut EditorSession, asset: String| {
         let response = EditorHost::new().dispatch(

@@ -7,6 +7,7 @@
 //! interrupts a playback and reads its result here is Play. The clip's own preview runs a real
 //! `Animator2D` and is asserted as it is, on its frames.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -135,7 +136,7 @@ fn console(session: &EditorSession) -> Vec<String> {
 }
 
 fn property_row(session: &EditorSession, node: NodeId, property: &str) -> GraphPropertyProjection {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let selected = [GraphElementId::Node(node)].into_iter().collect();
     GraphProjector::new(snapshot.schema.as_deref())
         .project(&snapshot.region_document(), &selected)
@@ -148,6 +149,7 @@ fn property_row(session: &EditorSession, node: NodeId, property: &str) -> GraphP
 
 fn raised_on(session: &EditorSession, code: &str) -> Vec<Option<GraphElementId>> {
     session
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .diagnostics
@@ -424,7 +426,12 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         assert!(raised_on(&session, ASSET_TYPE).is_empty());
         assert_eq!(errors(&session), Vec::<String>::new());
         imported(&session);
-        let graph = session.graph_snapshot().unwrap().asset_id.to_string();
+        let graph = session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .asset_id
+            .to_string();
         let depends = routed(DEPENDENCIES, json!({ "id": clip }), &mut session).unwrap();
         assert!(
             depends["referencedBy"]
@@ -541,7 +548,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // Undo and redo walk one history back through the clip and the graph, on what is edited and
     // on what is saved. The binding walked its own earlier.
-    let (document, final_clip) = undo_and_redo(&editor, &project, &clip, &graph, &machine);
+    let (document, final_clip) = history::undo_and_redo(&editor, &project, &clip, &graph, &machine);
 
     let reimported = editor.session().borrow_mut().reimport_asset(&clip);
     assert!(reimported.is_success(), "{}", reimported.message);
@@ -552,9 +559,12 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
     install_linked_editors(&editor, &project, &[GRAPH_EDITOR]);
     {
         let mut session = editor.session().borrow_mut();
-        let opened = session.open_graph_asset(&graph);
+        let opened = session.graphs_mut().open_graph_asset(&graph);
         assert!(opened.is_success(), "{}", opened.message);
-        assert_eq!(session.graph_snapshot().unwrap().document, document);
+        assert_eq!(
+            session.graphs().graph_snapshot().unwrap().document,
+            document
+        );
         assert_eq!(errors(&session), Vec::<String>::new());
         let selected = session.select_asset(&clip);
         assert!(selected.is_success(), "{}", selected.message);
@@ -579,57 +589,5 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
     editor.shutdown_with_host();
 }
 
-/// Make an edit to the graph and to the clip after a world edit, then take all three back and
-/// bring them again. Returns the graph and the clip as they end.
-fn undo_and_redo(
-    editor: &Rc<EditorServices>,
-    project: &Path,
-    clip: &str,
-    graph: &str,
-    machine: &Machine,
-) -> (GraphDocument, Vec<u8>) {
-    let mut session = editor.session().borrow_mut();
-    let source = project.join(super::CLIP_PATH);
-    let opened = session.open_graph_asset(graph);
-    assert!(opened.is_success(), "{}", opened.message);
-    let before_graph = session.graph_snapshot().unwrap();
-    set_text(
-        &mut session,
-        machine.tree,
-        Keys::PROPERTY_NAME,
-        "StrikeTree",
-    );
-    let after_graph = session.graph_snapshot().unwrap();
-    assert_ne!(after_graph.document, before_graph.document);
-    assert_eq!(saved(&after_graph.source_path), after_graph.document);
-    let before_clip = std::fs::read(&source).unwrap();
-    add_clip_key_edit(&mut session, clip);
-    let after_clip = std::fs::read(&source).unwrap();
-    assert_ne!(after_clip, before_clip);
-
-    assert!(session.undo().is_success());
-    assert_eq!(std::fs::read(&source).unwrap(), before_clip);
-    // Selecting the clip is a step of its own, and it closed the graph's editor.
-    assert!(session.undo().is_success());
-    assert_eq!(session.snapshot().selected_asset_id, graph);
-    assert!(session.undo().is_success());
-    assert_eq!(saved(&before_graph.source_path), before_graph.document);
-    let opened = session.open_graph_asset(graph);
-    assert!(opened.is_success(), "{}", opened.message);
-    assert_eq!(
-        session.graph_snapshot().unwrap().document,
-        before_graph.document
-    );
-
-    assert!(session.redo().is_success());
-    let redone = session.graph_snapshot().unwrap();
-    assert_eq!(redone.document, after_graph.document);
-    assert_eq!(saved(&redone.source_path), after_graph.document);
-    assert!(session.redo().is_success());
-    assert_eq!(session.snapshot().selected_asset_id, clip);
-    assert!(session.redo().is_success());
-    assert_eq!(std::fs::read(&source).unwrap(), after_clip);
-
-    imported(&session);
-    (after_graph.document, after_clip)
-}
+#[path = "play_history.rs"]
+mod history;

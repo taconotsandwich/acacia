@@ -48,7 +48,7 @@ mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]
-mod asset_document;
+pub mod asset_document;
 #[path = "project/asset_field_dispatch.rs"]
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
@@ -72,9 +72,6 @@ mod data_types;
 mod document_edit;
 #[path = "project/error.rs"]
 mod error;
-#[cfg(feature = "editor-package-acacia-graph")]
-#[path = "project/graph.rs"]
-mod graph;
 #[path = "project/import_inspection.rs"]
 mod import_inspection;
 #[path = "project/import_settings.rs"]
@@ -168,12 +165,6 @@ pub use data_types::TIMELINE_DATA_TYPE;
 use data_types::is_animation_clip_data_type;
 pub use data_types::is_timeline_type;
 pub use error::EditorProjectError;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub use graph::create_graph_asset;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub use graph::open_graph_asset_source;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub(crate) use graph::{asset_source_file, commit_graph_edit_journaled};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};

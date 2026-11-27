@@ -1,5 +1,6 @@
 use crate::frame::GraphSessionHandle;
 use crate::graph_surface::{GraphPanel, GraphView};
+use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::UiElementId;
@@ -177,6 +178,7 @@ static GRAPH_ASSETS: AssetCreateItems = AssetCreateItems {
     package: "acacia-graph",
     items: |snapshot| {
         snapshot
+            .graph_panel()
             .graph_templates
             .iter()
             .map(|template| {

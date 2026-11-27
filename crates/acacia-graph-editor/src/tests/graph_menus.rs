@@ -1,4 +1,5 @@
 use super::{ContextAction, GraphSurfaceState};
+use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::EditorSession;
 
@@ -55,7 +56,7 @@ fn open_graph_property_fixture(
         .clone();
     session.select_asset(&asset_id);
     assert!(
-        session.graph_snapshot().is_some(),
+        session.graphs().graph_snapshot().is_some(),
         "selecting the graph asset must open a session"
     );
     (session, temp, node_id)
@@ -67,7 +68,7 @@ fn graph_node_property(
     node: acacia_graph::NodeId,
     property: &str,
 ) -> acacia_graph::GraphValue {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     snapshot
         .document
         .node(node)
@@ -157,9 +158,11 @@ fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
             .error_kind
             .is_some()
     );
-    let before = session.graph_snapshot().unwrap().revision;
-    session.move_graph_node(&node.to_string(), 120.0, 180.0);
-    assert!(session.graph_snapshot().unwrap().revision > before);
+    let before = session.graphs().graph_snapshot().unwrap().revision;
+    session
+        .graphs_mut()
+        .move_graph_node(&node.to_string(), 120.0, 180.0);
+    assert!(session.graphs().graph_snapshot().unwrap().revision > before);
     assert!(
         state
             .choose_enum(&mut session, &floating, None)
@@ -193,7 +196,7 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
     let (mut session, _temp, _node) = open_graph_property_fixture("palette", &[]);
     let state = GraphSurfaceState::new();
     state.project_session(&mut session).unwrap();
-    session.set_graph_viewport([30.0, 40.0], 2.0);
+    session.graphs_mut().set_graph_viewport([30.0, 40.0], 2.0);
     state.open_create(&session, &DockWindow::Main, [150.0, 200.0]);
     state.filter_create(&DockWindow::Main, "test.editor.node");
     state.highlight_create(&DockWindow::Main, 999);
@@ -205,7 +208,7 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
             .create_from_palette(&mut session, &DockWindow::Main, None)
             .is_success()
     );
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     assert!(
         snapshot
             .document
@@ -221,7 +224,16 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
             .is_some()
     );
     assert!(session.undo().is_success());
-    assert_eq!(session.graph_snapshot().unwrap().document.nodes.len(), 1);
+    assert_eq!(
+        session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .nodes
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -236,7 +248,9 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
         [rect.x + rect.width / 2.0, rect.y + 10.0],
     );
     assert_eq!(kind, "node");
-    session.select_graph_elements(Vec::new(), false);
+    session
+        .graphs_mut()
+        .select_graph_elements(Vec::new(), false);
     assert!(
         state
             .context_command(&mut session, &DockWindow::Main, ContextAction::Delete)
@@ -244,6 +258,7 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
     );
     assert!(
         session
+            .graphs()
             .graph_snapshot()
             .unwrap()
             .document
@@ -253,6 +268,7 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
     assert!(session.undo().is_success());
     assert!(
         session
+            .graphs()
             .graph_snapshot()
             .unwrap()
             .document

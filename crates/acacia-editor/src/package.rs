@@ -318,3 +318,33 @@ pub fn thumbnail_decoder(kind: &str, path: &str) -> Option<&'static ThumbnailDec
         .into_iter()
         .find(|decoder| (decoder.claims)(kind, path))
 }
+
+#[derive(Clone, Copy)]
+pub enum SessionEvent<'a> {
+    AssetSelected(&'a str),
+    SelectionChanged,
+    AssetsChanged,
+    HistoryReplayed(Option<&'a crate::EditorHistoryReplay>),
+}
+pub struct SessionLifecycleHooks {
+    pub package: &'static str,
+    pub event: for<'a> fn(&mut EditorSession, SessionEvent<'a>) -> Option<EditorCommandResult>,
+}
+#[linkme::distributed_slice]
+pub static SESSION_LIFECYCLE_HOOKS: [SessionLifecycleHooks];
+
+pub struct NewAssetTemplateProvider {
+    pub package: &'static str,
+    pub kind: &'static str,
+    pub folder: &'static str,
+    pub name: fn(&EditorSession, &str) -> Option<String>,
+    pub create: fn(&mut EditorSession, &str, &str) -> (EditorCommandResult, Option<String>),
+}
+#[linkme::distributed_slice]
+pub static NEW_ASSET_TEMPLATES: [NewAssetTemplateProvider];
+
+pub(crate) fn new_asset_template(kind: &str) -> Option<&'static NewAssetTemplateProvider> {
+    by_package(&NEW_ASSET_TEMPLATES, |provider| provider.package)
+        .into_iter()
+        .find(|provider| provider.kind == kind)
+}

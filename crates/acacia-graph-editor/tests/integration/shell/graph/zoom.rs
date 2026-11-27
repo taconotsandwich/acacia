@@ -1,6 +1,7 @@
 //! Graph content that keeps Slint's screen metrics while the canvas zooms.
 
 use super::*;
+use acacia_graph_editor::session::GraphEditing;
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
 const INPUT: &str = "55555555-5555-4555-8555-555555555555";
@@ -13,7 +14,7 @@ fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .with_session(|session| session.graphs_mut().set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
     run_until_idle(&mut app);
     for (id, left) in [(INPUT, 14.0), (OUTPUT, -102.0)] {
@@ -49,7 +50,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .with_session(|session| session.graphs_mut().set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
     run_until_idle(&mut app);
     let key = format!("property:{SOURCE}:factor");
@@ -89,7 +90,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .command(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .command(|session| session.graphs_mut().set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
     run_until_idle(&mut app);
     let node = format!("node:{SOURCE}");
@@ -124,7 +125,11 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
     covers(&app);
     thread
         .handle()
-        .command(|session| session.select_graph_element_by_id("node", SOURCE, false))
+        .command(|session| {
+            session
+                .graphs_mut()
+                .select_graph_element_by_id("node", SOURCE, false)
+        })
         .unwrap();
     run_until_idle(&mut app);
     assert!(rules(&app).starts_with("Px(1.0) "), "{}", rules(&app));

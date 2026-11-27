@@ -1,8 +1,9 @@
 use super::GraphSurfaceState;
+use crate::graph_authoring::{GraphEditorSnapshot, GraphEnumOption, GraphNodeCreateOption};
 use crate::graph_projection::list_element;
+use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_editor::dock::controller::DockWindow;
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphEnumOption, GraphNodeCreateOption};
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
@@ -27,6 +28,7 @@ impl Identity {
     }
     fn matches(&self, session: &EditorSession) -> bool {
         session
+            .graphs()
             .graph_snapshot()
             .is_some_and(|snapshot| *self == Self::capture(&snapshot))
     }
@@ -107,10 +109,14 @@ impl GraphSurfaceState {
         } else {
             ""
         };
-        let result =
-            (!kind.is_empty()).then(|| session.select_graph_element_by_id(kind, &hit.id, false));
+        let result = (!kind.is_empty()).then(|| {
+            session
+                .graphs_mut()
+                .select_graph_element_by_id(kind, &hit.id, false)
+        });
         self.with_menus(window, |menu| {
             menu.context = session
+                .graphs()
                 .graph_snapshot()
                 .filter(|_| !kind.is_empty())
                 .map(|snapshot| ContextCapture {
@@ -132,22 +138,31 @@ impl GraphSurfaceState {
         let Some(capture) = capture.filter(|capture| capture.identity.matches(session)) else {
             return stale_menu();
         };
-        let selected = session.select_graph_element_by_id(&capture.kind, &capture.id, false);
+        let selected =
+            session
+                .graphs_mut()
+                .select_graph_element_by_id(&capture.kind, &capture.id, false);
         if selected.error_kind.is_some() {
             return selected;
         }
         match action {
-            ContextAction::Copy => session.copy_graph_selection(),
+            ContextAction::Copy => session.graphs_mut().copy_graph_selection(),
             ContextAction::Duplicate => self.duplicate(session),
-            ContextAction::Delete => session.delete_selected_graph_elements().0,
+            ContextAction::Delete => session.graphs_mut().delete_selected_graph_elements().0,
             ContextAction::Disconnect if capture.kind == "node" => {
-                session.disconnect_graph_node_edges(&capture.id).0
+                session
+                    .graphs_mut()
+                    .disconnect_graph_node_edges(&capture.id)
+                    .0
             }
             ContextAction::Disconnect if capture.kind == "port" => {
-                session.disconnect_graph_port_edges(&capture.id).0
+                session
+                    .graphs_mut()
+                    .disconnect_graph_port_edges(&capture.id)
+                    .0
             }
             ContextAction::MoveOut if capture.kind == "node" => {
-                session.move_graph_node_out(&capture.id).0
+                session.graphs_mut().move_graph_node_out(&capture.id).0
             }
             _ => stale_menu(),
         }
@@ -224,7 +239,7 @@ impl GraphSurfaceState {
         self.with_menus(window, |menu| {
             menu.filter.clear();
             menu.highlight = 0;
-            menu.create = session.graph_snapshot().map(|snapshot| {
+            menu.create = session.graphs().graph_snapshot().map(|snapshot| {
                 let origin = self.origin();
                 let authored = [
                     (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom - origin[0],
@@ -258,6 +273,7 @@ impl GraphSurfaceState {
             return stale_menu();
         };
         session
+            .graphs_mut()
             .create_graph_node(&kind, capture.authored[0], capture.authored[1])
             .0
     }
@@ -273,13 +289,20 @@ impl GraphSurfaceState {
         self.with_menus(window, |menu| {
             menu.enum_highlight = 0;
             let options = if let Some((list, index, fields)) = list_element(property) {
-                session.graph_list_element_options(owner, list, index, &fields)
-            } else if session.graph_has_edge(owner) {
-                session.graph_edge_property_options(owner, property)
+                session
+                    .graphs()
+                    .graph_list_element_options(owner, list, index, &fields)
+            } else if session.graphs().graph_has_edge(owner) {
+                session
+                    .graphs()
+                    .graph_edge_property_options(owner, property)
             } else {
-                session.graph_node_property_options(owner, property)
+                session
+                    .graphs()
+                    .graph_node_property_options(owner, property)
             };
             menu.enumeration = session
+                .graphs()
                 .graph_snapshot()
                 .filter(|_| !options.is_empty())
                 .map(|snapshot| EnumCapture {

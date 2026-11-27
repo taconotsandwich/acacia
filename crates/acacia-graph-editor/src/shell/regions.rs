@@ -2,6 +2,7 @@
 //! toolbar's breadcrumbs and up button walk back out.
 
 use crate::graph_surface::GraphPanel;
+use crate::session::GraphEditing;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow};
 use acacia_ui_api::UiActionPayloadData;
@@ -40,9 +41,11 @@ impl Graph {
         let result = match event.authored_id() {
             "graph-crumb" => {
                 let depth = event.item_text_key()?.parse().ok()?;
-                session.command(move |session| session.navigate_graph_region(depth))?
+                session.command(move |session| session.graphs_mut().navigate_graph_region(depth))?
             }
-            "graph-region-up" => session.command(|session| session.leave_graph_region())?,
+            "graph-region-up" => {
+                session.command(|session| session.graphs_mut().leave_graph_region())?
+            }
             _ => return None,
         };
         Some(acacia_editor_ui::actions::result(result))
@@ -61,11 +64,13 @@ impl Graph {
             return Ok(());
         }
         let target = node.clone();
-        let holds = session.with_session(move |session| session.graph_node_holds_region(&target));
+        let holds =
+            session.with_session(move |session| session.graphs().graph_node_holds_region(&target));
         if holds != Some(true) {
             return Ok(());
         }
-        let entered = session.command(move |session| session.enter_graph_region(&node));
+        let entered =
+            session.command(move |session| session.graphs_mut().enter_graph_region(&node));
         entered.map_or(Ok(()), acacia_editor_ui::actions::result)
     }
 }

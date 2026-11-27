@@ -1,9 +1,10 @@
 use super::GraphSurfaceState;
+use crate::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use crate::graph_projection::{
     GraphPointPlane, GraphProjection, GraphProjector, GraphRect, GraphVariableTypeProjection,
     graph_bounds, graph_point_plane, graph_variable_types,
 };
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
+use crate::session::GraphEditing;
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;
 
@@ -40,7 +41,7 @@ impl GraphSurfaceState {
         &self,
         session: &mut EditorSession,
     ) -> Result<Option<GraphPanel>, String> {
-        let Some(snapshot) = session.graph_snapshot() else {
+        let Some(snapshot) = session.graphs().graph_snapshot() else {
             self.clear_document();
             return Ok(None);
         };
@@ -59,7 +60,7 @@ impl GraphSurfaceState {
         {
             self.clear_pending_port();
         }
-        self.replace_create_source(session.graph_node_create_options());
+        self.replace_create_source(session.graphs().graph_node_create_options());
         let projection = match project_graph_snapshot(&snapshot) {
             Ok(projection) => projection,
             Err(error) => {
@@ -145,7 +146,7 @@ pub fn reconcile_graph_origin_shift(
     let zoom = snapshot.view.zoom;
     let compensated = state.compensate_origin(document, pan, zoom, new_origin);
     if compensated != pan {
-        session.set_graph_viewport(compensated, zoom);
+        session.graphs_mut().set_graph_viewport(compensated, zoom);
     }
     compensated
 }

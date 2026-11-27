@@ -1,3 +1,4 @@
+use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 
@@ -39,7 +40,10 @@ impl GraphSessionHandle for SessionHandle {
         self.query_services(move |services| {
             let surface = services.domain::<GraphSurfaceState>();
             let mut session = services.session().borrow_mut();
-            let previous_pan = session.graph_snapshot().map(|graph| graph.view.pan);
+            let previous_pan = session
+                .graphs()
+                .graph_snapshot()
+                .map(|graph| graph.view.pan);
             let panel = surface.project_session(&mut session).and_then(|mut panel| {
                 if panel
                     .as_ref()
@@ -48,7 +52,7 @@ impl GraphSessionHandle for SessionHandle {
                     session.publish_snapshot();
                 }
                 if let (Some(panel), Some(preview), Some(snapshot)) =
-                    (panel.as_mut(), preview, session.graph_snapshot())
+                    (panel.as_mut(), preview, session.graphs().graph_snapshot())
                     && preview.asset == snapshot.asset_id
                     && preview.revision == snapshot.revision
                 {
@@ -71,7 +75,7 @@ impl GraphSessionHandle for SessionHandle {
                             .iter()
                             .map(|port| port.id.to_string())
                             .collect();
-                        session.graph_connectable_ports(source, &ports)
+                        session.graphs().graph_connectable_ports(source, &ports)
                     })
                 })
                 .unwrap_or_default();
@@ -79,7 +83,7 @@ impl GraphSessionHandle for SessionHandle {
                 panel,
                 view: surface.view(),
                 menus: owner.map(|owner| surface.menu_view(&owner)),
-                clipboard: session.has_graph_clipboard(),
+                clipboard: session.graphs().has_graph_clipboard(),
                 compatible_ports,
             }
         })

@@ -5,6 +5,8 @@ use super::*;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_graph_editor::frame::GraphSessionHandle;
 use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowInputFrames, WindowMenuEntry, WindowMenus};
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
@@ -45,6 +47,7 @@ fn zoom(thread: &SessionThread) -> f32 {
         .handle()
         .read()
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -212,6 +215,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     let state = thread.handle().read();
     let node = state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -310,6 +314,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -354,7 +359,11 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_session(|session| session.set_graph_viewport([-200.0, -200.0], 0.5))
+        .with_session(|session| {
+            session
+                .graphs_mut()
+                .set_graph_viewport([-200.0, -200.0], 0.5)
+        })
         .unwrap();
     run_until_idle(&mut app);
     let readout = element(&app, entity, "graph-zoom-label");
@@ -503,7 +512,7 @@ fn graph_port_label_press_drags_its_node() {
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
     let state = thread.handle().read();
-    let graph = state.snapshot.graph_editor.as_ref().unwrap();
+    let graph = state.snapshot.graph_panel().graph_editor.as_ref().unwrap();
     let node = graph
         .document
         .nodes

@@ -1,3 +1,4 @@
+use crate::session::GraphEditing;
 use acacia_editor::session::EditorCommandStatus;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiPresentationSnapshot;
@@ -65,8 +66,8 @@ impl Graph {
         let command = key.modifiers.control || key.modifiers.meta;
         match key.control_path.as_str() {
             "Keyboard/Delete" | "Keyboard/Backspace" if !command => {
-                let result =
-                    session.command(|session| session.delete_selected_graph_elements().0)?;
+                let result = session
+                    .command(|session| session.graphs_mut().delete_selected_graph_elements().0)?;
                 // Slint drops this result (`graph_actions.rs` 107-118), so a
                 // Delete with nothing selected says nothing.
                 if result.status == EditorCommandStatus::NoOp {
@@ -86,6 +87,7 @@ impl Graph {
                     services
                         .session()
                         .borrow_mut()
+                        .graphs_mut()
                         .select_graph_elements(elements, false),
                 )
             })?),

@@ -15,8 +15,8 @@ use acacia_graph::{
 
 use crate::pose_preview::{PoseMaskBone, PoseMaskView, PosePreviewFrame};
 use crate::project::inspect_skeleton;
-use acacia_editor::graph_authoring::GraphEditorSnapshot;
 use acacia_editor::state::SkeletonPoseView;
+use acacia_graph_editor::graph_authoring::GraphEditorSnapshot;
 
 /// What a row of the stack does to the pose beneath it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

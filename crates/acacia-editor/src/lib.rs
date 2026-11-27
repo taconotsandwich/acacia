@@ -12,8 +12,6 @@ pub mod dock {
     pub mod registry;
     pub mod solve;
 }
-#[cfg(feature = "editor-package-acacia-graph")]
-pub mod graph_authoring;
 mod history;
 pub mod host;
 pub mod material_fields;

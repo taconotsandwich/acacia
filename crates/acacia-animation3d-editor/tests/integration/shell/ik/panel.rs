@@ -8,12 +8,16 @@ use acacia_animation3d::graph::authoring::{
     animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
-use acacia_editor::session::{EditorSession, GraphConnectionProposal, GraphSchemaHooks};
+use acacia_editor::session::EditorSession;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId,
     GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable,
     VariableScope, descriptor,
 };
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::session::schemas::GraphConnectionProposal;
+use acacia_graph_editor::session::schemas::GraphSchemaHooks;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
 
@@ -125,11 +129,13 @@ impl Panel {
             std::fs::write(source, bytes).unwrap();
             let registered = session.register_asset(GRAPH);
             assert!(registered.is_success(), "{registered:?}");
-            session.replace_graph_schemas(vec![schema], Some(Box::new(AnimationHooks)));
+            session
+                .graphs_mut()
+                .replace_graph_schemas(vec![schema], Some(Box::new(AnimationHooks)));
             let snapshot = session.snapshot();
             let asset = snapshot.assets.iter().find(|asset| asset.path == GRAPH);
             assert!(session.select_asset(&asset.unwrap().id).is_success());
-            assert!(session.graph_snapshot().is_some());
+            assert!(session.graphs().graph_snapshot().is_some());
             session
         })
         .unwrap();
@@ -152,7 +158,9 @@ impl Panel {
         self.thread
             .handle()
             .with_session(move |session| {
-                session.select_graph_element(Some(GraphElementId::Node(node)), false);
+                session
+                    .graphs_mut()
+                    .select_graph_element(Some(GraphElementId::Node(node)), false);
             })
             .unwrap();
         run_until_idle(&mut self.app);
@@ -343,8 +351,11 @@ impl Panel {
         self.thread
             .handle()
             .with_session(move |session| {
-                let (set, _) =
-                    session.set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &skeleton);
+                let (set, _) = session.graphs_mut().set_graph_setting_by_text(
+                    Keys::PROPERTY_SKELETON,
+                    None,
+                    &skeleton,
+                );
                 assert!(set.is_success(), "{}", set.message);
             })
             .unwrap();

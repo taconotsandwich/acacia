@@ -10,6 +10,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
+#[cfg(feature = "graph")]
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_window::WindowInputFrames;
@@ -36,6 +38,7 @@ pub(super) fn in_view(snapshot: &EditorPanelSnapshot) -> bool {
 fn can_open(snapshot: &EditorPanelSnapshot) -> bool {
     snapshot.extensions.get::<IkPanelView>().is_none()
         && snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .is_some_and(|graph| selected_ik_node(graph).is_some())

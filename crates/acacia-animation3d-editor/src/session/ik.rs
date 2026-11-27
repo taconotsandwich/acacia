@@ -1,3 +1,6 @@
+use acacia_graph_editor::session::GraphEditing;
+#[cfg(feature = "graph")]
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -77,7 +80,10 @@ impl PreviewHooks for IkEditor {
                 // A commit tells previews before the open session takes the new
                 // source, so the file on disk is the one that is current.
                 let id = self.graph.to_string();
-                match acacia_editor::project::open_graph_asset_source(session.editor_state(), &id) {
+                match acacia_graph_editor::project::open_graph_asset_source(
+                    session.editor_state(),
+                    &id,
+                ) {
                     Ok((_, _, source)) => {
                         self.follow(source.graph(), session);
                         PreviewDisposition::Keep
@@ -91,6 +97,7 @@ impl PreviewHooks for IkEditor {
 
     fn project(&self, snapshot: &mut EditorPanelSnapshot) {
         let graph = snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .filter(|graph| graph.asset_id == self.graph);
@@ -143,7 +150,7 @@ pub trait IkEditing {
 
 impl IkEditing for EditorSession {
     fn open_ik_editor(&mut self) -> EditorCommandResult {
-        let Some(graph) = self.graph_snapshot() else {
+        let Some(graph) = self.graphs().graph_snapshot() else {
             return report_ik_error(self, "Open an animation graph first.");
         };
         if selected_ik_node(&graph).is_none() {
@@ -200,7 +207,9 @@ impl IkEditing for EditorSession {
             property: change.property,
             value: change.value,
         };
-        self.apply_graph_commands(label, vec![command]).0
+        self.graphs_mut()
+            .apply_graph_commands(label, vec![command])
+            .0
     }
 
     fn bind_new_ik_variable(&mut self, node: NodeId, path: &str) -> EditorCommandResult {
@@ -219,7 +228,7 @@ impl IkEditing for EditorSession {
             Ok(kind) => kind,
             Err(error) => return report_ik_error(self, error.to_string()),
         };
-        let graph = self.graph_snapshot();
+        let graph = self.graphs().graph_snapshot();
         let document = graph.as_ref().map(|graph| &graph.document);
         let default_value = if data_type == Keys::TYPE_VEC3 {
             GraphValue::Vec3(new_target(self, &rows))
@@ -258,7 +267,7 @@ impl IkEditing for EditorSession {
                 value: change.value,
             },
         ];
-        self.apply_graph_commands(label, commands).0
+        self.graphs_mut().apply_graph_commands(label, commands).0
     }
 
     fn move_ik_target(
@@ -289,7 +298,9 @@ impl IkEditing for EditorSession {
                 value: Some(GraphValue::Vec3(*position)),
             })
             .collect();
-        let (result, _) = self.apply_graph_commands("Move Targets", commands);
+        let (result, _) = self
+            .graphs_mut()
+            .apply_graph_commands("Move Targets", commands);
         if result.is_success() {
             self.reset_ik_targets();
         }
@@ -308,6 +319,7 @@ impl IkEditing for EditorSession {
 
 fn ik_node(session: &mut EditorSession, node: NodeId) -> Result<GraphNode, EditorCommandResult> {
     let found = session
+        .graphs()
         .graph_snapshot()
         .and_then(|graph| graph.document.node(node).cloned());
     found.ok_or_else(|| report_ik_error(session, "That node no longer exists."))

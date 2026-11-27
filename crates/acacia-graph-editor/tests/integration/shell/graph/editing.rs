@@ -1,5 +1,7 @@
 use super::*;
 use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
@@ -109,6 +111,7 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     let state = thread.handle().read();
     let node = state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -163,6 +166,7 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -281,6 +285,7 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.2")
                 .0
         })
@@ -329,6 +334,7 @@ fn graph_vector_channel_shows_the_document_value_once_a_stale_draft_is_dropped()
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.2")
                 .0
         })
@@ -357,7 +363,7 @@ fn graph_palette_creates_at_the_captured_canvas_point_and_is_undoable() {
     assert_eq!(std::fs::read(&source).unwrap(), before);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     let state = thread.handle().read();
-    let graph = state.snapshot.graph_editor.as_ref().unwrap();
+    let graph = state.snapshot.graph_panel().graph_editor.as_ref().unwrap();
     assert_eq!(graph.document.nodes.len(), 3);
     assert!(
         graph
@@ -380,7 +386,7 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
     const INPUT: &str = "55555555-5555-4555-8555-555555555555";
     thread
         .handle()
-        .command(|session| session.disconnect_graph_port_edges(OUTPUT).0)
+        .command(|session| session.graphs_mut().disconnect_graph_port_edges(OUTPUT).0)
         .unwrap();
     run_until_idle(&mut app);
     let before = std::fs::read(&source).unwrap();
@@ -409,6 +415,7 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -459,6 +466,7 @@ fn graph_boolean_and_vector_controls_edit_typed_properties_and_undo() {
     let state = thread.handle().read();
     let node = state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -502,6 +510,7 @@ fn graph_node_drag_cancels_when_its_revision_changes() {
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.3")
                 .0
         })
@@ -516,6 +525,7 @@ fn graph_node_drag_cancels_when_its_revision_changes() {
     assert_eq!(
         state
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()

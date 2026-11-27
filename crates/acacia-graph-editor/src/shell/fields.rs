@@ -2,6 +2,7 @@
 //! the revision the surface showed, so an edit made against an older document is
 //! refused rather than applied to whatever the row holds now.
 
+use crate::snapshot::GraphSnapshot;
 use std::sync::Arc;
 
 use crate::{
@@ -27,6 +28,7 @@ struct PropertyReference(Target);
 impl ReferenceTarget for PropertyReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .is_some_and(|graph| self.0.current(graph))

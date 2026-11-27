@@ -1,6 +1,7 @@
 //! Fields, every node kind, and what an invalid graph keeps, through the graph panel.
 
 use super::*;
+use acacia_graph_editor::session::GraphEditing;
 
 #[test]
 fn a_field_chooses_a_variable_of_its_type_by_name() {
@@ -8,11 +9,18 @@ fn a_field_chooses_a_variable_of_its_type_by_name() {
     let (alpha, trigger) = thread
         .handle()
         .with_session(|session| {
-            let float = session.create_graph_variable(Keys::TYPE_FLOAT);
+            let float = session.graphs_mut().create_graph_variable(Keys::TYPE_FLOAT);
             assert!(float.0.is_success(), "{}", float.0.message);
-            let trigger = session.create_graph_variable(Keys::TYPE_TRIGGER);
+            let trigger = session
+                .graphs_mut()
+                .create_graph_variable(Keys::TYPE_TRIGGER);
             assert!(trigger.0.is_success(), "{}", trigger.0.message);
-            let variables = session.graph_snapshot().unwrap().document.variables;
+            let variables = session
+                .graphs()
+                .graph_snapshot()
+                .unwrap()
+                .document
+                .variables;
             (variables[0].id, variables[1].id)
         })
         .unwrap();
@@ -73,7 +81,12 @@ fn a_field_chooses_a_variable_of_its_type_by_name() {
     let renamed = alpha.to_string();
     thread
         .handle()
-        .with_session(move |session| session.rename_graph_variable(&renamed, "Alpha").0)
+        .with_session(move |session| {
+            session
+                .graphs_mut()
+                .rename_graph_variable(&renamed, "Alpha")
+                .0
+        })
         .unwrap();
     run_until_idle(&mut app);
     assert_eq!(shown(&app), "Alpha", "the field follows the rename");
@@ -95,9 +108,15 @@ fn an_element_field_edits_inside_its_list() {
     let variable = thread
         .handle()
         .with_session(|session| {
-            let created = session.create_graph_variable(Keys::TYPE_VEC3);
+            let created = session.graphs_mut().create_graph_variable(Keys::TYPE_VEC3);
             assert!(created.0.is_success(), "{}", created.0.message);
-            session.graph_snapshot().unwrap().document.variables[0].id
+            session
+                .graphs()
+                .graph_snapshot()
+                .unwrap()
+                .document
+                .variables[0]
+                .id
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -119,8 +138,10 @@ fn an_element_field_edits_inside_its_list() {
     thread
         .handle()
         .with_session(|session| {
-            let view = session.graph_snapshot().unwrap().view;
-            session.set_graph_viewport([view.pan[0], view.pan[1] - 400.0], view.zoom)
+            let view = session.graphs().graph_snapshot().unwrap().view;
+            session
+                .graphs_mut()
+                .set_graph_viewport([view.pan[0], view.pan[1] - 400.0], view.zoom)
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -230,9 +251,11 @@ fn every_kind_shows_its_declared_fields_and_wires_into_the_output() {
         thread
             .handle()
             .with_session(move |session| {
-                let result = session.select_graph_element_by_id("node", &removed, false);
+                let result = session
+                    .graphs_mut()
+                    .select_graph_element_by_id("node", &removed, false);
                 assert!(result.is_success(), "{}", result.message);
-                let (result, _) = session.delete_selected_graph_elements();
+                let (result, _) = session.graphs_mut().delete_selected_graph_elements();
                 assert!(result.is_success(), "{}", result.message);
             })
             .unwrap();
@@ -269,21 +292,21 @@ fn an_invalid_graph_says_why_and_keeps_its_last_usable_artifact() {
     let state = |thread: &SessionThread| {
         thread
             .handle()
-            .with_session(|session| session.graph_snapshot().unwrap().import_state)
+            .with_session(|session| session.graphs().graph_snapshot().unwrap().import_state)
             .unwrap()
     };
     // Importing on commit, the first edit of the template compiles it.
     thread
         .handle()
         .with_session(|session| {
-            let (result, _) = session.create_graph_variable(Keys::TYPE_FLOAT);
+            let (result, _) = session.graphs_mut().create_graph_variable(Keys::TYPE_FLOAT);
             assert!(result.is_success(), "{}", result.message);
         })
         .unwrap();
     run_until_idle(&mut app);
     assert_eq!(
         state(&thread),
-        acacia_editor::graph_authoring::GraphImportState::Imported
+        acacia_graph_editor::graph_authoring::GraphImportState::Imported
     );
     let usable = compiled_artifacts(temp.path());
     assert_eq!(usable.len(), 1, "the template compiles");
@@ -298,7 +321,7 @@ fn an_invalid_graph_says_why_and_keeps_its_last_usable_artifact() {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.disconnect_graph_edge(&edge);
+            let (result, _) = session.graphs_mut().disconnect_graph_edge(&edge);
             assert!(result.is_success(), "{}", result.message);
         })
         .unwrap();
@@ -309,7 +332,7 @@ fn an_invalid_graph_says_why_and_keeps_its_last_usable_artifact() {
     assert!(
         matches!(
             state(&thread),
-            acacia_editor::graph_authoring::GraphImportState::Failed(_)
+            acacia_graph_editor::graph_authoring::GraphImportState::Failed(_)
         ),
         "{:?}",
         state(&thread)
@@ -324,7 +347,7 @@ fn an_invalid_graph_says_why_and_keeps_its_last_usable_artifact() {
     run_until_idle(&mut app);
     assert_eq!(
         state(&thread),
-        acacia_editor::graph_authoring::GraphImportState::Imported
+        acacia_graph_editor::graph_authoring::GraphImportState::Imported
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -433,7 +456,13 @@ fn a_reference_field_offers_only_assets_of_its_kind() {
         thread
             .handle()
             .with_session(|session| {
-                assert!(session.delete_selected_graph_elements().0.is_success())
+                assert!(
+                    session
+                        .graphs_mut()
+                        .delete_selected_graph_elements()
+                        .0
+                        .is_success()
+                )
             })
             .unwrap();
         run_until_idle(&mut app);

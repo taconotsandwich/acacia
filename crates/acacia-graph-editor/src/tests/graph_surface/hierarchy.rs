@@ -1,6 +1,7 @@
 //! States and nested regions on the surface: the presses, drags and menus the
 //! panel script forwards, driven against a live session in a declared domain.
 
+use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor::state::ComponentArrayOp;
@@ -132,8 +133,13 @@ fn opened() -> (EditorSession, tempfile::TempDir, GraphSurfaceState) {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) =
         EditorSession::create_project(temp.path().join("project"), None).unwrap();
-    session.replace_graph_schemas(vec![schema()], None);
-    let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
+    session
+        .graphs_mut()
+        .replace_graph_schemas(vec![schema()], None);
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: TEMPLATE,
+    });
     assert!(created.is_success(), "{}", created.message);
     let surface = GraphSurfaceState::new();
     surface.set_snap_enabled(false);
@@ -141,7 +147,7 @@ fn opened() -> (EditorSession, tempfile::TempDir, GraphSurfaceState) {
 }
 
 fn created(session: &mut EditorSession, kind: &str, x: f32, y: f32) -> NodeId {
-    let (made, outcome) = session.create_graph_node(kind, x, y);
+    let (made, outcome) = session.graphs_mut().create_graph_node(kind, x, y);
     assert!(made.is_success(), "{}", made.message);
     outcome
         .unwrap()
@@ -155,12 +161,12 @@ fn created(session: &mut EditorSession, kind: &str, x: f32, y: f32) -> NodeId {
 }
 
 fn enter(session: &mut EditorSession, node: NodeId) {
-    let entered = session.enter_graph_region(&node.to_string());
+    let entered = session.graphs_mut().enter_graph_region(&node.to_string());
     assert!(entered.is_success(), "{}", entered.message);
 }
 
 fn parent(session: &EditorSession, node: NodeId) -> Option<NodeId> {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     snapshot.document.node(node).unwrap().parent
 }
 
@@ -204,13 +210,13 @@ fn drag(
 }
 
 fn transition(session: &mut EditorSession, from: NodeId, to: NodeId) -> EdgeId {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let port = |node: NodeId, direction| {
         let node = snapshot.document.node(node).unwrap();
         let port = node.ports.iter().find(|port| port.direction == direction);
         port.unwrap().id.to_string()
     };
-    let (connected, outcome) = session.connect_graph_ports(
+    let (connected, outcome) = session.graphs_mut().connect_graph_ports(
         &port(from, PortDirection::Output),
         &port(to, PortDirection::Input),
     );
@@ -233,12 +239,15 @@ fn a_node_dropped_on_a_container_moves_inside_it_in_one_undo_step() {
     enter(&mut session, machine);
     let step = created(&mut session, STEP, 0.0, 0.0);
     let inner = created(&mut session, INNER, 500.0, 0.0);
-    let revision = session.graph_snapshot().unwrap().revision;
+    let revision = session.graphs().graph_snapshot().unwrap().revision;
 
     let over = node_center(&panel(&mut session, &surface), inner);
     assert!(drag(&mut session, &surface, step, over));
     assert_eq!(parent(&session, step), Some(inner));
-    assert_eq!(session.graph_snapshot().unwrap().revision, revision + 1);
+    assert_eq!(
+        session.graphs().graph_snapshot().unwrap().revision,
+        revision + 1
+    );
 
     assert!(session.undo().is_success());
     assert_eq!(parent(&session, step), Some(machine));
@@ -255,7 +264,7 @@ fn a_node_dropped_where_it_cannot_stand_only_moves() {
         let over = node_center(&panel(&mut session, &surface), target);
         assert!(drag(&mut session, &surface, state, over));
         assert_eq!(parent(&session, state), None);
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         assert_ne!(snapshot.document.node(state).unwrap().position, [0.0, 0.0]);
     }
 }
@@ -269,7 +278,7 @@ fn a_drag_inside_an_ordered_region_reorders_in_one_undo_step() {
     let b = created(&mut session, STEP, 0.0, 300.0);
     let c = created(&mut session, STEP, 0.0, 600.0);
     let order = |session: &EditorSession| {
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         let children = snapshot.document.children(Some(sequence));
         children.iter().map(|child| child.id).collect::<Vec<_>>()
     };
@@ -292,7 +301,7 @@ fn a_drag_inside_an_ordered_region_reorders_in_one_undo_step() {
 
     assert!(session.undo().is_success());
     assert_eq!(order(&session), [a, b, c]);
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     assert_eq!(snapshot.document.node(c).unwrap().position, [0.0, 600.0]);
 }
 
@@ -303,7 +312,7 @@ fn a_gesture_begun_in_another_region_is_discarded() {
     enter(&mut session, machine);
     let step = created(&mut session, STEP, 100.0, 100.0);
     let start = node_center(&panel(&mut session, &surface), step);
-    let before = session.graph_snapshot().unwrap().document;
+    let before = session.graphs().graph_snapshot().unwrap().document;
     let mut gesture = GraphGesture::default();
     gesture.begin(
         &session,
@@ -312,7 +321,7 @@ fn a_gesture_begun_in_another_region_is_discarded() {
         start,
         false,
     );
-    assert!(session.leave_graph_region().is_success());
+    assert!(session.graphs_mut().leave_graph_region().is_success());
     let end = gesture.finish(
         &mut session,
         &surface,
@@ -320,7 +329,7 @@ fn a_gesture_begun_in_another_region_is_discarded() {
         false,
     );
     assert!(end.command.is_none());
-    assert_eq!(session.graph_snapshot().unwrap().document, before);
+    assert_eq!(session.graphs().graph_snapshot().unwrap().document, before);
 }
 
 #[test]
@@ -369,13 +378,13 @@ fn the_breadcrumbs_show_the_path_the_view_stands_on() {
             ("Inner".to_string(), true),
         ]
     );
-    assert!(session.navigate_graph_region(1).is_success());
+    assert!(session.graphs_mut().navigate_graph_region(1).is_success());
     assert_eq!(
         trail(&mut session),
         [(root.clone(), false), ("Machine".to_string(), true)]
     );
     // An undo that removes the region takes the crumbs back with the view.
-    assert!(session.navigate_graph_region(0).is_success());
+    assert!(session.graphs_mut().navigate_graph_region(0).is_success());
     enter(&mut session, machine);
     enter(&mut session, inner);
     assert!(session.undo().is_success());
@@ -394,7 +403,10 @@ fn a_press_on_an_edges_card_stays_on_the_edge() {
     let shown = panel(&mut session, &surface);
     assert!(shown.projection.edge_panels.is_empty());
 
-    let selected = session.select_graph_element_by_id("edge", &edge.to_string(), false);
+    let selected =
+        session
+            .graphs_mut()
+            .select_graph_element_by_id("edge", &edge.to_string(), false);
     assert!(selected.is_success(), "{}", selected.message);
     let shown = panel(&mut session, &surface);
     let card = shown.projection.edge_panels[0].rect;
@@ -410,7 +422,7 @@ fn the_shared_field_commands_reach_an_edge_by_its_id() {
     let edge = transition(&mut session, a, b);
     let id = edge.to_string();
     let value = |session: &EditorSession, property: &str| {
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         let edge = snapshot.document.edges.iter().find(|e| e.id == edge);
         edge.unwrap().properties[&descriptor(property).unwrap().key].clone()
     };
@@ -444,7 +456,7 @@ fn an_edges_enum_menu_commits_to_the_edge_and_goes_stale_with_the_region() {
     let view = surface.menu_view(&window);
     assert!(view.enum_open);
     assert_eq!(view.enum_options[0].value, ON_EXIT);
-    assert!(session.leave_graph_region().is_success());
+    assert!(session.graphs_mut().leave_graph_region().is_success());
     let stale = surface.choose_enum(&mut session, &window, Some(ON_EXIT));
     assert!(!stale.is_success());
 
@@ -452,7 +464,7 @@ fn an_edges_enum_menu_commits_to_the_edge_and_goes_stale_with_the_region() {
     surface.open_enum(&session, &window, &id, TRIGGER, [0.0, 0.0]);
     let chosen = surface.choose_enum(&mut session, &window, Some(ON_EXIT));
     assert!(chosen.is_success(), "{}", chosen.message);
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let edge = snapshot.document.edges.iter().find(|e| e.id == edge);
     assert_eq!(
         edge.unwrap().properties[&descriptor(TRIGGER).unwrap().key],
@@ -473,7 +485,7 @@ fn the_context_menu_moves_a_node_out_and_goes_stale_with_the_region() {
     let point = node_center(&panel(&mut session, &surface), step);
     let (kind, _) = surface.open_context(&mut session, &window, point);
     assert_eq!(kind, "node");
-    assert!(session.leave_graph_region().is_success());
+    assert!(session.graphs_mut().leave_graph_region().is_success());
     let stale = surface.context_command(&mut session, &window, ContextAction::MoveOut);
     assert!(!stale.is_success());
     assert_eq!(parent(&session, step), Some(inner));

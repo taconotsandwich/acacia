@@ -10,6 +10,7 @@
 use crate::graph_surface::{
     GraphSurfaceState, project_graph_snapshot, reconcile_graph_origin_shift,
 };
+use crate::session::GraphEditing;
 use acacia_editor::session::EditorSession;
 
 use super::fixture::open_graph_pan_fixture;
@@ -17,13 +18,13 @@ use super::fixture::open_graph_pan_fixture;
 /// The projection origin the current snapshot would use (matches the value the real
 /// sync feeds `reconcile_graph_origin_shift`).
 fn graph_projection_origin(session: &EditorSession) -> [f32; 2] {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     project_graph_snapshot(&snapshot).unwrap().origin
 }
 
 /// The surface-space rect of `node` in the current projection.
 fn graph_node_rect(session: &EditorSession, node: acacia_graph::NodeId) -> (f32, f32) {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let projection = project_graph_snapshot(&snapshot).unwrap();
     let rect = projection
         .nodes
@@ -45,12 +46,12 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
         open_graph_pan_fixture("shift", [100.0, 100.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
     let zoom = 1.5_f32;
-    session.set_graph_viewport([64.0, -48.0], zoom);
+    session.graphs_mut().set_graph_viewport([64.0, -48.0], zoom);
 
     // Baseline sync: seed the stored origin for this document; the first sync of a
     // document never compensates.
     let origin_before = graph_projection_origin(&session);
-    let snapshot_before = session.graph_snapshot().unwrap();
+    let snapshot_before = session.graphs().graph_snapshot().unwrap();
     let pan_seed =
         reconcile_graph_origin_shift(&surface, &mut session, &snapshot_before, origin_before);
     assert_eq!(
@@ -67,7 +68,9 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     // (GRAPH_MARGIN - bounds.min) grows.
     let mut positions = BTreeMap::new();
     positions.insert(anchor, [40.0, 30.0]);
-    let (result, _) = session.move_graph_nodes("Move anchor node", positions);
+    let (result, _) = session
+        .graphs_mut()
+        .move_graph_nodes("Move anchor node", positions);
     assert_eq!(
         result.status,
         acacia_editor::session::EditorCommandStatus::Succeeded
@@ -83,7 +86,7 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
         "moving the bounds-defining node left/up must grow the origin (delta {delta:?})"
     );
 
-    let snapshot_after = session.graph_snapshot().unwrap();
+    let snapshot_after = session.graphs().graph_snapshot().unwrap();
     let pan_after =
         reconcile_graph_origin_shift(&surface, &mut session, &snapshot_after, origin_after);
 
@@ -91,7 +94,7 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     assert!((pan_after[0] - (pan_seed[0] - delta[0] * zoom)).abs() < 1e-3);
     assert!((pan_after[1] - (pan_seed[1] - delta[1] * zoom)).abs() < 1e-3);
     // ... and it was persisted into the session, not merely returned to the caller.
-    let persisted = session.graph_snapshot().unwrap().view.pan;
+    let persisted = session.graphs().graph_snapshot().unwrap().view.pan;
     assert!((persisted[0] - pan_after[0]).abs() < 1e-3);
     assert!((persisted[1] - pan_after[1]).abs() < 1e-3);
 
@@ -117,19 +120,21 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
     let (mut session, _temp, anchor, _reference) =
         open_graph_pan_fixture("idem", [100.0, 100.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
-    session.set_graph_viewport([10.0, 20.0], 1.0);
+    session.graphs_mut().set_graph_viewport([10.0, 20.0], 1.0);
 
     // Seed the origin.
     let origin0 = graph_projection_origin(&session);
-    let snapshot0 = session.graph_snapshot().unwrap();
+    let snapshot0 = session.graphs().graph_snapshot().unwrap();
     reconcile_graph_origin_shift(&surface, &mut session, &snapshot0, origin0);
 
     // Shift the origin and let the first post-edit sync compensate.
     let mut positions = BTreeMap::new();
     positions.insert(anchor, [20.0, 10.0]);
-    session.move_graph_nodes("Move anchor node", positions);
+    session
+        .graphs_mut()
+        .move_graph_nodes("Move anchor node", positions);
     let origin1 = graph_projection_origin(&session);
-    let snapshot1 = session.graph_snapshot().unwrap();
+    let snapshot1 = session.graphs().graph_snapshot().unwrap();
     let pan1 = reconcile_graph_origin_shift(&surface, &mut session, &snapshot1, origin1);
 
     // A subsequent sync with no model change: same origin, so no further compensation.
@@ -138,7 +143,7 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
         origin2, origin1,
         "an unchanged model must not shift the origin"
     );
-    let snapshot2 = session.graph_snapshot().unwrap();
+    let snapshot2 = session.graphs().graph_snapshot().unwrap();
     let pan2 = reconcile_graph_origin_shift(&surface, &mut session, &snapshot2, origin2);
     assert!(
         (pan2[0] - pan1[0]).abs() < 1e-4 && (pan2[1] - pan1[1]).abs() < 1e-4,
@@ -158,16 +163,18 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
     let (mut session_b, _temp_b, _anchor_b, _ref_b) =
         open_graph_pan_fixture("doc-b", [900.0, 800.0], [1200.0, 1000.0]);
 
-    session_a.set_graph_viewport([5.0, 5.0], 1.0);
+    session_a.graphs_mut().set_graph_viewport([5.0, 5.0], 1.0);
     let origin_a = graph_projection_origin(&session_a);
-    let snapshot_a = session_a.graph_snapshot().unwrap();
+    let snapshot_a = session_a.graphs().graph_snapshot().unwrap();
     reconcile_graph_origin_shift(&surface, &mut session_a, &snapshot_a, origin_a);
 
     // Now sync document B. Its asset id differs from A's, so the reconcile must take the
     // re-seed branch and leave B's pan exactly as it went in.
-    session_b.set_graph_viewport([70.0, -30.0], 1.0);
+    session_b
+        .graphs_mut()
+        .set_graph_viewport([70.0, -30.0], 1.0);
     let origin_b = graph_projection_origin(&session_b);
-    let snapshot_b = session_b.graph_snapshot().unwrap();
+    let snapshot_b = session_b.graphs().graph_snapshot().unwrap();
     assert_ne!(
         snapshot_a.asset_id, snapshot_b.asset_id,
         "the two documents must have distinct asset ids"
@@ -183,7 +190,7 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
         "a document switch must not compensate the new document's pan"
     );
     assert_eq!(
-        session_b.graph_snapshot().unwrap().view.pan,
+        session_b.graphs().graph_snapshot().unwrap().view.pan,
         [70.0, -30.0],
         "the switched-to document's session pan must be untouched"
     );
@@ -201,7 +208,7 @@ fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferen
     assert!(panel.content.width > 0.0);
     assert!(panel.content.height > 0.0);
     assert_eq!(surface.selectable_elements().len(), 2);
-    let before = session.graph_snapshot().unwrap().view;
+    let before = session.graphs().graph_snapshot().unwrap().view;
     let desired = [37.0, 29.0];
     assert_eq!(
         surface
@@ -224,7 +231,7 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     let (mut session, _temp, _, _) = open_graph_pan_fixture("ports", [0.0, 0.0], [240.0, 160.0]);
     let surface = GraphSurfaceState::new();
     surface.project_session(&mut session).unwrap();
-    let graph = session.graph_snapshot().unwrap().document;
+    let graph = session.graphs().graph_snapshot().unwrap().document;
     let output = graph.nodes[0].ports[1].id.to_string();
     let input = graph.nodes[1].ports[0].id.to_string();
     assert!(surface.select_port(&mut session, &output).is_success());
@@ -233,12 +240,29 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     assert_eq!(surface.view().pending_port, output);
     assert!(surface.select_port(&mut session, &output).is_success());
     assert!(surface.view().pending_port.is_empty());
-    assert!(session.graph_snapshot().unwrap().document.edges.is_empty());
+    assert!(
+        session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .edges
+            .is_empty()
+    );
     assert!(surface.select_port(&mut session, &output).is_success());
     let result = surface.select_port(&mut session, &input);
     assert!(result.is_success(), "{result:?}");
     assert!(surface.view().pending_port.is_empty());
-    assert_eq!(session.graph_snapshot().unwrap().document.edges.len(), 1);
+    assert_eq!(
+        session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .edges
+            .len(),
+        1
+    );
     let result = surface.select_port(&mut session, &input);
     assert!(result.is_success(), "{result:?}");
     session.clear_selection();

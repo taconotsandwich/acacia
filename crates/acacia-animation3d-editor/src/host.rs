@@ -1,5 +1,7 @@
 use crate::routes::AnimationRoute;
 use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler, no_query};
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 
 #[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
 static HANDLER: PackageRouteHandler = PackageRouteHandler {
@@ -118,7 +120,12 @@ fn open_preview(
     graph: Option<AssetId>,
 ) -> Result<Value, AnimationInspectionError> {
     let graph = graph
-        .or_else(|| session.graph_snapshot().map(|graph| graph.asset_id))
+        .or_else(|| {
+            session
+                .graphs()
+                .graph_snapshot()
+                .map(|graph| graph.asset_id)
+        })
         .ok_or(AnimationInspectionError::NoGraphOpen)?;
     session.open_animator_preview(graph)?;
     Ok(json!({ "status": "ok" }))

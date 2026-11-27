@@ -83,7 +83,7 @@ animation-assets-invalid-graph-target: import-fixture-worker
 [metadata("id=animation.transactions.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-graph: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::graphs::tests::properties::graph_edit_journals_exact_bytes_and_reloads_undo_redo_session -- --exact --test-threads=1
+    cargo test --locked -p acacia-graph-editor --features host --lib session::tests::properties::graph_edit_journals_exact_bytes_and_reloads_undo_redo_session -- --exact --test-threads=1
 
 # Animation editor transactions: a sprite frame timing edit undoes
 [private, group("animation")]

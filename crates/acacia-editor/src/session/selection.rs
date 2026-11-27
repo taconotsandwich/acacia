@@ -15,8 +15,7 @@ impl EditorSession {
             self.workspace.state.select_node(id);
         }
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.clear_graph_session();
+        self.notify_session_lifecycle(crate::package::SessionEvent::SelectionChanged);
         EditorCommandResult::succeeded(
             "Node selection updated.",
             "editor",
@@ -34,8 +33,7 @@ impl EditorSession {
             self.workspace.state.select_nodes(ids);
         }
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.clear_graph_session();
+        self.notify_session_lifecycle(crate::package::SessionEvent::SelectionChanged);
         EditorCommandResult::succeeded(
             "Node selection updated.",
             "editor",
@@ -50,9 +48,10 @@ impl EditorSession {
     pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
         self.workspace.state.select_asset(id);
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-graph")]
-        if let Err(error) = self.sync_graph_for_selected_asset(id) {
-            return self.report_graph_selection_error(error);
+        if let Some(failure) =
+            self.notify_session_lifecycle(crate::package::SessionEvent::AssetSelected(id))
+        {
+            return failure;
         }
         EditorCommandResult::succeeded(
             "Asset selection updated.",
@@ -73,8 +72,7 @@ impl EditorSession {
     pub fn select_project_settings(&mut self) -> EditorCommandResult {
         self.workspace.state.select_project_settings();
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.clear_graph_session();
+        self.notify_session_lifecycle(crate::package::SessionEvent::SelectionChanged);
         EditorCommandResult::succeeded(
             "Project settings selected.",
             "editor",
@@ -98,8 +96,7 @@ impl EditorSession {
     pub fn clear_selection(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_selection();
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.clear_graph_session();
+        self.notify_session_lifecycle(crate::package::SessionEvent::SelectionChanged);
         EditorCommandResult::succeeded(
             "Selection cleared.",
             "editor",
@@ -148,25 +145,5 @@ impl EditorSession {
     pub(super) fn reconcile_presentation_selection(&mut self) {
         self.presentation
             .reconcile_selection(&self.workspace.state.snapshot());
-    }
-
-    #[cfg(feature = "editor-package-acacia-graph")]
-    fn report_graph_selection_error(
-        &mut self,
-        error: crate::graph_authoring::GraphAuthoringError,
-    ) -> EditorCommandResult {
-        let message = format!("Asset selected, but Graph open failed: {error}");
-        self.workspace.state.report_error(&message, "graph");
-        EditorCommandResult::failed(
-            message,
-            "graph",
-            super::EditorCommandErrorKind::Asset,
-            vec![
-                EditorRefreshHint::Assets,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ],
-        )
     }
 }

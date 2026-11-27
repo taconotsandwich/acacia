@@ -4,6 +4,7 @@
 use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::dock::EditorDock;
+use acacia_graph_editor::session::GraphEditing;
 use acacia_ui::UiDocumentStore;
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 use acacia_window::{
@@ -52,8 +53,10 @@ pub(crate) fn project_fixture_packages(
         .id
         .clone();
     assert!(session.select_asset(&asset).is_success());
-    assert!(session.graph_snapshot().is_some());
-    session.set_graph_viewport([-200.0, -200.0], 1.0);
+    assert!(session.graphs().graph_snapshot().is_some());
+    session
+        .graphs_mut()
+        .set_graph_viewport([-200.0, -200.0], 1.0);
     let (mut app, thread, entity) = service_fixture_with(session);
     show(&mut app, "viewport", "graph");
     run_until_idle(&mut app);

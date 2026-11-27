@@ -1,3 +1,4 @@
+use crate::session::GraphEditing;
 use acacia_editor::session::EditorSession;
 
 /// Build a live session with an open two-node graph at known positions and return the
@@ -71,7 +72,7 @@ pub(crate) fn open_graph_pan_fixture(
         .clone();
     session.select_asset(&asset_id);
     assert!(
-        session.graph_snapshot().is_some(),
+        session.graphs().graph_snapshot().is_some(),
         "selecting the graph asset must open a session"
     );
     (session, temp, anchor, other)

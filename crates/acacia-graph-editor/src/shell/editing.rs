@@ -1,9 +1,9 @@
+use crate::graph_authoring::GraphEditorSnapshot;
 use crate::graph_projection::GraphPropertyProjection;
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use acacia_core::AssetId;
-use acacia_editor::{
-    graph_authoring::GraphEditorSnapshot,
-    session::{EditorCommandResult, EditorSession},
-};
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
@@ -85,7 +85,7 @@ impl Editing {
             return false;
         };
         let state = session.read();
-        let graph = state.snapshot.graph_editor.as_ref();
+        let graph = state.snapshot.graph_panel().graph_editor.as_ref();
         let current = graph.is_some_and(|graph| draft.target.current(graph));
         if !current
             || snapshot
@@ -161,7 +161,7 @@ impl Editing {
                 .is_some_and(|draft| draft.source == event.source())
             {
                 let state = session.read();
-                let snapshot = state.snapshot.graph_editor.as_ref()?;
+                let snapshot = state.snapshot.graph_panel().graph_editor.as_ref()?;
                 let bound = shown(snapshot, owner, property, component)?;
                 let mut draft = Draft {
                     source: event.source(),
@@ -289,6 +289,7 @@ pub(super) fn commit_edit(
         .with_services(move |services| {
             let mut session = services.session().borrow_mut();
             if !session
+                .graphs()
                 .graph_snapshot()
                 .is_some_and(|snapshot| target.current(&snapshot))
             {

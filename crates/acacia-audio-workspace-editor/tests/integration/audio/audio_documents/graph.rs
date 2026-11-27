@@ -2,6 +2,7 @@
 //! shared graph pipeline: the window keeps no graph document of its own.
 
 use super::*;
+use acacia_graph_editor::session::GraphEditing;
 
 const GRAPH_PATH: &str = "assets/graphs/tone.acaciadata";
 
@@ -10,6 +11,7 @@ fn node_count(thread: &SessionThread) -> usize {
         .handle()
         .with_session(|session| {
             session
+                .graphs()
                 .graph_snapshot()
                 .map_or(0, |graph| graph.document.nodes.len())
         })
@@ -37,12 +39,14 @@ fn an_audio_graph_authors_through_the_shared_pipeline() {
         .handle()
         .with_session(|session| {
             let kind = session
+                .graphs()
                 .graph_node_create_options()
                 .first()
                 .expect("the schema offers nodes")
                 .kind
                 .clone();
             session
+                .graphs_mut()
                 .create_graph_node(&kind, 400.0, 200.0)
                 .0
                 .is_success()
@@ -82,9 +86,9 @@ fn an_audio_graph_authors_through_the_shared_pipeline() {
                 .find(|asset| asset.path == GRAPH_PATH)
                 .map(|asset| asset.id.clone())
                 .unwrap();
-            assert!(session.close_graph_asset().is_success());
-            assert!(session.graph_snapshot().is_none());
-            assert!(session.open_graph_asset(&asset).is_success());
+            assert!(session.graphs_mut().close_graph_asset().is_success());
+            assert!(session.graphs().graph_snapshot().is_none());
+            assert!(session.graphs_mut().open_graph_asset(&asset).is_success());
             asset
         })
         .unwrap();
@@ -98,8 +102,9 @@ fn an_audio_graph_authors_through_the_shared_pipeline() {
         .thread
         .handle()
         .with_session(|session| {
-            let kind = session.graph_node_create_options()[0].kind.clone();
+            let kind = session.graphs().graph_node_create_options()[0].kind.clone();
             session
+                .graphs_mut()
                 .create_graph_node(&kind, 500.0, 200.0)
                 .0
                 .is_success()
@@ -128,12 +133,13 @@ fn a_clip_naming_a_missing_asset_fails_the_import_with_the_reason() {
         .handle()
         .with_session(move |session| {
             let kind = session
+                .graphs()
                 .graph_node_create_options()
                 .into_iter()
                 .find(|option| option.label == "Clip")
                 .expect("the schema offers a clip")
                 .kind;
-            let (result, outcome) = session.create_graph_node(&kind, 400.0, 200.0);
+            let (result, outcome) = session.graphs_mut().create_graph_node(&kind, 400.0, 200.0);
             assert!(result.is_success(), "{result:?}");
             let node = outcome
                 .unwrap()
@@ -144,7 +150,7 @@ fn a_clip_naming_a_missing_asset_fails_the_import_with_the_reason() {
                     _ => None,
                 })
                 .expect("the edit made a node");
-            let (result, outcome) = session.set_graph_node_property(
+            let (result, outcome) = session.graphs_mut().set_graph_node_property(
                 node,
                 acacia_graph::DescriptorKey::new("acacia.audio.property.clip").unwrap(),
                 Some(acacia_graph::GraphValue::Asset(
@@ -155,18 +161,18 @@ fn a_clip_naming_a_missing_asset_fails_the_import_with_the_reason() {
                 )),
             );
             assert!(result.is_success(), "{result:?}");
-            let shown = session.graph_snapshot().unwrap().import_state;
+            let shown = session.graphs().graph_snapshot().unwrap().import_state;
             (outcome.unwrap().import_state, shown)
         })
         .unwrap();
-    let acacia_editor::graph_authoring::GraphImportState::Failed(reason) = state else {
+    let acacia_graph_editor::graph_authoring::GraphImportState::Failed(reason) = state else {
         panic!("The import took a clip that does not exist: {state:?}");
     };
     assert!(reason.contains(&missing.to_string()), "{reason}");
     assert!(
         matches!(
             shown,
-            acacia_editor::graph_authoring::GraphImportState::Failed(_)
+            acacia_graph_editor::graph_authoring::GraphImportState::Failed(_)
         ),
         "{shown:?}"
     );

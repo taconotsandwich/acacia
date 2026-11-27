@@ -8,14 +8,33 @@ use super::EditorSession;
 
 /// State a package keeps in the session for the open project. Opening or
 /// replacing a project drops it.
-pub trait SessionDomain: Any + Debug + Send {}
+pub trait SessionDomain: Any + Debug + Send {
+    /// Project the current session state, including builds that reuse file facts.
+    fn project(&self, _session: &EditorSession, _snapshot: &mut crate::state::EditorPanelSnapshot) {
+    }
+
+    /// Reset project state and retain session-scoped services when true.
+    fn reset_project(&mut self) -> bool {
+        false
+    }
+}
 
 #[derive(Debug, Default)]
 pub(super) struct SessionDomains(BTreeMap<TypeId, Box<dyn SessionDomain>>);
 
 impl SessionDomains {
+    pub(super) fn project(
+        &self,
+        session: &EditorSession,
+        snapshot: &mut crate::state::EditorPanelSnapshot,
+    ) {
+        for domain in self.0.values() {
+            domain.project(session, snapshot);
+        }
+    }
+
     pub(super) fn clear(&mut self) {
-        self.0.clear();
+        self.0.retain(|_, domain| domain.reset_project());
     }
 }
 

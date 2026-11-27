@@ -3,6 +3,7 @@ use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec,
 };
 use acacia_graph_editor::routes::api;
+use acacia_graph_editor::session::GraphEditing;
 
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
@@ -78,6 +79,7 @@ fn executable_graph_schemas_follow_extension_install_reload_and_shutdown() {
         services
             .session()
             .borrow()
+            .graphs()
             .graph_templates()
             .iter()
             .any(|template| template.key == "acacia.shader.template.unlit")

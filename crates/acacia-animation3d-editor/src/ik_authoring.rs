@@ -14,8 +14,8 @@ use acacia_core::AssetId;
 use acacia_graph::{GraphElementId, GraphNode, NodeId, VariableId};
 
 use crate::retarget_authoring::{RetargetPoseFrame, pose_frame};
-use acacia_editor::graph_authoring::GraphEditorSnapshot;
 use acacia_editor::state::SkeletonPoseView;
+use acacia_graph_editor::graph_authoring::GraphEditorSnapshot;
 
 /// A graph variable a row can bind to.
 #[derive(Clone, Debug, PartialEq)]

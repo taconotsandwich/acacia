@@ -200,8 +200,9 @@ impl EditorSession {
                 vec![EditorRefreshHint::Console],
             );
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(
+            history_replay.as_ref(),
+        ));
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
@@ -239,8 +240,9 @@ impl EditorSession {
                 vec![EditorRefreshHint::Console],
             );
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
-        self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(
+            history_replay.as_ref(),
+        ));
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(

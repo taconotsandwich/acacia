@@ -164,7 +164,6 @@ editor-package-acacia-http = [
 ]
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
-    "dep:acacia-graph",
     "acacia-import/acacia-graph",
     "acacia-animation3d?/graph-authoring",
     "acacia-editor-manifest?/editor-package-acacia-graph",
@@ -276,7 +275,6 @@ acacia-editor-theme = { path = "../acacia-editor-theme" }
 # way the editor host builds it.
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-fs = { path = "../acacia-fs" }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }

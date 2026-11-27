@@ -1,7 +1,7 @@
 use super::project::graph_status;
 use super::*;
+use crate::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_core::AssetId;
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_graph::{
     DescriptorKey, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue,
     GraphSchema, GraphSourceDocument, GraphValue, NodeCapabilities, NodeKindDescriptor,

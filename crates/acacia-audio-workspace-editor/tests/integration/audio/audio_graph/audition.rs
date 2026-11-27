@@ -2,6 +2,7 @@
 //! package's own tests; here the running graph follows the session's edits.
 
 use super::*;
+use acacia_graph_editor::session::GraphEditing;
 
 const START: &str = "graph-audition-start";
 const STOP: &str = "graph-audition-stop";
@@ -45,7 +46,7 @@ fn an_audition_replaces_the_running_graph_with_each_edit() {
     // A version that does not compile leaves the last one sounding, with why.
     let wire = GraphElementId::Edge(graph(&editor).document.edges[0].id);
     command(&editor, move |session| {
-        session.delete_graph_elements(vec![wire]).0
+        session.graphs_mut().delete_graph_elements(vec![wire]).0
     });
     editor.settle("the audition says why it kept the graph", |editor| {
         editor

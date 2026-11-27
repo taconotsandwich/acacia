@@ -1,5 +1,7 @@
 use super::*;
 use acacia_graph_editor::frame::GraphSessionHandle;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::WindowInputFrames;
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
@@ -43,6 +45,7 @@ fn factor(thread: &SessionThread) -> f64 {
     let state = thread.handle().read();
     let node = state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -191,11 +194,11 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .command(|session| session.disconnect_graph_port_edges(OUTPUT).0)
+        .command(|session| session.graphs_mut().disconnect_graph_port_edges(OUTPUT).0)
         .unwrap();
     thread
         .handle()
-        .command(|session| session.set_graph_viewport([-50.0, -50.0], 0.5))
+        .command(|session| session.graphs_mut().set_graph_viewport([-50.0, -50.0], 0.5))
         .unwrap();
     run_until_idle(&mut app);
     let start = point(&app, entity, &format!("port:{OUTPUT}"), "graph-port-dot");
@@ -225,6 +228,7 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()

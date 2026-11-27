@@ -25,12 +25,6 @@ impl EditorSession {
         } else {
             snapshot.asset_importers = self.importer_metadata();
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
-        {
-            snapshot.graph_editor = self.graph_snapshot();
-            snapshot.graph_node_create_options = self.graph_node_create_options();
-            snapshot.graph_templates = self.graph_templates();
-        }
     }
 
     fn importer_metadata(&self) -> Result<Vec<acacia_import::ImporterMetadata>, String> {

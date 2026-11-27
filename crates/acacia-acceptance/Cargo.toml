@@ -416,7 +416,7 @@ acacia-graph = [
     "dep:acacia-graph-import",
     "dep:acacia-import-core",
     "dep:acacia-graph-editor",
-    "acacia-graph-editor/routes",
+    "acacia-graph-editor/host",
     "acacia-animation3d-editor?/graph",
     "acacia-behavior?/graph-authoring",
 ]

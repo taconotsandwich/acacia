@@ -1,5 +1,8 @@
 //! An asset's authored source, opened for one journaled edit.
 
+#[path = "asset_document/transaction.rs"]
+pub mod transaction;
+
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ProjectImportStore, ProjectImportWrite, Sha256Digest};

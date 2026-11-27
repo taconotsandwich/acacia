@@ -21,6 +21,11 @@ schemas = [
 ]
 routes = ["dep:acacia-editor-protocol"]
 host = [
+    "dep:acacia-api-desc",
+    "dep:acacia-asset",
+    "dep:acacia-import",
+    "dep:thiserror",
+    "dep:toml",
     "routes",
     "dep:acacia-core",
     "dep:acacia-editor",
@@ -62,8 +67,12 @@ shell = [
 ]
 
 [dependencies]
+acacia-api-desc = {path = "../acacia-api-desc", optional = true}
+acacia-asset = {path = "../acacia-asset", features = ["authoring"], optional = true}
+acacia-import = {path = "../acacia-import", default-features = false, optional = true}
+thiserror = {workspace = true, optional = true}
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-graph"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
@@ -80,7 +89,7 @@ acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-toml = { workspace = true, features = ["parse"], optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
 uuid = { workspace = true, optional = true }
 
 [build-dependencies]
@@ -92,8 +101,8 @@ acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-graph", "test-support", "import-worker-fixtures"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-graph"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor"] }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }

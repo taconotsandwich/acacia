@@ -1,8 +1,9 @@
+use crate::session::GraphEditing;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
+use crate::graph_authoring::GraphNodeCreateOption;
 use acacia_core::AssetId;
-use acacia_editor::graph_authoring::GraphNodeCreateOption;
 use acacia_graph::{EdgeId, GraphElementId, NodeId};
 
 use crate::graph_projection::{
@@ -275,7 +276,9 @@ impl GraphSurfaceState {
         session: &mut acacia_editor::session::EditorSession,
         port: &str,
     ) -> acacia_editor::session::EditorCommandResult {
-        let result = session.select_graph_element_by_id("port", port, false);
+        let result = session
+            .graphs_mut()
+            .select_graph_element_by_id("port", port, false);
         if !result.is_success() {
             return result;
         }
@@ -286,7 +289,7 @@ impl GraphSurfaceState {
         } else if pending == port {
             result
         } else {
-            session.connect_graph_ports(&pending, port).0
+            session.graphs_mut().connect_graph_ports(&pending, port).0
         }
     }
 }
