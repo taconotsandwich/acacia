@@ -24,3 +24,7 @@ DOTNET_MODIFIABLE_ASSEMBLIES = "debug"
 # diagnostics, waiting forever. A server cargo starts inherits this; the dev
 # image sets it too, for the server its session starts first.
 SCCACHE_MAX_FRAME_LENGTH = "4294967295"
+# The server keeps the cache size it starts with until it exits, and trims the
+# shared cache to it at start, so every server cargo starts gets this one; a
+# machine with more disk sets SCCACHE_CACHE_SIZE in its environment instead.
+SCCACHE_CACHE_SIZE = "32G"

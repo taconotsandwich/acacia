@@ -101,7 +101,6 @@ acacia_host_profile() {
     export RUST_TEST_THREADS="${RUST_TEST_THREADS:-$jobs}"
     export NEXTEST_TEST_THREADS="${NEXTEST_TEST_THREADS:-$jobs}"
     export ACACIA_CHECK_JOBS="${ACACIA_CHECK_JOBS:-$steps}"
-    export SCCACHE_CACHE_SIZE="${SCCACHE_CACHE_SIZE:-30G}"
 
     if [ "$host" = Darwin ]; then
         case $(sysctl -n machdep.cpu.brand_string) in
