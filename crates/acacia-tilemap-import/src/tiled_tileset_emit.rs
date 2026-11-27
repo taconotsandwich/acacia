@@ -10,7 +10,7 @@ use acacia_render2d::sprite_asset::{
     StoredTextureAtlas,
 };
 use acacia_tilemap::tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileset, TileAnimationFrame,
+    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
 };
 use glam::Vec2;
 
@@ -381,11 +381,19 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                     ),
                 ),
                 anchor: None,
-                navigation: None,
+                navigation: tile.and_then(|tile| stored_navigation(tile)),
                 collision: tile.and_then(|tile| {
-                    tile.collision.first().and_then(|object| {
-                        stored_collision(local_id, object, tileset.tile_width, tileset.tile_height)
-                    })
+                    tile.collision
+                        .iter()
+                        .find(|object| object.class != "navigation")
+                        .and_then(|object| {
+                            stored_collision(
+                                local_id,
+                                object,
+                                tileset.tile_width,
+                                tileset.tile_height,
+                            )
+                        })
                 }),
                 properties: tile
                     .map(|tile| {
@@ -415,6 +423,46 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
         tile_size: [tileset.tile_width, tileset.tile_height],
         tiles,
     }
+}
+
+fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation> {
+    let polygons: Vec<Vec<[f32; 2]>> = tile
+        .collision
+        .iter()
+        .filter(|object| object.class == "navigation")
+        .filter_map(|object| {
+            let points = match &object.shape {
+                ObjectShape::Rectangle => vec![
+                    [0.0, 0.0],
+                    [object.width, 0.0],
+                    [object.width, object.height],
+                    [0.0, object.height],
+                ],
+                ObjectShape::Polygon { points } => points.clone(),
+                _ => {
+                    tracing::warn!(
+                        "Tile id={}: navigation shape {:?} is not supported; skipping",
+                        tile.id,
+                        object.shape
+                    );
+                    return None;
+                }
+            };
+            let (sin, cos) = object.rotation.to_radians().sin_cos();
+            Some(
+                points
+                    .into_iter()
+                    .map(|[x, y]| {
+                        [
+                            (object.x + x * cos - y * sin) as f32,
+                            (object.y + x * sin + y * cos) as f32,
+                        ]
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    (!polygons.is_empty()).then_some(StoredTileNavigation::Polygons { polygons, area: 0 })
 }
 
 fn stored_collision(

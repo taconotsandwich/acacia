@@ -56,7 +56,8 @@ use acacia_import_support::compression::{
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const TILESET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata-tile-animation";
+pub const TILESET_IMPORTER_ALGORITHM: &str =
+    "atex-binary-value-acaciadata-tile-animation-navigation";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
