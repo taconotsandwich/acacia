@@ -119,6 +119,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-tweening-editor"
         | "acacia-tilemap-shader-aot"
         | "acacia-ufbx"
+        | "acacia-ui-editor"
         | "acacia-ui-authoring"
         | "acacia-ui-compiler"
         | "acacia-ui-import"

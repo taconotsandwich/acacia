@@ -61,7 +61,7 @@ fn ui_document_preview_surface_world(
         return Ok(empty_viewport_preview_world("asset"));
     }
 
-    let source = ui_document_source_path(&asset.path)
+    let source = asset_source_path("ui-document", &asset.path)
         .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
     let source_file = project_source_file(&snapshot.project_path, &source)
         .ok_or_else(|| format!("UIDocument source '{source}' was not found."))?;

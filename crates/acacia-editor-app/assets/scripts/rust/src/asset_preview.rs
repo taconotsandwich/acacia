@@ -1,9 +1,8 @@
 use acacia_editor::{
-    authoring_source::is_ui_document_asset,
     presentation::{
         asset_structure::AssetStructurePanel,
         assets::selected_asset,
-        preview::{UiDocumentPreviewMode, asset_preview_context, css_source_preview},
+        preview::{UiDocumentPreviewMode, asset_preview_context, source_preview},
     },
     state::EditorPanelSnapshot,
 };
@@ -201,8 +200,9 @@ impl AssetPreview {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let (label, detail, message, has_preview) = asset_preview_context(snapshot, &structure);
         let asset = selected_asset(snapshot);
-        let source = asset.and_then(|asset| css_source_preview(snapshot, asset));
-        self.selectable = asset.is_some_and(is_ui_document_asset);
+        let source = asset.and_then(|asset| source_preview(snapshot, asset));
+        self.selectable =
+            asset.is_some_and(|asset| structure.authorable && structure.asset_id == asset.id);
         self.skeleton = skeleton || snapshot.skeleton_inspection.is_some();
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();

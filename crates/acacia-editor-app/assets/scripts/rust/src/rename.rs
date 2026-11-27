@@ -49,8 +49,8 @@ impl Rename {
                 return Some(actions::result(session.command(
                     move |session| match edit.kind {
                         RenameKind::Node => session.finish_node_rename(&edit.target, &text),
-                        RenameKind::UiElement => {
-                            session.finish_ui_element_rename(&edit.document, &edit.target, &text)
+                        RenameKind::AssetElement => {
+                            session.finish_asset_element_rename(&edit.document, &edit.target, &text)
                         }
                     },
                 )?));
@@ -88,7 +88,7 @@ impl Rename {
         };
         let (tree, input) = match edit.kind {
             RenameKind::Node => ("hierarchy", "hierarchy-rename-input"),
-            RenameKind::UiElement => ("asset-structure", "structure-rename-input"),
+            RenameKind::AssetElement => ("asset-structure", "structure-rename-input"),
         };
         let Some(tree) = elements.get(tree) else {
             return;
@@ -101,5 +101,5 @@ impl Rename {
 
 fn current(snapshot: &EditorPanelSnapshot) -> Option<&RenameSession> {
     RenameSession::world(snapshot)
-        .or_else(|| RenameSession::ui_element(snapshot, &snapshot.selected_asset_id))
+        .or_else(|| RenameSession::asset_element(snapshot, &snapshot.selected_asset_id))
 }

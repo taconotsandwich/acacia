@@ -287,13 +287,8 @@ acacia-scripting-core = { path = "../acacia-scripting-core", features = ["author
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
-acacia-ui-api = { path = "../acacia-ui-api" }
 # The authoring surface the project's import compiles against; the package
 # features select its fragments through `acacia-import`.
-acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
-acacia-ui-style = { path = "../acacia-ui-style" }
-quick-xml = "=0.42.0"
 base64.workspace = true
 dirs.workspace = true
 glam.workspace = true

@@ -348,3 +348,94 @@ pub(crate) fn new_asset_template(kind: &str) -> Option<&'static NewAssetTemplate
         .into_iter()
         .find(|provider| provider.kind == kind)
 }
+
+pub struct AssetInspectorRows {
+    pub rows: Vec<InspectorRow>,
+    pub target: Option<crate::presentation::inspector::InspectorTarget>,
+    pub selection: crate::presentation::AssetElementSelection,
+    pub collapsed: bool,
+    pub focused: bool,
+}
+pub struct AssetInspectorProvider {
+    pub package: &'static str,
+    pub rows: fn(&EditorPanelSnapshot, &AssetStructurePanel) -> Option<AssetInspectorRows>,
+    pub target_asset: fn(&EditorPanelSnapshot) -> Option<&AssetEntry>,
+}
+#[linkme::distributed_slice]
+pub static ASSET_INSPECTORS: [AssetInspectorProvider];
+
+pub(crate) fn asset_inspectors() -> Vec<&'static AssetInspectorProvider> {
+    by_package(&ASSET_INSPECTORS, |provider| provider.package)
+}
+pub struct InspectorEditProvider {
+    pub package: &'static str,
+    pub claims: fn(&InspectorRow) -> bool,
+    pub set: fn(
+        &mut EditorSession,
+        &crate::presentation::inspector::InspectorPanel,
+        &InspectorRow,
+        &str,
+        &str,
+    ) -> EditorCommandResult,
+}
+#[linkme::distributed_slice]
+pub static INSPECTOR_EDITS: [InspectorEditProvider];
+pub(crate) fn inspector_edit(row: &InspectorRow) -> Option<&'static InspectorEditProvider> {
+    by_package(&INSPECTOR_EDITS, |provider| provider.package)
+        .into_iter()
+        .find(|provider| (provider.claims)(row))
+}
+
+pub enum AssetStructureAction<'a> {
+    Insert { parent: &'a str, template: &'a str },
+    Duplicate(&'a str),
+    Delete(&'a str),
+}
+pub struct AssetStructureEditingProvider {
+    pub package: &'static str,
+    pub kind: &'static str,
+    pub move_element:
+        fn(&mut EditorSession, &str, &str, &str, crate::state::DropPosition) -> EditorCommandResult,
+    pub rename_element: fn(&mut EditorSession, &str, &str, &str) -> EditorCommandResult,
+    pub edit: for<'a> fn(&mut EditorSession, &str, AssetStructureAction<'a>) -> EditorCommandResult,
+}
+#[linkme::distributed_slice]
+pub static ASSET_STRUCTURE_EDITING: [AssetStructureEditingProvider];
+pub(crate) fn asset_structure_editing(
+    panel: &AssetStructurePanel,
+) -> Option<&'static AssetStructureEditingProvider> {
+    by_package(&ASSET_STRUCTURE_EDITING, |provider| provider.package)
+        .into_iter()
+        .find(|provider| {
+            panel.kind
+                == crate::presentation::asset_structure::AssetStructureKind::Package(provider.kind)
+        })
+}
+pub struct InspectorActionProvider {
+    pub package: &'static str,
+    pub action: fn(&mut EditorSession, &InspectorRow, &str) -> Option<EditorCommandResult>,
+}
+#[linkme::distributed_slice]
+pub static INSPECTOR_ACTIONS: [InspectorActionProvider];
+
+pub struct AssetSourcePreviewProvider {
+    pub package: &'static str,
+    pub read: fn(&EditorPanelSnapshot, &AssetEntry) -> Option<String>,
+}
+#[linkme::distributed_slice]
+pub static ASSET_SOURCE_PREVIEWS: [AssetSourcePreviewProvider];
+
+pub struct AssetSourceProvider {
+    pub package: &'static str,
+    pub kind: &'static str,
+    pub path: fn(&str) -> Option<String>,
+}
+#[linkme::distributed_slice]
+pub static ASSET_SOURCES: [AssetSourceProvider];
+
+pub fn asset_source_path(kind: &str, path: &str) -> Option<String> {
+    by_package(&ASSET_SOURCES, |provider| provider.package)
+        .into_iter()
+        .filter(|provider| provider.kind == kind)
+        .find_map(|provider| (provider.path)(path))
+}

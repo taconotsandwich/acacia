@@ -35,8 +35,6 @@ mod build;
 mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
-#[path = "session/css_assets.rs"]
-mod css_assets;
 mod domains;
 mod edit_context;
 #[path = "session/extensions.rs"]
@@ -74,8 +72,6 @@ mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
 mod tree_drag;
-#[path = "session/ui_documents.rs"]
-mod ui_documents;
 mod undo_commands;
 #[path = "session/undo_scopes.rs"]
 mod undo_scopes;
@@ -512,8 +508,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetPath(_)
         | EditorProjectError::SourceInScriptCrate(_)
         | EditorProjectError::AssetPathExists(_)
-        | EditorProjectError::NotEditableUiDocument(_)
-        | EditorProjectError::NotEditableCssStylesheet(_)
         | EditorProjectError::NotEditableInputAsset(_)
         | EditorProjectError::NotEditableNodeAsset(_)
         | EditorProjectError::NotEditableMaterial(_)
@@ -553,9 +547,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnknownSettingsCategory(_)
         | EditorProjectError::UnknownSettingsField { .. }
         | EditorProjectError::InvalidSettingsFieldValue { .. }
-        | EditorProjectError::UiDocument(_)
-        | EditorProjectError::InvalidUiStylesheetHref { .. }
-        | EditorProjectError::UiStylesheetNotFound { .. }
         | EditorProjectError::EnginePackageDisabled(_)
         | EditorProjectError::EntryProject(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,

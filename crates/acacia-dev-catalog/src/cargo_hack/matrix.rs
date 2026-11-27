@@ -166,6 +166,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-spatial-editor",
     "acacia-editor",
     "acacia-editor-ui",
+    "acacia-ui-editor",
     "acacia-import",
     "acacia-import-core",
     "acacia-graph-import",

@@ -22,9 +22,6 @@ use serde_json::{Value, json};
 
 mod hierarchy;
 mod input;
-mod routes;
-mod ui_structure;
-mod ui_style;
 mod validation;
 mod workspace;
 
@@ -93,14 +90,6 @@ fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
     );
 }
 
-fn enable_ui_package(host: &mut SnapshotEditor) {
-    dispatch_ok(
-        host,
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
-            .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
-    );
-}
-
 fn first_node_id(host: &mut SnapshotEditor) -> String {
     let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
     let value = response.value.expect("snapshot response value");
@@ -117,17 +106,6 @@ fn first_node_id(host: &mut SnapshotEditor) -> String {
         .and_then(EditorHostValue::as_str)
         .expect("node id")
         .to_string()
-}
-
-fn asset_id_for_path(host: &SnapshotEditor, path: &str) -> String {
-    host.session
-        .snapshot()
-        .assets
-        .iter()
-        .find(|asset| asset.path == path)
-        .unwrap_or_else(|| panic!("expected asset at {path}"))
-        .id
-        .clone()
 }
 
 #[derive(Debug)]
@@ -195,11 +173,6 @@ fn dispatch_string(host: &mut SnapshotEditor, request: EditorHostRequest) -> Str
         .expect("expected string response value")
 }
 
-fn refresh_scan_only_request() -> EditorHostRequest {
-    EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
-        .with_argument("options", object_value([("mode", "ScanOnly".into())]))
-}
-
 fn object_value(
     entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
 ) -> EditorHostValue {
@@ -215,26 +188,10 @@ fn number_list<const N: usize>(values: [f64; N]) -> EditorHostValue {
     EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
 }
 
-fn lines_matching(markup: &str, needles: &[&str]) -> Vec<String> {
-    markup
-        .lines()
-        .filter(|line| needles.iter().any(|needle| line.contains(needle)))
-        .map(str::trim)
-        .map(str::to_string)
-        .collect()
-}
-
 fn ux_actor_type() -> EditorHostValue {
     object_value([
         ("stableId", "acacia.test.UxActor".into()),
         ("displayName", "UX Actor".into()),
-    ])
-}
-
-fn spatial_only_type() -> EditorHostValue {
-    object_value([
-        ("stableId", "acacia.test.SpatialOnly".into()),
-        ("displayName", "Spatial Only".into()),
     ])
 }
 

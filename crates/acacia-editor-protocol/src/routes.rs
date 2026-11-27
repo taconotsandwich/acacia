@@ -2,7 +2,7 @@ mod live;
 mod registry;
 mod route_type;
 mod similar;
-mod undoable;
+pub mod undoable;
 
 use std::collections::BTreeMap;
 

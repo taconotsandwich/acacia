@@ -15,6 +15,7 @@ path = "src/bin/acacia-editor-routes.rs"
 test = false
 
 [dependencies]
+acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
@@ -185,6 +186,8 @@ editor-package-acacia-ui = [
     "editor-package-acacia-window",
     "acacia-editor/editor-package-acacia-ui",
     "acacia-editor-manifest/editor-package-acacia-ui",
+    "dep:acacia-ui-editor",
+    "acacia-ui-editor/host",
 ]
 editor-package-acacia-audio = [
     "acacia-editor/editor-package-acacia-audio",

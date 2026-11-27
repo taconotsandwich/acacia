@@ -70,6 +70,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-window = { path = "../acacia-window" }
@@ -184,6 +185,9 @@ editor-package-acacia-ui = [
     "acacia-editor-runtime/editor-package-acacia-ui",
     "acacia-editor-ui?/editor-package-acacia-ui",
     "acacia-editor-shaders/acacia-ui",
+    "dep:acacia-ui-editor",
+    "acacia-ui-editor/host",
+    "acacia-ui-editor/shell",
 ]
 editor-package-acacia-audio = [
     "acacia-editor?/editor-package-acacia-audio",

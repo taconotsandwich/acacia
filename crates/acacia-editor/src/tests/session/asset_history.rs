@@ -5,23 +5,25 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-ui");
-    service.reload_package_refresh_state().unwrap();
-    let css_file = project_dir.join("assets/ui/theme.css");
-    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
-    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
-    service.refresh_assets();
+    let fixture_file = project_dir.join("assets/editor/journal.txt");
+    std::fs::create_dir_all(fixture_file.parent().unwrap()).unwrap();
+    std::fs::write(&fixture_file, "white\n").unwrap();
+    assert!(
+        service
+            .register_asset("assets/editor/journal.txt")
+            .is_success()
+    );
     let import_service = service.project_import_service().unwrap();
     let asset_id = service
         .snapshot()
         .assets
         .iter()
-        .find(|asset| asset.path == "assets/ui/theme.css")
+        .find(|asset| asset.path == "assets/editor/journal.txt")
         .unwrap()
         .id
         .clone();
 
-    let first = project::edit_css_stylesheet_field_journaled(
+    let first = rewrite_journal_fixture(
         &import_service,
         &mut service.workspace.state,
         &asset_id,
@@ -29,7 +31,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
         "#aaa",
     )
     .unwrap();
-    let second = project::edit_css_stylesheet_field_journaled(
+    let second = rewrite_journal_fixture(
         &import_service,
         &mut service.workspace.state,
         &asset_id,
@@ -54,55 +56,11 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
             .unwrap()
             .is_empty()
     );
-    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));
-}
-
-#[test]
-fn asset_undo_returns_replay_metadata_for_document_reload() {
-    let temp = tempfile::tempdir().unwrap();
-    // An open resolves the project to its canonical directory, which on macOS
-    // is not the symlinked temp path the test hands in, and the replay reports
-    // paths under the resolved one.
-    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
-    let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-ui");
-    service.reload_package_refresh_state().unwrap();
-    let css_file = project_dir.join("assets/ui/theme.css");
-    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
-    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
-    service.refresh_assets();
-    let asset_id = service
-        .snapshot()
-        .assets
-        .iter()
-        .find(|asset| asset.path == "assets/ui/theme.css")
-        .unwrap()
-        .id
-        .clone();
-
-    let edited = service.set_css_stylesheet_field(&asset_id, "decl:0:0", "#aaa");
-    assert_eq!(edited.status, EditorCommandStatus::Succeeded);
-
-    let undone = service.undo();
-    let replay = undone.history_replay.unwrap();
-    assert_eq!(
-        replay.label,
-        format!("Edit CSS stylesheet {asset_id}.decl:0:0")
-    );
-    assert_eq!(replay.affected_asset_ids, vec![asset_id.parse().unwrap()]);
-    assert!(replay.affected_paths.contains(&css_file));
     assert!(
-        std::fs::read_to_string(&css_file)
+        std::fs::read_to_string(&fixture_file)
             .unwrap()
-            .contains("white")
+            .contains("#bbb")
     );
-
-    let redone = service.redo();
-    let redo_replay = redone.history_replay.unwrap();
-    assert_eq!(redo_replay.transaction_id, replay.transaction_id);
-    assert_eq!(redo_replay.affected_asset_ids, replay.affected_asset_ids);
-    assert_eq!(redo_replay.affected_paths, replay.affected_paths);
-    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#aaa"));
 }
 
 #[test]
@@ -483,4 +441,29 @@ fn unrelated_import_preserves_curve_undo_and_redo() {
         }
         assert!(session.undo().is_success());
     }
+}
+
+fn rewrite_journal_fixture(
+    service: &acacia_import::ProjectImportService,
+    state: &mut EditorState,
+    asset: &str,
+    field: &str,
+    value: &str,
+) -> Result<project::AssetFilesystemOperation, project::EditorProjectError> {
+    project::AssetDocument::open(state, asset)?.rewrite(
+        service,
+        state,
+        &format!("Edit fixture {asset}.{field}"),
+        "assets",
+        project::OnImportFailure::Keep,
+        |before| {
+            let text = std::str::from_utf8(before).unwrap();
+            let css = if value == "#aaa" {
+                text.replace("white", value)
+            } else {
+                text.replace("#aaa", value)
+            };
+            Ok(Some(css.into_bytes()))
+        },
+    )
 }

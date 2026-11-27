@@ -92,8 +92,10 @@ pub fn publish(
     collections: &mut UiCollectionRows,
 ) {
     let (panel, shown) = rows(snapshot);
-    let rename =
-        acacia_editor::presentation::rename::RenameSession::ui_element(snapshot, &panel.asset_id);
+    let rename = acacia_editor::presentation::rename::RenameSession::asset_element(
+        snapshot,
+        &panel.asset_id,
+    );
     let (held, target) = press.unwrap_or_default();
     let records = shown
         .iter()

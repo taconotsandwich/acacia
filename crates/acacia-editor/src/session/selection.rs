@@ -125,9 +125,8 @@ impl EditorSession {
             );
         }
         self.presentation.select_structure(&structure.asset_id, id);
-        if structure.kind == crate::presentation::asset_structure::AssetStructureKind::UiDocument {
-            self.presentation.select_ui_element(&structure.asset_id, id);
-        }
+        self.presentation
+            .select_asset_element(&structure.asset_id, id);
         EditorCommandResult::succeeded(
             "Asset structure selection updated.",
             "editor",

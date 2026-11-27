@@ -1,6 +1,6 @@
 use acacia_editor::authoring_source::node_asset_source_path;
 use acacia_editor::authoring_source::project_source_file;
-use acacia_editor::authoring_source::ui_document_source_path;
+use acacia_editor::package::asset_source_path;
 use acacia_editor::presentation::preview::AssetPreviewSelection;
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 
@@ -181,7 +181,7 @@ fn is_node_preview_asset(asset: &AssetEntry) -> bool {
 
 pub fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
     asset.kind == "acacia.uicore.compileduidocument"
-        || ui_document_source_path(&asset.path).is_some()
+        || asset_source_path("ui-document", &asset.path).is_some()
 }
 
 mod worlds;

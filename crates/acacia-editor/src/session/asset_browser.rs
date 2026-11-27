@@ -12,7 +12,6 @@ pub enum AssetCreation<'a> {
     PrimitiveMesh(&'a str),
     SelectedNode,
     Template { kind: &'a str, template: &'a str },
-    UiDocument,
     AnimationClip,
     SpriteClip,
     Timeline,
@@ -71,7 +70,6 @@ impl EditorSession {
                 template_name = name;
                 (provider.folder, template_name.as_str())
             }
-            AssetCreation::UiDocument => ("ui", "UIDocument"),
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
             AssetCreation::SpriteClip => ("animations", "SpriteClip"),
             AssetCreation::Timeline => ("timelines", "Timeline"),
@@ -114,10 +112,7 @@ impl EditorSession {
                 let (result, path) = (provider.create)(self, template, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            AssetCreation::UiDocument => {
-                let (result, path) = self.create_ui_document(&name);
-                (result, path.and_then(|path| self.asset_id_for_path(&path)))
-            }
+
             AssetCreation::AnimationClip => {
                 let Some(kind) = crate::package::new_asset("animation-clip") else {
                     return EditorCommandResult::failed(

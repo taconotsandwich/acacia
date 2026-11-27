@@ -259,3 +259,13 @@ mod runtime_present;
 mod runtime_ui;
 #[cfg(all(unix, feature = "package-parity"))]
 mod video_presentation;
+
+#[cfg(all(feature = "acacia-ui", feature = "acacia-video"))]
+mod ui_video_source;
+
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    feature = "acacia-ui",
+    feature = "acacia-rendering3d"
+))]
+mod ui_ux_snapshots;

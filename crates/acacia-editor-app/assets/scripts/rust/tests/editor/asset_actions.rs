@@ -340,7 +340,10 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
         .with_session(|session| {
             assert!(
                 session
-                    .create_and_select_asset(acacia_editor::session::AssetCreation::UiDocument)
+                    .create_and_select_asset(acacia_editor::session::AssetCreation::Template {
+                        kind: "ui-document",
+                        template: ""
+                    })
                     .is_success()
             );
         })

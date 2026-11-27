@@ -3,7 +3,6 @@ mod bytes;
 mod create;
 pub(in crate::host) mod fields;
 mod mutations;
-mod ui_documents;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AssetsRoute};
 
@@ -33,9 +32,6 @@ pub(in crate::host) fn dispatch(
         AssetsRoute::AssetsEditorAssetsCreateMaterial => host.assets_create_material_route(request),
         AssetsRoute::AssetsEditorAssetsCreateDataAsset => {
             host.assets_create_data_asset_route(request)
-        }
-        AssetsRoute::AssetsEditorAssetsCreateUIDocument => {
-            with_ui_package(host, |host| host.assets_create_ui_document_route(request))
         }
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => {
             match crate::package::new_asset("animation-clip").and_then(|kind| kind.create_route) {
@@ -97,24 +93,6 @@ pub(in crate::host) fn dispatch(
         }
         AssetsRoute::AssetsEditorAssetsEditFields => host.edit_asset_fields_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),
-        AssetsRoute::AssetsCssAssetsSetStylesheetField => {
-            host.set_css_stylesheet_field_route(request)
-        }
-        AssetsRoute::UIUIDocumentsSetElementField => with_ui_package(host, |host| {
-            host.set_ui_document_element_field_route(request)
-        }),
-        AssetsRoute::UIUIDocumentsSetStylesheetField => with_ui_package(host, |host| {
-            host.set_ui_document_stylesheet_field_route(request)
-        }),
-        AssetsRoute::UIUIDocumentsSetStyleProperty => with_ui_package(host, |host| {
-            host.set_ui_document_style_property_route(request)
-        }),
-        AssetsRoute::UIUIDocumentsInsertElementTemplate => with_ui_package(host, |host| {
-            host.insert_ui_document_element_template_route(request)
-        }),
-        AssetsRoute::UIUIDocumentsPrepareAuthoringIds => with_ui_package(host, |host| {
-            host.prepare_ui_document_authoring_ids_route(request)
-        }),
         AssetsRoute::AssetsEditorAssetsStartAssetEditing
         | AssetsRoute::AssetsEditorAssetsStopAssetEditing => command_response(
             EditorCommandResult::no_op(
@@ -124,16 +102,6 @@ pub(in crate::host) fn dispatch(
             ),
             None,
         ),
-    }
-}
-
-fn with_ui_package(
-    host: &mut EditorSession,
-    action: impl FnOnce(&mut EditorSession) -> EditorHostResponse,
-) -> EditorHostResponse {
-    match ui_documents::require_ui_package(host) {
-        Ok(()) => action(host),
-        Err(response) => response,
     }
 }
 

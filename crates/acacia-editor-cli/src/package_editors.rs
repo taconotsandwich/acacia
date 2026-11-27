@@ -22,5 +22,7 @@ extern crate acacia_tilemap_editor;
 extern crate acacia_timeline_editor;
 #[cfg(feature = "editor-package-acacia-tweening")]
 extern crate acacia_tweening_editor;
+#[cfg(feature = "editor-package-acacia-ui")]
+extern crate acacia_ui_editor;
 #[cfg(feature = "editor-package-acacia-video")]
 extern crate acacia_video_editor;

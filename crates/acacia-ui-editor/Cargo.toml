@@ -1,0 +1,44 @@
+[package]
+name = "acacia-ui-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+host = ["dep:acacia-editor", "dep:acacia-import", "dep:acacia-project"]
+shell = ["host"]
+runtime = []
+
+[dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"], optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-style = { path = "../acacia-ui-style" }
+linkme.workspace = true
+quick-xml = "=0.42.0"
+thiserror.workspace = true
+uuid.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "test-support", "import-worker-fixtures"] }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+tempfile.workspace = true
+toml_edit.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]

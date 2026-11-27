@@ -29,8 +29,6 @@ pub mod state;
 #[cfg(feature = "editor-package-acacia-tweening")]
 pub mod tween_preview;
 pub use acacia_editor_theme as theme;
-pub mod ui_document;
-pub mod ui_style_properties;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

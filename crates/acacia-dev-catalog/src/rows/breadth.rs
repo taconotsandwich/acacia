@@ -265,6 +265,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
                     | "acacia-editor-ui"
                     | "acacia-graph-editor"
                     | "acacia-timeline-editor"
+                    | "acacia-ui-editor"
             )
         }
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",

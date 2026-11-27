@@ -152,6 +152,12 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
     // their positions around the editor tool and Tileset3D routes.
     let (authoring_middle, authoring_tail) =
         split_before(authoring::ROUTES, api::TILESET3D_FROM_SELECTED_MODEL);
+    let (assets_head, assets_rest) = split_before(
+        assets::ROUTES,
+        api::ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP,
+    );
+    let (assets_middle, assets_tail) =
+        split_before(assets_rest, api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
     let mut groups = vec![
         (0, headless::ROUTES),
         (10, application::ROUTES),
@@ -161,7 +167,9 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (40, packages::ROUTES),
         (50, world_document::ROUTES),
         (60, launcher::ROUTES),
-        (70, assets::ROUTES),
+        (70, assets_head),
+        (72, assets_middle),
+        (74, assets_tail),
         (80, undo::ROUTES),
         (90, world::ROUTES),
         (100, inspection::ROUTES),

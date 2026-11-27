@@ -389,9 +389,12 @@ acacia-ui = [
     "acacia?/acacia-ui",
     "acacia-editor-shaders?/acacia-ui",
     "dep:acacia-ui",
+    "dep:acacia-ui-api",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
     "dep:acacia-ui-paint",
+    "dep:acacia-ui-editor",
+    "acacia-ui-editor/host",
 ]
 acacia-audio = [
     "acacia-core",
@@ -429,6 +432,8 @@ acacia-video = [
     "acacia-editor-shaders?/acacia-video",
     "dep:acacia-video-import",
     "dep:acacia-video",
+    "dep:acacia-ui-authoring",
+    "acacia-ui-authoring/acacia-video",
 ]
 acacia-physics2d = [
     "acacia-core",
@@ -694,6 +699,8 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
+acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
@@ -741,6 +748,7 @@ libc = "=0.2.191"
 sha2.workspace = true
 
 [dev-dependencies]
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 xxhash-rust.workspace = true
 acacia-project = { path = "../acacia-project" }

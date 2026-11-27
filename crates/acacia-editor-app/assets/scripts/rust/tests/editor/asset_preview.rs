@@ -4,6 +4,7 @@ use acacia_editor_ui::{
     dock::EditorDock,
     surfaces::{EditorSurfaces, SurfaceKind},
 };
+use acacia_ui_editor::session::UiEditing;
 
 pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
@@ -96,7 +97,7 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
         snapshot
             .presentation
             .inspector
-            .ui_document
+            .asset_detail
             .selection
             .element_id,
         row.id

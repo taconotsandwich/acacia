@@ -83,7 +83,7 @@ impl TreeDrag {
         self.target = None;
         session.with_session(move |session| match capture.tree {
             Tree::Hierarchy => session.cancel_hierarchy_drag(),
-            Tree::Structure => session.cancel_ui_element_drag(),
+            Tree::Structure => session.cancel_asset_structure_drag(),
         });
         true
     }
@@ -221,7 +221,7 @@ impl TreeDrag {
                 .with_session(move |session| match tree {
                     Tree::Hierarchy => session.begin_hierarchy_drag(&source),
                     Tree::Structure => {
-                        session.begin_ui_element_drag(asset_structure::element(&source))
+                        session.begin_asset_structure_drag(asset_structure::element(&source))
                     }
                 })
                 .unwrap_or(false);
@@ -266,7 +266,9 @@ impl TreeDrag {
                         .finish_hierarchy_drag(target.index as i32, position)
                         .0
                 }
-                Tree::Structure => session.finish_ui_element_drag(target.index as i32, position),
+                Tree::Structure => {
+                    session.finish_asset_structure_drag(target.index as i32, position)
+                }
             })?;
             // Slint reports nothing about a hierarchy drop: a refused move,
             // such as a row dropped onto itself, leaves the tree as it was.

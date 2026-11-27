@@ -1,5 +1,4 @@
 use super::*;
-use crate::presentation::ui_document::css_swatch_color;
 use crate::theme::Rgba8;
 
 #[test]
@@ -16,17 +15,6 @@ fn parse_swatch_color_handles_rgba_rgb_and_invalid() {
     assert_eq!(parse_swatch_color(""), transparent);
     assert_eq!(parse_swatch_color("0.2, oops, 0.6"), transparent);
     assert_eq!(parse_swatch_color("0.1, 0.2"), transparent);
-}
-
-#[test]
-fn css_swatch_color_handles_hex_and_named_values() {
-    assert_eq!(
-        css_swatch_color("#3c2a1f"),
-        Rgba8::new(0x3c, 0x2a, 0x1f, 255)
-    );
-    assert_eq!(css_swatch_color("#fff"), Rgba8::new(255, 255, 255, 255));
-    assert_eq!(css_swatch_color("white"), Rgba8::new(255, 255, 255, 255));
-    assert_eq!(css_swatch_color("transparent"), Rgba8::new(0, 0, 0, 0));
 }
 
 #[test]

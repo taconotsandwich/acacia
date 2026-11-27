@@ -2,7 +2,6 @@ use super::*;
 use crate::state::{
     AssetEntry, ConsoleLevel, EditorState, EditorStateError, Node, ScriptAttachRule,
 };
-use crate::ui_document::html_spans::InsertPosition;
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
@@ -61,14 +60,6 @@ fn write_minimal_test_project_manifest(project_dir: &Path) {
     std::fs::write(
         project_dir.join("acacia.toml"),
         "[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
-}
-
-fn write_ui_test_project_manifest(project_dir: &Path) {
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();
 }
