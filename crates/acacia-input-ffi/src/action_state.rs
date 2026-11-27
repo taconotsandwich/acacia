@@ -3,10 +3,11 @@ use super::common::{
     ffi_control_value_none, validated_action_value,
 };
 use super::user_access::read_user;
+use crate::ffi_types::FfiControlValue;
 use acacia_input::ActionValue;
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode, report};
+use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

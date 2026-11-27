@@ -9,7 +9,7 @@ name = "acacia_http"
 crate-type = ["cdylib"]
 
 [dependencies]
-acacia-http = { path = "../acacia-http", default-features = false }
+acacia-http-ffi = { path = "../acacia-http-ffi" }
 
 [lints]
 workspace = true

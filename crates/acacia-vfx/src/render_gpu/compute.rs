@@ -21,120 +21,6 @@ trait GpuPlanExchange {
     fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32);
 }
 
-/// The executor's view of an emitter component, for either dimension.
-trait GpuEmitterComponent: GpuPlanExchange + acacia_ecs::Component {
-    type Vec: SimVec;
-    const DIMENSION: ParticleDimension;
-    fn emitter_core(&self) -> &EmitterCore<Self::Vec>;
-    /// Whether the emitter has anything to run this frame.
-    fn on_gpu(&self) -> bool;
-    fn effect_ref(&self) -> acacia_core::AssetRef<ParticleEffect>;
-    fn capacity(&self, effect_max: u32) -> u32;
-    /// How many times the emitter was cleared.
-    fn cleared(&self) -> u32;
-    fn sorting(&self) -> i32;
-    /// The node's world position and rotation, in 3D.
-    fn node_pose(world: &World, entity: Entity) -> (Vec3, Quat);
-}
-
-macro_rules! impl_gpu_emitter_component {
-    ($name:ty, $vec:ty, $dimension:expr, $transform:ty, |$t:ident| $pose:expr) => {
-        impl GpuPlanExchange for $name {
-            fn take_plan(&mut self) -> GpuFramePlan {
-                self.take_gpu_plan()
-            }
-
-            fn return_plan(&mut self, plan: GpuFramePlan) {
-                self.return_gpu_plan(plan);
-            }
-
-            #[cfg(not(target_arch = "wasm32"))]
-            fn record_sample(&mut self, sample: AliveSample) {
-                self.record_gpu_sample(sample);
-            }
-
-            fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32) {
-                self.record_gpu_execution(frame, steps, child_dt);
-            }
-        }
-
-        impl GpuEmitterComponent for $name {
-            type Vec = $vec;
-            const DIMENSION: ParticleDimension = $dimension;
-
-            fn emitter_core(&self) -> &EmitterCore<$vec> {
-                self.core()
-            }
-
-            fn on_gpu(&self) -> bool {
-                self.state() != EmitterState::Stopped
-            }
-
-            fn effect_ref(&self) -> acacia_core::AssetRef<ParticleEffect> {
-                self.effect
-            }
-
-            fn capacity(&self, effect_max: u32) -> u32 {
-                self.capacity_for(effect_max)
-            }
-
-            fn cleared(&self) -> u32 {
-                self.clear_generation()
-            }
-
-            fn sorting(&self) -> i32 {
-                self.sorting_order
-            }
-
-            fn node_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
-                world
-                    .get_component::<$transform>(entity)
-                    .map_or((Vec3::ZERO, Quat::IDENTITY), |$t| $pose)
-            }
-        }
-    };
-}
-
-#[cfg(feature = "particles3d")]
-impl_gpu_emitter_component!(
-    GpuParticleSystem3D,
-    Vec3,
-    ParticleDimension::D3,
-    acacia_ecs::GlobalTransform3D,
-    |transform| (transform.position, transform.rotation)
-);
-
-#[cfg(feature = "particles2d")]
-impl_gpu_emitter_component!(
-    GpuParticleSystem2D,
-    glam::Vec2,
-    ParticleDimension::D2,
-    acacia_ecs::GlobalTransform2D,
-    |transform| (
-        transform.position.extend(0.0),
-        Quat::from_rotation_z(transform.rotation)
-    )
-);
-
-/// The component `id` names, for the plan exchange.
-fn emitter_mut(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanExchange> {
-    #[cfg(feature = "particles3d")]
-    if id.dimension == ParticleDimension::D3 {
-        return world
-            .get_component_mut::<GpuParticleSystem3D>(id.entity)
-            .filter(|emitter| emitter.core().gpu.instance == id.instance)
-            .map(|emitter| emitter as &mut dyn GpuPlanExchange);
-    }
-    #[cfg(feature = "particles2d")]
-    if id.dimension == ParticleDimension::D2 {
-        return world
-            .get_component_mut::<GpuParticleSystem2D>(id.entity)
-            .filter(|emitter| emitter.core().gpu.instance == id.instance)
-            .map(|emitter| emitter as &mut dyn GpuPlanExchange);
-    }
-    None
-}
-
 /// One GPU emitter as this frame runs it.
 struct EmitterFrame {
     id: GpuEmitterId,
@@ -166,7 +52,6 @@ impl EmitterFrame {
 
 /// A camera the frame sorts and collides against.
 #[derive(Clone, Copy)]
-#[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
 struct FrameCamera {
     position: Vec3,
     view_projection: Mat4,
@@ -183,17 +68,13 @@ struct FrameCameras {
 
 impl FrameCameras {
     fn of(world: &World) -> Self {
-        #[cfg(feature = "particles3d")]
-        let d3 = acacia_render3d::main_camera3d(world).map(|(_, camera, transform)| FrameCamera {
-            position: transform.position,
-            view_projection: camera.projection_matrix() * camera.view_matrix(&transform),
+        let d3 = vfx_view_camera(world, ParticleDimension::D3).and_then(|camera| {
+            camera.depth_view_projection.map(|view_projection| FrameCamera {
+                position: camera.position,
+                view_projection,
+            })
         });
-        #[cfg(not(feature = "particles3d"))]
-        let d3 = None;
-        #[cfg(feature = "particles2d")]
-        let d2 = vfx_camera_position_2d(world);
-        #[cfg(not(feature = "particles2d"))]
-        let d2 = None;
+        let d2 = vfx_view_camera(world, ParticleDimension::D2).map(|camera| camera.position);
         Self { d3, d2 }
     }
 
@@ -281,18 +162,10 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
         .remove_resource::<CompiledEffectCache>()
         .unwrap_or_default();
     let mut frames = Vec::new();
-    #[cfg(feature = "particles3d")]
-    {
-        let mask = vfx_camera_mask_3d(world);
-        collect_dimension::<GpuParticleSystem3D>(world, &mut cache, mask, &mut frames);
-    }
-    #[cfg(feature = "particles2d")]
-    {
-        let cameras = acacia_render2d::camera2d_render_jobs(world);
-        let mask = if cameras.is_empty() { u32::MAX } else {
-            cameras.iter().fold(0, |mask, camera| mask | camera.camera.culling_mask)
-        };
-        collect_dimension::<GpuParticleSystem2D>(world, &mut cache, mask, &mut frames);
+    if let Some(registry) = world.get_resource::<GpuExecutorRegistry>() {
+        for entry in &registry.entries {
+            (entry.collect)(world, &mut cache, entry, &mut frames);
+        }
     }
     world.insert_resource(cache);
     frames.sort_by_key(|frame| frame.id);
@@ -305,26 +178,28 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
 }
 
 /// The frames of every `C` system with something to run.
-fn collect_dimension<C: GpuEmitterComponent>(
+fn collect_dimension<C: ParticleSystemComponent>(
     world: &World,
     cache: &mut CompiledEffectCache,
-    mask: u32,
+    executor: &GpuExecutor,
     frames: &mut Vec<EmitterFrame>,
 ) {
+    let mask = (executor.camera_mask)(world);
     world.query_each::<(Entity, &C), IncludeInactive, ()>(|(activity, (entity, emitter))| {
         let drawn = activity.is_active() && emitter_on_camera_layers(world, entity, mask);
-        frames.extend(emitter_frame(world, cache, entity, emitter, drawn));
+        frames.extend(emitter_frame(world, cache, executor, entity, emitter, drawn));
     });
 }
 
-fn emitter_frame<C: GpuEmitterComponent>(
+fn emitter_frame<C: ParticleSystemComponent>(
     world: &World,
     cache: &mut CompiledEffectCache,
+    executor: &GpuExecutor,
     entity: Entity,
     emitter: &C,
     drawn: bool,
 ) -> Option<EmitterFrame> {
-    if !emitter.on_gpu() {
+    if crate::emitter::system::state(emitter) == EmitterState::Stopped {
         return None;
     }
     let effect_ref = emitter.effect_ref();
@@ -338,13 +213,13 @@ fn emitter_frame<C: GpuEmitterComponent>(
                 .map(|child| cache.get(desc.effect.id(), &child))
         })
         .collect();
-    let core = emitter.emitter_core();
+    let core = emitter.core();
     let (position, rotation) = match core.transform {
         Some(transform) => (
             transform.position.to_vec3(),
             <C::Vec as SimVec>::rotation_quat(transform.rotation),
         ),
-        None => C::node_pose(world, entity),
+        None => (executor.node_pose)(world, entity),
     };
     let parameters = if core.parameters.is_empty() {
         effect.default_parameters.clone()
@@ -354,19 +229,19 @@ fn emitter_frame<C: GpuEmitterComponent>(
     Some(EmitterFrame {
         id: GpuEmitterId {
             entity,
-            dimension: C::DIMENSION,
+            dimension: executor.dimension,
             instance: core.gpu.instance,
         },
         plan: GpuFramePlan::default(),
         requested: emitter
-            .capacity(effect.lifecycle.max_particles)
+            .capacity_for(effect.lifecycle.max_particles)
             .clamp(1, MAX_PARTICLE_CAPACITY),
-        clear_generation: emitter.cleared(),
+        clear_generation: emitter.clear_generation(),
         parameters,
         position,
         rotation,
         drawn,
-        sorting_order: emitter.sorting(),
+        sorting_order: emitter.sorting_order(),
         effect,
         children,
     })

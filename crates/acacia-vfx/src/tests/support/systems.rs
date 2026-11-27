@@ -1,0 +1,46 @@
+use crate::test_support::events::TestEvents;
+use acacia_app::Time;
+use acacia_core::Entity;
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, Query, Res, ResMut};
+use acacia_loader::AssetServer;
+use glam::Vec3;
+
+use crate::VfxBudget;
+use crate::unstable::component_kit::{
+    CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
+    SimulationResources, simulate_particle_system,
+};
+
+pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vec3, Events = TestEvents>>(
+    mut emitters: Query<
+        '_,
+        (Entity, &'static mut C, Option<&'static GlobalTransform3D>),
+        IncludeInactive,
+    >,
+    (time, server): (Option<Res<'_, Time>>, Option<Res<'_, AssetServer>>),
+    mut budget: Option<ResMut<'_, VfxBudget>>,
+    mut effects: ResMut<'_, CompiledEffectCache>,
+    mut outputs: ParticleOutputs<'_, TestEvents>,
+) {
+    let mut resources = SimulationResources {
+        server: server.as_deref(),
+        effects: &mut effects,
+        budget: budget.as_deref_mut(),
+    };
+    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
+        simulate_particle_system(
+            emitter,
+            SimulationInputs {
+                owner: entity,
+                transform: transform.map(|t| (t.position, t.rotation)),
+                active: activity.is_active(),
+                dt: time.as_ref().map_or(0.0, |t| t.delta_secs()),
+                collision: None,
+            },
+            &mut resources,
+            &mut outputs,
+            |_, _| (None, true),
+            |_| None,
+        );
+    }
+}

@@ -11,10 +11,8 @@ use super::FfiCamera3D;
 ///
 /// The enum fields are carried as their raw `u8` so the overlay can live
 /// in `acacia-scripting-core` without depending on the `-ffi`/render camera types.
-fn pending_camera_from_ffi(
-    ffi: FfiCamera3D,
-) -> acacia_scripting_core::script_commands::PendingCamera3D {
-    acacia_scripting_core::script_commands::PendingCamera3D {
+fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D {
+    crate::overlays::PendingCamera3D {
         fov: ffi.fov,
         aspect: ffi.aspect,
         orthographic_size: ffi.orthographic_size,
@@ -60,9 +58,7 @@ fn pending_camera_from_ffi(
 }
 
 /// Reconstruct an `FfiCamera3D` from the core read-through overlay representation.
-fn ffi_from_pending_camera(
-    pending: acacia_scripting_core::script_commands::PendingCamera3D,
-) -> FfiCamera3D {
+fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCamera3D {
     FfiCamera3D {
         fov: pending.fov,
         aspect: pending.aspect,
@@ -124,7 +120,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
         match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(cam) => {
                 let ffi_cam = if acacia_scripting_core::script_commands::is_deferred() {
-                    acacia_scripting_core::script_commands::overlay_get_camera(e)
+                    crate::overlays::overlay_get_camera(e)
                         .map(ffi_from_pending_camera)
                         .unwrap_or_else(|| FfiCamera3D::from(cam.clone()))
                 } else {
@@ -161,10 +157,7 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        acacia_scripting_core::script_commands::overlay_record_camera(
-            e,
-            pending_camera_from_ffi(ffi_cam),
-        );
+        crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(ffi_cam));
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Render3dCommand::SetCamera3D {
                 entity: e,
@@ -278,7 +271,7 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            let mut data = acacia_scripting_core::script_commands::overlay_get_camera(e)
+            let mut data = crate::overlays::overlay_get_camera(e)
                 .map(ffi_from_pending_camera)
                 .or_else(|| {
                     world
@@ -288,10 +281,7 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                 })
                 .unwrap_or_default();
             data.culling_mask = mask;
-            acacia_scripting_core::script_commands::overlay_record_camera(
-                e,
-                pending_camera_from_ffi(data),
-            );
+            crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(data));
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::Render3dCommand::SetCamera3D { entity: e, data },
             );

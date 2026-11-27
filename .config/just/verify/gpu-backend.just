@@ -71,11 +71,11 @@ gpu-wgpu-timestamps:
 
 # four-storage-buffer downlevel pipeline contract
 [private, group("gpu")]
-[metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-particles2d,acacia-particles3d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-downlevel-storage-buffer-contract:
-    cargo test -p acacia-vfx --features shader-authoring --test integration downlevel_storage_buffers::four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five --locked -- --exact --nocapture
+    cargo test -p acacia-acceptance --no-default-features --features acacia-particles2d,acacia-particles3d --test integration particle_dimensions:: --locked -- --nocapture
 
 # GPU ordered backend recording contract
 [private, group("gpu")]

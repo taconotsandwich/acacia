@@ -4,6 +4,7 @@ namespace = "Acacia.Engine.Animation3D"
 csharp_name = "FfiClipStreamingBudget"
 kind = "struct"
 generate_ffi = true
+rust_module = "animation3d"
 fields = [
     { name = "lookahead_seconds", type = "f32" },
     { name = "max_prefetch_segments", type = "u32" },
@@ -15,6 +16,7 @@ namespace = "Acacia.Engine.Animation3D"
 csharp_name = "FfiClipStreamingStats"
 kind = "struct"
 generate_ffi = true
+rust_module = "animation3d"
 fields = [
     { name = "referenced_bytes", type = "u64" },
     { name = "evicted_segments", type = "u64" },
@@ -65,6 +67,7 @@ namespace = "Acacia.Engine"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "animation3d"
 public = true
 variants = ["Frame", "Fixed"]
 
@@ -74,6 +77,7 @@ namespace = "Acacia.Engine"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "animation3d"
 public = true
 variants = ["View", "Manual"]
 
@@ -83,6 +87,7 @@ namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "animation3d"
 public = true
 variants = ["Animated", "Entering", "Simulated", "Recovering"]
 
@@ -92,6 +97,7 @@ namespace = "Acacia.Engine.Animation3D"
 csharp_name = "FfiRagdollBone"
 kind = "struct"
 generate_ffi = true
+rust_module = "animation3d"
 fields = [
     { name = "body", type = "Entity" },
     { name = "bone_index", type = "u32" },
@@ -138,6 +144,7 @@ namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "animation3d"
 public = true
 variants = ["None", "Transform", "Physics", "Script"]
 
@@ -146,6 +153,7 @@ name = "RootMotionDelta"
 namespace = "Acacia.Engine.Animation3D"
 kind = "struct"
 generate_ffi = true
+rust_module = "animation3d"
 csharp_name = "FfiRootMotionDelta"
 fields = [
     { name = "translation", type = "Vec3" },

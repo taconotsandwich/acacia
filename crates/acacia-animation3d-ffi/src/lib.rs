@@ -1,7 +1,9 @@
+use crate::ffi_types::FfiRootMotionDelta;
+use crate::ffi_types::FfiRootMotionMode;
+use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiRootMotionDelta, FfiRootMotionMode};
 use acacia_scripting_core::{StatusCode, report};
 
 // ---------------------------------------------------------------------------
@@ -428,3 +430,10 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg(test)]
 #[path = "tests/catalog.rs"]
 mod catalog_tests;
+
+pub mod ffi_types {
+    use acacia_scripting_core::{FfiEntity, FfiQuat};
+    use glam::Vec3;
+
+    include!("ffi_types_animation3d.rs");
+}

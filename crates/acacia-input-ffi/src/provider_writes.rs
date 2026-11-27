@@ -1,11 +1,12 @@
 use super::names::name;
 use super::provider_state::lock;
 use super::providers::stream;
+use crate::ffi_types::FfiControlValue;
 use acacia_input::provider::InputProvider;
 use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
 use acacia_scripting_core::abi::{IdIn, In, required, utf8};
 use acacia_scripting_core::ffi::access::read_resource;
-use acacia_scripting_core::{FfiControlValue, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 fn control(
     context: u64,

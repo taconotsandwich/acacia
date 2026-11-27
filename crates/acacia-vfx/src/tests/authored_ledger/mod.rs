@@ -10,7 +10,7 @@
 //! closing a gap — or opening one — is a deliberate edit.
 //!
 //! The authored names are read out of the crate, never hand-copied: component
-//! fields come from the descriptors [`register_emitter_descriptors`] puts in a
+//! fields come from the descriptors the shared component kit puts in a
 //! fresh [`NodeComponentRegistry`], and document keys come from serializing the
 //! authored types themselves, with every optional section filled in so it
 //! appears.
@@ -34,7 +34,7 @@ use crate::effect::{
 };
 use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
-use crate::node_descriptors::register_emitter_descriptors;
+use crate::node_descriptors::{ParticleSystemDescriptor, register_particle_system_descriptor};
 use crate::parameters::{ParameterDecl, ParameterValue};
 
 /// How an authored field reaches shipping behavior.
@@ -280,11 +280,11 @@ const LOD_CLAIMS: &[Entry] = &[
 const EVENT_CLAIMS: &[Entry] = &[
     (
         "collision",
-        Claim::Consumed("simulate::core captures the swept query's hits as ParticleCollisionEvent"),
+        Claim::Consumed("simulate::core captures swept hits through ParticleEvents::collision"),
     ),
     (
         "death",
-        Claim::Consumed("simulate::core pushes ParticleDeathEvent from the kill pass"),
+        Claim::Consumed("simulate::core captures deaths through ParticleEvents::death"),
     ),
 ];
 
@@ -436,7 +436,32 @@ fn lifecycle_with_duration() -> LifecycleConfig {
 /// declares unioned with the keys its authored document carries.
 fn registered_component_surfaces() -> Vec<Surface> {
     let mut registry = NodeComponentRegistry::new();
-    register_emitter_descriptors(&mut registry);
+    for (name, key, group, register) in [
+        (
+            "TestCpuSystem",
+            "fixture.Cpu",
+            "fixture.System",
+            register_particle_system_descriptor::<crate::test_support::components::TestCpuSystem>
+                as fn(&mut NodeComponentRegistry, &ParticleSystemDescriptor),
+        ),
+        (
+            "TestGpuSystem",
+            "fixture.Gpu",
+            "fixture.System",
+            register_particle_system_descriptor::<crate::test_support::components::TestGpuSystem>,
+        ),
+    ] {
+        register(
+            &mut registry,
+            &ParticleSystemDescriptor {
+                name,
+                key,
+                group,
+                icon: acacia_api_desc::EditorIcons::SPARKLES,
+                dimension: acacia_api_desc::ComponentDimension::Requires3D,
+            },
+        );
+    }
     registry
         .descriptors()
         .map(|descriptor| {
@@ -457,14 +482,14 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        #[cfg(feature = "particles3d")]
-        "CpuParticleSystem3D" => document_keys(&crate::CpuParticleSystem3D::default(), subject),
-        #[cfg(feature = "particles3d")]
-        "GpuParticleSystem3D" => document_keys(&crate::GpuParticleSystem3D::default(), subject),
-        #[cfg(feature = "particles2d")]
-        "CpuParticleSystem2D" => document_keys(&crate::CpuParticleSystem2D::default(), subject),
-        #[cfg(feature = "particles2d")]
-        "GpuParticleSystem2D" => document_keys(&crate::GpuParticleSystem2D::default(), subject),
+        "TestCpuSystem" => document_keys(
+            &crate::test_support::components::TestCpuSystem::default(),
+            subject,
+        ),
+        "TestGpuSystem" => document_keys(
+            &crate::test_support::components::TestGpuSystem::default(),
+            subject,
+        ),
         other => panic!(
             "the consumption ledger has no authored document for the registered component `{other}`"
         ),

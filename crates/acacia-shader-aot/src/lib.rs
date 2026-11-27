@@ -121,7 +121,6 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-ui-paint",
         acacia_ui_paint::shader_registry::VARIANT_SETS,
     ),
-    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     #[cfg(feature = "acacia-water")]
     ("acacia-water", water_registry::VARIANT_SETS),

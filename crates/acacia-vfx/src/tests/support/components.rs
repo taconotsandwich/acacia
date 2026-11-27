@@ -1,0 +1,192 @@
+use crate::test_support::events::{TestCollisionEvent, TestDeathEvent, TestEvents};
+use acacia_core::AssetRef;
+use acacia_loader::Handle;
+use glam::{Quat, Vec3};
+
+use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
+use crate::{
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
+    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
+};
+
+crate::define_particle_system! {
+    TestCpuSystem, Vec3, Quat, "fixture", Cpu,
+    shadow = TestCpuAuthored = "TestCpuAuthored",
+    events = TestEvents, TestDeathEvent, TestCollisionEvent
+}
+
+crate::define_particle_system! {
+    TestGpuSystem, Vec3, Quat, "fixture", Gpu,
+    shadow = TestGpuAuthored = "TestGpuAuthored",
+    events = TestEvents, TestDeathEvent, TestCollisionEvent
+}
+
+pub(crate) type TestParticle = Particle<Vec3>;
+pub(crate) type TestEmitParams = EmitParams<Vec3>;
+
+pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
+    crate::unstable::component_kit::register_gpu_particle_system::<TestGpuSystem>(
+        world,
+        |world, entity| {
+            world
+                .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+                .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position, t.rotation))
+        },
+        |_| u32::MAX,
+    );
+}
+
+pub(crate) fn register_view(world: &mut acacia_ecs::World) {
+    use crate::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
+    register_vfx_view::<TestCpuSystem, TestGpuSystem>(
+        world,
+        VfxViewDescriptor {
+            camera: |_| VfxViewCamera {
+                position: Vec3::ZERO,
+                facing: Vec3::Z,
+                mask: u32::MAX,
+                depth_view_projection: None,
+            },
+            uniform: |_| None,
+            output_rect: |_, native, _, _| Some(native),
+            emitter_position: |world, entity| {
+                world
+                    .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+                    .map_or(Vec3::ZERO, |t| t.position)
+            },
+            prepare_draw_order: |_| {},
+        },
+    );
+}
+
+macro_rules! planar_fixture {
+    ($name:ident, $backend:ident) => {
+        #[derive(Debug, Clone, acacia_ecs::Component)]
+        #[component(enableable)]
+        pub(crate) struct $name {
+            pub(crate) effect: AssetRef<ParticleEffect>,
+            pub(crate) seed: u64,
+            pub(crate) max_particles: u32,
+            pub(crate) sorting_order: i32,
+            parameters: ParameterOverrides,
+            core: EmitterCore<glam::Vec2, TestEvents>,
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self {
+                    effect: AssetRef::nil(),
+                    seed: 0,
+                    max_particles: 0,
+                    sorting_order: 0,
+                    parameters: ParameterOverrides::default(),
+                    core: EmitterCore::default(),
+                }
+            }
+        }
+
+        impl ParticleSystemComponent for $name {
+            type Vec = glam::Vec2;
+            type Events = TestEvents;
+            const BACKEND: ParticleBackend = ParticleBackend::$backend;
+
+            fn effect_ref(&self) -> AssetRef<ParticleEffect> {
+                self.effect
+            }
+            fn authored_seed(&self) -> u64 {
+                self.seed
+            }
+            fn seed_mode(&self) -> SeedMode {
+                SeedMode::Fixed
+            }
+            fn max_particles(&self) -> u32 {
+                self.max_particles
+            }
+            fn simulation_speed(&self) -> f32 {
+                1.0
+            }
+            fn sorting_order(&self) -> i32 {
+                self.sorting_order
+            }
+            fn finished_action(&self) -> FinishedAction {
+                FinishedAction::None
+            }
+            fn parameters(&self) -> &ParameterOverrides {
+                &self.parameters
+            }
+            fn parameters_mut(&mut self) -> &mut ParameterOverrides {
+                &mut self.parameters
+            }
+            fn core(&self) -> &EmitterCore<Self::Vec, Self::Events> {
+                &self.core
+            }
+            fn parts_mut(
+                &mut self,
+            ) -> (
+                &ParameterOverrides,
+                &mut EmitterCore<Self::Vec, Self::Events>,
+            ) {
+                (&self.parameters, &mut self.core)
+            }
+        }
+
+        impl $name {
+            pub(crate) fn emit(&mut self, count: u32) {
+                crate::emitter::system::emit(self, count);
+            }
+
+            pub(crate) fn simulate_step(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                position: glam::Vec2,
+                rotation: f32,
+            ) {
+                crate::emitter::system::simulate_step(self, effect, dt, position, rotation);
+            }
+        }
+    };
+}
+
+planar_fixture!(TestCpuSystem2D, Cpu);
+planar_fixture!(TestGpuSystem2D, Gpu);
+
+impl TestCpuSystem2D {
+    pub(crate) fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {
+        Self {
+            effect,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn particle_count(&self) -> u32 {
+        crate::emitter::system::particle_count(self)
+    }
+
+    pub(crate) fn sub_emitter_particle_count(&self) -> u32 {
+        crate::emitter::system::sub_emitter_particle_count(self)
+    }
+}
+
+pub(crate) fn register_view_2d(world: &mut acacia_ecs::World) {
+    use crate::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
+    register_vfx_view::<TestCpuSystem2D, TestGpuSystem2D>(
+        world,
+        VfxViewDescriptor {
+            camera: |_| VfxViewCamera {
+                position: Vec3::ZERO,
+                facing: Vec3::Z,
+                mask: u32::MAX,
+                depth_view_projection: None,
+            },
+            uniform: |_| None,
+            output_rect: |_, native, _, _| Some(native),
+            emitter_position: |world, entity| {
+                world
+                    .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                    .map_or(Vec3::ZERO, |t| t.position.extend(0.0))
+            },
+            prepare_draw_order: |_| {},
+        },
+    );
+}

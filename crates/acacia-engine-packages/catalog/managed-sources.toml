@@ -738,7 +738,9 @@ files = [
   "Particles2D/CpuParticleSystem2D.cs",
   "Particles2D/GpuParticleSystem2D.cs",
   "Particles2D/Particle2D.cs",
+  "Particles2D/ParticleEventDispatcher2D.cs",
   "Particles2D/ParticleSystem2D.cs",
+  "Particles2D/ParticleSystemNative2D.cs",
   "Enablement/ParticleSystem2D.g.cs",
 ]
 
@@ -759,7 +761,9 @@ files = [
   "Particles3D/CpuParticleSystem3D.cs",
   "Particles3D/GpuParticleSystem3D.cs",
   "Particles3D/Particle3D.cs",
+  "Particles3D/ParticleEventDispatcher3D.cs",
   "Particles3D/ParticleSystem3D.cs",
+  "Particles3D/ParticleSystemNative3D.cs",
   "Enablement/ParticleSystem3D.g.cs",
 ]
 

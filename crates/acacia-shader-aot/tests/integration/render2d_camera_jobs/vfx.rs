@@ -1,10 +1,8 @@
 use super::*;
 use acacia_core::{AssetId, AssetRef};
 use acacia_loader::AssetServer;
-use acacia_vfx::{
-    CpuParticleSystem2D, GpuParticleSystem2D, ParticleColor, ParticleEffect, ParticleValue,
-    VfxPlugin, VfxRenderPlugin,
-};
+use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
+use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use glam::Vec4;
 
 fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, TextureHandle) {
@@ -80,8 +78,10 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             0
         };
         app.add_resource(acacia_app::Time::new());
-        app.add_plugin(VfxPlugin);
-        app.add_plugin(VfxRenderPlugin);
+        app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+        app.add_plugin(acacia_particles2d::ParticlePlugin2D);
+        app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+        app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
         for (index, x, color) in [
             (0, -64.0, Vec4::new(1.0, 0.0, 0.0, 1.0)),
             (1, 64.0, Vec4::new(0.0, 0.0, 1.0, 1.0)),
@@ -200,8 +200,10 @@ fn assert_dimension_viewports(on_gpu: bool) {
         camera.clear_color = [0.0, 0.0, 0.0, 1.0];
     }
     app.add_resource(acacia_app::Time::new());
-    app.add_plugin(VfxPlugin);
-    app.add_plugin(VfxRenderPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    app.add_plugin(acacia_particles2d::ParticlePlugin2D);
+    app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+    app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
     let mut view = camera(
         0,
         [0.5, 0.0, 0.5, 1.0],
@@ -250,11 +252,13 @@ fn assert_dimension_viewports(on_gpu: bool) {
             );
         } else {
             if on_gpu {
-                let mut system = acacia_vfx::GpuParticleSystem3D::from_ref(AssetRef::new(id));
+                let mut system =
+                    acacia_particles3d::GpuParticleSystem3D::from_ref(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             } else {
-                let mut system = acacia_vfx::CpuParticleSystem3D::from_ref(AssetRef::new(id));
+                let mut system =
+                    acacia_particles3d::CpuParticleSystem3D::from_ref(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }
@@ -305,8 +309,10 @@ fn assert_particle_order(on_gpu: bool) {
     };
     let (mut app, output) = particle_app(&gpu, false, 1);
     app.add_resource(acacia_app::Time::new());
-    app.add_plugin(VfxPlugin);
-    app.add_plugin(VfxRenderPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    app.add_plugin(acacia_particles2d::ParticlePlugin2D);
+    app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+    app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
     for (index, x) in [(0, -4.0), (1, 4.0)] {
         spawn_camera(
             &mut app,
@@ -342,7 +348,7 @@ fn assert_particle_order(on_gpu: bool) {
         (-2.0, Vec4::new(1.0, 0.0, 0.0, 0.5)),
         (2.0, Vec4::new(0.0, 0.0, 1.0, 0.5)),
     ] {
-        let params = acacia_vfx::EmitParams2D::new()
+        let params = acacia_particles2d::EmitParams2D::new()
             .with_position(Vec2::new(x, 0.0))
             .with_color(color);
         if on_gpu {
@@ -380,7 +386,7 @@ fn assert_particle_order(on_gpu: bool) {
         );
     }
     let particles = if on_gpu {
-        acacia_vfx::unstable::read_gpu_particles_2d(&app.world, emitter)
+        acacia_particles2d::unstable::read_gpu_particles(&app.world, emitter)
             .expect("the GPU emitter was admitted")
     } else {
         app.world
@@ -459,8 +465,10 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
             .unwrap();
             drop(textures);
             app.add_resource(acacia_app::Time::new());
-            app.add_plugin(VfxPlugin);
-            app.add_plugin(VfxRenderPlugin);
+            app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+            app.add_plugin(acacia_particles2d::ParticlePlugin2D);
+            app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+            app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
             spawn_camera(
                 &mut app,
                 camera(

@@ -90,7 +90,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-rendering2d",
                 "dep:acacia-vfx",
                 "acacia-rendering",
-                "acacia-vfx/particles2d",
+                "dep:acacia-particles2d",
             ],
         ),
         // A pure aggregation package (no owned crate): its facade feature is

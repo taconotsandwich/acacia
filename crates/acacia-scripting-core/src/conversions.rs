@@ -126,24 +126,6 @@ impl From<FfiGCHandle> for GCHandle {
     }
 }
 
-// --- BVec3 ---
-
-impl From<glam::BVec3> for FfiBVec3 {
-    fn from(v: glam::BVec3) -> Self {
-        FfiBVec3 {
-            x: v.x as u8,
-            y: v.y as u8,
-            z: v.z as u8,
-        }
-    }
-}
-
-impl From<FfiBVec3> for glam::BVec3 {
-    fn from(v: FfiBVec3) -> Self {
-        glam::BVec3::new(v.x != 0, v.y != 0, v.z != 0)
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/conversions/mod.rs"]
 mod tests;

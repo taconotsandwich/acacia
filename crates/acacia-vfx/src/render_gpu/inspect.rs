@@ -18,7 +18,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 /// frame, in world space and draw order, read back blocking. `None` while
 /// the emitter holds no device slot. Engine tests only: it stalls the device.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_gpu_pool<C: GpuEmitterComponent>(
+pub fn read_gpu_pool<C: ParticleSystemComponent>(
     world: &World,
     entity: Entity,
 ) -> Option<Vec<crate::Particle<C::Vec>>> {
@@ -26,10 +26,10 @@ fn read_gpu_pool<C: GpuEmitterComponent>(
     let gpu = world.get_resource::<GpuDevice>()?.clone();
     let state = world.get_resource::<GpuParticleState>()?;
     let emitter = world.get_component::<C>(entity)?;
-    let core = emitter.emitter_core();
+    let core = emitter.core();
     let id = GpuEmitterId {
         entity,
-        dimension: C::DIMENSION,
+        dimension: C::Vec::DIMENSION,
         instance: core.gpu.instance,
     };
     let pool = &state.slots.get(&id)?.main.pool;
@@ -60,20 +60,4 @@ fn read_gpu_pool<C: GpuEmitterComponent>(
         out.push(read);
     }
     Some(out)
-}
-
-/// [`read_gpu_pool`] for a 3D emitter.
-#[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
-pub(crate) fn read_gpu_particles(world: &World, entity: Entity) -> Option<Vec<crate::Particle3D>> {
-    read_gpu_pool::<GpuParticleSystem3D>(world, entity)
-}
-
-/// [`read_gpu_pool`] for a 2D emitter: positions and velocities drop the
-/// z the planar kernels keep at zero.
-#[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
-pub(crate) fn read_gpu_particles_2d(
-    world: &World,
-    entity: Entity,
-) -> Option<Vec<crate::Particle2D>> {
-    read_gpu_pool::<GpuParticleSystem2D>(world, entity)
 }

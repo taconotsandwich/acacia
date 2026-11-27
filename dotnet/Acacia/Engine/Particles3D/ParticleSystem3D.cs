@@ -23,17 +23,17 @@ namespace Acacia.Engine.Particles3D;
 /// <para>
 /// Particles draw for the cameras that see the node's
 /// <see cref="RenderLayers"/>. Death, collision and finished events arrive as
-/// <see cref="ParticleDeathEvent"/>, <see cref="ParticleCollisionEvent"/> and
-/// <see cref="ParticleSystemFinishedEvent"/>.
+/// <see cref="ParticleDeathEvent3D"/>, <see cref="ParticleCollisionEvent3D"/> and
+/// <see cref="ParticleSystemFinishedEvent3D"/>.
 /// </para>
 /// </remarks>
 public abstract partial class ParticleSystem3D : Component3D
 {
-    internal ParticleSystem3D(EntityRef entity, byte kind, string typeName)
+    internal ParticleSystem3D(EntityRef entity, byte backend, string typeName)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);
-        Native = new ParticleSystemNative(entity.Inner, kind, typeName);
+        Native = new ParticleSystemNative3D(entity.Inner, backend, typeName);
     }
 
     private protected ParticleSystemNative Native { get; }

@@ -2,6 +2,7 @@
 name = "InputProviderRumble"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
  { name = "device_id", type = "u32" },
  { name = "low", type = "f32" },

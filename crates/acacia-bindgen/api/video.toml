@@ -10,6 +10,7 @@ name = "VideoErrorCategory"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = ["None", "Source", "Unsupported", "Decode", "Empty", "Presentation", "Capacity"]
 
@@ -20,6 +21,7 @@ name = "VideoBackend"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 
@@ -29,6 +31,7 @@ name = "VideoReadiness"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = ["Loading", "Ready", "Failed"]
 
@@ -38,6 +41,7 @@ name = "VideoPlaybackState"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = ["Stopped", "Playing", "Paused"]
 
@@ -48,6 +52,7 @@ name = "VideoFit"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = ["Contain", "Cover", "Stretch", "Native"]
 
@@ -63,6 +68,7 @@ variants = ["Contain", "Cover", "Stretch", "Native"]
 name = "VideoSnapshot"
 kind = "struct"
 generate_ffi = true
+rust_module = "video"
 csharp_name = "FfiVideoSnapshot"
 fields = [
     { name = "surface", type = "u64" },
@@ -117,6 +123,7 @@ name = "VideoEventType"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "video"
 public = true
 variants = [
     "Started",
@@ -136,6 +143,7 @@ variants = [
 name = "VideoEvent"
 kind = "struct"
 generate_ffi = true
+rust_module = "video"
 csharp_name = "FfiVideoEvent"
 fields = [
     { name = "entity", type = "u64" },

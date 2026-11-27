@@ -28,8 +28,7 @@ pub extern "C" fn acacia_mesh_renderer_get(
             .map(|renderer| renderer.clone())
             .map(FfiMeshRenderer::from);
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(pending) =
-                acacia_scripting_core::script_commands::overlay_get_mesh_renderer(e)
+            && let Some(pending) = crate::overlays::overlay_get_mesh_renderer(e)
         {
             if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
                 out.write(renderer);
@@ -78,7 +77,7 @@ pub extern "C" fn acacia_mesh_renderer_set(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            acacia_scripting_core::script_commands::overlay_record_mesh_renderer(
+            crate::overlays::overlay_record_mesh_renderer(
                 e,
                 ffi_mr.material,
                 ffi_mr.sort_order,

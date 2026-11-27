@@ -3,8 +3,6 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Plugin};
-#[cfg(feature = "ffi")]
-use acacia_ecs::{Phase, World};
 use bytes::Bytes;
 use http::header::CONTENT_TYPE;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
@@ -16,13 +14,7 @@ mod lifecycle;
 mod response;
 mod transport;
 
-pub use self::lifecycle::HttpServer;
-
-/// The per-frame managed HTTP pump. It cannot unwind: a panic in a Rust pump
-/// aborts the process, and a C# `UnmanagedCallersOnly` pump already ends the
-/// process on an unhandled exception.
-#[cfg(feature = "ffi")]
-pub type HttpPumpCallback = extern "C" fn() -> u32;
+pub use self::lifecycle::{HttpServer, HttpStartAdmission, install_start_admission};
 
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
@@ -163,8 +155,6 @@ impl Plugin for HttpPlugin {
             "HttpPlugin can install only one HttpServer per World"
         );
         app.add_resource(self.server.clone());
-        #[cfg(feature = "ffi")]
-        app.add_exclusive_system_to_set(Phase::EarlyUpdate, "http_managed_pump", pump_managed_http);
         let server = self.server.clone();
         app.add_shutdown_hook("http-server", move |_world| {
             if server.status().state != HttpServerState::Stopped {
@@ -172,60 +162,6 @@ impl Plugin for HttpPlugin {
             }
             Ok(())
         });
-    }
-}
-
-#[cfg(feature = "ffi")]
-fn pump_managed_http(world: &mut World) {
-    let callback = world
-        .get_resource::<HttpServer>()
-        .and_then(|server| server.pump_callback());
-    let Some(callback) = callback else {
-        return;
-    };
-    let Some(scope) = world
-        .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
-        .map(|scope| *scope)
-    else {
-        tracing::error!("HTTP managed pump requires ScriptDispatchScope");
-        return;
-    };
-    let mut callback_status = None;
-    let scope_result = {
-        let mut pump = |world: &mut World| {
-            let status = acacia_scripting_core::ffi::world_ptr::cross_world(world, || callback());
-            callback_status = Some(status);
-            if status != 0 {
-                acacia_scripting_core::script_fatal::report(
-                    acacia_scripting_core::script_fatal::EngineAccessFatal {
-                        violation:
-                            acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
-                        entity_bits: 0,
-                        script_type_id: 0,
-                        message: format!("HTTP managed pump returned fatal status {status}"),
-                    },
-                );
-            }
-        };
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scope.run(world, &mut pump)))
-    };
-    let accepted = match scope_result {
-        Ok(accepted) => accepted,
-        Err(_) => {
-            if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
-                acacia_scripting_core::managed_dispatch::bail_if_managed_dispatch_failed(world);
-            }
-            tracing::error!("HTTP managed pump panicked");
-            return;
-        }
-    };
-    match callback_status {
-        Some(0) => {}
-        Some(status) => tracing::error!(status, "HTTP managed pump returned an error"),
-        None if accepted => {
-            tracing::error!("HTTP managed pump ScriptDispatchScope omitted the callback");
-        }
-        None => tracing::error!("HTTP managed pump ScriptDispatchScope rejected the callback"),
     }
 }
 

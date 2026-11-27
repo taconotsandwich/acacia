@@ -328,6 +328,7 @@ doc = "Copy explicitly paired device handles; returns the full count."
 name = "FixedActionSample"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "action_id", type = "u64" },
     { name = "button_flags", type = "u8" },
@@ -491,6 +492,7 @@ doc = "Set test provider devices and poll their queued values."
 name = "InputDeviceEvent"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "device_id", type = "u32" },
     { name = "layout_id", type = "u32" },

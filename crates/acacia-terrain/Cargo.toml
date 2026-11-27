@@ -9,7 +9,6 @@ default = []
 dimension-2d = [
     "acacia-ecs?/dimension-2d",
     "acacia-node?/dimension-2d",
-    "acacia-scripting-core?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs?/dimension-3d",
@@ -88,20 +87,6 @@ render-2d = [
 # gate.
 physics-2d = ["terrain2d", "dep:acacia-physics2d"]
 physics-3d = ["terrain3d", "dep:acacia-physics3d"]
-# The terrain domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the terrain packages so the
-# exports reach the program image the managed side resolves `acacia_ffi`
-# against. It does not select a terrain kind: the 3D ABI compiles only
-# together with `terrain3d`, which is all it needs. When rendering is present,
-# tile lifecycle entry points enqueue texture-slot cleanup through the
-# runtime-owned release queue; headless builds omit that queue and carry no
-# render dependency.
-# The `acacia_terrain_editor_*` half is layered on `authoring` rather than folded
-# in here, so a shipped game build carries the sampling ABI without brush tools.
-ffi = [
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -120,7 +105,6 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 earcutr = { version = "=0.5.0", optional = true }
@@ -155,6 +139,3 @@ required-features = ["authoring", "terrain3d"]
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

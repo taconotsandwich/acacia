@@ -1,9 +1,9 @@
 use super::provider_session::{PanelLease, Session, SharedSession};
+use crate::ffi_types::FfiInputProviderRumble;
 use acacia_core::AssetId;
 use acacia_input::provider::{DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
 use acacia_input::{ControlPathInterner, DeviceId};
-use acacia_scripting_core::FfiInputProviderRumble;
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};

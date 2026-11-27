@@ -44,12 +44,9 @@ fn run_frames(
             budget.gpu_budget_bytes
         });
     let cameras = FrameCameras::of(world);
-    #[cfg(feature = "particles3d")]
     let mut mesh_cache = world
         .remove_resource::<MeshSampleDataCache>()
         .unwrap_or_default();
-    #[cfg(not(feature = "particles3d"))]
-    let mut mesh_cache = ();
     state.ring.begin();
     let mut scripts = Vec::with_capacity(frames.len());
     {
@@ -69,7 +66,6 @@ fn run_frames(
             }
         }
     }
-    #[cfg(feature = "particles3d")]
     world.insert_resource(mesh_cache);
     scripts.retain(|script| state.slots.contains_key(&script.id));
     if scripts.is_empty() {

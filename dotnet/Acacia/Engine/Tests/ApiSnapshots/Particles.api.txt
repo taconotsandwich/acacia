@@ -2,13 +2,6 @@ enum Acacia.Engine.Particles.ParticleBackend : byte
     Cpu = 0
     Gpu = 1
 
-readonly struct Acacia.Engine.Particles.ParticleCollisionEvent
-    Node? CollidedNode { get; }
-    Node? Emitter { get; }
-    Vector3 Normal { get; }
-    Vector3 Position { get; }
-    ctor(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
-
 readonly struct Acacia.Engine.Particles.ParticleCollisionEvent2D
     Node? CollidedNode { get; }
     Node? Emitter { get; }
@@ -16,18 +9,25 @@ readonly struct Acacia.Engine.Particles.ParticleCollisionEvent2D
     Vector2 Position { get; }
     ctor(Node? emitter, Vector2 position, Vector2 normal, Node? collidedNode)
 
-readonly struct Acacia.Engine.Particles.ParticleDeathEvent
+readonly struct Acacia.Engine.Particles.ParticleCollisionEvent3D
+    Node? CollidedNode { get; }
     Node? Emitter { get; }
+    Vector3 Normal { get; }
     Vector3 Position { get; }
-    Vector3 Velocity { get; }
-    ctor(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
-    float Lifetime { get; }
+    ctor(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
 
 readonly struct Acacia.Engine.Particles.ParticleDeathEvent2D
     Node? Emitter { get; }
     Vector2 Position { get; }
     Vector2 Velocity { get; }
     ctor(Node? emitter, Vector2 position, Vector2 velocity, float lifetime)
+    float Lifetime { get; }
+
+readonly struct Acacia.Engine.Particles.ParticleDeathEvent3D
+    Node? Emitter { get; }
+    Vector3 Position { get; }
+    Vector3 Velocity { get; }
+    ctor(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
     float Lifetime { get; }
 
 [AssetCatalogType("acacia.vfx.particleeffect")] sealed class Acacia.Engine.Particles.ParticleEffect : Asset
@@ -80,11 +80,11 @@ enum Acacia.Engine.Particles.ParticleStopBehavior : byte
     StopEmitting = 0
     StopEmittingAndClear = 1
 
-readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent
+readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent2D
     Node? Emitter { get; }
     ctor(Node? emitter)
 
-readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent2D
+readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent3D
     Node? Emitter { get; }
     ctor(Node? emitter)
 

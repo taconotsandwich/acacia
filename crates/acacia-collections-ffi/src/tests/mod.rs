@@ -1,7 +1,10 @@
 use super::*;
+use crate::ffi_types::FfiBvhHandle;
+use crate::ffi_types::FfiNearestResult;
+use crate::ffi_types::FfiRayHit;
+use crate::ffi_types::FfiSpatialHandle;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::{FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle};
 use std::mem::MaybeUninit;
 
 fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
@@ -133,7 +136,7 @@ fn collections_outputs_name_a_null_argument() {
         Out::null()
     ));
     assert_eq!(peek_last_error(), "out_handle: null pointer");
-    let handle = acacia_scripting_core::FfiSpatialHandle {
+    let handle = crate::ffi_types::FfiSpatialHandle {
         index: 0,
         generation: 0,
     };

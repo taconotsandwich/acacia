@@ -1,0 +1,340 @@
+fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
+    let backend = match gpu.backend().id {
+        acacia_gpu::BackendId::METAL => acacia_shader_aot::ShaderBackend::Metal,
+        acacia_gpu::BackendId::VULKAN => acacia_shader_aot::ShaderBackend::Ash,
+        acacia_gpu::BackendId::WGPU => acacia_shader_aot::ShaderBackend::Wgpu,
+        backend => panic!("unsupported fixture backend: {backend:?}"),
+    };
+    let library = acacia_shader_aot::build_shader_library(
+        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
+        &[backend],
+    )
+    .unwrap();
+    acacia_gpu::GpuPlugin::insert_device(app, gpu.clone());
+    app.add_resource(acacia_shader::ShaderVariantCache::new(std::sync::Arc::new(
+        library,
+    )));
+}
+
+use acacia_app::{App, FrameExecution, Time};
+use acacia_core::{AssetId, AssetRef};
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, IntoSystem, Phase, System};
+use acacia_particles2d::{
+    CpuParticleSystem2D, GpuParticleSystem2D, ParticleDeathEvent2D, ParticlePlugin2D,
+    ParticleRenderPlugin2D,
+};
+use acacia_particles3d::{
+    CpuParticleSystem3D, GpuParticleSystem3D, ParticleDeathEvent3D, ParticlePlugin3D,
+    ParticleRenderPlugin3D,
+};
+use acacia_vfx::{ParticleEffect, ParticleValue, VfxBudget};
+use glam::{Quat, Vec2, Vec3, Vec4};
+
+fn effect() -> ParticleEffect {
+    let mut effect = ParticleEffect::default();
+    effect.emission.rate_over_time = ParticleValue::constant(0.0);
+    effect.initial.lifetime = ParticleValue::constant(100.0);
+    effect.initial.speed = ParticleValue::constant(0.0);
+    effect.lifecycle.max_particles = 1000;
+    effect
+}
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_resource(Time::new());
+    app.add_plugin(ParticlePlugin3D);
+    app.add_plugin(ParticlePlugin2D);
+    app
+}
+
+#[test]
+fn every_backend_and_dimension_counts_without_a_transform() {
+    let effect = effect();
+    let mut app = app();
+    let mut cpu3 = CpuParticleSystem3D::default();
+    cpu3.emit(2);
+    cpu3.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    let mut cpu2 = CpuParticleSystem2D::default();
+    cpu2.emit(3);
+    cpu2.simulate_step(&effect, 0.25, Vec2::ZERO, 0.0);
+    let mut gpu3 = GpuParticleSystem3D::default();
+    gpu3.emit(4);
+    gpu3.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    let mut gpu2 = GpuParticleSystem2D::default();
+    gpu2.emit(5);
+    gpu2.simulate_step(&effect, 0.25, Vec2::ZERO, 0.0);
+    let entity = app.world.spawn();
+    app.world.add_component(entity, cpu3);
+    app.world.add_component(entity, cpu2);
+    app.world.add_component(entity, gpu3);
+    app.world.add_component(entity, gpu2);
+    app.add_resource(VfxBudget::with_global_budget(15));
+    app.world.resource_mut::<VfxBudget>().begin_frame();
+    macro_rules! account {
+        ($component:ty) => {
+            let mut system =
+                acacia_vfx::unstable::component_kit::vfx_budget_account::<$component>.into_system();
+            system.initialize(&mut app.world);
+            system.run(&mut app.world);
+        };
+    }
+    account!(CpuParticleSystem3D);
+    account!(GpuParticleSystem3D);
+    account!(CpuParticleSystem2D);
+    account!(GpuParticleSystem2D);
+    assert_eq!(app.world.resource::<VfxBudget>().frame_remaining(), 1);
+}
+
+fn load_effect(app: &mut App, effect: &ParticleEffect) -> AssetId {
+    let id = AssetId::new();
+    let bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(effect).unwrap()).unwrap();
+    let handle = app
+        .world
+        .resource::<acacia_loader::AssetServer>()
+        .load_from_bytes::<ParticleEffect>(id, &bytes);
+    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    id
+}
+
+#[test]
+fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
+    for gpu_first in [false, true] {
+        let mut app = app();
+        let gpu = if gpu_first {
+            let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+                return;
+            };
+            install_gpu(&mut app, &gpu);
+            Some(gpu)
+        } else {
+            None
+        };
+        app.world
+            .register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.add_resource(VfxBudget::with_global_budget(7));
+        let mut effect = effect();
+        effect.emission.rate_over_time = ParticleValue::constant(100.0);
+        let id = load_effect(&mut app, &effect);
+        let first = app.world.spawn();
+        if gpu_first {
+            app.world
+                .add_component(first, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
+        } else {
+            app.world
+                .add_component(first, CpuParticleSystem3D::from_ref(AssetRef::new(id)));
+        }
+        app.world.add_component(first, GlobalTransform3D::default());
+        let second = app.world.spawn();
+        app.world
+            .add_component(second, CpuParticleSystem2D::from_ref(AssetRef::new(id)));
+        app.world
+            .add_component(second, GlobalTransform2D::default());
+        for frame in 0..3 {
+            app.world
+                .resource_mut::<Time>()
+                .advance_seconds_before_schedule(0.25);
+            app.run_frame(FrameExecution::UpdateOnly);
+            if gpu.is_some() {
+                acacia_vfx::unstable::run_gpu_particles(&mut app.world);
+            }
+            assert_eq!(
+                app.world.resource::<VfxBudget>().frame_remaining(),
+                0,
+                "frame {frame}, gpu {gpu_first}"
+            );
+            assert_eq!(
+                app.world
+                    .get_component::<CpuParticleSystem2D>(second)
+                    .unwrap()
+                    .particle_count(),
+                0
+            );
+            if !gpu_first {
+                assert_eq!(
+                    app.world
+                        .get_component::<CpuParticleSystem3D>(first)
+                        .unwrap()
+                        .particle_count(),
+                    7
+                );
+            }
+            if frame == 0 {
+                app.world.set_active(first, false);
+                app.world.remove_component::<GlobalTransform3D>(first);
+            }
+        }
+    }
+}
+
+#[test]
+fn each_dimension_publishes_its_own_event_type() {
+    let mut app = app();
+    app.world
+        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let mut effect = effect();
+    effect.events.death = true;
+    let id = load_effect(&mut app, &effect);
+    let entity = app.world.spawn();
+    let mut planar = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+    planar.emit_with(
+        1,
+        acacia_particles2d::EmitParams2D::new()
+            .with_position(Vec2::ONE)
+            .with_velocity(Vec2::ZERO)
+            .with_lifetime(0.25),
+    );
+    let mut spatial = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+    spatial.emit_with(
+        1,
+        acacia_particles3d::EmitParams3D::new()
+            .with_position(Vec3::ONE)
+            .with_velocity(Vec3::ZERO)
+            .with_lifetime(0.5),
+    );
+    app.world.add_component(entity, planar);
+    app.world.add_component(entity, spatial);
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+    app.world
+        .add_component(entity, GlobalTransform3D::default());
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.5);
+    app.run_frame(FrameExecution::UpdateOnly);
+    app.world.swap_events();
+    let planar = app.world.read_events::<ParticleDeathEvent2D>().unwrap();
+    let spatial = app.world.read_events::<ParticleDeathEvent3D>().unwrap();
+    assert_eq!(planar.len(), 1);
+    assert_eq!(spatial.len(), 1);
+    assert_eq!(planar[0].emitter, entity);
+    assert_eq!(spatial[0].emitter, entity);
+    assert_eq!(planar[0].position, Vec2::ONE);
+    assert_eq!(spatial[0].position, Vec3::ONE);
+    assert_eq!(planar[0].lifetime, 0.25);
+    assert_eq!(spatial[0].lifetime, 0.5);
+}
+
+#[test]
+fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = app();
+    install_gpu(&mut app, &gpu);
+    app.add_plugin(acacia_render::RenderCorePlugin);
+    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_plugin(ParticleRenderPlugin3D);
+    app.add_plugin(ParticleRenderPlugin2D);
+    app.add_resource(acacia_render::ScreenSize {
+        width: 64,
+        height: 64,
+    });
+    app.add_resource(acacia_render2d::PixelsPerUnit(1.0));
+    app.world
+        .register_component::<acacia_render2d::Camera2D>("Camera2D");
+    app.world
+        .register_component::<acacia_render3d::Camera3D>("Camera3D");
+    app.world
+        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let camera = app.world.spawn();
+    app.world
+        .add_component(camera, acacia_render2d::Camera2D::default());
+    app.world
+        .add_component(camera, acacia_render3d::Camera3D::default());
+    app.world
+        .add_component(camera, GlobalTransform2D::default());
+    app.world
+        .add_component(camera, GlobalTransform3D::default());
+    let target = acacia_render::FrameTargetDescriptor::game_view(64, 64)
+        .with_debug_readback()
+        .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+    app.add_resource(target.clone());
+    app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+    let mut red = effect();
+    red.initial.color = acacia_vfx::ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+    red.initial.size = ParticleValue::constant(4.0);
+    let mut green = effect();
+    green.initial.color = acacia_vfx::ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
+    green.initial.size = ParticleValue::constant(16.0);
+    let red_id = load_effect(&mut app, &red);
+    let green_id = load_effect(&mut app, &green);
+    let entity = app.world.spawn();
+    let mut cpu3 = CpuParticleSystem3D::from_ref(AssetRef::new(red_id));
+    cpu3.emit_with(
+        1,
+        acacia_particles3d::EmitParams3D::new()
+            .with_position(Vec3::new(0.0, 0.0, 5.0))
+            .with_velocity(Vec3::ZERO),
+    );
+    cpu3.simulate_step(&red, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    let mut cpu2 = CpuParticleSystem2D::from_ref(AssetRef::new(green_id));
+    cpu2.emit_with(
+        1,
+        acacia_particles2d::EmitParams2D::new()
+            .with_position(Vec2::ZERO)
+            .with_velocity(Vec2::ZERO),
+    );
+    cpu2.simulate_step(&green, 0.25, Vec2::ZERO, 0.0);
+    app.world.add_component(entity, cpu3);
+    app.world.add_component(entity, cpu2);
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+    app.world
+        .add_component(entity, GlobalTransform3D::default());
+    for (order3, order2, green) in [(0, 0, true), (1, 0, false), (0, 1, true)] {
+        app.world
+            .get_component_mut::<CpuParticleSystem3D>(entity)
+            .unwrap()
+            .sorting_order = order3;
+        app.world
+            .get_component_mut::<CpuParticleSystem2D>(entity)
+            .unwrap()
+            .sorting_order = order2;
+        app.run_frame(FrameExecution::UpdateAndRender);
+        assert!(
+            target.render_result().is_ok(),
+            "{:?}",
+            target.render_result()
+        );
+        let textures = app.world.resource::<acacia_gpu::TextureStore>();
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(target.texture).unwrap(),
+            64,
+            64,
+        ));
+        let pixel = &pixels[(32 * 64 + 32) * 4..(32 * 64 + 32) * 4 + 4];
+        assert_eq!(
+            pixel,
+            if green {
+                &[0, 255, 0, 255]
+            } else {
+                &[255, 0, 0, 255]
+            },
+            "3D order {order3}, 2D order {order2}"
+        );
+        assert_eq!(
+            app.world
+                .get_component::<CpuParticleSystem2D>(entity)
+                .unwrap()
+                .particle_count(),
+            1
+        );
+        assert_eq!(
+            app.world
+                .get_component::<CpuParticleSystem3D>(entity)
+                .unwrap()
+                .particle_count(),
+            1
+        );
+    }
+}
+
+mod downlevel_storage_buffers;

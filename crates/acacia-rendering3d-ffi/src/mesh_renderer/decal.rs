@@ -1,9 +1,9 @@
+use crate::overlays::PendingDecal;
 use acacia_core::AssetId;
 use acacia_render3d::{Decal, DecalChannels};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::PendingDecal;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// FFI-safe decal component.
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) ->
             return StatusCode::EntityDead;
         }
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(pending) = acacia_scripting_core::script_commands::overlay_get_decal(e)
+            && let Some(pending) = crate::overlays::overlay_get_decal(e)
         {
             out.write(ffi_from_pending_decal(&pending));
             return StatusCode::Ok;
@@ -128,10 +128,7 @@ pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) ->
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            acacia_scripting_core::script_commands::overlay_record_decal(
-                e,
-                pending_decal_from_ffi(&ffi_decal),
-            );
+            crate::overlays::overlay_record_decal(e, pending_decal_from_ffi(&ffi_decal));
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::Render3dCommand::SetDecal {
                     entity: e,

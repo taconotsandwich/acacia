@@ -12,7 +12,7 @@ namespace Acacia.Engine.Tests;
 /// cover the API shape and the validation that runs before the native call;
 /// the cell reads, writes, conversions and raycasts through a live world are
 /// covered by the Rust FFI tests in
-/// <c>crates/acacia-tilemap/tests/integration/tilemap3d_ffi.rs</c>.
+/// <c>crates/acacia-tilemap3d-ffi/tests/integration/tilemap3d_ffi.rs</c>.
 /// </summary>
 public class Tilemap3DApiTests
 {

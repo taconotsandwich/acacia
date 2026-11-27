@@ -7,13 +7,13 @@ use std::sync::{LazyLock, Weak};
 static OUTPUTS: LazyLock<Mutex<HashMap<u64, Weak<OutputState>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub(crate) fn register(state: &Arc<OutputState>) {
+pub fn register(state: &Arc<OutputState>) {
     OUTPUTS
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .insert(state.id, Arc::downgrade(state));
 }
-pub(crate) fn resolve(id: u64) -> Result<Arc<OutputState>, TweenError> {
+pub fn resolve(id: u64) -> Result<Arc<OutputState>, TweenError> {
     let weak = OUTPUTS
         .lock()
         .unwrap_or_else(|p| p.into_inner())

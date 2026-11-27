@@ -1,0 +1,33 @@
+use acacia_physics2d::{PhysicsQuery2D, PhysicsWorld2D, QueryTriggerMode2D};
+use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
+use glam::Vec3;
+
+pub(crate) struct PhysicsCollisionProvider2D<'a> {
+    pub(crate) world: &'a PhysicsWorld2D,
+}
+
+impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
+        let origin = prev.truncate();
+        let delta = curr.truncate() - origin;
+        let max_distance = delta.length();
+        if max_distance <= 1.0e-6 || !max_distance.is_finite() {
+            return None;
+        }
+        let hit = self.world.raycast(
+            origin,
+            delta / max_distance,
+            max_distance,
+            PhysicsQuery2D {
+                layers: Some(layers),
+                trigger_mode: QueryTriggerMode2D::Collide,
+                ignore: None,
+            },
+        )?;
+        Some(CollisionHit::new(
+            hit.point.extend(0.0),
+            hit.normal.extend(0.0),
+            Some(hit.entity),
+        ))
+    }
+}

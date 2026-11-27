@@ -1,7 +1,7 @@
 use std::sync::Arc;
 #[cfg(feature = "ffi")]
-pub(crate) mod bindings;
-pub(crate) mod ease;
+pub mod bindings;
+pub mod ease;
 
 use acacia_core::{ComponentTypeId, Entity};
 use serde::Deserialize;
@@ -114,7 +114,7 @@ impl WireSettings {
     }
 }
 
-pub(crate) fn cycle_mode(value: u8) -> Result<TweenCycleMode, TweenError> {
+pub fn cycle_mode(value: u8) -> Result<TweenCycleMode, TweenError> {
     match value {
         0 => Ok(TweenCycleMode::Restart),
         1 => Ok(TweenCycleMode::Yoyo),
@@ -124,7 +124,7 @@ pub(crate) fn cycle_mode(value: u8) -> Result<TweenCycleMode, TweenError> {
     }
 }
 
-pub(crate) fn conflict_policy(value: u8) -> Result<TweenConflictPolicy, TweenError> {
+pub fn conflict_policy(value: u8) -> Result<TweenConflictPolicy, TweenError> {
     match value {
         0 => Ok(TweenConflictPolicy::Replace),
         1 => Ok(TweenConflictPolicy::Reject),
@@ -133,7 +133,7 @@ pub(crate) fn conflict_policy(value: u8) -> Result<TweenConflictPolicy, TweenErr
     }
 }
 
-pub(crate) fn transform_property(value: u8) -> Result<TransformProperty, TweenError> {
+pub fn transform_property(value: u8) -> Result<TransformProperty, TweenError> {
     Ok(match value {
         0 => TransformProperty::LocalPosition2D,
         1 => TransformProperty::LocalPosition3D,
@@ -151,7 +151,7 @@ pub(crate) fn transform_property(value: u8) -> Result<TransformProperty, TweenEr
     })
 }
 
-pub(crate) fn clock(value: u8) -> Result<TweenClock, TweenError> {
+pub fn clock(value: u8) -> Result<TweenClock, TweenError> {
     match value {
         0 => Ok(TweenClock::Scaled),
         1 => Ok(TweenClock::Unscaled),
@@ -160,7 +160,7 @@ pub(crate) fn clock(value: u8) -> Result<TweenClock, TweenError> {
     }
 }
 
-pub(crate) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
+pub fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
     match value {
         0 => Ok(TweenUpdatePhase::Update),
         1 => Ok(TweenUpdatePhase::FixedUpdate),
@@ -296,7 +296,7 @@ impl WireTarget {
     }
 }
 
-pub(crate) fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
+pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
     if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
         return Err(TweenError::InvalidComposition);
     }

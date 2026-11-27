@@ -107,39 +107,6 @@ texture = "{texture_id}"
     assert_eq!(ctx.dependencies, vec![texture_id]);
 }
 
-#[cfg(feature = "particles3d")]
-#[test]
-fn registers_render_and_shape_meshes_as_dependencies() {
-    let render_mesh = AssetId::new();
-    let shape_mesh = AssetId::new();
-    let (effect, ctx) = load(&format!(
-        r#"
-schema = 1
-
-[shape]
-type = "MeshSurface"
-mesh = "{shape_mesh}"
-
-[render]
-mode = "Mesh"
-mesh = "{render_mesh}"
-"#,
-    ));
-    let effect = effect.expect("effect with meshes should load");
-    assert_eq!(effect.render.mode, RenderMode::Mesh);
-    assert_eq!(effect.render.mesh.id(), render_mesh);
-    assert_eq!(ctx.dependencies, vec![render_mesh, shape_mesh]);
-}
-
-#[cfg(feature = "particles3d")]
-#[test]
-fn omitted_mesh_is_not_a_dependency() {
-    let (effect, ctx) = load("schema = 1\n[render]\nmode = \"Mesh\"\n");
-    let effect = effect.expect("effect without mesh should load");
-    assert!(effect.render.mesh.is_nil());
-    assert!(ctx.dependencies.is_empty());
-}
-
 #[test]
 fn registers_sub_emitter_children_as_dependencies() {
     let texture_id = AssetId::new();

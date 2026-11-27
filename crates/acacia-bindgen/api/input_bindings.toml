@@ -2,6 +2,7 @@
 name = "InputBindingKey"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
@@ -15,6 +16,7 @@ fields = [
 name = "InputBindingState"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "index", type = "u32" },
     { name = "path", type = "u32" },
@@ -29,6 +31,7 @@ fields = [
 name = "InputOverrideSummary"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "toml", type = "u32" },
     { name = "count", type = "i32" },
@@ -39,6 +42,7 @@ fields = [
 name = "InputBindingOverrideIssue"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "key", type = "u32" },
     { name = "reason", type = "u32" },
@@ -48,6 +52,7 @@ fields = [
 name = "InputRebindState"
 kind = "struct"
 generate_ffi = true
+rust_module = "input"
 fields = [
     { name = "status", type = "u8" },
     { name = "candidate", type = "u32" },

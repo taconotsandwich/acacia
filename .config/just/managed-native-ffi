@@ -86,7 +86,7 @@ for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3
     runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
 done
 
-stage acacia_http -p acacia-http-cdylib --features acacia-http/ffi
+stage acacia_http -p acacia-http-cdylib
 stage acacia_net -p acacia-net-cdylib --features acacia-net/ffi
 if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \

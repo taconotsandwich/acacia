@@ -24,14 +24,6 @@ runtime = [
     "acacia-node/dimension-3d",
     "dep:serde",
 ]
-# The water domain's C ABI for the managed bridge. acacia-runtime turns it on
-# with the acacia-water package so the exports reach the program image the
-# managed side resolves `acacia_ffi` against.
-ffi = [
-    "runtime",
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-]
 # The water pushing 3D rigid bodies that carry a Buoyancy. Off unless the
 # acacia-physics3d engine package weakly re-enables it, so the water package
 # alone does not drag in the physics crates.
@@ -65,7 +57,6 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }
 
@@ -77,12 +68,5 @@ pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
 
-[[test]]
-name = "integration"
-required-features = ["ffi"]
-
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

@@ -56,8 +56,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
             return usize::MAX;
         }
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(shape) =
-                acacia_scripting_core::script_commands::overlay_get_shadow_caster2d(e)
+            && let Some(shape) = crate::overlays::overlay_get_shadow_caster2d(e)
         {
             return write_shape(&shape, out);
         }
@@ -101,10 +100,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(
-            e,
-            new_shape.clone(),
-        );
+        crate::overlays::overlay_record_shadow_caster2d(e, new_shape.clone());
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,
@@ -146,7 +142,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(e, Vec::new());
+        crate::overlays::overlay_record_shadow_caster2d(e, Vec::new());
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,

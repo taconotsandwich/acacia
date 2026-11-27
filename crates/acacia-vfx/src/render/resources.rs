@@ -3,17 +3,9 @@
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
-enum VfxEmitterView {
-    #[cfg(feature = "particles3d")]
-    ThreeD,
-    #[cfg(feature = "particles2d")]
-    TwoD,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 struct EmitterKey {
     entity: Entity,
-    view: VfxEmitterView,
+    view: std::cmp::Reverse<ParticleDimension>,
     /// Whether the key names the node's GPU system of this dimension rather
     /// than its CPU one: a node may carry both.
     gpu: bool,
@@ -26,44 +18,23 @@ struct EmitterKey {
 
 impl EmitterKey {
     /// The same buffer of the node's GPU system.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     fn on_gpu(self) -> Self {
         Self { gpu: true, ..self }
     }
 
-    #[cfg(feature = "particles3d")]
-    fn three_d(entity: Entity) -> Self {
+    fn new(entity: Entity, dimension: ParticleDimension) -> Self {
         Self {
             entity,
-            view: VfxEmitterView::ThreeD,
+            view: std::cmp::Reverse(dimension),
             gpu: false,
             sub: None,
         }
     }
 
-    #[cfg(feature = "particles3d")]
-    fn three_d_sub(entity: Entity, index: u32) -> Self {
+    fn with_sub(self, index: u32) -> Self {
         Self {
             sub: Some(index),
-            ..Self::three_d(entity)
-        }
-    }
-
-    #[cfg(feature = "particles2d")]
-    fn two_d(entity: Entity) -> Self {
-        Self {
-            entity,
-            view: VfxEmitterView::TwoD,
-            gpu: false,
-            sub: None,
-        }
-    }
-
-    #[cfg(feature = "particles2d")]
-    fn two_d_sub(entity: Entity, index: u32) -> Self {
-        Self {
-            sub: Some(index),
-            ..Self::two_d(entity)
+            ..self
         }
     }
 }
@@ -191,10 +162,8 @@ pub struct VfxRenderResources {
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
     /// The GPU draw pipelines, built the first frame a GPU pool draws.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     gpu_pipelines: GpuPipelinesState,
     /// This frame's GPU pool draws, keyed like the CPU entries.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
     /// The keys drawn this frame, in draw order (see [`compare_draws`]).
     /// The draw loops walk this list rather than the map, whose iteration
@@ -280,9 +249,7 @@ impl VfxRenderResources {
             default_texture_bind_group,
             texture_bind_groups: HashMap::new(),
             emitter_instances: HashMap::new(),
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu_pipelines: GpuPipelinesState::default(),
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu_draws: HashMap::new(),
             draw_order: Vec::new(),
             color_format,
@@ -386,7 +353,6 @@ impl VfxRenderResources {
     /// The mesh whose vertices are currently uploaded for `key`, if any. The
     /// upload phase compares this against the mesh the effect authors so a
     /// static mesh is written to the GPU once, not once per frame.
-    #[cfg(feature = "particles3d")]
     fn geometry_source(&self, key: EmitterKey) -> Option<AssetId> {
         self.emitter_instances
             .get(&key)

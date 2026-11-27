@@ -7,23 +7,21 @@ fn effect_with_cap(max_particles: u32) -> ParticleEffect {
 }
 
 /// The cap `emitter` runs `effect` with.
-fn cap(emitter: &CpuParticleSystem3D, effect: &ParticleEffect) -> u32 {
+fn cap(emitter: &TestCpuSystem, effect: &ParticleEffect) -> u32 {
     emitter.capacity_for(effect.lifecycle.max_particles)
 }
 
 #[test]
 fn default_emitter_takes_its_cap_from_the_effect() {
-    let emitter = CpuParticleSystem3D::default();
+    let emitter = TestCpuSystem::default();
     assert_eq!(emitter.max_particles, 0, "0 means: use the effect's cap");
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 48);
 }
 
 #[test]
 fn a_non_zero_component_cap_overrides_the_effect() {
-    let mut emitter = CpuParticleSystem3D {
-        max_particles: 12,
-        ..Default::default()
-    };
+    let mut emitter = TestCpuSystem::default();
+    emitter.max_particles = 12;
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 12);
     // Overriding upward is allowed too: the component is the instance's say.
     emitter.max_particles = 96;
@@ -33,7 +31,7 @@ fn a_non_zero_component_cap_overrides_the_effect() {
 #[test]
 fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
     let effect = effect_with_cap(5);
-    let mut emitter = CpuParticleSystem3D::default();
+    let mut emitter = TestCpuSystem::default();
     emitter.emit(20);
     emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 5);
@@ -43,21 +41,21 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
 #[test]
 fn a_node_file_without_max_particles_deserializes_to_the_effect_cap() {
     // Older node files omit the field: it must not mean "zero particles".
-    let mut authored = CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new()));
+    let mut authored = TestCpuSystem::from_ref(AssetRef::new(AssetId::new()));
     authored.max_particles = 7;
     let mut document = serde_json::to_value(&authored).expect("serialize");
     document
         .as_object_mut()
         .expect("emitter serializes as a table")
         .remove("max_particles");
-    let emitter: CpuParticleSystem3D = serde_json::from_value(document).expect("deserialize");
+    let emitter: TestCpuSystem = serde_json::from_value(document).expect("deserialize");
     assert_eq!(emitter.max_particles, 0);
     assert_eq!(cap(&emitter, &effect_with_cap(300)), 300);
 }
 
 #[test]
 fn every_clear_moves_the_clear_generation_on() {
-    let mut emitter = GpuParticleSystem3D::default();
+    let mut emitter = TestGpuSystem::default();
     let start = emitter.clear_generation();
     emitter.clear();
     assert_eq!(emitter.clear_generation(), start.wrapping_add(1));
@@ -83,9 +81,9 @@ fn filling_effect(max_particles: u32) -> ParticleEffect {
 #[test]
 fn a_write_keeps_the_first_capped_particles() {
     let effect = effect_with_cap(10);
-    let mut emitter = CpuParticleSystem3D::default();
-    let particles: Vec<Particle3D> = (0..100)
-        .map(|i| Particle3D::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 50.0))
+    let mut emitter = TestCpuSystem::default();
+    let particles: Vec<TestParticle> = (0..100)
+        .map(|i| TestParticle::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 50.0))
         .collect();
     assert_eq!(
         emitter.write_particles(&particles),
@@ -110,7 +108,7 @@ fn a_write_keeps_the_first_capped_particles() {
 #[test]
 fn raising_the_cap_while_full_keeps_every_particle() {
     let effect = filling_effect(5);
-    let mut emitter = CpuParticleSystem3D::default();
+    let mut emitter = TestCpuSystem::default();
     emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 5, "10 asked for, 5 fit");
     let seeds = emitter.particles().seeds().to_vec();
@@ -124,7 +122,7 @@ fn raising_the_cap_while_full_keeps_every_particle() {
 #[test]
 fn lowering_the_cap_drains_without_killing() {
     let effect = filling_effect(20);
-    let mut emitter = CpuParticleSystem3D::default();
+    let mut emitter = TestCpuSystem::default();
     emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 20);
 

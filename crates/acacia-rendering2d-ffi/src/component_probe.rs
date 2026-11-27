@@ -22,9 +22,8 @@ pub(crate) fn exists(
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
     match kind {
         32 => component_exists!(32, acacia_render2d::SpriteRenderer, {
-            use acacia_scripting_core::script_commands::{
-                is_deferred, overlay_get_sprite_renderer,
-            };
+            use crate::overlays::overlay_get_sprite_renderer;
+            use acacia_scripting_core::script_commands::is_deferred;
 
             is_deferred()
                 .then(|| overlay_get_sprite_renderer(entity))

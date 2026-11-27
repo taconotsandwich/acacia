@@ -46,10 +46,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::create_dir_all(dir)?;
         let outputs = rust_outputs(model);
         for (name, content) in &outputs {
-            std::fs::write(dir.join(name), content)?;
-        }
-        for (name, _) in &outputs {
-            eprintln!("Wrote {}", dir.join(name).display());
+            let path = rust_output_path(&api_root, dir, name);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&path, content)?;
+            eprintln!("Wrote {}", path.display());
         }
     }
 
@@ -218,7 +220,22 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
     api
 }
 
-/// The Rust outputs, by file name, in the order `--rust-out` writes them.
+fn rust_output_path(api_root: &Path, rust_out: &Path, name: &str) -> PathBuf {
+    if let Some(package) = name
+        .strip_prefix("ffi_types_")
+        .and_then(|name| name.strip_suffix(".rs"))
+        .filter(|package| *package != "audio")
+    {
+        return api_root
+            .join("crates")
+            .join(format!("acacia-{package}-ffi"))
+            .join("src")
+            .join(name);
+    }
+    rust_out.join(name)
+}
+
+/// The Rust outputs, by file name, in write order.
 fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
     use acacia_bindgen::emit_rust;
     [
@@ -287,7 +304,7 @@ fn expected_outputs(model: &ApiModel, timeline: &TimelineApi) -> Vec<(PathBuf, S
     let rust_dir = Path::new(RUST_OUTPUT_DIR);
     let mut expected: Vec<(PathBuf, String)> = rust_outputs(model)
         .into_iter()
-        .map(|(name, content)| (rust_dir.join(name), content))
+        .map(|(name, content)| (rust_output_path(Path::new(""), rust_dir, &name), content))
         .collect();
     expected.push((
         rust_dir.join(HEADER_NAME),

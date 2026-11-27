@@ -34,7 +34,7 @@ impl core::fmt::Display for TweenError {
 
 impl std::error::Error for TweenError {}
 
-pub(crate) fn validate_time(value: f64) -> Result<(), TweenError> {
+pub fn validate_time(value: f64) -> Result<(), TweenError> {
     if value.is_finite() && value >= 0.0 {
         Ok(())
     } else {

@@ -55,7 +55,7 @@ path="Keyboard/Space"
         .resource_mut::<InputResource>()
         .set_provider(Box::new(provider));
     app.update();
-    let mut state = acacia_scripting_core::FfiInputRebindState {
+    let mut state = crate::ffi_types::FfiInputRebindState {
         status: 0,
         candidate: 0,
         swapped: super::super::bindings::empty_key(),

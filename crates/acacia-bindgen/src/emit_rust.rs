@@ -287,8 +287,13 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_environment") {
         return Some("acacia-environment3d");
     }
-    if name.starts_with("acacia_particle") {
-        return Some("internal-particles");
+    if let Some(rest) = name.strip_prefix("acacia_particle_") {
+        if rest.starts_with("system2d_") || rest.ends_with("2d_events_read") {
+            return Some("acacia-particles2d");
+        }
+        if rest.starts_with("system3d_") || rest.ends_with("3d_events_read") {
+            return Some("acacia-particles3d");
+        }
     }
     if name.starts_with("acacia_water") {
         return Some("acacia-water");

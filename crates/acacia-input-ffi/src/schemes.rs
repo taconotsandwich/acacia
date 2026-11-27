@@ -1,7 +1,8 @@
 use super::user_access::{read_user, write_user};
+use crate::ffi_types::FfiSchemeChange;
 use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiSchemeChange, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.

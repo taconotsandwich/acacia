@@ -2,12 +2,15 @@ pub mod camera;
 pub mod commands;
 mod component_probe;
 pub mod light;
+pub mod line_renderer;
 mod loaded_assets;
 pub mod material;
 pub mod mesh;
 pub mod mesh_renderer;
+pub mod overlays;
 mod registration;
 mod render_pipeline;
+pub mod trail_renderer;
 use camera::{
     acacia_camera3d_add_overlay, acacia_camera3d_clear_overlays, acacia_camera3d_cut,
     acacia_camera3d_get, acacia_camera3d_get_convergence, acacia_camera3d_get_culling_mask,
@@ -21,6 +24,15 @@ use light::{
     acacia_probe_volume_data_values, acacia_probe_volume_get, acacia_probe_volume_set,
     acacia_reflection_probe_data_values, acacia_reflection_probe_get,
     acacia_reflection_probe_request_capture, acacia_reflection_probe_set,
+};
+use line_renderer::{
+    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment,
+    acacia_line_renderer3d_set_corner_vertices, acacia_line_renderer3d_set_end_cap_vertices,
+    acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
+    acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
+    acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
+    acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
+    acacia_line_renderer3d_set_use_world_space,
 };
 use material::{
     acacia_material_create_lit, acacia_material_create_pbr, acacia_material_create_stylized,
@@ -54,6 +66,12 @@ use mesh_renderer::{
     acacia_skinned_mesh_renderer_set_skin_matrices,
 };
 pub use registration::register;
+use trail_renderer::{
+    acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
+    acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
+    acacia_trail_renderer3d_set_min_vertex_distance, acacia_trail_renderer3d_set_start_color,
+    acacia_trail_renderer3d_set_start_width, acacia_trail_renderer3d_set_time,
+};
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "rendering3d",
@@ -84,6 +102,19 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_reflection_probe_set,
         acacia_reflection_probe_request_capture,
         acacia_reflection_probe_data_values,
+        acacia_line_renderer3d_get_position,
+        acacia_line_renderer3d_set_alignment,
+        acacia_line_renderer3d_set_corner_vertices,
+        acacia_line_renderer3d_set_end_cap_vertices,
+        acacia_line_renderer3d_set_end_color,
+        acacia_line_renderer3d_set_end_width,
+        acacia_line_renderer3d_set_point_count,
+        acacia_line_renderer3d_set_position,
+        acacia_line_renderer3d_set_positions,
+        acacia_line_renderer3d_set_start_color,
+        acacia_line_renderer3d_set_start_width,
+        acacia_line_renderer3d_set_texture_mode,
+        acacia_line_renderer3d_set_use_world_space,
         acacia_material_get_tiling,
         acacia_material_set_tiling,
         acacia_material_get_offset,
@@ -137,6 +168,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_skinned_mesh_renderer_get_skin_matrix_count,
         acacia_skinned_mesh_renderer_set_skin_influences,
         acacia_skinned_mesh_renderer_get_skin_influence_count,
+        acacia_trail_renderer3d_set_autodestruct,
+        acacia_trail_renderer3d_set_emitting,
+        acacia_trail_renderer3d_set_end_color,
+        acacia_trail_renderer3d_set_end_width,
+        acacia_trail_renderer3d_set_min_vertex_distance,
+        acacia_trail_renderer3d_set_start_color,
+        acacia_trail_renderer3d_set_start_width,
+        acacia_trail_renderer3d_set_time,
     ],
 }
 
@@ -151,3 +190,11 @@ mod loaded_assets_tests;
 #[cfg(test)]
 #[path = "tests/catalog.rs"]
 mod catalog_tests;
+
+#[cfg(test)]
+#[path = "tests/overlays.rs"]
+mod overlay_tests;
+
+pub mod ffi_types {
+    include!("ffi_types_rendering3d.rs");
+}

@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 use std::mem::MaybeUninit;
 
+use crate::ffi_types::{FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent, FfiVideoEventType};
 use acacia_scripting_core::abi::{copy_exact, out_slice, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::{
-    FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent, FfiVideoEventType, report,
-};
+use acacia_scripting_core::{FfiEntity, report};
 use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
 use super::video_abi::{VIDEO_ABI_V1, require_video_abi};

@@ -1,11 +1,11 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
+use crate::ffi_types::FfiRagdollBone;
 use acacia_animation3d::components::SkeletonRef;
 use acacia_animation3d::ragdoll::{RagdollBone, RagdollControl, RagdollMapping, RagdollPhase};
 use acacia_animation3d::{AnimationUpdateMode, Animator3D, BoneTransform};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::FfiRagdollBone;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 fn error(status: StatusCode, message: impl AsRef<str>) -> StatusCode {

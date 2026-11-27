@@ -18,9 +18,9 @@ fn keys(entries: &[(EmitterKey, DrawRank)]) -> Vec<EmitterKey> {
 
 #[test]
 fn unsorted_emitters_draw_first_in_a_stable_key_order() {
-    let a = EmitterKey::three_d(Entity::new(4, 0));
-    let b = EmitterKey::three_d(Entity::new(1, 0));
-    let c = EmitterKey::three_d_sub(Entity::new(1, 0), 0);
+    let a = EmitterKey::new(Entity::new(4, 0), ParticleDimension::D3);
+    let b = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
+    let c = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3).with_sub(0);
     let mut first = vec![(a, rank(None)), (c, rank(None)), (b, rank(None))];
     let mut second = vec![(b, rank(None)), (a, rank(None)), (c, rank(None))];
     order(&mut first);
@@ -31,9 +31,9 @@ fn unsorted_emitters_draw_first_in_a_stable_key_order() {
 
 #[test]
 fn sorted_emitters_draw_back_to_front_after_the_unsorted_ones() {
-    let near = EmitterKey::three_d(Entity::new(1, 0));
-    let far = EmitterKey::three_d(Entity::new(2, 0));
-    let unsorted = EmitterKey::three_d(Entity::new(3, 0));
+    let near = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
+    let far = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
+    let unsorted = EmitterKey::new(Entity::new(3, 0), ParticleDimension::D3);
     let mut entries = vec![
         (near, rank(Some(1.0))),
         (unsorted, rank(None)),
@@ -45,8 +45,8 @@ fn sorted_emitters_draw_back_to_front_after_the_unsorted_ones() {
 
 #[test]
 fn equal_depths_fall_back_to_the_key_order() {
-    let a = EmitterKey::three_d(Entity::new(9, 0));
-    let b = EmitterKey::three_d(Entity::new(2, 0));
+    let a = EmitterKey::new(Entity::new(9, 0), ParticleDimension::D3);
+    let b = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
     let mut entries = vec![(a, rank(Some(4.0))), (b, rank(Some(4.0)))];
     order(&mut entries);
     assert_eq!(entries[0].0, b);
@@ -56,9 +56,9 @@ fn equal_depths_fall_back_to_the_key_order() {
 fn sorting_order_decides_before_distance() {
     // A far emitter with a higher sorting order still draws after (on top of)
     // a nearer one, and an unsorted emitter with a lower order draws first.
-    let near = EmitterKey::three_d(Entity::new(1, 0));
-    let far_on_top = EmitterKey::three_d(Entity::new(2, 0));
-    let background = EmitterKey::three_d(Entity::new(3, 0));
+    let near = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
+    let far_on_top = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
+    let background = EmitterKey::new(Entity::new(3, 0), ParticleDimension::D3);
     let mut entries = vec![
         (
             far_on_top,

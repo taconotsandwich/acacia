@@ -1,5 +1,7 @@
 #![cfg(all(feature = "ui", feature = "test-fixtures"))]
-#[path = "../src/ffi/fixtures/ui_scene.rs"]
+#[path = "../../acacia-script-cs/src/test_fixtures/tween/ui_images.rs"]
+mod images;
+#[path = "../../acacia-script-cs/src/test_fixtures/tween/ui_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;
@@ -51,7 +53,7 @@ fn image(world: &World, canvas: Entity) -> UiElementId {
 fn image_percentages_and_edge_offsets_capture_painted_geometry() {
     let mut world = World::new();
     let (canvas, first, _) = scene::install(&mut world);
-    scene::image_metrics(&mut world, [80., 20.]);
+    images::image_metrics(&mut world, [80., 20.]);
     let image = image(&world, canvas);
     let object = TweenClip::to(
         target(canvas, image, "object-position"),
@@ -81,7 +83,7 @@ fn image_percentages_and_edge_offsets_capture_painted_geometry() {
 fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
     let mut world = World::new();
     let (canvas, _, _) = scene::install(&mut world);
-    scene::image_metrics(&mut world, [80., 20.]);
+    images::image_metrics(&mut world, [80., 20.]);
     let image = image(&world, canvas);
     let clip = TweenClip::delay(1.)
         .unwrap()
@@ -97,7 +99,7 @@ fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
         .unwrap();
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 0.5);
-    scene::image_metrics(&mut world, [120., 120.]);
+    images::image_metrics(&mut world, [120., 120.]);
     tick(&mut world, 1.);
     assert_eq!(value(&world, canvas, image, false), Vec2::new(30., 10.));
     handle.kill(&mut world).unwrap();
@@ -137,7 +139,7 @@ fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
 fn image_capture_and_sampling_allocate_nothing_after_admission() {
     let mut world = World::new();
     let (canvas, first, _) = scene::install(&mut world);
-    scene::image_metrics(&mut world, [80., 20.]);
+    images::image_metrics(&mut world, [80., 20.]);
     let image = image(&world, canvas);
     let handle = TweenClip::to(
         target(canvas, image, "object-position"),

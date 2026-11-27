@@ -15,7 +15,7 @@ namespace Acacia.Engine.Particles2D;
 public sealed class CpuParticleSystem2D : ParticleSystem2D
 {
     internal CpuParticleSystem2D(EntityRef entity)
-        : base(entity, ParticleSystemNative.Cpu2D, nameof(CpuParticleSystem2D))
+        : base(entity, ParticleSystemNative.Cpu, nameof(CpuParticleSystem2D))
     {
     }
 

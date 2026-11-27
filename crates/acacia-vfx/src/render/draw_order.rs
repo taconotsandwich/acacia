@@ -10,13 +10,8 @@ impl VfxRenderResources {
 
     /// Whether GPU pools were staged to draw this frame.
     fn has_staged_gpu_draws(&self) -> bool {
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         {
             self.gpu_draw_count() > 0
-        }
-        #[cfg(not(any(feature = "particles2d", feature = "particles3d")))]
-        {
-            false
         }
     }
 
@@ -44,7 +39,6 @@ impl VfxRenderResources {
         }
         for (slot, (key, _)) in ordered.iter().enumerate() {
             let offset = self.draw_ring.offset(slot as u32);
-            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             if let Some(entry) = self.gpu_draws.get_mut(key) {
                 entry.draw_offset = offset;
                 self.draw_order.push(*key);

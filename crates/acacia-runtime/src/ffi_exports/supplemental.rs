@@ -12,56 +12,18 @@ pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
     #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
-    {
-        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
-        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_host_dispatch);
-    }
+    retain!(acacia_script_cs::test_fixtures::tween::retain_domain_ffi_exports);
+    #[cfg(all(feature = "acacia-input", feature = "test-fixtures"))]
+    retain!(acacia_script_cs::test_fixtures::retain_domain_ffi_exports);
     #[cfg(all(
-        feature = "acacia-tweening",
-        feature = "test-fixtures",
-        feature = "acacia-audio"
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d",
+        feature = "test-fixtures"
     ))]
-    {
-        retain!(acacia_tween::ffi::audio_test_fixtures::acacia_test_tween_audio_voice);
-    }
-    #[cfg(all(
-        feature = "acacia-tweening",
-        feature = "test-fixtures",
-        feature = "acacia-rendering2d",
-        feature = "acacia-rendering3d"
-    ))]
-    {
-        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
-        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);
-        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_zoom);
-    }
-    #[cfg(all(
-        feature = "acacia-tweening",
-        feature = "test-fixtures",
-        feature = "acacia-ui"
-    ))]
-    {
-        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_install);
-        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_element);
-        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_value);
-        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_change);
-    }
-    #[cfg(all(
-        feature = "acacia-tweening",
-        feature = "test-fixtures",
-        feature = "acacia-rendering3d"
-    ))]
-    {
-        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_install);
-        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_property_key);
-        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_change);
-        retain!(
-            acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_override_present
-        );
-    }
+    retain!(acacia_script_cs::retain_domain_ffi_exports);
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
-    retain!(acacia_script_cs::package_ffi::register);
+    retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);
     #[cfg(feature = "test-fixtures")]
     retain!(acacia_script_cs::test_fixtures::acacia_test_package_ffi_register);
     #[cfg(feature = "internal-server-http")]
@@ -91,22 +53,7 @@ fn retain_navigation_test_exports() {
 
 #[cfg(feature = "internal-server-http")]
 fn retain_http_exports() {
-    retain!(acacia_http::ffi::acacia_http_abi_v1);
-    retain!(acacia_http::ffi::acacia_http_server_register_pump_callback);
-    retain!(acacia_http::ffi::acacia_http_server_register_route);
-    retain!(acacia_http::ffi::acacia_http_server_clear_routes);
-    retain!(acacia_http::ffi::acacia_http_server_start);
-    retain!(acacia_http::ffi::acacia_http_server_begin_stop);
-    retain!(acacia_http::ffi::acacia_http_server_report_fatal_error);
-    retain!(acacia_http::ffi::acacia_http_server_stop);
-    retain!(acacia_http::ffi::acacia_http_server_set_ready);
-    retain!(acacia_http::ffi::acacia_http_server_status);
-    retain!(acacia_http::ffi::acacia_http_server_bound_address);
-    retain!(acacia_http::ffi::acacia_http_server_stats);
-    retain!(acacia_http::ffi::acacia_http_server_request_probe);
-    retain!(acacia_http::ffi::acacia_http_server_request_copy);
-    retain!(acacia_http::ffi::acacia_http_server_aborted_drain);
-    retain!(acacia_http::ffi::acacia_http_server_complete);
+    retain!(acacia_http_ffi::retain_domain_ffi_exports);
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]

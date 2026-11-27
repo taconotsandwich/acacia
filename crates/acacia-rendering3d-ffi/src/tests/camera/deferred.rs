@@ -165,7 +165,7 @@
 
             // Overlay cleared at scope end; live component still at the old value.
             assert!(
-                acacia_scripting_core::script_commands::overlay_get_camera(e).is_none(),
+                crate::overlays::overlay_get_camera(e).is_none(),
                 "overlay must be cleared after the script scope"
             );
             let before = scope.with_mut(|world| {

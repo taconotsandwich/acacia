@@ -71,61 +71,23 @@ fn create_default_white_texture(
 /// and recreated when their layout changes.
 pub struct VfxViewBuffer {
     layout: acacia_gpu::api::BindGroupLayout,
-    #[cfg(feature = "particles3d")]
-    buffer_3d: acacia_gpu::StreamedBuffer,
-    #[cfg(feature = "particles3d")]
-    bind_group_3d: acacia_gpu::api::BindGroup,
-    #[cfg(feature = "particles2d")]
-    buffer_2d: acacia_gpu::StreamedBuffer,
-    #[cfg(feature = "particles2d")]
-    bind_group_2d: acacia_gpu::api::BindGroup,
+    entries: HashMap<ParticleDimension, VfxViewEntry>,
+}
+
+struct VfxViewEntry {
+    buffer: acacia_gpu::StreamedBuffer,
+    bind_group: Option<acacia_gpu::api::BindGroup>,
 }
 
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
-    fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, GpuError> {
-        #[cfg(feature = "particles3d")]
-        let buffer_3d = acacia_gpu::StreamedBuffer::new(
-            "acacia.particles.view_uniform",
-            acacia_gpu::api::BufferUsages::UNIFORM,
-        );
-        #[cfg(feature = "particles3d")]
-        let bind_group_3d = upload_view(gpu, &buffer_3d, layout, &VfxViewUniform::zeroed())?;
-        #[cfg(feature = "particles2d")]
-        let buffer_2d = acacia_gpu::StreamedBuffer::new(
-            "acacia.particles.view_uniform_2d",
-            acacia_gpu::api::BufferUsages::UNIFORM,
-        );
-        #[cfg(feature = "particles2d")]
-        let bind_group_2d = upload_view(gpu, &buffer_2d, layout, &VfxViewUniform::zeroed())?;
-        Ok(Self {
-            layout: layout.clone(),
-            #[cfg(feature = "particles3d")]
-            buffer_3d,
-            #[cfg(feature = "particles3d")]
-            bind_group_3d,
-            #[cfg(feature = "particles2d")]
-            buffer_2d,
-            #[cfg(feature = "particles2d")]
-            bind_group_2d,
-        })
+    fn new(layout: &acacia_gpu::api::BindGroupLayout) -> Self {
+        Self { layout: layout.clone(), entries: HashMap::new() }
     }
 
-    /// The `@group(0)` bind group over the shared view uniform. The GPU indirect
-    /// particle feature ([`crate::render_gpu::VfxGpuRenderFeature`]) binds this
-    /// SAME bind group at draw time: its GPU billboard pipeline's `@group(0)`
-    /// layout is byte-identical to the CPU billboard's, so the two backends share
-    /// one camera buffer + bind group (written once per frame) and face the
-    /// camera identically.
-    #[cfg(feature = "particles3d")]
-    pub(crate) fn bind_group(&self) -> &acacia_gpu::api::BindGroup {
-        &self.bind_group_3d
-    }
-
-    #[cfg(feature = "particles2d")]
-    pub(crate) fn bind_group_2d(&self) -> &acacia_gpu::api::BindGroup {
-        &self.bind_group_2d
+    fn bind_group(&self, dimension: ParticleDimension) -> Option<&acacia_gpu::api::BindGroup> {
+        self.entries.get(&dimension)?.bind_group.as_ref()
     }
 }
 
@@ -162,22 +124,6 @@ pub(crate) fn emitter_on_camera_layers(world: &World, entity: Entity, mask: u32)
         .intersects(mask)
 }
 
-/// The culling mask of the camera 3D particles render for (the same camera
-/// the view uniform is built from); every layer when there is none.
-#[cfg(feature = "particles3d")]
-pub(crate) fn vfx_camera_mask_3d(world: &World) -> u32 {
-    main_camera3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask)
-}
-
-/// The culling mask of the camera 2D particles render for; every layer when
-/// there is none.
-#[cfg(feature = "particles2d")]
-pub(crate) fn vfx_camera_mask_2d(world: &World) -> u32 {
-    active_camera_2d(world).map(|(camera, _)| camera.culling_mask)
-        .or_else(|| world.get_resource::<acacia_render::CurrentRenderCamera>().map(|_| 0))
-        .unwrap_or(u32::MAX)
-}
-
 /// The squared camera distance an emitter sorts by against other emitters, or
 /// `None` when its effect sorts nothing.
 fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) -> Option<f32> {
@@ -187,71 +133,6 @@ fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) ->
             Some(emitter_pos.distance_squared(camera_pos))
         }
     }
-}
-
-/// The 2D view of this output, or the active camera outside output preparation.
-#[cfg(feature = "particles2d")]
-fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
-    if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
-        return match acacia_render2d::render2d_view(world) {
-            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position)),
-            _ => None,
-        };
-    }
-    active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
-}
-
-/// Build the [`VfxViewUniform`] for a camera. Extracts the camera's world-space
-/// `right`/`up` basis from its rotation (the proven billboard basis: the quad
-/// faces the camera by spanning these axes).
-#[cfg(feature = "particles3d")]
-pub fn build_view_uniform(camera: &Camera3D, transform: &GlobalTransform3D) -> VfxViewUniform {
-    let vp = camera.projection_matrix() * camera.view_matrix(transform);
-    let right = (transform.rotation * Vec3::X).normalize_or_zero();
-    let up = (transform.rotation * Vec3::Y).normalize_or_zero();
-    VfxViewUniform {
-        view_projection: vp.to_cols_array_2d(),
-        camera_right: [right.x, right.y, right.z, 0.0],
-        camera_up: [up.x, up.y, up.z, 0.0],
-        params: [0.0; 4],
-    }
-}
-
-/// Build the VFX view uniform for the active 2D camera. 2D particles are
-/// widened onto the z=0 plane, so fixed +X/+Y billboard axes match sprite
-/// coordinates and the camera contributes only an orthographic VP matrix.
-#[cfg(feature = "particles2d")]
-pub fn build_view_uniform_2d(
-    camera: &Camera2D,
-    camera_pos: Vec2,
-    screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
-) -> VfxViewUniform {
-    let vp = build_view_projection(camera, camera_pos, screen, ppu);
-    VfxViewUniform {
-        view_projection: vp.to_cols_array_2d(),
-        camera_right: [1.0, 0.0, 0.0, 0.0],
-        camera_up: [0.0, 1.0, 0.0, 0.0],
-        params: [0.0; 4],
-    }
-}
-
-/// Extract the camera world-space position for back-to-front sorting.
-#[cfg(feature = "particles3d")]
-fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
-    transform.position
-}
-
-#[cfg(feature = "particles2d")]
-fn camera2d_world_position(position: Vec2) -> Vec3 {
-    Vec3::new(position.x, position.y, 0.0)
-}
-
-/// The position 2D particles sort against: the active 2D camera's, on the
-/// z = 0 sprite plane.
-#[cfg(feature = "particles2d")]
-pub(crate) fn vfx_camera_position_2d(world: &World) -> Option<Vec3> {
-    active_camera_2d(world).map(|(_, position)| camera2d_world_position(position))
 }
 
 // ---------------------------------------------------------------------------
@@ -328,22 +209,11 @@ fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
     })
 }
 
-/// The mesh an effect authored for [`RenderMode::Mesh`], `None` when it
-/// authored none. A nil id counts as none, exactly like [`effect_texture`].
-///
-/// Always `None` without the 3D feature: `Mesh` only exists when
-/// `acacia-mesh` is in the build.
-fn effect_mesh(effect: &ParticleEffect) -> Option<AssetId> {
-    #[cfg(feature = "particles3d")]
-    {
-        let mesh = effect.render.mesh;
-        (!mesh.is_nil()).then(|| mesh.id())
-    }
-    #[cfg(not(feature = "particles3d"))]
-    {
-        let _ = effect;
-        None
-    }
+/// The mesh an effect authored, when a mesh source is registered.
+fn effect_mesh(effect: &ParticleEffect, source: Option<&VfxMeshSource>) -> Option<AssetId> {
+    source?;
+    let mesh = effect.render.mesh;
+    (!mesh.is_nil()).then(|| mesh.id())
 }
 
 /// The draw an emitter issues for its effect's `mode`, given the `mesh` that
@@ -371,9 +241,10 @@ fn emitter_draw_for_mode(mode: RenderMode, mesh: Option<AssetId>) -> EmitterDraw
 fn draw_for_effect(
     effect: &ParticleEffect,
     effect_id: AssetId,
+    source: Option<&VfxMeshSource>,
     warned: &mut HashSet<AssetId>,
 ) -> EmitterDraw {
-    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect));
+    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect, source));
     if effect.render.mode == RenderMode::Mesh
         && draw == EmitterDraw::Billboard
         && warned.insert(effect_id)
@@ -384,48 +255,6 @@ fn draw_for_effect(
         );
     }
     draw
-}
-
-/// The view axis a trail ribbon is widened against: the camera's forward
-/// direction, so the ribbon turns its width toward the viewer instead of
-/// collapsing to a line. A ribbon is symmetric about its centerline, so the
-/// sign of the axis does not matter.
-#[cfg(feature = "particles3d")]
-fn camera_facing(transform: &GlobalTransform3D) -> Vec3 {
-    (transform.rotation * Vec3::Z).normalize_or_zero()
-}
-
-/// Resolve `mesh` through the [`AssetServer`] and build its instanced geometry.
-///
-/// Returns `false` (leaving the buffers empty) when the mesh id is unknown or
-/// still loading, so the emitter simply draws nothing this frame and the upload
-/// is retried next — the same "wait for the asset" behaviour the particle
-/// texture path has. Mirrors [`resolve_effect_texture`]'s resolution chain:
-/// prefer an existing handle, else start a load that lands on a later frame.
-#[cfg(feature = "particles3d")]
-pub(crate) fn resolve_mesh_geometry(
-    world: &World,
-    mesh: AssetId,
-    vertices: &mut Vec<VfxGeometryVertex>,
-    indices: &mut Vec<u32>,
-) -> bool {
-    vertices.clear();
-    indices.clear();
-    let Some(server) = world.get_resource::<AssetServer>() else {
-        return false;
-    };
-    let Some(handle) = server.get_handle::<Mesh>(mesh).or_else(|| {
-        server
-            .has_catalog_entry(mesh)
-            .then(|| server.load::<Mesh>(mesh))
-    }) else {
-        return false;
-    };
-    let Some(asset) = handle.get() else {
-        return false;
-    };
-    crate::geometry::build_mesh_geometry(&asset, vertices, indices);
-    !indices.is_empty()
 }
 
 #[inline]
@@ -510,12 +339,4 @@ fn target_formats(
         settings.depth_format,
         if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { 1 } else { settings.sample_count() },
     )
-}
-
-#[cfg(feature = "particles2d")]
-fn output_view_uniform_2d(world: &World) -> Option<VfxViewUniform> {
-    let (camera, position) = active_camera_2d(world)?;
-    let screen = acacia_render2d::camera2d_target_size(world, &camera);
-    let ppu = world.get_resource::<PixelsPerUnit>().as_deref().copied().unwrap_or_default();
-    Some(build_view_uniform_2d(&camera, position, &screen, &ppu))
 }

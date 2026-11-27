@@ -48,7 +48,8 @@ impl TweenRepeat {
         Ok(Self { legs, mode })
     }
 
-    pub(crate) fn from_legs(legs: u64, mode: TweenCycleMode) -> Result<Self, TweenError> {
+    #[doc(hidden)]
+    pub fn from_legs(legs: u64, mode: TweenCycleMode) -> Result<Self, TweenError> {
         if legs == 0 {
             return Ok(Self::forever(mode));
         }

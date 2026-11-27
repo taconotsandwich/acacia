@@ -2,6 +2,8 @@ mod clock;
 mod detach;
 mod lifecycle;
 
+use crate::ffi_types::FfiBehaviorState;
+use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{
     ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
     BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExitCause, LayerStatus,
@@ -11,8 +13,8 @@ use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
-    CallbackMask, FfiBehaviorState, FfiBehaviorYield, FfiEntity, GCHandle, ManagedScriptEntry,
-    ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
+    CallbackMask, FfiEntity, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot,
+    ScriptTypeId, StatusCode,
 };
 
 use super::access::remove_owner_instances;

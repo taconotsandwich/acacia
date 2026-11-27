@@ -123,7 +123,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
- "acacia-ffi-abi",
  "bytes",
  "http",
  "http-body-util",

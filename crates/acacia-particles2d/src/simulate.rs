@@ -1,0 +1,129 @@
+use acacia_app::Time;
+use acacia_core::Entity;
+use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, Query, Res, ResMut};
+use acacia_loader::AssetServer;
+#[cfg(feature = "physics-2d")]
+use acacia_physics2d::{PhysicsWorlds2D, WorldId2D};
+use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_vfx::VfxBudget;
+use acacia_vfx::unstable::component_kit::{
+    CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent,
+    SimulationInputs, SimulationResources, simulate_particle_system,
+};
+use glam::Vec2;
+
+use crate::culling::{CameraView2D, emitter_lod_inputs_2d};
+use crate::events::ParticleEvents2D;
+#[cfg(feature = "physics-2d")]
+use crate::providers::PhysicsCollisionProvider2D;
+
+/// The 2D camera state the simulate system derives LOD distance and viewport
+/// visibility from. Grouped into one system parameter to keep the signature
+/// readable.
+type Emitters2d<'w, C> = Query<
+    'w,
+    (
+        Entity,
+        &'static mut C,
+        Option<&'static GlobalTransform2D>,
+        Option<&'static acacia_ecs::RenderLayers>,
+    ),
+    IncludeInactive,
+>;
+
+type Camera2dInputs<'w> = (
+    Query<'w, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
+    Option<Res<'w, ScreenSize>>,
+    Option<Res<'w, PixelsPerUnit>>,
+    Option<Res<'w, acacia_gpu::RenderTextureRegistry>>,
+);
+
+/// The frame clock and asset resolver both simulate systems need before they
+/// can step anything. Grouped into one system parameter to keep the signatures
+/// within the argument limit.
+type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServer>>);
+
+/// `Update`-phase system: simulate every 2D particle system of type `C` (a
+/// GPU one records its frame plan).
+///
+/// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
+/// for the emitter world position and (scalar) rotation. Spawned particle
+/// directions are rotated by that angle in the XY plane.
+///
+/// LOD follows the nearest admitted camera on the emitter's layers. Any
+/// admitted camera viewport can keep its simulation visible.
+pub(crate) fn particle_simulate_2d<
+    C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>,
+>(
+    mut emitters: Emitters2d<'_, C>,
+    (cameras, exclusive, screen, ppu, targets): Camera2dInputs<'_>,
+    (time, server): SimulateFrameInputs<'_>,
+    #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
+    mut budget: Option<ResMut<'_, VfxBudget>>,
+    mut effect_cache: ResMut<'_, CompiledEffectCache>,
+    mut outputs: ParticleOutputs<'_, C::Events>,
+) {
+    let dt = time.map_or(0.0, |time| time.delta_secs());
+    #[cfg(feature = "physics-2d")]
+    let collision_world = physics.as_ref().and_then(|worlds| worlds.get(WorldId2D(0)));
+    #[cfg(feature = "physics-2d")]
+    let collision_provider = collision_world.map(|world| PhysicsCollisionProvider2D { world });
+    #[cfg(feature = "physics-2d")]
+    let collision_provider = collision_provider
+        .as_ref()
+        .map(|provider| provider as &dyn CollisionProvider);
+    // Without the physics-2d gate there is no 2D collision backend; particles
+    // simulate with collision disabled.
+    #[cfg(not(feature = "physics-2d"))]
+    let collision_provider: Option<&dyn CollisionProvider> = None;
+    let server = server.as_deref();
+    if server.is_some() {
+        effect_cache.prune();
+    }
+    let mut resources = SimulationResources {
+        server,
+        effects: &mut effect_cache,
+        budget: budget.as_deref_mut(),
+    };
+    let camera = server.and_then(|_| {
+        CameraView2D::resolve(
+            cameras
+                .iter()
+                .filter(|(entity, _, _)| {
+                    acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
+                })
+                .map(|(entity, camera, transform)| (entity, *camera, *transform)),
+            screen.as_deref(),
+            ppu.as_deref(),
+            targets.as_deref(),
+        )
+    });
+    for (activity, (entity, emitter, transform, layers)) in emitters.iter_mut() {
+        simulate_particle_system(
+            &mut *emitter,
+            SimulationInputs {
+                owner: entity,
+                transform: transform.map(|t| (t.position, t.rotation)),
+                active: activity.is_active(),
+                dt,
+                collision: collision_provider,
+            },
+            &mut resources,
+            &mut outputs,
+            |center, radius| {
+                emitter_lod_inputs_2d(
+                    camera.as_ref(),
+                    center,
+                    radius,
+                    layers.copied().unwrap_or_default().0,
+                )
+            },
+            |_| None,
+        );
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/simulate/mod.rs"]
+mod tests;

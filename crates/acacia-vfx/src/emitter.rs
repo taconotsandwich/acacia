@@ -3,8 +3,8 @@
 //! Particles are not individual ECS entities. Each particle system component
 //! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
 //! There are four concrete components, one per dimension and backend —
-//! [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] (`Vec3`),
-//! [`CpuParticleSystem2D`] and [`GpuParticleSystem2D`] (`Vec2`) — so the
+//! `CpuParticleSystem3D` and `GpuParticleSystem3D` (`Vec3`),
+//! `CpuParticleSystem2D` and `GpuParticleSystem2D` (`Vec2`) — so the
 //! public component API stays free of runtime generics (NativeAOT-safe, per
 //! the engine conventions) and each backend carries only what it supports.
 //!
@@ -23,55 +23,41 @@
 //! ran out, or it was stopped with [`StopBehavior::StopEmitting`]) and live
 //! particles remain, then [`Stopped`](EmitterState::Stopped). Reaching
 //! `Stopped` that way is *finishing*: the simulate system sends a
-//! [`ParticleSystemFinishedEvent`](crate::events::ParticleSystemFinishedEvent)
+//! dimension-owned finished event
 //! and applies the emitter's [`FinishedAction`]. Emitting into a stopped
 //! emitter runs it without its own emission, so it finishes the same way.
 //!
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
-//! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
+//! (a typed `AssetId` wrapper), *not* a [`acacia_loader::Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
 //! `acacia-render2d` store asset references in their serde components. The
-//! ergonomic [`new`](CpuParticleSystem3D::new) constructor still accepts a
+//! ergonomic `new` constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
 use std::sync::Arc;
 
 use acacia_core::AssetRef;
-use acacia_loader::Handle;
-#[cfg(feature = "particles2d")]
-use glam::Vec2;
 use glam::Vec4;
-#[cfg(feature = "particles3d")]
-use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::buffer::TrailTick;
-use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-#[cfg(all(
-    any(feature = "particles2d", feature = "particles3d"),
-    not(target_arch = "wasm32")
-))]
+use crate::events::kit::ParticleEvents;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
-use crate::parameters::{
-    ParameterDecl, ParameterId, ParameterOverrides, ParameterValue, resolve_parameters,
-};
+use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
 use crate::random::{ParticleRandom, channel, event_seed, fold_seed, particle_seed};
-use crate::simulate::{StepInputs, simulate_emitter};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::simulate::{drive_emitter, sanitize_dt};
+use crate::simulate::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
 use crate::space::{EmitterTransform, SimVec};
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::sub_emitter::sub_emitter_seed;
 use crate::sub_emitter::{
-    SubEmitterState, TriggerPoint, TriggerSources, advance, release, sync_states,
+    SubEmitterState, TriggerPoint, TriggerSources, advance, release, sub_emitter_seed, sync_states,
 };
+
+mod components;
+pub mod system;
 
 // ---------------------------------------------------------------------------
 // EmitterState / ParticleBackend
@@ -113,7 +99,7 @@ impl EmitterState {
 
 /// Which simulation backend a particle system runs on.
 ///
-/// The component type decides it ([`CpuParticleSystem3D::BACKEND`] and
+/// The component type decides it (`CpuParticleSystem3D::BACKEND` and
 /// the like), so the same [`ParticleEffect`] asset can drive either path;
 /// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
 /// one.
@@ -133,13 +119,8 @@ include!("emitter/control.rs");
 include!("emitter/playback.rs");
 include!("emitter/core.rs");
 include!("emitter/access.rs");
-include!("emitter/controls.rs");
-include!("emitter/components.rs");
-include!("emitter/simulation.rs");
-include!("emitter/sub_emitters.rs");
-include!("emitter/cpu.rs");
-include!("emitter/gpu.rs");
 include!("emitter/runtime.rs");
+
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]
 mod tests;

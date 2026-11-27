@@ -11,12 +11,12 @@
 //! disabled (the common case). When an effect opts into death events,
 //! [`kill_expired_with_events`] captures each dying particle's
 //! `(position, velocity, lifetime)` *before* the swap-remove and pushes a
-//! [`ParticleDeathEvent`] into a caller-supplied buffer.
+//! [`TestDeathEvent`] into a caller-supplied buffer.
 
 #[cfg(test)]
 use crate::buffer::{ParticleBuffer, ParticleVec};
 #[cfg(test)]
-use crate::events::ParticleDeathEvent;
+use crate::test_support::events::TestDeathEvent;
 
 /// Remove every particle whose `age >= lifetime`.
 ///
@@ -45,7 +45,7 @@ pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
 }
 
 /// Remove every particle whose `age >= lifetime`, recording a
-/// [`ParticleDeathEvent`] for each into `out`.
+/// [`TestDeathEvent`] for each into `out`.
 ///
 /// Identical removal semantics to [`kill_expired`], but the dying particle's
 /// final `(position, velocity, lifetime)` is captured *before* the swap-remove
@@ -59,7 +59,7 @@ pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
 #[cfg(test)]
 pub fn kill_expired_with_events<V: ParticleVec>(
     particles: &mut ParticleBuffer<V>,
-    out: &mut Vec<ParticleDeathEvent>,
+    out: &mut Vec<TestDeathEvent>,
 ) -> u32 {
     let mut killed = 0;
     let mut i = 0;
@@ -67,7 +67,7 @@ pub fn kill_expired_with_events<V: ParticleVec>(
         if particles.ages()[i] >= particles.lifetimes()[i] {
             // Capture the dying particle's final state before swap_remove moves
             // the last live particle into slot `i`.
-            out.push(ParticleDeathEvent::new(
+            out.push(TestDeathEvent::new(
                 particles.positions()[i].to_vec3(),
                 particles.velocities()[i].to_vec3(),
                 particles.lifetimes()[i],

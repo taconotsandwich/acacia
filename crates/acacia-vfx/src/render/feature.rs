@@ -108,20 +108,17 @@ impl RenderFeature for VfxBillboardFeature {
             add_vfx_output_depth(graph, depth_format, extent);
         }
         let native = graph.native_output_rect();
-        #[cfg(feature = "particles2d")]
-        let output_rect = {
-            let camera = active_camera_2d(world).map(|(camera, _)| {
-                let (width, height) = output_extent.map(|extent| (extent.width, extent.height))
-                    .unwrap_or((graph.viewport_width(), graph.viewport_height()));
-                camera.viewport().pixel_rect(width, height)
-            }).unwrap_or(acacia_render::CameraViewportPixels {
-                x: native.0, y: native.1, width: native.2, height: native.3,
-            });
-            acacia_render::camera_pass_rect(camera, native, None)
+        let (width, height) = output_extent.map(|extent| (extent.width, extent.height))
+            .unwrap_or((graph.viewport_width(), graph.viewport_height()));
+        let native_rect = acacia_render::CameraViewportPixels {
+            x: native.0, y: native.1, width: native.2, height: native.3,
         };
+        let output_rects: HashMap<_, _> = world.get_resource::<VfxViewRegistry>()
+            .map(|registry| registry.entries.iter().map(|view| (
+                view.dimension, (view.descriptor.output_rect)(world, native_rect, width, height),
+            )).collect()).unwrap_or_default();
 
         // GPU particles collide with the scene depth before they draw.
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         crate::render_gpu::add_depth_collision_pass(graph, world);
 
         graph.add_pass("vfx_billboard", move |b| {
@@ -152,7 +149,6 @@ impl RenderFeature for VfxBillboardFeature {
                 if !resources.has_draws() {
                     return;
                 }
-                #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                 let gpu_state = world.get_resource::<GpuParticleState>();
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
@@ -164,27 +160,16 @@ impl RenderFeature for VfxBillboardFeature {
                 let mut bound: Option<(PipelineShape, BlendMode)> = None;
                 for &key in &resources.draw_order {
                     if clips_output {
-                        let rect = match key.view {
-                            #[cfg(feature = "particles2d")]
-                            VfxEmitterView::TwoD => output_rect,
-                            #[cfg(feature = "particles3d")]
-                            VfxEmitterView::ThreeD => Some(acacia_render::CameraViewportPixels {
-                                x: native.0, y: native.1, width: native.2, height: native.3,
-                            }),
-                        };
+                        let rect = output_rects.get(&key.view.0).copied().flatten();
                         let Some(acacia_render::CameraViewportPixels { x, y, width, height }) = rect else {
                             continue;
                         };
                         pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
                         pass.set_scissor_rect(x, y, width, height);
                     }
-                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
-                        #[cfg(feature = "particles3d")]
-                        VfxEmitterView::ThreeD => view.bind_group(),
-                        #[cfg(feature = "particles2d")]
-                        VfxEmitterView::TwoD => view.bind_group_2d(),
+                    let Some(view_bind_group) = view.bind_group(key.view.0) else {
+                        continue;
                     };
-                    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                     if let Some(entry) = resources.gpu_draws.get(&key) {
                         if let Some(state) = gpu_state.as_deref() {
                             draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
@@ -284,7 +269,6 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     crate::render_gpu::register_vfx_gpu_systems(app);
     if app.world.get_resource::<acacia_render::RenderOutputPreparers>().is_none() {
         app.add_resource(acacia_render::RenderOutputPreparers::default());
@@ -297,7 +281,10 @@ fn prepare_vfx_output(world: &mut World) {
     prepare_vfx_render_resources_system(world);
     prepare_vfx_particle_textures_system(world);
     prepare_vfx_view_uniform_system(world);
-    #[cfg(feature = "particles2d")]
-    crate::render_gpu::prepare_particle_draw_order_2d(world);
+    let views = world.get_resource::<VfxViewRegistry>()
+        .map(|registry| registry.entries.clone()).unwrap_or_default();
+    for view in views {
+        (view.descriptor.prepare_draw_order)(world);
+    }
     prepare_vfx_instances_system(world);
 }

@@ -7,13 +7,13 @@ use std::sync::{
 
 pub(crate) mod queue;
 #[cfg(feature = "ffi")]
-pub(crate) mod registry;
+pub mod registry;
 
 static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
 
 /// The last sampled value. Stored as atomics so writing one each tick takes no
 /// lock; only the world thread writes, so readers never see a mixed value.
-pub(crate) struct OutputState {
+pub struct OutputState {
     pub id: u64,
     kind: TweenValueKind,
     components: [AtomicU32; 4],

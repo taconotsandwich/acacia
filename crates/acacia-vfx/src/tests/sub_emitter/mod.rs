@@ -1,4 +1,5 @@
 use super::*;
+use crate::events::CollisionHit;
 mod culling;
 use std::sync::Arc;
 
@@ -6,18 +7,16 @@ use acacia_core::AssetId;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
-#[cfg(feature = "particles3d")]
-use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D, StopBehavior};
-#[cfg(feature = "particles3d")]
+use crate::emitter::StopBehavior;
+use crate::emitter::{ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, CollisionProvider};
+use crate::test_support::components::{TestCpuSystem, TestGpuSystem};
+use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
 use crate::test_support::rate_effect;
-#[cfg(feature = "particles3d")]
 use crate::test_support::step_colliding;
-#[cfg(feature = "particles3d")]
 use crate::value::ParticleValue;
 
 const STEP: f32 = 0.016;
-#[cfg(feature = "particles3d")]
 const ORIGIN: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 
 /// A parent effect that releases exactly `count` particles at `t = 0` and holds
@@ -47,15 +46,13 @@ fn resolved(children: &[Option<&ParticleEffect>]) -> Vec<Option<Arc<CompiledEffe
 }
 
 /// Step `emitter` once at `ORIGIN`.
-#[cfg(feature = "particles3d")]
-fn step(emitter: &mut CpuParticleSystem3D, parent: &ParticleEffect) {
+fn step(emitter: &mut TestCpuSystem, parent: &ParticleEffect) {
     emitter.simulate_step(parent, STEP, ORIGIN, Quat::IDENTITY);
 }
 
 /// Release and advance `emitter`'s sub-emitters once.
-#[cfg(feature = "particles3d")]
 fn release_children(
-    emitter: &mut CpuParticleSystem3D,
+    emitter: &mut TestCpuSystem,
     parent: &ParticleEffect,
     children: &[Option<&ParticleEffect>],
 ) {
@@ -77,20 +74,14 @@ fn child_ref() -> AssetRef<ParticleEffect> {
 
 /// Reports the same hit for every swept segment, so a collision firing can be
 /// tested without a physics backend.
-#[cfg(feature = "particles3d")]
 struct AlwaysHit {
     position: Vec3,
     normal: Vec3,
 }
 
-#[cfg(feature = "particles3d")]
 impl CollisionProvider for AlwaysHit {
-    fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<ParticleCollisionEvent> {
-        Some(ParticleCollisionEvent::new(
-            self.position,
-            self.normal,
-            None,
-        ))
+    fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<CollisionHit> {
+        Some(CollisionHit::new(self.position, self.normal, None))
     }
 }
 
@@ -98,13 +89,12 @@ impl CollisionProvider for AlwaysHit {
 // Triggering
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn birth_trigger_releases_child_particles_at_the_birth_site() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     assert_eq!(emitter.particle_count(), 2, "parent burst spawned");
@@ -124,7 +114,6 @@ fn birth_trigger_releases_child_particles_at_the_birth_site() {
     }
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn death_trigger_releases_children_without_publishing_death_events() {
     let child_id = child_ref();
@@ -135,7 +124,7 @@ fn death_trigger_releases_children_without_publishing_death_events() {
     parent.initial.lifetime = ParticleValue::constant(0.001);
     assert!(!parent.events.death, "death events stay opt-in");
     let child = child_effect();
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     assert_eq!(emitter.particle_count(), 0, "both parent particles expired");
@@ -147,7 +136,6 @@ fn death_trigger_releases_children_without_publishing_death_events() {
     }
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn collision_trigger_releases_children_at_the_contact_point() {
     let child_id = child_ref();
@@ -162,7 +150,7 @@ fn collision_trigger_releases_children_at_the_contact_point() {
         normal: Vec3::X,
     };
     let provider: &dyn CollisionProvider = &hit;
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step_colliding(
         &mut emitter,
@@ -185,7 +173,6 @@ fn collision_trigger_releases_children_at_the_contact_point() {
     }
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn one_effect_can_author_several_children_on_different_events() {
     let birth_id = child_ref();
@@ -199,7 +186,7 @@ fn one_effect_can_author_several_children_on_different_events() {
     );
     parent.initial.lifetime = ParticleValue::constant(0.001);
     let child = child_effect();
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     release_children(&mut emitter, &parent, &[Some(&child), Some(&child)]);
@@ -212,14 +199,13 @@ fn one_effect_can_author_several_children_on_different_events() {
     assert_eq!(states[1].particles().count(), 6);
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn released_children_are_capped_by_the_child_effects_max_particles() {
     let child_id = child_ref();
     let parent = parent_effect(4, vec![sub(SubEmitterEventDesc::Birth, child_id, 10)]);
     let mut child = child_effect();
     child.lifecycle.max_particles = 7;
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     release_children(&mut emitter, &parent, &[Some(&child)]);
@@ -228,7 +214,6 @@ fn released_children_are_capped_by_the_child_effects_max_particles() {
     assert_eq!(emitter.sub_emitter_particle_count(), 7);
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
     let child_id = child_ref();
@@ -238,7 +223,7 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
     // A child that outlives one step but not two.
     child.initial.lifetime = ParticleValue::constant(0.02);
     child.initial.speed = ParticleValue::constant(2.0);
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     release_children(&mut emitter, &parent, &[Some(&child)]);
@@ -260,12 +245,11 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
 // Gating
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn an_unresolved_child_effect_releases_nothing() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     // Still loading: one authored entry, no resolved effect.
@@ -277,13 +261,12 @@ fn an_unresolved_child_effect_releases_nothing() {
     assert_eq!(emitter.sub_emitter_states().len(), 1, "state still tracked");
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn a_gpu_system_releases_nothing_on_the_cpu() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = GpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestGpuSystem::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, Quat::IDENTITY);
     emitter.simulate_sub_emitters(
@@ -301,13 +284,12 @@ fn a_gpu_system_releases_nothing_on_the_cpu() {
     );
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn stopping_the_emitter_clears_released_children() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     release_children(&mut emitter, &parent, &[Some(&child)]);
@@ -318,11 +300,10 @@ fn stopping_the_emitter_clears_released_children() {
     assert_eq!(emitter.birth_points().len(), 0);
 }
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn an_effect_without_sub_emitters_captures_nothing() {
     let parent = parent_effect(2, Vec::new());
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
 
@@ -338,7 +319,6 @@ fn an_effect_without_sub_emitters_captures_nothing() {
 // Chain limit
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles3d")]
 #[test]
 fn a_childs_own_sub_emitters_are_not_released() {
     assert_eq!(SUB_EMITTER_CHAIN_LIMIT, 1);
@@ -348,7 +328,7 @@ fn a_childs_own_sub_emitters_are_not_released() {
     let mut child = child_effect();
     // The child authors children of its own; the chain stops before them.
     child.sub_emitters = vec![sub(SubEmitterEventDesc::Birth, grandchild_id, 5)];
-    let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
 
     step(&mut emitter, &parent);
     release_children(&mut emitter, &parent, &[Some(&child)]);
@@ -369,15 +349,14 @@ fn a_childs_own_sub_emitters_are_not_released() {
 // 2D
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles2d")]
 #[test]
 fn a_2d_emitter_releases_children_the_same_way() {
-    use crate::emitter::CpuParticleSystem2D;
+    use crate::test_support::components::TestCpuSystem2D;
 
     let child_id = child_ref();
     let parent = parent_effect(3, vec![sub(SubEmitterEventDesc::Birth, child_id, 2)]);
     let child = child_effect();
-    let mut emitter = CpuParticleSystem2D::from_ref(AssetRef::nil());
+    let mut emitter = TestCpuSystem2D::from_ref(AssetRef::nil());
     let origin = Vec2::new(4.0, -1.0);
 
     emitter.simulate_step(&parent, STEP, origin, 0.0);
@@ -448,17 +427,17 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
         velocity: Vec3::Y,
         seed: 5,
     }];
-    let deaths = [ParticleDeathEvent::new(
+    let deaths = [TestDeathEvent::new(
         Vec3::new(1.0, 2.0, 3.0),
         Vec3::new(4.0, 5.0, 6.0),
         1.0,
     )];
-    let collisions = [ParticleCollisionEvent::new(
+    let collisions = [TestCollisionEvent::new(
         Vec3::new(7.0, 8.0, 9.0),
         Vec3::NEG_Z,
         None,
     )];
-    let sources = TriggerSources::<Vec3> {
+    let sources = TriggerSources::<Vec3, crate::test_support::events::TestEvents> {
         births: &births,
         deaths: &deaths,
         death_seeds: &[7],
@@ -489,7 +468,7 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
     .map(|event| sources.get(event, 0).map(|point| point.seed));
     assert_eq!(seeds, [Some(5), Some(7), Some(9)]);
 
-    let empty = TriggerSources::<Vec3> {
+    let empty = TriggerSources::<Vec3, crate::test_support::events::TestEvents> {
         births: &[],
         deaths: &[],
         death_seeds: &[],
@@ -534,11 +513,11 @@ fn advancing_a_child_ignores_a_non_finite_delta() {
         .push(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
 
     let child = CompiledEffect::compile(&child_effect());
-    advance(&mut state, &child, f32::NAN);
+    advance::<_, crate::test_support::events::TestEvents>(&mut state, &child, f32::NAN);
     assert_eq!(state.elapsed(), 0.0);
     assert_eq!(state.particles().positions()[0], Vec3::ZERO);
 
-    advance(&mut state, &child, 0.5);
+    advance::<_, crate::test_support::events::TestEvents>(&mut state, &child, 0.5);
     assert_eq!(state.elapsed(), 0.5);
     assert_eq!(state.particles().positions()[0], Vec3::new(0.5, 0.0, 0.0));
 }

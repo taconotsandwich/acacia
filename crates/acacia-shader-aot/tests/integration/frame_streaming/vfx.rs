@@ -5,11 +5,9 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_loader::AssetServer;
+use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use acacia_render::FrameTarget;
-use acacia_vfx::{
-    CollisionMode, CpuParticleSystem3D, GpuParticleSystem3D, ParticleColor, ParticleEffect,
-    ParticleValue, SimulationSpace, VfxPlugin, VfxRenderPlugin,
-};
+use acacia_vfx::{CollisionMode, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace};
 use glam::{Vec3, Vec4};
 
 use super::{counting_device, frame_writes};
@@ -30,8 +28,8 @@ fn vfx_app(gpu: &GpuDevice) -> (App, FrameTarget) {
         false,
         &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
     );
-    app.add_plugin(VfxPlugin);
-    app.add_plugin(VfxRenderPlugin);
+    app.add_plugin(acacia_particles3d::ParticlePlugin3D);
+    app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
     (app, target)
 }
 
@@ -180,8 +178,8 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         index += 1;
         step(&mut app, if index % 2 == 0 { DT } else { DT / 2.0 });
     });
-    let particles =
-        acacia_vfx::unstable::read_gpu_particles(&app.world, emitter).expect("the GPU emitter ran");
+    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter)
+        .expect("the GPU emitter ran");
     assert!(
         !particles.is_empty(),
         "the upload regression must run live kernels"

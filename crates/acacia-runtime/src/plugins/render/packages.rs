@@ -35,7 +35,14 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     // depth-test against the world and draw under the HUD.
     #[cfg(all(feature = "internal-particles", not(feature = "server")))]
     if config.has_particles() {
-        app.add_plugin(acacia_vfx::VfxRenderPlugin);
+        #[cfg(feature = "acacia-particles3d")]
+        if config.has_package("acacia-particles3d") {
+            app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+        }
+        #[cfg(feature = "acacia-particles2d")]
+        if config.has_package("acacia-particles2d") {
+            app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
+        }
     }
 }
 

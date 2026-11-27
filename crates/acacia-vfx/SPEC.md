@@ -136,7 +136,7 @@ A system is in one of four states:
 A system **finishes** when it is `Finishing` (its emission ended, or it was
 stopped with `StopEmitting`), nothing is queued, and its last particle, its
 sub-emitters' included, has died. It becomes `Stopped`, raises
-`ParticleSystemFinishedEvent`, and applies its `finished_action`: `None`
+`ParticleSystemFinishedEvent2D` or `ParticleSystemFinishedEvent3D`, and applies its `finished_action`: `None`
 leaves the node as it is, `Disable` deactivates the node and its subtree, and
 `Destroy` despawns them. Stopping with `StopEmittingAndClear` is not
 finishing. A looping effect never finishes on its own.
@@ -241,19 +241,19 @@ particle's start value, which over-lifetime modifiers keep scaling. The first
 before the effect has loaded.
 
 GPU systems keep their particles on the device and have neither call; over the
-C ABI, a GPU system kind code fails both with `InvalidArgument`.
+C ABI, the GPU backend code fails both with `InvalidArgument`.
 
 ## Events
 
 | Event | Raised by | Carries |
 |---|---|---|
-| `ParticleDeathEvent` | CPU systems whose effect sets `events.death` | emitter, dimension, position, velocity, lifetime |
-| `ParticleCollisionEvent` | CPU systems whose effect sets `events.collision` | emitter, dimension, contact position and normal, the collider's entity |
-| `ParticleSystemFinishedEvent` | every system that finishes | emitter, dimension |
+| `ParticleDeathEvent2D` / `ParticleDeathEvent3D` | CPU systems whose effect sets `events.death` | emitter, position, velocity, lifetime |
+| `ParticleCollisionEvent2D` / `ParticleCollisionEvent3D` | CPU systems whose effect sets `events.collision` | emitter, contact position and normal, the collider's entity |
+| `ParticleSystemFinishedEvent2D` / `ParticleSystemFinishedEvent3D` | every system that finishes | emitter |
 
 Rust systems read them as ECS events in the frame the simulation raised them.
-C# scripts receive them one frame later, as `ParticleDeathEvent`,
-`ParticleCollisionEvent` and `ParticleSystemFinishedEvent` for 3D systems and
+C# scripts receive them one frame later, as `ParticleDeathEvent3D`,
+`ParticleCollisionEvent3D` and `ParticleSystemFinishedEvent3D` for 3D systems and
 the `*2D` types for 2D systems. The emitter is `null` in C# once its node is
 gone. Events of one frame arrive in no specified order, within a kind and
 across emitters.
@@ -319,9 +319,9 @@ build decodes and validates.
 
 | Surface | Where | Frozen by |
 |---|---|---|
-| Rust | the `acacia_vfx` crate root, re-exported as `acacia::particles` | `tests/integration/api_surface.rs` (compile-time signatures) and the `public_api` snapshot |
+| Rust | `acacia_vfx`, `acacia_particles2d` and `acacia_particles3d`, re-exported as `acacia::particles` | each crate's `tests/integration/api_surface.rs` and the multi-crate `public_api` snapshot |
 | C# | `Acacia.Engine.Particles`, `.Particles2D`, `.Particles3D` | `ParticleApiSurfaceTests` against `ApiSnapshots/Particles.api.txt` |
-| C ABI | `acacia_particle_system_*` and the three event readers (package `internal-particles`) | the `particle_abi` snapshot in `acacia-bindgen` |
+| C ABI | `acacia_particle_system2d_*`, `acacia_particle_system3d_*` and the per-dimension event readers, in acacia-particles2d-ffi and acacia-particles3d-ffi (packages `acacia-particles2d` and `acacia-particles3d`) | the `particle_abi` snapshot in `acacia-bindgen` |
 | Content | effect documents (schema 1) and the components' node-file fields | this document, the authored-field ledger and the example effects |
 
 `acacia_vfx::unstable` is engine tooling (descriptor registration, shader

@@ -1,11 +1,17 @@
 //! Fixtures and stepping helpers shared by the unit tests.
 
+pub(crate) mod components;
+pub(crate) mod events;
+pub(crate) mod systems;
+
 use crate::budget::VfxBudget;
 use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ParticleEffect};
+use crate::emitter::ParticleSystemExt;
 use crate::events::CollisionProvider;
+use crate::mesh_source::SurfaceSamples;
 use crate::simulate::StepInputs;
-use crate::space::{EmitterTransform, SimVec, SurfaceSamples};
+use crate::space::{EmitterTransform, SimVec};
 use crate::value::ParticleValue;
 
 /// A `Point` effect emitting `rate` particles per second, each living
@@ -54,10 +60,8 @@ macro_rules! impl_test_emitter {
     };
 }
 
-#[cfg(feature = "particles3d")]
-impl_test_emitter!(crate::emitter::CpuParticleSystem3D, glam::Vec3);
-#[cfg(feature = "particles2d")]
-impl_test_emitter!(crate::emitter::CpuParticleSystem2D, glam::Vec2);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem, glam::Vec3);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem2D, glam::Vec2);
 
 /// What one test step runs against besides the emitter and its effect.
 pub(crate) struct Env<'a, V: SimVec> {
@@ -65,7 +69,7 @@ pub(crate) struct Env<'a, V: SimVec> {
     pub distance: Option<f32>,
     pub visible: bool,
     pub budget: Option<&'a mut VfxBudget>,
-    pub mesh: Option<&'a SurfaceSamples>,
+    pub mesh: Option<&'a dyn SurfaceSamples>,
     pub collision: Option<&'a dyn CollisionProvider>,
 }
 
@@ -106,7 +110,6 @@ pub(crate) fn step_env<E: TestEmitter>(
 }
 
 /// [`step_env`] with the inputs spelled out positionally.
-#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_with<E: TestEmitter>(
     emitter: &mut E,
@@ -116,7 +119,7 @@ pub(crate) fn step_with<E: TestEmitter>(
     distance: Option<f32>,
     visible: bool,
     budget: Option<&mut VfxBudget>,
-    mesh: Option<&SurfaceSamples>,
+    mesh: Option<&dyn SurfaceSamples>,
 ) {
     let mut env = Env::at(position);
     env.distance = distance;
@@ -127,7 +130,6 @@ pub(crate) fn step_with<E: TestEmitter>(
 }
 
 /// [`step_with`] plus a collision provider.
-#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_colliding<E: TestEmitter>(
     emitter: &mut E,
@@ -137,7 +139,7 @@ pub(crate) fn step_colliding<E: TestEmitter>(
     distance: Option<f32>,
     visible: bool,
     budget: Option<&mut VfxBudget>,
-    mesh: Option<&SurfaceSamples>,
+    mesh: Option<&dyn SurfaceSamples>,
     collision: Option<&dyn CollisionProvider>,
 ) {
     let mut env = Env::at(position);

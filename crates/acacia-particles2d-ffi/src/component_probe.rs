@@ -23,16 +23,16 @@ pub(crate) fn exists(
     match kind {
         59 => component_exists!(
             59,
-            acacia_vfx::CpuParticleSystem2D,
+            acacia_particles2d::CpuParticleSystem2D,
             world
-                .get_component::<acacia_vfx::CpuParticleSystem2D>(entity)
+                .get_component::<acacia_particles2d::CpuParticleSystem2D>(entity)
                 .is_some()
         ),
         67 => component_exists!(
             67,
-            acacia_vfx::GpuParticleSystem2D,
+            acacia_particles2d::GpuParticleSystem2D,
             world
-                .get_component::<acacia_vfx::GpuParticleSystem2D>(entity)
+                .get_component::<acacia_particles2d::GpuParticleSystem2D>(entity)
                 .is_some()
         ),
         _ => None,

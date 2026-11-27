@@ -1,7 +1,8 @@
+use crate::ffi_types::FfiInputDeviceEvent;
 use acacia_input::{InputProvider, InputResource};
 use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice};
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{FfiInputDeviceEvent, report};
+use acacia_scripting_core::report;
 
 struct DeviceEvent {
     device: u32,

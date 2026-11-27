@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// The managed <see cref="TileData"/> codec over the native tilemap FFI. The
 /// byte layout and the edit rules are covered in Rust by
-/// <c>crates/acacia-tilemap/tests/integration/ffi/codec.rs</c>.
+/// <c>crates/acacia-tilemap-ffi/tests/integration/ffi/codec.rs</c>.
 /// </summary>
 public class TileDataTests
 {

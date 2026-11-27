@@ -44,8 +44,7 @@ public readonly struct ParticleParameters
         byte has;
         fixed (byte* name = parameter.Utf8)
         {
-            native.Check(NativeMethods.acacia_particle_system_has_parameter(
-                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&has)));
+            native.Check(native.NativeHasParameter((nint)name, parameter.Utf8.Length, (nint)(&has)));
         }
         return RuntimeReferenceGuards.ReadBoolByte(has, $"{native.TypeName}.Parameters.Has");
     }
@@ -61,8 +60,7 @@ public readonly struct ParticleParameters
         byte removed;
         fixed (byte* name = parameter.Utf8)
         {
-            native.Check(NativeMethods.acacia_particle_system_reset_parameter(
-                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&removed)));
+            native.Check(native.NativeResetParameter((nint)name, parameter.Utf8.Length, (nint)(&removed)));
         }
         return RuntimeReferenceGuards.ReadBoolByte(removed, $"{native.TypeName}.Parameters.Reset");
     }
@@ -206,8 +204,7 @@ public readonly struct ParticleParameters
         ParticleSystemNative native = Native;
         fixed (byte* name = parameter.Utf8)
         {
-            native.Check(NativeMethods.acacia_particle_system_set_parameter(
-                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&value)));
+            native.Check(native.NativeSetParameter((nint)name, parameter.Utf8.Length, (nint)(&value)));
         }
     }
 
@@ -228,8 +225,7 @@ public readonly struct ParticleParameters
         StatusCode status;
         fixed (byte* name = parameter.Utf8)
         {
-            status = NativeMethods.acacia_particle_system_get_parameter(
-                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&raw));
+            status = native.NativeGetParameter((nint)name, parameter.Utf8.Length, (nint)(&raw));
         }
         if (status == StatusCode.InvalidArgument)
         {

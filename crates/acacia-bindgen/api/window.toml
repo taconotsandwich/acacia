@@ -3,6 +3,7 @@ name = "WindowDescriptor"
 kind = "struct"
 csharp_name = "FfiWindowDescriptor"
 generate_ffi = true
+rust_module = "window"
 fields = [
     { name = "width", type = "i32" },
     { name = "height", type = "i32" },

@@ -1,11 +1,12 @@
 use super::names::name;
 use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
+use crate::ffi_types::FfiInputProviderRumble;
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
-use acacia_scripting_core::{FfiInputProviderRumble, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};

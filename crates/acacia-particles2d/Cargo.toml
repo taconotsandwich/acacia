@@ -1,0 +1,35 @@
+[package]
+name = "acacia-particles2d"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+authoring = ["acacia-vfx/authoring", "acacia-node/authoring"]
+physics-2d = ["dep:acacia-physics2d"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-render = { path = "../acacia-render" }
+acacia-render2d = { path = "../acacia-render2d" }
+acacia-vfx = { path = "../acacia-vfx", default-features = false }
+glam = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
+toml = { workspace = true, features = ["parse", "display"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+uuid = { workspace = true }
+
+[lints]
+workspace = true

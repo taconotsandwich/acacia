@@ -302,9 +302,9 @@ public class EventTests : IDisposable
     }
 
     [Fact]
-    public void ParticleDeathEvents_Dispatch_From_Native_Buffer()
+    public void ParticleDeathEvents_Dispatch_From_Native_Buffers()
     {
-        ParticleEventDispatcher.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
+        Particles3D.ParticleEventDispatcher3D.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
         {
             new()
             {
@@ -314,6 +314,9 @@ public class EventTests : IDisposable
                 Lifetime = 0.25f,
                 Dimension = 2,
             },
+        });
+        Particles2D.ParticleEventDispatcher2D.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
+        {
             new()
             {
                 Position = new Vec3 { X = 7f, Y = 8f },
@@ -325,7 +328,7 @@ public class EventTests : IDisposable
 
         Swap();
 
-        var events = Read<ParticleDeathEvent>();
+        var events = Read<ParticleDeathEvent3D>();
         Assert.Equal(1, events.Count);
         Assert.Null(events[0].Emitter);
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
@@ -340,9 +343,9 @@ public class EventTests : IDisposable
     }
 
     [Fact]
-    public void ParticleCollisionEvents_Dispatch_From_Native_Buffer()
+    public void ParticleCollisionEvents_Dispatch_From_Native_Buffers()
     {
-        ParticleEventDispatcher.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
+        Particles3D.ParticleEventDispatcher3D.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
         {
             new()
             {
@@ -351,6 +354,9 @@ public class EventTests : IDisposable
                 CollidedEntity = new Entity { Bits = 0 },
                 Dimension = 2,
             },
+        });
+        Particles2D.ParticleEventDispatcher2D.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
+        {
             new()
             {
                 Position = new Vec3 { X = 4f, Y = 5f },
@@ -361,7 +367,7 @@ public class EventTests : IDisposable
 
         Swap();
 
-        var events = Read<ParticleCollisionEvent>();
+        var events = Read<ParticleCollisionEvent3D>();
         Assert.Equal(1, events.Count);
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
         Assert.Equal(new System.Numerics.Vector3(0f, 1f, 0f), events[0].Normal);
@@ -377,25 +383,33 @@ public class EventTests : IDisposable
     [Fact]
     public void ParticleFinishedEvents_Dispatch_By_Dimension()
     {
-        ParticleEventDispatcher.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+        Particles3D.ParticleEventDispatcher3D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
         {
             new() { Dimension = 2 },
+        });
+        Particles2D.ParticleEventDispatcher2D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+        {
             new() { Dimension = 1 },
             new() { Dimension = 1 },
         });
 
         Swap();
 
-        Assert.Equal(1, Read<ParticleSystemFinishedEvent>().Count);
+        Assert.Equal(1, Read<ParticleSystemFinishedEvent3D>().Count);
         Assert.Equal(2, Read<ParticleSystemFinishedEvent2D>().Count);
         Assert.Null(Read<ParticleSystemFinishedEvent2D>()[0].Emitter);
     }
 
     [Fact]
-    public void ParticleEvents_With_An_Unknown_Dimension_Are_Rejected()
+    public void ParticleEvents_Of_Another_Dimension_Are_Rejected()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            ParticleEventDispatcher.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+            Particles2D.ParticleEventDispatcher2D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+            {
+                new() { Dimension = 2 },
+            }));
+        Assert.Throws<InvalidOperationException>(() =>
+            Particles3D.ParticleEventDispatcher3D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
             {
                 new() { Dimension = 3 },
             }));

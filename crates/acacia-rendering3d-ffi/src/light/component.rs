@@ -1,8 +1,10 @@
+use crate::ffi_types::FfiLight;
+use crate::ffi_types::FfiLightType;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiLight, FfiLightType, StatusCode, report};
+use acacia_scripting_core::{StatusCode, report};
 
 fn invalid_light<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -62,9 +64,9 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
     if data.light_type == FfiLightType::DIRECTIONAL {
         if !matches!(
             data.atmosphere_light,
-            acacia_scripting_core::FfiAtmosphereLight::NONE
-                | acacia_scripting_core::FfiAtmosphereLight::PRIMARY
-                | acacia_scripting_core::FfiAtmosphereLight::SECONDARY
+            crate::ffi_types::FfiAtmosphereLight::NONE
+                | crate::ffi_types::FfiAtmosphereLight::PRIMARY
+                | crate::ffi_types::FfiAtmosphereLight::SECONDARY
         ) {
             return invalid_light("invalid atmosphere light role");
         }
@@ -121,14 +123,12 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             radius: 0.0,
             luminance: 0.0,
             atmosphere_light: match dl.atmosphere_light {
-                acacia_light3d::AtmosphereLight::None => {
-                    acacia_scripting_core::FfiAtmosphereLight::NONE
-                }
+                acacia_light3d::AtmosphereLight::None => crate::ffi_types::FfiAtmosphereLight::NONE,
                 acacia_light3d::AtmosphereLight::Primary => {
-                    acacia_scripting_core::FfiAtmosphereLight::PRIMARY
+                    crate::ffi_types::FfiAtmosphereLight::PRIMARY
                 }
                 acacia_light3d::AtmosphereLight::Secondary => {
-                    acacia_scripting_core::FfiAtmosphereLight::SECONDARY
+                    crate::ffi_types::FfiAtmosphereLight::SECONDARY
                 }
             },
         });
@@ -152,7 +152,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
@@ -174,7 +174,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(light) = world.get_component::<acacia_light3d::RectLight>(entity) {
@@ -196,7 +196,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: light.size.y,
             radius: 0.0,
             luminance: light.luminance(),
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(light) = world.get_component::<acacia_light3d::DiscLight>(entity) {
@@ -218,7 +218,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: light.radius,
             luminance: light.luminance(),
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         });
     }
     None
@@ -259,10 +259,10 @@ pub(crate) fn write_light(
             entity,
             acacia_light3d::DirectionalLight3D {
                 atmosphere_light: match data.atmosphere_light {
-                    acacia_scripting_core::FfiAtmosphereLight::PRIMARY => {
+                    crate::ffi_types::FfiAtmosphereLight::PRIMARY => {
                         acacia_light3d::AtmosphereLight::Primary
                     }
-                    acacia_scripting_core::FfiAtmosphereLight::SECONDARY => {
+                    crate::ffi_types::FfiAtmosphereLight::SECONDARY => {
                         acacia_light3d::AtmosphereLight::Secondary
                     }
                     _ => acacia_light3d::AtmosphereLight::None,
@@ -327,7 +327,7 @@ pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) ->
         // pending whole-light write so it observes its own writes within the same
         // callback (even before the deferred command is flushed to the world).
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light(e)
+            && let Some(light) = crate::overlays::overlay_get_light(e)
         {
             out.write(light);
             return StatusCode::Ok;
@@ -379,7 +379,7 @@ pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) ->
         let e = acacia_core::Entity::from(entity);
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
-        acacia_scripting_core::script_commands::overlay_record_light(e, ffi_light);
+        crate::overlays::overlay_record_light(e, ffi_light);
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Render3dCommand::SetLight {
                 entity: e,

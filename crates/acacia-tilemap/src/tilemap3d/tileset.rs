@@ -139,13 +139,7 @@ impl Asset for Tileset3D {
 
 /// The loaded tileset of `handle`, from the handle itself or the asset
 /// server's copy of it.
-#[cfg(any(
-    feature = "ffi",
-    feature = "render-3d",
-    feature = "physics-3d",
-    feature = "navigation-3d"
-))]
-pub(crate) fn loaded_tileset(
+pub fn loaded_tileset(
     server: Option<&acacia_loader::AssetServer>,
     handle: &acacia_loader::Handle<Tileset3D>,
 ) -> Option<std::sync::Arc<Tileset3D>> {

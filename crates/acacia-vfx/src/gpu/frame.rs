@@ -18,6 +18,7 @@ use crate::buffer::{ParticleVec, TrailTick};
 use crate::compiled::CompiledEffect;
 use crate::effect::SubEmitterEventDesc;
 use crate::emitter::{EmitParams, EmitterCore, PlanInputs};
+use crate::events::kit::ParticleEvents;
 use crate::simulate::{StepContext, StepRunner};
 use crate::space::SimVec;
 
@@ -275,18 +276,18 @@ fn emit_record<V: ParticleVec>(
     record
 }
 
-impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
-    fn all_dead(&self, core: &EmitterCore<V>, _effect: &CompiledEffect) -> bool {
+impl<V: SimVec, E: ParticleEvents> StepRunner<V, E> for GpuRunner<'_> {
+    fn all_dead(&self, core: &EmitterCore<V, E>, _effect: &CompiledEffect) -> bool {
         core.gpu.all_dead()
     }
 
-    fn prepare(&mut self, _core: &mut EmitterCore<V>, _effect: &CompiledEffect, capacity: u32) {
+    fn prepare(&mut self, _core: &mut EmitterCore<V, E>, _effect: &CompiledEffect, capacity: u32) {
         self.plan.capacity = capacity;
     }
 
     fn step(
         &mut self,
-        core: &mut EmitterCore<V>,
+        core: &mut EmitterCore<V, E>,
         ctx: StepContext<'_, V>,
         capacity: u32,
         budget: Option<&mut VfxBudget>,

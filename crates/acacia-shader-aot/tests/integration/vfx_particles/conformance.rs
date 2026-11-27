@@ -41,7 +41,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
         EmitterState::Finishing
     );
     assert_eq!(
-        acacia_vfx::unstable::read_gpu_particles(&app.world, entity)
+        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity)
             .unwrap()
             .len(),
         5
@@ -85,7 +85,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
     let mut saw_live_sample = false;
     for _ in 0..60 {
         step(&mut app);
-        acacia_vfx::unstable::read_gpu_particles(&app.world, entity).unwrap();
+        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
         if app
             .world
             .get_component::<GpuParticleSystem3D>(entity)
@@ -136,7 +136,8 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
         let mut later_spawns = 0;
         for frame in 0..90 {
             step(&mut app);
-            let particles = acacia_vfx::unstable::read_gpu_particles(&app.world, entity).unwrap();
+            let particles =
+                acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
             assert!(
                 particles.len() <= 100,
                 "readback {readback}, frame {frame}: {} live",
@@ -186,7 +187,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
         step(&mut app);
     }
     assert_eq!(
-        acacia_vfx::unstable::read_gpu_particles(&app.world, entity)
+        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity)
             .unwrap()
             .len(),
         50
@@ -196,7 +197,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     replacement.emit_with(2, EmitParams3D::new().with_position(Vec3::splat(90.0)));
     app.world.add_component(entity, replacement);
     step(&mut app);
-    let particles = acacia_vfx::unstable::read_gpu_particles(&app.world, entity).unwrap();
+    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
     assert_eq!(particles.len(), 2);
     assert!(particles.iter().all(|particle| particle.position.x > 80.0));
 }
@@ -265,7 +266,8 @@ keys = ["project://assets/child.acaciadata"]
         step(&mut app);
         // Waiting for this submission also gives the readback worker its
         // device fence; its delayed sample reports both pools together.
-        let particles = acacia_vfx::unstable::read_gpu_particles(&app.world, entity).unwrap();
+        let particles =
+            acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
         assert_eq!(particles.len(), 2);
         let emitter = app
             .world

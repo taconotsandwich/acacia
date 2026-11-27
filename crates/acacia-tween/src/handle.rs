@@ -74,11 +74,11 @@ impl Default for TweenSnapshot {
     }
 }
 
-pub(crate) struct PlaybackLease {
+pub struct PlaybackLease {
     pub session: u64,
     pub id: SlotId,
     snapshot: Mutex<TweenSnapshot>,
-    pub observers: Mutex<Observers>,
+    pub(crate) observers: Mutex<Observers>,
     pub cancel_requested: AtomicBool,
     /// Set with the result, so a tick can ask without taking the snapshot lock.
     terminated: AtomicBool,
@@ -88,11 +88,26 @@ pub(crate) struct PlaybackLease {
     completed_cycles: AtomicU64,
     pub managed_observer: AtomicU64,
     #[cfg(feature = "ffi")]
-    pub callback_budget: Arc<crate::capacity::CallbackBudget>,
+    pub(crate) callback_budget: Arc<crate::capacity::CallbackBudget>,
 }
 
 impl PlaybackLease {
-    pub fn new(
+    #[cfg(feature = "ffi")]
+    pub fn reserve_managed_observer(&self, kind: usize) -> Result<bool, TweenError> {
+        if kind > 1 {
+            return Err(TweenError::InvalidValue);
+        }
+        let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
+        if observers.delivered {
+            return Ok(false);
+        }
+        if observers.managed_reservations[kind].is_none() {
+            observers.managed_reservations[kind] = Some(self.callback_budget.reserve(1)?);
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn new(
         snapshot: TweenSnapshot,
         callback_budget: Arc<crate::capacity::CallbackBudget>,
     ) -> Self {
@@ -248,7 +263,7 @@ impl PlaybackLease {
     }
 
     #[cfg(feature = "ffi")]
-    pub(crate) fn observe_retirement(&self, notify: Box<dyn FnOnce(TweenSnapshot) + Send>) -> bool {
+    pub fn observe_retirement(&self, notify: Box<dyn FnOnce(TweenSnapshot) + Send>) -> bool {
         let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
         let snapshot = self.snapshot();
         if snapshot.result.is_none() {
@@ -290,7 +305,7 @@ pub struct TweenHandle {
 }
 
 impl TweenHandle {
-    pub(crate) fn new(id: TweenId) -> Self {
+    pub fn new(id: TweenId) -> Self {
         Self { id }
     }
 

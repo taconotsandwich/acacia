@@ -380,7 +380,6 @@ impl TileData {
         self.resize_bounds(used)
     }
 
-    #[cfg(any(feature = "authoring", feature = "ffi", test))]
     pub fn to_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         typed_payload::encode(Self::TYPE_NAME, self)
     }

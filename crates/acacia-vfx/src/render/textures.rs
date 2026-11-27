@@ -46,26 +46,16 @@ impl VfxParticleTextures {
 /// both need their images uploaded. Each dimension is gated on its own
 /// feature, like the instance-upload walk, so a build with neither dimension
 /// compiled in has nothing to collect.
-#[cfg_attr(
-    not(any(feature = "particles2d", feature = "particles3d")),
-    allow(unused_variables)
-)]
 fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     out.clear();
-    #[cfg(feature = "particles3d")]
-    {
-        collect_system_texture_ids::<CpuParticleSystem3D>(world, out);
-        collect_system_texture_ids::<GpuParticleSystem3D>(world, out);
-    }
-    #[cfg(feature = "particles2d")]
-    {
-        collect_system_texture_ids::<CpuParticleSystem2D>(world, out);
-        collect_system_texture_ids::<GpuParticleSystem2D>(world, out);
+    if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
+        for view in &registry.entries {
+            (view.textures)(world, out);
+        }
     }
 }
 
 /// [`collect_authored_texture_ids`] for the `C` systems.
-#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
     let emitter_tid = ComponentTypeId::of::<C>();
     for table in world.archetypes().tables() {

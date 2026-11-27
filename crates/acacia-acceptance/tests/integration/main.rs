@@ -211,3 +211,6 @@ mod timeline_animation3d;
 mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
+
+#[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+mod particle_dimensions;

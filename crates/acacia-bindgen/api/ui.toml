@@ -3,6 +3,7 @@ name = "FfiRenderMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "ui"
 public = true
 variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
 
@@ -11,6 +12,7 @@ name = "FfiCanvasScaleMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "ui"
 public = true
 variants = ["ConstantPixelSize", "ScaleWithScreenSize", "ConstantPhysicalSize"]
 
@@ -19,6 +21,7 @@ name = "FfiCanvasScreenMatchMode"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
+rust_module = "ui"
 public = true
 variants = ["MatchWidthOrHeight", "Expand", "Shrink"]
 
@@ -26,6 +29,7 @@ variants = ["MatchWidthOrHeight", "Expand", "Shrink"]
 name = "FfiUiCanvas"
 kind = "struct"
 generate_ffi = true
+rust_module = "ui"
 fields = [
     { name = "document_id", type = "[u8; 16]" },
     { name = "render_mode", type = "u8" },
@@ -49,6 +53,7 @@ fields = [
 name = "FfiUiCanvasMount"
 kind = "struct"
 generate_ffi = true
+rust_module = "ui"
 fields = [
     { name = "host", type = "u64" },
     { name = "element_slot", type = "u64" },

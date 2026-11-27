@@ -54,15 +54,6 @@ impl AssetLoader for ParticleEffectLoader {
         if !effect.render.texture.is_nil() {
             ctx.add_dependency(effect.render.texture.id());
         }
-        #[cfg(feature = "particles3d")]
-        for mesh in [Some(effect.render.mesh), effect.shape.mesh()]
-            .into_iter()
-            .flatten()
-        {
-            if !mesh.is_nil() {
-                ctx.add_dependency(mesh.id());
-            }
-        }
         for sub in &effect.sub_emitters {
             if !sub.effect.is_nil() {
                 ctx.add_dependency(sub.effect.id());

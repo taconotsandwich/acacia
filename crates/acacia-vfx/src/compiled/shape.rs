@@ -135,10 +135,6 @@ impl CompiledShape {
 
     /// The farthest a spawn point can be from the emitter origin, or `None`
     /// when it depends on a mesh.
-    #[cfg_attr(
-        not(any(feature = "particles2d", feature = "particles3d")),
-        allow(dead_code)
-    )]
     pub(crate) fn extent(&self) -> Option<f32> {
         let form = match self.form {
             ShapeForm::Point => 0.0,
@@ -154,12 +150,29 @@ impl CompiledShape {
         Some(form * self.scale.abs().max_element() + self.offset.length())
     }
 
+    /// Sample a `(position, direction)` pair in `V`'s dimension, in the
+    /// emitter's frame, with the shape options applied.
+    pub(crate) fn sample<V: SimVec>(
+        &self,
+        random: ParticleRandom,
+        mesh: Option<&dyn SurfaceSamples>,
+    ) -> (V, V) {
+        let (position, direction) = match V::DIMENSION {
+            ParticleDimension::D3 => self.sample_3d(random, mesh),
+            ParticleDimension::D2 => {
+                let (position, direction) = self.sample_2d(random);
+                (position.extend(0.0), direction.extend(0.0))
+            }
+        };
+        (V::from_vec3(position), V::from_vec3(direction))
+    }
+
     /// Sample a `(position, direction)` pair for a 3D emitter. Shapes with
     /// no 3D form spawn like `Point`.
     pub(crate) fn sample_3d(
         &self,
         random: ParticleRandom,
-        mesh: Option<&SurfaceSamples>,
+        mesh: Option<&dyn SurfaceSamples>,
     ) -> (Vec3, Vec3) {
         let volume = self.emit_from == EmitFrom::Volume;
         let (position, direction) = match self.form {
@@ -345,12 +358,6 @@ fn pick_weighted(weights: &[f32], u: f32) -> usize {
     weights.len() - 1
 }
 
-#[cfg(feature = "particles3d")]
-fn sample_mesh(mesh: &SurfaceSamples, random: ParticleRandom) -> (Vec3, Vec3) {
-    mesh.sample_hashed(random)
-}
-
-#[cfg(not(feature = "particles3d"))]
-fn sample_mesh(mesh: &SurfaceSamples, _random: ParticleRandom) -> (Vec3, Vec3) {
-    match *mesh {}
+fn sample_mesh(mesh: &dyn SurfaceSamples, random: ParticleRandom) -> (Vec3, Vec3) {
+    mesh.sample([random.unit(0x91), random.unit(0x92), random.unit(0x93)])
 }

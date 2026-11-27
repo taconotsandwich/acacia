@@ -61,21 +61,9 @@ physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
 # Tilemap3D chunks as navmesh bake surfaces, from the tile collision
 # shapes or render meshes. A chunk left out of a bake is logged.
 navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation-core", "dep:tracing"]
-# The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the acacia-tilemap package so the
-# exports reach the program image the managed side resolves `acacia_ffi`
-# against. The ABI is data-only so managed scripts remain available in
-# dedicated-server builds without activating presentation dependencies.
-ffi = [
-    "tilemap2d",
-    "acacia-binary/typed-payload-encoding",
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-    "acacia-scripting-core/dimension-2d",
-]
 
 [dependencies]
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
@@ -92,7 +80,6 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
@@ -121,6 +108,3 @@ required-features = ["physics-2d"]
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

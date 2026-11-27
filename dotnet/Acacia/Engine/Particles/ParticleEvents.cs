@@ -6,10 +6,10 @@ namespace Acacia.Engine.Particles;
 // Events.Read<T>()) one frame after the simulation raised them. Death and
 // collision events come from CPU-backend systems whose effect asks for them
 // in its `events` table; every system reports when it finishes. 3D systems
-// raise the plain types, 2D systems the *2D types.
+// raise the *3D types, 2D systems the *2D types.
 
 /// <summary>A particle of a 3D system reached the end of its lifetime.</summary>
-public readonly struct ParticleDeathEvent
+public readonly struct ParticleDeathEvent3D
 {
     /// <summary>The node of the system the particle belonged to, if it still exists.</summary>
     public Node? Emitter { get; }
@@ -24,7 +24,7 @@ public readonly struct ParticleDeathEvent
     public float Lifetime { get; }
 
     /// <summary>Create a death event.</summary>
-    public ParticleDeathEvent(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
+    public ParticleDeathEvent3D(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
     {
         Emitter = emitter;
         Position = position;
@@ -59,7 +59,7 @@ public readonly struct ParticleDeathEvent2D
 }
 
 /// <summary>A particle of a 3D system hit a physics collider.</summary>
-public readonly struct ParticleCollisionEvent
+public readonly struct ParticleCollisionEvent3D
 {
     /// <summary>The node of the system the particle belonged to, if it still exists.</summary>
     public Node? Emitter { get; }
@@ -74,7 +74,7 @@ public readonly struct ParticleCollisionEvent
     public Node? CollidedNode { get; }
 
     /// <summary>Create a collision event.</summary>
-    public ParticleCollisionEvent(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
+    public ParticleCollisionEvent3D(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
     {
         Emitter = emitter;
         Position = position;
@@ -112,13 +112,13 @@ public readonly struct ParticleCollisionEvent2D
 /// A 3D particle system finished: its emission ended (or it was stopped
 /// gracefully) and its last particle died.
 /// </summary>
-public readonly struct ParticleSystemFinishedEvent
+public readonly struct ParticleSystemFinishedEvent3D
 {
     /// <summary>The node of the system that finished, if it still exists.</summary>
     public Node? Emitter { get; }
 
     /// <summary>Create a finished event.</summary>
-    public ParticleSystemFinishedEvent(Node? emitter) => Emitter = emitter;
+    public ParticleSystemFinishedEvent3D(Node? emitter) => Emitter = emitter;
 }
 
 /// <summary>

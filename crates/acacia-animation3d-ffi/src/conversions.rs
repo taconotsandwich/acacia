@@ -1,4 +1,5 @@
-use acacia_scripting_core::*;
+use crate::ffi_types::FfiRootMotionDelta;
+use crate::ffi_types::FfiRootMotionMode;
 
 pub fn root_motion_mode_to_ffi(
     mode: acacia_animation3d::root_motion::RootMotionMode,

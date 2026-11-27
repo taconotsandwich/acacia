@@ -1,25 +1,21 @@
-/// Reorder the visible 2D pools for this output without advancing simulation.
-pub(crate) fn prepare_particle_draw_order_2d(world: &mut World) {
-    let Some(camera) = vfx_camera_position_2d(world) else {
-        return;
-    };
-    let mask = vfx_camera_mask_2d(world);
+pub fn prepare_particle_draw_order(world: &mut World, dimension: ParticleDimension, camera: Vec3, mask: u32) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(mut state) = world.remove_resource::<GpuParticleState>() else {
         return;
     };
-    if let Err(error) = sort_output_2d(world, &gpu, &mut state, camera, mask) {
-        tracing::warn!(%error, "failed to sort 2D particles for the camera output");
+    if let Err(error) = sort_output(world, &gpu, &mut state, dimension, camera, mask) {
+        tracing::warn!(%error, "failed to sort particles for the camera output");
     }
     world.insert_resource(state);
 }
 
-fn sort_output_2d(
+fn sort_output(
     world: &World,
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
+    dimension: ParticleDimension,
     camera: Vec3,
     mask: u32,
 ) -> Result<(), GpuError> {
@@ -29,7 +25,7 @@ fn sort_output_2d(
     state.ring.begin();
     let mut work = Vec::new();
     for item in &draws.items {
-        if item.id.dimension != ParticleDimension::D2
+        if item.id.dimension != dimension
             || item.effect.render.sort != crate::effect::SortMode::ByDistance
             || !emitter_on_camera_layers(world, item.id.entity, mask) {
             continue;

@@ -31,6 +31,7 @@ acacia-acceptance	integration	inspection	+acacia-editor
 acacia-acceptance	integration	managed_play	all(+acacia-editor,+acacia-input,+acacia-rendering3d,+acacia-window)
 acacia-acceptance	integration	navigation_dimensions	all(+acacia-navigation2d,+acacia-navigation3d)
 acacia-acceptance	integration	package_windows	all(+acacia-graph,+import-worker-fixtures)
+acacia-acceptance	integration	particle_dimensions	all(+acacia-particles2d,+acacia-particles3d)
 acacia-acceptance	integration	post_2d_chain	all(+acacia-post,+acacia-rendering2d)
 acacia-acceptance	integration	post_3d_chain	all(+acacia-rendering3d,+acacia-ui)
 acacia-acceptance	integration	rig	all(+acacia-animation3d,+import-worker-fixtures,any(+acacia-graph,+acacia-timeline))
@@ -74,7 +75,6 @@ acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
 acacia-graph-editor	integration	shell	+shell
-acacia-http	integration	ffi	+ffi
 acacia-import	integration	integration	+import-worker-fixtures
 acacia-import	integration	native_importer_workflow	+import-worker-fixtures
 acacia-import	integration	strict_contract	+import-worker-fixtures
@@ -83,7 +83,6 @@ acacia-import	integration	worker_process	+import-worker-fixtures
 acacia-input	integration	input_phase_gate	+authoring
 acacia-input	integration	provider_conformance_feature	+test-support
 acacia-light2d	integration	shader_compile	+shader-authoring
-acacia-line	integration	ffi	+ffi
 acacia-line	integration	shader_registry	+shader-authoring
 acacia-loader	integration	dlc	+authoring
 acacia-loader	integration	eviction_contract	+std
@@ -117,7 +116,6 @@ acacia-post	integration	ssao_temporal_reproject	+post3d
 acacia-post	integration	ssr_ray_property	+post3d
 acacia-post	integration	ssr_temporal_reproject	+post3d
 acacia-render	integration	shader_registry	+shader-authoring
-acacia-render2d	integration	ffi	+ffi
 acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
@@ -136,7 +134,6 @@ acacia-shader-aot	integration	render_pass_scenes	+gpu-timings
 acacia-terrain	integration	directory_loader	+source
 acacia-terrain	integration	end_to_end	all(+authoring,+terrain3d)
 acacia-terrain	integration	end_to_end_asset_io	all(+authoring,+terrain3d)
-acacia-terrain	integration	ffi	all(+authoring,+ffi,+terrain3d)
 acacia-terrain	integration	multi_terrain	all(+physics-3d,+render-3d)
 acacia-terrain	integration	node_descriptor	all(+authoring,+terrain3d)
 acacia-terrain	integration	shader_parse	all(+render-3d,+shader-authoring)
@@ -144,7 +141,6 @@ acacia-terrain	integration	streaming_asset_io	all(+authoring,+terrain3d)
 acacia-terrain	integration	streaming_collider_integration	all(+physics-3d,+terrain3d)
 acacia-terrain	integration	terrain2d	all(+authoring,+terrain2d)
 acacia-terrain	integration	terrain2d_assets	all(+terrain2d,-render-2d)
-acacia-terrain	integration	terrain2d_ffi	all(+ffi,+terrain2d)
 acacia-terrain	integration	terrain2d_shaders	all(+shader-authoring,+terrain2d)
 acacia-terrain	integration	terrain_despawn_cleanup	all(+physics-3d,+render-3d)
 acacia-test-runner	integration	audio_project	all(+acacia-rendering,+build)
@@ -157,21 +153,15 @@ acacia-test-runner	integration	player_project	+build
 acacia-test-runner	integration	video_project	all(+acacia-rendering,+build)
 acacia-tilemap	integration	collision_invalidation	+physics-2d
 acacia-tilemap	integration	end_to_end	+render
-acacia-tilemap	integration	ffi	+ffi
 acacia-tilemap	integration	headless_asset_server	all(+physics-2d,-render)
-acacia-tilemap	integration	property	+ffi
 acacia-tilemap	integration	shader_parse	+shader-authoring
-acacia-tilemap	integration	slot	+ffi
 acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
-acacia-tilemap	integration	tilemap3d_ffi	all(+ffi,+tilemap3d)
-acacia-tween	allocations	ffi_allocations	all(+dimension-3d,+ffi)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
 acacia-tween	integration	capacity_lifecycle	+dimension-3d
 acacia-tween	integration	channels	+dimension-3d
 acacia-tween	integration	direct_starts	+dimension-3d
 acacia-tween	integration	effects	+dimension-3d
-acacia-tween	integration	ffi	all(+dimension-3d,+ffi)
 acacia-tween	integration	forced_completion	+dimension-3d
 acacia-tween	integration	group_incremental	+dimension-3d
 acacia-tween	integration	helpers	+dimension-3d
@@ -191,7 +181,8 @@ acacia-tween	integration	system_tests	+dimension-3d
 acacia-tween	integration	targets	all(+dimension-2d,+dimension-3d)
 acacia-tween	integration	timeline	+dimension-3d
 acacia-tween	integration	write_failures	+dimension-3d
-acacia-tween	performance	bridge	+ffi
+acacia-tween-ffi	integration	allocations	+dimension-3d
+acacia-tween-ffi	integration	audio	+audio
+acacia-tween-ffi	integration	ffi	+dimension-3d
+acacia-tween-ffi	integration	performance	+dimension-3d
 acacia-ui-paint	integration	shader_registry	+shader-authoring
-acacia-vfx	integration	downlevel_storage_buffers	+shader-authoring
-acacia-vfx	integration	ffi	+ffi

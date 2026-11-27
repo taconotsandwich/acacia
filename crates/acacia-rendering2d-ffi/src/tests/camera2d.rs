@@ -1,8 +1,12 @@
+use super::projection::{camera2d_fit_zoom, camera2d_screen_to_world, camera2d_world_to_screen};
 use super::*;
+use crate::overlays::{PendingCamera2D, overlay_record_camera_2d};
+use acacia_ecs::World;
+use acacia_render2d::{PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::script_commands::{
-    PendingCamera2D, begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
-    overlay_record_camera_2d,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
 };
+use acacia_scripting_core::types::FfiVec2;
 
 #[test]
 fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_world() {
@@ -48,7 +52,6 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
 #[test]
 fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
     use acacia_scripting_core::abi::Out;
-    use acacia_scripting_core::ffi::camera_2d::acacia_camera2d_fit_zoom;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::types::FfiEntity;
     crate::register();

@@ -23,7 +23,7 @@ profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-test-fixtures = ["acacia-navigation-core?/test-fixtures", "acacia-script-cs?/test-fixtures", "acacia-tween?/test-fixtures"]
+test-fixtures = ["acacia-navigation-core?/test-fixtures", "acacia-script-cs?/test-fixtures"]
 # The test surfaces of whichever packages are on: renderer configs written back
 # out, standalone mixers, and UI documents compiled from markup. Windowed tests
 # select Linux backends through weak forwards, like the window host's defaults.
@@ -79,19 +79,9 @@ scripting = [
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
     "acacia-audio?/script-bridge",
-    "acacia-cloth-runtime?/ffi",
-    "acacia-environment?/ffi",
     "acacia-http?/ffi",
-    "acacia-line?/ffi",
     "acacia-navigation-core?/ffi",
     "acacia-net?/ffi",
-    "acacia-physics2d?/ffi",
-    "acacia-physics3d?/ffi",
-    "acacia-render2d?/ffi",
-    "acacia-terrain-runtime?/ffi",
-    "acacia-tilemap?/ffi",
-    "acacia-tween?/ffi",
-    "acacia-water?/ffi",
 ]
 editor-host = [
     "acacia-api-desc/authoring",
@@ -336,6 +326,7 @@ internal-server-cloth = [
 internal-server-http = [
     "acacia-http",
     "dep:acacia-http",
+    "dep:acacia-http-ffi",
 ]
 acacia-ui = [
     "acacia-input",
@@ -358,7 +349,7 @@ acacia-physics2d = [
     "acacia-script-cs?/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
-    "acacia-vfx?/physics-2d",
+    "acacia-particles2d?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -369,7 +360,7 @@ acacia-physics3d = [
     "dimension-3d",
     "acacia-animation3d?/physics",
     "acacia-script-cs?/acacia-physics3d",
-    "acacia-vfx?/physics-3d",
+    "acacia-particles3d?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
     "acacia-water?/physics-3d",
     "acacia-tilemap?/physics-3d",
@@ -420,19 +411,20 @@ acacia-navigation3d = [
 internal-terrain-authoring = [
     "acacia-terrain3d",
     "acacia-terrain-runtime/authoring",
+    "acacia-script-cs?/internal-terrain-authoring",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering", "acacia-script-cs?/internal-particles"]
 acacia-particles2d = [
     "acacia-rendering2d",
     "internal-particles",
     "acacia-script-cs?/acacia-particles2d",
-    "acacia-vfx/particles2d",
+    "dep:acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "internal-particles",
     "acacia-script-cs?/acacia-particles3d",
-    "acacia-vfx/particles3d",
+    "dep:acacia-particles3d",
 ]
 acacia-video = [
     "acacia-ui",
@@ -612,6 +604,7 @@ acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-http = { path = "../acacia-http", default-features = false, optional = true }
+acacia-http-ffi = { path = "../acacia-http-ffi", optional = true }
 # default-features = false: script-table decode/staging is a graph-level
 # choice. Every runtime-graph edge to acacia-node declares
 # `default-features = false`, so the `scripting`/`scripting-rs` forwards above
@@ -643,6 +636,8 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
+acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 # Video UI and audio playback (default features = ui + audio). Decoding is the
 # crate's own AV1 backend -- a player links nothing copyleft, which
 # `just deps copyleft` checks. All engine transitive dependencies
