@@ -1,13 +1,34 @@
 //! Literal recipe defaults and this checkout's receipted local/ tools.
 
+mod inventory;
 mod pins;
 mod reader;
 
 use std::{
+    collections::BTreeMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn defaults() -> BTreeMap<String, String> {
+    let mut values = BTreeMap::new();
+    for line in fs::read_to_string(root().join(".env")).unwrap().lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once('=').expect("KEY=value");
+        assert!(
+            values.insert(key.to_owned(), value.to_owned()).is_none(),
+            "repeated {key}"
+        );
+    }
+    values
+}
 
 /// Forward slashes, as Bash on Windows reads them.
 fn slashed(path: &Path) -> String {

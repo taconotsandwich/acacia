@@ -1,22 +1,4 @@
-use std::{collections::BTreeMap, path::PathBuf};
-
 use super::*;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn defaults() -> BTreeMap<String, String> {
-    fs::read_to_string(root().join(".env"))
-        .unwrap()
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| {
-            let (key, value) = line.split_once('=').expect("KEY=value");
-            (key.to_owned(), value.to_owned())
-        })
-        .collect()
-}
 
 fn cmake_list(source: &str, name: &str) -> Vec<String> {
     let prefix = format!("set({name} ");
