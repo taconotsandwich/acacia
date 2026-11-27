@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::task::Waker;
 
 use acacia_core::GraphicsBackendPreference;
-use acacia_editor_protocol::startup::snapshot::StartupVerdict;
+use acacia_editor_protocol::startup::snapshot::{StartupVerdict, StepDuration};
 use acacia_editor_protocol::startup::{StartupFiles, unix_now_ms};
 use acacia_engine_packages::EditorPackageBuildManifest;
 
@@ -40,6 +40,9 @@ pub struct LauncherController {
 struct Opening {
     progress: Arc<Mutex<OpeningProgress>>,
     stop: Arc<AtomicBool>,
+    /// How long each step took the last time the project opened, read when
+    /// this start began.
+    history: Vec<StepDuration>,
 }
 
 /// An editor to follow, where it reports its start, and its log from where
@@ -207,6 +210,7 @@ impl LauncherController {
         {
             return Ok(ProjectOpen::Opening);
         }
+        let history = read_history(&self.store.startup_files(&path));
         let opened = match launch_project(&self.store, &mut self.config, &path) {
             Ok(Launch::Started(launch)) => {
                 self.follow(
@@ -218,6 +222,7 @@ impl LauncherController {
                         editor: EditorProcess::Spawned(launch.child),
                     },
                     OpeningProgress::new(true, unix_now_ms()),
+                    history,
                 );
                 ProjectOpen::Opening
             }
@@ -229,6 +234,7 @@ impl LauncherController {
                     Opening {
                         progress: Arc::new(Mutex::new(OpeningProgress::not_started(reason.clone(), unix_now_ms()))),
                         stop: Arc::default(),
+                        history,
                     },
                 );
                 ProjectOpen::NotStarted(reason)
@@ -245,6 +251,12 @@ impl LauncherController {
     pub fn opening(&self, path: &Path) -> Option<OpeningProgress> {
         let opening = self.openings.get(path)?;
         Some(opening.progress.lock().unwrap().clone())
+    }
+
+    /// How long each step took the last time the project at `path` opened,
+    /// for the start the launcher follows.
+    pub fn last_startup(&self, path: &Path) -> &[StepDuration] {
+        self.openings.get(path).map_or(&[], |opening| &opening.history)
     }
 
     /// Stop the editor of the start of `path`: cancel a start under way, or
@@ -311,6 +323,7 @@ impl LauncherController {
                 }
                 Err(_) => continue,
             }
+            let history = read_history(&files);
             let log = log_path(&self.store, &path);
             self.follow(
                 path,
@@ -321,11 +334,12 @@ impl LauncherController {
                     editor: EditorProcess::Attached,
                 },
                 progress,
+                history,
             );
         }
     }
 
-    fn follow(&mut self, project: PathBuf, watched: Watched, progress: OpeningProgress) {
+    fn follow(&mut self, project: PathBuf, watched: Watched, progress: OpeningProgress, history: Vec<StepDuration>) {
         let Watched {
             files,
             log,
@@ -339,6 +353,7 @@ impl LauncherController {
             Opening {
                 progress: progress.clone(),
                 stop: stop.clone(),
+                history,
             },
         );
         let news = self.news.clone();
@@ -376,6 +391,17 @@ impl LauncherController {
             wake();
         });
     }
+}
+
+/// How long each step took the last time the project opened, as its editor
+/// kept it. None when it never opened, or that cannot be read.
+fn read_history(files: &StartupFiles) -> Vec<StepDuration> {
+    files
+        .read_last()
+        .ok()
+        .flatten()
+        .map(|snapshot| snapshot.durations())
+        .unwrap_or_default()
 }
 
 /// Whether the delete dialog should offer "Remove from List" for a project

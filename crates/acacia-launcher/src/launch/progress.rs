@@ -1,8 +1,10 @@
 //! What the launcher knows about an editor opening a project: the editor's
 //! snapshot of its start, and how the start ended.
 
+use std::time::Duration;
+
 use acacia_editor_protocol::startup::StartupStep;
-use acacia_editor_protocol::startup::snapshot::{StartupItem, StartupSnapshot, StartupVerdict};
+use acacia_editor_protocol::startup::snapshot::{StartupItem, StartupSnapshot, StartupVerdict, StepDuration};
 
 /// How a start the launcher followed ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -194,6 +196,83 @@ impl OpeningProgress {
         self.outcome.as_ref()?;
         let snapshot = self.snapshot.as_ref()?;
         snapshot.steps.last()?.ended_ms
+    }
+}
+
+/// How the time a start has taken compares with the last start that opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remaining {
+    /// About this long left.
+    Left(Duration),
+    /// This much longer than the last start took, so far.
+    Over(Duration),
+}
+
+/// How the start in `progress` compares at `now_ms` with the last one, whose
+/// steps took `history`. Without a last start there is nothing to compare.
+pub fn remaining(progress: &OpeningProgress, history: &[StepDuration], now_ms: u64) -> Option<Remaining> {
+    let last: u64 = history.iter().map(|step| step.ms).sum();
+    if last == 0 {
+        return None;
+    }
+    let elapsed = progress.elapsed_ms(now_ms);
+    Some(if elapsed <= last {
+        Remaining::Left(Duration::from_millis(last - elapsed))
+    } else {
+        Remaining::Over(Duration::from_millis(elapsed - last))
+    })
+}
+
+/// How far the start in `progress` has got at `now_ms`, from 0 to 1. A
+/// project opened before weighs each step by how long it took then, in
+/// `history`; without that every step weighs the same. The running step
+/// fills by its items when it counts them, and otherwise by its time against
+/// the last start, waiting at its end when it takes longer.
+pub fn progress_fraction(progress: &OpeningProgress, history: &[StepDuration], now_ms: u64) -> f32 {
+    let timed = history.iter().any(|last| last.ms > 0);
+    let weight = |step: StartupStep| {
+        if timed {
+            history
+                .iter()
+                .find(|last| last.step == step)
+                .map_or(0.0, |last| last.ms as f64)
+        } else {
+            1.0
+        }
+    };
+    let (mut total, mut done) = (0.0, 0.0);
+    for step in progress.steps() {
+        let weight = weight(step.step);
+        total += weight;
+        match step.state {
+            StepState::Done => done += weight,
+            StepState::Running => {
+                done += weight * running_share(progress, &step, timed.then_some(weight), now_ms);
+            }
+            // The start ended on this step, or has not reached it.
+            StepState::Pending | StepState::Failed | StepState::Cancelled => {}
+        }
+    }
+    let fraction = if total > 0.0 { done / total } else { 0.0 };
+    fraction.clamp(0.0, 1.0) as f32
+}
+
+/// How much of the running `step` is done, from 0 to 1.
+fn running_share(progress: &OpeningProgress, step: &StepProgress, expected_ms: Option<f64>, now_ms: u64) -> f64 {
+    if let Some(StartupItem {
+        done,
+        total: Some(total),
+        ..
+    }) = progress.item()
+        && *total > 0
+    {
+        return (*done as f64 / *total as f64).min(1.0);
+    }
+    match (expected_ms, step.started_ms) {
+        (Some(expected), Some(started)) if expected > 0.0 => {
+            (now_ms.saturating_sub(started) as f64 / expected).min(1.0)
+        }
+        _ => 0.0,
     }
 }
 

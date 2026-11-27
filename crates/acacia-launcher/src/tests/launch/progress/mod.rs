@@ -25,6 +25,14 @@ fn states(progress: &OpeningProgress) -> Vec<StepState> {
     progress.steps().iter().map(|step| step.state).collect()
 }
 
+fn history(steps: &[(StartupStep, u64)]) -> Vec<StepDuration> {
+    steps.iter().map(|&(step, ms)| StepDuration { step, ms }).collect()
+}
+
+fn close(actual: f32, expected: f32) -> bool {
+    (actual - expected).abs() < 1e-6
+}
+
 use StepState::{Cancelled, Done, Failed, Pending, Running};
 
 #[test]
@@ -193,4 +201,85 @@ fn the_time_a_start_took_runs_from_its_first_sign_to_its_end() {
     cancelled.snapshot.as_mut().unwrap().end(1_600);
     cancelled.outcome = Some(OpeningOutcome::Cancelled);
     assert_eq!(cancelled.elapsed_ms(9_000), 1_500);
+}
+
+#[test]
+fn the_time_left_compares_with_the_last_start_and_says_when_it_runs_over() {
+    let progress = reported(0, &[(0, step(StartupStep::Boot, ""))]);
+    let last = history(&[(StartupStep::Boot, 4_000), (StartupStep::Import, 6_000)]);
+
+    assert_eq!(
+        remaining(&progress, &last, 4_000),
+        Some(Remaining::Left(Duration::from_secs(6)))
+    );
+    assert_eq!(
+        remaining(&progress, &last, 10_000),
+        Some(Remaining::Left(Duration::ZERO))
+    );
+    assert_eq!(
+        remaining(&progress, &last, 12_000),
+        Some(Remaining::Over(Duration::from_secs(2)))
+    );
+    assert_eq!(remaining(&progress, &[], 4_000), None);
+    assert_eq!(remaining(&progress, &history(&[(StartupStep::Boot, 0)]), 4_000), None);
+}
+
+#[test]
+fn without_a_last_start_every_step_weighs_the_same() {
+    let progress = reported(
+        0,
+        &[(0, step(StartupStep::Boot, "")), (10, step(StartupStep::Project, ""))],
+    );
+    assert!(close(progress_fraction(&progress, &[], 5_000), 2.0 / 9.0));
+
+    let counting = reported(
+        0,
+        &[
+            (0, step(StartupStep::Import, "")),
+            (
+                10,
+                StartupEvent::Item {
+                    done: 1,
+                    total: Some(4),
+                    label: String::new(),
+                },
+            ),
+        ],
+    );
+    assert!(close(progress_fraction(&counting, &[], 5_000), 3.25 / 9.0));
+}
+
+#[test]
+fn a_last_start_weighs_each_step_by_its_time_and_the_running_one_fills_by_time() {
+    let last = history(&[
+        (StartupStep::Boot, 1_000),
+        (StartupStep::Packages, 1_000),
+        (StartupStep::Project, 2_000),
+    ]);
+    let progress = reported(
+        0,
+        &[
+            (0, step(StartupStep::Boot, "")),
+            (1_000, step(StartupStep::Packages, "")),
+        ],
+    );
+
+    assert!(close(progress_fraction(&progress, &last, 1_500), 0.375));
+    // A step taking longer than last time waits at its end.
+    assert!(close(progress_fraction(&progress, &last, 9_000), 0.5));
+}
+
+#[test]
+fn an_opened_project_is_all_the_way_and_a_failed_one_keeps_what_it_did() {
+    let ready = reported(0, &[(0, step(StartupStep::Window, "")), (10, StartupEvent::Ready)]);
+    assert!(close(progress_fraction(&ready, &[], 10), 1.0));
+
+    let failed = reported(
+        0,
+        &[
+            (0, step(StartupStep::Packages, "")),
+            (10, StartupEvent::Failed { reason: "bad".into() }),
+        ],
+    );
+    assert!(close(progress_fraction(&failed, &[], 10), 1.0 / 9.0));
 }

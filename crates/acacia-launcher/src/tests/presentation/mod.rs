@@ -208,6 +208,7 @@ fn follow_spawned(controller: &mut LauncherController, path: &Path, child: Child
             editor: EditorProcess::Spawned(child),
         },
         OpeningProgress::new(true, unix_now_ms()),
+        Vec::new(),
     );
 }
 
@@ -356,6 +357,30 @@ fn opening_a_project_that_is_opening_leaves_it_to_its_editor() {
         controller.opening(&path).is_some(),
         "a start under way cannot be dismissed"
     );
+    drop(report);
+}
+
+#[test]
+fn a_start_compares_with_the_last_start_that_opened() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut controller, path) = with_project(root.path(), "timed-project");
+    let report = editor_report(&controller, &path, 4242);
+    report.record(step(StartupStep::Boot));
+    std::thread::sleep(Duration::from_millis(5));
+    report.record(step(StartupStep::Import));
+    std::thread::sleep(Duration::from_millis(5));
+    report.record(StartupEvent::Ready);
+    drop(report);
+    let files = controller.store.startup_files(&path);
+    let last = files.read_last().unwrap().unwrap().durations();
+    assert_eq!(last.len(), 2);
+
+    let report = editor_report(&controller, &path, 4243);
+    report.record(step(StartupStep::Boot));
+    controller.refresh();
+
+    assert_eq!(controller.last_startup(&path), last);
+    assert!(controller.last_startup(&root.path().join("elsewhere")).is_empty());
     drop(report);
 }
 
