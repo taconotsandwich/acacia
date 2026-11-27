@@ -12,10 +12,13 @@ static HANDLER: PackageRouteHandler = PackageRouteHandler {
 fn query(
     snapshot: &EditorPanelSnapshot,
     route: PackageRoute,
-    _request: &EditorHostRequest,
+    request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match GraphRoute::from_operation(route.operation)? {
         GraphRoute::Snapshot => Some(graph_snapshot(snapshot)),
+        GraphRoute::ShaderGraphCompile => {
+            Some(crate::shader_compile::shader_graph_compile(request))
+        }
         _ => None,
     }
 }
@@ -50,6 +53,7 @@ fn dispatch(
         );
     };
     match route {
+        GraphRoute::ShaderGraphCompile => crate::shader_compile::shader_graph_compile(request),
         GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),

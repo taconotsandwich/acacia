@@ -62,7 +62,7 @@ thread_local! {
 /// hook keeps a token rather than the editor: it calls the editor only on
 /// the session thread that bound it, and fails once the editor's code has
 /// unloaded.
-pub(crate) struct BoundRustEditor {
+pub struct BoundRustEditor {
     token: u64,
     owner: ThreadId,
 }
@@ -74,7 +74,7 @@ impl std::fmt::Debug for BoundRustEditor {
 }
 
 impl BoundRustEditor {
-    pub(crate) fn bind(editor: &RustEditor) -> Self {
+    pub fn bind(editor: &RustEditor) -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let token = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         BOUND.with(|bound| bound.borrow_mut().insert(token, editor.downgrade()));
@@ -84,7 +84,7 @@ impl BoundRustEditor {
         }
     }
 
-    pub(crate) fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
         if self.owner != std::thread::current().id() {
             return Err("Rust editor hooks must run on their session thread".into());
         }

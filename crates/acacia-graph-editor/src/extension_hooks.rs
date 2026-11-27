@@ -10,13 +10,24 @@ use acacia_editor::session::{
 use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
 use serde_json::{Value, json};
 
-use super::rust_editor::BoundRustEditor;
-use super::{ExtensionInvocations, ExtensionProvider, RustEditor};
+use acacia_editor_host::extension_hooks::{EDITOR_EXTENSION_HOOKS, EditorExtensionHooks};
+use acacia_editor_host::managed_editor::rust_editor::BoundRustEditor;
+use acacia_editor_host::managed_editor::{ExtensionInvocations, ExtensionProvider, RustEditor};
+
+#[linkme::distributed_slice(EDITOR_EXTENSION_HOOKS)]
+static HOOKS: EditorExtensionHooks = EditorExtensionHooks {
+    install: install_graph_schemas,
+    reset: reset_graph_schemas,
+};
+
+fn reset_graph_schemas(session: &mut EditorSession) {
+    session.replace_graph_schemas(Vec::new(), None);
+}
 
 /// Read the schema of every domain the running `rust` editors declare and
 /// install them with hooks into those editors. Returns why any schema could
 /// not be read.
-pub(crate) fn install_graph_schemas(
+fn install_graph_schemas(
     session: &mut EditorSession,
     invocations: &ExtensionInvocations,
     rust: &[RustEditor],

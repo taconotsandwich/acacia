@@ -5,6 +5,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "host")]
+mod extension_hooks;
+#[cfg(feature = "host")]
 pub mod frame;
 #[cfg(feature = "host")]
 pub mod graph_projection;
@@ -55,3 +57,5 @@ mod animation_tests;
 mod host;
 #[cfg(feature = "routes")]
 pub mod routes;
+#[cfg(feature = "host")]
+mod shader_compile;

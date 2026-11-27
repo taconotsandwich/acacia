@@ -337,13 +337,9 @@ fn render_route_args_are_split_from_common_host_args() {
     let route_args_src = include_str!("../../host/route_args.rs");
     let render_route_args_src = include_str!("../../host/route_args/render.rs");
     assert!(route_args_src.contains("#[path = \"route_args/render.rs\"]\nmod render;"));
-    for helper in [
-        "pub(crate) fn host_vec4(",
-        "pub(crate) fn optional_color_arg(",
-    ] {
-        assert!(!route_args_src.contains(helper));
-        assert!(render_route_args_src.contains(helper));
-    }
+    let helper = "pub(crate) fn optional_color_arg(";
+    assert!(!route_args_src.contains(helper));
+    assert!(render_route_args_src.contains(helper));
     assert!(route_args_src.contains("pub(crate) fn vec3_arg("));
 }
 
@@ -365,26 +361,4 @@ fn command_host_values_are_split_from_snapshot_values() {
         assert!(!values_src.contains(&format!("pub(crate) fn {helper}(")));
         assert!(snapshot_values_src.contains(&format!("pub(crate) fn {helper}")));
     }
-}
-
-#[cfg(feature = "editor-package-acacia-graph")]
-#[test]
-fn shader_graph_compile_route_accepts_graph_color_vector_args() {
-    fn numbers(values: [f64; 4]) -> EditorHostValue {
-        EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
-    }
-    let mut host = EditorFixture::new();
-    let response = host.dispatch(
-        EditorHostRequest::new(api::AUTHORING_SHADER_GRAPH_COMPILE)
-            .with_argument(
-                "nodes",
-                EditorHostValue::List(vec![object([
-                    ("id", EditorHostValue::F64(1.0)),
-                    ("kind", "color".into()),
-                    ("value", numbers([0.2, 0.4, 0.6, 1.0])),
-                ])]),
-            )
-            .with_argument("output", EditorHostValue::F64(1.0)),
-    );
-    assert!(response.is_success(), "{response:?}");
 }

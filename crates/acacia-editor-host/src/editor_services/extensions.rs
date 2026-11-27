@@ -233,7 +233,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
-        self.install_graph_schemas();
+        self.install_extension_hooks();
         self.install_asset_preview_providers();
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
@@ -246,24 +246,24 @@ impl EditorServices {
         Ok(())
     }
 
-    /// Give the session the graph domains the running Rust editors declare.
-    #[cfg(feature = "editor-package-acacia-graph")]
-    fn install_graph_schemas(&self) {
+    fn install_extension_hooks(&self) {
         let rust: Vec<_> = self
             .rust_providers()
             .into_iter()
             .filter_map(|provider| self.rust_editor(provider))
             .collect();
-        let failures = crate::managed_editor::install_graph_schemas(
-            &mut self.session.borrow_mut(),
-            &self.extension_invocations.borrow(),
-            &rust,
-        );
+        let failures: Vec<_> = crate::extension_hooks::EDITOR_EXTENSION_HOOKS
+            .iter()
+            .flat_map(|hooks| {
+                (hooks.install)(
+                    &mut self.session.borrow_mut(),
+                    &self.extension_invocations.borrow(),
+                    &rust,
+                )
+            })
+            .collect();
         self.report_rust_result(Ok(serde_json::json!(failures)));
     }
-
-    #[cfg(not(feature = "editor-package-acacia-graph"))]
-    fn install_graph_schemas(&self) {}
 
     pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
         if !self

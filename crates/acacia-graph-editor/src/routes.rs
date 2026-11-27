@@ -3,6 +3,20 @@ const TRANSACTION_NOTE: &str = "Authored changes are validated and committed thr
 acacia_editor_protocol::route_group! {
     pub enum GraphRoute;
     pub static ROUTES;
+    AUTHORING_SHADER_GRAPH_COMPILE => ShaderGraphCompile {
+        api: "Acacia.Editor.Authoring.ShaderGraph.Compile",
+        kind: Query,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "ShaderGraphCompile" })),
+        description: "Compile a shader node graph to a WGSL fragment shader. Each node evaluates to a vec4; the graph is the data model behind a visual shader editor and this is its codegen. Returns the generated WGSL source.",
+        arguments: [
+            ("nodes", "list<object>", true, "Graph nodes, each { id: u32, kind, ... }. kinds: 'color' {value:[r,g,b,a]}, 'scalar' {value}, 'uv', 'add'/'multiply' {a,b}, 'mix' {a,b,t} (a/b/t are node ids)."),
+            ("output", "u32", true, "Id of the node whose value the shader returns."),
+        ],
+        result: "string: the generated WGSL fragment shader",
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-rendering")],
+        refresh: [],
+        notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
+    }
     AUTHORING_GRAPH_CREATE_FROM_TEMPLATE => CreateFromTemplate {
         api: "Acacia.Editor.Authoring.Graph.CreateFromTemplate",
         kind: CommandValue,
@@ -214,8 +228,15 @@ acacia_editor_protocol::route_group! {
 }
 
 #[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
+static SHADER_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+    acacia_editor_protocol::routes::PackageRouteGroup {
+        order: 20,
+        routes: ROUTES.split_at(1).0,
+    };
+
+#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
 static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 130,
-        routes: ROUTES,
+        routes: ROUTES.split_at(1).1,
     };

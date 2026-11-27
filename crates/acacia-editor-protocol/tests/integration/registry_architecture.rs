@@ -11,6 +11,9 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-protocol/src",
     "crates/acacia-animation3d-editor/src",
     "crates/acacia-graph-editor/src/frame.rs",
+    "crates/acacia-graph-editor/src/extension_hooks.rs",
+    "crates/acacia-graph-editor/src/shader_compile.rs",
+    "crates/acacia-graph-editor/src/routes.rs",
     "crates/acacia-graph-editor/src/graph_projection.rs",
     "crates/acacia-graph-editor/src/graph_projection",
     "crates/acacia-graph-editor/src/graph_surface.rs",
@@ -167,6 +170,7 @@ fn is_generated_managed_route_path(path: &Path) -> bool {
 
 fn is_registry_path(path: &Path) -> bool {
     path.starts_with("crates/acacia-editor-protocol/src/routes/registry")
+        || path == Path::new("crates/acacia-graph-editor/src/routes.rs")
         || path == Path::new("crates/acacia-animation3d-editor/src/routes.rs")
         || path == Path::new("crates/acacia-navigation-core-editor/src/routes.rs")
         || path == Path::new("crates/acacia-terrain-editor/src/routes.rs")

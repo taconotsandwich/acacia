@@ -123,7 +123,6 @@ editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-editor-shaders/acacia-graph",
     "acacia-editor?/editor-package-acacia-graph",
-    "dep:acacia-graph",
     "acacia-editor-manifest?/editor-package-acacia-graph",
 ]
 editor-package-acacia-http = [
@@ -354,7 +353,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }

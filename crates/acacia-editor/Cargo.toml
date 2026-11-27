@@ -166,7 +166,6 @@ editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "dep:acacia-graph",
     "acacia-import/acacia-graph",
-    "acacia-shader/graph-authoring",
     "acacia-animation3d?/graph-authoring",
     "acacia-editor-manifest?/editor-package-acacia-graph",
 ]
@@ -288,7 +287,6 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
-acacia-shader = { path = "../acacia-shader" }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }

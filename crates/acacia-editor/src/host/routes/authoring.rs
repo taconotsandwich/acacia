@@ -1,23 +1,15 @@
-use crate::host::queries::authoring as authoring_queries;
 mod snap_settings;
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AuthoringRoute};
 
-/// Dispatch the authoring routes that still need the session.
-///
-/// Probe baking and shader-graph compilation are pure functions of the
-/// request, so they are answered by the snapshot query module and this table
-/// only forwards to it.
+/// Dispatch the authoring routes that need the session.
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
     route: AuthoringRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        AuthoringRoute::AuthoringShaderGraphCompile => {
-            authoring_queries::shader_graph_compile(request)
-        }
         AuthoringRoute::Tileset3DFromSelectedModel => EditorHostResponse::error(
             acacia_editor_protocol::EditorHostErrorKind::State,
             "Tileset3D model conversion requires a live editor session",

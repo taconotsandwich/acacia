@@ -25,6 +25,7 @@ host = [
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-editor-host",
+    "dep:acacia-shader",
     "dep:serde_json",
     "dep:uuid",
 ]

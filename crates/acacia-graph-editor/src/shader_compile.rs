@@ -1,35 +1,10 @@
-//! Authoring queries that are pure functions of their request arguments.
-//!
-//! Shader-graph compilation reads nothing from the editor at all: every input
-//! arrives in the request and the answer is computed by the engine packages.
-//! It therefore lives here rather than on the session, and the snapshot path
-//! and the session path call the same function.
-
-use acacia_editor_protocol::routes::AuthoringRoute;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-
-pub(in crate::host) fn answer(
-    route: AuthoringRoute,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match route {
-        // Activating a tool is a command, and the rest need the live editor
-        // or the project: none arrives here.
-        AuthoringRoute::AuthoringEditorToolsSetActive
-        | AuthoringRoute::ViewportsViewportActiveTool
-        | AuthoringRoute::ViewportsViewportSnapSettings
-        | AuthoringRoute::Tileset3DFromSelectedModel => None,
-        AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
-    }
-}
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+use acacia_shader::{ShaderGraph, ShaderNode};
 
 /// Compile a shader graph from the headless authoring API into WGSL.
-#[cfg(feature = "editor-package-acacia-graph")]
-pub(in crate::host) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostResponse {
-    use crate::host::{host_number, host_vec4};
-    use acacia_editor_protocol::EditorHostValue;
-    use acacia_shader::{ShaderGraph, ShaderNode};
-
+pub(crate) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostResponse {
     let Some(EditorHostValue::List(node_values)) = request.arguments.get("nodes") else {
         return EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
@@ -37,7 +12,10 @@ pub(in crate::host) fn shader_graph_compile(request: &EditorHostRequest) -> Edit
         );
     };
     let node_ref = |fields: &std::collections::BTreeMap<String, EditorHostValue>, key: &str| {
-        fields.get(key).and_then(host_number).map(|n| n as u32)
+        fields
+            .get(key)
+            .and_then(EditorHostValue::as_f64)
+            .map(|n| n as u32)
     };
     let mut graph = ShaderGraph::new();
     for value in node_values {
@@ -64,9 +42,12 @@ pub(in crate::host) fn shader_graph_compile(request: &EditorHostRequest) -> Edit
                 Some(color) => color,
                 None => return invalid("a 'color' node needs a 'value' [r, g, b, a]."),
             }),
-            "scalar" => {
-                ShaderNode::Scalar(fields.get("value").and_then(host_number).unwrap_or(0.0) as f32)
-            }
+            "scalar" => ShaderNode::Scalar(
+                fields
+                    .get("value")
+                    .and_then(EditorHostValue::as_f64)
+                    .unwrap_or(0.0) as f32,
+            ),
             "uv" => ShaderNode::Uv,
             "add" | "multiply" => {
                 let (Some(a), Some(b)) = (node_ref(fields, "a"), node_ref(fields, "b")) else {
@@ -95,7 +76,7 @@ pub(in crate::host) fn shader_graph_compile(request: &EditorHostRequest) -> Edit
     let Some(output) = request
         .arguments
         .get("output")
-        .and_then(host_number)
+        .and_then(EditorHostValue::as_f64)
         .map(|n| n as u32)
     else {
         return EditorHostResponse::error(
@@ -113,15 +94,15 @@ pub(in crate::host) fn shader_graph_compile(request: &EditorHostRequest) -> Edit
     }
 }
 
-#[cfg(not(feature = "editor-package-acacia-graph"))]
-pub(in crate::host) fn shader_graph_compile(_request: &EditorHostRequest) -> EditorHostResponse {
-    unavailable("engine package 'acacia-graph'")
-}
-
-#[cfg(not(feature = "editor-package-acacia-graph"))]
-fn unavailable(requirement: &str) -> EditorHostResponse {
-    EditorHostResponse::error(
-        EditorHostErrorKind::MissingRoute,
-        format!("This editor build does not include {requirement}."),
-    )
+fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
+    match value {
+        EditorHostValue::List(items) if items.len() == 4 => {
+            let mut out = [0.0f32; 4];
+            for (index, item) in items.iter().enumerate() {
+                out[index] = item.as_f64()? as f32;
+            }
+            Some(out)
+        }
+        _ => None,
+    }
 }

@@ -24,6 +24,8 @@ pub mod builds;
 #[cfg(all(unix, feature = "editor-package-acacia-editor"))]
 pub mod control;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod extension_hooks;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod frame_diagnostics;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod game_ui_hooks;
