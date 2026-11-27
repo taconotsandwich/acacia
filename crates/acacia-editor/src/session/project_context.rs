@@ -109,6 +109,19 @@ impl EditorSession {
         }
     }
 
+    /// A session over the project that
+    /// [`open_project_into_state`](project::open_project_into_state) or
+    /// [`create_project_into_state`](project::create_project_into_state)
+    /// loaded into `state`, importing through `import_service`.
+    pub fn from_project(state: EditorState, import_service: ProjectImportService) -> Self {
+        let component_manifest = state.component_manifest().cloned();
+        Self {
+            workspace: WorkspaceDomain::from_project(state, import_service),
+            extensions: ExtensionDomain::from_manifest(component_manifest),
+            ..Self::default()
+        }
+    }
+
     /// Install the project-settings schemas the inspector renders when the
     /// project-settings target is active, one per registered settings provider.
     /// editor-core stays decoupled from the provider crates: the *shell* builds
@@ -136,13 +149,7 @@ impl EditorSession {
     pub fn open_project(path: impl AsRef<Path>) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
         let (project, import_service) = project::open_project_into_state(&mut state, path)?;
-        let component_manifest = state.component_manifest().cloned();
-        let session = Self {
-            workspace: WorkspaceDomain::from_project(state, import_service),
-            extensions: ExtensionDomain::from_manifest(component_manifest),
-            ..Self::default()
-        };
-        Ok((session, project))
+        Ok((Self::from_project(state, import_service), project))
     }
 
     pub fn create_project(
@@ -151,13 +158,7 @@ impl EditorSession {
     ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
         let (project, import_service) = project::create_project_into_state(&mut state, path, template_id)?;
-        let component_manifest = state.component_manifest().cloned();
-        let session = Self {
-            workspace: WorkspaceDomain::from_project(state, import_service),
-            extensions: ExtensionDomain::from_manifest(component_manifest),
-            ..Self::default()
-        };
-        Ok((session, project))
+        Ok((Self::from_project(state, import_service), project))
     }
 
     /// Atomically replace the current project while retaining session-scoped

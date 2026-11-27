@@ -6,7 +6,7 @@ use acacia_editor_test_support::projects::write_render_project;
 fn recovery_has_no_project_declarations_or_project_worker() {
     let temp = tempfile::tempdir().unwrap();
     let missing = temp.path().join("missing");
-    let mut prepared = prepare_editor(&missing, false, None).unwrap();
+    let mut prepared = prepare_editor(&missing, false, None, &|_| {}).unwrap();
     assert!(prepared.failure.as_ref().unwrap().contains("missing"));
     assert!(prepared.session.project_path().is_empty());
     assert!(!prepared.session.has_world());
@@ -27,14 +27,14 @@ fn recovery_has_no_project_declarations_or_project_worker() {
 #[test]
 fn strict_startup_returns_failure_instead_of_recovery() {
     let temp = tempfile::tempdir().unwrap();
-    assert!(prepare_editor(&temp.path().join("missing"), true, None).is_err());
+    assert!(prepare_editor(&temp.path().join("missing"), true, None, &|_| {}).is_err());
 }
 
 #[test]
 fn malformed_project_recovers_without_loading_its_extensions() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("acacia.toml"), "invalid [").unwrap();
-    let prepared = prepare_editor(project.path(), false, None).unwrap();
+    let prepared = prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_some());
     assert!(prepared.session.project_path().is_empty());
 }
@@ -49,11 +49,11 @@ fn startup_registers_its_project_only_in_the_recents_it_is_given() {
     write_render_project(project.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
     let root = project.path().canonicalize().unwrap();
 
-    let without = prepare_editor(project.path(), true, None).unwrap();
+    let without = prepare_editor(project.path(), true, None, &|_| {}).unwrap();
     assert!(without.session.recent_projects().is_empty());
     assert!(!paths.editor_recents_file().exists());
 
-    let with = prepare_editor(project.path(), true, Some(&paths)).unwrap();
+    let with = prepare_editor(project.path(), true, Some(&paths), &|_| {}).unwrap();
     let recents = with.session.recent_projects();
     assert_eq!(recents.len(), 1, "{recents:?}");
     assert_eq!(Path::new(&recents[0].path), root);
@@ -90,7 +90,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     std::fs::create_dir_all(&images).unwrap();
     std::fs::write(images.join("current.json"), "invalid cached publication").unwrap();
 
-    let prepared = prepare_editor(project.path(), false, None).unwrap();
+    let prepared = prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none());
     assert_eq!(
         Path::new(prepared.session.project_path()),
@@ -111,7 +111,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
             })
     );
     services.shutdown_with_host();
-    let services = services_for_session(prepare_editor(project.path(), true, None).unwrap().session);
+    let services = services_for_session(prepare_editor(project.path(), true, None, &|_| {}).unwrap().session);
     assert!(services.initialize_extensions(true).is_err());
 }
 
@@ -119,7 +119,7 @@ fn open_render_project(
     project: &Path,
     paths: &acacia_paths::AcaciaPaths,
 ) -> (EditorSession, crate::world_view::WorldViews) {
-    let prepared = prepare_editor(project, false, None).unwrap();
+    let prepared = prepare_editor(project, false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none(), "{:?}", prepared.failure);
     let mut session = prepared.session;
     let mut views = crate::world_view::WorldViews {

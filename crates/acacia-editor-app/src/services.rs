@@ -18,7 +18,7 @@ pub fn create(
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
-    let prepared = prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
+    let prepared = prepare_editor(project, false, dock.user_paths(), &|_| {}).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
     }

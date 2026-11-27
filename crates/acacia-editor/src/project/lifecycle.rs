@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
 use acacia_import::ProjectImportService;
 use acacia_node::{NodeFile, read_node_file, write_node_file};
 use acacia_project::{manifest::ProjectManifest, scaffold};
@@ -36,14 +37,29 @@ pub fn open_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
-    open_project(state, path, HealDiagnostics::Report)
+    open_project(state, path, HealDiagnostics::Report, &|_| {})
+}
+
+/// [`open_project_into_state`], reporting the project, import and world steps
+/// of an editor start to `progress` as it reaches them.
+pub fn open_project_into_state_with_progress(
+    state: &mut EditorState,
+    path: impl AsRef<Path>,
+    progress: StartupProgress<'_>,
+) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
+    open_project(state, path, HealDiagnostics::Report, progress)
 }
 
 fn open_project(
     state: &mut EditorState,
     path: impl AsRef<Path>,
     heal_diagnostics: HealDiagnostics,
+    progress: StartupProgress<'_>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
+    progress(StartupEvent::Step {
+        step: StartupStep::Project,
+        detail: String::new(),
+    });
     let project_dir = normalize_project_dir(path.as_ref())?;
     recover_interrupted_package_refresh(&project_dir).map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
@@ -57,8 +73,12 @@ fn open_project(
     let import_service = project_import_service_for_project(&project_dir)?;
     // Refresh the editor target before loading assets: a shipping-only import
     // has no editor manifest, and an existing one may use an older importer.
-    let healed_editor_target = prepare_editor_target(&import_service, &project_dir);
+    let healed_editor_target = prepare_editor_target(&import_service, &project_dir, progress);
     let project_name = manifest.project.name.clone();
+    progress(StartupEvent::Step {
+        step: StartupStep::World,
+        detail: manifest.build.startup_world.clone().unwrap_or_default(),
+    });
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
     let assets = load_asset_registry(&import_service, &project_dir)?;
     let script_behaviors = load_script_behavior_manifest(&project_dir).and_then(|(behaviors, descriptor_status)| {
@@ -279,7 +299,7 @@ pub fn create_project_into_state(
             ..Default::default()
         },
     )?;
-    open_project(state, project_dir, HealDiagnostics::Silent)
+    open_project(state, project_dir, HealDiagnostics::Silent, &|_| {})
 }
 
 fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {

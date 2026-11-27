@@ -116,7 +116,7 @@ fn services(
         editor_services::{EditorServiceInputs, EditorServices},
         test_support::world_view::TestWorldView,
     };
-    let prepared = crate::startup::prepare_editor(project, true, Some(paths)).unwrap();
+    let prepared = crate::startup::prepare_editor(project, true, Some(paths), &|_| {}).unwrap();
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);
     std::rc::Rc::new(

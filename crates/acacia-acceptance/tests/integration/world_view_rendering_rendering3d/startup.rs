@@ -15,7 +15,7 @@ fn open_render_project_into(
     paths: &acacia_paths::AcaciaPaths,
     viewport: ViewportRenderer,
 ) -> (EditorSession, WorldViews) {
-    let prepared = prepare_editor(project, false, None).unwrap();
+    let prepared = prepare_editor(project, false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none(), "{:?}", prepared.failure);
     let mut session = prepared.session;
     let mut visible = acacia_rendering_editor::startup::Renderers {

@@ -8,6 +8,6 @@ pub fn prepare_fixture(destination: &Path) -> Result<(), String> {
     std::fs::create_dir_all(&project).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(destination.join("state")).map_err(|error| error.to_string())?;
     acacia_editor_test_support::projects::write_render_project(&project, "\"acacia-rendering3d\"");
-    crate::startup::prepare_editor(&project, true, None).map_err(|error| error.to_string())?;
+    crate::startup::prepare_editor(&project, true, None, &|_| {}).map_err(|error| error.to_string())?;
     Ok(())
 }

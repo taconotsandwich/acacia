@@ -54,7 +54,8 @@ impl StartupStep {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StartupEvent {
     /// The editor began `step`. `detail` says what it is working on, or is
-    /// empty.
+    /// empty. A step reported again is still running and takes the new
+    /// detail.
     Step { step: StartupStep, detail: String },
     /// The current step finished `done` of its `total` items, when it knows
     /// the total; `label` names the item.
@@ -68,6 +69,10 @@ pub enum StartupEvent {
     /// The project did not open, for `reason`.
     Failed { reason: String },
 }
+
+/// Where the editor's startup path reports its events. Code that opens a
+/// project with nobody watching passes `&|_| {}`.
+pub type StartupProgress<'a> = &'a dyn Fn(StartupEvent);
 
 /// Milliseconds since the Unix epoch, the clock both sides of a start use.
 pub fn unix_now_ms() -> u64 {
