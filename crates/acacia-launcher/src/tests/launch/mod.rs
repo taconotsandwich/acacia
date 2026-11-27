@@ -1,12 +1,10 @@
 use std::time::Duration;
 
-use super::*;
 use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
+use acacia_project::scaffold::PackageScaffoldOptions;
 
-use crate::launch::{
-    editor_command, launch_plan_with_editor, load_editor_package_manifest_for_executable,
-    resolve_editor_executable_for, wait_for_editor_startup,
-};
+use super::*;
+use crate::test_support::{packages, write_editor_manifest};
 
 fn installed(bundle: Bundle) -> Bundle {
     let resources = bundle.resources_dir();
@@ -162,149 +160,6 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
 
     assert!(matches!(err, LauncherError::UnsupportedEditorPackages { .. }));
     assert!(err.to_string().contains("acacia-rendering3d"));
-}
-
-#[test]
-fn delete_project_uses_trash_and_removes_records() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info = create_project_with_git(&store, &mut config, "delete-me", &profile_packages("3d"), true).unwrap();
-    let trash = MockTrash::new();
-
-    delete_project(&store, &mut config, &info.path, &trash).unwrap();
-
-    assert_eq!(trash.paths.borrow().as_slice(), &[info.path]);
-    assert!(config.known_projects.is_empty());
-    assert!(config.recent_projects.is_empty());
-}
-
-#[test]
-fn unregister_project_removes_records_without_trashing() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info = create_project_with_git(&store, &mut config, "unregister-me", &profile_packages("3d"), true).unwrap();
-
-    unregister_project(&store, &mut config, &info.path).unwrap();
-
-    assert!(info.path.exists(), "unregister must not touch the folder");
-    assert!(config.known_projects.is_empty());
-    assert!(config.recent_projects.is_empty());
-}
-
-#[test]
-fn unregister_project_rejects_a_project_with_a_running_session() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info = create_project_with_git(&store, &mut config, "in-use", &profile_packages("3d"), true).unwrap();
-    config.active_sessions.push(EditorSession {
-        project_path: info.path.clone(),
-        pid: std::process::id(),
-    });
-
-    let err = unregister_project(&store, &mut config, &info.path).unwrap_err();
-
-    assert!(matches!(err, LauncherError::ProjectInUse { .. }));
-}
-
-#[test]
-fn active_session_pid_reports_a_running_session_and_prunes_stale_ones() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    let running = temp.path().join("running-project");
-    let stale = temp.path().join("stale-project");
-    // A pid that used to be real but has already exited, so
-    // `process_is_running` reports it as gone without relying on any
-    // particular pid_max/reuse assumption of the test host.
-    let mut dead = Command::new("true").spawn().unwrap();
-    let dead_pid = dead.id();
-    dead.wait().unwrap();
-    config.active_sessions.push(EditorSession {
-        project_path: running.clone(),
-        pid: std::process::id(),
-    });
-    config.active_sessions.push(EditorSession {
-        project_path: stale.clone(),
-        pid: dead_pid,
-    });
-
-    assert_eq!(active_session_pid(&mut config, &running), Some(std::process::id()));
-    assert_eq!(active_session_pid(&mut config, &stale), None);
-    assert_eq!(config.active_sessions.len(), 1);
-}
-
-/// A pid that used to be real but has already exited.
-fn exited_pid() -> u32 {
-    let mut exited = Command::new("true").spawn().unwrap();
-    let pid = exited.id();
-    exited.wait().unwrap();
-    pid
-}
-
-#[test]
-fn load_config_prunes_and_persists_sessions_whose_editor_exited() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    config.active_sessions.push(EditorSession {
-        project_path: temp.path().join("running-project"),
-        pid: std::process::id(),
-    });
-    config.active_sessions.push(EditorSession {
-        project_path: temp.path().join("stale-project"),
-        pid: exited_pid(),
-    });
-    store.save_config(&config).unwrap();
-
-    let reloaded = store.load_config().unwrap();
-
-    assert_eq!(reloaded.active_sessions.len(), 1);
-    assert_eq!(reloaded.active_sessions[0].pid, std::process::id());
-    let state = fs::read_to_string(store.state_path()).unwrap();
-    assert!(state.contains("running-project"), "{state}");
-    assert!(!state.contains("stale-project"), "{state}");
-}
-
-#[test]
-fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path().join("state"));
-    let mut config = store.load_config().unwrap();
-    config.project_root = temp.path().join("projects");
-    config.active_sessions.push(EditorSession {
-        project_path: temp.path().join("running-project"),
-        pid: std::process::id(),
-    });
-    config.active_sessions.push(EditorSession {
-        project_path: temp.path().join("stale-project"),
-        pid: exited_pid(),
-    });
-    let mut controller = crate::presentation::LauncherController::new(store.clone(), config, None);
-
-    controller.refresh();
-
-    let state = fs::read_to_string(store.state_path()).unwrap();
-    assert!(state.contains("running-project"), "{state}");
-    assert!(!state.contains("stale-project"), "{state}");
-}
-
-#[test]
-#[ignore = "moves a temporary directory to the operating system Trash"]
-fn system_trash_moves_directory_to_os_trash() {
-    let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("trash-check");
-    fs::create_dir(&project).unwrap();
-    fs::write(project.join("marker.txt"), "trash").unwrap();
-
-    SystemTrash.move_to_trash(&project).unwrap();
-
-    assert!(!project.exists());
 }
 
 /// A process that outlives the watch, so the verdict has to come from the log

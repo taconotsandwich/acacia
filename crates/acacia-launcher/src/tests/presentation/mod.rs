@@ -1,5 +1,9 @@
-use super::*;
 use std::cell::RefCell;
+use std::fs;
+
+use super::*;
+use crate::config::{EditorSession, ProjectRecord};
+use crate::test_support::exited_pid;
 
 fn controller(root: &Path) -> LauncherController {
     LauncherController::new(
@@ -91,4 +95,55 @@ fn failed_creation_keeps_wizard_choices_and_applied_template() {
     let project = controller.create("valid-project").unwrap();
     assert!(!controller.wizard().open);
     assert_eq!(controller.selection().unwrap().path, project.path);
+}
+
+#[test]
+fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.project_root = temp.path().join("projects");
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("running-project"),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("stale-project"),
+        pid: exited_pid(),
+    });
+    let mut controller = crate::presentation::LauncherController::new(store.clone(), config, None);
+
+    controller.refresh();
+
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("running-project"), "{state}");
+    assert!(!state.contains("stale-project"), "{state}");
+}
+
+#[test]
+fn delete_rule_offers_remove_from_list_for_a_missing_internal_project() {
+    // The bug this fixes: a project whose folder was deleted while sitting
+    // inside the project root used to get NEITHER action -- Delete needs
+    // the folder, and Remove-from-List was external-only -- so it was
+    // permanently stuck in the list.
+    assert!(removable_from_list(false, true));
+    assert!(!movable_to_trash(true));
+}
+
+#[test]
+fn delete_rule_offers_remove_from_list_for_a_missing_external_project() {
+    assert!(removable_from_list(true, true));
+    assert!(!movable_to_trash(true));
+}
+
+#[test]
+fn delete_rule_offers_only_trash_for_an_existing_internal_project() {
+    assert!(!removable_from_list(false, false));
+    assert!(movable_to_trash(false));
+}
+
+#[test]
+fn delete_rule_offers_both_for_an_existing_external_project() {
+    assert!(removable_from_list(true, false));
+    assert!(movable_to_trash(false));
 }

@@ -1,4 +1,9 @@
-use super::*;
+use std::path::Path;
+
+use crate::LauncherError;
+use crate::config::LauncherConfig;
+use crate::project::expand_user_path;
+use crate::store::{LauncherStore, Trash};
 
 pub fn delete_project<T: Trash>(
     store: &LauncherStore,
@@ -66,10 +71,6 @@ pub fn active_session_pid(config: &mut LauncherConfig, path: &Path) -> Option<u3
         .map(|session| session.pid)
 }
 
-pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
-    opener::reveal(path.as_ref()).map_err(|err| LauncherError::RevealFailed(err.to_string()))
-}
-
 fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
     config.known_projects.retain(|record| record.path != path);
     config.recent_projects.retain(|record| record.path != path);
@@ -77,7 +78,7 @@ fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
 }
 
 /// Drop the sessions whose editor has exited, and say whether there were any.
-pub(super) fn clean_inactive_sessions(config: &mut LauncherConfig) -> bool {
+pub(crate) fn clean_inactive_sessions(config: &mut LauncherConfig) -> bool {
     let before = config.active_sessions.len();
     config.active_sessions.retain(|session| process_is_running(session.pid));
     config.active_sessions.len() != before
@@ -87,22 +88,6 @@ fn process_is_running(pid: u32) -> bool {
     acacia_process_supervisor::process_is_running(pid).unwrap_or(true)
 }
 
-pub(super) fn sanitize_filename(path: &Path) -> String {
-    path.to_string_lossy()
-        .chars()
-        .map(|ch| {
-            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
-                ch
-            } else {
-                '-'
-            }
-        })
-        .collect()
-}
-
-pub(super) fn now_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
-}
+#[cfg(test)]
+#[path = "tests/sessions/mod.rs"]
+mod tests;

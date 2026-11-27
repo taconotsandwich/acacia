@@ -1,13 +1,22 @@
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use acacia_paths::install::{InstallLayout, Tool};
-
-use super::lifecycle::sanitize_filename;
-use super::project::mark_recent;
-use super::*;
-
 use acacia_editor_protocol::startup::StartupStatus;
+use acacia_engine_packages::{
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest_v1,
+};
+use acacia_paths::install::{InstallLayout, Tool};
+use acacia_project::manifest::ProjectManifest;
+
+use acacia_core::GraphicsBackendPreference;
+
+use crate::LauncherError;
+use crate::config::{EditorSession, LauncherConfig};
+use crate::project::{ProjectInfo, expand_user_path, mark_recent};
+use crate::store::LauncherStore;
 
 /// How long a launch waits for the editor's verdict. A cold start on a large
 /// project pays for GPU initialization, the managed editor assembly and a full
@@ -16,6 +25,13 @@ use acacia_editor_protocol::startup::StartupStatus;
 pub const EDITOR_STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 
 const EDITOR_STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorLaunchPlan {
+    pub executable: PathBuf,
+    pub project_path: PathBuf,
+    pub log_path: PathBuf,
+}
 
 /// What the editor reported about opening the project it was launched with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -223,7 +239,7 @@ pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildMani
     load_editor_package_manifest_for_executable(&executable)
 }
 
-pub(super) fn apply_editor_manifest_support(
+pub(crate) fn apply_editor_manifest_support(
     mut project: ProjectInfo,
     editor_manifest: Option<&EditorPackageBuildManifest>,
 ) -> ProjectInfo {
@@ -279,3 +295,20 @@ pub(crate) fn resolve_editor_executable_for(launcher: &Path) -> Result<PathBuf, 
         Err(LauncherError::EditorNotFound(editor.display().to_string()))
     }
 }
+
+fn sanitize_filename(path: &Path) -> String {
+    path.to_string_lossy()
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "tests/launch/mod.rs"]
+mod tests;

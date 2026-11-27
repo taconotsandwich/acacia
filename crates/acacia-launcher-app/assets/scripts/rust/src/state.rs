@@ -5,10 +5,14 @@ use std::{
 };
 
 use acacia_core::{GraphicsBackendPreference, Resource};
-use acacia_launcher::{
-    EditorStartup, LauncherError, ProjectInfo, SystemTrash, graphics_backend_label,
-    presentation::{LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list},
+use acacia_launcher::LauncherError;
+use acacia_launcher::config::graphics_backend_label;
+use acacia_launcher::launch::EditorStartup;
+use acacia_launcher::presentation::{
+    LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list,
 };
+use acacia_launcher::project::ProjectInfo;
+use acacia_launcher::store::SystemTrash;
 
 #[derive(Clone, Copy)]
 pub enum FolderTarget {

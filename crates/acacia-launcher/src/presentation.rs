@@ -1,5 +1,16 @@
-use crate::*;
 use std::path::{Path, PathBuf};
+
+use acacia_core::GraphicsBackendPreference;
+use acacia_engine_packages::EditorPackageBuildManifest;
+
+use crate::LauncherError;
+use crate::config::LauncherConfig;
+use crate::launch::{EditorStartup, launch_project};
+use crate::project::{
+    ProjectInfo, register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
+};
+use crate::sessions::{active_session_pid, clean_inactive_sessions, delete_project, unregister_project};
+use crate::store::{LauncherStore, Trash};
 
 mod wizard;
 pub use wizard::{PackageChoiceRow, ProjectWizard};
@@ -65,7 +76,7 @@ impl LauncherController {
         // A refresh also forgets the editors that have exited since the last
         // one. A failed save keeps their sessions on disk until a later save,
         // and every reader checks the pid before trusting a session anyway.
-        if crate::lifecycle::clean_inactive_sessions(&mut self.config) {
+        if clean_inactive_sessions(&mut self.config) {
             let _ = self.store.save_config(&self.config);
         }
         self.projects = scan_projects_with_editor_manifest(&self.config, self.editor_manifest.as_ref());

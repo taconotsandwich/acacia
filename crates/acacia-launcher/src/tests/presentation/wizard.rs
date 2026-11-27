@@ -1,4 +1,8 @@
+use std::path::{Path, PathBuf};
+
 use super::*;
+use crate::config::LauncherConfig;
+use crate::store::LauncherStore;
 
 fn test_state(project_root: PathBuf) -> LauncherController {
     let user_root = project_root
@@ -35,34 +39,6 @@ fn preview_project_path_explains_invalid_project_names() {
     for name in ["!!!", "My Game", "my_game", "game--name"] {
         assert!(state.preview_project_path(name).contains("lowercase letters"));
     }
-}
-
-#[test]
-fn delete_rule_offers_remove_from_list_for_a_missing_internal_project() {
-    // The bug this fixes: a project whose folder was deleted while sitting
-    // inside the project root used to get NEITHER action -- Delete needs
-    // the folder, and Remove-from-List was external-only -- so it was
-    // permanently stuck in the list.
-    assert!(removable_from_list(false, true));
-    assert!(!movable_to_trash(true));
-}
-
-#[test]
-fn delete_rule_offers_remove_from_list_for_a_missing_external_project() {
-    assert!(removable_from_list(true, true));
-    assert!(!movable_to_trash(true));
-}
-
-#[test]
-fn delete_rule_offers_only_trash_for_an_existing_internal_project() {
-    assert!(!removable_from_list(false, false));
-    assert!(movable_to_trash(false));
-}
-
-#[test]
-fn delete_rule_offers_both_for_an_existing_external_project() {
-    assert!(removable_from_list(true, false));
-    assert!(movable_to_trash(false));
 }
 
 fn test_package(supported: bool, requested: bool, enabled: bool, editable: bool) -> ProjectPackageInfo {

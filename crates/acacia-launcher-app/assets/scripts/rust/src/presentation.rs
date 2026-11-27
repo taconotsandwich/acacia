@@ -1,6 +1,6 @@
 use crate::state::LauncherState;
 use acacia_core::GraphicsBackendPreference;
-use acacia_launcher::graphics_backend_label;
+use acacia_launcher::config::graphics_backend_label;
 use acacia_launcher::presentation::{empty_projects_message, project_details};
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};

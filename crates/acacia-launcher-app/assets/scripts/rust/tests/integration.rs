@@ -9,11 +9,10 @@ mod parity;
 
 use acacia_app::App;
 use acacia_core::{Entity, GraphicsBackendPreference};
-use acacia_launcher::{
-    LauncherConfig, LauncherStore,
-    presentation::{LauncherController, ProjectRemoval},
-    template_presets,
-};
+use acacia_launcher::config::LauncherConfig;
+use acacia_launcher::presentation::{LauncherController, ProjectRemoval};
+use acacia_launcher::project::template_presets;
+use acacia_launcher::store::LauncherStore;
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
 use acacia_loader::{
     Handle,

@@ -3,7 +3,10 @@
 extern crate acacia_launcher_ui;
 
 use acacia_app::{App, FrameDemand};
-use acacia_launcher::{LauncherStore, presentation::LauncherController};
+use acacia_launcher::launch::current_editor_package_manifest;
+use acacia_launcher::presentation::LauncherController;
+use acacia_launcher::project::template_presets;
+use acacia_launcher::store::LauncherStore;
 use acacia_launcher_ui::state::LauncherState;
 use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
@@ -22,8 +25,8 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
 fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     let store = LauncherStore::discover().map_err(|error| error.to_string())?;
     let config = store.load_config().map_err(|error| error.to_string())?;
-    let manifest = acacia_launcher::current_editor_package_manifest().map_err(|error| error.to_string())?;
-    let templates = acacia_launcher::template_presets().map_err(|error| error.to_string())?;
+    let manifest = current_editor_package_manifest().map_err(|error| error.to_string())?;
+    let templates = template_presets().map_err(|error| error.to_string())?;
     let waker = app.world.resource::<FrameDemand>().waker();
     app.add_resource(LauncherState::new(LauncherController::new(store, config, manifest), templates).with_waker(waker));
     app.world
