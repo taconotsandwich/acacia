@@ -214,3 +214,6 @@ mod water_physics3d;
 
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;
+
+#[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
+pub mod behavior_authored;

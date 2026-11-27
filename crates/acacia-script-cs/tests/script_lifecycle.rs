@@ -24,6 +24,10 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptRefere
 type TestSerializationInitFn = extern "C" fn() -> i32;
 type VerifySerializerCompositionFn = extern "C" fn() -> i32;
 
+include!("fixtures/managed_host.rs");
+include!("fixtures/managed_storage.rs");
+#[cfg(any(feature = "dimension-3d", feature = "acacia-behavior"))]
+include!("fixtures/managed_fields.rs");
 include!("script_lifecycle/support.rs");
 include!("script_lifecycle/dispatch_support.rs");
 include!("script_lifecycle/basic_lifecycle.rs");

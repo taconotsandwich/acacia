@@ -154,6 +154,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-shader",
@@ -199,6 +200,7 @@ dependencies = [
  "uuid",
  "wasmparser",
  "wgpu",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -4148,7 +4150,6 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-environment3d-ffi",
- "acacia-graph",
  "acacia-http-ffi",
  "acacia-input",
  "acacia-input-ffi",

@@ -146,10 +146,7 @@ acacia-http = [
 ]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
-acacia-graph = [
-    "acacia-ui",
-    "dep:acacia-graph",
-]
+acacia-graph = ["acacia-ui"]
 acacia-tilemap = [
     "dimension-2d",
     "dep:acacia-tilemap-ffi",
@@ -248,7 +245,6 @@ test-support = [
     "acacia-audio?/dimension-3d",
     "acacia-audio?/test-support",
     "acacia-audio-mixer?/test-support",
-    "acacia-behavior?/graph-authoring",
     "acacia-ui-compiler?/authoring",
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
@@ -299,7 +295,6 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-ffi = { path = "../acacia-audio-ffi", default-features = false, optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

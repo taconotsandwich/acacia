@@ -2,7 +2,28 @@
 //! loaded the way an imported asset loads, run by a real `AgentBrain`. The task
 //! rows come from the manifest the real weaver wrote for this assembly.
 
-use super::*;
+use acacia_ecs::world::World;
+use acacia_runtime::retain_managed_pinvoke_exports;
+use acacia_script_cs::dispatch::ScriptDispatcher;
+use acacia_script_cs::hosting::abi::ManagedHostKind;
+use acacia_script_cs::hosting::bridge::CoreClrHost;
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use acacia_script_cs::systems::script_update;
+use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+include!("../../../acacia-script-cs/tests/fixtures/managed_host.rs");
+include!("../../../acacia-script-cs/tests/fixtures/managed_storage.rs");
+include!("../../../acacia-script-cs/tests/fixtures/managed_fields.rs");
+
+#[path = "../../../acacia-script-cs/tests/fixtures/behavior.rs"]
+pub mod fixture;
 use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys,
     BehaviorGraphSchema, BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
@@ -13,6 +34,7 @@ use acacia_graph::{
     GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor,
     descriptor,
 };
+use fixture::{Brain, execution_of, resolve, shapes};
 
 const HOLD: &str = "script-test.hold";
 const REPORT_FAILURE: &str = "script-test.report-failure";

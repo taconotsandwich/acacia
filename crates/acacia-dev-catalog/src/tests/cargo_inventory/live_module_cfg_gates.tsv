@@ -8,6 +8,7 @@ acacia-acceptance	integration	animation_physics3d	all(+acacia-animation3d,+acaci
 acacia-acceptance	integration	aseprite_import	all(+acacia-editor,+acacia-import-aseprite,+import-worker-fixtures)
 acacia-acceptance	integration	audio_play	all(+acacia-audio,+acacia-editor,any(+acacia-input,+acacia-rendering))
 acacia-acceptance	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
+acacia-acceptance	integration	behavior_authored	all(+acacia-behavior,+acacia-graph)
 acacia-acceptance	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+facade)
 acacia-acceptance	integration	editor_driver	any(+shell-overlays,+shell-panels)
 acacia-acceptance	integration	feature_contract	+harness

@@ -527,7 +527,7 @@ runtime_features = ["acacia-graph"]
 editor_features = ["editor-package-acacia-graph"]
 runtime_feature_entries = ["dep:acacia-graph-view-ui", "acacia-script-cs?/acacia-graph"]
 import_feature_entries = ["dep:acacia-graph-import", "dep:acacia-graph", "dep:acacia-graph-view"]
-scripting_feature_entries = ["dep:acacia-graph"]
+scripting_feature_entries = []
 editor_feature_entries = ["dep:acacia-graph", "acacia-import/acacia-graph", "dep:acacia-shader", "acacia-shader/graph-authoring", "acacia-animation3d?/graph-authoring", "acacia-editor-manifest?/editor-package-acacia-graph"]
 editor_manifest_feature_entries = []
 editor_runtime_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view", "acacia-behavior?/graph-authoring", "acacia-runtime/acacia-graph", "acacia-editor?/editor-package-acacia-graph", "acacia-editor-manifest?/editor-package-acacia-graph", "acacia-editor-host?/editor-package-acacia-graph"]
@@ -881,7 +881,7 @@ facade_features = ["acacia-behavior"]
 facade_feature_entries = ["dep:acacia-behavior"]
 editor_host_feature_entries = ["dep:acacia-behavior", "acacia-editor-manifest?/editor-package-acacia-behavior"]
 
-acceptance_feature_entries = ["dep:acacia-behavior-editor", "dep:acacia-behavior", "acacia-graph-editor?/behavior"]
+acceptance_feature_entries = ["dep:acacia-behavior-editor", "dep:acacia-behavior", "acacia-runtime/acacia-behavior", "acacia-graph-editor?/behavior"]
 
 [[packages]]
 id = "acacia-collections"

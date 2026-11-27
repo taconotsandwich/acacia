@@ -498,6 +498,7 @@ acacia-behavior = [
     "acacia?/acacia-behavior",
     "dep:acacia-behavior-editor",
     "dep:acacia-behavior",
+    "acacia-runtime/acacia-behavior",
     "acacia-graph-editor?/behavior",
 ]
 acacia-collections = [
@@ -663,6 +664,8 @@ libc = "=0.2.191"
 sha2.workspace = true
 
 [dev-dependencies]
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+xxhash-rust.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 pollster.workspace = true
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
