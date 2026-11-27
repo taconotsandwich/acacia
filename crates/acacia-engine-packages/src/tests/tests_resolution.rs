@@ -164,6 +164,7 @@ fn window_package_owns_continuous_hosting_without_ui() {
         [
             "acacia-input-core",
             "acacia-window",
+            "acacia-window-editor",
             "acacia-window-ffi",
             "acacia-winit"
         ]
