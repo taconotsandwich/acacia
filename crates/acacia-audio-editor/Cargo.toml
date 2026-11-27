@@ -24,12 +24,13 @@ shell = [
     "acacia-audio-mixer-editor/shell",
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
+    "dep:acacia-audio-spatial-editor",
+    "acacia-audio-spatial-editor/shell",
     "dep:acacia-audio-mixer",
     "dep:acacia-editor-protocol",
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
-    "dep:glam",
     "dep:toml",
     "acacia-audio/analysis",
     "acacia-audio/authoring",
@@ -72,6 +73,7 @@ acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", def
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", default-features = false, optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
+acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", default-features = false, optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
@@ -86,7 +88,6 @@ acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
-glam = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml = { workspace = true, features = ["parse", "display"], optional = true }

@@ -19,6 +19,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-audio-media-editor"
         | "acacia-audio-mixer-editor"
         | "acacia-audio-session-editor"
+        | "acacia-audio-spatial-editor"
         | "acacia-audio-import"
         | "acacia-behavior-inspection"
         | "acacia-behavior-editor"

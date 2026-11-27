@@ -26,6 +26,8 @@ explicit	breadth.acacia-audio-mixer-editor.doc	Audio mixer editor doctests	acaci
 explicit	breadth.acacia-audio-session-editor	Audio session editor unit breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-session-editor.doc	Audio session editor doctests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--doc	doc:acacia_audio_session_editor	1200	none	none
 explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--test|integration	test:integration	1800	none	none
+explicit	breadth.acacia-audio-spatial-editor	Audio spatial editor unit breadth tests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--lib	lib	1200	none	none
+explicit	breadth.acacia-audio-spatial-editor.doc	Audio spatial editor doctests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--doc	doc:acacia_audio_spatial_editor	1200	none	none
 explicit	breadth.acacia-editor-ui.doc	Editor UI doctests	acacia-editor-ui	test|-p|acacia-editor-ui|--doc	doc:acacia_editor_ui	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-editor-ui.integration	Editor UI integration breadth tests	acacia-editor-ui	test|-p|acacia-editor-ui|--test|integration	test:integration	1800	import-worker-managed-editor	dotnet-toolchain
 explicit	breadth.acacia-fbx.animation	acacia-fbx.animation breadth tests	acacia-fbx	test|-p|acacia-fbx|--no-default-features|--features|animation|--test|integration|--|no_mesh_feature::	test:integration	600	none	none

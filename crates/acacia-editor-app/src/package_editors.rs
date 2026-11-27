@@ -15,6 +15,8 @@ extern crate acacia_audio_media_editor;
 extern crate acacia_audio_mixer_editor;
 #[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_session_editor;
+#[cfg(feature = "editor-package-acacia-audio")]
+extern crate acacia_audio_spatial_editor;
 #[cfg(feature = "editor-package-acacia-behavior")]
 extern crate acacia_behavior_editor;
 #[cfg(feature = "editor-package-acacia-editor")]

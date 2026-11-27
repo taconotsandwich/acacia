@@ -11,8 +11,6 @@ pub mod live;
 #[cfg(feature = "shell")]
 pub mod remote;
 #[cfg(feature = "shell")]
-pub mod spatial;
-#[cfg(feature = "shell")]
 mod window;
 #[cfg(all(feature = "shell", any(test, feature = "benchmarks")))]
 #[doc(hidden)]

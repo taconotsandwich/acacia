@@ -162,6 +162,7 @@ members = [
     "crates/acacia-audio-media-editor",
     "crates/acacia-audio-mixer-editor",
     "crates/acacia-audio-session-editor",
+    "crates/acacia-audio-spatial-editor",
     "crates/acacia-timeline-editor",
     "crates/acacia-tweening-editor",
     "crates/acacia-persistence-editor",

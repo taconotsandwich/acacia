@@ -749,6 +749,7 @@ dependencies = [
  "acacia-audio-mixer-control",
  "acacia-audio-mixer-editor",
  "acacia-audio-session-editor",
+ "acacia-audio-spatial-editor",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-console",
@@ -781,7 +782,6 @@ dependencies = [
  "acacia-window",
  "criterion",
  "crossbeam-channel",
- "glam 0.34.2",
  "serde",
  "serde_json",
  "tempfile",
@@ -1247,6 +1247,22 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-spatial-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-audio-session-editor",
+ "acacia-editor-build",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-script-rs",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1954,6 +1970,7 @@ dependencies = [
  "acacia-audio-media-editor",
  "acacia-audio-mixer-editor",
  "acacia-audio-session-editor",
+ "acacia-audio-spatial-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-binary",

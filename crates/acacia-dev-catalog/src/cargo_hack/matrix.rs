@@ -162,6 +162,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-media-editor",
     "acacia-audio-mixer-editor",
     "acacia-audio-session-editor",
+    "acacia-audio-spatial-editor",
     "acacia-editor",
     "acacia-editor-ui",
     "acacia-import",

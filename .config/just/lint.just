@@ -345,6 +345,7 @@ _lint-editor *args:
         -p acacia-audio-media-editor \
         -p acacia-audio-mixer-editor \
         -p acacia-audio-session-editor \
+        -p acacia-audio-spatial-editor \
         -p acacia-behavior-editor \
         -p acacia-editor \
         -p acacia-editor-build \

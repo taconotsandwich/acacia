@@ -1,0 +1,42 @@
+[package]
+name = "acacia-audio-spatial-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = ["shell"]
+shell = [
+    "dep:acacia-audio",
+    "dep:acacia-audio-session-editor",
+    "acacia-audio-session-editor/shell",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-protocol",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:glam",
+    "dep:serde",
+    "dep:serde_json",
+]
+
+[dependencies]
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+glam = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
+
+[dev-dependencies]
+toml = { workspace = true, features = ["parse"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[lints]
+workspace = true
