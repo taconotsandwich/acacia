@@ -53,7 +53,7 @@ public sealed class Palette : EditorWindow {
     write(&assembly_list, &format!("{}\n", published.display()));
 
     let first = services(project.path(), &paths);
-    first.initialize_extensions(true).unwrap();
+    first.initialize_extensions(true, &|_| {}).unwrap();
     first.execute_extension_command("menu:Tests/Open Two").unwrap();
     let ids: Vec<_> = crate::managed_editor::open_windows().unwrap().into_keys().collect();
     assert_eq!(ids.len(), 2);
@@ -77,7 +77,7 @@ public sealed class Palette : EditorWindow {
         fresh
     };
     let second = services(project.path(), &restart_paths);
-    second.initialize_extensions(true).unwrap();
+    second.initialize_extensions(true, &|_| {}).unwrap();
     second.sync_extension_windows();
     assert_eq!(
         crate::managed_editor::open_windows()

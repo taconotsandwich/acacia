@@ -234,7 +234,7 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     state.set_project("Reload", project.path().display().to_string(), "Loaded");
     let services =
         crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
-    services.initialize_extensions(true).unwrap();
+    services.initialize_extensions(true, &|_| {}).unwrap();
     let code = Recorder::new(services.session());
     services
         .editor_events

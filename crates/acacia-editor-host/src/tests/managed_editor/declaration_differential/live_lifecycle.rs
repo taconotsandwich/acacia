@@ -56,7 +56,7 @@ public static class LiveLifecycleHooks {{
     .unwrap();
     let handle = thread.handle();
     handle
-        .with_services(|services| services.initialize_extensions(true))
+        .with_services(|services| services.initialize_extensions(true, &|_| {}))
         .unwrap()
         .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "enable\n");

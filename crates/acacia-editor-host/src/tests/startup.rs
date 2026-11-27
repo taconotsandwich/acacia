@@ -31,6 +31,37 @@ fn strict_startup_returns_failure_instead_of_recovery() {
 }
 
 #[test]
+fn extensions_report_their_step_and_then_the_layout_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let prepared = prepare_editor(&temp.path().join("missing"), false, None, &|_| {}).unwrap();
+    let services = services_for_session(prepared.session);
+    let events = std::cell::RefCell::new(Vec::new());
+
+    services
+        .initialize_extensions(false, &|event| events.borrow_mut().push(event))
+        .unwrap();
+
+    services.shutdown_with_host();
+    let events = events.into_inner();
+    let steps: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            StartupEvent::Step { step, .. } => Some(*step),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(steps, [StartupStep::Extensions, StartupStep::Layout]);
+    assert_eq!(
+        events.get(1),
+        Some(&StartupEvent::Item {
+            done: 0,
+            total: Some(2),
+            label: "editor declarations".into(),
+        })
+    );
+}
+
+#[test]
 fn malformed_project_recovers_without_loading_its_extensions() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("acacia.toml"), "invalid [").unwrap();
@@ -97,7 +128,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
         project.path().canonicalize().unwrap()
     );
     let services = services_for_session(prepared.session);
-    services.initialize_extensions(false).unwrap();
+    services.initialize_extensions(false, &|_| {}).unwrap();
     assert!(services.managed_editor().borrow().windows.is_empty());
     assert!(
         services
@@ -112,7 +143,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     );
     services.shutdown_with_host();
     let services = services_for_session(prepare_editor(project.path(), true, None, &|_| {}).unwrap().session);
-    assert!(services.initialize_extensions(true).is_err());
+    assert!(services.initialize_extensions(true, &|_| {}).is_err());
 }
 
 fn open_render_project(

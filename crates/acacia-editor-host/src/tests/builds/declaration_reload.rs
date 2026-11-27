@@ -170,7 +170,7 @@ impl BuildFixtureHost {
             })
             .unwrap(),
         );
-        services.initialize_extensions(true).unwrap();
+        services.initialize_extensions(true, &|_| {}).unwrap();
         let declarations = services.managed_editor().clone();
         Self {
             work: BuildService::new(),
