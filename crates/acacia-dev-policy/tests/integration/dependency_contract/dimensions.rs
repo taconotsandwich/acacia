@@ -113,16 +113,16 @@ fn only_designated_hubs_enable_both_dimensions() {
 }
 
 #[test]
-fn navigation_core_crate_does_not_select_a_world_dimension() {
+fn navigation_crate_does_not_select_a_world_dimension() {
     let metadata = metadata();
     let packages: BTreeMap<&str, &Package> = workspace_packages(metadata)
         .into_iter()
         .map(|package| (package.name.as_ref(), package))
         .collect();
-    let navigation = packages["acacia-navigation-core"];
+    let navigation = packages["acacia-navigation"];
     assert!(
         dimension_activations(navigation).is_empty(),
-        "acacia-navigation-core must leave dimension selection to its 2D/3D runtime gates"
+        "acacia-navigation must leave dimension selection to the 2D and 3D packages"
     );
 
     let leaked_defaults = navigation
@@ -135,7 +135,7 @@ fn navigation_core_crate_does_not_select_a_world_dimension() {
         .collect::<BTreeSet<_>>();
     assert!(
         leaked_defaults.is_empty(),
-        "acacia-navigation-core dependencies enabled dimensions by default: {leaked_defaults:?}"
+        "acacia-navigation dependencies enabled dimensions by default: {leaked_defaults:?}"
     );
 }
 

@@ -95,6 +95,7 @@ default = [
     "acacia-timeline",
     "acacia-tweening",
     "acacia-cameras",
+    "acacia-navigation",
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-networking",
@@ -374,7 +375,7 @@ acacia-cameras = [
     "acacia-editor-cli?/editor-package-acacia-cameras",
 ]
 acacia-navigation2d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-build?/acacia-navigation2d",
     "acacia-run?/acacia-navigation2d",
     "acacia-test-runner?/acacia-navigation2d",
@@ -382,7 +383,7 @@ acacia-navigation2d = [
     "acacia-editor-cli?/editor-package-acacia-navigation2d",
 ]
 acacia-navigation3d = [
-    "acacia-core",
+    "acacia-navigation",
     "acacia-build?/acacia-navigation3d",
     "acacia-run?/acacia-navigation3d",
     "acacia-test-runner?/acacia-navigation3d",
@@ -452,6 +453,14 @@ acacia-water = [
     "acacia-test-runner?/acacia-water",
     "acacia-import-cli?/acacia-water",
     "acacia-editor-cli?/editor-package-acacia-water",
+]
+acacia-navigation = [
+    "acacia-core",
+    "acacia-build?/acacia-navigation",
+    "acacia-run?/acacia-navigation",
+    "acacia-test-runner?/acacia-navigation",
+    "acacia-import-cli?/acacia-navigation",
+    "acacia-editor-cli?/editor-package-acacia-navigation",
 ]
 
 [lints]

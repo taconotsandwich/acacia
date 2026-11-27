@@ -1,7 +1,7 @@
 use super::*;
+use crate::status::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform3D, World};
-use acacia_navigation_core::ffi::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -24,7 +24,7 @@ fn destination_and_move_update_a_3d_agent() {
 
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_nav_agent_set_destination(
+            acacia_nav_agent3d_set_destination(
                 entity,
                 FfiVec3 {
                     x: 3.0,
@@ -34,14 +34,14 @@ fn destination_and_move_update_a_3d_agent() {
             ),
             FFI_TRUE
         );
-        assert_eq!(acacia_nav_agent_path_pending(entity), FFI_TRUE);
+        assert_eq!(acacia_nav_agent3d_path_pending(entity), FFI_TRUE);
         let mut destination = FfiVec3 {
             x: f32::NAN,
             y: f32::NAN,
             z: f32::NAN,
         };
         assert_eq!(
-            acacia_nav_agent_get_destination(entity, Out::from(&mut destination)),
+            acacia_nav_agent3d_get_destination(entity, Out::from(&mut destination)),
             1
         );
         assert_eq!(
@@ -49,7 +49,7 @@ fn destination_and_move_update_a_3d_agent() {
             (3.0, 0.0, 4.0)
         );
         assert_eq!(
-            acacia_nav_agent_move(
+            acacia_nav_agent3d_move(
                 entity,
                 FfiVec3 {
                     x: 1.0,
@@ -69,8 +69,8 @@ fn destination_and_move_update_a_3d_agent() {
                 glam::Vec3::new(1.0, 0.0, -2.0)
             );
         });
-        assert_eq!(acacia_nav_agent_reset_path(entity), StatusCode::Ok);
-        assert_eq!(acacia_nav_agent_path_pending(entity), FFI_FALSE);
+        assert_eq!(acacia_nav_agent3d_reset_path(entity), StatusCode::Ok);
+        assert_eq!(acacia_nav_agent3d_path_pending(entity), FFI_FALSE);
     })
     .expect("world pointer set");
 }
@@ -85,7 +85,7 @@ fn warp_clears_destination() {
 
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_agent_set_destination(
+            acacia_nav_agent3d_set_destination(
                 entity,
                 FfiVec3 {
                     x: 3.0,
@@ -96,7 +96,7 @@ fn warp_clears_destination() {
             FFI_TRUE
         );
         assert_eq!(
-            acacia_nav_agent_warp(
+            acacia_nav_agent3d_warp(
                 entity,
                 FfiVec3 {
                     x: 10.0,
@@ -108,7 +108,7 @@ fn warp_clears_destination() {
         );
         let mut destination = ffi_vec3(0.0, 0.0, 0.0);
         assert_eq!(
-            acacia_nav_agent_get_destination(entity, Out::from(&mut destination)),
+            acacia_nav_agent3d_get_destination(entity, Out::from(&mut destination)),
             FFI_FALSE
         );
     })
@@ -124,16 +124,16 @@ fn agent_without_component_reports_errors() {
 
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_agent_set_destination(entity, ffi_vec3(0.0, 0.0, 0.0)),
+            acacia_nav_agent3d_set_destination(entity, ffi_vec3(0.0, 0.0, 0.0)),
             FFI_ERROR
         );
         assert_eq!(
-            acacia_nav_agent_reset_path(entity),
+            acacia_nav_agent3d_reset_path(entity),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(acacia_nav_agent_has_path(entity), FFI_ERROR);
-        assert_eq!(acacia_nav_agent_has_reached(entity), FFI_ERROR);
-        assert_eq!(acacia_nav_agent_is_on_off_mesh_link(entity), FFI_ERROR);
+        assert_eq!(acacia_nav_agent3d_has_path(entity), FFI_ERROR);
+        assert_eq!(acacia_nav_agent3d_has_reached(entity), FFI_ERROR);
+        assert_eq!(acacia_nav_agent3d_is_on_off_mesh_link(entity), FFI_ERROR);
     })
     .expect("world pointer set");
 }
@@ -172,7 +172,7 @@ fn move_offsets_local_transform_without_clearing_destination() {
 
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_nav_agent_move(
+            acacia_nav_agent3d_move(
                 ffi_entity,
                 FfiVec3 {
                     x: 1.0,
@@ -214,7 +214,7 @@ fn desired_velocity_and_off_mesh_link_defaults_are_empty() {
             z: f32::NAN,
         };
         assert_eq!(
-            acacia_nav_agent_get_desired_velocity(entity, Out::from(&mut velocity)),
+            acacia_nav_agent3d_get_desired_velocity(entity, Out::from(&mut velocity)),
             FFI_TRUE
         );
         assert_eq!((velocity.x, velocity.y, velocity.z), (0.0, 0.0, 0.0));
@@ -230,13 +230,13 @@ fn desired_velocity_and_off_mesh_link_defaults_are_empty() {
             tag_len: 0,
         };
         assert_eq!(
-            acacia_nav_agent_get_current_off_mesh_link(entity, Out::from(&mut link)),
+            acacia_nav_agent3d_get_current_off_mesh_link(entity, Out::from(&mut link)),
             FFI_FALSE
         );
         assert_eq!(
             // SAFETY: a null buffer with capacity zero is an empty buffer.
             unsafe {
-                acacia_nav_agent_get_current_off_mesh_link_tag(entity, std::ptr::null_mut(), 0)
+                acacia_nav_agent3d_get_current_off_mesh_link_tag(entity, std::ptr::null_mut(), 0)
             },
             0
         );
@@ -257,11 +257,11 @@ fn move_reports_dead_entities_and_missing_agents() {
 
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_agent_move(dead, ffi_vec3(0.0, 0.0, 0.0)),
+            acacia_nav_agent3d_move(dead, ffi_vec3(0.0, 0.0, 0.0)),
             StatusCode::EntityDead
         );
         assert_eq!(
-            acacia_nav_agent_move(live, ffi_vec3(0.0, 0.0, 0.0)),
+            acacia_nav_agent3d_move(live, ffi_vec3(0.0, 0.0, 0.0)),
             StatusCode::ComponentNotFound
         );
     })
@@ -275,12 +275,12 @@ fn getters_with_null_out_report_the_argument() {
 
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_agent_get_velocity(entity, Out::null()),
+            acacia_nav_agent3d_get_velocity(entity, Out::null()),
             FFI_ERROR
         );
         assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(
-            acacia_nav_agent_get_current_off_mesh_link(entity, Out::null()),
+            acacia_nav_agent3d_get_current_off_mesh_link(entity, Out::null()),
             FFI_ERROR
         );
         assert_eq!(peek_last_error(), "out_data: null pointer");

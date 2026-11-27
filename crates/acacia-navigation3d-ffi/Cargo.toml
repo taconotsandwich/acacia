@@ -4,17 +4,32 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = []
+# The tile bake and transient-world exports the managed test suites use as
+# fixtures. Off in shipped builds.
+test-fixtures = []
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
-acacia-navigation-core = { path = "../acacia-navigation-core", default-features = false, features = ["ffi"] }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-navigation3d = { path = "../acacia-navigation3d", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 glam.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt-multi-thread"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt"] }
+
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

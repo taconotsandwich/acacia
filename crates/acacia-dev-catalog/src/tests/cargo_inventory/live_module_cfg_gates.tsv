@@ -30,6 +30,7 @@ acacia-acceptance	integration	import_ui_documents	all(+acacia-ui,+harness)
 acacia-acceptance	integration	import_video_supervisor	all(+acacia-video,+harness)
 acacia-acceptance	integration	inspection	+acacia-editor
 acacia-acceptance	integration	managed_play	all(+acacia-editor,+acacia-input,+acacia-rendering3d,+acacia-window)
+acacia-acceptance	integration	navigation2d_physics2d	all(+acacia-navigation2d,+acacia-physics2d,+acacia-tilemap)
 acacia-acceptance	integration	navigation_dimensions	all(+acacia-navigation2d,+acacia-navigation3d)
 acacia-acceptance	integration	package_parity	+package-parity
 acacia-acceptance	integration	package_windows	all(+acacia-graph,+import-worker-fixtures)
@@ -52,6 +53,7 @@ acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	terrain_point_overlay	+shell-overlays
 acacia-acceptance	integration	tilemap3d_physics3d	all(+acacia-physics3d,+acacia-tilemap3d)
+acacia-acceptance	integration	tilemap_navigation	all(+acacia-navigation2d,+acacia-tilemap)
 acacia-acceptance	integration	tilemap_palette	+shell-overlays
 acacia-acceptance	integration	tilemap_physics2d	all(+acacia-physics2d,+acacia-tilemap)
 acacia-acceptance	integration	timeline_animation3d	all(+acacia-animation3d,+acacia-timeline,+import-worker-fixtures)
@@ -94,9 +96,8 @@ acacia-loader	integration	loader	+authoring
 acacia-material	integration	lighting_ibl_variant	+shader-authoring
 acacia-model-import	integration	emit	all(+animation,+mesh)
 acacia-model-import	integration	static_emit	all(+mesh,-animation)
-acacia-navigation-core	integration	ffi	+ffi
-acacia-navigation-core	integration	ffi_test_fixtures	+test-fixtures
-acacia-navigation2d	integration	ffi	+ffi
+acacia-navigation2d	integration	physics_colliders	+physics-2d
+acacia-navigation3d-ffi	integration	ffi_test_fixtures	+test-fixtures
 acacia-net	integration	authority	+authority
 acacia-net	integration	cross_module	all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)
 acacia-net	integration	ffi	+ffi

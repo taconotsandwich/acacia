@@ -53,6 +53,7 @@ default = [
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
     "editor-package-acacia-cameras",
+    "editor-package-acacia-navigation",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-networking",
@@ -226,11 +227,13 @@ editor-package-acacia-cameras = [
     "acacia-editor-shaders/acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
+    "editor-package-acacia-navigation",
     "acacia-editor/editor-package-acacia-navigation2d",
     "acacia-editor-host/editor-package-acacia-navigation2d",
     "acacia-editor-shaders/acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
+    "editor-package-acacia-navigation",
     "acacia-editor/editor-package-acacia-navigation3d",
     "acacia-editor-host/editor-package-acacia-navigation3d",
     "acacia-editor-shaders/acacia-navigation3d",
@@ -277,6 +280,11 @@ editor-package-acacia-water = [
     "acacia-editor/editor-package-acacia-water",
     "acacia-editor-host/editor-package-acacia-water",
     "acacia-editor-shaders/acacia-water",
+]
+editor-package-acacia-navigation = [
+    "acacia-editor/editor-package-acacia-navigation",
+    "acacia-editor-host/editor-package-acacia-navigation",
+    "acacia-editor-shaders/acacia-navigation",
 ]
 
 [[example]]

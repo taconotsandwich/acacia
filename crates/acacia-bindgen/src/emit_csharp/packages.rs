@@ -56,6 +56,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D")
         }
         "acacia-ui" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI"),
+        "acacia-navigation" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION")
+        }
         "acacia-navigation2d" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D")
         }
@@ -109,9 +112,6 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         }
         "internal-physics" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
-        ),
-        "internal-navigation" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
         ),
         "internal-render-pipeline" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
@@ -278,9 +278,10 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => {
             Some("acacia-input")
         }
-        "FfiNavMeshHit" | "FfiNavMeshBakeSettings" | "FfiNavMeshStats" => {
-            Some("internal-navigation")
+        "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" => {
+            Some("acacia-navigation3d")
         }
+        "FfiNavMeshHit2D" | "FfiNavMeshBakeSettings2D" => Some("acacia-navigation2d"),
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleSystem"
         | "FfiParticleSystemStatus"

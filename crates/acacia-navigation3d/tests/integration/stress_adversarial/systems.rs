@@ -5,7 +5,7 @@ fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
     // Bake without any modifier so we have a reference.
     let mut builder_a = NavMeshBuilder3D::new();
     builder_a.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let agent = AgentType::default();
     let baseline = builder_a.bake(&agent, &settings).expect("baseline bake");
 
@@ -42,7 +42,7 @@ fn area_modifier_covering_one_hundred_percent_marks_all_polygons() {
         transform_rot: Quat::IDENTITY,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let mesh = builder.bake(&agent, &settings).expect("bake");
     assert!(!mesh.polygons().is_empty());
     for poly in mesh.polygons() {
@@ -166,7 +166,7 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
         tag: "zero".to_string(),
     });
     // The mesh still loads; queries on it must not panic.
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, mesh);
     let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
     for wp in path.waypoints() {
@@ -185,7 +185,7 @@ fn off_mesh_link_far_from_navmesh_is_ignored_during_path() {
         width: 0.5,
         tag: "remote".to_string(),
     });
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, mesh);
     let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
     // The link is unreachable; the path should land inside the quad.
@@ -201,10 +201,10 @@ fn off_mesh_link_far_from_navmesh_is_ignored_during_path() {
 
 #[test]
 fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig::default();
-    world.apply_area_costs(&cfg);
+    world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.get_query(0).expect("query");
     // Default Walkable=1.0, NotWalkable=0.0, Jump=2.0.
     assert!((q.area_cost(0) - 1.0).abs() < 1e-6);
@@ -214,7 +214,7 @@ fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
 
 #[test]
 fn navigation_config_with_duplicate_area_indices_uses_last_value() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig {
         areas: vec![
@@ -231,7 +231,7 @@ fn navigation_config_with_duplicate_area_indices_uses_last_value() {
         ],
         ..NavigationConfig::default()
     };
-    world.apply_area_costs(&cfg);
+    world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.get_query(0).expect("query");
     assert!(
         (q.area_cost(5) - 2.5).abs() < 1e-6,
@@ -245,7 +245,7 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
     // Negative cost has the same effect as zero in the pathfinder
     // (`area_cost <= 0.0` is impassable), but the storage layer does not
     // clamp. Document that behavior so future tightening doesn't surprise.
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
@@ -255,14 +255,14 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
         }],
         ..NavigationConfig::default()
     };
-    world.apply_area_costs(&cfg);
+    world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.get_query(0).expect("query");
     assert!((q.area_cost(5) + 1.0).abs() < 1e-6);
 }
 
 #[test]
 fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
@@ -272,15 +272,15 @@ fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
         }],
         ..NavigationConfig::default()
     };
-    world.apply_area_costs(&cfg);
+    world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.get_query(0).expect("query");
     assert!(q.area_cost(5).is_infinite());
 }
 
 #[test]
 fn navigation_config_with_area_index_out_of_range_is_ignored() {
-    // u8 index 200 > MAX_AREAS (64). set_area_cost silently drops it.
-    let mut world = NavigationWorld::new();
+    // u8 index 200 > MAX_AREAS (64). The cost tables silently drop it.
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
@@ -290,7 +290,7 @@ fn navigation_config_with_area_index_out_of_range_is_ignored() {
         }],
         ..NavigationConfig::default()
     };
-    world.apply_area_costs(&cfg);
+    world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.get_query(0).expect("query");
     // area_cost returns 0.0 for out-of-range, regardless of whether we
     // stored it.

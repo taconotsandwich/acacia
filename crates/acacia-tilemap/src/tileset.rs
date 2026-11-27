@@ -59,6 +59,18 @@ pub enum TileCollision {
     Shape(Vec<Vec2>),
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct TileNavigation {
+    pub area: u8,
+    pub shape: TileNavigationShape,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TileNavigationShape {
+    Full,
+    Polygons(Vec<Vec<Vec2>>),
+}
+
 /// Per-tile definition within a [`Tileset`].
 #[derive(Debug, Clone)]
 pub struct TileDef {
@@ -73,6 +85,7 @@ pub struct TileDef {
     pub anchor: Option<Vec2>,
     /// Optional collision shape. Tiles with `None` have no collision.
     pub collision: Option<TileCollision>,
+    pub navigation: Option<TileNavigation>,
     /// Free-form per-tile properties from the importer (e.g.
     /// `"walkable": true`, `"damage": 5`).
     pub properties: HashMap<String, acacia_binary::Value>,
@@ -91,6 +104,7 @@ impl TileDef {
             sprite_rect,
             anchor: None,
             collision: None,
+            navigation: None,
             properties: HashMap::new(),
             animation: Vec::new(),
         }
@@ -139,6 +153,21 @@ pub enum StoredTileCollision {
     Shape { points: Vec<[f32; 2]> },
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StoredTileNavigation {
+    Full {
+        #[serde(default)]
+        area: u8,
+    },
+    Polygons {
+        polygons: Vec<Vec<[f32; 2]>>,
+        #[serde(default)]
+        area: u8,
+    },
+}
+
 /// One frame of a tile animation: the tile of the same tileset whose image
 /// the frame draws, and for how long. Plain data, so [`TileDef::animation`]
 /// and [`StoredTileDef::animation`] share it.
@@ -162,6 +191,8 @@ pub struct StoredTileDef {
     /// [`TileDef::anchor`]. `None` means centred.
     pub anchor: Option<[f32; 2]>,
     pub collision: Option<StoredTileCollision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation: Option<StoredTileNavigation>,
     pub properties: HashMap<String, acacia_binary::Value>,
     /// See [`TileDef::animation`]. Omitted when empty, so static tiles keep
     /// their existing encoding.

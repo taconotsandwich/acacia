@@ -5,11 +5,10 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{
-    NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld, RvoSimulation,
-};
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{Avoidance3D, NavBvh, NavigationWorld3D};
+use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -26,11 +25,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
     let tri = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut areas: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut na = [NavMeshPolygon::SENTINEL; 6];
+            let mut na = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 na[0] = tri(c, r - 1, 1);
             }
@@ -44,7 +43,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             areas.push(AREA_WALKABLE);
 
-            let mut nb = [NavMeshPolygon::SENTINEL; 6];
+            let mut nb = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 nb[0] = tri(c + 1, r, 0);
             }
@@ -66,12 +65,12 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_tri(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vi = [NavMeshPolygon::SENTINEL; 6];
+fn make_tri(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
     vi[..3].copy_from_slice(&verts);
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[..3].copy_from_slice(&neighbors);
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices: vi,
         neighbors: ns,
         vertex_count: 3,
@@ -98,7 +97,7 @@ fn make_test_app() -> App {
 
 fn install_flat_navmesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_navmesh(width, depth);
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, mesh);
 }
 
@@ -192,7 +191,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
 
     tick(&mut app, 5);
 
-    let rvo = app.world.resource::<RvoSimulation>();
+    let rvo = &app.world.resource::<Avoidance3D>().simulation;
     assert!(
         rvo.get_velocity(entity).is_none(),
         "agent with avoidance disabled should not be registered in RVO"
@@ -332,7 +331,10 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
         NavMeshAgent3D::default(),
     );
     tick(&mut app, 1);
-    assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
+    assert_eq!(
+        app.world.resource::<Avoidance3D>().simulation.agent_count(),
+        2
+    );
 
     assert!(
         app.world
@@ -342,7 +344,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app, 1);
 
     {
-        let rvo = app.world.resource::<RvoSimulation>();
+        let rvo = &app.world.resource::<Avoidance3D>().simulation;
         assert!(
             rvo.get_velocity(disabled).is_none(),
             "a disabled agent should leave the avoidance simulation"
@@ -361,7 +363,8 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(disabled)
             .is_some(),
         "a re-enabled agent should rejoin the avoidance simulation"
@@ -381,7 +384,8 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(entity)
             .is_some()
     );
@@ -393,7 +397,8 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     tick(&mut app, 1);
     assert!(
         app.world
-            .resource::<RvoSimulation>()
+            .resource::<Avoidance3D>()
+            .simulation
             .get_velocity(entity)
             .is_none(),
         "an agent with avoidance disabled should leave the simulation"

@@ -4,9 +4,9 @@ use super::*;
 fn bake_with_zero_volume_bounds_returns_error() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         bounds: Some((Vec3::ZERO, Vec3::ZERO)),
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
     // Empty-volume bounds collapse to a single voxel cell -- the bake must
@@ -29,16 +29,16 @@ fn bake_with_zero_volume_bounds_returns_error() {
 fn bake_with_cell_size_zero_does_not_panic() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 0.0,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
     // cell_size=0 is rejected up-front so the bake returns immediately
     // instead of clamping and blowing the voxel grid up to millions of
     // cells.
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
     }
 }
@@ -47,16 +47,16 @@ fn bake_with_cell_size_zero_does_not_panic() {
 fn bake_with_negative_cell_size_does_not_panic() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: -0.5,
         cell_height: -1.0,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
     // Negative cell_size / cell_height is rejected up-front instead of being
     // silently clamped to a positive sentinel.
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         other => panic!("expected DegenerateInput for negative cell_size, got {other:?}"),
     }
 }
@@ -78,14 +78,14 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     });
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: 0.0,
         cell_height: 0.0,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
     }
 }
@@ -94,16 +94,16 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
 fn bake_with_nan_cell_size_returns_degenerate_input() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         cell_size: f32::NAN,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
     // NaN cell_size must be rejected up-front for the same reasons as
     // <= 0: it would otherwise propagate through the voxelizer's
     // divisions and produce a nonsensical / impossibly large grid.
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         other => panic!("expected DegenerateInput for NaN cell_size, got {other:?}"),
     }
 }
@@ -117,7 +117,7 @@ fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
         area_override: None,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     // A single zero-area triangle has no volume to rasterize. Bake may
     // legitimately error (NoGeometry-like) or succeed with no polygons.
     if let Ok(mesh) = builder.bake(&agent, &settings) {
@@ -138,9 +138,9 @@ fn bake_with_nan_vertex_returns_degenerate_input_error() {
         area_override: None,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         Ok(mesh) => assert!(mesh.polygons().is_empty()),
         Err(e) => panic!("expected DegenerateInput or Ok(empty), got {e:?}"),
     }
@@ -159,9 +159,9 @@ fn bake_with_inf_vertex_returns_degenerate_input_error() {
         area_override: None,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     match builder.bake(&agent, &settings) {
-        Err(BakeError::DegenerateInput(_)) => {}
+        Err(BakeError3D::DegenerateInput(_)) => {}
         Ok(mesh) => assert!(mesh.polygons().is_empty()),
         Err(e) => panic!("expected DegenerateInput or Ok(empty), got {e:?}"),
     }
@@ -171,9 +171,9 @@ fn bake_with_inf_vertex_returns_degenerate_input_error() {
 fn bake_with_no_surfaces_returns_no_geometry() {
     let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     match builder.bake(&agent, &settings) {
-        Err(BakeError::NoGeometry) => {}
+        Err(BakeError3D::NoGeometry) => {}
         other => panic!("expected NoGeometry, got {other:?}"),
     }
 }
@@ -198,7 +198,7 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
         area_override: None,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let result = builder.bake(&agent, &settings);
     // Backward-facing triangles produce a downward-facing normal, which fails
     // the max-slope filter. The result should have zero walkable polygons.
@@ -228,9 +228,9 @@ fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
         area_override: None,
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings {
+    let settings = NavMeshBakeSettings3D {
         two_sided_surfaces: true,
-        ..NavMeshBakeSettings::default()
+        ..NavMeshBakeSettings3D::default()
     };
     let mesh = builder
         .bake(&agent, &settings)
@@ -247,7 +247,7 @@ fn bake_with_overlapping_coplanar_surfaces_does_not_panic() {
     builder.add_surface(flat_quad_surface());
     builder.add_surface(flat_quad_surface()); // identical to the first
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let _ = builder.bake(&agent, &settings);
 }
 
@@ -262,7 +262,7 @@ fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
         transform: (Vec3::ZERO, Quat::IDENTITY),
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     if let Ok(mesh) = builder.bake(&agent, &settings) {
         assert!(
             mesh.polygons().is_empty(),
@@ -284,6 +284,6 @@ fn bake_with_obstacle_exactly_on_boundary_does_not_panic() {
         transform: (Vec3::new(0.0, 0.0, 2.0), Quat::IDENTITY),
     });
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings::default();
+    let settings = NavMeshBakeSettings3D::default();
     let _ = builder.bake(&agent, &settings);
 }

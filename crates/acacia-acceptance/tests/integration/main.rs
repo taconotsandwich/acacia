@@ -190,6 +190,12 @@ mod audio_play;
 // live editor host, with the Animation panel that previews them.
 #[cfg(all(unix, feature = "shell-panels"))]
 mod graph_animation3d;
+#[cfg(all(
+    feature = "acacia-navigation2d",
+    feature = "acacia-physics2d",
+    feature = "acacia-tilemap"
+))]
+mod navigation2d_physics2d;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]
@@ -207,6 +213,8 @@ mod editor_driver;
 mod terrain_point_overlay;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
+#[cfg(all(feature = "acacia-tilemap", feature = "acacia-navigation2d"))]
+mod tilemap_navigation;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod tilemap_palette;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]

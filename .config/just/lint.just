@@ -146,7 +146,8 @@ _lint-runtime *args:
         -p acacia-mesh \
         -p acacia-model-import \
         -p acacia-module-files \
-        -p acacia-navigation-core \
+        -p acacia-navigation \
+        -p acacia-navigation-ffi \
         -p acacia-navigation2d \
         -p acacia-navigation2d-ffi \
         -p acacia-navigation3d \
@@ -291,9 +292,8 @@ _lint-runtime *args:
         --features acacia-material/shader-authoring \
         --features acacia-model-import/animation \
         --features acacia-model-import/mesh \
-        --features acacia-navigation-core/ffi \
-        --features acacia-navigation-core/test-fixtures \
-        --features acacia-navigation2d/ffi \
+        --features acacia-navigation2d/physics-2d \
+        --features acacia-navigation3d-ffi/test-fixtures \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \
         --features acacia-node/authoring \

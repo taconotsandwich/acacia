@@ -20,6 +20,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
+            navigation: None,
             properties: HashMap::new(),
             animation: Vec::new(),
         }],
@@ -45,6 +46,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
+                navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -54,6 +56,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 collision: Some(StoredTileCollision::Shape {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                 }),
+                navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -82,6 +85,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
+            navigation: None,
             properties: {
                 let mut m = HashMap::new();
                 m.insert("walkable".into(), acacia_binary::Value::Boolean(true));
@@ -98,6 +102,56 @@ fn loader_carries_per_tile_properties_into_runtime() {
         ts.tiles[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(true))
     );
+}
+
+#[test]
+fn loader_translates_binary_navigation_data_without_requiring_the_navigation_feature() {
+    use crate::tileset::{StoredTileNavigation, TileNavigation, TileNavigationShape};
+    let definitions = [
+        Some(StoredTileNavigation::Full { area: 3 }),
+        Some(StoredTileNavigation::Polygons {
+            polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
+            area: 5,
+        }),
+        None,
+    ]
+    .into_iter()
+    .map(|navigation| StoredTileDef {
+        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
+        collision: None,
+        navigation,
+        properties: HashMap::new(),
+        animation: Vec::new(),
+    })
+    .collect();
+    let bytes = serialise(&StoredTileset {
+        atlas: AssetId::new(),
+        tile_size: [16, 16],
+        tiles: definitions,
+    });
+    let tileset = TilesetLoader
+        .load(&bytes, &mut LoadContext::new(AssetId::new()))
+        .unwrap();
+    assert_eq!(
+        tileset.tiles[0].navigation,
+        Some(TileNavigation {
+            area: 3,
+            shape: TileNavigationShape::Full
+        })
+    );
+    assert_eq!(
+        tileset.tiles[1].navigation,
+        Some(TileNavigation {
+            area: 5,
+            shape: TileNavigationShape::Polygons(vec![vec![
+                Vec2::ZERO,
+                Vec2::new(16.0, 0.0),
+                Vec2::new(0.0, 16.0)
+            ]])
+        })
+    );
+    assert!(tileset.tiles[2].navigation.is_none());
 }
 
 #[test]

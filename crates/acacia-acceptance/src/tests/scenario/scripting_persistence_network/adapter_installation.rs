@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_navigation_core::NavMesh3D;
+use acacia_navigation3d::NavMesh3D;
 
 use super::super::*;
 

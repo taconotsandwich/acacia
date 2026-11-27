@@ -1,0 +1,42 @@
+//! The 2D debug overlay draws in the XY plane.
+
+use acacia_app::{App, Time};
+use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
+use acacia_navigation2d::{NavMesh2D, NavigationPlugin2D, NavigationWorld2D};
+use glam::Vec2;
+
+#[test]
+fn an_enabled_overlay_draws_the_loaded_navmesh_at_z_zero() {
+    let mut app = App::new();
+    app.add_resource(Time::new());
+    app.add_plugin(NavigationPlugin2D);
+    let square = vec![
+        Vec2::new(1.0, 2.0),
+        Vec2::new(3.0, 2.0),
+        Vec2::new(3.0, 4.0),
+        Vec2::new(1.0, 4.0),
+    ];
+    let navmesh = NavMesh2D::from_convex_polygons(0, &[(square, 0)]).expect("valid square");
+    app.world
+        .resource_mut::<NavigationWorld2D>()
+        .load_navmesh(0, navmesh);
+    let config = app.world.resource_mut::<NavDebugConfig>();
+    config.enabled = true;
+    config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;
+
+    app.update();
+
+    let buffer = app.world.resource::<NavDebugDrawBuffer>();
+    assert_eq!(buffer.triangles.len(), 2, "one fan of a square");
+    assert_eq!(buffer.lines.len(), 4, "one edge per side");
+    let corners = buffer
+        .triangles
+        .iter()
+        .flat_map(|triangle| [triangle.a, triangle.b, triangle.c])
+        .chain(buffer.lines.iter().flat_map(|line| [line.a, line.b]));
+    for corner in corners {
+        assert_eq!(corner.z, 0.0);
+        assert!((1.0..=3.0).contains(&corner.x), "{corner}");
+        assert!((2.0..=4.0).contains(&corner.y), "{corner}");
+    }
+}

@@ -1,13 +1,15 @@
 //! Project-level area costs from [`NavigationConfig`] must flow into every
-//! [`NavMeshQuery3D`] managed by [`NavigationWorld`] — both at startup and
+//! [`NavMeshQuery3D`] managed by [`NavigationWorld3D`] — both at startup and
 //! when a navmesh loads later. Covers spec §9 (per-area cost overrides).
 
 use acacia_app::{App, Time};
 use acacia_ecs::FixedTimestep;
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::config::NavigationConfig;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{NavBvh, NavMeshArea, NavigationPlugin3D, NavigationWorld};
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::area::NavMeshArea;
+use acacia_navigation::config::NavigationConfig;
+use acacia_navigation3d::NavigationPlugin3D;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use glam::Vec3;
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -21,11 +23,11 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(n * n);
     let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
     for r in 0..n {
         for c in 0..n {
-            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            let mut neighbors = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 neighbors[0] = poly_idx(c, r - 1);
             }
@@ -38,12 +40,12 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
             if c > 0 {
                 neighbors[3] = poly_idx(c - 1, r);
             }
-            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
             vertex_indices[0] = idx(c, r);
             vertex_indices[1] = idx(c + 1, r);
             vertex_indices[2] = idx(c + 1, r + 1);
             vertex_indices[3] = idx(c, r + 1);
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices,
                 neighbors,
                 vertex_count: 4,
@@ -106,12 +108,12 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
     // Load a navmesh and tick once — the startup system should write the
     // configured costs into the query.
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.load_navmesh(0, flat_quad_grid(5));
     }
     tick(&mut app);
 
-    let nav = app.world.resource::<NavigationWorld>();
+    let nav = app.world.resource::<NavigationWorld3D>();
     let query = nav.get_query(0).expect("query for type 0 loaded");
     let road_cost = query.area_cost(3);
     let mud_cost = query.area_cost(4);
@@ -142,12 +144,12 @@ fn navmesh_loaded_after_config_inherits_costs() {
 
     // Load a navmesh AFTER the costs have been published.
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.load_navmesh(7, flat_quad_grid(5));
     }
     // The freshly-loaded query should inherit the configured cost (the
     // `load_navmesh` accessor reads the cached config costs immediately).
-    let nav = app.world.resource::<NavigationWorld>();
+    let nav = app.world.resource::<NavigationWorld3D>();
     let query = nav.get_query(7).expect("query for type 7 loaded");
     let water = query.area_cost(5);
     assert!(

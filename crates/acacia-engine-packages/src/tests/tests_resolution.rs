@@ -67,6 +67,12 @@ fn navigation_runtime_features_select_only_their_own_dimension() {
         ("acacia-navigation2d", "dimension-2d"),
         ("acacia-navigation3d", "dimension-3d"),
     ] {
+        assert!(
+            resolve_engine_packages([package])
+                .unwrap()
+                .contains("acacia-navigation"),
+            "{package} must pull in the acacia-navigation base package"
+        );
         assert_eq!(runtime_cargo_features_for_package(package), [package]);
         assert_eq!(
             server_runtime_cargo_features_for_package(package),

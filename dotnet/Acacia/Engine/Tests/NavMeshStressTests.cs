@@ -16,10 +16,10 @@ namespace Acacia.Engine.Tests;
 /// 1. Bounds + validation checks the managed wrapper performs BEFORE the
 ///    native call (negative area indices, capacity guards).
 /// 2. Marshal layout / round-trip checks on the FFI structs.
-/// 3. C# task / cancellation behavior around <see cref="NavMesh3D.FindPathAsync"/>.
+/// 3. C# task / cancellation behavior around <see cref="NavigationWorld3D.FindPathAsync"/>.
 ///
 /// Calls that would reach the native layer (e.g. exercising
-/// <see cref="NavMesh3D.FindPath"/> with a NaN vector) would crash the test
+/// <see cref="NavigationWorld3D.FindPath"/> with a NaN vector) would crash the test
 /// runner because no native runtime is loaded; those scenarios live in the
 /// Rust ffi tests under `crates/acacia-scripting-ffi/src/ffi/navigation.rs`.
 /// </summary>
@@ -30,21 +30,21 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMesh_SetAreaCost_Negative_Throws_Without_Call()
+    public void NavAreaCosts_Set_Negative_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(-100, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(-100, 0, 1.0f));
     }
 
     [Fact]
-    public void NavMesh_GetAreaCost_Negative_Throws_Without_Call()
+    public void NavAreaCosts_Get_Negative_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(-100, 0));
     }
 
     [Fact]
-    public void NavMesh_SetAreaCost_With_NaN_Cost_Throws_Without_Call()
+    public void NavAreaCosts_Set_With_NaN_Cost_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 0, float.NaN));
     }
 
     // ---------------------------------------------------------------------
@@ -65,13 +65,13 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void FfiNavMeshHit_Field_Offsets_Are_Stable()
+    public void FfiNavMeshHit3D_Field_Offsets_Are_Stable()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit>("Position").ToInt32());
-        Assert.Equal(12, Marshal.OffsetOf<FfiNavMeshHit>("Normal").ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit>("Distance").ToInt32());
-        Assert.Equal(28, Marshal.OffsetOf<FfiNavMeshHit>("PolygonIndex").ToInt32());
-        Assert.Equal(32, Marshal.OffsetOf<FfiNavMeshHit>("Area").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshHit3D>("Position").ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiNavMeshHit3D>("Normal").ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshHit3D>("Distance").ToInt32());
+        Assert.Equal(28, Marshal.OffsetOf<FfiNavMeshHit3D>("PolygonIndex").ToInt32());
+        Assert.Equal(32, Marshal.OffsetOf<FfiNavMeshHit3D>("Area").ToInt32());
     }
 
     // ---------------------------------------------------------------------
@@ -247,7 +247,7 @@ public class NavMeshStressTests
     //
     // The xUnit tests run without the native FFI library loaded
     // (`acacia_ffi` is built only when the full engine launches). Calling
-    // through `NavMesh3D.FindPathAsync` would throw EntryPointNotFoundException.
+    // through `NavigationWorld3D.FindPathAsync` would throw EntryPointNotFoundException.
     // The async / lifecycle scenarios live in the Rust integration tests
     // (`crates/acacia-navigation3d/tests/integration/stress_lifecycle.rs::
     //  multiple_async_path_queries_in_parallel_all_resolve` etc.); the
@@ -263,7 +263,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent3D_NavPath3D_Sentinel_Capacity_Constants_Are_Sane()
     {
-        // The path-reading loop in NavMesh3D.FindPath / .Path expects an
+        // The path-reading loop in NavigationWorld3D.FindPath / .Path expects an
         // initial 64-waypoint buffer and grows by doubling on the
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally

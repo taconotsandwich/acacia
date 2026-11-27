@@ -1,14 +1,14 @@
 //! Registration and scheduling for the 3D navigation runtime.
 
+use crate::off_mesh_link::OffMeshLink;
+use crate::runtime::install_navigation_world;
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_navigation_core::{
+use acacia_navigation::runtime::{
     NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
-    RvoAgentRegistry, install_navigation_runtime,
+    NavigationPluginError,
 };
 use acacia_node::NodeComponentRegistry;
-
-pub use acacia_navigation_core::NavigationPluginError;
 
 use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};
 use crate::node_descriptors::{
@@ -16,9 +16,8 @@ use crate::node_descriptors::{
     register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_3d_descriptor,
     register_off_mesh_link_descriptor,
 };
-use crate::off_mesh_link::OffMeshLink;
 use crate::systems::{
-    nav_debug_draw_3d, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system,
+    nav_debug_draw_3d, nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d,
 };
 
 struct Navigation3DSystemsRegistered;
@@ -75,21 +74,20 @@ impl Plugin for NavigationPlugin3D {
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }
-        install_navigation_runtime(app);
-        app.add_resource(RvoAgentRegistry::<NavMeshAgent3D>::default());
+        install_navigation_world(app);
 
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_OBSTACLE_CARVE_SET,
-            nav_mesh_obstacle_system,
+            nav_mesh_obstacle_system_3d,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             NAV_AGENT_UPDATE_SET,
-            nav_mesh_agent_system,
+            nav_mesh_agent_system_3d,
         );
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system);
+            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system_3d);
         app.schedule
             .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_3d);
     }

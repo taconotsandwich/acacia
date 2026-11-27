@@ -126,6 +126,23 @@ public sealed partial class Tilemap2D : Component2D
         return *has != 0;
     }
 
+    public unsafe bool CellHasNavigation(Vector2Int cell)
+    {
+        byte has = 0;
+        ThrowIfFailed(NativeMethods.acacia_tilemap_cell_has_navigation(
+            Entity.Inner, cell.X, cell.Y, (IntPtr)(&has)));
+        return has != 0;
+    }
+
+    public unsafe bool TileHasNavigation(int tileId)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte has = 0;
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_has_navigation(
+            Entity.Inner, tileId, (IntPtr)(&has)));
+        return has != 0;
+    }
+
     /// <summary>Look up a boolean tile property. Missing key or type mismatch returns false.</summary>
     public unsafe bool TryGetTileProperty(int tileId, string key, out bool value)
     {

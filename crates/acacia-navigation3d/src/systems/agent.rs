@@ -3,18 +3,18 @@
 //! the system runs in `Phase::FixedUpdate` in set `"NavAgentUpdate"`, between
 //! `"NavObstacleCarve"` and `"NavRvoStep"`.
 
+use crate::events::OffMeshLinkTraversal;
+use crate::off_mesh_link::OffMeshLink;
+use crate::path::NavPath3D;
+use crate::resources::{Avoidance3D, NavigationWorld3D};
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform3D};
+use acacia_navigation::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshAgent3D;
-use crate::events::OffMeshLinkTraversal;
-use crate::off_mesh_link::OffMeshLink;
-use crate::path::NavPath3D;
-use crate::resources::NavigationWorld;
-use crate::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 
 /// Distance below which the agent is considered to have reached a waypoint
 /// when the agent's own `stopping_distance` is smaller (final waypoint uses
@@ -38,14 +38,13 @@ pub type AgentQuery3D<'w> = Query<
 /// Updates agent paths, steers each agent toward its next waypoint, fires
 /// off-mesh-link events when relevant, and publishes a preferred velocity
 /// into the RVO simulation. The actual avoidance step and transform
-/// integration happen in [`crate::systems::rvo::rvo_system`].
+/// integration happen in [`crate::systems::rvo::rvo_system_3d`].
 #[allow(clippy::too_many_arguments)]
-pub fn nav_mesh_agent_system(
+pub fn nav_mesh_agent_system_3d(
     agents: AgentQuery3D<'_>,
     links: Query<&OffMeshLink, Active>,
-    nav_world: Res<NavigationWorld>,
-    mut rvo: ResMut<RvoSimulation>,
-    mut registry: ResMut<RvoAgentRegistry<NavMeshAgent3D>>,
+    nav_world: Res<NavigationWorld3D>,
+    mut avoidance: ResMut<Avoidance3D>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
     mut events: EventWriter<OffMeshLinkTraversal>,
@@ -60,12 +59,16 @@ pub fn nav_mesh_agent_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
+    let Avoidance3D {
+        simulation,
+        registry,
+    } = &mut *avoidance;
     update_nav_mesh_agents_3d(
         agents,
         links,
         &nav_world,
-        &mut rvo,
-        &mut registry,
+        simulation,
+        registry,
         dt,
         &mut events,
     );
@@ -76,9 +79,9 @@ pub fn nav_mesh_agent_system(
 pub fn update_nav_mesh_agents_3d(
     mut agents: AgentQuery3D<'_>,
     links: Query<&OffMeshLink, Active>,
-    nav_world: &NavigationWorld,
+    nav_world: &NavigationWorld3D,
     rvo: &mut RvoSimulation,
-    registry: &mut RvoAgentRegistry<NavMeshAgent3D>,
+    registry: &mut RvoAgentRegistry,
     dt: f32,
     events: &mut EventWriter<OffMeshLinkTraversal>,
 ) {
@@ -306,12 +309,12 @@ pub fn update_nav_mesh_agents_3d(
             target_velocity
         };
         // Pre-RVO preferred velocity is the steering output. The post-RVO
-        // velocity in `agent.velocity` is computed by `rvo_system`.
+        // velocity in `agent.velocity` is computed by `rvo_system_3d`.
         agent.preferred_velocity = smoothed;
         // Agents that opted out of RVO never get a post-RVO override, so the
         // agent system writes the steering velocity straight into
         // `agent.velocity` here. Avoidance-enabled agents will have this
-        // value overwritten by `rvo_system` later in the same tick.
+        // value overwritten by `rvo_system_3d` later in the same tick.
         agent.velocity = smoothed;
 
         // ---------------------------------------------------------------
@@ -330,7 +333,7 @@ pub fn update_nav_mesh_agents_3d(
     registry.release_undriven(rvo);
 
     // Transforms are read-only here; mutable transform integration is
-    // intentionally deferred to `rvo_system` so it sees the avoidance-
+    // intentionally deferred to `rvo_system_3d` so it sees the avoidance-
     // adjusted velocities.
 }
 

@@ -2086,9 +2086,18 @@ internal struct FfiBillboardRenderer
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshHit
+internal unsafe struct FfiNavMeshBakeSettings2D
+{
+    public byte MaxVertsPerPoly;
+    public fixed byte Pad[3];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshHit3D
 {
     public Vec3 Position;
     public Vec3 Normal;
@@ -2113,9 +2122,21 @@ internal struct FfiOffMeshLinkData
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
 [StructLayout(LayoutKind.Sequential)]
-public struct FfiNavMeshBakeSettings
+internal struct FfiNavMeshHit2D
+{
+    public Vec2 Position;
+    public Vec2 Normal;
+    public float Distance;
+    public uint PolygonIndex;
+    public uint Area;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshBakeSettings3D
 {
     public float CellSize;
     public float CellHeight;
@@ -2136,9 +2157,9 @@ public struct FfiNavMeshBakeSettings
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshStats
+internal struct FfiNavMeshStats3D
 {
     public ulong EstimatedBytes;
     public uint VertexCount;

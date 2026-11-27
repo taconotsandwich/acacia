@@ -6,8 +6,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-pub use acacia_navigation_core::bake::AreaModifierShape;
-
+use crate::bake::AreaModifierShape;
 use crate::obstacle::ObstacleShape3D;
 use crate::path::NavPath3D;
 
@@ -93,10 +92,10 @@ pub struct NavMeshAgent3D {
     #[serde(skip)]
     pub(crate) path_generation: u32,
     /// Tiled-navmesh generation observed when the agent's cached `path` was
-    /// computed. Only meaningful when a [`crate::TiledNavMesh3D`] is registered
+    /// computed. Only meaningful when a [`crate::TiledNavMesh`] is registered
     /// for this agent's type; ignored otherwise. Starts at `0` (the "never
     /// queried" sentinel) and advances to match
-    /// [`crate::TiledNavMesh3D::generation`] on each successful re-plan. A
+    /// [`crate::TiledNavMesh::generation`] on each successful re-plan. A
     /// mismatch on a subsequent tick (tile loaded/unloaded during traversal)
     /// invalidates the cached path so the next tick recomputes it.
     #[serde(skip)]
@@ -193,6 +192,17 @@ impl NavMeshAgent3D {
         &self.path
     }
 
+    /// Whether a computed path is currently available.
+    pub fn has_path(&self) -> bool {
+        !self.path.is_empty()
+    }
+
+    /// Whether the agent is waiting for the navigation system to compute the
+    /// path to its active destination.
+    pub fn path_pending(&self) -> bool {
+        self.destination.is_some() && self.path.is_empty()
+    }
+
     /// Current velocity (output of steering + avoidance).
     pub fn velocity(&self) -> Vec3 {
         self.velocity
@@ -212,7 +222,7 @@ impl NavMeshAgent3D {
 
     /// Navmesh generation observed when this agent's cached path was last
     /// computed. Compared against
-    /// [`crate::resources::NavigationWorld::navmesh_generation`] on every
+    /// [`crate::resources::NavigationWorld3D::navmesh_generation`] on every
     /// agent system tick; a mismatch invalidates the cached path and forces
     /// a re-plan.
     pub fn path_generation(&self) -> u32 {
@@ -221,7 +231,7 @@ impl NavMeshAgent3D {
 
     /// Tiled-navmesh generation observed when this agent's cached path was
     /// last computed against a registered tiled navmesh. Compared against
-    /// [`crate::TiledNavMesh3D::generation`] on every agent system tick when a
+    /// [`crate::TiledNavMesh::generation`] on every agent system tick when a
     /// tiled mesh is registered for the agent's type; a mismatch invalidates
     /// the cached path and forces a re-plan. Returns `0` when the agent has
     /// never queried a tiled mesh (the "never queried" sentinel).

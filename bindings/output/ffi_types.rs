@@ -1141,6 +1141,13 @@ pub struct FfiAudioProcessorInfo {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshBakeSettings2DFfi {
+    pub max_verts_per_poly: u8,
+    pub pad: [u8; 3],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshHitFfi {
     pub position: Vec3,
     pub normal: Vec3,
@@ -1160,6 +1167,16 @@ pub struct FfiOffMeshLinkDataFfi {
     pub _pad1: u8,
     pub width: f32,
     pub tag_len: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshHit2DFfi {
+    pub position: Vec2,
+    pub normal: Vec2,
+    pub distance: f32,
+    pub polygon_index: u32,
+    pub area: u32,
 }
 
 #[repr(C)]

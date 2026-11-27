@@ -44,6 +44,13 @@ pub fn register_nav_mesh_surface_2d_descriptor(registry: &mut NodeComponentRegis
                     "Collect Children",
                     desc::FieldType::Bool,
                 ),
+                field(
+                    "outline",
+                    "Outline",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::Vec2),
+                    },
+                ),
             ],
         ),
     );

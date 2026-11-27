@@ -41,6 +41,7 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["tilemap2d", "dep:acacia-physics2d"]
+navigation-2d = ["tilemap2d", "dep:acacia-navigation2d"]
 # The sparse, chunked 3D tile grid (`tilemap3d` module).
 tilemap3d = ["dimension-3d"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
@@ -60,7 +61,7 @@ render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuc
 physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
 # Tilemap3D chunks as navmesh bake surfaces, from the tile collision
 # shapes or render meshes. A chunk left out of a bake is logged.
-navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation-core", "dep:tracing"]
+navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation", "dep:acacia-navigation3d", "dep:tracing"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
@@ -73,7 +74,9 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }

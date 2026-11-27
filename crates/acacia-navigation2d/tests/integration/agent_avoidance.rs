@@ -1,10 +1,11 @@
-//! 2D agents in the RVO simulation that 2D and 3D share.
+//! 2D agents on the 2D world's navmeshes and in its RVO simulation.
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D};
-use acacia_navigation_core::RvoSimulation;
-use acacia_navigation2d::{NavMeshAgent2D, NavigationPlugin2D};
+use acacia_navigation2d::{
+    Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D,
+};
 use glam::Vec2;
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -45,11 +46,50 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
     entity
 }
 
+fn rvo_agent_count(app: &App) -> usize {
+    app.world.resource::<Avoidance2D>().simulation.agent_count()
+}
+
 fn in_rvo(app: &App, entity: Entity) -> bool {
     app.world
-        .resource::<RvoSimulation>()
+        .resource::<Avoidance2D>()
+        .simulation
         .get_velocity(entity)
         .is_some()
+}
+
+#[test]
+fn an_agent_plans_on_the_2d_world_navmesh() {
+    let mut app = make_app();
+    let strip = vec![
+        Vec2::ZERO,
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 2.0),
+        Vec2::new(0.0, 2.0),
+    ];
+    let navmesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
+    app.world
+        .resource_mut::<NavigationWorld2D>()
+        .load_navmesh(0, navmesh);
+    let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
+    let goal = Vec2::new(9.0, 1.0);
+    app.world
+        .get_component_mut::<NavMeshAgent2D>(entity)
+        .unwrap()
+        .set_destination(goal);
+
+    tick(&mut app);
+
+    let agent = app.world.get_component::<NavMeshAgent2D>(entity).unwrap();
+    let end = agent.path().waypoints().last().copied();
+    assert!(
+        end.is_some_and(|end| end.distance(goal) < 1e-4),
+        "path should end at the goal, got {end:?}"
+    );
+    assert!(
+        agent.velocity().x > 0.0,
+        "the agent should head for the goal"
+    );
 }
 
 #[test]
@@ -58,7 +98,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     let disabled = spawn_agent_2d(&mut app, Vec2::new(2.0, 2.0));
     let despawned = spawn_agent_2d(&mut app, Vec2::new(7.0, 7.0));
     tick(&mut app);
-    assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
+    assert_eq!(rvo_agent_count(&app), 2);
 
     assert!(
         app.world
@@ -67,7 +107,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     assert!(app.world.despawn(despawned));
     tick(&mut app);
     assert!(!in_rvo(&app, disabled));
-    assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 0);
+    assert_eq!(rvo_agent_count(&app), 0);
 
     assert!(
         app.world

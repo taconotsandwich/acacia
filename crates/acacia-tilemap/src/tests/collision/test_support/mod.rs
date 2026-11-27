@@ -55,6 +55,7 @@ pub(super) fn def_full() -> TileDef {
         sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
+        navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
     }
@@ -65,6 +66,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef {
         sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Shape(points)),
+        navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
     }

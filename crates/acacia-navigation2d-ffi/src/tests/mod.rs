@@ -1,10 +1,255 @@
+use std::mem::offset_of;
+mod builder;
+use std::time::{Duration, Instant};
+
 use super::*;
+use crate::status::{
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
+    FFI_TRUE, TRUNCATED,
+};
 use acacia_ecs::{LocalTransform2D, World};
-use acacia_navigation_core::ffi::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
-use acacia_scripting_core::abi::Out;
+use acacia_navigation2d::{NavMesh2D, NavMeshAgent2D, NavigationWorld2D};
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::access::{read_component, write_component_or_report};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use glam::Vec2;
+
+const ORIGIN: FfiVec2 = FfiVec2 { x: 0.0, y: 0.0 };
+
+fn ffi_vec2(x: f32, y: f32) -> FfiVec2 {
+    FfiVec2 { x, y }
+}
+
+fn assert_near(actual: FfiVec2, x: f32, y: f32) {
+    assert!(
+        (actual.x - x).abs() < 1e-5 && (actual.y - y).abs() < 1e-5,
+        "expected ({x}, {y}), got {actual:?}"
+    );
+}
+
+/// A hit no query writes, so a test sees what the query filled in.
+fn blank_hit() -> FfiNavMeshHit2D {
+    FfiNavMeshHit2D {
+        position: ffi_vec2(f32::NAN, f32::NAN),
+        normal: ffi_vec2(f32::NAN, f32::NAN),
+        distance: f32::NAN,
+        polygon_index: 7,
+        area: 7,
+    }
+}
+
+/// A world whose 2D navmesh for agent type 0 is the strip (0,0)..(10,2),
+/// split into two squares of area 0 and 3.
+fn strip_world() -> World {
+    let left = vec![
+        Vec2::ZERO,
+        Vec2::new(5.0, 0.0),
+        Vec2::new(5.0, 2.0),
+        Vec2::new(0.0, 2.0),
+    ];
+    let right = vec![
+        Vec2::new(5.0, 0.0),
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 2.0),
+        Vec2::new(5.0, 2.0),
+    ];
+    let navmesh =
+        NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
+    let mut nav = NavigationWorld2D::new();
+    nav.load_navmesh(0, navmesh);
+    let mut world = World::new();
+    world.insert_resource(nav);
+    world
+}
+
+#[test]
+fn status_codes_keep_the_managed_contract() {
+    assert_eq!(
+        [
+            TRUNCATED,
+            ERROR_INVALID_ARG,
+            ERROR_NO_WORLD,
+            ERROR_INVALID_HANDLE,
+            ERROR_PENDING
+        ],
+        [-1, -2, -3, -4, -5]
+    );
+    assert_eq!([FFI_FALSE, FFI_TRUE, FFI_ERROR], [0, 1, 255]);
+}
+
+#[test]
+fn nav_mesh_hit_2d_has_the_bindgen_layout() {
+    assert_eq!(size_of::<FfiNavMeshHit2D>(), 28);
+    assert_eq!(align_of::<FfiNavMeshHit2D>(), 4);
+    assert_eq!(
+        [
+            offset_of!(FfiNavMeshHit2D, position),
+            offset_of!(FfiNavMeshHit2D, normal),
+            offset_of!(FfiNavMeshHit2D, distance),
+            offset_of!(FfiNavMeshHit2D, polygon_index),
+            offset_of!(FfiNavMeshHit2D, area),
+        ],
+        [0, 8, 16, 20, 24]
+    );
+}
+
+#[test]
+fn find_path_runs_on_the_2d_world() {
+    let mut world = strip_world();
+    enter_world(&mut world, |_| {
+        let mut waypoints = [ORIGIN; 8];
+        let mut count = 0_u32;
+        let mut is_complete = 0_u8;
+        let mut total_length = 0.0_f32;
+        // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
+        let written = unsafe {
+            acacia_nav2d_find_path(
+                ffi_vec2(1.0, 1.0),
+                ffi_vec2(9.0, 1.0),
+                0,
+                waypoints.as_mut_ptr(),
+                waypoints.len() as u32,
+                Out::from(&mut count),
+                Out::from(&mut is_complete),
+                Out::from(&mut total_length),
+            )
+        };
+        assert!(written >= 2, "got {written}");
+        assert_eq!(count, written as u32);
+        assert_eq!(is_complete, FFI_TRUE);
+        assert!((total_length - 8.0).abs() < 1e-4, "got {total_length}");
+        assert_near(waypoints[written as usize - 1], 9.0, 1.0);
+
+        // SAFETY: a null buffer with capacity 0 asks only for the counts.
+        let (truncated, counted) = out_value(|out| unsafe {
+            acacia_nav2d_find_path(
+                ffi_vec2(1.0, 1.0),
+                ffi_vec2(9.0, 1.0),
+                0,
+                std::ptr::null_mut(),
+                0,
+                out,
+                Out::null(),
+                Out::null(),
+            )
+        });
+        assert_eq!(truncated, TRUNCATED);
+        assert_eq!(counted, count);
+    })
+    .expect("world pointer set");
+}
+
+#[test]
+fn queries_without_a_world_report_it() {
+    // SAFETY: a null buffer with capacity 0 asks only for the counts.
+    let (written, _) = out_value(|out| unsafe {
+        acacia_nav2d_find_path(
+            ORIGIN,
+            ffi_vec2(1.0, 1.0),
+            0,
+            std::ptr::null_mut(),
+            0,
+            out,
+            Out::null(),
+            Out::null(),
+        )
+    });
+    assert_eq!(written, ERROR_NO_WORLD);
+    assert_eq!(acacia_nav2d_find_path_async(ORIGIN, ORIGIN, 0), 0);
+    assert_eq!(acacia_nav2d_is_reachable(ORIGIN, ORIGIN, 0), FFI_ERROR);
+    assert_eq!(peek_last_error(), "no world pointer set");
+}
+
+#[test]
+fn async_path_handles_resolve_once_and_then_go_away() {
+    let mut world = strip_world();
+    enter_world(&mut world, |_| {
+        let handle = acacia_nav2d_find_path_async(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0);
+        assert_ne!(handle, 0);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !acacia_nav2d_path_handle_is_complete(handle) {
+            assert!(Instant::now() < deadline, "the path did not resolve in 5s");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let mut waypoints = [ORIGIN; 8];
+        let mut count = 0_u32;
+        // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
+        let take = |waypoints: &mut [FfiVec2], count: &mut u32| unsafe {
+            acacia_nav2d_path_handle_try_take(
+                handle,
+                waypoints.as_mut_ptr(),
+                waypoints.len() as u32,
+                Out::from(count),
+                Out::null(),
+                Out::null(),
+            )
+        };
+        let written = take(&mut waypoints, &mut count);
+        assert!(written >= 2, "got {written}");
+        assert_eq!(
+            take(&mut waypoints, &mut count),
+            written,
+            "a second take reads the same path"
+        );
+
+        acacia_nav2d_path_handle_destroy(handle);
+        assert!(!acacia_nav2d_path_handle_is_complete(handle));
+        assert_eq!(take(&mut waypoints, &mut count), ERROR_INVALID_HANDLE);
+    })
+    .expect("world pointer set");
+    assert!(!acacia_nav2d_path_handle_is_complete(0));
+}
+
+#[test]
+fn sample_raycast_and_reachability_read_the_2d_navmesh() {
+    let mut world = strip_world();
+    enter_world(&mut world, |_| {
+        let mut hit = blank_hit();
+        let found = acacia_nav2d_sample_position(ffi_vec2(7.0, 3.0), 2.0, 0, Out::from(&mut hit));
+        assert_eq!(found, FFI_TRUE);
+        assert_near(hit.position, 7.0, 2.0);
+        assert_near(hit.normal, 0.0, 1.0);
+        assert!((hit.distance - 1.0).abs() < 1e-5, "got {}", hit.distance);
+        assert_eq!((hit.polygon_index, hit.area), (1, 3));
+
+        let mut hit = blank_hit();
+        let left = acacia_nav2d_raycast(
+            ffi_vec2(1.0, 1.0),
+            ffi_vec2(1.0, 5.0),
+            0,
+            Out::from(&mut hit),
+        );
+        assert_eq!(left, FFI_TRUE, "the ray leaves through the top edge");
+        assert_near(hit.position, 1.0, 2.0);
+        assert_eq!((hit.polygon_index, hit.area), (u32::MAX, 0));
+        let mut hit = blank_hit();
+        let left = acacia_nav2d_raycast(
+            ffi_vec2(1.0, 1.0),
+            ffi_vec2(9.0, 1.0),
+            0,
+            Out::from(&mut hit),
+        );
+        assert_eq!(
+            left, FFI_FALSE,
+            "the ray reaches its end across both squares"
+        );
+        assert_near(hit.position, 9.0, 1.0);
+
+        assert_eq!(
+            acacia_nav2d_is_reachable(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0),
+            FFI_TRUE
+        );
+        assert_eq!(
+            acacia_nav2d_sample_position(ORIGIN, 1.0, 0, Out::null()),
+            FFI_ERROR
+        );
+        assert_eq!(peek_last_error(), "out_hit: null pointer");
+    })
+    .expect("world pointer set");
+}
 
 #[test]
 fn destination_and_move_update_a_2d_agent() {
@@ -66,4 +311,27 @@ fn getter_with_null_out_reports_the_argument() {
         assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("world pointer set");
+}
+
+#[test]
+fn scripting_access_mutates_navigation_agent_2d() {
+    let mut world = World::new();
+    world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
+    let entity = world.spawn();
+    world.add_component(entity, NavMeshAgent2D::default());
+    enter_world(&mut world, |_| {
+        let target = Vec2::new(3.0, 4.0);
+        write_component_or_report::<NavMeshAgent2D, _>(
+            entity,
+            "entity has no NavMeshAgent2D",
+            |agent| agent.set_destination(target),
+        )
+        .expect("the scripting bridge can mutate the moved component");
+
+        assert_eq!(
+            read_component::<NavMeshAgent2D, _>(entity, NavMeshAgent2D::destination).unwrap(),
+            Some(target)
+        );
+    })
+    .expect("no world is bound");
 }

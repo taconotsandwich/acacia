@@ -12,17 +12,23 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
-use acacia_navigation3d::components::{AreaModifierShape, NavMeshAreaModifier};
-use acacia_navigation3d::config::NavigationConfig;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::{
+    agent_type::AgentType,
+    area::NavMeshArea,
+    rvo::{RvoAgentParams, RvoSimulation},
+};
+use acacia_navigation3d::bake::AreaModifierShape;
+use acacia_navigation3d::bake::{BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D};
+use acacia_navigation3d::components::NavMeshAreaModifier;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::{
-    AgentType, BakeAreaModifier, NavBvh, NavMeshArea, NavMeshBuilder3D, NavigationWorld,
-    ObstacleVolume, RvoAgentParams, RvoSimulation,
+    BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume,
 };
 use glam::{Quat, Vec2, Vec3};
 
@@ -40,14 +46,14 @@ fn single_quad_navmesh() -> NavMesh3D {
         Vec3::new(4.0, 0.0, 4.0),
         Vec3::new(0.0, 0.0, 4.0),
     ];
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[0] = 0;
     vertex_indices[1] = 1;
     vertex_indices[2] = 2;
     vertex_indices[3] = 3;
-    let polys = vec![NavMeshPolygon {
+    let polys = vec![NavMeshPolygon3D {
         vertex_indices,
-        neighbors: [NavMeshPolygon::SENTINEL; 6],
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
         vertex_count: 4,
         area: AREA_WALKABLE,
     }];
@@ -58,8 +64,8 @@ fn single_quad_navmesh() -> NavMesh3D {
     mesh
 }
 
-fn loaded_world() -> NavigationWorld {
-    let mut world = NavigationWorld::new();
+fn loaded_world() -> NavigationWorld3D {
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     world
 }

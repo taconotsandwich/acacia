@@ -1,0 +1,210 @@
+use std::ffi::c_char;
+use std::sync::OnceLock;
+
+use acacia_scripting_core::abi::Out;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_scripting_core::abi::c_str;
+use acacia_scripting_core::error_buffer::set_last_error;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_scripting_core::report;
+use glam::Vec3;
+
+use crate::registry;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_navigation3d::FilesystemTileSource;
+use acacia_navigation3d::{TileRetryPolicy, TileStreamingPolicy};
+
+/// Process-global tokio runtime for the streaming subsystem. Lazily
+/// initialized on the first streaming call. Modest 2-thread pool so it
+/// does not fight game-engine thread budgets.
+fn streaming_runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .thread_name("acacia-tile-stream")
+                .build()
+                .expect("failed to build tokio runtime for tile streaming")
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("failed to build tokio runtime for tile streaming")
+        }
+    })
+}
+
+/// Install a [`TileStreamingPolicy`] on the tiled navmesh `handle` with
+/// default retry behaviour. The policy is consulted on each
+/// [`acacia_tiled_nav_tick_streaming`] call. Returns `false` on invalid
+/// handle or non-finite arguments.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+) -> bool {
+    set_streaming_policy_impl(
+        handle,
+        anchor_x,
+        anchor_y,
+        anchor_z,
+        radius,
+        max_tiles,
+        TileRetryPolicy::default(),
+    )
+}
+
+/// Install a [`TileStreamingPolicy`] with an explicit retry policy. Mirrors
+/// [`acacia_tiled_nav_set_streaming_policy`] but exposes the retry fields
+/// so host code can opt into exponential-backoff retries on transient
+/// [`acacia_navigation3d::TileSource`] failures. Returns `false` on invalid
+/// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+    max_retries: u32,
+    initial_backoff_ms: u32,
+    backoff_multiplier: f32,
+    max_backoff_ms: u32,
+) -> bool {
+    if !(backoff_multiplier.is_finite() && backoff_multiplier >= 1.0) {
+        set_last_error("backoff_multiplier must be finite and >= 1.0");
+        return false;
+    }
+    let retry = TileRetryPolicy {
+        max_retries,
+        initial_backoff_ms,
+        backoff_multiplier,
+        max_backoff_ms,
+    };
+    set_streaming_policy_impl(
+        handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry,
+    )
+}
+
+fn set_streaming_policy_impl(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+    retry: TileRetryPolicy,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    if !(anchor_x.is_finite()
+        && anchor_y.is_finite()
+        && anchor_z.is_finite()
+        && radius.is_finite()
+        && radius >= 0.0)
+    {
+        set_last_error("streaming policy arguments must be finite and radius >= 0");
+        return false;
+    }
+    let policy = TileStreamingPolicy {
+        anchor: Vec3::new(anchor_x, anchor_y, anchor_z),
+        prefetch_radius: radius,
+        max_loaded_tiles: max_tiles as usize,
+        retry_policy: retry,
+    };
+    registry::set_streaming_policy(handle, policy)
+}
+
+/// Install a [`FilesystemTileSource`] on the tiled navmesh `handle` rooted
+/// at `tile_dir` (UTF-8 C string). Tiles are looked up as
+/// `tile_dir/tile_<x>_<z>.atil`. Returns `false` on invalid handle or
+/// invalid UTF-8 path.
+///
+/// # Safety
+///
+/// `tile_dir` must point to a NUL-terminated UTF-8 string.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
+    handle: u64,
+    tile_dir: *const c_char,
+) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = handle;
+        let _ = tile_dir;
+        set_last_error("filesystem tile sources are not available on web");
+        return false;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if handle == 0 {
+            return false;
+        }
+        // SAFETY: C# passes `tile_dir` as a NUL-terminated UTF-8 string.
+        let path = match unsafe { c_str(tile_dir) } {
+            Ok(path) => path,
+            Err(err) => {
+                report("tile_dir", err);
+                return false;
+            }
+        };
+        let source = std::sync::Arc::new(FilesystemTileSource::new(path));
+        registry::set_streaming_source(handle, source)
+    }
+}
+
+/// Drive the streaming subsystem one tick. The counters from
+/// [`acacia_navigation3d::StreamingTickResult`] are written into the
+/// out-pointer arguments (skipped when null). Returns `false` on invalid
+/// handle. A return value of `true` with all counters zero is valid:
+/// the policy or source may be absent, or the system may be in steady
+/// state.
+///
+/// `out_excess_in_range` reports how many in-range tiles exceed
+/// `max_loaded_tiles`; a non-zero value means the eviction pass cannot get
+/// the loaded set under budget without dropping tiles inside the prefetch
+/// sphere.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tiled_nav_tick_streaming(
+    handle: u64,
+    out_loaded: Out<'_, u32>,
+    out_unloaded: Out<'_, u32>,
+    out_pending: Out<'_, u32>,
+    out_failed: Out<'_, u32>,
+    out_excess_in_range: Out<'_, u32>,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    let Some(tiled) = registry::tiled(handle) else {
+        return false;
+    };
+    let runtime = streaming_runtime();
+    let result = tiled.tick_streaming(runtime.handle());
+    for (out, value) in [
+        (out_loaded, result.loaded),
+        (out_unloaded, result.unloaded),
+        (out_pending, result.pending),
+        (out_failed, result.failed),
+        (out_excess_in_range, result.excess_in_range),
+    ] {
+        out.write(value);
+    }
+    true
+}

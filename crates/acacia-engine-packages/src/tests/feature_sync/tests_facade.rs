@@ -61,12 +61,12 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-tween?/material",
             ],
         ),
-        // Navigation exposes both its shared core and dimension crate directly.
+        // Navigation reaches its shared base through the base package and
+        // links its dimension crate directly.
         (
             "acacia-navigation2d",
             &[
-                "acacia-core",
-                "dep:acacia-navigation-core",
+                "acacia-navigation",
                 "dep:acacia-navigation2d",
                 "acacia-app/dimension-2d",
                 "acacia-ecs/dimension-2d",
@@ -74,6 +74,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-audio?/dimension-2d",
                 "acacia-tween?/dimension-2d",
                 "acacia-ui?/dimension-2d",
+                "acacia-tilemap?/navigation-2d",
             ],
         ),
         // http likewise reaches its crate only through scripting in the

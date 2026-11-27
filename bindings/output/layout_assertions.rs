@@ -1133,6 +1133,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiBillboardRenderer, size_y) == 20);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, sort_order) == 24);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, sort_layer) == 26);
+    assert!(std::mem::size_of::<FfiNavMeshBakeSettings2DFfi>() == 4);
+    assert!(std::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, max_verts_per_poly) == 0);
+    assert!(std::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, pad) == 1);
     assert!(std::mem::size_of::<FfiNavMeshHitFfi>() == 36);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, position) == 0);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, normal) == 12);
@@ -1148,6 +1151,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiOffMeshLinkDataFfi, _pad1) == 27);
     assert!(std::mem::offset_of!(FfiOffMeshLinkDataFfi, width) == 28);
     assert!(std::mem::offset_of!(FfiOffMeshLinkDataFfi, tag_len) == 32);
+    assert!(std::mem::size_of::<FfiNavMeshHit2DFfi>() == 28);
+    assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, position) == 0);
+    assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, normal) == 8);
+    assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, distance) == 16);
+    assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, polygon_index) == 20);
+    assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, area) == 24);
     assert!(std::mem::size_of::<FfiNavMeshBakeSettingsFfi>() == 40);
     assert!(std::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_size) == 0);
     assert!(std::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_height) == 4);

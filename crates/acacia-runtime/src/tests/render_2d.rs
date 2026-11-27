@@ -371,16 +371,7 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         );
     }
 
-    // The navigation fixture exports exist only with the `test-fixtures`
-    // feature, so supplemental retains them behind that gate alone.
-    let (_, navigation_fixtures) = supplemental_src
-        .split_once(
-            "#[cfg(all(feature = \"internal-navigation\", feature = \"test-fixtures\"))]\nfn retain_navigation_test_exports() {",
-        )
-        .expect("navigation fixture retention must be gated by the test-fixtures feature");
-    let (navigation_fixtures, _) = navigation_fixtures
-        .split_once("\n}\n")
-        .expect("navigation fixture retention has a body");
+    let navigation_fixtures = include_str!("../../../acacia-navigation3d-ffi/src/lib.rs");
     for symbol in [
         "acacia_tiled_nav_bake_test_grid_tile",
         "acacia_tiled_nav_free_test_bytes",
@@ -388,7 +379,9 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_test_world_uninstall",
     ] {
         assert!(
-            navigation_fixtures.contains(symbol),
+            navigation_fixtures.contains(&format!(
+                "#[cfg(feature = \"test-fixtures\")]\n        {symbol},"
+            )),
             "gated navigation fixture retention must own `{symbol}`"
         );
         assert!(

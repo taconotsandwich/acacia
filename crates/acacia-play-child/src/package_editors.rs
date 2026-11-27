@@ -11,10 +11,7 @@ extern crate acacia_audio_editor;
 extern crate acacia_behavior_editor;
 #[cfg(feature = "editor-package-acacia-input")]
 extern crate acacia_input_editor;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
+#[cfg(feature = "editor-package-acacia-navigation3d")]
 extern crate acacia_navigation_core_editor;
 #[cfg(feature = "editor-package-acacia-persistence")]
 extern crate acacia_persistence_editor;

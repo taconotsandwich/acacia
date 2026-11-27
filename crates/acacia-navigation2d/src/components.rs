@@ -7,8 +7,7 @@ use smallvec::SmallVec;
 
 use crate::path::NavPath2D;
 
-/// Marks 2D node geometry as input for navmesh baking. The runtime maps XY
-/// coordinates into the navigation query plane as XZ.
+/// A local-space outline for baking an XY navmesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshSurface2D {
@@ -18,6 +17,7 @@ pub struct NavMeshSurface2D {
     pub area_override: Option<u8>,
     /// Whether to include child nodes' geometry.
     pub collect_children: bool,
+    pub outline: Vec<Vec2>,
 }
 
 impl Default for NavMeshSurface2D {
@@ -26,6 +26,7 @@ impl Default for NavMeshSurface2D {
             agent_type_ids: SmallVec::new(),
             area_override: None,
             collect_children: true,
+            outline: Vec::new(),
         }
     }
 }
@@ -58,8 +59,6 @@ pub struct NavMeshAgent2D {
     pub(crate) has_reached: bool,
     #[serde(skip)]
     pub(crate) path_generation: u32,
-    #[serde(skip)]
-    pub(crate) last_tiled_generation: u64,
 }
 
 impl Default for NavMeshAgent2D {
@@ -81,7 +80,6 @@ impl Default for NavMeshAgent2D {
             preferred_velocity: Vec2::ZERO,
             has_reached: false,
             path_generation: 0,
-            last_tiled_generation: 0,
         }
     }
 }
@@ -119,6 +117,17 @@ impl NavMeshAgent2D {
         &self.path
     }
 
+    /// Whether a computed path is currently available.
+    pub fn has_path(&self) -> bool {
+        !self.path.is_empty()
+    }
+
+    /// Whether the agent is waiting for the navigation system to compute the
+    /// path to its active destination.
+    pub fn path_pending(&self) -> bool {
+        self.destination.is_some() && self.path.is_empty() && !self.has_reached
+    }
+
     pub fn velocity(&self) -> Vec2 {
         self.velocity
     }
@@ -133,10 +142,6 @@ impl NavMeshAgent2D {
 
     pub fn path_generation(&self) -> u32 {
         self.path_generation
-    }
-
-    pub fn last_tiled_generation(&self) -> u64 {
-        self.last_tiled_generation
     }
 
     pub fn remaining_distance(&self) -> f32 {
@@ -172,7 +177,7 @@ impl Default for ObstacleShape2D {
     }
 }
 
-/// Dynamic 2D obstacle that maps XY into the navigation XZ plane.
+/// A local-space obstacle for XY navigation and avoidance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshObstacle2D {

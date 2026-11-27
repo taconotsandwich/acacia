@@ -5,12 +5,11 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::{
-    NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavMeshAgent3D, NavigationPlugin3D,
-    NavigationWorld,
-};
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
+use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -26,11 +25,11 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
     let tri = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut areas: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
         for c in 0..width {
-            let mut na = [NavMeshPolygon::SENTINEL; 6];
+            let mut na = [NavMeshPolygon3D::SENTINEL; 6];
             if r > 0 {
                 na[0] = tri(c, r - 1, 1);
             }
@@ -44,7 +43,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
             ));
             areas.push(AREA_WALKABLE);
 
-            let mut nb = [NavMeshPolygon::SENTINEL; 6];
+            let mut nb = [NavMeshPolygon3D::SENTINEL; 6];
             if c + 1 < width {
                 nb[0] = tri(c + 1, r, 0);
             }
@@ -65,12 +64,12 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn make_tri(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
-    let mut vi = [NavMeshPolygon::SENTINEL; 6];
+fn make_tri(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
+    let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
     vi[..3].copy_from_slice(&verts);
-    let mut ns = [NavMeshPolygon::SENTINEL; 6];
+    let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
     ns[..3].copy_from_slice(&neighbors);
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices: vi,
         neighbors: ns,
         vertex_count: 3,
@@ -94,7 +93,7 @@ fn make_test_app() -> App {
 }
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
-    let nav = app.world.resource_mut::<NavigationWorld>();
+    let nav = app.world.resource_mut::<NavigationWorld3D>();
     nav.load_navmesh(0, mesh);
 }
 

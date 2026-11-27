@@ -1,17 +1,16 @@
 //! 3D obstacle collection for the shared carving coordinator.
 
+use crate::obstacle::{
+    ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolume, obstacle_footprint,
+};
+use crate::{Avoidance3D, NavigationObstacleObservations};
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_navigation_core::NavigationObstacleObservations;
-use acacia_navigation_core::obstacle::ObservedNavigationObstacle;
+use acacia_navigation::rvo::RvoSimulation;
 use glam::{Vec2, Vec3};
 
-pub use acacia_navigation_core::systems::update_nav_mesh_obstacles;
-
 use crate::components::NavMeshObstacle3D;
-use crate::obstacle::{ObstacleShape3D, ObstacleVolume, obstacle_footprint};
-use crate::rvo::RvoSimulation;
 
 pub type ObstacleQuery3D<'w> = Query<
     'w,
@@ -62,12 +61,12 @@ impl ObservedNavigationObstacle for ObservedObstacle3D {
 }
 
 /// Collect 3D obstacles and queue them for the shared carving pass.
-pub fn nav_mesh_obstacle_system(
+pub fn nav_mesh_obstacle_system_3d(
     obstacles: ObstacleQuery3D<'_>,
     mut observations: ResMut<NavigationObstacleObservations>,
-    mut rvo: ResMut<RvoSimulation>,
+    mut avoidance: ResMut<Avoidance3D>,
 ) {
-    let observed = collect_nav_mesh_obstacles_3d(obstacles, &mut rvo);
+    let observed = collect_nav_mesh_obstacles_3d(obstacles, &mut avoidance.simulation);
     observations.append(observed);
 }
 

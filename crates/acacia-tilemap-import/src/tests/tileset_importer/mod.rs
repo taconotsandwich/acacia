@@ -4,6 +4,7 @@ use acacia_loader::{AssetLoader, LoadContext};
 use acacia_tilemap::loader::TilesetLoader;
 use image::ImageEncoder;
 
+mod navigation;
 mod tiled_metadata;
 
 fn make_temp_dir() -> PathBuf {

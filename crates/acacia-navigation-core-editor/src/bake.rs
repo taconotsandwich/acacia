@@ -13,8 +13,8 @@ fn bake(
     indices: &[u32],
     params: &NavBakeParams,
 ) -> Result<NavBakeReport, PlayError> {
-    use acacia_navigation_core::agent_type::AgentType;
-    use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+    use acacia_navigation::agent_type::AgentType;
+    use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
     use glam::Vec3;
 
     if vertices.is_empty() || indices.is_empty() {
@@ -57,7 +57,7 @@ fn bake(
             .unwrap_or(AgentType::default().max_slope),
         ..AgentType::default()
     };
-    let mut settings = NavMeshBakeSettings::default();
+    let mut settings = NavMeshBakeSettings3D::default();
     if let Some(cell_size) = params.cell_size {
         settings.cell_size = cell_size;
     }

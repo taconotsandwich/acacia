@@ -1,16 +1,17 @@
 //! Tile-aware NavMeshAgent3D integration. Spawns agents against a tiled
 //! navmesh and verifies path generation matches the tiled mesh, tile
 //! load/unload invalidates cached paths mid-traversal, and the
-//! NavigationWorld dispatch picks the correct backend per agent type.
+//! NavigationWorld3D dispatch picks the correct backend per agent type.
 
 use std::sync::Arc;
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
-use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh3D};
-use acacia_navigation3d::{NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld};
+use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh};
+use acacia_navigation3d::{NavBvh, NavigationWorld3D};
+use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -30,37 +31,37 @@ fn build_quad_grid(width: usize, depth: usize) -> NavMesh3D {
     let vidx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
     let pidx = |c: usize, r: usize| -> u32 { (r * width + c) as u32 };
 
-    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth);
+    let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth);
     let mut areas: Vec<u8> = Vec::with_capacity(width * depth);
     for r in 0..depth {
         for c in 0..width {
-            let mut vi = [NavMeshPolygon::SENTINEL; 6];
+            let mut vi = [NavMeshPolygon3D::SENTINEL; 6];
             vi[0] = vidx(c, r);
             vi[1] = vidx(c + 1, r);
             vi[2] = vidx(c + 1, r + 1);
             vi[3] = vidx(c, r + 1);
-            let mut ns = [NavMeshPolygon::SENTINEL; 6];
+            let mut ns = [NavMeshPolygon3D::SENTINEL; 6];
             ns[0] = if r > 0 {
                 pidx(c, r - 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[1] = if c + 1 < width {
                 pidx(c + 1, r)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[2] = if r + 1 < depth {
                 pidx(c, r + 1)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
             ns[3] = if c > 0 {
                 pidx(c - 1, r)
             } else {
-                NavMeshPolygon::SENTINEL
+                NavMeshPolygon3D::SENTINEL
             };
-            polys.push(NavMeshPolygon {
+            polys.push(NavMeshPolygon3D {
                 vertex_indices: vi,
                 neighbors: ns,
                 vertex_count: 4,
@@ -78,22 +79,14 @@ fn build_quad_grid(width: usize, depth: usize) -> NavMesh3D {
 /// Build a tiled navmesh by carving `cols x rows` 10x10 tiles out of a
 /// shared parent grid. Each tile is `tile_size` world units; the parent grid
 /// is sized so all tiles align cleanly on integer cell boundaries.
-fn build_tile_strip(
-    cols: i32,
-    rows: i32,
-    tile_size: f32,
-    agent_type_id: u32,
-) -> Arc<TiledNavMesh3D> {
+fn build_tile_strip(cols: i32, rows: i32, tile_size: f32, agent_type_id: u32) -> Arc<TiledNavMesh> {
     let cells = (tile_size as usize) * (cols.max(rows) as usize);
     let parent = build_quad_grid(cells, cells);
-    let tiled = Arc::new(TiledNavMesh3D::new(tile_size, agent_type_id));
+    let tiled = Arc::new(TiledNavMesh::new(tile_size, agent_type_id));
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
-            tiled.load_tile(
-                coord,
-                NavMeshTile3D::from_navmesh(&parent, coord, tile_size),
-            );
+            tiled.load_tile(coord, NavMeshTile::from_navmesh(&parent, coord, tile_size));
         }
     }
     tiled
@@ -152,7 +145,7 @@ fn agent_paths_against_registered_tiled_navmesh() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(1, 1, 30.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
@@ -191,7 +184,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
@@ -216,7 +209,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     };
     assert!(observed_before > 0);
 
-    // Unload the middle tile. The shared Arc means NavigationWorld sees the
+    // Unload the middle tile. The shared Arc means NavigationWorld3D sees the
     // bump immediately; the next agent tick must clear the cached path.
     assert!(tiled.unload_tile(TileCoord::new(1, 0)));
     let post_unload_gen = tiled.generation();
@@ -247,7 +240,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
@@ -270,7 +263,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     assert!(tiled.unload_tile(TileCoord::new(1, 0)));
     tiled.load_tile(
         TileCoord::new(1, 0),
-        NavMeshTile3D::from_navmesh(&parent, TileCoord::new(1, 0), 10.0),
+        NavMeshTile::from_navmesh(&parent, TileCoord::new(1, 0), 10.0),
     );
     let new_gen = tiled.generation();
     assert!(new_gen > observed_before + 1);
@@ -291,7 +284,7 @@ fn mixed_registry_routes_per_agent_type() {
     // The two agents must each path successfully using the correct backend.
     let mut app = make_test_app();
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.load_navmesh(0, build_quad_grid(20, 20));
         let tiled = build_tile_strip(1, 1, 30.0, 1);
         nav.register_tiled_navmesh(1, tiled);
@@ -349,7 +342,7 @@ fn mixed_registry_routes_per_agent_type() {
 fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     let mut app = make_test_app();
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         // Both a single-mesh and a tiled-mesh registered for the same agent
         // type. Initially the tiled path is used; after unregister, the
         // single-mesh path takes over.
@@ -376,7 +369,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     // Unregister and reset the path. The agent must re-plan through the
     // single-mesh backend.
     {
-        let nav = app.world.resource_mut::<NavigationWorld>();
+        let nav = app.world.resource_mut::<NavigationWorld3D>();
         assert!(nav.unregister_tiled_navmesh(0).is_some());
     }
     {

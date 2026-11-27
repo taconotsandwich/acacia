@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
@@ -54,34 +55,35 @@ public class NavMeshDebugTests
     }
 
     [Fact]
-    public void FfiNavMeshStats_Layout_Is_48_Bytes()
+    public void FfiNavMeshStats3D_Layout_Is_48_Bytes()
     {
-        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats>());
+        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats3D>());
     }
 
     [Fact]
-    public void FfiNavMeshStats_EstimatedBytes_Offset_Is_0()
+    public void FfiNavMeshStats3D_EstimatedBytes_Offset_Is_0()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats>("EstimatedBytes").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats3D>("EstimatedBytes").ToInt32());
     }
 
     [Fact]
-    public void FfiNavMeshStats_VertexCount_Offset_Is_8()
+    public void FfiNavMeshStats3D_VertexCount_Offset_Is_8()
     {
-        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats>("VertexCount").ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats3D>("VertexCount").ToInt32());
     }
 
     [Fact]
-    public void NavMeshDebug_Surface_Exposes_Public_API()
+    public void NavigationDebug_Surface_Exposes_Public_API()
     {
         // Reflect over the API surface to lock the public shape without
         // invoking any native calls.
-        var t = typeof(NavMeshDebug3D);
-        Assert.NotNull(t.GetProperty("Enabled"));
-        Assert.NotNull(t.GetProperty("Flags"));
-        Assert.NotNull(t.GetProperty("OverlayAlpha"));
-        Assert.NotNull(t.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(t.GetMethod("GetStats"));
+        var config = typeof(NavDebugConfig);
+        Assert.NotNull(config.GetProperty("Enabled"));
+        Assert.NotNull(config.GetProperty("Flags"));
+        Assert.NotNull(config.GetProperty("OverlayAlpha"));
+        var world = typeof(NavigationWorld3D);
+        Assert.NotNull(world.GetProperty("LoadedAgentTypes"));
+        Assert.NotNull(world.GetMethod("NavmeshStats", new[] { typeof(int) }));
     }
 
     // NOTE: tests that invoke the native runtime live in the Rust

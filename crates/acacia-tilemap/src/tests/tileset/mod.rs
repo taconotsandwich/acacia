@@ -58,6 +58,34 @@ fn tile_collision_shape_toml_round_trip() {
 }
 
 #[test]
+fn navigation_roundtrips_full_polygons_and_area_ids() {
+    for navigation in [
+        StoredTileNavigation::Full { area: 0 },
+        StoredTileNavigation::Full { area: 5 },
+        StoredTileNavigation::Polygons {
+            polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
+            area: 3,
+        },
+    ] {
+        let text = toml::to_string(&navigation).unwrap();
+        assert_eq!(
+            toml::from_str::<StoredTileNavigation>(&text).unwrap(),
+            navigation
+        );
+    }
+    assert_eq!(
+        toml::from_str::<StoredTileNavigation>("kind = 'full'").unwrap(),
+        StoredTileNavigation::Full { area: 0 }
+    );
+    let absent: StoredTileDef =
+        toml::from_str("sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }\nproperties = {}\n")
+            .unwrap();
+    assert!(absent.navigation.is_none());
+    assert!(!toml::to_string(&absent).unwrap().contains("navigation"));
+    assert!(toml::from_str::<StoredTileNavigation>("kind = 'full'\nunexpected = true").is_err());
+}
+
+#[test]
 fn tile_def_requires_properties_and_rejects_unknown_fields() {
     let missing_properties = toml::from_str::<StoredTileDef>(
         r#"
@@ -86,6 +114,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
+                navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -95,6 +124,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 collision: Some(StoredTileCollision::Shape {
                     points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
                 }),
+                navigation: None,
                 properties: {
                     let mut m = HashMap::new();
                     m.insert("walkable".into(), acacia_binary::Value::Boolean(false));
@@ -107,6 +137,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 sprite_rect: Rect2::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
                 anchor: None,
                 collision: None,
+                navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },

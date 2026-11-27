@@ -44,7 +44,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-net",
@@ -133,7 +133,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation-core-editor",
  "acacia-navigation2d",
  "acacia-navigation3d",
@@ -1341,6 +1341,7 @@ dependencies = [
  "acacia-light3d",
  "acacia-loader",
  "acacia-material",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
@@ -2002,7 +2003,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
@@ -2073,7 +2074,7 @@ dependencies = [
  "acacia-environment",
  "acacia-input",
  "acacia-light2d",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
@@ -3205,28 +3206,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-navigation-core"
+name = "acacia-navigation"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
- "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-scripting-core",
  "bitflags 2.13.2",
- "criterion",
- "flume",
  "glam 0.34.2",
  "hashbrown 0.17.1",
+ "i_overlay",
+ "i_triangle",
  "kiddo",
- "proptest",
  "serde",
- "tempfile",
  "thiserror 2.0.21",
- "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -3237,9 +3231,20 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
- "acacia-navigation-core",
+ "acacia-navigation",
+ "acacia-navigation3d",
  "glam 0.34.2",
  "linkme",
+]
+
+[[package]]
+name = "acacia-navigation-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-navigation",
+ "acacia-scripting-core",
 ]
 
 [[package]]
@@ -3251,9 +3256,9 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-node",
- "acacia-scripting-core",
+ "acacia-physics2d",
  "glam 0.34.2",
  "serde",
  "serde_json",
@@ -3272,7 +3277,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -3285,16 +3290,24 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-node",
+ "criterion",
+ "flume",
  "glam 0.34.2",
+ "hashbrown 0.17.1",
  "insta",
+ "proptest",
  "serde",
  "serde_json",
  "smallvec",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
  "tracing",
  "uuid",
 ]
@@ -3310,11 +3323,13 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-navigation-core",
+ "acacia-navigation",
  "acacia-navigation3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "glam 0.34.2",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -4212,9 +4227,9 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation-core",
  "acacia-navigation2d",
  "acacia-navigation3d",
+ "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
  "acacia-particles2d",
@@ -4303,7 +4318,7 @@ dependencies = [
  "acacia-lighting2d-ffi",
  "acacia-loader",
  "acacia-material",
- "acacia-navigation-core",
+ "acacia-navigation-ffi",
  "acacia-navigation2d-ffi",
  "acacia-navigation3d-ffi",
  "acacia-net",
@@ -4877,7 +4892,9 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
- "acacia-navigation-core",
+ "acacia-navigation",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
@@ -9098,6 +9115,59 @@ dependencies = [
  "tokio",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "i_float"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ecaff1ce29bcacd72cdf581ba6fce636ef4c4e0b2da7e7846dd0137d98141e2"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "i_key_sort"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14269ee362009550495e20650ff3c2bca14a8147fe251e216760381ffed90b6f"
+
+[[package]]
+name = "i_overlay"
+version = "9.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e19f30f6631721dcdfdd424da135bde0ffb0f6aca1036947eff2137527f5e926"
+dependencies = [
+ "i_float",
+ "i_key_sort",
+ "i_shape",
+ "i_tree",
+]
+
+[[package]]
+name = "i_shape"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa1878f91ef7921feaf1b2346253ebc5e661878b22d5715195c1d5dcf0f20ae5"
+dependencies = [
+ "i_float",
+]
+
+[[package]]
+name = "i_tree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "048af31de955890c62a8506fec511335a5089e91e1c516537add16f96c507d84"
+
+[[package]]
+name = "i_triangle"
+version = "0.51.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5810bd8c70d8eeb3b0cdf997d98576a244c3c4353e09aaf90ee1374cfdcff9ba"
+dependencies = [
+ "i_key_sort",
+ "i_overlay",
+ "i_tree",
 ]
 
 [[package]]

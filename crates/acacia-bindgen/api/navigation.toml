@@ -1,8 +1,102 @@
 [[types]]
+name = "NavMeshBakeSettings2DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshBakeSettings2D"
+fields = [
+    { name = "max_verts_per_poly", type = "u8" },
+    { name = "pad", type = "[u8; 3]" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_create"
+returns = "u64"
+params = []
+
+[[functions]]
+name = "acacia_nav2d_builder_destroy"
+returns = "bool"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_nav2d_builder_clear"
+returns = "bool"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_outline"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "points_ptr", type = "*const Vec2" },
+    { name = "point_count", type = "u32" },
+    { name = "area_id", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_obstacle_circle"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "center", type = "Vec2" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_obstacle_box"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "center", type = "Vec2" },
+    { name = "half_extents", type = "Vec2" },
+    { name = "rotation", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_obstacle_polygon"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "points_ptr", type = "*const Vec2" },
+    { name = "point_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_obstacle_polyline"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "points_ptr", type = "*const Vec2" },
+    { name = "point_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_add_sources"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "root", type = "Entity" },
+]
+
+[[functions]]
+name = "acacia_nav2d_builder_bake"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettings2DFfi" },
+    { name = "agent_type_id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_bake_scene"
+returns = "StatusCode"
+params = [{ name = "agent_type_id", type = "u32" }]
+
+[[types]]
 name = "NavMeshHitFfi"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiNavMeshHit"
+csharp_name = "FfiNavMeshHit3D"
 fields = [
     { name = "position", type = "Vec3" },
     { name = "normal", type = "Vec3" },
@@ -28,7 +122,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_nav_find_path"
+name = "acacia_nav3d_find_path"
 returns = "i32"
 params = [
     { name = "start", type = "Vec3" },
@@ -43,7 +137,7 @@ params = [
 doc = "Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count)."
 
 [[functions]]
-name = "acacia_nav_find_path_async"
+name = "acacia_nav3d_find_path_async"
 returns = "u64"
 params = [
     { name = "start", type = "Vec3" },
@@ -53,7 +147,7 @@ params = [
 doc = "Begin an asynchronous pathfind. Returns an opaque handle (0 on error)."
 
 [[functions]]
-name = "acacia_nav_path_handle_is_complete"
+name = "acacia_nav3d_path_handle_is_complete"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -61,7 +155,7 @@ params = [
 doc = "Whether the asynchronous pathfind handle has completed."
 
 [[functions]]
-name = "acacia_nav_path_handle_try_take"
+name = "acacia_nav3d_path_handle_try_take"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -74,7 +168,7 @@ params = [
 doc = "Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending."
 
 [[functions]]
-name = "acacia_nav_path_handle_destroy"
+name = "acacia_nav3d_path_handle_destroy"
 returns = "void"
 params = [
     { name = "handle", type = "u64" },
@@ -82,7 +176,7 @@ params = [
 doc = "Release an async path handle without consuming its result."
 
 [[functions]]
-name = "acacia_nav_sample_position"
+name = "acacia_nav3d_sample_position"
 returns = "u8"
 params = [
     { name = "world_pos", type = "Vec3" },
@@ -93,7 +187,7 @@ params = [
 doc = "Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_raycast"
+name = "acacia_nav3d_raycast"
 returns = "u8"
 params = [
     { name = "start", type = "Vec3" },
@@ -104,7 +198,7 @@ params = [
 doc = "Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_is_reachable"
+name = "acacia_nav3d_is_reachable"
 returns = "u8"
 params = [
     { name = "start", type = "Vec3" },
@@ -121,7 +215,7 @@ params = [
     { name = "area_index", type = "u32" },
     { name = "cost", type = "f32" },
 ]
-doc = "Override the traversal cost for the given navmesh area on the given agent type's query."
+doc = "Override the traversal cost for the given navmesh area on the given agent type. Shared by every navigation world and kept before a navmesh loads; rejects areas from 64 up and negative or non-finite costs."
 
 [[functions]]
 name = "acacia_nav_get_area_cost"
@@ -130,10 +224,10 @@ params = [
     { name = "agent_type_id", type = "u32" },
     { name = "area_index", type = "u32" },
 ]
-doc = "Read the current traversal cost for the given navmesh area on the given agent type's query."
+doc = "Read the current traversal cost for the given navmesh area on the given agent type. Returns NaN for areas from 64 up or invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_set_destination"
+name = "acacia_nav_agent3d_set_destination"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -142,7 +236,7 @@ params = [
 doc = "Set a new destination on the entity's NavMeshAgent3D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_reset_path"
+name = "acacia_nav_agent3d_reset_path"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -150,7 +244,7 @@ params = [
 doc = "Cancel the active path on the entity's NavMeshAgent3D."
 
 [[functions]]
-name = "acacia_nav_agent_warp"
+name = "acacia_nav_agent3d_warp"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -159,7 +253,7 @@ params = [
 doc = "Teleport the entity's NavMeshAgent3D and invalidate its cached path."
 
 [[functions]]
-name = "acacia_nav_agent_move"
+name = "acacia_nav_agent3d_move"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -168,7 +262,7 @@ params = [
 doc = "Move the entity's NavMeshAgent3D by a relative offset (does not touch the destination or cached path)."
 
 [[functions]]
-name = "acacia_nav_agent_complete_off_mesh_link"
+name = "acacia_nav_agent3d_complete_off_mesh_link"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -176,7 +270,7 @@ params = [
 doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D."
 
 [[functions]]
-name = "acacia_nav_agent_get_velocity"
+name = "acacia_nav_agent3d_get_velocity"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -185,7 +279,7 @@ params = [
 doc = "Read the current velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_get_desired_velocity"
+name = "acacia_nav_agent3d_get_desired_velocity"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -194,7 +288,7 @@ params = [
 doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_has_path"
+name = "acacia_nav_agent3d_has_path"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -202,7 +296,7 @@ params = [
 doc = "Whether the entity's NavMeshAgent3D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_path_pending"
+name = "acacia_nav_agent3d_path_pending"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -210,7 +304,7 @@ params = [
 doc = "Whether the entity's NavMeshAgent3D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_is_on_off_mesh_link"
+name = "acacia_nav_agent3d_is_on_off_mesh_link"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -218,26 +312,26 @@ params = [
 doc = "Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_get_current_off_mesh_link"
+name = "acacia_nav_agent3d_get_current_off_mesh_link"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out_data", type = "*mut OffMeshLinkDataFfi" },
 ]
-doc = "Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
+doc = "Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent3d_get_current_off_mesh_link_tag to read the tag bytes."
 
 [[functions]]
-name = "acacia_nav_agent_get_current_off_mesh_link_tag"
+name = "acacia_nav_agent3d_get_current_off_mesh_link_tag"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out_tag", type = "*mut u8" },
     { name = "out_capacity", type = "u32" },
 ]
-doc = "Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path."
+doc = "Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav3d_find_path."
 
 [[functions]]
-name = "acacia_nav_agent_has_reached"
+name = "acacia_nav_agent3d_has_reached"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -245,7 +339,7 @@ params = [
 doc = "Whether the entity's NavMeshAgent3D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_get_destination"
+name = "acacia_nav_agent3d_get_destination"
 returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
@@ -254,7 +348,7 @@ params = [
 doc = "Read the current destination of the entity's NavMeshAgent3D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state."
 
 [[functions]]
-name = "acacia_nav_agent_remaining_distance"
+name = "acacia_nav_agent3d_remaining_distance"
 returns = "f32"
 params = [
     { name = "entity", type = "Entity" },
@@ -262,7 +356,7 @@ params = [
 doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent3D."
 
 [[functions]]
-name = "acacia_nav_agent_get_path"
+name = "acacia_nav_agent3d_get_path"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -382,6 +476,109 @@ params = [
 doc = "Copy the current path of the entity's NavMeshAgent2D into the caller buffer."
 
 # ---------------------------------------------------------------------------
+# 2D world queries.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "NavMeshHit2DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshHit2D"
+fields = [
+    { name = "position", type = "Vec2" },
+    { name = "normal", type = "Vec2" },
+    { name = "distance", type = "f32" },
+    { name = "polygon_index", type = "u32" },
+    { name = "area", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav2d_find_path"
+returns = "i32"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_waypoints", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path on the 2D world. Returns the number of waypoints written, or a negative status code on error (out_count is still set to the total point count)."
+
+[[functions]]
+name = "acacia_nav2d_find_path_async"
+returns = "u64"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Begin an asynchronous pathfind on the 2D world. Returns an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_is_complete"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Whether the asynchronous 2D pathfind handle has completed."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_try_take"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_waypoints", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Copy the result of an async 2D path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending."
+
+[[functions]]
+name = "acacia_nav2d_path_handle_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release an async 2D path handle."
+
+[[functions]]
+name = "acacia_nav2d_sample_position"
+returns = "u8"
+params = [
+    { name = "world_pos", type = "Vec2" },
+    { name = "max_distance", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHit2DFfi" },
+]
+doc = "Find the nearest point on the 2D navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav2d_raycast"
+returns = "u8"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "end", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHit2DFfi" },
+]
+doc = "Trace a ray across the 2D navmesh. Returns 1 if the ray left the mesh, 0 if it did not, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav2d_is_reachable"
+returns = "u8"
+params = [
+    { name = "start", type = "Vec2" },
+    { name = "goal", type = "Vec2" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Whether goal is reachable from start on the 2D navmesh for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state."
+
+# ---------------------------------------------------------------------------
 # Tiled navmesh streaming (v1: handle-based, minimal surface).
 # ---------------------------------------------------------------------------
 
@@ -435,7 +632,7 @@ params = [
     { name = "out_is_complete", type = "*mut u8" },
     { name = "out_total_length", type = "*mut f32" },
 ]
-doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path."
+doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav3d_find_path."
 
 [[functions]]
 name = "acacia_nav_world_register_tiled"
@@ -464,8 +661,7 @@ doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. R
 name = "NavMeshBakeSettingsFfi"
 kind = "struct"
 generate_ffi = true
-public = true
-csharp_name = "FfiNavMeshBakeSettings"
+csharp_name = "FfiNavMeshBakeSettings3D"
 fields = [
     { name = "cell_size", type = "f32" },
     { name = "cell_height", type = "f32" },
@@ -533,13 +729,13 @@ doc = "Release the iterator slab entry identified by `handle`. Returns true when
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_nav_builder_create"
+name = "acacia_nav3d_builder_create"
 returns = "u64"
 params = []
 doc = "Allocate a fresh empty NavMeshBuilder3D and return its non-zero handle."
 
 [[functions]]
-name = "acacia_nav_builder_destroy"
+name = "acacia_nav3d_builder_destroy"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -547,7 +743,7 @@ params = [
 doc = "Release the builder identified by `handle`. Returns true when an entry was removed."
 
 [[functions]]
-name = "acacia_nav_builder_clear"
+name = "acacia_nav3d_builder_clear"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -555,7 +751,7 @@ params = [
 doc = "Clear the builder's staged input without destroying the handle. Returns false for invalid handles."
 
 [[functions]]
-name = "acacia_nav_builder_add_surface"
+name = "acacia_nav3d_builder_add_surface"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -568,7 +764,7 @@ params = [
 doc = "Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area."
 
 [[functions]]
-name = "acacia_nav_builder_add_obstacle_box"
+name = "acacia_nav3d_builder_add_obstacle_box"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -579,7 +775,7 @@ params = [
 doc = "Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians)."
 
 [[functions]]
-name = "acacia_nav_builder_add_obstacle_capsule"
+name = "acacia_nav3d_builder_add_obstacle_cylinder"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -587,10 +783,10 @@ params = [
     { name = "height", type = "f32" },
     { name = "radius", type = "f32" },
 ]
-doc = "Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius."
+doc = "Append a cylinder obstacle to the builder. Requires positive finite height and radius."
 
 [[functions]]
-name = "acacia_nav_builder_add_area_modifier"
+name = "acacia_nav3d_builder_add_area_modifier"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -601,7 +797,7 @@ params = [
 doc = "Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake."
 
 [[functions]]
-name = "acacia_nav_builder_add_off_mesh_link"
+name = "acacia_nav3d_builder_add_off_mesh_link"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -614,7 +810,7 @@ params = [
 doc = "Append an off-mesh link to the builder. `radius` is the link's traversal half-width."
 
 [[functions]]
-name = "acacia_nav_builder_bake_tiled"
+name = "acacia_nav3d_builder_bake_tiled"
 returns = "u64"
 params = [
     { name = "handle", type = "u64" },

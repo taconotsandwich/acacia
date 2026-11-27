@@ -4,8 +4,8 @@ using System.Numerics;
 namespace Acacia.Engine.Navigation;
 
 /// <summary>
-/// Result of a navmesh spatial query (<c>NavMesh3D.SamplePosition</c>,
-/// <c>NavMesh3D.Raycast</c>). Reports the hit point on the navmesh
+/// Result of a navmesh spatial query (<c>NavigationWorld3D.SamplePosition</c>,
+/// <c>NavigationWorld3D.Raycast</c>). Reports the hit point on the navmesh
 /// surface and the area type at that point.
 /// </summary>
 public readonly struct NavMeshHit3D

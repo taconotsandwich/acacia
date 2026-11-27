@@ -54,6 +54,8 @@ pub mod gpu_frame;
 pub mod hydration;
 #[cfg(feature = "tilemap2d")]
 pub mod loader;
+#[cfg(feature = "navigation-2d")]
+pub mod navigation;
 #[cfg(feature = "render")]
 pub mod pipeline;
 #[cfg(feature = "tilemap2d")]
@@ -68,6 +70,10 @@ pub mod render_resources;
 #[cfg(feature = "render")]
 pub mod sort;
 pub mod tile_data;
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
+mod tile_geometry;
+#[cfg(feature = "tilemap2d")]
+mod tile_merge;
 #[cfg(feature = "tilemap2d")]
 pub mod tilemap;
 #[cfg(feature = "tilemap3d")]
@@ -101,6 +107,8 @@ pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 pub use hydration::hydrate_tilemap_tiles_system;
 #[cfg(feature = "tilemap2d")]
 pub use loader::TilesetLoader;
+#[cfg(feature = "navigation-2d")]
+pub use navigation::tilemap_navigation_sources_system;
 #[cfg(feature = "render")]
 pub use pipeline::{
     TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline,
@@ -140,8 +148,8 @@ pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileset, TileAnimationFrame, TileCollision, TileDef,
-    Tileset, canonical_tileset_handle,
+    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
+    TileCollision, TileDef, TileNavigation, TileNavigationShape, Tileset, canonical_tileset_handle,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};

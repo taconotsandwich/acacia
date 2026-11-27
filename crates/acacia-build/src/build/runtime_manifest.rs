@@ -189,6 +189,11 @@ pub(super) struct ProviderOwnedSettings {
 /// manifest names (crates/acacia-runtime/src/web/boot_data.rs), so a file staged
 /// but unlisted -- or listed but unstaged -- breaks the web player.
 pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
+    ProviderOwnedSettings {
+        key: "navigation2d",
+        client_packages: &["acacia-navigation2d"],
+        server_packages: &["acacia-navigation2d"],
+    },
     // InputPlugin registers InputSettings and is `not(feature = "server")`
     // gated, so only client builds carry the provider
     // (crates/acacia-runtime/src/plugins/base/domain.rs). A player built
@@ -248,14 +253,23 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
-    // The dimension navigation plugins register NavigationConfig only in editor
-    // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
-    // so a built player of either role could never decode a navigation settings file.
-    // The key is a literal pinned to `acacia_navigation3d::NavigationConfig::KEY`.
+    // Both dimension plugins call install_navigation_runtime, which registers
+    // NavigationConfig (crates/acacia-navigation/src/runtime.rs). Neither plugin
+    // has a server gate (crates/acacia-runtime/src/plugins/base/domain.rs).
+    // The key is a literal pinned to `acacia_navigation::config::NavigationConfig::KEY`.
     ProviderOwnedSettings {
         key: "navigation",
-        client_packages: &[],
-        server_packages: &[],
+        client_packages: &["acacia-navigation2d", "acacia-navigation3d"],
+        server_packages: &["acacia-navigation2d", "acacia-navigation3d"],
+    },
+    // NavigationPlugin3D registers NavigationConfig3D with no server gate, and
+    // the package carries its feature in server_runtime_features
+    // (crates/acacia-runtime/src/plugins/packages/data.rs). The key is a
+    // literal pinned to `acacia_navigation3d::config::NavigationConfig3D::KEY`.
+    ProviderOwnedSettings {
+        key: "navigation3d",
+        client_packages: &["acacia-navigation3d"],
+        server_packages: &["acacia-navigation3d"],
     },
     // No `SettingsProvider` exists for terrain in any crate, so no player of
     // either role can decode a terrain settings file.

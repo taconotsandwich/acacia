@@ -1,8 +1,8 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
-use acacia_navigation_core::{
+use acacia_navigation3d::{
     NavBvh,
-    navmesh::{NavMesh3D, NavMeshPolygon},
+    navmesh::{NavMesh3D, NavMeshPolygon3D},
     query::NavMeshQuery3D,
 };
 use glam::Vec3;
@@ -249,7 +249,7 @@ fn independently_containing_polygon(mesh: &NavMesh3D, point: Vec3) -> Result<u32
     }
 }
 
-fn polygon_contains_xz(mesh: &NavMesh3D, polygon: &NavMeshPolygon, point: Vec3) -> bool {
+fn polygon_contains_xz(mesh: &NavMesh3D, polygon: &NavMeshPolygon3D, point: Vec3) -> bool {
     if polygon.vertex_count != 3 {
         return false;
     }
@@ -357,12 +357,12 @@ fn oracle_position(mesh: &NavMesh3D, polygon: u32, start_polygon: u32, goal_poly
     sum / f32::from(polygon.vertex_count)
 }
 
-fn active_neighbors(polygon: &NavMeshPolygon) -> impl Iterator<Item = u32> + '_ {
+fn active_neighbors(polygon: &NavMeshPolygon3D) -> impl Iterator<Item = u32> + '_ {
     polygon
         .neighbors
         .iter()
         .copied()
-        .filter(|neighbor| *neighbor != NavMeshPolygon::SENTINEL)
+        .filter(|neighbor| *neighbor != NavMeshPolygon3D::SENTINEL)
 }
 
 fn reviewed_area_cost(area: u8) -> f32 {
@@ -424,12 +424,12 @@ fn reviewed_cell_area(column: usize, row: usize) -> u8 {
     }
 }
 
-fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon>, column: usize, row: usize, area: u8) {
+fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon3D>, column: usize, row: usize, area: u8) {
     let columns = WIDTH + 1;
     let vertex = |column: usize, row: usize| (row * columns + column) as u32;
     let triangle =
         |column: usize, row: usize, upper: usize| ((row * WIDTH + column) * 2 + upper) as u32;
-    let mut lower_neighbors = [NavMeshPolygon::SENTINEL; 6];
+    let mut lower_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
     if row > 0 {
         lower_neighbors[0] = triangle(column, row - 1, 1);
     }
@@ -447,7 +447,7 @@ fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon>, column: usize, row: us
         area,
     ));
 
-    let mut upper_neighbors = [NavMeshPolygon::SENTINEL; 6];
+    let mut upper_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
     if column + 1 < WIDTH {
         upper_neighbors[0] = triangle(column + 1, row, 0);
     }
@@ -466,10 +466,10 @@ fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon>, column: usize, row: us
     ));
 }
 
-fn triangle_polygon(vertices: [u32; 3], neighbors: [u32; 6], area: u8) -> NavMeshPolygon {
-    let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+fn triangle_polygon(vertices: [u32; 3], neighbors: [u32; 6], area: u8) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
     vertex_indices[..3].copy_from_slice(&vertices);
-    NavMeshPolygon {
+    NavMeshPolygon3D {
         vertex_indices,
         neighbors,
         vertex_count: 3,

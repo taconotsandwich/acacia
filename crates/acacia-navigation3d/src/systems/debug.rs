@@ -1,14 +1,16 @@
 //! 3D agent and obstacle overlays appended to the shared navmesh debug draw.
 
+use crate::obstacle::ObstacleShape3D;
+use crate::resources::Avoidance3D;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_navigation::debug::{
+    DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
+};
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
-use crate::debug::{DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
-use crate::obstacle::ObstacleShape3D;
-use crate::rvo::RvoSimulation;
 
 const DEFAULT_OBSTACLE_AGENT_RADIUS: f32 = 0.5;
 const COLOR_AGENT_PATH: [f32; 4] = [0.0, 1.0, 1.0, 0.9];
@@ -36,7 +38,7 @@ type ObstacleDebugQuery<'w> = Query<
 pub fn nav_debug_draw_3d(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
-    rvo: Res<RvoSimulation>,
+    avoidance: Res<Avoidance3D>,
     agents: AgentDebugQuery<'_>,
     obstacles: ObstacleDebugQuery<'_>,
 ) {
@@ -93,7 +95,7 @@ pub fn nav_debug_draw_3d(
                         color: COLOR_AGENT_VELOCITY,
                     });
                 }
-                let preferred = match rvo.get_preferred_velocity(entity) {
+                let preferred = match avoidance.simulation.get_preferred_velocity(entity) {
                     Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
                     None => agent.desired_velocity(),
                 };

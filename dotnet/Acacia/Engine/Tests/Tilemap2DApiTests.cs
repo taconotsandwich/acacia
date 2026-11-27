@@ -28,6 +28,7 @@ public class Tilemap2DApiTests
         Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.GetTile)));
         Assert.Equal(new[] { typeof(Vector2Int), typeof(int) }, ParameterTypes(nameof(TilemapComponent.SetTile)));
         Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.CellHasCollision)));
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.CellHasNavigation)));
         Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.TileToWorld)));
         Assert.Equal(new[] { typeof(Vector2) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
         Assert.Equal(
@@ -58,8 +59,26 @@ public class Tilemap2DApiTests
         TilemapComponent tilemap = Detached();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetTile(new Vector2Int(0, 0), -2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileHasNavigation(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => tilemap.WorldToTile(new Vector2(0f, float.PositiveInfinity)));
+    }
+
+    [Fact]
+    public void NavigationQueriesReportAMissingNativeComponent()
+    {
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var tilemap = new TilemapComponent(new EntityRef(NativeMethods.acacia_entity_create()));
+            Assert.Throws<InvalidOperationException>(() => tilemap.TileHasNavigation(0));
+            Assert.Throws<InvalidOperationException>(() => tilemap.CellHasNavigation(new Vector2Int(-3, 2)));
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

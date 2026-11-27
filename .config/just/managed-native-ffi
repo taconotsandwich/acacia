@@ -80,8 +80,8 @@ stage() {
 }
 
 runtime_features=
-for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
-    acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections internal-navigation \
+for feature in acacia-navigation2d acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
+    acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections acacia-navigation3d \
     acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d acacia-tweening test-fixtures; do
     runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
 done
@@ -92,7 +92,7 @@ if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
 elif [ "$profile" = tween ] || [ "$profile" = tween-adapters ]; then
-    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
+    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/acacia-navigation3d,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
     if [ "$profile" = tween-adapters ]; then
         tween_features=$tween_features,acacia-runtime/acacia-audio,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-ui,acacia-runtime/linux-x11
     fi

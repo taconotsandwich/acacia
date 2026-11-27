@@ -1,0 +1,15 @@
+//! Navigation shared by both dimensions: agent types, areas and their costs,
+//! project settings, debug-draw primitives, polygon geometry, corridor search
+//! and funnel smoothing, local avoidance, and the runtime installer and
+//! schedule names the 2D and 3D runtimes order against.
+
+pub mod agent_type;
+pub mod area;
+pub mod area_costs;
+pub mod config;
+pub mod corridor;
+pub mod debug;
+pub mod funnel;
+pub mod geometry;
+pub mod runtime;
+pub mod rvo;

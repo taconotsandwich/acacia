@@ -103,3 +103,18 @@ fn remaining_distance_empty_path_is_zero() {
     let agent = NavMeshAgent3D::default();
     assert_eq!(agent.remaining_distance(), 0.0);
 }
+
+#[test]
+fn path_state_methods_follow_destination_and_path() {
+    let mut agent = NavMeshAgent3D::default();
+    assert!(!agent.has_path());
+    assert!(!agent.path_pending());
+
+    agent.set_destination(Vec3::X);
+    assert!(!agent.has_path());
+    assert!(agent.path_pending());
+
+    agent.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::X], true, 1.0);
+    assert!(agent.has_path());
+    assert!(!agent.path_pending());
+}

@@ -411,7 +411,11 @@ fn linked_settings_providers_own_their_literal_keys() {
         #[cfg(feature = "acacia-physics2d")]
         <acacia_physics2d::PhysicsConfig2D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]
-        <acacia_navigation3d::NavigationConfig as acacia_app::SettingsProvider>::KEY,
+        <acacia_navigation::config::NavigationConfig as acacia_app::SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-navigation3d")]
+        <acacia_navigation3d::config::NavigationConfig3D as acacia_app::SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-navigation2d")]
+        <acacia_navigation2d::config::NavigationConfig2D as acacia_app::SettingsProvider>::KEY,
     ];
     for key in keys {
         assert!(
@@ -420,5 +424,36 @@ fn linked_settings_providers_own_their_literal_keys() {
                 .any(|row| row.key == *key),
             "settings key `{key}` has no provider-owned row"
         );
+    }
+}
+
+#[test]
+fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles() {
+    for package in ["acacia-navigation2d", "acacia-navigation3d", "acacia-navigation"] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("acacia.toml"),
+            format!("[project]\nname = \"navigation-settings\"\n[engine.packages]\nenabled = [\"{package}\"]\n"),
+        )
+        .unwrap();
+        let settings_path = "settings/project/navigation.acaciadata";
+        write_settings_file(
+            dir.path(),
+            settings_path,
+            "areas = [{ index = 2, name = \"Jump\", cost = 4.0 }]\n",
+        );
+        for ctx in [
+            BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap(),
+            BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap(),
+        ] {
+            step_copy_project_settings(&ctx).unwrap();
+            step_write_runtime_manifest(&ctx).unwrap();
+            let expected = package != "acacia-navigation";
+            assert_eq!(ctx.build_dir.join("data").join(settings_path).is_file(), expected);
+            assert_eq!(
+                decode_runtime_manifest(&ctx).project_settings.iter().any(|path| path == settings_path),
+                expected
+            );
+        }
     }
 }

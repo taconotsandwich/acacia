@@ -88,6 +88,27 @@ params = [
 doc = "Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument."
 
 [[functions]]
+name = "acacia_tilemap_cell_has_navigation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "out_has_navigation", type = "*mut u8" },
+]
+doc = "Whether the cell holds a tile with navigation. Requires a loaded tileset and sees the calling script's deferred tile writes. Empty cells return false."
+
+[[functions]]
+name = "acacia_tilemap_tile_has_navigation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "out_has_navigation", type = "*mut u8" },
+]
+doc = "Whether a tileset tile definition has navigation. Requires a loaded tileset; out-of-range ids fail with InvalidArgument."
+
+[[functions]]
 name = "acacia_tilemap_tile_property_bool"
 returns = "StatusCode"
 params = [

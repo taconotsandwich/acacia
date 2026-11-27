@@ -311,22 +311,17 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
 }
 
-/// Navigation and terrain register their providers in no player at all, so their
-/// settings are never staged even when their packages are enabled.
+/// Terrain has no player provider, so its settings are never staged even when
+/// its package is enabled.
 #[test]
 fn runtime_settings_never_stage_player_undecodable_keys() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
         project_dir.join("acacia.toml"),
-        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain3d\"]\n",
+        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-terrain3d\"]\n",
     )
     .unwrap();
-    write_settings_file(
-        project_dir,
-        "settings/project/navigation.acaciadata",
-        "cell_size = 0.5\n",
-    );
     write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -334,23 +329,16 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
     step_write_runtime_manifest(&ctx).unwrap();
 
     let staged_project = ctx.build_dir.join("data/settings/project");
-    for undecodable in ["navigation.acaciadata", "terrain.acaciadata"] {
-        assert!(
-            !staged_project.join(undecodable).exists(),
-            "'{undecodable}' has no player provider and must not be staged"
-        );
-    }
+    assert!(
+        !staged_project.join("terrain.acaciadata").exists(),
+        "terrain has no player provider and must not be staged"
+    );
 
     let manifest = decode_runtime_manifest(&ctx);
-    for undecodable in [
-        "settings/project/navigation.acaciadata",
-        "settings/project/terrain.acaciadata",
-    ] {
-        assert!(
-            !manifest.project_settings.iter().any(|i| i == undecodable),
-            "manifest must not list '{undecodable}'"
-        );
-    }
+    assert!(
+        !manifest.project_settings.iter().any(|i| i == "settings/project/terrain.acaciadata"),
+        "manifest must not list terrain settings"
+    );
 }
 
 #[test]

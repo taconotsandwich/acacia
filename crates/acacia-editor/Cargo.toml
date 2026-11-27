@@ -51,6 +51,7 @@ default = [
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
     "editor-package-acacia-cameras",
+    "editor-package-acacia-navigation",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-networking",
@@ -121,10 +122,12 @@ editor-package-acacia-cameras = [
     "acacia-editor-manifest?/editor-package-acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
+    "editor-package-acacia-navigation",
     "acacia-import/acacia-navigation2d",
     "acacia-editor-manifest?/editor-package-acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
+    "editor-package-acacia-navigation",
     "acacia-import/acacia-navigation3d",
     "acacia-editor-manifest?/editor-package-acacia-navigation3d",
 ]
@@ -246,6 +249,10 @@ editor-package-acacia-tilemap3d = [
     "acacia-tilemap?/tilemap3d",
     "dep:acacia-loader",
     "acacia-editor-manifest?/editor-package-acacia-tilemap3d",
+]
+editor-package-acacia-navigation = [
+    "acacia-import/acacia-navigation",
+    "acacia-editor-manifest?/editor-package-acacia-navigation",
 ]
 
 [dependencies]

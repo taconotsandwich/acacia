@@ -50,7 +50,7 @@ fn find_path_with_start_equal_to_goal_returns_path_with_zero_or_one_waypoint() {
 
 #[test]
 fn find_path_with_goal_inside_carved_obstacle_returns_partial_or_empty() {
-    let mut world = NavigationWorld::new();
+    let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, single_quad_navmesh());
     // Carve a square obstacle covering the upper-right corner. The carved
     // mesh splits the quad; goal at (3.5, 0, 3.5) lands inside the carved
@@ -137,7 +137,7 @@ fn is_reachable_nan_inputs_returns_false_no_panic() {
 
 #[test]
 fn is_reachable_unloaded_agent_type_returns_false() {
-    let world = NavigationWorld::new();
+    let world = NavigationWorld3D::new();
     assert!(!world.is_reachable(Vec3::ZERO, Vec3::new(2.0, 0.0, 2.0), 7));
 }
 

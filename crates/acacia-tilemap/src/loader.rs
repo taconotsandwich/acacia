@@ -13,7 +13,8 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision, StoredTileset, TileAnimationFrame, TileCollision, TileDef, Tileset,
+    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
+    TileDef, TileNavigation, TileNavigationShape, Tileset,
 };
 
 /// Loads baked binary `.acaciadata` records into [`Tileset`].
@@ -39,6 +40,7 @@ impl AssetLoader for TilesetLoader {
                     sprite_rect: t.sprite_rect,
                     anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
                     collision: t.collision.map(stored_to_runtime_collision),
+                    navigation: t.navigation.map(stored_to_runtime_navigation),
                     properties: t.properties,
                     animation: t.animation,
                 })
@@ -94,6 +96,24 @@ fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
         StoredTileCollision::Shape { points } => {
             TileCollision::Shape(points.into_iter().map(|p| Vec2::new(p[0], p[1])).collect())
         }
+    }
+}
+
+fn stored_to_runtime_navigation(stored: StoredTileNavigation) -> TileNavigation {
+    match stored {
+        StoredTileNavigation::Full { area } => TileNavigation {
+            area,
+            shape: TileNavigationShape::Full,
+        },
+        StoredTileNavigation::Polygons { polygons, area } => TileNavigation {
+            area,
+            shape: TileNavigationShape::Polygons(
+                polygons
+                    .into_iter()
+                    .map(|points| points.into_iter().map(Vec2::from).collect())
+                    .collect(),
+            ),
+        },
     }
 }
 
