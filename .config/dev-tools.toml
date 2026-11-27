@@ -4,7 +4,8 @@
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
 # images or `just vendor tools` download for the tool it names, on the platform
 # named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM, and
-# `qemu` pins QEMU; the Fedora image's smoke test checks those package versions.
+# `qemu` and `valgrind` pin QEMU and Valgrind; the Fedora image's smoke test
+# checks those package versions.
 # Rendering checks validate their numerical tolerances separately.
 # A `-source-sha256` key pins an upstream source archive built or unpacked into local/.
 android-build-tools = "37.0.0"
