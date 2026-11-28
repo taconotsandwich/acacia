@@ -28,7 +28,7 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
     let state = store.get(canvas).unwrap();
     assert_eq!(state.focused_node, Some(state.resolve(focused).unwrap()));
     assert_eq!(
-        state.collection_item_handle(list, &crate::UiSelectionKey::Integer(500), "edit"),
+        state.collection_item_handle(list, &acacia_ui_mount::UiSelectionKey::Integer(500), "edit"),
         Some(focused)
     );
     assert!(state.collections.projection(0).unwrap().items.len() < 12);

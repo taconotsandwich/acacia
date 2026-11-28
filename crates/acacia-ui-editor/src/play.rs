@@ -18,7 +18,7 @@ static UI_CANVASES: PlayUiProvider = PlayUiProvider {
 };
 
 fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-    let Some(store) = world.get_resource::<acacia_ui::UiDocumentStore>() else {
+    let Some(store) = world.get_resource::<acacia_ui_mount::UiDocumentStore>() else {
         return Ok(Vec::new());
     };
     let mut snapshots = Vec::new();
@@ -30,7 +30,7 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayErro
         })?;
         snapshots.push(PlayUiCanvasSnapshot {
             node_id,
-            presentation: acacia_ui::snapshot::capture(state)
+            presentation: acacia_ui_mount::snapshot::capture(state)
                 .map_err(|error| PlayError::backend(error.to_string()))?,
         });
     }
@@ -42,7 +42,7 @@ fn hydrate_documents(
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_entity, canvas| {
+    world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL && canvas.document.get().is_none() {
             pending.insert(id);
@@ -53,7 +53,7 @@ fn hydrate_documents(
         return Ok(0);
     }
 
-    let loader = acacia_ui::CompiledUiDocumentLoader;
+    let loader = acacia_ui_core::CompiledUiDocumentLoader;
     let mut loaded = 0;
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(project_root)?;
@@ -66,7 +66,7 @@ fn hydrate_documents(
             Ok(document) => document,
             Err(_) => continue,
         };
-        let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
+        let Some(assets) = world.get_resource_mut::<acacia_ui_mount::UiDocumentAssets>() else {
             continue;
         };
         assets.insert(asset_id, document);

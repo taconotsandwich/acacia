@@ -3,8 +3,8 @@ use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::TextureFormat;
 use acacia_render::{CameraViewport, CameraViewportProviders, ScreenSize};
-use acacia_ui::{TextRenderer, UiPlugin};
 use acacia_ui_paint::UiDrawList;
+use {acacia_ui::UiPlugin, acacia_ui_mount::TextRenderer};
 
 fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport: bool) -> Vec<u8> {
     render_configured(
@@ -54,7 +54,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                     height: SIZE * 2,
                 });
             }
-            acacia_ui::systems::ui_font_asset_sync_system(&mut app.world);
+            acacia_ui_mount::systems::text::ui_font_asset_sync_system(&mut app.world);
             acacia_ui::systems::ui_paint_system(&mut app.world);
             *world = app.world;
         },

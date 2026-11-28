@@ -143,7 +143,7 @@ fn scroll_viewport_to(world: &mut World, entity: acacia_core::Entity, y: f32) {
     let node = state
         .find_authored_node("viewport")
         .expect("the test document authors the viewport");
-    crate::systems::scroll::scroll_to(state, node, [0.0, y]);
+    acacia_ui_mount::systems::scroll::scroll_to(state, node, [0.0, y]);
 }
 
 #[test]

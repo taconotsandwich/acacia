@@ -2,7 +2,7 @@ use acacia_ui_text::TextComposition;
 use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
-use crate::systems::controls::field_edit::{apply_op, clear_text_composition};
+use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};
 
 /// State the UI's claim on `window`'s text input: an input method should be
 /// capturing keys while one of the window's fields has focus, composing at

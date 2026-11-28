@@ -4,8 +4,8 @@ mod images;
 mod scene;
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::access::write_world;
-use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_ui_api::UiElementId;
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 
 fn entity(bits: u64) -> Entity {
     Entity::new(bits as u32, (bits >> 32) as u32)
@@ -152,7 +152,9 @@ pub extern "C" fn acacia_test_tween_ui_change(canvas: u64, change: u8) -> u8 {
                         .get_resource_mut::<UiDocumentStore>()
                         .and_then(|s| s.get_mut(canvas))
                     {
-                        acacia_ui::systems::replace_canvas_state_document(state, &document);
+                        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
+                            state, &document,
+                        );
                     }
                 }
                 3 => {

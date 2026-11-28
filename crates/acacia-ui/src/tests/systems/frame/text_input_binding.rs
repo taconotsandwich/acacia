@@ -14,13 +14,13 @@ const IN_OTHER_FIELD: [f32; 2] = [20.0, 42.0];
 
 /// Write `text` into the slot the first field binds.
 fn bind_amount(world: &mut World, entity: acacia_core::Entity, text: &str) {
-    crate::set_presentation_binding(
+    acacia_ui_mount::set_presentation_binding(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .unwrap(),
         acacia_ui_api::UiBindingId::from_name("amount"),
-        crate::UiBindingValue::Text(text.into()),
+        acacia_ui_mount::UiBindingValue::Text(text.into()),
     )
     .unwrap();
 }

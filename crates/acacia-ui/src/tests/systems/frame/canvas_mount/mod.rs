@@ -5,11 +5,11 @@
 // scrolls and resizes, on the window the host is drawn on.
 
 use super::*;
-use crate::canvas::{RenderMode, UICanvas, UICanvasMount};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel sized as a fraction of the window
 /// and holding a menu it can open as a popup, a box drawn over part of the
@@ -42,7 +42,7 @@ const OTHER_WINDOW: acacia_window::WindowId = acacia_window::WindowId(7);
 fn loaded(markup: &str) -> Handle<CompiledUiDocument> {
     let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(crate::tests::document(markup)));
+    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 

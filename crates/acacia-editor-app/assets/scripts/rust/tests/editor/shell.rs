@@ -18,7 +18,7 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui::presentation_element_rect(
+            acacia_ui_mount::presentation_element_rect(
                 &app.world,
                 document,
                 document.element_handle(id).unwrap(),
@@ -52,7 +52,7 @@ fn a_bar_menu_opens_flush_under_its_item() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui::presentation_element_rect(
+            acacia_ui_mount::presentation_element_rect(
                 &app.world,
                 document,
                 document.element_handle(id).unwrap(),
@@ -115,7 +115,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         );
         let context = document.element_handle("status-context").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, context).unwrap(),
+            acacia_ui_mount::presentation_text(document, context).unwrap(),
             status_context(&thread.handle().read().snapshot)
         );
     }
@@ -132,7 +132,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
         let document = store.get(entity).unwrap();
         let context = document.element_handle("status-context").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, context).unwrap(),
+            acacia_ui_mount::presentation_text(document, context).unwrap(),
             status_context(&snapshot.snapshot)
         );
         assert!(document.element_handle("hierarchy").is_some());
@@ -144,11 +144,11 @@ fn authored_editor_mounts_and_tracks_the_session() {
         .unwrap()
         .element_handle("menu-edit-open")
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     assert!(stream.push(
         entity,
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: undo,
             ..Default::default()
@@ -209,7 +209,7 @@ fn panel_text_follows_the_editor_type_scale() {
         let tab = document
             .collection_item_handle(
                 document.element_handle("dock-tabs").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("log".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("log".into()),
                 "dock-tab",
             )
             .unwrap();

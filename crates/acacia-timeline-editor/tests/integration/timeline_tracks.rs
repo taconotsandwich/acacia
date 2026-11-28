@@ -131,7 +131,7 @@ fn menu_command(app: &mut App, entity: acacia_core::Entity, menu: &str, item: &s
 fn text_of(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
 /// The label the lane shows on its first clip.
@@ -144,11 +144,11 @@ fn clip_label(app: &App, thread: &SessionThread, entity: acacia_core::Entity) ->
     let body = document
         .collection_item_handle(
             document.element_handle("timeline-clips").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key),
+            &acacia_ui_mount::UiSelectionKey::Text(key),
             "timeline-clip-body",
         )
         .unwrap();
-    acacia_ui::presentation_text(document, body).unwrap()
+    acacia_ui_mount::presentation_text(document, body).unwrap()
 }
 
 fn inspector_row(thread: &SessionThread) -> (usize, InspectorRow) {
@@ -171,7 +171,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
     let at = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, field).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -209,7 +209,7 @@ fn ruler_point(app: &App, entity: acacia_core::Entity, time: f32) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let ruler = document.element_handle("timeline-ruler").unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, ruler).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, ruler).unwrap();
     let scale = (rect.width.get() - 196.0) / 8.0;
     [
         rect.x + 186.0 + time * scale,

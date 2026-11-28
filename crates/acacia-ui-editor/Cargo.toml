@@ -6,7 +6,7 @@ publish = false
 
 [features]
 host = ["dep:acacia-editor", "dep:acacia-import", "dep:acacia-project"]
-shell = ["host", "dep:acacia-editor-ui", "dep:acacia-editor-host", "dep:acacia-ui", "dep:acacia-window"]
+shell = ["host", "dep:acacia-editor-ui", "dep:acacia-editor-host", "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-core", "dep:acacia-window"]
 # What the package adds to the World View: its plugin and paint features,
 # canvas guides, element picking and highlight, and the UI document preview.
 world-view = [
@@ -17,7 +17,7 @@ world-view = [
     "dep:acacia-loader",
     "dep:acacia-node",
     "dep:acacia-render",
-    "dep:acacia-ui",
+    "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-core",
     "dep:acacia-ui-paint",
     "dep:glam",
 ]
@@ -32,7 +32,7 @@ runtime = [
     "dep:acacia-asset",
     "dep:acacia-ecs",
     "dep:acacia-loader",
-    "dep:acacia-ui",
+    "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-core",
 ]
 
 [dependencies]
@@ -49,6 +49,8 @@ glam = { workspace = true, optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-core = { path = "../acacia-ui-core", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

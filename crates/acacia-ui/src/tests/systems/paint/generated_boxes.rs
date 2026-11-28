@@ -41,7 +41,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let panel = node_index(&world, entity, "#panel");
 
     {
-        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let store = world.resource_mut::<acacia_ui_mount::mounted::UiDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         assert!(state.reconcile_generated_box(
             panel,
@@ -68,7 +68,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     // The derived boxes are laid out as the owner's first and last children,
     // so the authored child sits between them along the main axis.
-    let store = world.resource::<crate::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
     let state = store.get(entity).expect("the canvas is mounted");
     let before_box = state
         .generated

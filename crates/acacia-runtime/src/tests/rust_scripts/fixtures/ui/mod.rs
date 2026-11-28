@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui::UiElementId;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::UiElementId;
 
 // The mounted driver's test compiles its document from markup, which only a
 // `test-support` build can do.

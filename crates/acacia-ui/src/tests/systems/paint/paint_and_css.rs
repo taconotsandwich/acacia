@@ -1,6 +1,6 @@
 #[test]
 fn ui_paint_preserves_image_then_child_text_order() {
-    let doc = crate::tests::document(
+    let doc = acacia_ui_mount::test_support::document(
         r##"
             <html>
               <head>
@@ -40,7 +40,7 @@ fn ui_paint_preserves_image_then_child_text_order() {
         &doc,
         None,
         UICanvasBuildConfig {
-            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,

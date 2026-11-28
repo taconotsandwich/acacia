@@ -1,7 +1,7 @@
 use super::frame::{KeyboardFrame, PointerFrame};
-use crate::mounted::MountedUiInstance;
-use crate::mounted::interaction::SplitGrab;
-use crate::systems::controls::split;
+use acacia_ui_mount::mounted::MountedUiInstance;
+use acacia_ui_mount::mounted::interaction::SplitGrab;
+use acacia_ui_mount::systems::controls::split;
 
 pub(super) fn pointer(
     state: &mut MountedUiInstance,
@@ -20,7 +20,7 @@ pub(super) fn pointer(
             split::is_split(state.view(), node)
                 && !super::is_within_disabled_control(state.view(), node)
         }) {
-            let coordinates = crate::systems::coordinates::absolute_node_coordinates(
+            let coordinates = acacia_ui_mount::systems::coordinates::absolute_node_coordinates(
                 state.view(),
                 &state.layout_tree,
                 &state.inline_layout,
@@ -60,7 +60,7 @@ pub(super) fn pointer(
             .retain(|grab| grab.pointer != frame.pointer);
         return None;
     }
-    let coordinates = crate::systems::coordinates::absolute_node_coordinates(
+    let coordinates = acacia_ui_mount::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,

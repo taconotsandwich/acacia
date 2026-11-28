@@ -11,8 +11,8 @@ use acacia_tween::{
     TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
-use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_ui_api::{UiElementId, UiPropertyId};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_style::{CssProperty, LengthPercentageAuto as Auto};
 use glam::{Vec2, Vec4};
 #[global_allocator]
@@ -223,7 +223,7 @@ fn ui_invalidations_reap_active_paused_delayed_and_forced_completion() {
                     }
                     _ => {
                         let document = scene::document(true);
-                        acacia_ui::systems::replace_canvas_state_document(
+                        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
                             world
                                 .get_resource_mut::<UiDocumentStore>()
                                 .unwrap()

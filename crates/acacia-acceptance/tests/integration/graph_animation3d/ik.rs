@@ -69,7 +69,7 @@ fn find(
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
         document.element_handle(view).unwrap(),
-        &acacia_ui::UiSelectionKey::Text(key.into()),
+        &acacia_ui_mount::UiSelectionKey::Text(key.into()),
         local,
     )
 }
@@ -77,7 +77,7 @@ fn find(
 fn shown(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, element)
+    acacia_ui_mount::presentation_element_rect(&app.world, document, element)
         .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
 }
 

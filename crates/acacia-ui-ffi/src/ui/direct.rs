@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
         Ok(input) => input,
         Err(err) => return report("input", err),
     };
-    if input.len() > acacia_ui::UI_ABI_MAX_MESSAGE_BYTES as usize {
+    if input.len() > acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES as usize {
         set_last_error("invalid UI command message input");
         return StatusCode::InvalidArgument;
     }

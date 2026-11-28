@@ -16,8 +16,8 @@ use acacia_ui_api::{
 
 use super::arena::arena_slice;
 use super::value::{binding_value, selection_key};
-use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiDocumentStore};
-use crate::presentation::{
+use acacia_ui_mount::mounted::{UiCollectionChange, UiCollectionRecord, UiDocumentStore};
+use acacia_ui_mount::presentation::{
     UiBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
 };
 

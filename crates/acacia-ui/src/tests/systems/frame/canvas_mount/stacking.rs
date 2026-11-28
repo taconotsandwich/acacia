@@ -63,7 +63,7 @@ fn a_popup_of_a_canvas_drawn_under_another_is_over_that_one() {
             list,
             UiPopupAnchor::Point([10.0, 10.0]),
             BELOW,
-            crate::UiPopupBehavior::default(),
+            acacia_ui_mount::UiPopupBehavior::default(),
         );
     settle(&mut world);
 

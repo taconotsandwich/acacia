@@ -1,6 +1,6 @@
 use super::frame::PointerFrames;
 use super::*;
-use crate::systems::hit_test::{
+use acacia_ui_mount::systems::hit_test::{
     canvas_pointer_position, walk_boxes_at, world_space_canvas_position,
 };
 
@@ -41,7 +41,9 @@ pub(super) fn world_space_pointer_positions(
         };
         // A mounted canvas is placed wherever its element is, never in the
         // scene.
-        if state.render_mode != crate::canvas::RenderMode::WorldSpace || state.mount.is_some() {
+        if state.render_mode != acacia_ui_mount::canvas::RenderMode::WorldSpace
+            || state.mount.is_some()
+        {
             continue;
         }
         positions.insert(
@@ -74,7 +76,7 @@ pub(super) fn canvas_pointer_positions(
     pointers: &PointerFrames,
     world_space: Option<&[Option<[f32; 2]>]>,
 ) -> Vec<Option<[f32; 2]>> {
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+    if state.render_mode == acacia_ui_mount::canvas::RenderMode::WorldSpace {
         return world_space
             .map(|positions| positions.to_vec())
             .unwrap_or_default();

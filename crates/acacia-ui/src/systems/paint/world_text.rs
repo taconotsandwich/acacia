@@ -5,7 +5,7 @@ use acacia_ui_paint::{UiCanvasDrawEntry, UiTextInstance, UiWorldSpaceDrawList};
 use acacia_ui_text::{Font, FontSystem, GlyphAtlas, PreparedText, ShapedText, TextShaper};
 
 use super::builder::DrawListBuilder;
-use crate::text_renderer::TextRenderer;
+use acacia_ui_mount::text_renderer::TextRenderer;
 
 pub(super) struct PreparedWorldText {
     entry: UiCanvasDrawEntry,
@@ -75,7 +75,9 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
             batch_count: 0,
         };
         let scale = acacia_ui_paint::world_ui_raster_scale(world, &entry).unwrap_or(1.0);
-        super::super::text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, scale);
+        acacia_ui_mount::systems::text::populate_glyph_atlas(
+            &shaped, &mut fonts, &mut atlas, scale,
+        );
         prepared.push(PreparedWorldText {
             entry,
             shaped,
@@ -86,7 +88,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
     // A later world label may grow the atlas and move an earlier label's
     // glyphs. Resolve every UV only after all insertions have completed.
     for text in &mut prepared {
-        super::super::text::refresh_glyph_uvs(&mut text.shaped, &atlas, text.scale);
+        acacia_ui_mount::systems::text::refresh_glyph_uvs(&mut text.shaped, &atlas, text.scale);
     }
     prepared
 }

@@ -5,8 +5,8 @@
 use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
 use acacia_editor::state::AssetLifecycleState;
-use acacia_ui::{UiBindingValue, presentation_binding, presentation_visible};
 use acacia_ui_api::UiBindingId;
+use acacia_ui_mount::{UiBindingValue, presentation_binding, presentation_visible};
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.curve",

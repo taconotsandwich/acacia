@@ -10,7 +10,8 @@ impl SkeletalClipFixture {
     fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap())
+            .unwrap()
     }
 
     fn selected_asset(&self) -> String {
@@ -52,12 +53,12 @@ impl SkeletalClipFixture {
             let key = document
                 .collection_item_handle(
                     document.element_handle("animation-keys").unwrap(),
-                    &acacia_ui::UiSelectionKey::Text(index.to_string()),
+                    &acacia_ui_mount::UiSelectionKey::Text(index.to_string()),
                     "animation-key",
                 )
                 .unwrap();
             let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, key).unwrap();
+                acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
             [rect.x + 5.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut self.app, point);

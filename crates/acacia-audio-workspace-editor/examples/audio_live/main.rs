@@ -27,7 +27,7 @@ use acacia_app::App;
 use acacia_audio_session_editor::live::endpoint_path;
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui::UiDocumentStore;
+use acacia_ui_mount::UiDocumentStore;
 
 const AUDIO_WINDOW: &str = "acacia-audio.window";
 const LINE: &str = "audio-live-status";
@@ -134,7 +134,7 @@ impl Editor {
             .iter()
             .find_map(|(_, document)| {
                 let element = document.element_handle(LINE)?;
-                acacia_ui::presentation_text(document, element).ok()
+                acacia_ui_mount::presentation_text(document, element).ok()
             })
             .unwrap_or_default()
     }

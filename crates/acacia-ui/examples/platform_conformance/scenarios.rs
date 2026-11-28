@@ -1,12 +1,15 @@
-use acacia_ui::{
-    UICanvas, UiActionModifiers, UiActionPayloadData, UiDocumentStore, UiEventId, UiEventPhase,
-    UiPointerId, UiPointerType, UiPropertyId,
-};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
     WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind,
     WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowTextEvent,
+};
+use {
+    acacia_ui_api::{
+        UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerId,
+        UiPointerType, UiPropertyId,
+    },
+    acacia_ui_mount::{UICanvas, UiDocumentStore},
 };
 
 use super::fixture::{Fixture, SECONDARY};
@@ -14,7 +17,8 @@ use super::fixture::{Fixture, SECONDARY};
 pub fn platform_geometry(fixture: &mut Fixture) {
     let field = fixture.handle("field");
     let rect =
-        acacia_ui::presentation_element_rect(&fixture.app.world, &fixture.state(), field).unwrap();
+        acacia_ui_mount::presentation_element_rect(&fixture.app.world, &fixture.state(), field)
+            .unwrap();
     assert_eq!(rect.width.get(), 200.0);
     let update = fixture.platform();
     let node = update

@@ -13,16 +13,16 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ui::UICanvas {
+        acacia_ui_mount::UICanvas {
             document: Handle::new(document_id),
-            mode: acacia_ui::RenderMode::ScreenSpaceCamera,
-            scale_mode: acacia_ui::CanvasScaleMode::ScaleWithScreenSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: Some(camera),
             world_placement: None,
             reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -52,9 +52,9 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let document = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui::CompiledUiDocument>(document_id, &markup);
+        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
     app.world
-        .get_component_mut::<acacia_ui::UICanvas>(entity)
+        .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
         .document = document;
 

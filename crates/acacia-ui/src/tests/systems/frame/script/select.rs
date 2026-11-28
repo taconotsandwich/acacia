@@ -29,7 +29,7 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
     let state = world.resource::<UiDocumentStore>();
     let state = state.get(canvas).unwrap();
     assert!(state.popups.is_open(
-        crate::systems::controls::select::popup(state.view(), state.resolve(pick).unwrap())
+        acacia_ui_mount::systems::controls::select::popup(state.view(), state.resolve(pick).unwrap())
             .unwrap()
     ));
 }
@@ -61,7 +61,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
         store
             .get(canvas)
             .unwrap()
-            .collection_item_handle(pick, &crate::UiSelectionKey::Integer(2), "option")
+            .collection_item_handle(pick, &acacia_ui_mount::UiSelectionKey::Integer(2), "option")
             .unwrap()
     };
     let reordered = queue(&mut world, |commands| {
@@ -76,13 +76,13 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
-        state.collection_item_handle(pick, &crate::UiSelectionKey::Integer(2), "option"),
+        state.collection_item_handle(pick, &acacia_ui_mount::UiSelectionKey::Integer(2), "option"),
         Some(handle)
     );
-    assert_eq!(crate::presentation_selected_index(state, pick), Ok(Some(0)));
+    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
     assert!(state.view().is_selected(state.resolve(handle).unwrap()));
     assert_eq!(
-        crate::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
         "second renamed"
     );
     drop(store);
@@ -94,7 +94,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     served(&world, removed);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(crate::presentation_selected_key(state, pick), Ok(None));
+    assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
     assert!(state.resolve(handle).is_err());
 }
 
@@ -114,11 +114,11 @@ fn option_without_authored_value_keeps_its_key_when_bound_display_text_changes()
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
-        crate::presentation_selected_key(state, pick),
-        Ok(Some(crate::UiSelectionKey::Text("Alpha".into())))
+        acacia_ui_mount::presentation_selected_key(state, pick),
+        Ok(Some(acacia_ui_mount::UiSelectionKey::Text("Alpha".into())))
     );
     assert_eq!(
-        crate::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
         "renamed"
     );
 }

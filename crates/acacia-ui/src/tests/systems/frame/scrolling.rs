@@ -77,14 +77,14 @@ fn pointer_motion_without_layout_reuses_scroll_extents() {
     let (mut world, entity) = scroll_canvas("", &content);
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     ui_paint_system(&mut world);
-    super::scroll::take_extent_visits();
+    acacia_ui_mount::test_support::take_extent_visits();
 
     for x in 21..25 {
         pointer_frame(&mut world, [x as f32, 20.0], &[]);
         ui_paint_system(&mut world);
     }
     assert_eq!(
-        super::scroll::take_extent_visits(),
+        acacia_ui_mount::test_support::take_extent_visits(),
         0,
         "four pointer/paint frames with unchanged layout must visit no extent descendants"
     );
@@ -92,7 +92,7 @@ fn pointer_motion_without_layout_reuses_scroll_extents() {
     wheel_at(&mut world, [20.0, 20.0], [0.0, -20.0]);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 20.0]);
     assert_eq!(
-        super::scroll::take_extent_visits(),
+        acacia_ui_mount::test_support::take_extent_visits(),
         0,
         "scrolling changes the offset without changing the unscrolled extent"
     );

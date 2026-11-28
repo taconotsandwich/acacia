@@ -116,7 +116,7 @@ fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_te
 }
 
 /// What moved focus to where it is on `canvas`.
-fn modality(world: &World, canvas: acacia_core::Entity) -> crate::UiFocusModality {
+fn modality(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::UiFocusModality {
     world
         .resource::<UiDocumentStore>()
         .get(canvas)
@@ -384,7 +384,7 @@ fn focus_a_pointer_seated_is_not_focus_a_scope_seated() {
     click_at(&mut world, ON_PAGE);
     assert_eq!(
         modality(&world, canvas),
-        crate::UiFocusModality::Pointer,
+        acacia_ui_mount::UiFocusModality::Pointer,
         "a press put focus there, so nothing was navigated to"
     );
 
@@ -392,7 +392,7 @@ fn focus_a_pointer_seated_is_not_focus_a_scope_seated() {
 
     assert_eq!(
         modality(&world, canvas),
-        crate::UiFocusModality::Programmatic,
+        acacia_ui_mount::UiFocusModality::Programmatic,
         "a scope seating its own focus is not a person navigating to it"
     );
 }

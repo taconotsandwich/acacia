@@ -226,7 +226,7 @@ fn a_record_carries_the_box_this_frame_laid_out_not_the_one_it_started_with() {
 
     queue(&mut world, |commands| {
         commands.declare_access(near);
-        commands.set(near, width, crate::tests::px_value(48.0))
+        commands.set(near, width, acacia_ui_mount::test_support::px_value(48.0))
     });
     frame(&mut world);
 
@@ -267,8 +267,8 @@ fn a_declared_element_of_a_mount_that_is_gone_is_absent_rather_than_stale() {
     frame(&mut world);
     assert!(snapshot(&world).element(caption).is_some());
 
-    let replacement = crate::tests::document(CONTROLS.replace("old", "fresh").as_str());
-    crate::systems::replace_canvas_state_document(
+    let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
+    acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
@@ -469,7 +469,7 @@ fn a_scroll_no_command_asked_for_is_republished() {
 
     // The way a wheel or the host moves a box: on the mount, with nothing in
     // the script's queue.
-    let moved = crate::presentation::try_presentation_set_scroll_offset(
+    let moved = acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
@@ -506,7 +506,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     });
     frame(&mut world);
 
-    let write = |world: &mut World, write: &dyn Fn(&mut crate::MountedUiInstance)| {
+    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUiInstance)| {
         let store = world.resource_mut::<UiDocumentStore>();
         write(store.get_mut(canvas).expect("the canvas is mounted"));
         frame(world);
@@ -516,10 +516,10 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     // element, and still holds something a reader is told.
     write(&mut world, &|state| {
         assert_eq!(
-            crate::presentation::set_presentation_binding(
+            acacia_ui_mount::presentation::set_presentation_binding(
                 state,
                 UiBindingId::from_name("score"),
-                crate::presentation::UiBindingValue::Text("0".to_owned()),
+                acacia_ui_mount::presentation::UiBindingValue::Text("0".to_owned()),
             ),
             Ok(false),
             "the label already shows what the slot was told"
@@ -537,9 +537,9 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
 
     // An element with no children restyles nothing when its selection changes.
     write(&mut world, &|state| {
-        let keys = [crate::UiSelectionKey::Integer(3)];
+        let keys = [acacia_ui_mount::UiSelectionKey::Integer(3)];
         assert_eq!(
-            crate::presentation::set_presentation_selected_keys(state, tags, &keys),
+            acacia_ui_mount::presentation::set_presentation_selected_keys(state, tags, &keys),
             Ok(true)
         );
     });

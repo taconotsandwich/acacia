@@ -67,9 +67,11 @@ fn bound(editor: &Documents, binding: &str) -> String {
     };
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match acacia_ui::presentation_binding(document, acacia_ui_api::UiBindingId::from_name(binding))
-    {
-        Ok(Some(acacia_ui::UiBindingValue::Text(text))) => text.to_string(),
+    match acacia_ui_mount::presentation_binding(
+        document,
+        acacia_ui_api::UiBindingId::from_name(binding),
+    ) {
+        Ok(Some(acacia_ui_mount::UiBindingValue::Text(text))) => text.to_string(),
         _ => String::new(),
     }
 }

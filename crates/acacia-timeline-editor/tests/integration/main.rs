@@ -5,7 +5,7 @@ extern crate acacia_timeline_editor;
 
 use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 #[allow(dead_code)]

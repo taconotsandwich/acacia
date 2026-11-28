@@ -4,8 +4,8 @@ use acacia_ui_api::{UiCommandDrawList, UiCommandError, UiDrawRecord};
 
 use super::arena::arena_slice;
 use super::value::arena_text;
-use crate::MountedUiInstance;
-use crate::presentation::{UiDrawItem, replace_presentation_draw_list};
+use acacia_ui_mount::MountedUiInstance;
+use acacia_ui_mount::presentation::{UiDrawItem, replace_presentation_draw_list};
 
 pub(super) fn replace(
     state: &mut MountedUiInstance,

@@ -4,11 +4,14 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
-    UiPlugin, UiSelectionKey,
-};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_core::CompiledUiDocumentLoader,
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiSelectionKey,
+    },
+};
 
 const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -109,16 +112,16 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
             let title = state.element_handle("title").unwrap();
             let changed = state.document_instance().get() == instance;
             assert_eq!(
-                acacia_ui::presentation_text(state, title).unwrap(),
+                acacia_ui_mount::presentation_text(state, title).unwrap(),
                 if changed {
                     "bound in the plugin"
                 } else {
                     "authored"
                 }
             );
-            let records = acacia_ui::presentation_collection(
+            let records = acacia_ui_mount::presentation_collection(
                 state,
-                acacia_ui::UiCollectionId::from_name("rows"),
+                acacia_ui_api::UiCollectionId::from_name("rows"),
             )
             .unwrap();
             assert_eq!(records.len(), usize::from(changed));
@@ -131,7 +134,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
                     )
                     .unwrap();
                 assert_eq!(
-                    acacia_ui::presentation_text(state, label).unwrap(),
+                    acacia_ui_mount::presentation_text(state, label).unwrap(),
                     "written after recycling"
                 );
             }

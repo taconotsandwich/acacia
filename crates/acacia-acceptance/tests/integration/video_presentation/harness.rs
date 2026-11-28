@@ -27,7 +27,7 @@ pub(crate) const FIXTURE: &[u8] =
 fn surface() -> UiDynamicSourceId {
     UiDynamicSourceId::new(
         acacia_window::WindowId::PRIMARY,
-        acacia_ui::UiElementId {
+        acacia_ui_api::UiElementId {
             slot: 1,
             generation: 1,
             reserved: Default::default(),

@@ -12,7 +12,7 @@ pub fn compiled_bytes(markup: &str) -> Vec<u8> {
 }
 
 /// The document a canvas mounts for `markup`.
-pub fn document(markup: &str) -> acacia_ui::CompiledUiDocument {
+pub fn document(markup: &str) -> acacia_ui_core::CompiledUiDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
         .expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)

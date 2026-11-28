@@ -44,13 +44,16 @@ impl ViewportRenderer {
     }
 
     fn ui_canvas_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize) {
-        let assets = self.app.world.get_resource::<acacia_ui::UiDocumentAssets>();
+        let assets = self
+            .app
+            .world
+            .get_resource::<acacia_ui_mount::UiDocumentAssets>();
         let mut canvases = 0;
         let mut loaded_documents = 0;
         let mut cached_documents = 0;
         self.app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
+            .for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_, canvas| {
                 canvases += 1;
                 loaded_documents += usize::from(canvas.document.get().is_some());
                 cached_documents += usize::from(
@@ -62,7 +65,7 @@ impl ViewportRenderer {
         let mounted = self
             .app
             .world
-            .get_resource::<acacia_ui::UiDocumentStore>()
+            .get_resource::<acacia_ui_mount::UiDocumentStore>()
             .map_or(0, |store| store.iter().count());
         let batches = self
             .app

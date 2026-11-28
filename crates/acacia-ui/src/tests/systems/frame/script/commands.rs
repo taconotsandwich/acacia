@@ -130,8 +130,8 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
     let (mut world, canvas) = world(CONTROLS);
     let before = element(&world, canvas, "caption");
 
-    let replacement = crate::tests::document(CONTROLS.replace("old", "fresh").as_str());
-    crate::systems::replace_canvas_state_document(
+    let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
+    acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)

@@ -14,7 +14,7 @@ fn editor_viewport_app_registers_ui_preview_path() {
     );
     assert!(
         app.world
-            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .get_resource::<acacia_ui_mount::UiDocumentAssets>()
             .is_some(),
         "Viewport must provide the UI document cache used by UICanvas"
     );
@@ -43,16 +43,16 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ui::UICanvas {
+        acacia_ui_mount::UICanvas {
             document: Handle::new(document_id),
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -82,9 +82,9 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     let document = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui::CompiledUiDocument>(document_id, &markup);
+        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
     app.world
-        .get_component_mut::<acacia_ui::UICanvas>(entity)
+        .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
         .document = document;
 

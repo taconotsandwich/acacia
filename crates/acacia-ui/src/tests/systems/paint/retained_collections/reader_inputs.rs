@@ -16,7 +16,7 @@ fn structural_input_subject_attributes_survive_an_unrelated_subtree_edit() {
     let color = canvas(&world, entity).style(reader).color;
     assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
     state_mut(&mut world, entity).set_value_at(reader, "data-mode", "on");
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],

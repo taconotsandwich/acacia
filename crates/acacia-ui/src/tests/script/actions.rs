@@ -34,7 +34,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
     world.resource_mut::<UiActionStream>().begin_frame();
     let pushed = world.resource_mut::<UiActionStream>().push(
         Entity::new(1, 1),
-        crate::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: UiElementId::NONE,
             ..Default::default()

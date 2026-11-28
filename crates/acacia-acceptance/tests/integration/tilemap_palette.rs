@@ -20,11 +20,14 @@ use acacia_editor_host::{
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_editor_ui::authoring::EditorAuthoring;
-use acacia_ui::{UiDocumentStore, UiElementRect, UiSelectionKey};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
+use {
+    acacia_ui_api::UiElementRect,
+    acacia_ui_mount::{UiDocumentStore, UiSelectionKey},
+};
 
 const PALETTE: &str = "acacia.tilemap3d.palette";
 const BODY: &str = "tilemap-palette";
@@ -203,7 +206,7 @@ fn row(app: &App, tile: i64) -> Option<UiElementRect> {
         .unwrap();
     let view = document.element_handle("tiles").unwrap();
     let button = document.collection_item_handle(view, &UiSelectionKey::Integer(tile), "tile")?;
-    Some(acacia_ui::presentation_element_rect(&app.world, document, button).unwrap())
+    Some(acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap())
 }
 
 fn center(rect: UiElementRect) -> [f32; 2] {
@@ -267,7 +270,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::presentation_element_rect(
+        acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
             document.element_handle("world-input").unwrap(),
@@ -440,8 +443,8 @@ fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, Ui
         .collection_item_handle(view, &key, "viewport-overlay-content")
         .unwrap();
     (
-        acacia_ui::presentation_visible(shell, item).unwrap(),
-        acacia_ui::presentation_element_rect(&app.world, shell, content).unwrap(),
+        acacia_ui_mount::presentation_visible(shell, item).unwrap(),
+        acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }
 
@@ -451,7 +454,7 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
         .iter()
         .find(|(_, document)| document.element_handle(root).is_some())
         .unwrap_or_else(|| panic!("no canvas presents {root}"));
-    let rect = acacia_ui::presentation_element_rect(
+    let rect = acacia_ui_mount::presentation_element_rect(
         &app.world,
         document,
         document.element_handle(element).unwrap(),

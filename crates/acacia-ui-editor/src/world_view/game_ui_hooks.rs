@@ -1,7 +1,7 @@
 //! The game-UI hooks the World View calls, over acacia-ui.
 
 use acacia_ecs::{ActivityPolicyKind, World};
-use acacia_ui::{MountedUiInstance, RenderMode, UICanvas, UiDebugHighlight, UiDocumentStore};
+use acacia_ui_mount::{MountedUiInstance, RenderMode, UICanvas, UiDebugHighlight, UiDocumentStore};
 
 use acacia_editor_host::viewport_contract::{GAME_UI_HOOKS, GameUiHooks, WorldSpaceCanvas};
 
@@ -37,7 +37,7 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
     let store = world.get_resource::<UiDocumentStore>()?;
     // A UI-document preview world always mounts exactly one canvas.
     let (_entity, state) = store.iter().next()?;
-    let dom_index = acacia_ui::hit_test_canvas_from_window(world, state, window_position)?;
+    let dom_index = acacia_ui_mount::hit_test_canvas_from_window(world, state, window_position)?;
     data_acacia_id_for(state, dom_index)
 }
 

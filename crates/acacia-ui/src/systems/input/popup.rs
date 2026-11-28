@@ -31,8 +31,8 @@ use acacia_ui_api::{
 
 use acacia_ui_style::Visibility;
 
-use crate::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
-use crate::systems::popup::{self as manager, PopupOpening};
+use acacia_ui_mount::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
+use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
 use super::focus;
 use super::frame::{KeyboardFrame, PointerFrame};
@@ -578,7 +578,8 @@ pub(super) fn submit_or_cancel(
         UiActionPayloadData::Command(UiActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: crate::action_id_for_node(state.dom(), target).unwrap_or(UiActionId::ZERO),
+            action: acacia_ui_mount::action_id_for_node(state.dom(), target)
+                .unwrap_or(UiActionId::ZERO),
             argument: UiOptionValue::none(),
         }),
     );

@@ -297,7 +297,7 @@ impl Documents {
         };
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
-        acacia_ui::presentation_text(document, document.element_handle(id).unwrap())
+        acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap())
             .unwrap_or_default()
     }
 
@@ -352,7 +352,7 @@ impl Documents {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(canvas).unwrap();
             let element = document.element_handle(id).unwrap();
-            acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
         };
         type_field(&mut self.app, canvas, &source, value);
     }
@@ -374,7 +374,7 @@ impl Documents {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let rect =
-            acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
+            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(
             rect.width.get() > 0.0 && rect.height.get() > 0.0,
             "{what} has no size to click"
@@ -407,7 +407,7 @@ impl Documents {
         {
             let store = self.app.world.resource_mut::<UiDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
-            acacia_ui::try_presentation_scroll_into_view(
+            acacia_ui_mount::try_presentation_scroll_into_view(
                 document,
                 None,
                 canvas,
@@ -458,10 +458,10 @@ impl Documents {
         let picker = document.element_handle(PANEL_PICKER).unwrap();
         (0..)
             .map_while(|key| {
-                let key = acacia_ui::UiSelectionKey::Integer(key);
+                let key = acacia_ui_mount::UiSelectionKey::Integer(key);
                 document.collection_item_handle(picker, &key, PANEL_OPTION)
             })
-            .map(|option| acacia_ui::presentation_text(document, option).unwrap_or_default())
+            .map(|option| acacia_ui_mount::presentation_text(document, option).unwrap_or_default())
             .collect()
     }
 
@@ -471,7 +471,7 @@ impl Documents {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let picker = document.element_handle(PANEL_PICKER)?;
-        let marked = acacia_ui::presentation_selected_index(document, picker).unwrap()?;
+        let marked = acacia_ui_mount::presentation_selected_index(document, picker).unwrap()?;
         usize::try_from(marked).ok()
     }
 
@@ -496,7 +496,7 @@ impl Documents {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(canvas).unwrap();
             let picker = document.element_handle(PANEL_PICKER).unwrap();
-            let key = acacia_ui::UiSelectionKey::Integer(at.unwrap() as i64);
+            let key = acacia_ui_mount::UiSelectionKey::Integer(at.unwrap() as i64);
             document
                 .collection_item_handle(picker, &key, PANEL_OPTION)
                 .unwrap()

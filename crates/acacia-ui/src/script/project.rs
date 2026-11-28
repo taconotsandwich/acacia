@@ -19,13 +19,13 @@ use acacia_window::WindowId;
 use super::arena::UiMessageArena;
 use super::snapshot::UiDocumentSnapshot;
 use super::value::{collection_key, wire_value};
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
-use crate::presentation::{
+use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::presentation::{
     FocusPath, focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
     presentation_enabled, presentation_number, presentation_selected_index,
     presentation_selected_keys, presentation_text, presentation_visible,
 };
-use crate::systems::{canvas_window_frame, scroll};
+use acacia_ui_mount::systems::{canvas_window_frame, scroll};
 
 /// What one mount's published document was projected from, besides the
 /// declarations: which mount it is, how far its state had moved, what held
@@ -41,7 +41,7 @@ pub(super) struct UiMountMark {
     generation: u32,
     revision: u64,
     focused: Option<u32>,
-    mount: Option<crate::UICanvasMount>,
+    mount: Option<acacia_ui_mount::UICanvasMount>,
     window: WindowId,
     frame: Option<([f32; 4], (f32, f32))>,
 }

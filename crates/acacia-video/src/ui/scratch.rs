@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
-use acacia_ui::UiExtensionElement;
+use acacia_ui_mount::UiExtensionElement;
 use acacia_ui_paint::UiDynamicSourceId;
 
 use super::resolve::{FailedSource, WatchedSource};

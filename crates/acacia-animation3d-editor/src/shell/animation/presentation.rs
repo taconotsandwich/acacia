@@ -325,7 +325,7 @@ impl Animation {
 fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
     commands.set(
         element,
-        acacia_ui::longhand_id(name).unwrap(),
+        acacia_ui_style::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::px(value),
         )),

@@ -25,9 +25,10 @@ dimension-3d = [
     "acacia-ui-paint/dimension-3d",
 ]
 server = []
-test-support = ["acacia-ui-style/test-support"]
+test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 
 [dependencies]
+acacia-ui-mount = { path = "../acacia-ui-mount" }
 cssparser.workspace = true
 serde = { workspace = true }
 postcard = { workspace = true }
@@ -57,6 +58,7 @@ svgtypes = "0.16"
 lyon_tessellation = "1.0"
 
 [dev-dependencies]
+acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }

@@ -102,7 +102,7 @@ fn hierarchy_draws_project_icons_at_the_row_icon_size() {
     );
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, container).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, container).unwrap();
     assert_eq!([rect.width.get(), rect.height.get()], [12.0, 12.0]);
     drop(store);
     app.shutdown().unwrap();
@@ -137,7 +137,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
             document
                 .write_style(
                     view,
-                    acacia_ui::longhand_id(property).unwrap(),
+                    acacia_ui_style::longhand_id(property).unwrap(),
                     &acacia_ui_api::UiPropertyValue::new(
                         acacia_ui_api::UiPropertyValueData::LengthPercentage(
                             acacia_ui_api::UiLengthPercentage::px(60.0),

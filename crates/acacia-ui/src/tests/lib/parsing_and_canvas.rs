@@ -11,20 +11,17 @@ use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_style
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use crate::canvas_state::UiFontAssets;
-use crate::geometry_cache::NodeGeometry;
-use crate::mounted::UiDocumentStore;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::canvas_state::UiFontAssets;
+use acacia_ui_mount::geometry_cache::NodeGeometry;
+use acacia_ui_mount::mounted::UiDocumentStore;
 use crate::plugin::UiPlugin;
-use crate::systems::{
-    UICanvasBuildConfig, build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system,
-    ui_paint_system, ui_style_resolution_system,
-};
-use crate::{CompiledUiDocument, CompiledUiDocumentLoader};
+use {acacia_ui_mount::systems::{canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc, ui_canvas_sync_system}, layout::ui_layout_system, style::ui_style_resolution_system}, crate::systems::ui_paint_system};
+use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
 
 #[test]
 fn document_exposes_ids_classes_and_text() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(
         r#"<div id="a"><span class="b">hello</span></div>"#,
     ));
 
@@ -44,7 +41,7 @@ fn document_exposes_ids_classes_and_text() {
 
 #[test]
 fn sibling_elements_stay_siblings() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(
         r#"<div id="a"></div><div id="b"></div>"#,
     ));
     let a = dom.query_selector("#a").expect("should find div#a");
@@ -59,7 +56,7 @@ fn sibling_elements_stay_siblings() {
 
 #[test]
 fn mixed_content_stays_in_source_order() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(
         r#"<div id="mixed">before<span id="middle">middle</span>after</div>"#,
     ));
     let mixed = dom.query_selector("#mixed").expect("mixed element");
@@ -83,8 +80,8 @@ fn mixed_content_stays_in_source_order() {
 
 #[test]
 fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
-    let state = crate::mounted::MountedUiInstance::new(
-        std::sync::Arc::new(crate::tests::document(
+    let state = acacia_ui_mount::mounted::MountedUiInstance::new(
+        std::sync::Arc::new(acacia_ui_mount::test_support::document(
             r#"<div id="mixed">before<span id="only"></span>after</div><div id="text-only">content</div>"#,
         )),
         None,
@@ -124,7 +121,7 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 
 #[test]
 fn query_selector_by_tag() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document("<div><p>text</p></div>"));
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document("<div><p>text</p></div>"));
     let p = dom.query_selector("p");
     assert!(p.is_some());
     let p_node = dom.node(p.unwrap());
@@ -133,7 +130,7 @@ fn query_selector_by_tag() {
 
 #[test]
 fn query_selector_by_id() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(r#"<div id="foo">test</div>"#));
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(r#"<div id="foo">test</div>"#));
     let found = dom.query_selector("#foo");
     assert!(found.is_some());
     assert_eq!(dom.node(found.unwrap()).tag, "div");
@@ -141,7 +138,7 @@ fn query_selector_by_id() {
 
 #[test]
 fn query_selector_by_class() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(
         r#"<span class="bar baz">test</span>"#,
     ));
     let found = dom.query_selector(".bar");
@@ -152,7 +149,7 @@ fn query_selector_by_class() {
 
 #[test]
 fn query_selector_not_found() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document("<div>hello</div>"));
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document("<div>hello</div>"));
     assert!(dom.query_selector("#nonexistent").is_none());
     assert!(dom.query_selector(".nonexistent").is_none());
     assert!(dom.query_selector("button").is_none());
@@ -163,7 +160,7 @@ fn css_extraction_from_style_tag() {
     use acacia_core::AssetId;
     use acacia_loader::loader::{AssetLoader, LoadContext};
 
-    let bytes = crate::tests::compiled_bytes(
+    let bytes = acacia_ui_mount::test_support::compiled_bytes(
         r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
     );
     let loader = CompiledUiDocumentLoader;
@@ -232,7 +229,7 @@ fn plugin_registers_ui_document_loader() {
         .get_resource::<AssetServer>()
         .expect("AssetServer should be inserted by UiPlugin");
 
-    let bytes = crate::tests::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
+    let bytes = acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
     let handle = server.load_from_bytes::<CompiledUiDocument>(id, &bytes);
 
@@ -245,7 +242,7 @@ fn plugin_registers_ui_document_loader() {
         .get()
         .expect("CompiledUiDocument should be available");
     assert!(
-        crate::tests::fixture_dom(&doc)
+        acacia_ui_mount::test_support::fixture_dom(&doc)
             .query_selector("#a")
             .is_some(),
         "loader output should expose the parsed DOM"

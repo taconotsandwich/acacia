@@ -2,12 +2,12 @@
 //! route events against what it drew, or run the frame a script is scheduled
 //! in.
 
-use crate::popup::UiPopupAnchor;
 use crate::systems::input::tests::*;
 use crate::systems::paint::tests::*;
-use crate::systems::tests::*;
 use crate::systems::*;
-use crate::tests::px_value;
+use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_mount::test_support::px_value;
+use acacia_ui_mount::test_support::systems::*;
 
 mod gallery;
 mod retained_collections;

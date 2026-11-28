@@ -31,10 +31,10 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
     for locked in [true, false] {
         {
             let store = world.resource_mut::<UiDocumentStore>();
-            crate::set_presentation_binding(
+            acacia_ui_mount::set_presentation_binding(
                 store.get_mut(entity).unwrap(),
                 acacia_ui_api::UiBindingId::from_name("locked"),
-                crate::UiBindingValue::Boolean(locked),
+                acacia_ui_mount::UiBindingValue::Boolean(locked),
             )
             .unwrap();
         }
@@ -51,7 +51,7 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
         );
         let state = canvas(&world, entity);
         assert_eq!(
-            crate::presentation_text(&state, state.element_handle("field").unwrap()).unwrap(),
+            acacia_ui_mount::presentation_text(&state, state.element_handle("field").unwrap()).unwrap(),
             if locked { "node-id" } else { "changed" },
         );
     }

@@ -1,9 +1,6 @@
 pub(in crate::systems) mod panels {
     use super::*;
-    use crate::{
-        set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key,
-        UiBindingValue, UiSelectionKey,
-    };
+    use acacia_ui_mount::{set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UiBindingValue, UiSelectionKey};
 
     const PAGE: &str = r#"<html><head><style>
 html, body { width:100%; height:100%; margin:0; padding:0; }
@@ -116,7 +113,7 @@ header, button { height:20px; }
         .is_err());
         assert!(set_presentation_binding(
             state,
-            crate::UiBindingId::from_name("chosen"),
+            acacia_ui_api::UiBindingId::from_name("chosen"),
             UiBindingValue::CollectionKey(UiSelectionKey::Text("a".into()))
         )
         .unwrap());
@@ -189,7 +186,7 @@ header, button { height:20px; }
             .unwrap();
         set_presentation_binding(
             state,
-            crate::UiBindingId::from_name("expanded"),
+            acacia_ui_api::UiBindingId::from_name("expanded"),
             UiBindingValue::Boolean(false),
         )
         .unwrap();
@@ -198,7 +195,7 @@ header, button { height:20px; }
         settle_documents(&mut world);
         let tree = semantics(&mut world, entity);
         let semantic = tree.iter().find(|node| node.node == header).unwrap();
-        assert_eq!(semantic.role, crate::UiSemanticRole::Disclosure);
+        assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Disclosure);
         assert_eq!(semantic.state.expanded, Some(false));
         assert!(tree.iter().all(|node| node.node != content));
     }
@@ -217,7 +214,7 @@ header, button { height:20px; }
         settle_documents(&mut world);
         let tree = semantics(&mut world, entity);
         let semantic = tree.iter().find(|node| node.node == a).unwrap();
-        assert_eq!(semantic.role, crate::UiSemanticRole::Tab);
+        assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Tab);
         assert!(semantic.state.selected);
     }
 }

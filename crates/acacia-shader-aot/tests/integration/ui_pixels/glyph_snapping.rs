@@ -1,6 +1,11 @@
 use super::{CanvasMode, SIZE, gallery, render_configured};
-use acacia_ui::systems::*;
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
+use {
+    acacia_ui::systems::ui_paint_system,
+    acacia_ui_mount::systems::{
+        layout::ui_layout_system, text::ui_text_shaping_system, ui_frame_context_system,
+    },
+};
 
 fn label(gpu: &acacia_gpu::GpuDevice, y: f32, scale: f64, mode: CanvasMode) -> Vec<u8> {
     let css = format!(

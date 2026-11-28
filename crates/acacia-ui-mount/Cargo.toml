@@ -1,0 +1,57 @@
+[package]
+name = "acacia-ui-mount"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = ["dep:acacia-ui-compiler", "acacia-ui-compiler/authoring", "acacia-ui-style/test-support"]
+
+[dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-app = { path = "../acacia-app" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-ui-controls = { path = "../acacia-ui-controls" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-window = { path = "../acacia-window" }
+glam = { workspace = true }
+taffy = { workspace = true }
+tracing = { workspace = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+
+[dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+uuid.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+# The work counters read the style resolver's match attempts.
+acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }
+acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
+serde.workspace = true
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
+# Tests author documents the way a project does — as HTML and CSS the compiler
+# turns into the bytes the runtime mounts. The compiler is a build-time crate:
+# the runtime never depends on it.
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+# The diagnostic a canvas gets when its document will not load is asserted
+# through a capture layer, not read off a log by eye.
+tracing-subscriber.workspace = true
+# The scripting FFI's UI exports are driven here over compiled documents: the
+# FFI crate cannot reach the compiler, so these tests live with the UI.
+
+
+[lints]
+workspace = true

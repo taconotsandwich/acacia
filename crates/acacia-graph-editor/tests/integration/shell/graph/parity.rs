@@ -371,7 +371,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, readout).as_deref(),
+            acacia_ui_mount::presentation_text(document, readout).as_deref(),
             Ok("50%")
         );
     }

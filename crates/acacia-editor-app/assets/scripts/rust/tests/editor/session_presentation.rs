@@ -16,14 +16,14 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
         canvas,
         UICanvas {
             document,
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 1,
             target_camera: None,
             world_placement: None,
             reference_resolution: [1280.0, 720.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -78,7 +78,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     handle.with_services(|_| ()).unwrap();
     host_frame(&mut app);
     assert_eq!(
-        acacia_ui::presentation_text(
+        acacia_ui_mount::presentation_text(
             app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
             status,
         )

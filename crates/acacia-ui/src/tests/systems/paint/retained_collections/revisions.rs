@@ -64,7 +64,7 @@ fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
         r#"data-item-key="$key">row</div>"#,
     );
     let (mut world, entity) = fixture_with(&markup, 2);
-    crate::apply_presentation_collection_diff(
+    acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
         collection(),
         &[UiCollectionChange::Remove { key: key(0) }],
@@ -116,7 +116,7 @@ fn a_new_copy_starts_no_paragraph_before_its_style_says_it_is_a_block() {
         .replace(".bar { flex-shrink", ".bar { display:flex; flex-shrink");
     let (mut world, entity) = fixture_with(&markup, 0);
     let chart = node_index(&world, entity, "#chart");
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],
@@ -131,14 +131,14 @@ fn structural_queries_observe_each_write_before_physical_topology_settlement() {
     let (mut world, entity) = fixture_with(dependencies::OUTSIDE, 0);
     let inspector = node_index(&world, entity, "#inspector");
     for populated in [true, false, true] {
-        crate::replace_presentation_collection(
+        acacia_ui_mount::replace_presentation_collection(
             state_mut(&mut world, entity),
             collection(),
             if populated { vec![record(1)] } else { vec![] },
         )
         .unwrap();
         let state = state_mut(&mut world, entity);
-        crate::systems::style::settle_pending_styles(state);
+        acacia_ui_mount::systems::style::settle_pending_styles(state);
         let color = state.style(inspector).color;
         assert_eq!(
             [color.r, color.g, color.b],
@@ -199,7 +199,7 @@ fn chart_update_leaves_unrelated_virtual_placements_idle() {
         "<list-view id=\"hierarchy\" data-items=\"rows\" data-item-template=\"bar\" item-height=\"20\" overscan=\"1\"></list-view>",
     );
     let (mut world, entity) = fixture_with(&markup, 600);
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         UiCollectionId::from_name("rows"),
         (0..1000).map(record).collect(),
@@ -320,7 +320,8 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     assert_eq!(moved.x, old.x + 30.0);
     assert_eq!(moved.y, old.y + 12.0);
     assert!(take().contains(&Work::Placement(edge)));
-    crate::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0]).unwrap();
+    acacia_ui_mount::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0])
+        .unwrap();
     state_mut(&mut world, entity).mark_dirty(line, DirtyFlags::LAYOUT_DIRTY);
     ui_layout_system(&mut world);
     assert_eq!(
@@ -344,7 +345,7 @@ fn structural_specificity_and_generated_content_follow_sibling_changes() {
     let (mut world, entity) = fixture_with(&markup, 0);
     let inspector = node_index(&world, entity, "#inspector");
     let before = canvas(&world, entity).layout_rect(inspector).unwrap();
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],

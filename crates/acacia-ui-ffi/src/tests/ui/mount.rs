@@ -3,7 +3,7 @@ use super::*;
 /// [`setup`] with mounts, registered as the UI plugin registers them.
 fn mount_world() -> World {
     let mut world = setup();
-    acacia_ui::register_canvas_components(&mut world);
+    acacia_ui_mount::register_canvas_components(&mut world);
     world
 }
 
@@ -57,11 +57,11 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
         scope.with_mut(|world| {
             assert_eq!(
                 world
-                    .get_component::<acacia_ui::UICanvasMount>(child)
+                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .map(|mount| *mount),
-                Some(acacia_ui::UICanvasMount {
+                Some(acacia_ui_mount::UICanvasMount {
                     host,
-                    element: acacia_ui::UiElementId::new(3, 2),
+                    element: acacia_ui_api::UiElementId::new(3, 2),
                 })
             );
         });
@@ -71,7 +71,7 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
         scope.with_mut(|world| {
             assert!(
                 world
-                    .get_component::<acacia_ui::UICanvasMount>(child)
+                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .is_none()
             );
         });
@@ -97,7 +97,7 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
         scope.with_mut(|world| {
             assert!(
                 world
-                    .get_component::<acacia_ui::UICanvasMount>(child)
+                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .is_none()
             );
         });
@@ -136,7 +136,7 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
         scope.with_mut(|world| {
             assert!(
                 world
-                    .get_component::<acacia_ui::UICanvasMount>(child)
+                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .is_none()
             );
         });

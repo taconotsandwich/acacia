@@ -26,20 +26,19 @@ pub(super) fn apply_runtime_ui_snapshots(
             }
         }
 
-        acacia_ui::systems::ui_canvas_sync_system(world);
+        acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
         let store = world
-            .get_resource_mut::<acacia_ui::UiDocumentStore>()
+            .get_resource_mut::<acacia_ui_mount::UiDocumentStore>()
             .ok_or("Game View renderer has no UiDocumentStore")?;
         for (entity, snapshot) in resolved {
             let restored = match store.get_mut(entity) {
-                Some(state) => {
-                    acacia_ui::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
+                Some(state) => acacia_ui_mount::snapshot::restore(state, &snapshot.presentation)
+                    .map_err(|error| {
                         format!(
                             "runtime UICanvas node {} has an invalid document snapshot: {error}",
                             snapshot.node_id
                         )
-                    })
-                }
+                    }),
                 None => Err(format!(
                     "runtime UICanvas node {} is not mounted in the Game View renderer",
                     snapshot.node_id

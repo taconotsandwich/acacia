@@ -3,8 +3,8 @@ use super::*;
 use acacia_ui_paint::UiBlendMode;
 use acacia_ui_style::BlendMode;
 
-use crate::systems::controls::field_scroll;
-use crate::systems::coordinates::{NodeCoordinates, field_text_rect};
+use acacia_ui_mount::systems::controls::field_scroll;
+use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_text_rect};
 
 /// What the node at `idx` presents as its own content.
 ///
@@ -165,7 +165,7 @@ fn paint_backdrop(
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
     layout_tree: &LayoutTree,
-    inline_layout: &crate::canvas_state::InlineLayoutState,
+    inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     idx: u32,
     absolute_layout: &acacia_ui_layout::LayoutResult,
@@ -216,8 +216,8 @@ fn emit_cached_node_geometry(
         }
         geometry
     } else {
-        let own_text = crate::systems::controls::is_text_input(view, idx)
-            || crate::systems::controls::select::is_select(view, idx);
+        let own_text = acacia_ui_mount::systems::controls::is_text_input(view, idx)
+            || acacia_ui_mount::systems::controls::select::is_select(view, idx);
         let shaped = shaped_text.get(&idx);
         let mut geometry = emit_node_geometry_with_opacity(
             view.style(idx),
@@ -263,7 +263,7 @@ fn emit_cached_node_geometry(
 pub(super) fn paint_node_cached(
     view: MountedDom<'_>,
     layout_tree: &LayoutTree,
-    inline_layout: &crate::canvas_state::InlineLayoutState,
+    inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     shaped_text_keys: &HashMap<u32, TextMeasureKey>,
     cache: &mut GeometryCache,
@@ -283,7 +283,7 @@ pub(super) fn paint_node_cached(
     if node.is_text()
         && node
             .parent
-            .is_some_and(|parent| crate::systems::controls::is_text_input(view, parent))
+            .is_some_and(|parent| acacia_ui_mount::systems::controls::is_text_input(view, parent))
     {
         return;
     }
@@ -291,8 +291,9 @@ pub(super) fn paint_node_cached(
     let direct_text = view.dom.direct_text_nodes(idx).next();
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
-    let placeholder = crate::systems::controls::placeholder_display_text(view, idx);
-    let placeholder_color = placeholder.map(|_| crate::systems::controls::placeholder_color(style));
+    let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
+    let placeholder_color =
+        placeholder.map(|_| acacia_ui_mount::systems::controls::placeholder_color(style));
     let field = focused_field.filter(|_| focused_node == Some(idx));
     let selection = field.map_or_else(TextSelection::default, |field| field.selection());
     let active_composition = field.and_then(TextFieldState::composition);
@@ -301,7 +302,7 @@ pub(super) fn paint_node_cached(
     // hint. A hint is displayed rather than held, so a field showing one
     // measures its caret against no text at all. Every other element paints the
     // text child it was authored with.
-    let control_shape_node = if !crate::systems::controls::is_text_input(view, idx) {
+    let control_shape_node = if !acacia_ui_mount::systems::controls::is_text_input(view, idx) {
         direct_text
     } else if placeholder.is_none() && shaped_text.contains_key(&idx) {
         Some(idx)
@@ -330,7 +331,7 @@ pub(super) fn paint_node_cached(
     };
     let mut composition_range =
         active_composition.map(|active| active.display_range(composed_from));
-    if crate::systems::controls::field_variant::is_password(view, idx) {
+    if acacia_ui_mount::systems::controls::field_variant::is_password(view, idx) {
         let committed = view.direct_text_content(idx).unwrap_or_default();
         let source = active_composition.map_or_else(
             || committed.clone(),
@@ -349,7 +350,7 @@ pub(super) fn paint_node_cached(
         .selection_style
         .and_then(|fragment| fragment.color)
         .filter(|_| {
-            crate::systems::controls::is_text_input(view, idx)
+            acacia_ui_mount::systems::controls::is_text_input(view, idx)
                 && focused_node == Some(idx)
                 && !control_selection.is_empty()
         })
@@ -357,7 +358,7 @@ pub(super) fn paint_node_cached(
             range: control_selection.clone(),
             color,
         });
-    let text_input_paint = crate::systems::controls::TextInputPaintState {
+    let text_input_paint = acacia_ui_mount::systems::controls::TextInputPaintState {
         shaped: control_shaped,
         display_shaped: shaped_text.get(&idx).or(control_shaped),
         text: control_text,
@@ -371,9 +372,13 @@ pub(super) fn paint_node_cached(
     if style.display == Display::None {
         return;
     }
-    let Some(coordinates) =
-        crate::systems::coordinates::node_coordinates(view, layout_tree, inline_layout, idx, space)
-    else {
+    let Some(coordinates) = acacia_ui_mount::systems::coordinates::node_coordinates(
+        view,
+        layout_tree,
+        inline_layout,
+        idx,
+        space,
+    ) else {
         return;
     };
     let absolute_layout = coordinates.border_box;
@@ -416,7 +421,7 @@ pub(super) fn paint_node_cached(
                 selected_run.as_ref(),
                 scroll,
             );
-            crate::systems::controls::append_control_parts(
+            acacia_ui_mount::systems::controls::append_control_parts(
                 &mut geometry,
                 view,
                 idx,
@@ -425,7 +430,7 @@ pub(super) fn paint_node_cached(
                 text_input_paint,
                 emitted_at,
             );
-            crate::systems::controls::split::append(
+            acacia_ui_mount::systems::controls::split::append(
                 view,
                 layout_tree,
                 idx,
@@ -536,7 +541,7 @@ pub(super) fn paint_node_cached(
     // and drawn once the whole document has been: a popup is over the boxes it
     // was written among, and outside the clips they impose, so drawing it in
     // its author's place would put it under and inside both.
-    crate::systems::for_each_child_in_paint_order(view, idx, |child_idx| {
+    acacia_ui_mount::systems::for_each_child_in_paint_order(view, idx, |child_idx| {
         if view.is_open_popup(child_idx) {
             return;
         }
@@ -580,8 +585,8 @@ pub(super) fn paint_node_cached(
     // say about is the whole of it. They sit inside the border box, which is
     // the rectangle the box clips to, so they are drawn inside its own clip.
     let layout = coordinates.border_box;
-    crate::systems::scroll::bar::paint(
-        crate::systems::scroll::ScrollView {
+    acacia_ui_mount::systems::scroll::bar::paint(
+        acacia_ui_mount::systems::scroll::ScrollView {
             dom: view,
             layout_tree,
             inline_layout,
@@ -589,8 +594,10 @@ pub(super) fn paint_node_cached(
         idx,
         [layout.x, layout.y, layout.width, layout.height],
         |part| match part {
-            crate::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
-            crate::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => {
+                builder.push_path_vertex(vertex)
+            }
         },
     );
 

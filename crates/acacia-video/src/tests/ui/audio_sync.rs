@@ -87,7 +87,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
         .resource::<AudioClock>()
         .0
         .advance(u64::from(rate) / 20);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         position(&app.world),
         0.0,
@@ -101,30 +101,30 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
             .unwrap();
         mixer.render(&mut [0.0; 2400], 2400, 1, rate);
     }
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let clock = position(&app.world);
     assert!((clock - 0.05).abs() < 1e-3);
 
     control(&mut app.world, entity, |surface| surface.pause());
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     app.world
         .resource::<AudioClock>()
         .0
         .advance(u64::from(rate) / 10);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let paused_clock = position(&app.world);
     assert!((paused_clock - 0.05).abs() < 1e-3);
 
     control(&mut app.world, entity, |surface| surface.play());
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let resumed_clock = position(&app.world);
     assert!((resumed_clock - paused_clock).abs() < 1e-3);
 
     control(&mut app.world, entity, |surface| surface.seek(0.01));
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
-        acacia_ui::ui_extension_system(&mut app.world);
+        acacia_ui_mount::ui_extension_system(&mut app.world);
         let state = app.world.resource::<VideoState>();
         let session = state.sessions.values().next().expect("session");
         let stream = session.audio.stream.as_ref().expect("audio stream");
@@ -184,7 +184,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
-        acacia_ui::ui_extension_system(&mut app.world);
+        acacia_ui_mount::ui_extension_system(&mut app.world);
         apply_audio_commands(&mut app, &command_rx);
         let ready = app
             .world
@@ -228,13 +228,13 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     );
 
     settings(&mut app, entity).seek(0.0);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     apply_audio_commands(&mut app, &command_rx);
     assert_eq!(position(&app.world), 0.0);
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
-        acacia_ui::ui_extension_system(&mut app.world);
+        acacia_ui_mount::ui_extension_system(&mut app.world);
         apply_audio_commands(&mut app, &command_rx);
         let replaying = app
             .world
@@ -288,7 +288,7 @@ fn disabling_audio_releases_the_voice_and_enabling_it_takes_one_back() {
     let (video, mut app, entity) = playing_with_audio("audio-enabled");
 
     settings(&mut app, entity).set_audio_enabled(false);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(voice(&app.world).is_none(), "the voice went back");
 
     settings(&mut app, entity).set_audio_enabled(true);
@@ -306,16 +306,16 @@ fn muting_keeps_the_voice_and_sets_its_gain_to_zero() {
     let (video, mut app, entity) = playing_with_audio("audio-mute");
 
     settings(&mut app, entity).set_volume(0.25);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice").1, 0.25);
 
     settings(&mut app, entity).set_muted(true);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let (_, gain, _, _) = voice(&app.world).expect("a muted surface still holds its voice");
     assert_eq!(gain, 0.0);
 
     settings(&mut app, entity).set_muted(false);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         voice(&app.world).expect("voice").1,
         0.25,
@@ -359,13 +359,13 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
     let (first, mut app, entity) = playing_with_audio("audio-outlives-first");
 
     settings(&mut app, entity).set_volume(0.5);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice").1, 0.5);
 
     let second = write_temp_video("audio-outlives-second");
     settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
-    acacia_ui::ui_extension_system(&mut app.world);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     wait_for_voice(&mut app);
 
     let token = VideoSurfaceId::authored(entity, "clip").token();
@@ -409,7 +409,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
         .expect("fill the one-command queue");
 
     settings(&mut app, entity).seek(0.01);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     {
         let state = app.world.resource::<VideoState>();
         let session = state.sessions.values().next().expect("session");
@@ -426,7 +426,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
     }
 
     command_rx.try_recv().expect("drain the queue filler");
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
         Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(started_voice)
@@ -461,7 +461,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     let second = write_temp_video("audio-replace-queue-second");
 
     settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let state = app.world.resource::<VideoState>();
     let retained = state
         .sessions
@@ -473,7 +473,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     drop(state);
 
     command_rx.try_recv().expect("drain the queue filler");
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
         Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(old_voice)
@@ -503,14 +503,14 @@ fn missing_audio_state_preserves_a_voice_until_it_can_be_stopped() {
         .expect("audio state");
 
     settings(&mut app, entity).set_audio_enabled(false);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         voice(&app.world).expect("voice ownership retained").0,
         voice_id
     );
 
     app.world.insert_resource(audio_state);
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(voice(&app.world).is_none());
 
     std::fs::remove_file(video).ok();

@@ -51,13 +51,13 @@ pub fn ui_paint_system(world: &mut World) {
         if let Some(mut fonts) = resources.borrow_mut::<acacia_ui_text::FontSystem>() {
             super::draw::shape_draw_lists(&mut store, &mut fonts, &mut atlas);
         }
-        super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
+        acacia_ui_mount::systems::text::refresh_document_glyph_uvs(&mut store, &atlas);
     }
     if let Some(server) = resources.borrow::<acacia_loader::AssetServer>() {
         super::vector::resolve_vector_images(&mut store, &server);
     }
     if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UiImageCoverage>() {
-        crate::systems::geometry::coverage::share_coverage(
+        acacia_ui_mount::systems::geometry::coverage::share_coverage(
             store.iter_mut().map(|(_, state)| state),
             &mut coverage,
         );
@@ -84,7 +84,7 @@ pub fn ui_paint_system(world: &mut World) {
             view_index: next_view_index,
         });
         let batch_start = overlay_builder.batch_len();
-        let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
+        let surface = state.render_mode != acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay;
         if surface {
             overlay_builder.push_layer(0.0, Vec::new());
         }
@@ -108,12 +108,14 @@ pub fn ui_paint_system(world: &mut World) {
         let layout_size = state
             .last_layout_size
             .unwrap_or_else(|| match state.render_mode {
-                crate::canvas::RenderMode::WorldSpace => [
+                acacia_ui_mount::canvas::RenderMode::WorldSpace => [
                     (state.world_size[0] * state.pixels_per_unit).max(1.0),
                     (state.world_size[1] * state.pixels_per_unit).max(1.0),
                 ],
-                crate::canvas::RenderMode::ScreenSpaceOverlay
-                | crate::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
+                acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay
+                | acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => {
+                    state.reference_resolution
+                }
             });
         // A canvas whose batches ask to be drawn through a transform needs a
         // view matrix per transform, so a canvas owns a block of views rather
@@ -140,17 +142,17 @@ pub fn ui_paint_system(world: &mut World) {
             batch_count,
         };
         match state.render_mode {
-            crate::canvas::RenderMode::ScreenSpaceOverlay => {
+            acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay => {
                 if let Some(list) = overlay_list.as_deref_mut() {
                     list.entries.push(entry);
                 }
             }
-            crate::canvas::RenderMode::ScreenSpaceCamera => {
+            acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => {
                 if let Some(list) = camera_list.as_deref_mut() {
                     list.entries.push(entry);
                 }
             }
-            crate::canvas::RenderMode::WorldSpace => {
+            acacia_ui_mount::canvas::RenderMode::WorldSpace => {
                 if let Some(list) = world_list.as_deref_mut() {
                     list.entries.push(UiCanvasDrawEntry {
                         target_camera: None,

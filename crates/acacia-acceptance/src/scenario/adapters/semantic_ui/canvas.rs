@@ -1,16 +1,25 @@
 use acacia_ecs::World;
-use acacia_ui::systems::{
-    UICanvasBuildConfig, build_canvas_state_from_doc, hit_test_canvas_at, ui_input_system,
-    ui_layout_system, ui_style_resolution_system,
-};
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, MountedUiInstance, RenderMode,
-    UiActionRecord, UiActionStream, UiDocumentStore, UiEventId, UiEventPhase,
-};
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowState,
     WindowTextEvent,
+};
+use {
+    acacia_ui::systems::ui_input_system,
+    acacia_ui_mount::systems::{
+        canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc},
+        hit_test::hit_test_canvas_at,
+        layout::ui_layout_system,
+        style::ui_style_resolution_system,
+    },
+};
+use {
+    acacia_ui_api::{UiEventId, UiEventPhase},
+    acacia_ui_core::CompiledUiDocument,
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiActionRecord,
+        UiActionStream, UiDocumentStore,
+    },
 };
 
 /// Compile a scenario's authored markup the way an import does, then project

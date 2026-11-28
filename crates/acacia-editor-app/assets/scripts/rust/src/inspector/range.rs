@@ -244,7 +244,8 @@ impl Ranges {
             };
             commands.set(
                 element,
-                acacia_ui::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
+                acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" })
+                    .unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),

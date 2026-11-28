@@ -32,13 +32,13 @@ pub(crate) fn window_focus(app: &mut App, focused: bool) {
 pub(crate) fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui::UiActionSource,
+    source: &acacia_ui_mount::UiActionSource,
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
@@ -62,9 +62,9 @@ pub(crate) mod activity {
         app: &App,
         canvas: acacia_core::Entity,
         name: &str,
-    ) -> Vec<acacia_ui::UiCollectionRecord> {
+    ) -> Vec<acacia_ui_mount::UiCollectionRecord> {
         let store = app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_collection(
+        acacia_ui_mount::presentation_collection(
             store.get(canvas).unwrap(),
             UiCollectionId::from_name(name),
         )
@@ -108,10 +108,10 @@ pub(crate) mod menu_items {
         let rows = super::activity::rows(app, entity, group);
         let row = rows
             .iter()
-            .find(|row| row.key == acacia_ui::UiSelectionKey::Text(key.into()))
+            .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
             .unwrap_or_else(|| panic!("{group} has no row {key}"));
         match row.field(UiCollectionFieldId::from_name(field)) {
-            Some(acacia_ui::UiBindingValue::Text(text)) => text.clone(),
+            Some(acacia_ui_mount::UiBindingValue::Text(text)) => text.clone(),
             other => panic!("{group} row {key} field {field}: {other:?}"),
         }
     }
@@ -119,7 +119,7 @@ pub(crate) mod menu_items {
 
 pub(crate) mod menus {
     use super::*;
-    use acacia_ui::UiSelectionKey;
+    use acacia_ui_mount::UiSelectionKey;
 
     pub(crate) fn point(
         app: &App,
@@ -141,7 +141,8 @@ pub(crate) mod menus {
                     .unwrap()
             })
             .unwrap_or(element);
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -176,7 +177,7 @@ pub(crate) mod tooltips {
     }
 
     /// The words a tooltip shows.
-    fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
         if view
             .classes(node)
             .iter()
@@ -191,7 +192,7 @@ pub(crate) mod tooltips {
     }
 
     /// The text of `node` and everything inside it.
-    fn text(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
         let own = view.text(node).unwrap_or_default().to_owned();
         view.children(node)
             .iter()

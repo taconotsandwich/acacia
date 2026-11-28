@@ -19,17 +19,17 @@ pub(super) fn source(
     entity: acacia_core::Entity,
     key: &str,
     local: &str,
-) -> acacia_ui::UiActionSource {
+) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
             document.element_handle("hierarchy").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
+    acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
 }
 
 pub(super) fn center(
@@ -39,7 +39,7 @@ pub(super) fn center(
 ) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -535,7 +535,7 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
         let preset = document
             .collection_item_handle(
                 menu,
-                &acacia_ui::UiSelectionKey::Text("node:test-node".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("node:test-node".into()),
                 "menu-command",
             )
             .unwrap();
@@ -577,7 +577,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let (label, height) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, row.element);
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row.element);
         (
             source(&app, entity, &first, "hierarchy-label"),
             rect.unwrap().height.get(),

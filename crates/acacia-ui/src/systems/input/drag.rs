@@ -26,7 +26,7 @@ use acacia_ui_api::{
 use super::frame::{PointerFrame, RoutedFrame};
 use super::publish::pointer_facts;
 use super::*;
-use crate::mounted::interaction::DragState;
+use acacia_ui_mount::mounted::interaction::DragState;
 
 /// How far a pointer must travel before it carries rather than presses, in
 /// logical window units. Shorter than the pan slop, so a drag source inside a

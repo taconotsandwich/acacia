@@ -7,8 +7,8 @@ use super::{
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_test_host::runtime_host::ApplicationHost;
-use acacia_ui::{UiBindingValue, UiCollectionRecord, UiDocumentStore, UiSelectionKey};
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_mount::{UiBindingValue, UiCollectionRecord, UiDocumentStore, UiSelectionKey};
 
 pub(super) fn point(
     host: &ApplicationHost,
@@ -27,7 +27,7 @@ pub(super) fn point(
     let row = document
         .collection_item_handle(tree, &UiSelectionKey::Text(key.into()), "hierarchy-row")
         .ok_or_else(|| failed(format!("hierarchy row {key} is not mounted")))?;
-    let rect = acacia_ui::presentation_element_rect(world, document, row)
+    let rect = acacia_ui_mount::presentation_element_rect(world, document, row)
         .map_err(|error| failed(format!("{error:?}")))?;
     if rect.width.get() <= 0.0 || rect.height.get() <= 0.0 {
         return Err(failed("hierarchy row has no hit area"));
@@ -48,8 +48,9 @@ pub(super) fn hierarchy(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let rows = acacia_ui::presentation_collection(document, UiCollectionId::from_name("nodes"))
-        .map_err(|error| failed(format!("{error:?}")))?;
+    let rows =
+        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
+            .map_err(|error| failed(format!("{error:?}")))?;
     let snapshot = session.read().snapshot;
     let metadata = acacia_editor::presentation::hierarchy::world_hierarchy_rows(&snapshot);
     rows.iter()
@@ -91,8 +92,9 @@ pub(super) fn diagnostics(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let rows = acacia_ui::presentation_collection(document, UiCollectionId::from_name("logs"))
-        .map_err(|error| failed(format!("{error:?}")))?;
+    let rows =
+        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("logs"))
+            .map_err(|error| failed(format!("{error:?}")))?;
     let snapshot = session.read().snapshot;
     rows.iter()
         .map(|row| {
@@ -144,8 +146,9 @@ pub(super) fn drag_active(
         .ok_or_else(|| failed("editor document is not mounted"))?;
     // A dragging row marks the row it would drop into, or a line before or
     // after it.
-    let rows = acacia_ui::presentation_collection(document, UiCollectionId::from_name("nodes"))
-        .map_err(|error| failed(format!("{error:?}")))?;
+    let rows =
+        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
+            .map_err(|error| failed(format!("{error:?}")))?;
     for row in &rows {
         if text(row, "fill")? == "drop-inside"
             || flag(row, "drop-before")?

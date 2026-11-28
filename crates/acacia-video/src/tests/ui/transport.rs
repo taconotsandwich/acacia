@@ -69,7 +69,7 @@ fn playing_again_after_end_restarts_from_zero() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     world
         .resource_mut::<VideoState>()
@@ -80,7 +80,7 @@ fn playing_again_after_end_restarts_from_zero() {
         .park_ended();
     control(&mut world, entity, |surface| surface.play());
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
     assert_eq!(session.state(), PlaybackState::Playing);
@@ -99,7 +99,7 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     {
         let session = world
@@ -113,7 +113,7 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
         session.set_speed(2.0);
     }
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
@@ -134,12 +134,12 @@ fn changed_markup_still_drives_the_session() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     set_video_value(&mut world, entity, "loop", "true");
     set_video_value(&mut world, entity, "playback-speed", "0.5");
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
@@ -160,7 +160,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         authored.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let token = {
         let state = world.resource_mut::<VideoState>();
@@ -171,7 +171,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         surface.token()
     };
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world
             .resource::<VideoState>()
@@ -189,7 +189,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         .generation;
     assert_eq!(generation, 2, "the authored source, then the asked-for one");
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world
             .resource::<VideoState>()
@@ -216,16 +216,16 @@ fn changed_markup_takes_the_source_back() {
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     world
         .resource_mut::<VideoState>()
         .surface_by_element(entity, "clip")
         .expect("the markup named it")
         .set_source(asked.to_string_lossy().to_string());
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     set_video_src(&mut world, entity, &third.to_string_lossy());
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         world
@@ -253,7 +253,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let token = {
         let state = world.resource_mut::<VideoState>();
@@ -263,7 +263,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
         surface.clear_source();
         surface.token()
     };
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert!(world.resource::<VideoState>().sessions.is_empty());
     let snapshot = world
@@ -294,7 +294,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
     let markup = format!("<Panel><Video id=\"clip\" src=\"{key}\"/></Panel>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         world
@@ -426,7 +426,7 @@ fn a_seek_moves_the_clock_before_it_moves_the_picture() {
     let target = duration * 0.5;
     control(&mut world, entity, |surface| surface.seek(target));
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");

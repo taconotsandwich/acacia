@@ -43,7 +43,7 @@ fn item(
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             id,
         )
         .unwrap()
@@ -61,8 +61,13 @@ fn focused(app: &App, entity: acacia_core::Entity) -> Option<UiElementId> {
 fn focus(app: &mut App, entity: acacia_core::Entity, element: UiElementId) {
     {
         let store = app.world.resource_mut::<UiDocumentStore>();
-        acacia_ui::try_presentation_focus(store.get_mut(entity).unwrap(), None, entity, element)
-            .unwrap();
+        acacia_ui_mount::try_presentation_focus(
+            store.get_mut(entity).unwrap(),
+            None,
+            entity,
+            element,
+        )
+        .unwrap();
     }
     run_until_idle(app);
     assert_eq!(focused(app, entity), Some(element));
@@ -307,8 +312,9 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let (mut app, thread, entity) = service_fixture();
     show_window(&mut app, &thread);
     let window = item(&app, entity, "dock-extensions", WINDOW, "dock-extension");
-    let document =
-        acacia_loader::Handle::<acacia_ui::CompiledUiDocument>::new(acacia_core::AssetId::new());
+    let document = acacia_loader::Handle::<acacia_ui_core::CompiledUiDocument>::new(
+        acacia_core::AssetId::new(),
+    );
     assert!(document.set_loading());
     assert!(document.set_loaded(load_document(
         r#"<html><body>
@@ -320,14 +326,14 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
         child,
         UICanvas {
             document,
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 1,
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -335,10 +341,10 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
             face_camera: false,
         },
     );
-    acacia_ui::set_canvas_mount(
+    acacia_ui_mount::set_canvas_mount(
         &mut app.world,
         child,
-        Some(acacia_ui::UICanvasMount {
+        Some(acacia_ui_mount::UICanvasMount {
             host: entity,
             element: window,
         }),

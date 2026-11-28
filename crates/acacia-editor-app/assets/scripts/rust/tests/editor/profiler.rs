@@ -59,17 +59,17 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         let document = store.get(canvas).unwrap();
         let status = document.element_handle("profiler-status").unwrap();
         assert!(
-            acacia_ui::presentation_text(document, status)
+            acacia_ui_mount::presentation_text(document, status)
                 .unwrap()
                 .contains(&frame.to_string())
         );
         let chart = document.element_handle("profiler-frames").unwrap();
-        let key = acacia_ui::UiSelectionKey::Text(frame.to_string());
+        let key = acacia_ui_mount::UiSelectionKey::Text(frame.to_string());
         let bar = document
             .collection_item_handle(chart, &key, "profiler-bar")
             .unwrap();
         assert_eq!(
-            acacia_ui::presentation_element_rect(&app.world, document, bar)
+            acacia_ui_mount::presentation_element_rect(&app.world, document, bar)
                 .unwrap()
                 .height
                 .get(),
@@ -78,7 +78,8 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         let button = document
             .collection_item_handle(chart, &key, "profiler-frame")
             .unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, button).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -166,11 +167,11 @@ fn item_rect(
     let element = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
 /// Frames that stream in on every update keep the bars already drawn at
@@ -465,7 +466,7 @@ fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
         ]
         .map(|id| {
             let element = document.element_handle(id).unwrap();
-            acacia_ui::presentation_element_rect(&app.world, document, element)
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element)
                 .unwrap()
                 .width
                 .get()

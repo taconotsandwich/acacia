@@ -50,7 +50,7 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
             .get_mut(entity)
             .unwrap();
         let handle = state.element_handle("content").unwrap();
-        crate::set_presentation_text(state, handle, text).unwrap();
+        acacia_ui_mount::set_presentation_text(state, handle, text).unwrap();
         placeholder_frame(&mut dynamic);
         let (mut authored, authored_entity) = input_canvas(&paragraph(text, ""), 640, 240);
         placeholder_frame(&mut authored);

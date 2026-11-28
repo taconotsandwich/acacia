@@ -333,7 +333,7 @@ pub fn paint_value(
         if let Some(element) = element(&format!("{id}-{suffix}")) {
             commands.set(
                 element,
-                acacia_ui::longhand_id(property).unwrap(),
+                acacia_ui_style::longhand_id(property).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),

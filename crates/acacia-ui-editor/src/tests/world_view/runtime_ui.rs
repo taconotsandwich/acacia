@@ -8,7 +8,7 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let authored = acacia_editor_test_support::ui_documents::document(
         r#"<html><body><div id="play">old</div></body></html>"#,
     );
-    let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored);
     renderer
@@ -16,16 +16,16 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
         .world
         .add_component(entity, screen_space_canvas(handle));
     renderer.entity_to_node.insert(entity, node_id.to_string());
-    acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);
 
     let document = acacia_editor_test_support::ui_documents::document(
         r#"<html><body><section><div id="play">new asset</div></section></body></html>"#,
     );
-    let mut live = acacia_ui::MountedUiInstance::new(std::sync::Arc::new(document), None);
+    let mut live = acacia_ui_mount::MountedUiInstance::new(std::sync::Arc::new(document), None);
     let play = live.element_handle("play").unwrap();
-    acacia_ui::set_presentation_text(&mut live, play, "live text").unwrap();
-    acacia_ui::set_presentation_class(&mut live, play, "live", true).unwrap();
-    let presentation = acacia_ui::snapshot::capture(&live).unwrap();
+    acacia_ui_mount::set_presentation_text(&mut live, play, "live text").unwrap();
+    acacia_ui_mount::set_presentation_class(&mut live, play, "live", true).unwrap();
+    let presentation = acacia_ui_mount::snapshot::capture(&live).unwrap();
     renderer
         .apply_runtime_ui_snapshots(&[PlayUiCanvasSnapshot {
             node_id,
@@ -36,13 +36,13 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let store = renderer
         .app
         .world
-        .get_resource::<acacia_ui::UiDocumentStore>()
+        .get_resource::<acacia_ui_mount::UiDocumentStore>()
         .unwrap();
     let state = store.get(entity).unwrap();
     assert_eq!(state.document.bytes(), live.document.bytes());
     let play = state.element_handle("play").unwrap();
     assert_eq!(
-        acacia_ui::presentation_text(state, play).unwrap(),
+        acacia_ui_mount::presentation_text(state, play).unwrap(),
         "live text"
     );
     assert!(

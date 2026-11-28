@@ -1,0 +1,96 @@
+
+
+#[test]
+fn a_derived_box_holds_what_the_document_wrote_and_not_a_runtime_value() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#panel { display: flex; width: 200px; height: 60px; }
+#panel::before { content: attr(data-label); }
+</style></head><body><div id="panel" data-label="authored"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 300, 300);
+    let panel = node_index(&world, entity, "#panel");
+
+    assert_eq!(
+        derived_content(
+            &world,
+            entity,
+            panel,
+            acacia_ui_style::PseudoElement::Before
+        ),
+        holds("authored"),
+        "an `attr()` is read against the element the rule was written on"
+    );
+
+    {
+        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let state = store.get_mut(entity).expect("the canvas is mounted");
+        assert!(state.set_value_at(panel, "data-label", "written at runtime"));
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    assert_eq!(
+        derived_content(
+            &world,
+            entity,
+            panel,
+            acacia_ui_style::PseudoElement::Before
+        ),
+        holds("authored"),
+        "a value written at runtime is not an attribute a derived box reads"
+    );
+}
+
+#[test]
+fn an_element_no_rule_names_derives_no_box() {
+    let (world, entity) = input_canvas(DERIVED_DOC, 300, 300);
+    let plain = node_index(&world, entity, "#plain");
+    let panel = node_index(&world, entity, "#panel");
+
+    assert!(derived_content(
+        &world,
+        entity,
+        plain,
+        acacia_ui_style::PseudoElement::Before
+    )
+    .is_none());
+    assert!(
+        derived_content(&world, entity, panel, acacia_ui_style::PseudoElement::After).is_none(),
+        "the slot the sheet says nothing about derives nothing either"
+    );
+}
+
+#[test]
+fn an_element_whose_boxes_the_inline_layout_formats_derives_none() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#para { width: 200px; font-size: 16px; }
+#para::before, #inline::before { content: "mark"; }
+</style></head><body><div id="para">authored <span id="inline">text</span></div></body></html>"#;
+    let (world, entity) = input_canvas(doc, 300, 300);
+    let para = node_index(&world, entity, "#para");
+
+    let state = canvas(&world, entity);
+    assert!(
+        state.inline_layout.formats(para),
+        "an element with text children hands its content to an inline context"
+    );
+    assert!(
+        state
+            .generated
+            .get(para, acacia_ui_style::PseudoElement::Before)
+            .is_none(),
+        "the context owns the boxes there, so a derived one would have no \
+         place among them"
+    );
+
+    let span = node_index(&world, entity, "#inline");
+    assert!(
+        state.inline_layout.formats(span),
+        "an element inside a context contributes fragments rather than a box"
+    );
+    assert!(state
+        .generated
+        .get(span, acacia_ui_style::PseudoElement::Before)
+        .is_none());
+}

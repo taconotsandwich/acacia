@@ -71,15 +71,15 @@ impl Plugin for VideoPlugin {
         {
             if app
                 .world
-                .get_resource::<acacia_ui::UiPackageRegistry>()
+                .get_resource::<acacia_ui_mount::UiPackageRegistry>()
                 .is_none()
             {
-                app.add_resource(acacia_ui::UiPackageRegistry::new());
+                app.add_resource(acacia_ui_mount::UiPackageRegistry::new());
             }
             app.world
-                .get_resource_mut::<acacia_ui::UiPackageRegistry>()
+                .get_resource_mut::<acacia_ui_mount::UiPackageRegistry>()
                 .expect("the registry was just inserted when absent")
-                .register(acacia_ui::UiPackageDescriptor::from_fragment(
+                .register(acacia_ui_mount::UiPackageDescriptor::from_fragment(
                     &crate::authoring::video_authoring_fragment(),
                 ));
         }
@@ -91,13 +91,13 @@ impl Plugin for VideoPlugin {
         {
             if app
                 .world
-                .get_resource::<acacia_ui::UiMountedExtensions>()
+                .get_resource::<acacia_ui_mount::UiMountedExtensions>()
                 .is_none()
             {
-                app.add_resource(acacia_ui::UiMountedExtensions::new());
+                app.add_resource(acacia_ui_mount::UiMountedExtensions::new());
             }
             app.world
-                .get_resource_mut::<acacia_ui::UiMountedExtensions>()
+                .get_resource_mut::<acacia_ui_mount::UiMountedExtensions>()
                 .expect("the extensions were just inserted when absent")
                 .register(Box::new(VideoUiExtension));
         }

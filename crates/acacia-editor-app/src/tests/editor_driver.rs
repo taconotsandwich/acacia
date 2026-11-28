@@ -10,14 +10,17 @@ use acacia_loader::{
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_scripting_core::PendingScriptFields;
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
-    UiDocumentStore, UiPlugin,
-};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
     WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus,
     WindowState, Windows,
+};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_core::CompiledUiDocumentLoader,
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
+    },
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on
@@ -203,7 +206,7 @@ fn published_documents(app: &App) -> Option<(Vec<acacia_ui::script::UiDocumentSn
 /// Whether actions were raised that the editor's script has not read yet.
 fn unread_actions(app: &App) -> bool {
     let (Some(stream), Some(cursor)) = (
-        app.world.get_resource::<acacia_ui::UiActionStream>(),
+        app.world.get_resource::<acacia_ui_mount::UiActionStream>(),
         app.world
             .get_resource::<acacia_ui::script::UiScriptActionCursor>(),
     ) else {
@@ -249,19 +252,19 @@ pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
     std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
 }
 
-pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui::CompiledUiDocument {
+pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUiDocument {
     CompiledUiDocumentLoader
         .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
-pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
+pub fn load_document(markup: &str) -> acacia_ui_core::CompiledUiDocument {
     load_compiled_document(&compiled_document_bytes(markup))
 }
 
 /// The editor document with one visible text changed, so a reload replaces the
 /// mounted document instead of repeating it.
-pub fn edited_document() -> acacia_ui::CompiledUiDocument {
+pub fn edited_document() -> acacia_ui_core::CompiledUiDocument {
     load_document(
         &include_str!("../../assets/ui/editor.html")
             .replace("Drop panels here", "Drop panels there"),
@@ -361,7 +364,7 @@ pub fn fixture_with(
 pub fn fixture_with_document(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
-    loaded: acacia_ui::CompiledUiDocument,
+    loaded: acacia_ui_core::CompiledUiDocument,
 ) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
     let id = acacia_core::AssetId::new();
@@ -478,7 +481,7 @@ pub fn fixture_with_document(
     let area = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::presentation_element_rect(
+        acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
             document.element_handle("dock-area").unwrap(),

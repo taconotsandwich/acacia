@@ -12,7 +12,7 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
     document
         .collection_item_handle(
             document.element_handle(list).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -26,7 +26,7 @@ fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
 fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 

@@ -12,8 +12,8 @@ use acacia_core::Asset;
 use acacia_loader::{
     AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
 };
-use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
-use acacia_ui::{RenderMode, UiDocumentStore};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
@@ -342,7 +342,7 @@ impl PlayerHarness {
             .world
             .resource::<AssetServer>()
             .process_dependencies();
-        acacia_ui::ui_extension_system(&mut self.app.world);
+        acacia_ui_mount::ui_extension_system(&mut self.app.world);
         self.apply_audio_commands();
         if advance_audio {
             self.output.fill(0.0);
@@ -497,7 +497,7 @@ fn assert_playback_temp_empty(directory: &Path) {
     );
 }
 
-fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
+fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
             .expect("video authoring manifest");
@@ -508,13 +508,13 @@ fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
         None,
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 1.0,
             world_size: [0.0, 0.0],

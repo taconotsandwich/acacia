@@ -88,12 +88,12 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         ("replacement", "rebound"),
         ("shown", "plain"),
     ] {
-        let replacement = crate::tests::document(
+        let replacement = acacia_ui_mount::test_support::document(
             &BOUND_VISIBILITY
                 .replace("shown", source)
                 .replace("plain", plain),
         );
-        crate::systems::replace_canvas_state_document(
+        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
             world
                 .resource_mut::<UiDocumentStore>()
                 .get_mut(canvas)

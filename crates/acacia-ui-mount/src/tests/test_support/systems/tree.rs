@@ -1,0 +1,45 @@
+use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
+use acacia_ui_api::UiCollectionId;
+
+pub const MARKUP: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+tree-view { width: 200px; height: 100px; }
+</style><ui-template name="row"><div id="row" data-item-key="$key" data-bind-text="$key"></div></ui-template>
+</head><body><tree-view id="tree" selection-mode="multiple" item-height="20" overscan="1" data-items="rows" data-item-template="row"></tree-view>
+<tree-view id="other" item-height="20" data-items="rows" data-item-template="row"></tree-view></body></html>"#;
+
+pub fn key(value: i64) -> UiSelectionKey {
+    UiSelectionKey::Integer(value)
+}
+pub fn record(value: i64, parent: Option<i64>) -> UiCollectionRecord {
+    let mut record = UiCollectionRecord::new(key(value), vec![]);
+    record.parent = parent.map(key);
+    record
+}
+pub fn collection() -> UiCollectionId {
+    UiCollectionId::from_name("rows")
+}
+pub fn fill(state: &mut MountedUiInstance) {
+    crate::replace_presentation_collection(
+        state,
+        collection(),
+        vec![
+            record(1, None),
+            record(2, Some(1)),
+            record(3, Some(2)),
+            record(4, None),
+            UiCollectionRecord::new(UiSelectionKey::Text("1".into()), vec![]),
+        ],
+    )
+    .unwrap();
+}
+pub fn projected(state: &MountedUiInstance, view: usize) -> Vec<UiSelectionKey> {
+    state
+        .collections
+        .projection(view)
+        .unwrap()
+        .mounted
+        .iter()
+        .map(|(key, _)| key.clone())
+        .collect()
+}

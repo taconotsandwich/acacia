@@ -1,6 +1,6 @@
 use super::*;
-use crate::MountedSelection;
 use acacia_ui_api::UiSelectionMode;
+use acacia_ui_mount::MountedSelection;
 
 pub(super) fn select(
     state: &mut MountedUiInstance,
@@ -88,7 +88,7 @@ pub(super) fn select(
             keys: selected,
         },
     );
-    crate::systems::selection_actions::flush(state, stream, canvas, modifiers);
+    acacia_ui_mount::systems::selection_actions::flush(state, stream, canvas, modifiers);
 }
 
 pub(super) fn jump(

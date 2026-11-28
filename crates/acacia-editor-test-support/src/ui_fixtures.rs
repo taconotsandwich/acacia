@@ -5,17 +5,17 @@ pub fn world_space_canvas(
     placement: Entity,
     world_size: [f32; 2],
     sort_order: i32,
-) -> acacia_ui::UICanvas {
-    acacia_ui::UICanvas {
-        document: Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new()),
-        mode: acacia_ui::RenderMode::WorldSpace,
-        scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+) -> acacia_ui_mount::UICanvas {
+    acacia_ui_mount::UICanvas {
+        document: Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new()),
+        mode: acacia_ui_mount::RenderMode::WorldSpace,
+        scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::WindowId::PRIMARY,
         sort_order,
         target_camera: None,
         world_placement: Some(placement),
         reference_resolution: [1280.0, 720.0],
-        screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
         match_width_or_height: 0.0,
         pixels_per_unit: 100.0,
         world_size,
@@ -24,17 +24,19 @@ pub fn world_space_canvas(
     }
 }
 
-pub fn screen_space_canvas(document: Handle<acacia_ui::CompiledUiDocument>) -> acacia_ui::UICanvas {
-    acacia_ui::UICanvas {
+pub fn screen_space_canvas(
+    document: Handle<acacia_ui_core::CompiledUiDocument>,
+) -> acacia_ui_mount::UICanvas {
+    acacia_ui_mount::UICanvas {
         document,
-        mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-        scale_mode: acacia_ui::CanvasScaleMode::ScaleWithScreenSize,
+        mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+        scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
         target_window: acacia_window::WindowId::PRIMARY,
         sort_order: 0,
         target_camera: None,
         world_placement: None,
         reference_resolution: [960.0, 540.0],
-        screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
         match_width_or_height: 0.5,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
@@ -43,28 +45,28 @@ pub fn screen_space_canvas(document: Handle<acacia_ui::CompiledUiDocument>) -> a
     }
 }
 
-pub fn loaded_ui_document(source: &str) -> Handle<acacia_ui::CompiledUiDocument> {
+pub fn loaded_ui_document(source: &str) -> Handle<acacia_ui_core::CompiledUiDocument> {
     let document = crate::ui_documents::document(source);
-    let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(document);
     handle
 }
 
 pub fn screen_camera_canvas(
-    document: Handle<acacia_ui::CompiledUiDocument>,
+    document: Handle<acacia_ui_core::CompiledUiDocument>,
     camera: acacia_core::Entity,
-) -> acacia_ui::UICanvas {
-    acacia_ui::UICanvas {
+) -> acacia_ui_mount::UICanvas {
+    acacia_ui_mount::UICanvas {
         document,
-        mode: acacia_ui::RenderMode::ScreenSpaceCamera,
-        scale_mode: acacia_ui::CanvasScaleMode::ScaleWithScreenSize,
+        mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
+        scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
         target_window: acacia_window::WindowId::PRIMARY,
         sort_order: 0,
         target_camera: Some(camera),
         world_placement: None,
         reference_resolution: [960.0, 540.0],
-        screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
         match_width_or_height: 0.5,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
@@ -77,25 +79,25 @@ pub fn screen_camera_canvas(
 /// plugin's schedule order, so the canvas mounts, styles resolve, and taffy runs
 /// against the preview window -- leaving a computed layout the hit-test can read.
 pub fn drive_preview_ui_systems(world: &mut acacia_ecs::World) {
-    acacia_ui::systems::ui_canvas_sync_system(world);
-    acacia_ui::systems::ui_style_resolution_system(world);
-    acacia_ui::systems::ui_frame_context_system(world);
-    acacia_ui::systems::ui_layout_system(world);
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(world);
+    acacia_ui_mount::systems::ui_frame_context_system(world);
+    acacia_ui_mount::systems::layout::ui_layout_system(world);
 }
 
 pub fn preview_canvas_state(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
-) -> acacia_ecs::Borrow<'_, acacia_ui::MountedUiInstance> {
+) -> acacia_ecs::Borrow<'_, acacia_ui_mount::MountedUiInstance> {
     let store = world
-        .get_resource::<acacia_ui::UiDocumentStore>()
+        .get_resource::<acacia_ui_mount::UiDocumentStore>()
         .expect("UI document store");
     acacia_ecs::Borrow::map(store, |store| {
         store.get(entity).expect("mounted preview canvas")
     })
 }
 
-pub fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> u32 {
+pub fn preview_dom_index(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> u32 {
     state
         .resolve(
             state
@@ -111,7 +113,7 @@ pub fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id: &str) 
 /// size; for both overlay and full-window screen-camera previews this equals the
 /// fraction of the preview window the panel maps a click to.
 pub fn preview_normalized_center(
-    state: &acacia_ui::MountedUiInstance,
+    state: &acacia_ui_mount::MountedUiInstance,
     acacia_id: &str,
 ) -> [f32; 2] {
     let dom_index = preview_dom_index(state, acacia_id);
@@ -146,7 +148,10 @@ pub const PREVIEW_PICK_FIXTURE: &str = concat!(
 
 /// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
 /// taffy origins root -> element, mirroring the production highlight derivation.
-pub fn preview_element_rect(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
+pub fn preview_element_rect(
+    state: &acacia_ui_mount::MountedUiInstance,
+    acacia_id: &str,
+) -> [f32; 4] {
     let dom_index = preview_dom_index(state, acacia_id);
     let mut path = Vec::new();
     let mut cursor = Some(dom_index);

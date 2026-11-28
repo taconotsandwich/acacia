@@ -11,7 +11,7 @@ pub(super) fn replace(
     let state = store
         .get_mut(canvas)
         .ok_or(UiCommandError::UnknownElement)?;
-    changed(crate::try_presentation_replace_selection(
+    changed(acacia_ui_mount::try_presentation_replace_selection(
         state,
         stream,
         canvas,

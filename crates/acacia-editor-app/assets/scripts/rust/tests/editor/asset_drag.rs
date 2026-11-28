@@ -13,11 +13,11 @@ fn point(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &
     let element = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,

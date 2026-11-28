@@ -6,7 +6,7 @@ fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
         .get_mut(entity)
         .unwrap();
     let target = state.element_handle("label").unwrap();
-    crate::set_presentation_text(state, target, value).unwrap();
+    acacia_ui_mount::set_presentation_text(state, target, value).unwrap();
     placeholder_frame(world);
 }
 
@@ -102,7 +102,7 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
         .get_mut(entity)
         .unwrap();
     let target = state.element_handle("label").unwrap();
-    crate::set_presentation_text(state, target, "Camera").unwrap();
+    acacia_ui_mount::set_presentation_text(state, target, "Camera").unwrap();
 
     // The label's formatting context is added where it stands. Every shape is
     // kept, the label is the one node left to restyle, and only it and the

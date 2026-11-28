@@ -52,7 +52,7 @@ impl ComboList {
         for (name, value) in [("width", width.max(120.0)), ("height", height)] {
             commands.set(
                 popup,
-                acacia_ui::longhand_id(name).unwrap(),
+                acacia_ui_style::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::px(value),
                 )),

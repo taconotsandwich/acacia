@@ -37,7 +37,7 @@ fn a_reorder_restyles_only_copies_whose_structural_answers_flip() {
                 .unwrap()
         })
         .to_vec();
-    crate::apply_presentation_collection_diff(
+    acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
         collection(),
         &[UiCollectionChange::Move {
@@ -73,7 +73,7 @@ html,body { margin:0; width:100%; height:100%; }
 #[test]
 fn structural_negation_reaches_outside_siblings_and_inherited_readers() {
     let (mut world, entity) = fixture_with(OUTSIDE, 0);
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],
@@ -120,7 +120,7 @@ fn structural_style_changes_settle_container_query_readers_in_the_same_frame() {
         canvas(&world, entity).layout_rect(reader).unwrap().width,
         10.0
     );
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],

@@ -7,7 +7,7 @@ use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_ui::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_ffi::{FfiUiCanvas, acacia_ui_canvas_add, acacia_ui_presentation_actions_read};
 use std::sync::{Arc, Mutex};
 
@@ -16,9 +16,9 @@ mod render_texture;
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui::UICanvas>("UICanvas");
-    world.insert_resource(acacia_ui::UiDocumentStore::new());
-    world.insert_resource(acacia_ui::UiActionStream::new());
+    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
+    world.insert_resource(acacia_ui_mount::UiActionStream::new());
     world
 }
 
@@ -55,16 +55,16 @@ fn compiled_document(markup: &str) -> Vec<u8> {
 
 /// The canvas a test document is built for: an overlay on the primary
 /// window, at the scale the editor's own default canvas uses.
-fn canvas_build_config() -> acacia_ui::systems::UICanvasBuildConfig {
-    acacia_ui::systems::UICanvasBuildConfig {
-        mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-        scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+        mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+        scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
         world_placement: None,
         reference_resolution: [960.0, 540.0],
-        screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
         match_width_or_height: 0.5,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
@@ -73,7 +73,9 @@ fn canvas_build_config() -> acacia_ui::systems::UICanvasBuildConfig {
     }
 }
 
-fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui::UiElementId) {
+fn mount_test_document(
+    world: &mut World,
+) -> (acacia_core::Entity, u32, acacia_ui_api::UiElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
@@ -85,18 +87,21 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         StatusCode::Ok
     );
 
-    let loader = acacia_ui::CompiledUiDocumentLoader;
+    let loader = acacia_ui_core::CompiledUiDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
-    let state =
-        acacia_ui::systems::build_canvas_state_from_doc(&document, None, canvas_build_config());
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+        &document,
+        None,
+        canvas_build_config(),
+    );
     let child = state.dom().query_selector("#child").unwrap();
     let source = state.identify(child);
     world
-        .resource_mut::<acacia_ui::UiDocumentStore>()
+        .resource_mut::<acacia_ui_mount::UiDocumentStore>()
         .insert(canvas, state);
     (canvas, child, source)
 }
@@ -105,9 +110,9 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
 fn canvas_add_loads_document_through_asset_server() {
     let mut world = setup();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(acacia_ui::CompiledUiDocumentLoader);
+    server.register_loader(acacia_ui_core::CompiledUiDocumentLoader);
     let document_id = acacia_core::AssetId::new();
-    let loaded = server.load_from_bytes::<acacia_ui::CompiledUiDocument>(
+    let loaded = server.load_from_bytes::<acacia_ui_core::CompiledUiDocument>(
         document_id,
         &compiled_document(r#"<html><body><div id="loaded">hi</div></body></html>"#),
     );
@@ -123,7 +128,7 @@ fn canvas_add_loads_document_through_asset_server() {
 
         scope.with_mut(|world| {
             let canvas = world
-                .get_component::<acacia_ui::UICanvas>(canvas_entity)
+                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("canvas should be added");
             assert!(
                 canvas.document.get().is_some(),
@@ -160,10 +165,10 @@ fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
 }
 
 /// The events one batch message carries, with the cursor to resume from.
-fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui::UiActionEvent>, u64) {
-    let message = acacia_ui::UiMessage::parse(bytes).expect("the FFI writes a valid message");
+fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui_api::UiActionEvent>, u64) {
+    let message = acacia_ui_api::UiMessage::parse(bytes).expect("the FFI writes a valid message");
     let batch = message
-        .root::<acacia_ui::UiActionBatch>()
+        .root::<acacia_ui_api::UiActionBatch>()
         .expect("the root is an action batch");
     assert!(
         !batch.error.is_present(),
@@ -181,21 +186,21 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     enter_world(&mut world, |scope| {
         let (canvas, child, source) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            let stream = world.resource_mut::<acacia_ui::UiActionStream>();
+            let stream = world.resource_mut::<acacia_ui_mount::UiActionStream>();
             assert!(stream.push(
                 canvas,
-                acacia_ui::UiActionSource {
+                acacia_ui_mount::UiActionSource {
                     node: child,
                     element: source,
                     ..Default::default()
                 },
                 0,
-                acacia_ui::UiEventId::Command.at(acacia_ui::UiEventPhase::End),
-                acacia_ui::UiActionModifiers::EMPTY,
-                acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
-                    acacia_ui::UiActionCommand {
-                        action: acacia_ui::UiActionId::from_name("play"),
-                        argument: acacia_ui::UiOptionValue::none(),
+                acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+                acacia_ui_api::UiActionModifiers::EMPTY,
+                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+                    acacia_ui_api::UiActionCommand {
+                        action: acacia_ui_api::UiActionId::from_name("play"),
+                        argument: acacia_ui_api::UiOptionValue::none(),
                     }
                 )),
             ));
@@ -209,9 +214,9 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
             "an action is addressed by element identity, never by a DOM index"
         );
         match events[0].payload.data().expect("the payload decodes") {
-            acacia_ui::UiActionPayloadData::Command(command) => assert_eq!(
+            acacia_ui_api::UiActionPayloadData::Command(command) => assert_eq!(
                 command.action,
-                acacia_ui::UiActionId::from_name("play"),
+                acacia_ui_api::UiActionId::from_name("play"),
                 "the authored action name survives the crossing"
             ),
             other => panic!("a command carries command facts, got {other:?}"),
@@ -235,23 +240,29 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     enter_world(&mut world, |scope| {
         let (canvas, child, source) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
-                canvas,
-                acacia_ui::UiActionSource {
-                    node: child,
-                    element: source,
-                    ..Default::default()
-                },
-                0,
-                acacia_ui::UiEventId::Command.at(acacia_ui::UiEventPhase::End),
-                acacia_ui::UiActionModifiers::EMPTY,
-                acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
-                    acacia_ui::UiActionCommand {
-                        action: acacia_ui::UiActionId::from_name("play"),
-                        argument: acacia_ui::UiOptionValue::none(),
-                    }
-                )),
-            ));
+            assert!(
+                world
+                    .resource_mut::<acacia_ui_mount::UiActionStream>()
+                    .push(
+                        canvas,
+                        acacia_ui_mount::UiActionSource {
+                            node: child,
+                            element: source,
+                            ..Default::default()
+                        },
+                        0,
+                        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+                        acacia_ui_api::UiActionModifiers::EMPTY,
+                        acacia_ui_api::UiActionPayload::new(
+                            acacia_ui_api::UiActionPayloadData::Command(
+                                acacia_ui_api::UiActionCommand {
+                                    action: acacia_ui_api::UiActionId::from_name("play"),
+                                    argument: acacia_ui_api::UiOptionValue::none(),
+                                }
+                            )
+                        ),
+                    )
+            );
         });
 
         // SAFETY: a zero capacity never touches the buffer.
@@ -310,7 +321,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui::CompiledUiDocument>(
+        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(
         document_id,
         &compiled_document(ACTION_DOC),
     );
@@ -353,7 +364,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     app.add_exclusive_system(Phase::Update, move |world: &mut World| {
         let canvas = FfiEntity::from(canvas);
         if world
-            .resource::<acacia_ui::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UiDocumentStore>()
             .get(acacia_core::Entity::from(canvas))
             .is_none()
         {
@@ -414,7 +425,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
         "the click must reach a managed Update in its own frame, with no \
          actions carried over from the press frame"
     );
-    let play = acacia_ui::UiActionId::from_name("play");
+    let play = acacia_ui_api::UiActionId::from_name("play");
     drop(reads);
     enter_world(&mut app.world, |_| {
         let (events, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
@@ -424,7 +435,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
                 .filter(|event| event.what() == (UiEventId::Command, UiEventPhase::End))
                 .all(|event| matches!(
                     event.payload.data(),
-                    Ok(acacia_ui::UiActionPayloadData::Command(command)) if command.action == play
+                    Ok(acacia_ui_api::UiActionPayloadData::Command(command)) if command.action == play
                 )),
             "actions stay addressed by authored name, never by DOM index"
         );

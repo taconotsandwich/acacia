@@ -80,7 +80,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         set_case(&format!("editor.perf.{}.frames", scenario.name));
         record_measurement("count", scenario.frames as f64);
-        use acacia_ui::test_support::Work;
+        use acacia_ui_mount::test_support::Work;
         let mut counters = scenario.counters.clone();
         for work in [
             Work::Scaffold,

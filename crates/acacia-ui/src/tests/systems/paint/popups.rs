@@ -12,7 +12,7 @@ use acacia_ui_api::{
     UiPopupSide,
 };
 
-use crate::popup::{OpenPopup, UiPopupAnchor};
+use acacia_ui_mount::popup::{OpenPopup, UiPopupAnchor};
 
 /// `#menu` is written first, inside a clipped column, so everything about a
 /// popup that is not a projection is visible in what it does: closed it is
@@ -69,7 +69,7 @@ fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UiPopupAnch
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .open_popup(menu, anchor, BELOW, crate::UiPopupBehavior::default());
+        .open_popup(menu, anchor, BELOW, acacia_ui_mount::UiPopupBehavior::default());
     popup_frame(world);
     menu
 }
@@ -131,7 +131,7 @@ pub(in crate::systems) fn an_open_popup_is_placed_against_the_anchor_it_was_give
         "with room below the anchor there is nothing to flip away from"
     );
 
-    let rect = crate::systems::coordinates::absolute_layout_rect(
+    let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,
@@ -157,7 +157,7 @@ fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
     let anchor = node_index(&world, entity, "#anchor");
     let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
     let state = canvas(&world, entity);
-    let rect = crate::systems::coordinates::absolute_layout_rect(
+    let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,

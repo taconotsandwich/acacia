@@ -99,7 +99,8 @@ impl SkeletalClipFixture {
 
     fn text(&self, id: &str) -> String {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(self.entity).unwrap(), self.element(id)).unwrap()
+        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), self.element(id))
+            .unwrap()
     }
 
     fn output(&self, row: &str) -> Option<String> {
@@ -107,10 +108,10 @@ impl SkeletalClipFixture {
         let document = store.get(self.entity).unwrap();
         let value = document.collection_item_handle(
             document.element_handle("animation-outputs").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(row.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(row.into()),
             "animation-output-value",
         )?;
-        acacia_ui::presentation_text(document, value).ok()
+        acacia_ui_mount::presentation_text(document, value).ok()
     }
 
     fn lanes(&self) -> Vec<String> {

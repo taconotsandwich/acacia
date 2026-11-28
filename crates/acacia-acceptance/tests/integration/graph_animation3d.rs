@@ -14,7 +14,7 @@ use acacia_graph::{
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::GraphSchemaHooks;
-use acacia_ui::UiDocumentStore;
+use acacia_ui_mount::UiDocumentStore;
 
 use crate::editor_driver::{run_until_idle, wait};
 
@@ -145,7 +145,7 @@ fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::U
 
 fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> String {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn has_item(
@@ -160,7 +160,7 @@ fn has_item(
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .is_some()

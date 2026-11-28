@@ -2,12 +2,24 @@ use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::{GpuDevice, TextureFormat};
-use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
-use acacia_ui::systems::*;
-use acacia_ui::{TextRenderer, UiDocumentStore, UiPlugin};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::UiDrawList;
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_mount::{TextRenderer, UiDocumentStore},
+};
+use {
+    acacia_ui::systems::ui_paint_system,
+    acacia_ui_mount::systems::{
+        canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc},
+        layout::ui_layout_system,
+        style::ui_style_resolution_system,
+        text::ui_text_shaping_system,
+        ui_frame_context_system,
+    },
+};
 
 fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
     render_configured(

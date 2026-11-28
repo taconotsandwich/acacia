@@ -75,7 +75,9 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     r.configure_editor_camera_2d();
 
-    let canvas = screen_space_canvas(Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new()));
+    let canvas = screen_space_canvas(Handle::<acacia_ui_core::CompiledUiDocument>::new(
+        AssetId::new(),
+    ));
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, canvas);
     let guides = r.screen_guide_rectangles();

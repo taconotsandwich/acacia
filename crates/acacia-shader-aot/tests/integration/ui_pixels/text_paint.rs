@@ -10,11 +10,14 @@ use std::ops::Range;
 use super::{CanvasMode, SIZE, gallery, render_configured};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui::systems::{
-    ui_layout_system, ui_paint_system, ui_style_resolution_system, ui_text_shaping_system,
-};
-use acacia_ui::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
+use {
+    acacia_ui::systems::ui_paint_system,
+    acacia_ui_mount::systems::{
+        layout::ui_layout_system, style::ui_style_resolution_system, text::ui_text_shaping_system,
+    },
+};
 
 /// `text` in white 44px glyphs on the canvas's black, its left edge 4px in,
 /// with `extra` added to its rule.
@@ -31,7 +34,7 @@ fn label(gpu: &acacia_gpu::GpuDevice, text: &str, extra: &str) -> Vec<u8> {
 fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8> {
     field_with(gpu, "", |state, _| {
         let element = state.element_handle("field").unwrap();
-        acacia_ui::set_presentation_text_ranges(state, element, ranges).unwrap();
+        acacia_ui_mount::set_presentation_text_ranges(state, element, ranges).unwrap();
     })
 }
 
@@ -286,8 +289,8 @@ fn a_selection_a_script_makes_paints_its_run_in_the_selection_colour() {
         "#field::selection { color: red; }",
         |state, canvas| {
             let element = state.element_handle("field").unwrap();
-            acacia_ui::try_presentation_focus(state, None, canvas, element).unwrap();
-            acacia_ui::set_presentation_text_selection(state, element, 2, 1).unwrap();
+            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui_mount::set_presentation_text_selection(state, element, 2, 1).unwrap();
         },
     );
     assert_only_the_middle_letter_is_red(&plain, &selected);

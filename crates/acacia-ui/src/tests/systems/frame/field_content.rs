@@ -41,7 +41,7 @@ fn field_content_padding_positions_placeholder_value_caret_and_pointer_together(
     );
     let x = caret_x_at(&mut world, entity, input, 3);
     let platform_caret =
-        crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+        acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
     assert_close(platform_caret.x, x, "platform caret x");
     assert_close(platform_caret.y, 18.0, "platform caret y");
     tap_keys(&mut world, &[], &["End"]);
@@ -70,9 +70,9 @@ fn field_content_keeps_the_caret_of_a_focused_overflowing_field_in_view() {
         "the caret at the end stays inside the content box: {end}"
     );
     let state = canvas(&world, entity);
-    let platform_caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    let platform_caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&state, input).unwrap();
     assert_close(platform_caret.x, end, "platform caret x");
-    let hit = crate::systems::controls::text_input_hit(&state, input, [20.0, 14.0]).unwrap();
+    let hit = acacia_ui_mount::systems::controls::text_input_hit(&state, input, [20.0, 14.0]).unwrap();
     assert!(
         hit.offset > 4,
         "a press hits the scrolled text it lands on: {}",
@@ -163,10 +163,10 @@ fn placeholder_caret_follows_the_display_baseline_without_using_hint_text() {
         let state = canvas(&world, entity);
         let geometry = state.geometry_cache.get(input).unwrap();
         let baseline = geometry.text_baselines[&0];
-        let caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+        let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&state, input).unwrap();
         assert_close(geometry.control_rects[0].position[0], caret.x, "empty-value caret x");
         assert_eq!(state.selection().caret(), 0);
-        let hit = crate::systems::controls::text_input_hit(
+        let hit = acacia_ui_mount::systems::controls::text_input_hit(
             &state, input, [caret.x, caret.y + caret.height * 0.5],
         ).unwrap();
         assert_eq!(hit.offset, 0, "the placeholder remains display text");
@@ -192,12 +192,12 @@ fn empty_carets_stay_on_the_first_display_line_when_text_arrives() {
         pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
         pointer_frame(&mut world, [20.0, 14.0], &[]);
         placeholder_frame(&mut world);
-        let empty = crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+        let empty = acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
         assert_close(empty.y, painted_line_top(&world, entity, input),
             "empty caret must share the displayed first line");
         holding(&mut world, entity, "abc");
         placeholder_frame(&mut world);
-        let filled = crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+        let filled = acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
         assert_close(filled.y, painted_line_top(&world, entity, input), "filled caret line");
         assert_close(empty.y, filled.y, "typing must not move the caret to another line");
         assert_close(empty.height, filled.height, "caret line height");

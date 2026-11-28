@@ -39,7 +39,7 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
         .unwrap();
     assert_eq!(
         field.value,
-        crate::semantics::UiSemanticValue::Text("•••".into())
+        acacia_ui_mount::semantics::UiSemanticValue::Text("•••".into())
     );
     tap_keys(&mut world, &[], &["Home"]);
     tap_keys(&mut world, &[], &["ArrowRight"]);
@@ -120,11 +120,11 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
         .get_mut(entity)
         .unwrap();
     assert_eq!(
-        crate::set_presentation_number(state, handle, -99.0),
+        acacia_ui_mount::set_presentation_number(state, handle, -99.0),
         Ok(true)
     );
     assert_eq!(state.direct_text_content(input).as_deref(), Some("-2"));
-    assert_eq!(crate::presentation_number(state, handle), Ok(-2.0));
+    assert_eq!(acacia_ui_mount::presentation_number(state, handle), Ok(-2.0));
 }
 
 #[test]

@@ -4,9 +4,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
 use super::{PresentedCanvas, PresentedDocument};
-use crate::action_stream::read::UiActionWindow;
 use crate::script::action::UiActionEvent;
-use crate::{UiActionStream, UiDocumentStore};
+use acacia_ui_mount::action_stream::read::UiActionWindow;
+use acacia_ui_mount::{UiActionStream, UiDocumentStore};
 
 /// One delivery from the owning thread to a proxy: the canvases it presents,
 /// when they changed, and the actions they raised since the last delivery.

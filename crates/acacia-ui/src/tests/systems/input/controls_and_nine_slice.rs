@@ -99,7 +99,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.75"));
 
-    crate::systems::controls::set_control_value(
+    acacia_ui_mount::systems::controls::set_control_value(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)

@@ -33,7 +33,7 @@ fn point(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> [f32
     let element = item(app, entity, "graph-items", key, local);
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [
         rect.x + rect.width.get() / 2.0,
@@ -213,7 +213,7 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let rect =
-            acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), dot)
+            acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), dot)
                 .unwrap();
         assert!((rect.width.get() - 10.0).abs() < 0.1);
         assert!((rect.height.get() - 10.0).abs() < 0.1);

@@ -6,7 +6,7 @@ use acacia_ui_paint::{UiDrawList, UiWorldSpaceDrawList};
 mod scene_readiness;
 
 fn frame(world: &mut acacia_ecs::World) {
-    crate::systems::ui_font_asset_sync_system(world);
+    acacia_ui_mount::systems::text::ui_font_asset_sync_system(world);
     crate::systems::ui_paint_system(world);
 }
 
@@ -117,7 +117,7 @@ fn assigned_font_is_registered_through_the_same_ui_font_store() {
     frame(&mut app.world);
     assert!(
         app.world
-            .resource::<crate::canvas_state::UiFontAssets>()
+            .resource::<acacia_ui_mount::canvas_state::UiFontAssets>()
             .registered
             .contains_key(&font_id)
     );

@@ -119,7 +119,7 @@ fn world_with_page(html: &str) -> (World, acacia_core::Entity) {
 }
 
 fn settle(world: &mut World) {
-    crate::systems::ui_popup_state_system(world);
+    acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     settle_documents(world);
     ui_popup_placement_system(world);
     ui_semantics_system(world);
@@ -144,7 +144,7 @@ fn rect(world: &World, canvas: acacia_core::Entity, selector: &str) -> [f32; 4] 
     let node = node_index(world, canvas, selector);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let rect = crate::systems::coordinates::absolute_layout_rect(
+    let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,

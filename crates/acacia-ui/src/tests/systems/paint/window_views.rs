@@ -24,13 +24,13 @@ fn a_canvas_is_measured_against_the_window_it_is_drawn_on() {
     let mut world = two_display_world();
     let on_primary = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
     let on_second = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         SECOND_WINDOW,
         0,
     );

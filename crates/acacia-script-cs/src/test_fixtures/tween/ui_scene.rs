@@ -1,8 +1,10 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_ui::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
 use acacia_ui_api::UiElementId;
+use acacia_ui_mount::{
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
+};
 
 pub const MARKUP: &str = r#"<div id="parent" style="width: 400px; height: 200px; padding: 10px; flex-direction: column;">
 <div id="first" style="width: 100px; height: 40px; flex-shrink: 0; opacity: 1; background-color: white;
@@ -20,10 +22,10 @@ pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
     let scale_mode = CanvasScaleMode::ConstantPixelSize;
     let target_window = acacia_window::PRIMARY_WINDOW_ID;
     let screen_match_mode = CanvasScreenMatchMode::MatchWidthOrHeight;
-    let state = acacia_ui::systems::build_canvas_state_from_doc(
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
         &document,
         None,
-        acacia_ui::systems::UICanvasBuildConfig {
+        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
             mode,
             scale_mode,
             target_window,
@@ -79,11 +81,11 @@ pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
 }
 
 pub fn settle(world: &mut World) {
-    acacia_ui::systems::ui_style_resolution_system(world);
-    acacia_ui::systems::ui_layout_system(world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(world);
+    acacia_ui_mount::systems::layout::ui_layout_system(world);
 }
 
-pub fn document(replaced: bool) -> acacia_ui::CompiledUiDocument {
+pub fn document(replaced: bool) -> acacia_ui_core::CompiledUiDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let markup = if replaced {
         MARKUP.replace("opacity: 1", "opacity: 0.75")

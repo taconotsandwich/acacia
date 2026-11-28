@@ -32,7 +32,7 @@ use acacia_editor_host::{
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
 };
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]
@@ -77,7 +77,7 @@ fn position_source(
     app: &App,
     thread: &SessionThread,
     entity: acacia_core::Entity,
-) -> acacia_ui::UiActionSource {
+) -> acacia_ui_mount::UiActionSource {
     let snapshot = thread.handle().read();
     let structure =
         acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
@@ -98,23 +98,23 @@ fn position_source(
     let field = document
         .collection_item_handle(
             view,
-            &acacia_ui::UiSelectionKey::Text(row.key.clone()),
+            &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
             "field-channel-0",
         )
         .unwrap();
-    acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
 }
 
 fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui::UiActionSource,
+    source: &acacia_ui_mount::UiActionSource,
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
@@ -130,7 +130,11 @@ fn type_field(
     run_until_idle(app);
 }
 
-fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
+fn submit_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: acacia_ui_mount::UiActionSource,
+) {
     finish_field(
         app,
         entity,
@@ -142,10 +146,10 @@ fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::U
 fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: acacia_ui::UiActionSource,
+    source: acacia_ui_mount::UiActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     assert!(stream.push(
         entity,

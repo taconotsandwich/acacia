@@ -127,13 +127,14 @@ fn bind(
         } => {
             let name = binding.name.as_str();
             let store = world
-                .get_resource::<acacia_ui::UiDocumentStore>()
+                .get_resource::<acacia_ui_mount::UiDocumentStore>()
                 .ok_or(TweenError::MissingBinding)?;
             let document = store.get(entity).ok_or(TweenError::MissingBinding)?;
             let element = document
                 .element_handle(element)
                 .ok_or(TweenError::MissingBinding)?;
-            let property = acacia_ui::longhand_id(property).ok_or(TweenError::MissingBinding)?;
+            let property =
+                acacia_ui_style::longhand_id(property).ok_or(TweenError::MissingBinding)?;
             match kind {
                 TweenValueKind::Scalar => {
                     bindings

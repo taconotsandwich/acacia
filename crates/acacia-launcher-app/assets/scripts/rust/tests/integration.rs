@@ -21,13 +21,16 @@ use acacia_loader::{
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_scripting_core::PendingScriptFields;
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
-    UiDocumentStore, UiPlugin,
-};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_core::CompiledUiDocumentLoader,
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
+    },
+};
 
-fn document() -> acacia_ui::CompiledUiDocument {
+fn document() -> acacia_ui_core::CompiledUiDocument {
     let markup = include_str!("../../../ui/launcher.html").replace(
         "<link rel=\"stylesheet\" href=\"launcher.css\">",
         &format!(
@@ -160,7 +163,7 @@ impl Fixture {
         document
             .collection_item_handle(
                 document.element_handle(view).unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 id,
             )
             .unwrap()
@@ -171,7 +174,7 @@ impl Fixture {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let rect =
-            acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
+            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(document.is_visible_at(document.resolve(element).unwrap()));
         assert!(
             rect.width.get() > 0.0 && rect.height.get() > 0.0,
@@ -226,10 +229,13 @@ impl Fixture {
         let source = {
             let store = self.app.world.resource_mut::<UiDocumentStore>();
             let document = store.get_mut(self.canvas).unwrap();
-            acacia_ui::set_presentation_text(document, element, value).unwrap();
-            acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
+            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
         };
-        let stream = self.app.world.resource_mut::<acacia_ui::UiActionStream>();
+        let stream = self
+            .app
+            .world
+            .resource_mut::<acacia_ui_mount::UiActionStream>();
         stream.begin_frame();
         let value = stream.push_text(value).unwrap();
         assert!(stream.push(
@@ -245,10 +251,13 @@ impl Fixture {
         self.settle();
     }
 
-    fn selected_key(&self, id: &str) -> Option<acacia_ui::UiSelectionKey> {
+    fn selected_key(&self, id: &str) -> Option<acacia_ui_mount::UiSelectionKey> {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_selected_key(store.get(self.canvas).unwrap(), self.element(id))
-            .unwrap()
+        acacia_ui_mount::presentation_selected_key(
+            store.get(self.canvas).unwrap(),
+            self.element(id),
+        )
+        .unwrap()
     }
 
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
@@ -257,7 +266,7 @@ impl Fixture {
 }
 
 /// The words a tooltip shows.
-fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
     if view
         .classes(node)
         .iter()
@@ -272,7 +281,7 @@ fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The text of `node` and everything inside it.
-fn text(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
     let own = view.text(node).unwrap_or_default().to_owned();
     view.children(node)
         .iter()
@@ -327,7 +336,7 @@ fn folder_picker_result_updates_the_authored_form_and_survives_document_reload()
     fixture.reload_document();
     let store = fixture.app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(
+        acacia_ui_mount::presentation_text(
             store.get(fixture.canvas).unwrap(),
             fixture.element("external-path")
         )
@@ -428,14 +437,14 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
         let launcher = store.get(fixture.canvas).unwrap();
         for (id, label) in [("graphics-native", native), ("graphics-wgpu", "wgpu")] {
             assert_eq!(
-                acacia_ui::presentation_text(launcher, fixture.element(id)).unwrap(),
+                acacia_ui_mount::presentation_text(launcher, fixture.element(id)).unwrap(),
                 label
             );
         }
     }
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui::UiSelectionKey::Text("native".into()))
+        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
     );
 
     fixture.click(fixture.element("graphics-backend"));
@@ -447,7 +456,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     );
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui::UiSelectionKey::Text("wgpu".into()))
+        Some(acacia_ui_mount::UiSelectionKey::Text("wgpu".into()))
     );
     let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
         .load_config()
@@ -466,6 +475,6 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     fixture.settle();
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui::UiSelectionKey::Text("native".into()))
+        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
     );
 }

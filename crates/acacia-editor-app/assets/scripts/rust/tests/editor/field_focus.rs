@@ -113,7 +113,7 @@ fn assert_return_keeps_focus(
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, field).unwrap(),
+            acacia_ui_mount::presentation_text(document, field).unwrap(),
             typed,
             "{key} {local} keeps what was typed while it holds focus"
         );
@@ -128,7 +128,7 @@ fn assert_return_keeps_focus(
     assert_ne!(focused(app), Some(field), "the click takes focus");
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
         committed,
         "{key} {local} shows the committed value once it lets go of focus"
     );
@@ -281,7 +281,7 @@ fn tab_and_a_click_elsewhere_commit_the_field_and_move_focus() {
             "the click moves focus to the name"
         );
         assert_eq!(
-            acacia_ui::presentation_text(document, next).unwrap(),
+            acacia_ui_mount::presentation_text(document, next).unwrap(),
             "4.000",
             "the field it left shows the committed value"
         );

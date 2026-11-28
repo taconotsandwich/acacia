@@ -9,7 +9,7 @@ use acacia_window::{
     WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent,
 };
 
-use crate::systems::action_modifiers;
+use acacia_ui_mount::systems::action_modifiers;
 
 /// A focused element can reserve whitespace-separated device key names with
 /// `key-claims`, or `*` for every key, regardless of modifiers. The consumer

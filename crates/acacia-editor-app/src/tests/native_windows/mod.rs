@@ -38,7 +38,7 @@ fn a_resized_window_reflows_its_panels_within_one_frame() {
         let mut matched = None;
         for frame in 1..=driver::FRAME_CAP {
             driver::host_frame(&mut app);
-            let store = app.world.resource::<acacia_ui::UiDocumentStore>();
+            let store = app.world.resource::<acacia_ui_mount::UiDocumentStore>();
             let document = store.get(entity).unwrap();
             let area = document
                 .layout_rect(

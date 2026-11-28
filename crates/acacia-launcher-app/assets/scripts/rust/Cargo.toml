@@ -9,6 +9,8 @@ acacia-launcher = { path = "../../../../acacia-launcher" }
 acacia-core = { path = "../../../../acacia-core" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
+acacia-ui-core = { path = "../../../../acacia-ui-core" }
+acacia-ui-mount = { path = "../../../../acacia-ui-mount" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 
 [dev-dependencies]

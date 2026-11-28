@@ -11,7 +11,7 @@ fn sandboxed(path: &std::path::Path, sources: crate::FilesystemSources) -> World
     world
         .resource_mut::<VideoState>()
         .set_filesystem_sources(sources);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     world
 }
 

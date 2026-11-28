@@ -32,7 +32,8 @@ pub(super) fn laid_out_size(editor: &mut Documents, id: &str) -> [f32; 2] {
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let element = document.element_handle(id).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&editor.app.world, document, element).unwrap();
+    let rect =
+        acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
     [rect.width.get(), rect.height.get()]
 }
 
@@ -41,9 +42,11 @@ pub(super) fn bound_text(editor: &mut Documents, id: &str, binding: &str) -> Str
     let canvas = shown_canvas(editor, id);
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match acacia_ui::presentation_binding(document, acacia_ui_api::UiBindingId::from_name(binding))
-    {
-        Ok(Some(acacia_ui::UiBindingValue::Text(text))) => text.to_string(),
+    match acacia_ui_mount::presentation_binding(
+        document,
+        acacia_ui_api::UiBindingId::from_name(binding),
+    ) {
+        Ok(Some(acacia_ui_mount::UiBindingValue::Text(text))) => text.to_string(),
         _ => String::new(),
     }
 }

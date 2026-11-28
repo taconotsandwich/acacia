@@ -23,7 +23,7 @@ use super::frame::RoutedFrame;
 use super::publish::{invoke_pointer as invoke, pointer_facts};
 use super::scrolling::Panned;
 use super::*;
-use crate::mounted::interaction::{Contact, ContactRole, GestureState, Pan, Pinch};
+use acacia_ui_mount::mounted::interaction::{Contact, ContactRole, GestureState, Pan, Pinch};
 
 /// How far a contact may travel and still be a tap, in logical window units.
 const TAP_SLOP: f32 = 8.0;

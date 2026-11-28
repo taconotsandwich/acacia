@@ -14,7 +14,8 @@ fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     );
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), node).unwrap();
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), node)
+            .unwrap();
     [rect.x + 40.0, rect.y + 12.0]
 }
 
@@ -33,9 +34,12 @@ pub(super) fn context_command(app: &mut App, entity: acacia_core::Entity, key: &
     let command = item(app, entity, "graph-context", key, "menu-command");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
-        let rect =
-            acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), command)
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            store.get(entity).unwrap(),
+            command,
+        )
+        .unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -265,7 +269,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(
+        let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
             document.element_handle("graph-canvas").unwrap(),
@@ -389,7 +393,7 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
 
 fn toasts(app: &App, entity: acacia_core::Entity) -> usize {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_collection(
+    acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
         acacia_ui_api::UiCollectionId::from_name("notifications"),
     )
@@ -472,9 +476,12 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     );
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
-        let rect =
-            acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), field)
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            store.get(entity).unwrap(),
+            field,
+        )
+        .unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,

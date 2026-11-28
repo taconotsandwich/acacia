@@ -15,7 +15,7 @@ use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui::{MountedUiInstance, UICanvas, UiDocumentStore};
+use acacia_ui_mount::{MountedUiInstance, UICanvas, UiDocumentStore};
 use acacia_ui_paint::UiDynamicImageSources;
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -63,14 +63,14 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
         canvas,
         UICanvas {
             document: Handle::new(AssetId::new()),
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],

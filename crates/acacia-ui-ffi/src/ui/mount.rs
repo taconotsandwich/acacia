@@ -27,7 +27,7 @@ pub extern "C" fn acacia_ui_canvas_mount_get(
             return status;
         }
         let mount = world
-            .get_component::<acacia_ui::UICanvasMount>(e)
+            .get_component::<acacia_ui_mount::UICanvasMount>(e)
             .map_or(UNMOUNTED, |mount| FfiUiCanvasMount {
                 host: FfiEntity::from(mount.host).0,
                 element_slot: mount.element.slot,
@@ -66,11 +66,11 @@ pub extern "C" fn acacia_ui_canvas_mount_set(
             return status;
         }
         let ffi = data;
-        let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui::UICanvasMount {
+        let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui_mount::UICanvasMount {
             host,
-            element: acacia_ui::UiElementId::new(ffi.element_slot, ffi.element_generation),
+            element: acacia_ui_api::UiElementId::new(ffi.element_slot, ffi.element_generation),
         });
-        match acacia_ui::set_canvas_mount(world, e, mount) {
+        match acacia_ui_mount::set_canvas_mount(world, e, mount) {
             Ok(()) => StatusCode::Ok,
             Err(refusal) => {
                 set_last_error(&refusal.to_string());

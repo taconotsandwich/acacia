@@ -20,7 +20,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
 </body></html>"#;
 
     fn settle(world: &mut World) {
-        crate::systems::ui_popup_state_system(world);
+        acacia_ui_mount::systems::popup::ui_popup_state_system(world);
         settle_documents(world);
         ui_popup_placement_system(world);
         ui_semantics_system(world);
@@ -210,7 +210,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         settle(&mut world);
         let store = world.resource::<UiDocumentStore>();
         let popup = store.get(canvas).unwrap().popups.entry(menu).unwrap();
-        assert_eq!(popup.anchor, crate::UiPopupAnchor::Point([20.0, 10.0]));
+        assert_eq!(popup.anchor, acacia_ui_mount::UiPopupAnchor::Point([20.0, 10.0]));
         assert_eq!(popup.origin(), Some([20.0, 10.0]));
         drop(store);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &[]);
@@ -254,9 +254,9 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
                 }
                 state.open_popup(
                     node,
-                    crate::UiPopupAnchor::Point(point),
+                    acacia_ui_mount::UiPopupAnchor::Point(point),
                     placement,
-                    crate::UiPopupBehavior::menu(),
+                    acacia_ui_mount::UiPopupBehavior::menu(),
                 );
             }
             settle(world);
@@ -417,13 +417,13 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
             let state = store.get_mut(canvas).unwrap();
             state.open_popup(
                 dialog,
-                crate::UiPopupAnchor::Point([60.0, 20.0]),
+                acacia_ui_mount::UiPopupAnchor::Point([60.0, 20.0]),
                 BELOW,
                 UiPopupBehavior::modal(),
             );
             state.open_popup(
                 menu,
-                crate::UiPopupAnchor::Element(accept),
+                acacia_ui_mount::UiPopupAnchor::Element(accept),
                 BELOW,
                 UiPopupBehavior::menu(),
             );

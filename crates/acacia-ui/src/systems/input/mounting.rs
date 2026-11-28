@@ -18,7 +18,7 @@ use acacia_core::Entity;
 use super::frame::{PointerFrame, PointerFrames};
 use super::scroll::wheel::Reach;
 use super::*;
-use crate::systems::hit_test::on_open_popup;
+use acacia_ui_mount::systems::hit_test::on_open_popup;
 
 /// Where every pointer is on each canvas of one window, in that canvas's own
 /// space, and `None` where the canvas does not see it.
@@ -69,7 +69,7 @@ impl Pointing {
                 continue;
             };
             if state.mount.is_none() {
-                if state.render_mode != crate::canvas::RenderMode::WorldSpace {
+                if state.render_mode != acacia_ui_mount::canvas::RenderMode::WorldSpace {
                     let read = canvas_pointer_positions(state, frame_context, pointers, None);
                     positions.insert(entity, read);
                 }

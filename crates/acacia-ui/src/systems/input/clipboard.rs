@@ -9,7 +9,7 @@
 use acacia_ui_text::ClipboardAction;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
-use crate::canvas_state::UiPendingPaste;
+use acacia_ui_mount::canvas_state::UiPendingPaste;
 
 use super::*;
 

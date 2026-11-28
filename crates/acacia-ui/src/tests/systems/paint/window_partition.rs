@@ -52,13 +52,13 @@ fn two_window_world() -> World {
 /// of these calls is the authored order.
 fn mount_canvas(
     world: &mut World,
-    mode: crate::canvas::RenderMode,
+    mode: acacia_ui_mount::canvas::RenderMode,
     window: acacia_window::WindowId,
     sort_order: i32,
 ) -> acacia_core::Entity {
-    let document = crate::tests::document(PARTITION_DOC);
+    let document = acacia_ui_mount::test_support::document(PARTITION_DOC);
     let camera = match mode {
-        crate::canvas::RenderMode::ScreenSpaceCamera => Some(world.spawn()),
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => Some(world.spawn()),
         _ => None,
     };
     let state = build_canvas_state_from_doc(
@@ -113,37 +113,37 @@ fn every_canvas_kind_carries_the_window_it_was_authored_for() {
     let mut world = two_window_world();
     let overlay = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         SECOND_WINDOW,
         0,
     );
     let camera = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceCamera,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera,
         SECOND_WINDOW,
         0,
     );
     let in_world = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::WorldSpace,
+        acacia_ui_mount::canvas::RenderMode::WorldSpace,
         SECOND_WINDOW,
         0,
     );
     mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
     mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceCamera,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera,
         PRIMARY_WINDOW_ID,
         0,
     );
     mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::WorldSpace,
+        acacia_ui_mount::canvas::RenderMode::WorldSpace,
         PRIMARY_WINDOW_ID,
         0,
     );
@@ -192,19 +192,19 @@ fn a_second_window_does_not_disturb_the_order_the_first_one_draws_in() {
     let mut alone = two_window_world();
     let first = mount_canvas(
         &mut alone,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
     let last = mount_canvas(
         &mut alone,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         5,
     );
     let second = mount_canvas(
         &mut alone,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
@@ -220,31 +220,31 @@ fn a_second_window_does_not_disturb_the_order_the_first_one_draws_in() {
     let mut shared = two_window_world();
     let first = mount_canvas(
         &mut shared,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
     mount_canvas(
         &mut shared,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         SECOND_WINDOW,
         -3,
     );
     let last = mount_canvas(
         &mut shared,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         5,
     );
     mount_canvas(
         &mut shared,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         SECOND_WINDOW,
         0,
     );
     let second = mount_canvas(
         &mut shared,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
@@ -261,13 +261,13 @@ fn each_window_reads_its_own_batches_out_of_the_shared_draw_list() {
     let mut world = two_window_world();
     let on_primary = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         PRIMARY_WINDOW_ID,
         0,
     );
     let on_second = mount_canvas(
         &mut world,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
         SECOND_WINDOW,
         0,
     );

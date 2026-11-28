@@ -1,4 +1,4 @@
-use acacia_ui::{UiExtensionElement, UiExtensionElements};
+use acacia_ui_mount::{UiExtensionElement, UiExtensionElements};
 use acacia_ui_paint::{UiDynamicSourceFormat, UiImagePlacement};
 
 use super::VideoUiScratch;

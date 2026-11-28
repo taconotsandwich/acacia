@@ -165,7 +165,7 @@ impl Panel {
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
     }
@@ -186,7 +186,7 @@ impl Panel {
     fn shown(&self, element: UiElementId) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_element_rect(&self.app.world, document, element)
+        acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     }
 

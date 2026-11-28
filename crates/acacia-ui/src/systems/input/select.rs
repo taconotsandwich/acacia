@@ -1,9 +1,9 @@
 //! Pointer and keyboard interaction over the shared select selection writer.
 
 use super::*;
-use crate::systems::controls::select as control;
-use crate::systems::popup::{self as manager, PopupOpening};
 use acacia_ui_api::UiSelectionMode;
+use acacia_ui_mount::systems::controls::select as control;
+use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
 pub(super) fn invoke(
     state: &mut MountedUiInstance,
@@ -64,7 +64,7 @@ fn open(
     };
     let mut opening =
         PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
-    opening.anchor = crate::popup::UiPopupAnchor::Element(select);
+    opening.anchor = acacia_ui_mount::popup::UiPopupAnchor::Element(select);
     opening.within = Some(select);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
 }
@@ -221,7 +221,7 @@ pub(super) fn keyboard(
         control::set_active(state, select, Some(option));
         if up {
             let handle = state.identify(option);
-            let _ = crate::try_presentation_scroll_into_view(
+            let _ = acacia_ui_mount::try_presentation_scroll_into_view(
                 state,
                 stream.as_deref_mut(),
                 canvas,
@@ -247,7 +247,7 @@ fn changed(
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
-    crate::systems::selection_actions::publish(
+    acacia_ui_mount::systems::selection_actions::publish(
         state,
         stream,
         canvas,

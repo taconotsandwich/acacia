@@ -47,7 +47,7 @@ pub(super) fn item(
     document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap_or_else(|| panic!("missing icon element {view}/{key}/{local}"))
@@ -74,7 +74,7 @@ pub(super) fn assert_icon(
         document.style(node).background_image,
         acacia_ui_style::BackgroundImage::None
     );
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     assert_eq!([rect.width.get(), rect.height.get()], [size, size]);
 }
 

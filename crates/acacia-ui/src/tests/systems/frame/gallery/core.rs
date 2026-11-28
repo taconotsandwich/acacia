@@ -1,7 +1,7 @@
 use super::*;
 use crate::systems::input::tests::{keyed, tree};
-use crate::{UiBindingValue, UiSelectionKey};
 use acacia_ui_api::UiBindingId;
+use acacia_ui_mount::{UiBindingValue, UiSelectionKey};
 
 pub(super) fn document_structure() {
     for tag in [
@@ -55,7 +55,10 @@ pub(super) fn document_images() {
         100,
     );
     let tree = semantics(&mut world, entity);
-    assert_eq!(named(&tree, "Mountain").role, crate::UiSemanticRole::Image);
+    assert_eq!(
+        named(&tree, "Mountain").role,
+        acacia_ui_mount::UiSemanticRole::Image
+    );
 }
 
 pub(super) fn vector_paths() {
@@ -67,7 +70,7 @@ pub(super) fn draw_lists() {
     paint::tests::draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
     paint::tests::draw_list::draw_list_text_follows_the_element_font();
     paint::tests::draw_list::an_empty_list_clears_what_the_element_drew();
-    tests::draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
+    acacia_ui_mount::test_support::systems::draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
 }
 
 pub(super) fn accessibility() {
@@ -149,7 +152,7 @@ pub(super) fn popups() {
 pub(super) fn collections() {
     virtual_list::fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices();
     virtual_list::variable_virtual_list_corrects_estimates_without_moving_the_visible_record();
-    tests::table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
+    acacia_ui_mount::test_support::systems::table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
     input::tests::table::table_pointer_and_keyboard_sort_preserve_keys_and_source_records();
     tree::tree_keyboard_expands_and_navigates_the_hierarchy();
     keyed::keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus();
@@ -223,7 +226,8 @@ pub(super) fn bindings() {
             UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)]),
         ),
     ] {
-        crate::set_presentation_binding(&mut state, UiBindingId::from_name(name), value).unwrap();
+        acacia_ui_mount::set_presentation_binding(&mut state, UiBindingId::from_name(name), value)
+            .unwrap();
         if name == "index" {
             let node = state.dom().query_selector("#single").unwrap();
             assert_eq!(state.selection_at(node).index, Some(3));

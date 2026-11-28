@@ -7,7 +7,7 @@ use acacia_editor_host::{
     viewport_contract::{AuthoringOverlay, PublishedSurface},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink,
     UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,

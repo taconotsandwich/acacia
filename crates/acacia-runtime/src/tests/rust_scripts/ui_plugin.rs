@@ -5,10 +5,13 @@ use acacia_ui::script::{
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
-use acacia_ui::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream, UiCommandError,
-    UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+use {
+    acacia_ui_api::{
+        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId,
+        UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+        UiPointerType, UiUnitScalar,
+    },
+    acacia_ui_mount::{UiActionStream, UiDocumentStore},
 };
 
 #[path = "fixtures/ui/mod.rs"]
@@ -65,7 +68,7 @@ fn push_click(app: &mut App) {
     stream.begin_frame();
     let pushed = stream.push(
         Entity::new(1, 1),
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: UiElementId::new(4, 1),
             ..Default::default()

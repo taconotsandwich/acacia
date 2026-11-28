@@ -16,19 +16,19 @@ use acacia_ui_style::{
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
 
-use crate::canvas_state::{TextMeasureKey, UiDebugHighlight};
-use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
-use crate::mounted::generated::GeneratedBoxes;
-use crate::mounted::{MountedDom, UiDocumentStore};
-use crate::systems::geometry::boxes::{PaintedBox, background_paint_box, sides_px};
-use crate::systems::geometry::clip_path::clip_path_shape;
-use crate::systems::geometry::image_values::{
+use acacia_ui_mount::canvas_state::{TextMeasureKey, UiDebugHighlight};
+use acacia_ui_mount::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
+use acacia_ui_mount::mounted::generated::GeneratedBoxes;
+use acacia_ui_mount::mounted::{MountedDom, UiDocumentStore};
+use acacia_ui_mount::systems::geometry::boxes::{PaintedBox, background_paint_box, sides_px};
+use acacia_ui_mount::systems::geometry::clip_path::clip_path_shape;
+use acacia_ui_mount::systems::geometry::image_values::{
     image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
 };
-use crate::systems::geometry::{linear_rgba, resolve_lp};
+use acacia_ui_mount::systems::geometry::{linear_rgba, resolve_lp};
 
-use super::coordinates::ChildSpace;
-use super::{canvas_screen_rect, ui_frame_context};
+use acacia_ui_mount::systems::coordinates::ChildSpace;
+use acacia_ui_mount::systems::{layout::canvas_screen_rect, ui_frame_context};
 
 mod background;
 mod builder;

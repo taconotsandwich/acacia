@@ -110,7 +110,9 @@ pub(super) fn invoke(
     // The authored `data-action` name is the semantic command an invocation
     // stands for. It is published as its own action, so a consumer reads the
     // command it subscribed to rather than re-deriving it from the pointer.
-    if let Some((owner, action)) = crate::presentation::action_owner_for_node(state.dom(), target) {
+    if let Some((owner, action)) =
+        acacia_ui_mount::presentation::action_owner_for_node(state.dom(), target)
+    {
         push_ui_event(
             stream.as_deref_mut(),
             canvas,
@@ -179,11 +181,11 @@ pub(super) fn invoke(
                 && let Some(stream) = stream
             {
                 let value = match value {
-                    crate::UiBindingValue::Boolean(value) => UiValue::boolean(value),
-                    crate::UiBindingValue::Number(value) => {
+                    acacia_ui_mount::UiBindingValue::Boolean(value) => UiValue::boolean(value),
+                    acacia_ui_mount::UiBindingValue::Number(value) => {
                         UiValue::new(UiValueData::Number(value))
                     }
-                    crate::UiBindingValue::Text(value) => {
+                    acacia_ui_mount::UiBindingValue::Text(value) => {
                         let Some(text) = stream.push_text(&value) else {
                             return;
                         };

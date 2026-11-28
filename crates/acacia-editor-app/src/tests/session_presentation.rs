@@ -5,8 +5,11 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
-use acacia_ui::{UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_api as api;
+use {
+    acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
+    acacia_ui_mount::{UiActionStream, UiDocumentStore},
+};
 
 use crate::presentation::forward_presentation;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
@@ -103,7 +106,7 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     let canvas = world.spawn();
     world.resource_mut::<UiDocumentStore>().insert(
         canvas,
-        acacia_ui::MountedUiInstance::new(
+        acacia_ui_mount::MountedUiInstance::new(
             Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
             None,
         ),
@@ -125,7 +128,7 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
 
 fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
     let store = world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
+    acacia_ui_mount::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
 
@@ -160,29 +163,29 @@ fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
 
 /// Report a click on `element`, as the shell's input does.
 fn click(world: &mut World, canvas: Entity, element: UiElementId) {
-    let pointer = acacia_ui::UiPointerFacts {
-        pointer: acacia_ui::UiPointerId::new(1),
-        pointer_type: acacia_ui::UiPointerType::Mouse,
-        button: acacia_ui::UiPointerButton::Primary,
-        buttons: acacia_ui::UiPointerButtons::EMPTY,
+    let pointer = acacia_ui_api::UiPointerFacts {
+        pointer: acacia_ui_api::UiPointerId::new(1),
+        pointer_type: acacia_ui_api::UiPointerType::Mouse,
+        button: acacia_ui_api::UiPointerButton::Primary,
+        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui::UiUnitScalar::ZERO,
+        pressure: acacia_ui_api::UiUnitScalar::ZERO,
         click_count: 1,
     };
     assert!(world.resource_mut::<UiActionStream>().push(
         canvas,
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element,
             ..Default::default()
         },
         1,
         UiEventId::Click.at(UiEventPhase::End),
-        acacia_ui::UiActionModifiers::EMPTY,
-        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(pointer)),
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(pointer)),
     ));
 }
 
@@ -296,7 +299,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     // then `Update` forwards it before editor code reads.
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
-    let start = acacia_ui::UiActionCursor::new(0);
+    let start = acacia_ui_api::UiActionCursor::new(0);
     let read = handle
         .with_services(move |_| {
             UiPresentationProxy::bound()?
@@ -311,8 +314,8 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .read(start, Some(canvas))
         .unwrap();
     assert_eq!(read, owner, "it reads what the shell's world answers");
-    let message = acacia_ui::UiMessage::parse(&read).unwrap();
-    let batch = message.root::<acacia_ui::UiActionBatch>().unwrap();
+    let message = acacia_ui_api::UiMessage::parse(&read).unwrap();
+    let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
     let clicks = message
         .list(batch.events)
         .unwrap()

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 #[derive(Clone, Default)]
@@ -39,7 +39,7 @@ fn report_ready(world: &mut World) {
                         && document
                             .element_handle("status-context")
                             .is_some_and(|title| {
-                                acacia_ui::presentation_text(document, title)
+                                acacia_ui_mount::presentation_text(document, title)
                                     .is_ok_and(|text| !text.is_empty())
                             })
                 })

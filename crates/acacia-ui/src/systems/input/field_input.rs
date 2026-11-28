@@ -106,7 +106,7 @@ pub(super) fn keyboard(
                 UiEventId::Submit.at(UiEventPhase::Cancel),
                 modifiers,
                 UiActionPayloadData::Command(UiActionCommand {
-                    action: crate::action_id_for_node(state.dom(), focused)
+                    action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
                         .unwrap_or(acacia_ui_api::UiActionId::ZERO),
                     argument: UiOptionValue::none(),
                 }),
@@ -220,7 +220,7 @@ fn submit(
         UiEventId::Submit.at(UiEventPhase::End),
         modifiers,
         UiActionPayloadData::Command(UiActionCommand {
-            action: crate::action_id_for_node(state.dom(), focused)
+            action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
                 .unwrap_or(acacia_ui_api::UiActionId::ZERO),
             argument: UiOptionValue::some(UiValue::text(text)),
         }),

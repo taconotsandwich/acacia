@@ -28,7 +28,7 @@ impl PointEditor {
     fn click(&mut self, id: &str) {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UiDocumentStore>();
-        let rect = acacia_ui::presentation_element_rect(
+        let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,
             store.get(canvas).unwrap(),
             source.element,
@@ -53,11 +53,12 @@ impl PointEditor {
         let content = shell
             .collection_item_handle(
                 view,
-                &acacia_ui::UiSelectionKey::Text(OVERLAY.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(OVERLAY.into()),
                 "viewport-overlay-content",
             )
             .unwrap();
-        let bounds = acacia_ui::presentation_element_rect(&self.app.world, shell, content).unwrap();
+        let bounds =
+            acacia_ui_mount::presentation_element_rect(&self.app.world, shell, content).unwrap();
         for id in [
             "point-x",
             "point-y",
@@ -72,7 +73,7 @@ impl PointEditor {
                 .iter()
                 .find(|(_, document)| document.element_handle(id).is_some())
                 .unwrap();
-            let rect = acacia_ui::presentation_element_rect(
+            let rect = acacia_ui_mount::presentation_element_rect(
                 &self.app.world,
                 document,
                 document.element_handle(id).unwrap(),

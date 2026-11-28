@@ -85,11 +85,12 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         let element = document
             .collection_item_handle(
                 document.element_handle("hierarchy").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(node),
+                &acacia_ui_mount::UiSelectionKey::Text(node),
                 "hierarchy-row",
             )
             .unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -202,7 +203,8 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle("game-profile").unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         assert!(rect.height.get() > 0.0 && rect.width.get() > 0.0);
     }
     viewport_chrome::choose_profile(&mut app, entity, "0");

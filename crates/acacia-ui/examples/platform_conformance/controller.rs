@@ -4,9 +4,9 @@ use acacia_input::{
     mapping::{ActionDef, ActionMap, Binding, BindingSource},
     provider::{ControlInfo, DeviceInfo, MockProvider},
 };
-use acacia_ui::{
-    UiActionStream, UiDocumentStore, UiEventId, UiEventPhase, UiFocusDirection,
-    move_presentation_focus,
+use {
+    acacia_ui_api::{UiEventId, UiEventPhase, UiFocusDirection},
+    acacia_ui_mount::{UiActionStream, UiDocumentStore, move_presentation_focus},
 };
 
 use super::fixture::Fixture;

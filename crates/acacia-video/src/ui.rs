@@ -5,7 +5,7 @@
 //! VideoState, without a second command queue in the UI.
 
 use crate::instance::{VideoState, VideoSurfaceId};
-use acacia_ui::{UiExtensionFrame, UiMountedExtension};
+use acacia_ui_mount::{UiExtensionFrame, UiMountedExtension};
 
 mod bind;
 mod markup;

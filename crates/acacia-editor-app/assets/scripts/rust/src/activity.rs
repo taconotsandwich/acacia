@@ -308,7 +308,7 @@ impl Activity {
             };
             commands.set(
                 fill,
-                acacia_ui::longhand_id("width").unwrap(),
+                acacia_ui_style::longhand_id("width").unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(*share),
                 )),

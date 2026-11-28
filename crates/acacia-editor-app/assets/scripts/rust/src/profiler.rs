@@ -259,7 +259,7 @@ impl Profiler {
             };
             commands.set(
                 element,
-                acacia_ui::longhand_id(property).unwrap(),
+                acacia_ui_style::longhand_id(property).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(*value)),
             );
             true

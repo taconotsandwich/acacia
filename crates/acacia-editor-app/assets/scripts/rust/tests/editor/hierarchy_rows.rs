@@ -83,7 +83,7 @@ fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UiEle
     document
         .collection_item_handle(
             document.element_handle("hierarchy").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -97,7 +97,7 @@ fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
 fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
@@ -132,12 +132,12 @@ fn assert_fill(app: &App, entity: acacia_core::Entity, element: UiElementId, gra
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn text(app: &App, entity: acacia_core::Entity, element: UiElementId) -> String {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn focused(app: &App) -> Option<UiElementId> {
@@ -373,7 +373,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         assert_eq!(style(selector).1, weight, "{selector}");
     }
     let scope = document.dom().query_selector(".hierarchy-scope").unwrap();
-    let scope = acacia_ui::UiActionSource::new(document, scope).element;
+    let scope = acacia_ui_mount::UiActionSource::new(document, scope).element;
     drop(store);
     assert_eq!(rect(&app, entity, scope)[3], 20.0);
     app.shutdown().unwrap();
@@ -480,7 +480,7 @@ fn releasing_a_drag_on_its_own_row_changes_nothing() {
         document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
                 "notification",
             )
             .is_none()
@@ -524,7 +524,7 @@ fn dropping_a_node_onto_its_own_child_changes_nothing() {
         document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
                 "notification",
             )
             .is_none()
@@ -552,7 +552,7 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("hierarchy-filter").unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &field, &filter);
     assert_eq!(

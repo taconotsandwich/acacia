@@ -43,7 +43,7 @@ fn mount_scroll_at_its_end(
         .resource_mut::<UiDocumentStore>()
         .get_mut(child)
         .expect("the child is mounted");
-    assert!(crate::systems::scroll::scroll_to(state, scroll, [0.0, f32::MAX]).is_some());
+    assert!(acacia_ui_mount::systems::scroll::scroll_to(state, scroll, [0.0, f32::MAX]).is_some());
     settle(world);
     assert_eq!(scrolled(world, child, "#scroll"), 240.0);
     child

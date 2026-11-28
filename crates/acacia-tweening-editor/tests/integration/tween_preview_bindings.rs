@@ -24,8 +24,9 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
     use acacia_app::App;
     use acacia_loader::Handle;
-    use acacia_ui::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore, UiPlugin,
+    use acacia_ui::UiPlugin;
+    use acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
     };
     let mut app = App::new();
     app.add_plugin(UiPlugin);
@@ -80,10 +81,10 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
         let mut preview =
             TweenPreview::begin(&mut app.world, &scalar("opacity", 0.2), &bindings).unwrap();
         preview.seek(0.5).unwrap();
-        acacia_ui::systems::ui_style_resolution_system(preview.world_mut());
+        acacia_ui_mount::systems::style::ui_style_resolution_system(preview.world_mut());
         assert!((read(preview.world()) - 0.5).abs() < 0.001);
     }
-    acacia_ui::systems::ui_style_resolution_system(&mut app.world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut app.world);
     assert_eq!(read(&app.world), original);
     let rendered = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let observed = rendered.clone();

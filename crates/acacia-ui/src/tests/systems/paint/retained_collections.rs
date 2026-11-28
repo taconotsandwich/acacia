@@ -1,7 +1,7 @@
 use super::*;
-use crate::test_support::{Work, take};
-use crate::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
 use acacia_ui_api::{UiCollectionId, UiElementId};
+use acacia_ui_mount::test_support::{Work, take};
+use acacia_ui_mount::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
 
 pub(in crate::systems) const MARKUP: &str = r#"<html><head><style>
 html, body { margin:0; padding:0; width:100%; height:100%; }
@@ -55,7 +55,7 @@ pub(in crate::systems) fn fixture_with(markup: &str, count: i64) -> (World, acac
     let (mut world, entity) = input_canvas(markup, 800, 200);
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         (0..count).map(record).collect(),
@@ -81,7 +81,7 @@ pub(in crate::systems) fn replace_oldest(
     oldest: i64,
     count: i64,
 ) {
-    crate::apply_presentation_collection_diff(
+    acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(world, entity),
         collection(),
         &[
@@ -135,7 +135,10 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
         replace_oldest(&mut world, entity, oldest, 600);
         let state = canvas(&world, entity);
         assert!(state.resolve(kept).is_ok());
-        assert_eq!(state.resolve(retired), Err(crate::UiHandleRefusal::Stale));
+        assert_eq!(
+            state.resolve(retired),
+            Err(acacia_ui_mount::UiHandleRefusal::Stale)
+        );
         assert!(state.resolve(item(&state, oldest + 600)).is_ok());
     }
     let immediate = take();

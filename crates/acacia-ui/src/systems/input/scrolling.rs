@@ -23,15 +23,15 @@ use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
 
-use crate::action_stream::UiActionStream;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::frame::{PointerFrame, PointerFrames};
 use super::popup::PopupStack;
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
-use crate::systems::push_scroll;
+use acacia_ui_mount::systems::push_scroll;
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
 /// canvas. A host comes after the canvases mounted in it, and publishes what
@@ -391,7 +391,7 @@ pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<sc
 /// the bar of a box outside it, the pointer is on the popup, not on the bar.
 fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
     let view = state.view();
-    crate::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
+    acacia_ui_mount::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
         state.popups.iter().any(|popup| {
             super::focus::contains(view, popup.node, top)
                 && !super::focus::contains(view, popup.node, node)

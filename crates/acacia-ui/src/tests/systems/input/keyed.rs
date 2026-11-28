@@ -1,5 +1,7 @@
 use super::{UiDocumentStore, input_canvas};
-use crate::systems::tests::keyed::{fill, focus_key, focused_key, key, layout, markup, scroll};
+use acacia_ui_mount::test_support::systems::keyed::{
+    fill, focus_key, focused_key, key, layout, markup, scroll,
+};
 
 #[test]
 pub(in crate::systems) fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus()
@@ -30,7 +32,10 @@ pub(in crate::systems) fn keyed_focus_restores_the_local_control_after_recycling
             .unwrap();
         assert!(state.focused_node.is_none());
         assert_eq!(state.logical_focus.as_ref().unwrap().key, key(0));
-        assert_eq!(state.resolve(stale), Err(crate::UiHandleRefusal::Stale));
+        assert_eq!(
+            state.resolve(stale),
+            Err(acacia_ui_mount::UiHandleRefusal::Stale)
+        );
     }
     super::ui_input_system(&mut world);
     scroll(
@@ -59,7 +64,7 @@ pub(in crate::systems) fn keyed_focus_restores_the_local_control_after_recycling
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .unwrap();
-        crate::try_presentation_focus(
+        acacia_ui_mount::try_presentation_focus(
             state,
             None,
             canvas,
@@ -111,11 +116,11 @@ fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
         assert_eq!(focused_key(state), Some(key(expected)), "{input}");
         let list = state.element_handle("list").unwrap();
         assert_eq!(
-            crate::presentation_selected_key(state, list),
+            acacia_ui_mount::presentation_selected_key(state, list),
             Ok(Some(key(expected)))
         );
         assert_eq!(
-            crate::presentation_selected_index(state, list),
+            acacia_ui_mount::presentation_selected_index(state, list),
             Ok(Some(expected))
         );
         assert!(state.collections.projection(0).unwrap().items.len() <= 8);
@@ -139,7 +144,7 @@ pub(in crate::systems) fn keyed_multiple_selection_ranges_follow_logical_rows() 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
-        crate::presentation_selected_keys(state, state.element_handle("list").unwrap()),
+        acacia_ui_mount::presentation_selected_keys(state, state.element_handle("list").unwrap()),
         Ok(vec![key(0), key(1)])
     );
 }

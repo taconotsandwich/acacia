@@ -6,7 +6,7 @@ use std::ops::Range;
 use acacia_ui_api::UiCommandError;
 
 use super::*;
-use crate::test_support::take_counters;
+use acacia_ui_mount::test_support::take_counters;
 
 const DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -45,7 +45,7 @@ fn put(
         .get_mut(entity)
         .unwrap();
     let target = state.element_handle("f").unwrap();
-    crate::set_presentation_text_ranges(state, target, ranges)?;
+    acacia_ui_mount::set_presentation_text_ranges(state, target, ranges)?;
     take_counters();
     placeholder_frame(world);
     Ok(take_counters().get("ui.shape").copied().unwrap_or(0))

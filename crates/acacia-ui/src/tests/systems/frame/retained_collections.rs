@@ -2,7 +2,7 @@ use super::*;
 use crate::systems::paint::tests::retained_collections::{
     fixture, item, replace_oldest, settle, state_mut,
 };
-use crate::test_support::{Work, take};
+use acacia_ui_mount::test_support::{Work, take};
 
 #[path = "retained_collections/recycle.rs"]
 mod recycle;
@@ -23,7 +23,7 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     assert_ne!(fresh, old);
     assert_eq!(
         canvas(&world, entity).resolve(old),
-        Err(crate::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UiHandleRefusal::Stale)
     );
     assert!(canvas(&world, entity).resolve(kept).is_ok());
     let fresh_node = canvas(&world, entity).resolve(fresh).unwrap();

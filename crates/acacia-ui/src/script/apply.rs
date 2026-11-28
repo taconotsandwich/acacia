@@ -32,10 +32,10 @@ use acacia_ui_api::{
 use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, selection_key, wire_value};
-use crate::action_stream::UiActionStream;
-use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
-pub(super) use crate::presentation::element_owner as owner;
-use crate::presentation::{
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
+pub(super) use acacia_ui_mount::presentation::element_owner as owner;
+use acacia_ui_mount::presentation::{
     UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
     presentation_binding, presentation_hit_test, set_presentation_binding, set_presentation_class,
     try_presentation_close_popup, try_presentation_focus, try_presentation_open_popup,
@@ -77,7 +77,7 @@ pub(super) fn apply_commands(
     // its replacement. Publish the committed selection once, so consumers
     // do not turn that intermediate empty selection into an authoring action.
     for (&canvas, state) in store.iter_mut() {
-        crate::systems::selection_actions::flush(
+        acacia_ui_mount::systems::selection_actions::flush(
             state,
             stream.as_deref_mut(),
             canvas,

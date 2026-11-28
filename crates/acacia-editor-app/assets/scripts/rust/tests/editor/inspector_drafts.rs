@@ -41,7 +41,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     assert_ne!(after, before);
     assert!(after.contains("12.5"), "{after}");
     let source = position_source(&app, &thread, entity);
-    let displayed = acacia_ui::presentation_text(
+    let displayed = acacia_ui_mount::presentation_text(
         app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
         source.element,
     )
@@ -49,7 +49,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     type_field(&mut app, entity, &source, "not a number");
     submit_field(&mut app, entity, source.clone());
     assert_eq!(
-        acacia_ui::presentation_text(
+        acacia_ui_mount::presentation_text(
             app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
             source.element
         )
@@ -68,7 +68,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         after
     );
     assert_eq!(
-        acacia_ui::presentation_text(
+        acacia_ui_mount::presentation_text(
             app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
             source.element
         )
@@ -94,12 +94,12 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     );
     run_until_idle(&mut app);
     assert_eq!(
-        acacia_ui::presentation_binding(
+        acacia_ui_mount::presentation_binding(
             app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
             acacia_ui_api::UiBindingId::from_name("inspector-error"),
         )
         .unwrap(),
-        Some(acacia_ui::UiBindingValue::Text(String::new())),
+        Some(acacia_ui_mount::UiBindingValue::Text(String::new())),
         "undo must hide feedback for the rejected value's obsolete edit stamp"
     );
     app.shutdown().unwrap();
@@ -176,7 +176,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
             Some(node),
             "a click focuses the name"
         );
-        (field, acacia_ui::UiActionSource::new(document, node))
+        (field, acacia_ui_mount::UiActionSource::new(document, node))
     };
     type_field(&mut app, entity, &source, "Parked");
     thread
@@ -191,7 +191,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         let document = store.get(entity).unwrap();
         assert_eq!(document.focused_node, None, "the field blurs");
         assert_eq!(
-            acacia_ui::presentation_text(document, field).unwrap(),
+            acacia_ui_mount::presentation_text(document, field).unwrap(),
             target.name
         );
     }
@@ -233,7 +233,7 @@ fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("inspector-name").unwrap();
-        acacia_ui::presentation_text(document, field).unwrap()
+        acacia_ui_mount::presentation_text(document, field).unwrap()
     };
     let name = shown(&app);
     let point = menus::point(&app, entity, "inspector-name", None);

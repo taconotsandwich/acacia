@@ -5,7 +5,7 @@
 // leaves focus where it was.
 
 use super::*;
-use crate::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UiPopupBehavior;
 
 /// One of each kind of thing a press can land on, down the left of the canvas,
 /// a plain box at the top right and bare body under it. `#menu` is written

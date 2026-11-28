@@ -1,10 +1,6 @@
 mod select_options {
     use super::*;
-    use crate::{
-        presentation_selected_index, presentation_selected_key, set_presentation_binding,
-        set_presentation_selected_index, set_presentation_selected_key, UiBindingValue,
-        UiSelectionKey,
-    };
+    use acacia_ui_mount::{presentation_selected_index, presentation_selected_key, set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UiBindingValue, UiSelectionKey};
     use acacia_ui_api::{UiBindingId, UiCommandError};
 
     const PAGE: &str = r#"<html><head><style>
@@ -15,7 +11,7 @@ option { width: 100px; height: 20px; }
 option:active { background-color: red; }
 </style></head><body><select id="pick" data-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;
 
-    fn selection(world: &World, canvas: acacia_core::Entity) -> crate::MountedSelection {
+    fn selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::MountedSelection {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(canvas).unwrap();
         state
@@ -210,17 +206,17 @@ option:active { background-color: red; }
             .semantics()
             .get(state.element_handle("pick").unwrap())
             .unwrap();
-        assert_eq!(pick.role, crate::UiSemanticRole::ComboBox);
+        assert_eq!(pick.role, acacia_ui_mount::UiSemanticRole::ComboBox);
         assert_eq!(pick.state.expanded, Some(true));
         assert_eq!(
             pick.value,
-            crate::UiSemanticValue::Text("Alpha, Charlie".into())
+            acacia_ui_mount::UiSemanticValue::Text("Alpha, Charlie".into())
         );
         let option = state
             .semantics()
             .get(state.element_handle("c").unwrap())
             .unwrap();
-        assert_eq!(option.role, crate::UiSemanticRole::Option);
+        assert_eq!(option.role, acacia_ui_mount::UiSemanticRole::Option);
         assert!(option.state.selected);
         assert!(option.actions.invoke);
     }

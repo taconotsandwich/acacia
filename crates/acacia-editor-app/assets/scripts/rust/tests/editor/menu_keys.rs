@@ -113,7 +113,7 @@ fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<St
         .find(|row| {
             matches!(
                 row.field(acacia_ui_api::UiCollectionFieldId::from_name("class")),
-                Some(acacia_ui::UiBindingValue::Text(class)) if class == "current"
+                Some(acacia_ui_mount::UiBindingValue::Text(class)) if class == "current"
             )
         })
         .map(|row| format!("{:?}", row.key))

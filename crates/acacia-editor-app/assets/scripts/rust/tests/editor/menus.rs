@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui::UiSelectionKey;
+use acacia_ui_mount::UiSelectionKey;
 use acacia_window::WindowMenus;
 
 pub(super) fn point(
@@ -18,7 +18,7 @@ pub(super) fn point(
                 .unwrap()
         })
         .unwrap_or(element);
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -140,7 +140,7 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
                 .view()
                 .is_open_popup(document.resolve(popup).unwrap())
         );
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, popup).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, popup).unwrap();
         assert!(rect.x > source[0]);
     }
     // Below the File menu and beside its World submenu: away from both.
@@ -242,7 +242,7 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let button = document.element_handle("menu-file-open").unwrap();
-        acacia_ui::presentation_element_rect(&app.world, document, button)
+        acacia_ui_mount::presentation_element_rect(&app.world, document, button)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     };
     assert!(menu_bar_shown(&app), "the main window shows the menu bar");

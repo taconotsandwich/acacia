@@ -1,5 +1,5 @@
-use crate::MountedUiInstance;
 use acacia_ui_api::UiFocusDirection;
+use acacia_ui_mount::MountedUiInstance;
 
 pub(super) enum Navigation {
     Focus(Option<u32>),
@@ -16,7 +16,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
         return None;
     }
     state.nodes[root as usize].item_expanded?;
-    let coordinates = crate::systems::coordinates::absolute_node_coordinates(
+    let coordinates = acacia_ui_mount::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,
@@ -44,7 +44,7 @@ pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
         .clone()
         .expect("projected row");
     let element = state.collection_views[view].element;
-    crate::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
+    acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
         .unwrap_or(false)
         .then_some(!expanded)
 }
@@ -76,8 +76,12 @@ pub(super) fn navigate(
     if (direction == UiFocusDirection::Right && !expanded && child.is_some())
         || (direction == UiFocusDirection::Left && expanded)
     {
-        let _ =
-            crate::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded);
+        let _ = acacia_ui_mount::set_presentation_tree_expanded(
+            state,
+            state.identify(element),
+            &key,
+            !expanded,
+        );
         return Some(Navigation::Expanded(root, !expanded));
     }
     let target = if direction == UiFocusDirection::Right {

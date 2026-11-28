@@ -57,7 +57,7 @@ fn open_host_modal(world: &mut World, host: acacia_core::Entity) -> u32 {
             menu,
             UiPopupAnchor::Point([0.0, 0.0]),
             BELOW,
-            crate::UiPopupBehavior::modal(),
+            acacia_ui_mount::UiPopupBehavior::modal(),
         );
     settle(world);
     menu

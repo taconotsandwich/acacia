@@ -165,7 +165,7 @@ impl Fields {
             let color = row.swatch_color;
             commands.set(
                 element,
-                acacia_ui::longhand_id("background-color").unwrap(),
+                acacia_ui_style::longhand_id("background-color").unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::Color(
                     [color.red, color.green, color.blue, color.alpha]
                         .map(|channel| f32::from(channel) / 255.0),

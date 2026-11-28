@@ -18,8 +18,12 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let retired = item(&canvas(&world, entity), 0);
     let node = canvas(&world, entity).resolve(retired).unwrap();
     let layout = canvas(&world, entity).nodes[node as usize].taffy_node;
-    crate::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![])
-        .unwrap();
+    acacia_ui_mount::replace_presentation_collection(
+        state_mut(&mut world, entity),
+        collection(),
+        vec![],
+    )
+    .unwrap();
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).style(node).display,
@@ -27,7 +31,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
         "the free copy has settled its closed visibility gate"
     );
     take();
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1)],
@@ -37,7 +41,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     assert_eq!(canvas(&world, entity).resolve(fresh), Ok(node));
     assert_eq!(
         canvas(&world, entity).resolve(retired),
-        Err(crate::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UiHandleRefusal::Stale)
     );
     settle(&mut world);
     let work = take();
@@ -56,7 +60,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let state = canvas(&world, entity);
     assert_eq!(state.nodes[node as usize].taffy_node, layout);
     assert_ne!(state.style(node).display, acacia_ui_style::Display::None);
-    let rect = crate::presentation_element_rect(&world, &state, fresh).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&world, &state, fresh).unwrap();
     assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0);
     let point = [
         rect.x + rect.width.get() / 2.0,

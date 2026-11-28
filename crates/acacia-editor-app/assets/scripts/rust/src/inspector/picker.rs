@@ -215,7 +215,7 @@ impl Picker {
         for (name, value) in [("width", size[0]), ("height", size[1])] {
             commands.set(
                 popup,
-                acacia_ui::longhand_id(name).unwrap(),
+                acacia_ui_style::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::px(value),
                 )),

@@ -15,9 +15,9 @@ fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui::UICanvas>("UICanvas");
-    world.insert_resource(acacia_ui::UiDocumentStore::new());
-    world.insert_resource(acacia_ui::UiActionStream::new());
+    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
+    world.insert_resource(acacia_ui_mount::UiActionStream::new());
     world
 }
 
@@ -100,7 +100,7 @@ fn canvas_add_get_set_round_trips_target_camera() {
 
         let mut data = default_ffi_canvas();
         data.document_id = [3; 16];
-        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
+        data.render_mode = render_mode_to_u8(acacia_ui_mount::RenderMode::ScreenSpaceCamera);
         data.sort_order = 7;
         data.target_camera = FfiEntity::from(camera_entity).0;
 
@@ -115,7 +115,7 @@ fn canvas_add_get_set_round_trips_target_camera() {
         let status = acacia_ui_canvas_set(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceOverlay);
+        data.render_mode = render_mode_to_u8(acacia_ui_mount::RenderMode::ScreenSpaceOverlay);
         let status = acacia_ui_canvas_set(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::Ok);
 
@@ -132,7 +132,7 @@ fn canvas_add_rejects_screen_space_camera_without_target_camera() {
         let canvas_entity = scope.with_mut(|world| world.spawn());
         let mut data = default_ffi_canvas();
         data.document_id = [4; 16];
-        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
+        data.render_mode = render_mode_to_u8(acacia_ui_mount::RenderMode::ScreenSpaceCamera);
 
         let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -147,7 +147,7 @@ fn canvas_add_rejects_world_space_without_world_placement() {
         let canvas_entity = scope.with_mut(|world| world.spawn());
         let mut data = default_ffi_canvas();
         data.document_id = [5; 16];
-        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::WorldSpace);
+        data.render_mode = render_mode_to_u8(acacia_ui_mount::RenderMode::WorldSpace);
 
         let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -162,7 +162,7 @@ fn canvas_add_get_round_trips_constant_physical_size() {
         let canvas_entity = scope.with_mut(|world| world.spawn());
         let mut data = default_ffi_canvas();
         data.document_id = [6; 16];
-        data.scale_mode = scale_mode_to_u8(acacia_ui::CanvasScaleMode::ConstantPhysicalSize);
+        data.scale_mode = scale_mode_to_u8(acacia_ui_mount::CanvasScaleMode::ConstantPhysicalSize);
 
         let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::Ok);

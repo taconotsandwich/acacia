@@ -1,7 +1,7 @@
 use super::*;
-use crate::systems::tests::draw_list::{DOC, LIME, RED, WHITE, item, replace};
-use crate::{UiDrawItem, presentation_draw_list};
 use acacia_ui_api::UiDrawKind;
+use acacia_ui_mount::test_support::systems::draw_list::{DOC, LIME, RED, WHITE, item, replace};
+use acacia_ui_mount::{UiDrawItem, presentation_draw_list};
 
 /// Shapes paint in the order the script handed them over, from the element's
 /// own top left, and text is set in the atlas and painted over them.
@@ -73,7 +73,7 @@ pub(in crate::systems) fn draw_list_text_follows_the_element_font() {
         let state = store.get_mut(entity).unwrap();
         let element = state.element_handle("draw").unwrap();
         assert_eq!(
-            crate::set_presentation_class(state, element, "bold", true),
+            acacia_ui_mount::set_presentation_class(state, element, "bold", true),
             Ok(true)
         );
     }

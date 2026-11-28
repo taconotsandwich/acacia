@@ -20,8 +20,8 @@ use super::arena::UiMessageArena;
 use super::commands::UiPresentationCommands;
 use super::project::{mount_marks, project};
 use super::snapshot::{UiPresentationSnapshot, UiScriptCommandResults};
-use crate::action_stream::UiActionStream;
-use crate::mounted::UiDocumentStore;
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::mounted::UiDocumentStore;
 
 /// Publish the actions the stream has produced since this consumer last read
 /// it, as ECS events a script reads in the same frame.
@@ -32,7 +32,7 @@ use crate::mounted::UiDocumentStore;
 /// input has published, puts exactly this frame's actions in front of every
 /// reader that runs after it.
 pub fn ui_script_action_publish_system(world: &mut World) {
-    crate::systems::selection_actions::flush_world(world);
+    acacia_ui_mount::systems::selection_actions::flush_world(world);
     if world.events().read_queue::<UiActionEvent>().is_none() {
         return;
     }
@@ -217,7 +217,7 @@ fn take_commands(world: &World) -> Option<(Vec<UiPresentationCommand>, UiMessage
 /// and moved no mount keeps the documents it already published rather than
 /// projecting them again.
 pub fn ui_script_snapshot_system(world: &mut World) {
-    crate::systems::selection_actions::flush_world(world);
+    acacia_ui_mount::systems::selection_actions::flush_world(world);
     let (results, mut arena, reads) = world
         .resources()
         .borrow_mut::<UiScriptCommandResults>()

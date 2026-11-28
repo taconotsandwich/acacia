@@ -22,9 +22,9 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::Transform;
 
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
-use crate::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
-use crate::systems::mount::MountLayers;
+use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
+use acacia_ui_mount::systems::mount::MountLayers;
 
 use super::builder::DrawListBuilder;
 use super::paint_node_cached;

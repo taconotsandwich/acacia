@@ -17,18 +17,24 @@ use acacia_ui_api::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use crate::action_stream::UiActionStream;
-use crate::mounted::UiDocumentStore;
 use crate::script::tests::*;
 use crate::script::*;
-use crate::systems::{
-    UICanvasBuildConfig, UiFrameContext, build_canvas_state_from_doc,
-    ui_action_stream_begin_frame_system, ui_frame_context_system, ui_input_system,
-    ui_layout_system, ui_style_resolution_system, ui_text_shaping_system,
-};
-use crate::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use {
+    crate::systems::ui_input_system,
+    acacia_ui_mount::systems::{
+        UiFrameContext,
+        canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc},
+        layout::ui_layout_system,
+        style::ui_style_resolution_system,
+        text::ui_text_shaping_system,
+        ui_action_stream_begin_frame_system, ui_frame_context_system,
+    },
+};
 
 include!("commands.rs");
 include!("scroll.rs");
@@ -61,7 +67,7 @@ fn world(html: &str) -> (World, Entity) {
 
 /// A world holding one canvas at `sort_order`, before any frame has run.
 fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
-    let document = crate::tests::document(html);
+    let document = acacia_ui_mount::test_support::document(html);
     let state = build_canvas_state_from_doc(
         &document,
         None,
@@ -113,7 +119,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
 /// Mount a second canvas on the same window, above or below the first
 /// depending on `sort_order`.
 fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
-    let document = crate::tests::document(html);
+    let document = acacia_ui_mount::test_support::document(html);
     let state = build_canvas_state_from_doc(
         &document,
         None,
@@ -155,12 +161,12 @@ fn frame(world: &mut World) {
     // A script's `Update` runs here: it reads the actions just published and
     // writes into the queue the next pass takes.
     ui_script_command_system(world);
-    crate::systems::ui_popup_state_system(world);
+    acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     ui_style_resolution_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);
-    crate::systems::ui_popup_placement_system(world);
-    crate::systems::ui_semantics_system(world);
+    acacia_ui_mount::systems::popup::ui_popup_placement_system(world);
+    acacia_ui_mount::systems::semantics::ui_semantics_system(world);
     ui_script_snapshot_system(world);
 }
 

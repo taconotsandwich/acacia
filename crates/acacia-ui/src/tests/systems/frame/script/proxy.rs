@@ -97,7 +97,7 @@ fn a_write_recorded_by_a_proxy_changes_the_world_once_applied() {
     assert_eq!(recorded.len(), 1);
     assert!(proxy.take_recorded().is_empty(), "a batch is handed over once");
     let text = |world: &World| {
-        crate::presentation_text(
+        acacia_ui_mount::presentation_text(
             world.resource::<UiDocumentStore>().get(canvas).unwrap(),
             note,
         )
@@ -179,7 +179,7 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
 
     // Retirement on the owner is retirement on the proxy: once the stream no
     // longer serves the first frame, neither does the proxy.
-    for _ in 0..crate::action_stream::UI_RETAINED_ACTION_FRAMES {
+    for _ in 0..acacia_ui_mount::action_stream::UI_RETAINED_ACTION_FRAMES {
         frame(&mut world);
     }
     push_click(&mut world, canvas, go);
@@ -221,7 +221,7 @@ fn an_action_after_a_quiet_stretch_reaches_the_reader_that_kept_up() {
     // holding its action retire while the presented canvas stays quiet.
     let other_go = element(&world, other, "go");
     push_click(&mut world, other, other_go);
-    for _ in 0..=crate::action_stream::UI_RETAINED_ACTION_FRAMES {
+    for _ in 0..=acacia_ui_mount::action_stream::UI_RETAINED_ACTION_FRAMES {
         if let Some(forward) = forwarder.forward(&world) {
             proxy.receive(forward);
         }

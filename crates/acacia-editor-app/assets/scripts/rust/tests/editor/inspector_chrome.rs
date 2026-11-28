@@ -9,8 +9,8 @@ fn binding(
     app: &App,
     entity: acacia_core::Entity,
     name: &str,
-) -> Option<acacia_ui::UiBindingValue> {
-    acacia_ui::presentation_binding(
+) -> Option<acacia_ui_mount::UiBindingValue> {
+    acacia_ui_mount::presentation_binding(
         app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
         acacia_ui_api::UiBindingId::from_name(name),
     )
@@ -19,7 +19,7 @@ fn binding(
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
@@ -100,7 +100,7 @@ pub(super) fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &s
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let filter = document.element_handle("component-filter").unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(filter).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(filter).unwrap())
     };
     type_field(app, entity, &source, text);
 }
@@ -111,7 +111,7 @@ fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<Ui
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
         document.element_handle("component-options").unwrap(),
-        &acacia_ui::UiSelectionKey::Text(key.into()),
+        &acacia_ui_mount::UiSelectionKey::Text(key.into()),
         "component-option",
     )
 }
@@ -130,7 +130,9 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-title"),
-        Some(acacia_ui::UiBindingValue::Text("Multiple Nodes".into()))
+        Some(acacia_ui_mount::UiBindingValue::Text(
+            "Multiple Nodes".into()
+        ))
     );
     for (name, value) in [
         ("inspector-name-readonly", true),
@@ -139,7 +141,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     ] {
         assert_eq!(
             binding(&app, entity, name),
-            Some(acacia_ui::UiBindingValue::Boolean(value)),
+            Some(acacia_ui_mount::UiBindingValue::Boolean(value)),
             "{name}"
         );
     }
@@ -155,7 +157,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-empty"),
-        Some(acacia_ui::UiBindingValue::Boolean(true))
+        Some(acacia_ui_mount::UiBindingValue::Boolean(true))
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -532,7 +534,7 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
     hierarchy_rows::type_text(&mut app, "New");
     {
         let store = app.world.resource::<UiDocumentStore>();
-        let text = acacia_ui::presentation_text(store.get(entity).unwrap(), name).unwrap();
+        let text = acacia_ui_mount::presentation_text(store.get(entity).unwrap(), name).unwrap();
         assert_eq!(text, renamed);
     }
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);

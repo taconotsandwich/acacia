@@ -163,7 +163,7 @@ fn a_popup_the_host_opens_over_a_mounted_canvas_takes_the_press_first() {
             menu,
             UiPopupAnchor::Element(cover),
             BELOW,
-            crate::UiPopupBehavior::default(),
+            acacia_ui_mount::UiPopupBehavior::default(),
         );
     settle(&mut world);
     assert_eq!(

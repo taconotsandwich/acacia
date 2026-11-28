@@ -111,7 +111,7 @@ fn item(
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -120,7 +120,7 @@ fn item(
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
@@ -132,7 +132,8 @@ fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::Ui
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let canvas = document.element_handle("graph-canvas").unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, canvas).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, canvas).unwrap();
         (canvas, [rect.x + rect.width.get() - 30.0, rect.y + 35.0])
     };
     click_at(app, point);
@@ -175,7 +176,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, property).as_deref(),
+            acacia_ui_mount::presentation_text(document, property).as_deref(),
             Ok("0.5")
         );
         let slider = item(
@@ -186,21 +187,23 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
             "graph-property-slider",
         );
         for element in [source_node, slider, wire, minimap] {
-            assert!(acacia_ui::presentation_visible(document, element).unwrap());
+            assert!(acacia_ui_mount::presentation_visible(document, element).unwrap());
         }
-        let canvas = acacia_ui::presentation_element_rect(
+        let canvas = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
             document.element_handle("graph-canvas").unwrap(),
         )
         .unwrap();
-        let node = acacia_ui::presentation_element_rect(&app.world, document, source_node).unwrap();
+        let node =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
         assert!(
             (node.x - canvas.x - 50.0).abs() < 2.0,
             "{node:?}, {canvas:?}"
         );
         assert!((node.width.get() - 216.0).abs() < 2.0, "{node:?}");
-        let map = acacia_ui::presentation_element_rect(&app.world, document, minimap).unwrap();
+        let map =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, minimap).unwrap();
         assert!(map.width.get() > 0.0 && map.width.get() < 160.0);
     }
     thread
@@ -215,7 +218,8 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = acacia_ui::presentation_element_rect(&app.world, document, source_node).unwrap();
+        let node =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
         assert!((node.width.get() - 108.0).abs() < 2.0, "{node:?}");
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -248,7 +252,7 @@ fn graph_controls_rebind_after_document_reload() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui::presentation_text(document, property).as_deref(),
+        acacia_ui_mount::presentation_text(document, property).as_deref(),
         Ok("0.5")
     );
     assert_eq!(std::fs::read(&source).unwrap(), before);

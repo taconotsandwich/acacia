@@ -7,8 +7,9 @@ use acacia_graph_view::{
     GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer,
 };
 use acacia_loader::AssetServer;
-use acacia_ui::{
-    UICanvas, UiActionPayloadData, UiActionStream, UiDocumentStore, UiEventId, UiEventPhase,
+use {
+    acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase},
+    acacia_ui_mount::{UICanvas, UiActionStream, UiDocumentStore},
 };
 
 use crate::{GraphViewUi, project_graph_view, register_graph_view_descriptor};
@@ -19,7 +20,7 @@ const MAX_ZOOM: f32 = 32.0;
 struct GraphViewUiSystemsRegistered;
 
 /// Installs immutable GraphView asset loading and its ordinary Acacia UI
-/// projection. Add this plugin after [`acacia_ui::UiPlugin`].
+/// projection. Add this plugin after `UiPlugin`.
 pub struct GraphViewUiPlugin;
 
 impl Plugin for GraphViewUiPlugin {
@@ -153,7 +154,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
 }
 
 fn interaction_target(
-    state: &acacia_ui::MountedUiInstance,
+    state: &acacia_ui_mount::MountedUiInstance,
     surface: &GraphViewUi,
     mut index: u32,
 ) -> Option<InteractionTarget> {

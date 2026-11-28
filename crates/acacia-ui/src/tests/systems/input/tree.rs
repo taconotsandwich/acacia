@@ -1,5 +1,5 @@
 use super::{UiDocumentStore, input_canvas, tap_key, ui_layout_system, ui_style_resolution_system};
-use crate::systems::tests::tree::{MARKUP, fill, key};
+use acacia_ui_mount::test_support::systems::tree::{MARKUP, fill, key};
 
 #[test]
 fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
@@ -19,11 +19,11 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         let state = store.get(entity).unwrap();
         let tree = state.element_handle("tree").unwrap();
         assert_eq!(
-            crate::presentation_selected_keys(state, tree),
+            acacia_ui_mount::presentation_selected_keys(state, tree),
             Ok(vec![key(1)])
         );
         assert_eq!(
-            crate::presentation_tree_expanded(state, tree, &key(1)),
+            acacia_ui_mount::presentation_tree_expanded(state, tree, &key(1)),
             Ok(false)
         );
     }
@@ -35,11 +35,11 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         let state = store.get(entity).unwrap();
         let tree = state.element_handle("tree").unwrap();
         assert_eq!(
-            crate::presentation_selected_keys(state, tree),
+            acacia_ui_mount::presentation_selected_keys(state, tree),
             Ok(vec![key(4)])
         );
         assert_eq!(
-            crate::presentation_tree_expanded(state, tree, &key(1)),
+            acacia_ui_mount::presentation_tree_expanded(state, tree, &key(1)),
             Ok(false)
         );
     }
@@ -49,7 +49,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            crate::presentation_tree_expanded(
+            acacia_ui_mount::presentation_tree_expanded(
                 state,
                 state.element_handle("tree").unwrap(),
                 &key(1)
@@ -59,14 +59,16 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         );
     }
     for expanded in [true, false] {
-        let cursor = world.resource::<crate::UiActionStream>().next_cursor();
+        let cursor = world
+            .resource::<acacia_ui_mount::UiActionStream>()
+            .next_cursor();
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            crate::presentation_tree_expanded(
+            acacia_ui_mount::presentation_tree_expanded(
                 state,
                 state.element_handle("tree").unwrap(),
                 &key(1)
@@ -74,12 +76,15 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
             Ok(expanded)
         );
         assert_eq!(
-            crate::presentation_selected_keys(state, state.element_handle("tree").unwrap()),
+            acacia_ui_mount::presentation_selected_keys(
+                state,
+                state.element_handle("tree").unwrap()
+            ),
             Ok(vec![key(4)]),
             "folding must preserve the selected record"
         );
         let bytes = world
-            .resource::<crate::UiActionStream>()
+            .resource::<acacia_ui_mount::UiActionStream>()
             .read(acacia_ui_api::UiActionCursor::new(cursor), Some(entity))
             .unwrap();
         let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
@@ -121,7 +126,7 @@ fn tree_touch_disclosure_uses_the_transformed_gutter() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            crate::presentation_tree_expanded(
+            acacia_ui_mount::presentation_tree_expanded(
                 state,
                 state.element_handle("tree").unwrap(),
                 &key(1)
@@ -132,7 +137,7 @@ fn tree_touch_disclosure_uses_the_transformed_gutter() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
-        crate::presentation_selected_keys(state, state.element_handle("tree").unwrap()),
+        acacia_ui_mount::presentation_selected_keys(state, state.element_handle("tree").unwrap()),
         Ok(vec![key(1)])
     );
 }
@@ -170,7 +175,11 @@ pub(in crate::systems) fn tree_keyboard_expands_and_navigates_the_hierarchy() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
-        crate::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
+        acacia_ui_mount::presentation_tree_expanded(
+            state,
+            state.element_handle("tree").unwrap(),
+            &key(1)
+        ),
         Ok(false)
     );
 }

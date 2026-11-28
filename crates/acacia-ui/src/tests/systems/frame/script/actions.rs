@@ -7,13 +7,13 @@ use acacia_ui_api::{
     UiPropertyId,
 };
 
-use crate::action_stream::UI_RETAINED_ACTION_FRAMES;
+use acacia_ui_mount::action_stream::UI_RETAINED_ACTION_FRAMES;
 
 /// Report one action on the stream the way the input pass reports one.
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
     let pushed = world.resource_mut::<UiActionStream>().push(
         canvas,
-        crate::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: source,
             ..Default::default()
@@ -34,7 +34,7 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
         .expect("the frame arena holds the text");
     let pushed = stream.push(
         canvas,
-        crate::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: source,
             ..Default::default()
@@ -65,13 +65,13 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     let text = stream.push_text("new value").unwrap();
     assert!(stream.push(
         canvas,
-        crate::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: 0,
             element: source,
             authored_id: "field-value".to_owned(),
             collection: Some((
                 source,
-                crate::UiSelectionKey::Text("row-before-recycle".to_owned())
+                acacia_ui_mount::UiSelectionKey::Text("row-before-recycle".to_owned())
             )),
             ..Default::default()
         },

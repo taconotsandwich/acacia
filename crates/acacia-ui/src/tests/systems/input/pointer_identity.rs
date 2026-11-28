@@ -44,7 +44,7 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
 }
 
 /// The pointer facts one published action carries.
-fn pointer_facts(record: &crate::action_stream::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
+fn pointer_facts(record: &acacia_ui_mount::action_stream::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
     match record.event.payload.data() {
         Ok(UiActionPayloadData::Pointer(facts)) => facts,
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),

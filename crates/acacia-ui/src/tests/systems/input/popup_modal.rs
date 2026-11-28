@@ -9,7 +9,7 @@
 // things, so what is pinned here is the three things rather than two widgets.
 // -----------------------------------------------------------------------
 
-use crate::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UiPopupBehavior;
 
 /// `#opener` and `#field` are the two focusable boxes a popup opens against.
 /// `#dialog` and `#menu` are written parked out of the way, because a closed

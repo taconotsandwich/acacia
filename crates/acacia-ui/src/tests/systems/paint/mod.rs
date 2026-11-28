@@ -3,9 +3,9 @@
 
 use super::build_nine_slice;
 use super::geometry::line_text_offset_x;
-use crate::systems::tests::*;
 use crate::systems::*;
-use crate::tests::{number_value, px_value};
+use acacia_ui_mount::test_support::systems::*;
+use acacia_ui_mount::test_support::{number_value, px_value};
 
 mod grid_placement;
 mod stacking_tests;

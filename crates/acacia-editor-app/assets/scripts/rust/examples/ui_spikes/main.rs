@@ -34,10 +34,10 @@ use acacia_editor_ui::{dock::EditorDock, profiler::EditorProfiler};
 use acacia_profiler::{
     FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
 };
-use acacia_ui::{UiCollectionId, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames};
 use std::time::Instant;
 use support::{host_frame, run_until_idle, service_fixture_with};
+use {acacia_ui_api::UiCollectionId, acacia_ui_mount::UiDocumentStore};
 
 /// Frames dropped from the front of a window, which settle the move into it.
 /// The transition keeps them: they are what it measures.
@@ -133,7 +133,7 @@ impl Session {
         let element = document
             .element_handle(target.element())
             .expect("the interaction target exists");
-        let rect = acacia_ui::presentation_element_rect(&self.app.world, document, element)
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("the interaction target has a layout");
         let [x, y] = [
             rect.x + rect.width.get() / 2.0,
@@ -442,7 +442,7 @@ fn exercise(project: Option<&std::path::Path>, measured: bool) -> Vec<WindowRepo
         let document = store
             .get(session.canvas)
             .expect("the editor document is mounted");
-        let rows = acacia_ui::presentation_collection(
+        let rows = acacia_ui_mount::presentation_collection(
             document,
             UiCollectionId::from_name("profiler-frames"),
         )

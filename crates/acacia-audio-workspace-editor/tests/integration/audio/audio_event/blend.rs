@@ -3,8 +3,8 @@
 //! line the panel draws.
 
 use super::*;
-use acacia_ui::{UiBindingValue, presentation_binding};
 use acacia_ui_api::UiBindingId;
+use acacia_ui_mount::{UiBindingValue, presentation_binding};
 
 const NAME: &str = "blend-layer-name";
 const POINT: &str = "blend-point-1";

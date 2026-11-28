@@ -101,7 +101,7 @@ fn a_fields_tooltip_shows_on_its_label() {
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
@@ -226,7 +226,8 @@ fn a_ranged_arrays_elements_slide_their_values() {
     let range = part(&app, "field-range");
     {
         let store = app.world.resource::<UiDocumentStore>();
-        let shown = acacia_ui::presentation_visible(store.get(entity).unwrap(), range).unwrap();
+        let shown =
+            acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), range).unwrap();
         assert!(shown, "the element row shows a slider");
     }
     let slider = rect(&app, entity, range);

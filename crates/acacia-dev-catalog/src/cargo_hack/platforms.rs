@@ -268,6 +268,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-tween"
         | "acacia-tween-ffi"
         | "acacia-ui"
+        | "acacia-ui-mount"
         | "acacia-ui-ffi"
         | "acacia-ui-api"
         | "acacia-ui-controls"

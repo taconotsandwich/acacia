@@ -186,7 +186,7 @@ fn shown(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> bool {
         id,
     );
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn offered(app: &App, entity: acacia_core::Entity, value: &str) -> bool {
@@ -195,7 +195,7 @@ fn offered(app: &App, entity: acacia_core::Entity, value: &str) -> bool {
     document
         .collection_item_handle(
             document.element_handle("field-options").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(format!("value\n{value}")),
+            &acacia_ui_mount::UiSelectionKey::Text(format!("value\n{value}")),
             "field-option",
         )
         .is_some()

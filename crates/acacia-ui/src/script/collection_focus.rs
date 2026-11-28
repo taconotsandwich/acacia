@@ -12,6 +12,13 @@ pub(super) fn focus(
     let state = store
         .get_mut(canvas)
         .ok_or(UiCommandError::UnknownElement)?;
-    crate::try_presentation_collection_focus(state, stream, canvas, args.element, &key, local_id)
-        .map(|element| UiCommandResultValue::new(UiCommandResultValueData::Element(element)))
+    acacia_ui_mount::try_presentation_collection_focus(
+        state,
+        stream,
+        canvas,
+        args.element,
+        &key,
+        local_id,
+    )
+    .map(|element| UiCommandResultValue::new(UiCommandResultValueData::Element(element)))
 }

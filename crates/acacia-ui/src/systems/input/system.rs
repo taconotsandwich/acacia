@@ -11,7 +11,7 @@ use super::*;
 /// bounded by the window it arrived on rather than by a check each canvas
 /// remembers to make.
 pub fn ui_input_system(world: &mut World) {
-    crate::systems::selection_actions::flush_world(world);
+    acacia_ui_mount::systems::selection_actions::flush_world(world);
     // A host assembled without the UI plugin -- a test world, an adapter that
     // mounts a store by hand -- still routes pointers, and a pointer routed is
     // a pointer that can be captured, so the book it is captured in is the
@@ -29,7 +29,7 @@ pub fn ui_input_system(world: &mut World) {
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |time| time.total_secs());
 
-    let order = crate::systems::mount::routing_order(world);
+    let order = acacia_ui_mount::systems::mount::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
     for (window, canvases) in &order {
         if let Some(answer) = route_window(world, &frame_context, *window, canvases, now) {
@@ -74,7 +74,7 @@ pub fn ui_input_system(world: &mut World) {
         window::sync_window_cursor(world, answer.window, &answer.cursor);
     }
     request_tooltip_frame(world, now);
-    crate::systems::selection_actions::flush_world(world);
+    acacia_ui_mount::systems::selection_actions::flush_world(world);
 }
 
 /// Ask for the frame the earliest waiting tooltip opens on.

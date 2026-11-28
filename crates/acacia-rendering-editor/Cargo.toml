@@ -27,7 +27,7 @@ host = [
 ]
 rendering3d-test-support = ["test-support", "dep:acacia-light3d", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d"]
 rendering2d-test-support = ["test-support", "dep:acacia-render2d", "acacia-editor-test-support/rendering2d-fixtures"]
-ui-test-support = ["test-support", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
+ui-test-support = ["test-support", "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
 tilemap-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-tilemap", "acacia-tilemap/render", "acacia-editor-test-support/tilemap-fixtures"]
 tilemap3d-test-support = ["test-support", "rendering3d-test-support", "dep:acacia-tilemap", "acacia-tilemap/tilemap3d"]
 terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-terrain", "acacia-terrain/render-2d"]
@@ -76,6 +76,7 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

@@ -13,7 +13,11 @@ fn texture_world() -> (World, u64) {
     (world, texture)
 }
 
-fn show(canvas: acacia_core::Entity, element: acacia_ui::UiElementId, texture: u64) -> StatusCode {
+fn show(
+    canvas: acacia_core::Entity,
+    element: acacia_ui_api::UiElementId,
+    texture: u64,
+) -> StatusCode {
     acacia_ui_element_render_texture_set(
         FfiEntity::from(canvas),
         element.slot,
@@ -25,10 +29,10 @@ fn show(canvas: acacia_core::Entity, element: acacia_ui::UiElementId, texture: u
 fn shown(
     world: &World,
     canvas: acacia_core::Entity,
-    element: acacia_ui::UiElementId,
-) -> Option<acacia_ui::UiElementImage> {
+    element: acacia_ui_api::UiElementId,
+) -> Option<acacia_ui_mount::UiElementImage> {
     world
-        .get_resource::<acacia_ui::UiElementImages>()
+        .get_resource::<acacia_ui_mount::UiElementImages>()
         .and_then(|images| images.image(canvas, element))
 }
 
@@ -41,7 +45,7 @@ fn element_render_texture_set_shows_a_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui::UiElementImage::RenderTexture(texture))
+                Some(acacia_ui_mount::UiElementImage::RenderTexture(texture))
             );
         });
 
@@ -56,7 +60,7 @@ fn element_render_texture_set_refuses_what_it_cannot_show() {
     let (mut world, texture) = texture_world();
     enter_world(&mut world, |scope| {
         let (canvas, _, element) = scope.with_mut(mount_test_document);
-        let stale = acacia_ui::UiElementId::new(element.slot, element.generation + 1);
+        let stale = acacia_ui_api::UiElementId::new(element.slot, element.generation + 1);
         let plain = scope.with_mut(|world| world.spawn());
         for (target, element, bits, why) in [
             (
@@ -88,7 +92,7 @@ fn element_render_texture_set_without_a_world_is_an_internal_error() {
     assert_eq!(
         show(
             acacia_core::Entity::new(1, 1),
-            acacia_ui::UiElementId::new(1, 1),
+            acacia_ui_api::UiElementId::new(1, 1),
             0
         ),
         StatusCode::InternalError
@@ -124,7 +128,7 @@ fn runtime_texture(
 
 fn show_texture(
     canvas: acacia_core::Entity,
-    element: acacia_ui::UiElementId,
+    element: acacia_ui_api::UiElementId,
     texture: u64,
 ) -> StatusCode {
     acacia_ui_element_texture_set(
@@ -149,7 +153,7 @@ fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui::UiElementImage::Texture(texture))
+                Some(acacia_ui_mount::UiElementImage::Texture(texture))
             );
         });
 
@@ -198,7 +202,7 @@ fn element_texture_set_without_a_world_is_an_internal_error() {
     assert_eq!(
         show_texture(
             acacia_core::Entity::new(1, 1),
-            acacia_ui::UiElementId::new(1, 1),
+            acacia_ui_api::UiElementId::new(1, 1),
             0
         ),
         StatusCode::InternalError
@@ -244,7 +248,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui::UiElementImage::Texture(texture))
+                Some(acacia_ui_mount::UiElementImage::Texture(texture))
             );
         });
     })

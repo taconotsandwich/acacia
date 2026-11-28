@@ -3,10 +3,10 @@ mod values;
 use crate::{TweenError, TweenOutcome, TweenTarget, TweenType, TweenValue, TweenValueKind};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui::{
+use acacia_ui_api::{UiElementId, UiPropertyId};
+use acacia_ui_mount::{
     MountedUiInstance, UICanvas, UiDocumentStore, UiStyleReservation, UiStyleSnapshot,
 };
-use acacia_ui_api::{UiElementId, UiPropertyId};
 use std::sync::Mutex;
 
 fn binding<T: TweenType>(

@@ -14,8 +14,8 @@ use acacia_ui_api::{
 use uuid::Uuid;
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
-use crate::mounted::UiSelectionKey;
-use crate::presentation::UiBindingValue;
+use acacia_ui_mount::mounted::UiSelectionKey;
+use acacia_ui_mount::presentation::UiBindingValue;
 
 /// The mounted key `key` names, reading its text out of `arena`.
 pub(super) fn selection_key(

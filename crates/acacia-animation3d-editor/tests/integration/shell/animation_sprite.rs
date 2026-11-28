@@ -242,7 +242,8 @@ impl SpriteProject {
     fn shown(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap())
+            .unwrap()
     }
 
     fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
@@ -261,7 +262,7 @@ impl SpriteProject {
         document
             .collection_item_handle(
                 document.element_handle("animation-keys").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(index.to_string()),
+                &acacia_ui_mount::UiSelectionKey::Text(index.to_string()),
                 local,
             )
             .unwrap()
@@ -296,7 +297,7 @@ impl SpriteProject {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, key).unwrap();
+                acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
             // A frame with no duration sits on the panel's edge, half clipped.
             [rect.x + 6.0, rect.y + rect.height.get() / 2.0]
         };
@@ -308,7 +309,7 @@ impl SpriteProject {
     fn ruler(&self, fraction: f32) -> [f32; 2] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(
+        let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,
             document,
             document.element_handle("animation-scrub").unwrap(),

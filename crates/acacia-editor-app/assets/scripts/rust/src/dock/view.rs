@@ -546,7 +546,7 @@ fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) 
     for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
         commands.set(
             element,
-            acacia_ui::longhand_id(property).unwrap(),
+            acacia_ui_style::longhand_id(property).unwrap(),
             UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                 UiLengthPercentage::px(value),
             )),

@@ -1,7 +1,7 @@
 use super::geometry::append_shaped_text;
 use super::*;
 
-use crate::systems::coordinates::NodeCoordinates;
+use acacia_ui_mount::systems::coordinates::NodeCoordinates;
 
 /// Emit text held directly by a generated box in its content rectangle.
 /// The box background and borders are emitted separately at the border box.

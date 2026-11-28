@@ -55,7 +55,7 @@ fn a_longhand_is_written_read_and_cleared_by_its_identifier() {
 
     let (write, same_frame) = queue(&mut world, |commands| {
         (
-            commands.set(near, width, crate::tests::px_value(48.0)),
+            commands.set(near, width, acacia_ui_mount::test_support::px_value(48.0)),
             commands.get(near, width),
         )
     });

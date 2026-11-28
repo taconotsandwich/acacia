@@ -85,7 +85,7 @@ impl Drop for DevicePlayback {
         settings(&mut self.app, self.entity).stop();
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
-            acacia_ui::ui_extension_system(&mut self.app.world);
+            acacia_ui_mount::ui_extension_system(&mut self.app.world);
             let released = {
                 let state = self.app.world.resource::<VideoState>();
                 state.sessions.values().next().is_none_or(|session| {
@@ -150,7 +150,7 @@ fn cursor_observation(world: &World) -> Option<CursorObservation> {
 fn observe_after_tick(app: &mut acacia_app::App) -> Option<CursorObservation> {
     let before = cursor_observation(&app.world);
     let started = Instant::now();
-    acacia_ui::ui_extension_system(&mut app.world);
+    acacia_ui_mount::ui_extension_system(&mut app.world);
     let mut after = cursor_observation(&app.world)?;
     after.observation_span_seconds = started.elapsed().as_secs_f64();
     if let Some(before) = before.filter(|before| before.generation == after.generation) {
@@ -328,7 +328,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
             / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
     let maximum_held_drift = MAX_DRIFT_SECONDS + run_out_seconds;
     settings(&mut playback.app, playback.entity).pause();
-    acacia_ui::ui_extension_system(&mut playback.app.world);
+    acacia_ui_mount::ui_extension_system(&mut playback.app.world);
     let held = wait_for_stable_cursor(&mut playback.app);
 
     let deadline = Instant::now() + PAUSED_OBSERVATION_DURATION;
@@ -380,7 +380,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     );
 
     settings(&mut playback.app, playback.entity).play();
-    acacia_ui::ui_extension_system(&mut playback.app.world);
+    acacia_ui_mount::ui_extension_system(&mut playback.app.world);
     let resume_deadline = Instant::now() + Duration::from_secs(5);
     let resumed = loop {
         if let Some(observation) = observe_after_tick(&mut playback.app)

@@ -4,7 +4,7 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::text_renderer::TextRenderer;
+use acacia_ui_mount::text_renderer::TextRenderer;
 
 pub fn register_text_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("TextRenderer").is_some() {

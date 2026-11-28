@@ -10,9 +10,11 @@ use acacia_ui_api::{
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use crate::CompiledUiDocument;
-use crate::action_stream::UiActionStream;
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::canvas::{
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
+};
 
 mod commands;
 mod render_only;
@@ -59,7 +61,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
     let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(crate::tests::document(markup)));
+    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 

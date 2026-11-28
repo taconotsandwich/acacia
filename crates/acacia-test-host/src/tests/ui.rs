@@ -1,6 +1,7 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_ui::{UiDocumentStore, systems::*};
+use acacia_ui::systems::ui_input_system;
+use acacia_ui_mount::{UiDocumentStore, systems::*};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
 fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
@@ -20,14 +21,14 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
         &document,
         None,
         UICanvasBuildConfig {
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -45,7 +46,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(WindowInputFrames::default());
     world.insert_resource(acacia_input::InputResource::new());
-    world.insert_resource(acacia_ui::UiActionStream::new());
+    world.insert_resource(acacia_ui_mount::UiActionStream::new());
     world.register_event::<acacia_ui::script::UiActionEvent>();
     world.insert_resource(UiDocumentStore::new());
     let canvas = world.spawn();
@@ -110,7 +111,7 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         let store = world.resource_mut::<UiDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let target = document.element_handle("choice").unwrap();
-        acacia_ui::set_presentation_enabled(document, target, false).unwrap();
+        acacia_ui_mount::set_presentation_enabled(document, target, false).unwrap();
     }
     assert!(
         resolve(
@@ -125,8 +126,8 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         let store = world.resource_mut::<UiDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let target = document.element_handle("choice").unwrap();
-        acacia_ui::set_presentation_enabled(document, target, true).unwrap();
-        acacia_ui::set_presentation_visible(document, target, false).unwrap();
+        acacia_ui_mount::set_presentation_enabled(document, target, true).unwrap();
+        acacia_ui_mount::set_presentation_visible(document, target, false).unwrap();
     }
     assert!(
         resolve(

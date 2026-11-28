@@ -157,12 +157,12 @@ fn plugin_registers_the_video_ui_extension() {
 
     let extensions = app
         .world
-        .get_resource::<acacia_ui::UiMountedExtensions>()
+        .get_resource::<acacia_ui_mount::UiMountedExtensions>()
         .expect("the plugin registers the mounted extension resource");
     assert!(extensions.contains(crate::authoring::VIDEO_RUNTIME_EXTENSION));
     assert!(
         app.world
-            .resource::<acacia_ui::UiMountedExtensions>()
+            .resource::<acacia_ui_mount::UiMountedExtensions>()
             .contains(crate::VIDEO_RUNTIME_EXTENSION)
     );
 }

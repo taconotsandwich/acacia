@@ -1,7 +1,7 @@
 use super::arena::UiMessageArena;
 use super::value::{arena_text, selection_key};
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_api::*;
+use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 pub(super) fn apply(
     store: &UiDocumentStore,
     arena: &[u8],
@@ -42,7 +42,7 @@ pub(super) fn apply(
         }
         Command::TryGetCollectionCount(args) => {
             let state = document(store, args.document_instance)?;
-            let records = crate::presentation_collection(state, args.collection)?;
+            let records = acacia_ui_mount::presentation_collection(state, args.collection)?;
             ResultValue::Value(UiValue::integer(records.len() as i64))
         }
         Command::ResolveState(args) => return resolve_state(arena, args),

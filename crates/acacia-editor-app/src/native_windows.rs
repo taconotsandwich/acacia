@@ -7,7 +7,7 @@ use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
 use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_scripting_core::PendingScriptFields;
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows,
 };
@@ -310,14 +310,14 @@ pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(Wi
         entity,
         UICanvas {
             document,
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: id,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: FLOATING_SIZE.map(|side| side as f32),
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],

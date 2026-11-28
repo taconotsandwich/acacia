@@ -1,0 +1,63 @@
+use super::{ui_layout_system, ui_style_resolution_system};
+use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
+use acacia_ui_api::UiCollectionId;
+
+pub fn markup(mode: &str) -> String {
+    format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; }}
+list-view, tree-view {{ width: 200px; height: 100px; }}
+button {{ width: 40px; height: 20px; }}
+</style><ui-template name="row"><div id="row" data-item-key="$key"><button id="button">Edit</button></div></ui-template></head><body>
+<list-view id="list" selection-mode="{mode}" data-items="rows" data-item-template="row" item-height="20" overscan="1"></list-view>
+<button id="outside">Outside</button></body></html>"#
+    )
+}
+pub fn key(value: i64) -> UiSelectionKey {
+    UiSelectionKey::Integer(value)
+}
+pub fn collection() -> UiCollectionId {
+    UiCollectionId::from_name("rows")
+}
+pub fn fill(state: &mut MountedUiInstance, count: i64) {
+    crate::replace_presentation_collection(
+        state,
+        collection(),
+        (0..count)
+            .map(|index| UiCollectionRecord::new(key(index), vec![]))
+            .collect(),
+    )
+    .unwrap();
+}
+pub fn layout(world: &mut acacia_ecs::World) {
+    ui_style_resolution_system(world);
+    ui_layout_system(world);
+}
+pub fn scroll(state: &mut MountedUiInstance, offset: f32) {
+    let list = state
+        .resolve(state.element_handle("list").unwrap())
+        .unwrap();
+    crate::systems::scroll::scroll_to(state, list, [0.0, offset]).unwrap();
+}
+pub fn focus_key(
+    state: &mut MountedUiInstance,
+    canvas: acacia_core::Entity,
+    value: i64,
+    local: &str,
+) -> acacia_ui_api::UiElementId {
+    crate::try_presentation_collection_focus(
+        state,
+        None,
+        canvas,
+        state.element_handle("list").unwrap(),
+        &key(value),
+        local,
+    )
+    .unwrap()
+}
+pub fn focused_key(state: &MountedUiInstance) -> Option<UiSelectionKey> {
+    state
+        .focused_node
+        .and_then(|node| state.collection_focus_at(node))
+        .map(|focus| focus.key)
+}

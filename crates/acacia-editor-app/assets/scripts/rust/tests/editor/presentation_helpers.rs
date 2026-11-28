@@ -4,12 +4,12 @@
 
 use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
-use acacia_ui::{
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_mount::{
     UiBindingValue, UiSelectionKey, presentation_binding, presentation_checked,
     presentation_collection, presentation_enabled, presentation_number, presentation_state,
     presentation_text, presentation_visible,
 };
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.presentation-probe",

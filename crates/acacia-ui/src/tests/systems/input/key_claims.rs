@@ -1,6 +1,6 @@
 use super::*;
-use crate::UiBindingValue;
 use acacia_ui_api::UiBindingId;
+use acacia_ui_mount::UiBindingValue;
 
 const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; width: 200px; height: 100px; }
@@ -42,7 +42,7 @@ pub(in crate::systems) fn claimed_keys_reach_the_focused_element_without_ui_navi
         {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
-            crate::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
             state.nodes[scroll as usize].scroll_offset = before_scroll;
         }
         let held = if shift {
@@ -89,8 +89,8 @@ pub(in crate::systems) fn bound_key_claims_toggle_navigation() {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let element = state.identify(target);
-            crate::try_presentation_focus(state, None, canvas, element).unwrap();
-            crate::set_presentation_binding(
+            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui_mount::set_presentation_binding(
                 state,
                 UiBindingId::from_name("claim"),
                 UiBindingValue::Text(keys.to_owned()),
@@ -122,8 +122,13 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         let element = self::canvas(&world, canvas).identify(target);
         {
             let store = world.resource_mut::<UiDocumentStore>();
-            crate::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element)
-                .unwrap();
+            acacia_ui_mount::try_presentation_focus(
+                store.get_mut(canvas).unwrap(),
+                None,
+                canvas,
+                element,
+            )
+            .unwrap();
         }
         let held = if shift {
             vec!["ShiftLeft", key]
@@ -144,7 +149,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let element = state.identify(target);
-            crate::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
         }
         hold_keys(&mut world, &[key]);
         assert!(
@@ -163,7 +168,7 @@ fn a_key_claim_only_keeps_the_keys_it_names() {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(target);
-        crate::try_presentation_focus(state, None, canvas, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
     }
     for (held, key) in [(&[][..], "ArrowLeft"), (&["ShiftLeft"][..], "Tab")] {
         tap_key(&mut world, held, key);
@@ -188,7 +193,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(target);
-        crate::try_presentation_focus(state, None, canvas, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
     }
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(

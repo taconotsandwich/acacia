@@ -1,6 +1,6 @@
 mod split_views {
     use super::*;
-    use crate::{set_presentation_binding, set_presentation_number, UiBindingValue};
+    use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UiBindingValue};
     use acacia_ui_layout::LayoutResult;
     const PAGE: &str = r#"<html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
@@ -133,14 +133,14 @@ button {width:40px;height:20px;}
             .unwrap();
         set_presentation_binding(
             state,
-            crate::UiBindingId::from_name("expanded"),
+            acacia_ui_api::UiBindingId::from_name("expanded"),
             UiBindingValue::Boolean(false),
         )
         .unwrap();
         assert_eq!(state.focused_node, Some(owner));
         set_presentation_binding(
             state,
-            crate::UiBindingId::from_name("ratio"),
+            acacia_ui_api::UiBindingId::from_name("ratio"),
             UiBindingValue::Number(0.5),
         )
         .unwrap();
@@ -170,14 +170,14 @@ button {width:40px;height:20px;}
         let owner = node_index(&world, entity, "#split");
         let tree = semantics(&mut world, entity);
         let node = tree.iter().find(|node| node.node == owner).unwrap();
-        assert_eq!(node.role, crate::UiSemanticRole::Splitter);
+        assert_eq!(node.role, acacia_ui_mount::UiSemanticRole::Splitter);
         assert_eq!(
             node.state.orientation,
             Some(acacia_window::WindowAccessibilityOrientation::Vertical)
         );
         assert!(node.actions.set_value && node.actions.invoke);
         assert!(
-            matches!(node.value, crate::UiSemanticValue::Number { min, max, .. } if (min - 20.0 / 94.0).abs() < 0.0001 && (max - 74.0 / 94.0).abs() < 0.0001)
+            matches!(node.value, acacia_ui_mount::UiSemanticValue::Number { min, max, .. } if (min - 20.0 / 94.0).abs() < 0.0001 && (max - 74.0 / 94.0).abs() < 0.0001)
         );
     }
 
@@ -217,7 +217,7 @@ button {width:40px;height:20px;}
             .unwrap();
         set_presentation_binding(
             state,
-            crate::UiBindingId::from_name("ratio"),
+            acacia_ui_api::UiBindingId::from_name("ratio"),
             UiBindingValue::Number(f64::MAX),
         )
         .unwrap();
@@ -234,9 +234,9 @@ button {width:40px;height:20px;}
             .get_mut(entity)
             .unwrap();
         let collection = acacia_ui_api::UiCollectionId::from_name("rows");
-        let key = crate::UiSelectionKey::Integer(1);
+        let key = acacia_ui_mount::UiSelectionKey::Integer(1);
         let record = |expanded| {
-            crate::UiCollectionRecord::new(
+            acacia_ui_mount::UiCollectionRecord::new(
                 key.clone(),
                 vec![
                     (
@@ -250,11 +250,11 @@ button {width:40px;height:20px;}
                 ],
             )
         };
-        crate::replace_presentation_collection(state, collection, vec![record(false)]).unwrap();
+        acacia_ui_mount::replace_presentation_collection(state, collection, vec![record(false)]).unwrap();
         let list = state.element_handle("list").unwrap();
         let split = state.collection_item_handle(list, &key, "split").unwrap();
-        assert_eq!(crate::presentation_number(state, split), Ok(0.0));
-        crate::replace_presentation_collection(state, collection, vec![record(true)]).unwrap();
-        assert_eq!(crate::presentation_number(state, split), Ok(0.75));
+        assert_eq!(acacia_ui_mount::presentation_number(state, split), Ok(0.0));
+        acacia_ui_mount::replace_presentation_collection(state, collection, vec![record(true)]).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_number(state, split), Ok(0.75));
     }
 }

@@ -45,7 +45,7 @@ impl PresentationEndpoint for EditorPresentation {
 
     fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, String> {
         self.0
-            .read_actions(acacia_ui::UiActionCursor::new(cursor), Some(canvas))
+            .read_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(canvas))
             .map_err(|error| error.to_string())
     }
 }

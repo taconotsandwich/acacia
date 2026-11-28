@@ -120,10 +120,10 @@ progress { width: 100px; height: 10px; }
                 .iter()
                 .find(|node| node.node == bar)
                 .unwrap();
-            assert_eq!(semantic.role, crate::UiSemanticRole::Progress);
+            assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Progress);
             assert_eq!(
                 semantic.value,
-                crate::UiSemanticValue::Number {
+                acacia_ui_mount::UiSemanticValue::Number {
                     value: 4.0,
                     min: 0.0,
                     max: 10.0
@@ -151,7 +151,7 @@ progress { width: 100px; height: 10px; }
             .find(|node| node.node == bar)
             .unwrap();
         assert!(semantic.state.indeterminate);
-        assert_eq!(semantic.value, crate::UiSemanticValue::None);
+        assert_eq!(semantic.value, acacia_ui_mount::UiSemanticValue::None);
         assert_eq!(
             state.geometry_cache.get(bar).unwrap().control_rects[0].size[0],
             100.0

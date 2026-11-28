@@ -18,8 +18,8 @@ use acacia_ui_text::{
 
 use super::path::{fill_path, stroke_path};
 use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
-use crate::presentation::{DrawShapes, UiDrawItem};
-use crate::systems::text::{populate_glyph_atlas, refresh_glyph_uvs};
+use acacia_ui_mount::presentation::{DrawShapes, UiDrawItem};
+use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs};
 
 /// Set the text of every draw list that is not yet set for the scale, the faces
 /// and the font it will be drawn with, place its glyphs, and then point every list's

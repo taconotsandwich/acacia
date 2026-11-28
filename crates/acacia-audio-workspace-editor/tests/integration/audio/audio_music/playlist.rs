@@ -4,8 +4,8 @@
 use super::stage::Stage;
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, pointer_frame, run_until_idle};
-use acacia_ui::{UiDocumentStore, UiSelectionKey};
 use acacia_ui_api::UiScrollAlignment;
+use acacia_ui_mount::{UiDocumentStore, UiSelectionKey};
 
 const SAVE: &str = "audio-doc-save";
 const UNDO: &str = "audio-doc-undo";
@@ -83,7 +83,7 @@ fn rows(editor: &Documents) -> Vec<String> {
     let view = document.element_handle(ROWS).unwrap();
     (0..)
         .map_while(|key| document.collection_item_handle(view, &UiSelectionKey::Integer(key), ROW))
-        .map(|row| acacia_ui::presentation_text(document, row).unwrap_or_default())
+        .map(|row| acacia_ui_mount::presentation_text(document, row).unwrap_or_default())
         .collect()
 }
 
@@ -101,7 +101,7 @@ fn click_row(editor: &mut Documents, key: i64) {
         let document = store.get_mut(canvas).unwrap();
         let view = document.element_handle(ROWS).unwrap();
         let row = document.collection_item_handle(view, &item, ROW).unwrap();
-        acacia_ui::try_presentation_scroll_into_view(
+        acacia_ui_mount::try_presentation_scroll_into_view(
             document,
             None,
             canvas,
@@ -117,7 +117,8 @@ fn click_row(editor: &mut Documents, key: i64) {
         let document = store.get(canvas).unwrap();
         let view = document.element_handle(ROWS).unwrap();
         let row = document.collection_item_handle(view, &item, ROW).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&editor.app.world, document, row).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&editor.app.world, document, row).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,

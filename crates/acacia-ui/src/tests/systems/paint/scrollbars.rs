@@ -35,8 +35,8 @@ pub(in crate::systems) fn painted_bars(world: &World) -> (Vec<[f32; 4]>, Vec<[f3
             .collect::<Vec<_>>()
     };
     (
-        of(crate::systems::scroll::bar::TRACK_FILL),
-        of(crate::systems::scroll::bar::THUMB_FILL),
+        of(acacia_ui_mount::systems::scroll::bar::TRACK_FILL),
+        of(acacia_ui_mount::systems::scroll::bar::THUMB_FILL),
     )
 }
 

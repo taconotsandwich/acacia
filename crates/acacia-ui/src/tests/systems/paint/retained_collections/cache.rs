@@ -71,11 +71,14 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let record = |value| {
         UiCollectionRecord::new(
             key(value),
-            vec![(label, crate::UiBindingValue::Text("same label".into()))],
+            vec![(
+                label,
+                acacia_ui_mount::UiBindingValue::Text("same label".into()),
+            )],
         )
     };
     let (mut world, entity) = fixture_with(&markup, 0);
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(0), record(1)],
@@ -86,7 +89,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let node = canvas(&world, entity).resolve(old).unwrap();
     assert!(canvas(&world, entity).shaped_text.contains_key(&node));
     take();
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
         collection(),
         vec![record(1), record(2)],
@@ -95,7 +98,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).resolve(old),
-        Err(crate::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UiHandleRefusal::Stale)
     );
     assert_eq!(
         canvas(&world, entity)
@@ -124,7 +127,8 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
     let (mut world, entity) = fixture_with(markup, 0);
     let nested = node_index(&world, entity, "#chart");
     let handle = canvas(&world, entity).element_handle("chart").unwrap();
-    crate::set_presentation_text(state_mut(&mut world, entity), handle, "nested").unwrap();
+    acacia_ui_mount::set_presentation_text(state_mut(&mut world, entity), handle, "nested")
+        .unwrap();
     settle(&mut world);
     assert!(canvas(&world, entity).shaped_text.contains_key(&nested));
     let outer = node_index(&world, entity, "#outer");
@@ -140,7 +144,7 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
 fn viewport_invalidation_keeps_unchanged_geometry_available_for_replay() {
     let (mut world, entity) = fixture(3);
     let hierarchy = node_index(&world, entity, "#hierarchy");
-    crate::systems::mark_canvas_layout_dirty(state_mut(&mut world, entity));
+    acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state_mut(&mut world, entity));
     ui_layout_system(&mut world);
     assert!(
         canvas(&world, entity)

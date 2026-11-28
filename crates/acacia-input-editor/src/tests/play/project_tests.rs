@@ -9,7 +9,7 @@ use acacia_test::{
     ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest,
     TestSessionResponse, acacia_test,
 };
-use acacia_ui::{UiDocumentStore, presentation_checked};
+use acacia_ui_mount::{UiDocumentStore, presentation_checked};
 
 #[acacia_test]
 #[derive(Default)]
@@ -97,18 +97,18 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         let app = backend.play_session_mut().unwrap().app_mut();
         app.add_plugin(acacia_ui::UiPlugin);
         let canvas = app.world.lookup_by_id(node).unwrap();
-        let mounted = acacia_ui::systems::build_canvas_state_from_doc(
+        let mounted = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
             &document,
             None,
-            acacia_ui::systems::UICanvasBuildConfig {
-                mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-                scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+                mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+                scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,
                 sort_order: 0,
                 target_camera: None,
                 world_placement: None,
                 reference_resolution: [1280.0, 720.0],
-                screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+                screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
                 match_width_or_height: 0.5,
                 pixels_per_unit: 100.0,
                 world_size: [1.0, 1.0],
@@ -121,9 +121,9 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
             .insert(canvas, mounted);
         app.world
             .insert_resource(acacia_window::WindowInputFrames::default());
-        acacia_ui::systems::ui_frame_context_system(&mut app.world);
-        acacia_ui::systems::ui_style_resolution_system(&mut app.world);
-        acacia_ui::systems::ui_layout_system(&mut app.world);
+        acacia_ui_mount::systems::ui_frame_context_system(&mut app.world);
+        acacia_ui_mount::systems::style::ui_style_resolution_system(&mut app.world);
+        acacia_ui_mount::systems::layout::ui_layout_system(&mut app.world);
     }
     let perform = |backend: &mut RuntimePlayBackend, action| {
         acacia_test_host::Host::execute_ui(
@@ -149,7 +149,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
     {
         let play = backend.play_session_mut().unwrap();
         crate::play::apply_pending_input(play).unwrap();
-        acacia_ui::systems::ui_frame_context_system(play.world_mut());
+        acacia_ui_mount::systems::ui_frame_context_system(play.world_mut());
         acacia_ui::systems::ui_input_system(play.world_mut());
         let canvas = play.world().lookup_by_id(node).unwrap();
         let store = play.world().resource::<UiDocumentStore>();

@@ -160,7 +160,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         let document = store.get(entity).unwrap();
         let width = |name: &str| {
             let title = document.element_handle(name).unwrap();
-            acacia_ui::presentation_element_rect(&app.world, document, title)
+            acacia_ui_mount::presentation_element_rect(&app.world, document, title)
                 .map_or(0.0, |rect| rect.width.get())
         };
         assert!(

@@ -14,9 +14,12 @@ use acacia_editor_host::session_thread::{
 };
 use acacia_loader::Handle;
 use acacia_ui::script::UiPresentationForwarder;
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, RenderMode, UICanvas,
-    UICanvasMount, UiDocumentStore, UiSelectionKey,
+use {
+    acacia_ui_core::CompiledUiDocument,
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
+        UiDocumentStore, UiSelectionKey,
+    },
 };
 
 use crate::authoring::EditorAuthoring;
@@ -292,7 +295,7 @@ impl<K: CanvasOwner> Mounted<K> {
                     .as_deref()
                     != Some(&target)
             {
-                acacia_ui::set_canvas_mount(world, mount.canvas, Some(target))
+                acacia_ui_mount::set_canvas_mount(world, mount.canvas, Some(target))
                     .expect("an editor UI document's element is a canvas mount");
                 changed = true;
             }

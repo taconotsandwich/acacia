@@ -75,7 +75,7 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
     );
     assert_ne!(
         action.type_id(),
-        TypeId::of::<acacia_ui::UiActionEvent>(),
+        TypeId::of::<acacia_ui_api::UiActionEvent>(),
         "the canonical wire record is not an event and is not what a \
          declaration reaches"
     );

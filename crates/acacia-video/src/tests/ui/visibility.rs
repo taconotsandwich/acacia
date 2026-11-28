@@ -13,7 +13,7 @@ use acacia_window::{WindowId, WindowState, Windows};
 /// `auto`, which taffy resolves to nothing for a leaf -- and a zero-area box is
 /// one of the things under test, so it has to be asked for rather than arrived
 /// at by accident.
-fn visibility_canvas() -> (acacia_ui::MountedUiInstance, usize, usize) {
+fn visibility_canvas() -> (acacia_ui_mount::MountedUiInstance, usize, usize) {
     let mut canvas = build_canvas("<Panel><Video /></Panel>");
     let screen = canvas
         .dom()
@@ -29,7 +29,7 @@ fn visibility_canvas() -> (acacia_ui::MountedUiInstance, usize, usize) {
     (canvas, panel, screen)
 }
 
-fn set_box(canvas: &mut acacia_ui::MountedUiInstance, index: usize, width: f32, height: f32) {
+fn set_box(canvas: &mut acacia_ui_mount::MountedUiInstance, index: usize, width: f32, height: f32) {
     let style = &mut canvas.nodes[index].computed_style;
     style.width = LengthPercentageAuto::Px(width);
     style.height = LengthPercentageAuto::Px(height);
@@ -37,7 +37,7 @@ fn set_box(canvas: &mut acacia_ui::MountedUiInstance, index: usize, width: f32, 
 
 /// Place a node at an offset inside its parent, so a test can put a box outside
 /// the rectangle that is supposed to clip it.
-fn place_at(canvas: &mut acacia_ui::MountedUiInstance, index: usize, x: f32, y: f32) {
+fn place_at(canvas: &mut acacia_ui_mount::MountedUiInstance, index: usize, x: f32, y: f32) {
     let style = &mut canvas.nodes[index].computed_style;
     style.position = Position::Absolute;
     style.inset.left = LengthPercentageAuto::Px(x);
@@ -47,7 +47,7 @@ fn place_at(canvas: &mut acacia_ui::MountedUiInstance, index: usize, x: f32, y: 
 /// Run taffy over the styles the test stated. The canvas arrives with a taffy
 /// tree and no computed layout at all, which is what the policy's own
 /// unlaid-document rule is about, so laying it out is opt-in here.
-fn lay_out(canvas: &mut acacia_ui::MountedUiInstance) {
+fn lay_out(canvas: &mut acacia_ui_mount::MountedUiInstance) {
     for index in 0..canvas.nodes.len() {
         let Some(taffy) = canvas.nodes[index].taffy_node else {
             continue;
@@ -58,7 +58,7 @@ fn lay_out(canvas: &mut acacia_ui::MountedUiInstance) {
     canvas.layout_tree.compute(960.0, 540.0);
 }
 
-fn is_visible(canvas: &acacia_ui::MountedUiInstance, index: usize) -> bool {
+fn is_visible(canvas: &acacia_ui_mount::MountedUiInstance, index: usize) -> bool {
     canvas
         .picture_is_visible(canvas.identify(index as u32), None)
         .expect("live element")
@@ -257,7 +257,7 @@ fn advance(world: &mut World, frames: usize) {
             .resource_mut::<Time>()
             .advance_seconds_before_schedule(1.0 / 60.0);
         world.resource::<AssetServer>().process_dependencies();
-        acacia_ui::ui_extension_system(world);
+        acacia_ui_mount::ui_extension_system(world);
     }
 }
 

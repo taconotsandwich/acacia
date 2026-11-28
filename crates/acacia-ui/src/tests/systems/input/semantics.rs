@@ -4,7 +4,7 @@
 // paths drive, so these build a real canvas, drive it the ordinary way, and
 // then read what the derivation made of it.
 
-use crate::semantics::{UiSemanticRole, UiSemanticValue};
+use acacia_ui_mount::semantics::{UiSemanticRole, UiSemanticValue};
 
 /// Press and release the left button at the centre of `selector`'s box.
 pub(in crate::systems) fn click(world: &mut World, entity: acacia_core::Entity, selector: &str) {

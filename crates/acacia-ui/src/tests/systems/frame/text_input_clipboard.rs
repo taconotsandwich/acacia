@@ -291,13 +291,13 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
     tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
     let request = only_read(&world);
     let bind = |world: &mut World, locked| {
-        crate::set_presentation_binding(
+        acacia_ui_mount::set_presentation_binding(
             world
                 .resource_mut::<UiDocumentStore>()
                 .get_mut(entity)
                 .unwrap(),
             acacia_ui_api::UiBindingId::from_name("locked"),
-            crate::UiBindingValue::Boolean(locked),
+            acacia_ui_mount::UiBindingValue::Boolean(locked),
         )
         .unwrap();
     };
@@ -325,13 +325,13 @@ fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
         let doc = READONLY_DOC.replace("readonly=\"true\"", attribute);
         let (mut world, entity, input) = seeded_field(&doc, "42");
         let bind = |world: &mut World, digits| {
-            crate::set_presentation_binding(
+            acacia_ui_mount::set_presentation_binding(
                 world
                     .resource_mut::<UiDocumentStore>()
                     .get_mut(entity)
                     .unwrap(),
                 acacia_ui_api::UiBindingId::from_name("digits"),
-                crate::UiBindingValue::Boolean(digits),
+                acacia_ui_mount::UiBindingValue::Boolean(digits),
             )
             .unwrap();
         };

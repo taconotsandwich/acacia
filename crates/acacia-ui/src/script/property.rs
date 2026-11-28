@@ -21,10 +21,12 @@ use acacia_ui_api::{
 use acacia_ui_style::property::registry::UiProperty;
 
 use super::{owner, read, write};
-use crate::action_stream::UiActionStream;
-use crate::mounted::UiDocumentStore;
-use crate::presentation::binding::{drive, writable};
-use crate::presentation::{
+use crate::script::arena::{UiMessageArena, arena_slice, arena_str};
+use crate::script::value::{binding_value, collection_key};
+use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::presentation::binding::{drive, writable};
+use acacia_ui_mount::presentation::{
     UiBindingValue, clear_presentation_style, element_of, presentation_checked,
     presentation_element_rect, presentation_enabled, presentation_focus_within,
     presentation_number, presentation_selected_index, presentation_selected_key,
@@ -35,9 +37,7 @@ use crate::presentation::{
     set_presentation_text_ranges, set_presentation_text_selection, set_presentation_visible,
     try_presentation_set_scroll_offset,
 };
-use crate::script::arena::{UiMessageArena, arena_slice, arena_str};
-use crate::script::value::{binding_value, collection_key};
-use crate::systems::controls::{ControlKind, control_kind};
+use acacia_ui_mount::systems::controls::{ControlKind, control_kind};
 
 /// The row `property` names, when it allows `wanted`.
 ///
@@ -318,7 +318,7 @@ fn text_ranges(arena: &[u8], list: UiSliceRef<UiRange>) -> Option<Vec<(Range<usi
 }
 
 /// Whether `node` is a field that holds text.
-fn is_text_input(state: &crate::MountedUiInstance, node: u32) -> bool {
+fn is_text_input(state: &acacia_ui_mount::MountedUiInstance, node: u32) -> bool {
     control_kind(state.view(), node) == Some(ControlKind::TextInput)
 }
 

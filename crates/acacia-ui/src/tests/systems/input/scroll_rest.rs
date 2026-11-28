@@ -4,7 +4,7 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
-use crate::systems::tests::scroll_rest::tall;
+use acacia_ui_mount::test_support::systems::scroll_rest::tall;
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
 /// One frame at sixty frames a second.

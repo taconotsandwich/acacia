@@ -10,7 +10,7 @@ fn the_authored_fit_and_position_reach_a_surface_with_no_source() {
     let markup =
         "<Panel><Video id=\"intro\" object-fit=\"cover\" object-position=\"left top\"/></Panel>";
     let (mut world, entity) = world_with_video(markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let id = VideoSurfaceId::authored(entity, "intro");
     let presentation = world.resource::<VideoState>().presentation(&id);
@@ -25,7 +25,7 @@ fn the_authored_fit_and_position_reach_a_surface_with_no_source() {
 fn a_fit_set_from_code_survives_markup_that_did_not_change() {
     let markup = "<Panel><Video id=\"intro\" object-fit=\"cover\"/></Panel>";
     let (mut world, entity) = world_with_video(markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let id = VideoSurfaceId::authored(entity, "intro");
     world
@@ -33,7 +33,7 @@ fn a_fit_set_from_code_survives_markup_that_did_not_change() {
         .surface(id.token())
         .expect("the document holds it")
         .set_fit(VideoFit::Native);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         world.resource::<VideoState>().presentation(&id).fit(),
@@ -48,7 +48,7 @@ fn a_fit_set_from_code_survives_markup_that_did_not_change() {
 fn the_document_wins_again_when_the_author_changes_it() {
     let markup = "<Panel><Video id=\"intro\" object-fit=\"cover\"/></Panel>";
     let (mut world, entity) = world_with_video(markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     let id = VideoSurfaceId::authored(entity, "intro");
 
     reload_document(
@@ -56,14 +56,14 @@ fn the_document_wins_again_when_the_author_changes_it() {
         entity,
         "<Panel><Video id=\"intro\" object-fit=\"none\"/></Panel>",
     );
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world.resource::<VideoState>().presentation(&id).fit(),
         VideoFit::Native
     );
 
     reload_document(&mut world, entity, "<Panel><Video id=\"intro\"/></Panel>");
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world.resource::<VideoState>().presentation(&id).fit(),
         VideoFit::Contain,
@@ -92,7 +92,7 @@ fn the_poster_shows_until_the_picture_does() {
     );
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         world
@@ -139,7 +139,7 @@ fn a_failed_source_shows_the_error_still() {
         missing.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         content(&world, entity),
@@ -162,7 +162,7 @@ fn a_failure_with_no_still_of_its_own_falls_back_to_the_poster() {
         missing.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         content(&world, entity),
@@ -210,7 +210,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
         .surface_by_element(entity, "clip")
         .expect("surface")
         .set_poster_when_stopped(true);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),
         Some(UiImageSource::Asset("project://ui/loading.png".to_owned()))
@@ -221,7 +221,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
         .surface_by_element(entity, "clip")
         .expect("surface")
         .set_poster_when_stopped(false);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert!(
         content(&world, entity).is_some_and(|value| matches!(value, UiImageSource::Dynamic(_))),
         "and the picture comes back when it stops being asked for"
@@ -238,7 +238,7 @@ fn an_element_with_no_source_shows_its_poster() {
     let markup = "<Panel><Video id=\"clip\" poster=\"project://ui/loading.png\" \
                   error-poster=\"project://ui/broken.png\"/></Panel>";
     let (mut world, entity) = world_with_video(markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
         content(&world, entity),
@@ -251,7 +251,7 @@ fn an_element_with_no_source_shows_its_poster() {
 fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
     let markup = "<Panel><Video id=\"clip\" poster='say \"hi\".png'/></Panel>";
     let (mut world, entity) = world_with_video(markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     assert_eq!(
@@ -294,7 +294,7 @@ fn the_element_keeps_the_background_its_author_wrote() {
         .surface_by_element(entity, "clip")
         .expect("surface")
         .clear_source();
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),
         None,
@@ -310,7 +310,7 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
     let (mut world, entity) = world_with_video(
         "<style>video { object-fit: scale-down; object-position: right 12px bottom 8px; }</style><video id=\"clip\"/>"
     );
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     let id = VideoSurfaceId::authored(entity, "clip");
     let style = {
         let store = world.resource::<UiDocumentStore>();

@@ -42,7 +42,7 @@ fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Enti
             list,
             UiPopupAnchor::Element(opener),
             BELOW,
-            crate::UiPopupBehavior::default(),
+            acacia_ui_mount::UiPopupBehavior::default(),
         );
     settle(world);
     (child, list)

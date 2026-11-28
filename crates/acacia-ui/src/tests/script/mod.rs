@@ -11,9 +11,9 @@ use acacia_ui_api::{UiCommandId, UiElementId};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::action_stream::UiActionStream;
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ui_mount::action_stream::UiActionStream;
 
 include!("actions.rs");
 include!("proxy.rs");

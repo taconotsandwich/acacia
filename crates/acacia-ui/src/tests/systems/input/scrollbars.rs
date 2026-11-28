@@ -33,7 +33,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             dialog,
             UiPopupAnchor::Element(anchor),
             BELOW,
-            crate::popup::UiPopupBehavior::modal(),
+            acacia_ui_mount::popup::UiPopupBehavior::modal(),
         );
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);
@@ -82,7 +82,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             menu,
             UiPopupAnchor::Element(anchor),
             BELOW,
-            crate::popup::UiPopupBehavior::menu(),
+            acacia_ui_mount::popup::UiPopupBehavior::menu(),
         );
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);

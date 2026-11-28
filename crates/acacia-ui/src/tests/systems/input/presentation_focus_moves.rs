@@ -90,7 +90,7 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     click_at(&mut world, AT_ONE);
     assert_eq!(
         modality(&world, canvas),
-        crate::UiFocusModality::Pointer,
+        acacia_ui_mount::UiFocusModality::Pointer,
         "a press should record that a pointer seated focus"
     );
 
@@ -105,7 +105,7 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     );
     assert_eq!(
         modality(&world, canvas),
-        crate::UiFocusModality::Programmatic,
+        acacia_ui_mount::UiFocusModality::Programmatic,
         "a move nobody pressed a key for should say so"
     );
     assert_eq!(

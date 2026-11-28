@@ -33,7 +33,7 @@ fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -
     state
         .collection_item_handle(
             state.element_handle("list").unwrap(),
-            &crate::UiSelectionKey::Integer(key),
+            &acacia_ui_mount::UiSelectionKey::Integer(key),
             local_id,
         )
         .unwrap()
@@ -105,7 +105,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     assert_eq!(served_text(&world, read), "second");
     let row = collection_element(&world, canvas, 2, "row");
     let store = world.resource::<UiDocumentStore>();
-    let rect = crate::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap();
     assert_eq!(rect.width.get(), 160.0);
     assert_eq!(rect.height.get(), 20.0);
 }
@@ -136,7 +136,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     }
     let before = {
         let store = world.resource::<UiDocumentStore>();
-        crate::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap()
+        acacia_ui_mount::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap()
     };
     let insert = queue(&mut world, |commands| {
         let record = wire_record(commands, 0, "inserted");
@@ -155,7 +155,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     served(&world, insert);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let after = crate::presentation_element_rect(&world, state, row).unwrap();
+    let after = acacia_ui_mount::presentation_element_rect(&world, state, row).unwrap();
     assert_eq!(before, after);
     assert_eq!(
         state.nodes[state.resolve(list).unwrap() as usize].scroll_offset,
@@ -226,7 +226,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
 
 #[test]
 fn batched_collection_queries_keep_order_while_topology_settles_once() {
-    use crate::test_support::{take, Work};
+    use acacia_ui_mount::test_support::{take, Work};
     let (mut world, canvas) = world(COLLECTION_MARKUP);
     let instance = collection_instance(&world, canvas);
     let collection = acacia_ui_api::UiCollectionId::from_name("rows");
@@ -268,7 +268,7 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     };
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.resolve(temporary), Err(crate::UiHandleRefusal::Stale));
+    assert_eq!(state.resolve(temporary), Err(acacia_ui_mount::UiHandleRefusal::Stale));
     assert!(state.resolve(kept).is_ok());
     let work = take();
     assert_eq!(

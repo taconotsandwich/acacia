@@ -2,7 +2,7 @@ use acacia_script_rs::NodeRef;
 use acacia_test::{
     FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget,
 };
-use acacia_ui::{UiDocumentStore, presentation::*};
+use acacia_ui_mount::{UiDocumentStore, presentation::*};
 use std::collections::BTreeMap;
 
 pub fn resolve(
@@ -64,8 +64,8 @@ pub fn resolve(
         .ok_or_else(|| TestFailure::assertion(format!("UI element is not mounted: {element}")))?;
     if let Some(item) = &locator.item {
         let key = match &item.key {
-            UiTestKey::Text(text) => acacia_ui::UiSelectionKey::Text(text.clone()),
-            UiTestKey::Integer(value) => acacia_ui::UiSelectionKey::Integer(*value),
+            UiTestKey::Text(text) => acacia_ui_mount::UiSelectionKey::Text(text.clone()),
+            UiTestKey::Integer(value) => acacia_ui_mount::UiSelectionKey::Integer(*value),
         };
         target = document
             .collection_item_handle(target, &key, &item.element)
@@ -234,7 +234,11 @@ pub fn resolve(
     Ok(commands)
 }
 
-fn within(document: &acacia_ui::MountedUiInstance, mut node: Option<u32>, target: u32) -> bool {
+fn within(
+    document: &acacia_ui_mount::MountedUiInstance,
+    mut node: Option<u32>,
+    target: u32,
+) -> bool {
     while let Some(current) = node {
         if current == target {
             return true;

@@ -1,8 +1,11 @@
 use super::*;
 use acacia_input::injection::PendingInput;
 use acacia_test::{TestWindow, UiTestItem, WindowTestAction};
-use acacia_ui::{UiCollectionId, UiCollectionRecord, UiSelectionKey};
 use acacia_window::{WindowId, Windows};
+use {
+    acacia_ui_api::UiCollectionId,
+    acacia_ui_mount::{UiCollectionRecord, UiSelectionKey},
+};
 
 fn perform(
     world: &mut World,
@@ -237,7 +240,7 @@ html, body {margin: 0; padding: 0;} list-view {width: 200px; height: 100px;} tog
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {
-        acacia_ui::replace_presentation_collection(
+        acacia_ui_mount::replace_presentation_collection(
             world
                 .resource_mut::<UiDocumentStore>()
                 .get_mut(canvas)

@@ -1,7 +1,7 @@
 use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::systems::tests::table::{MARKUP, fill, key, record};
-use crate::{MountedUiInstance, UiSelectionKey};
 use acacia_ui_api::UiCollectionId;
+use acacia_ui_mount::test_support::systems::table::{MARKUP, fill, key, record};
+use acacia_ui_mount::{MountedUiInstance, UiSelectionKey};
 
 fn projected(state: &MountedUiInstance) -> Vec<UiSelectionKey> {
     state
@@ -32,7 +32,7 @@ pub(in crate::systems) fn table_pointer_and_keyboard_sort_preserve_keys_and_sour
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        crate::set_presentation_selected_key(
+        acacia_ui_mount::set_presentation_selected_key(
             state,
             state.element_handle("table").unwrap(),
             Some(key(1)),
@@ -48,7 +48,10 @@ pub(in crate::systems) fn table_pointer_and_keyboard_sort_preserve_keys_and_sour
             .unwrap();
         assert_eq!(projected(state), vec![key(2), key(3), key(1)]);
         assert_eq!(
-            crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
+            acacia_ui_mount::presentation_selected_index(
+                state,
+                state.element_handle("table").unwrap()
+            ),
             Ok(Some(2))
         );
         let header = state.element_handle("label-header").unwrap();
@@ -70,14 +73,14 @@ pub(in crate::systems) fn table_pointer_and_keyboard_sort_preserve_keys_and_sour
     let state = store.get(entity).unwrap();
     assert_eq!(projected(state), vec![key(1), key(2), key(3)]);
     assert_eq!(
-        crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
+        acacia_ui_mount::presentation_selected_index(state, state.element_handle("table").unwrap()),
         Ok(Some(0))
     );
     assert_eq!(
-        crate::presentation_collection(state, UiCollectionId::from_name("rows")),
+        acacia_ui_mount::presentation_collection(state, UiCollectionId::from_name("rows")),
         Ok(source)
     );
-    let stream = world.resource::<crate::UiActionStream>();
+    let stream = world.resource::<acacia_ui_mount::UiActionStream>();
     assert!(
         stream
             .iter_with_arena()

@@ -4,7 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeFile;
 use cssparser::{Parser, Token};
 
-use crate::{CascadingStyleSheets, CompiledUiDocument};
+use acacia_ui_core::{CascadingStyleSheets, CompiledUiDocument};
 
 /// Dependency metadata only: loading and activation belong to the node barrier.
 pub(crate) fn collect(
@@ -23,7 +23,8 @@ pub(crate) fn collect(
                 .ok()
                 .and_then(|payload| registry.get_by_descriptor_id(payload.descriptor_id))
                 .is_some_and(|descriptor| {
-                    descriptor.type_id == acacia_core::ComponentTypeId::of::<crate::TextRenderer>()
+                    descriptor.type_id
+                        == acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>()
                 })
         })
     });
@@ -35,9 +36,12 @@ pub(crate) fn collect(
             uses_fonts = true;
             if let Some(key) = server.id_to_path(id) {
                 for href in document.stylesheet_links() {
-                    references.push(crate::systems::resolve_css_href(&key, href).unwrap_or_else(
-                        || format!("invalid stylesheet link '{href}' from '{key}'"),
-                    ));
+                    references.push(
+                        acacia_ui_mount::systems::canvas_sync::resolve_css_href(&key, href)
+                            .unwrap_or_else(|| {
+                                format!("invalid stylesheet link '{href}' from '{key}'")
+                            }),
+                    );
                 }
             }
             for node in document.nodes() {

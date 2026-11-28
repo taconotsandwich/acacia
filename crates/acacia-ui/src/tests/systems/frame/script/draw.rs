@@ -27,10 +27,10 @@ fn a_script_draw_list_reaches_its_element_through_the_command_arena() {
     served(&world, replace);
     assert_eq!(refused(&world, not_drawable), UiCommandError::WrongValueKind);
     let store = world.resource::<UiDocumentStore>();
-    let items = crate::presentation_draw_list(store.get(canvas).unwrap(), draw).unwrap();
+    let items = acacia_ui_mount::presentation_draw_list(store.get(canvas).unwrap(), draw).unwrap();
     assert_eq!(
         items,
-        [crate::UiDrawItem {
+        [acacia_ui_mount::UiDrawItem {
             kind: UiDrawKind::Path,
             fill_rule: UiFillRule::EvenOdd,
             bounds: [1.0, 2.0, 0.0, 0.0],
