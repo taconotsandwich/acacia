@@ -51,13 +51,6 @@ const _: () = assert!(
     "ParticleInstance3D must be 4-byte aligned"
 );
 
-/// Default size used when an emitter's buffer has no `size` field enabled.
-pub const DEFAULT_PARTICLE_SIZE: f32 = 1.0;
-
-/// Default color (opaque white) used when an emitter's buffer has no `color`
-/// field enabled. Packed RGBA8 = `0xFFFF_FFFF`.
-pub const DEFAULT_PARTICLE_COLOR: u32 = 0xFFFF_FFFF;
-
 /// The full-texture UV rect used when no texture-sheet frame applies.
 pub const FULL_UV_RECT: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
@@ -123,9 +116,8 @@ pub fn uv_rect_for_frame(frame: u32, columns: u32, rows: u32) -> [f32; 4] {
 ///
 /// One instance per live particle (`buffer.count()`). Reads `positions`,
 /// `velocities`, `sizes`, `colors`, `rotations`, and `custom_data` (slot `[0]`
-/// = texture-sheet frame index). When an optional field is disabled the per-particle
-/// default is used ([`DEFAULT_PARTICLE_SIZE`], [`DEFAULT_PARTICLE_COLOR`],
-/// rotation `0.0`).
+/// = texture-sheet frame index). Disabled color and size fields use the
+/// particle's birth values; disabled rotation uses `0.0`.
 ///
 /// `sheet_grid` is the `(columns, rows)` of the effect's
 /// `TextureSheetAnimation` modifier, or `None` when the effect has no sheet
@@ -171,10 +163,8 @@ pub(crate) fn build_instances_into<V: ParticleVec>(
 
     for i in 0..count {
         let position = positions[i].to_vec3().to_array();
-        let size = sizes.map(|s| s[i]).unwrap_or(DEFAULT_PARTICLE_SIZE);
-        let color = colors
-            .map(|c| pack_color(c[i]))
-            .unwrap_or(DEFAULT_PARTICLE_COLOR);
+        let size = sizes.map_or(buffer.start_sizes()[i], |s| s[i]);
+        let color = pack_color(colors.map_or(buffer.start_colors()[i], |c| c[i]));
         let rotation = rotations.map(|r| r[i]).unwrap_or(0.0);
 
         let uv_rect = match (sheet_grid, custom) {

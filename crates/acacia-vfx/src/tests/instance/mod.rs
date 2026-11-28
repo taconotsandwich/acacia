@@ -136,8 +136,8 @@ fn build_instances_uses_defaults_when_optional_fields_off() {
     buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
     let instances = build_instances(&buf, None);
     assert_eq!(instances.len(), 1);
-    assert_eq!(instances[0].size, DEFAULT_PARTICLE_SIZE);
-    assert_eq!(instances[0].color, DEFAULT_PARTICLE_COLOR);
+    assert_eq!(instances[0].size, 1.0);
+    assert_eq!(instances[0].color, 0xFFFF_FFFF);
     assert_eq!(instances[0].rotation, 0.0);
     assert_eq!(instances[0].uv_rect, FULL_UV_RECT);
 }

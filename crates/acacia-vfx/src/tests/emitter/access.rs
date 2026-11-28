@@ -51,6 +51,59 @@ fn emit_with_overrides_the_spawned_values() {
 }
 
 #[test]
+fn emit_with_overrides_reach_render_instances_for_a_default_effect() {
+    let effect = ParticleEffect::default();
+    let mut emitter = emitter();
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
+    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+
+    let instances = crate::instance::build_instances(emitter.particles(), None);
+    assert_eq!(instances.len(), 2);
+    for instance in instances {
+        assert_eq!(instance.size, 2.0);
+        assert_eq!(instance.color, crate::instance::pack_color(red));
+    }
+}
+
+#[test]
+fn emit_with_overrides_reach_trail_geometry_for_a_default_effect() {
+    let mut effect = ParticleEffect::default();
+    effect.render.mode = crate::effect::RenderMode::Trail;
+    let mut emitter = emitter();
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
+    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    crate::geometry::build_trail_geometry(
+        emitter.particles(),
+        Vec3::Z,
+        &mut vertices,
+        &mut indices,
+    );
+    assert_eq!(
+        vertices.len(),
+        2 * crate::geometry::TRAIL_VERTICES_PER_PARTICLE
+    );
+    assert_eq!(
+        indices.len(),
+        2 * crate::geometry::TRAIL_INDICES_PER_PARTICLE
+    );
+    for ribbon in vertices
+        .as_chunks::<{ crate::geometry::TRAIL_VERTICES_PER_PARTICLE }>()
+        .0
+    {
+        assert_eq!(ribbon[0].color, red.to_array());
+        let across = Vec3::from(ribbon[1].position) - Vec3::from(ribbon[0].position);
+        assert_eq!(across.length(), 2.0);
+    }
+}
+
+#[test]
 fn emit_with_takes_world_positions_in_a_local_space_effect() {
     let mut effect = rate_effect(0.0, 1.0);
     effect.lifecycle.simulation_space = SimulationSpace::Local;
