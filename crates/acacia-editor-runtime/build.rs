@@ -12,10 +12,6 @@
 // build scripts are compiled for the host, so a `cfg!` check would emit this
 // GNU-ld flag for every cross compile from a Linux host.
 fn main() {
-    // Play refuses a project package this build lacks.
-    acacia_engine_packages::emit_compiled_packages(
-        acacia_engine_packages::CargoFeatureContext::EditorRuntime,
-    );
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=acacia_*");

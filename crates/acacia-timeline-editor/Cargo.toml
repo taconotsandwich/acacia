@@ -15,8 +15,6 @@ shell = [
     "dep:acacia-editor-host",
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
-    "acacia-editor-ui/editor-package-acacia-editor",
-    "acacia-editor-ui/editor-package-acacia-timeline",
     "dep:acacia-ui",
     "dep:acacia-ui-api",
     "dep:acacia-window",
@@ -27,7 +25,7 @@ shell = [
 acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-timeline"] }
+acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
@@ -49,8 +47,8 @@ uuid.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-timeline", "test-support", "import-worker-fixtures"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-timeline"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }

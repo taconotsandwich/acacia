@@ -240,7 +240,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_import_features_are_declared_and_editor_forwarded",
+        "tests::catalog_import_features_are_declared_and_editor_app_forwarded",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -256,11 +256,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_runtime_features_forward_catalog_runtime_features",
+        "tests::editor_app_forwards_catalog_features_to_runtime_and_manifest",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -269,6 +265,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::import_features_follow_catalog_dependencies",
+    ),
+    (
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
+        "tests::play_child_features_forward_catalog_runtime_features",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",

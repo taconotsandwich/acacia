@@ -1,125 +1,69 @@
 //! This crate holds the frontend-neutral editor runtime.
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod activity_actions;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod background_work;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod builds;
-#[cfg(all(unix, feature = "editor-package-acacia-editor"))]
+#[cfg(unix)]
 pub mod control;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod extension_hooks;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod frame_diagnostics;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod game_view_metrics;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod lighting_bakes;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod live_response;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod live_routes;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod logs;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub(crate) mod model_assets;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_meshes;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_thumbnails;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub(crate) mod navigation_bakes;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_input;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_presentation;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_runtime;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_init;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_packages;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod render_coordinator;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    any(test, feature = "route-samples")
-))]
+#[cfg(any(test, feature = "route-samples"))]
 pub mod route_samples;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod scene_view_mode;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod script_build;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod session_thread;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod snapshot_queries;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod startup;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod thumbnails;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_input;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_preview;
 pub mod viewport_preview_key;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_startup;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod world_view;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod world_view_contributions;
 
 /// The fixtures the tests of this crate share with the tests of the package
 /// editors that drive a live editor.
-#[cfg(all(
-    any(test, feature = "test-support"),
-    feature = "editor-package-acacia-editor"
-))]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "tests/support/mod.rs"]
 pub mod test_support;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod document_workflow;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod notifications;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod new_project;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod file_selection;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod dock_windows;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 mod agentic;
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_services;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_events;
 
 pub mod presentation;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod input_focus;
 
-#[cfg(feature = "editor-package-acacia-editor")]
 pub mod profiler_projection;

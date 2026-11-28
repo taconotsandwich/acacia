@@ -32,7 +32,7 @@ fn every_package_passes_when_the_build_reports_it() {
         .join(",");
     assert_eq!(
         first_uncompiled_package(
-            CargoFeatureContext::EditorRuntime,
+            CargoFeatureContext::PlayChild,
             &compiled,
             crate::catalog().iter().map(|spec| spec.id)
         ),

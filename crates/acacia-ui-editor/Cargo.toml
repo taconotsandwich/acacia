@@ -40,19 +40,19 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 glam = { workspace = true, optional = true }
-acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"], optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
@@ -67,10 +67,10 @@ uuid.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "test-support"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "test-support", "import-worker-fixtures"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true

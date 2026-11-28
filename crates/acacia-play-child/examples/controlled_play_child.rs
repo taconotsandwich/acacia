@@ -11,7 +11,7 @@ use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 fn main() -> ExitCode {
     // SAFETY: the first statement of `main`, before any thread starts.
     unsafe { acacia_editor_runtime::enable_modifiable_assemblies() };
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(acacia_play_child::package_editors::LINKED_PACKAGES);
     let clock = ControlledClock {
         frame_delta_secs: 1.0 / 60.0,
         fixed_delta_secs: None,

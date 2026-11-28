@@ -17,9 +17,25 @@ static TEST_WORLD_VIEW: WorldViewFactory = WorldViewFactory {
     package: "acacia-editor",
     headless: |width, height| Box::new(TestWorldView::new(width, height)),
     offscreen: || Err(NO_WORLD_VIEW.into()),
-    app: authoring_app,
+    app: model_app,
     compile_renderer: |_| Ok(None),
 };
+
+/// The test World View's app with the mesh components a model's nodes carry,
+/// which the editor app's 3D renderer registers in its World View.
+fn model_app() -> acacia_app::App {
+    let mut app = authoring_app();
+    app.world
+        .register_component::<acacia_render3d::MeshFilter3D>("MeshFilter3D");
+    app.world
+        .register_component::<acacia_render3d::MeshRenderer3D>("MeshRenderer3D");
+    let registry = app
+        .world
+        .resource_mut::<acacia_node::NodeComponentRegistry>();
+    acacia_render3d::register_mesh_filter_descriptor(registry);
+    acacia_render3d::register_mesh_renderer_descriptor(registry);
+    app
+}
 
 mod package_extensions;
 mod tool;

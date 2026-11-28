@@ -18,7 +18,7 @@ fn claim(backend: &mut RuntimePlayBackend, claim: Option<TextInputClaim>) {
 /// candidates over the game's caret at whatever size it shows the game.
 #[test]
 fn the_text_input_is_the_one_the_game_asks_its_window_for() {
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     assert_eq!(
         backend.text_input(),
         PlayTextInput::default(),

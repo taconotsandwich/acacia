@@ -55,10 +55,10 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 
 # editor workflow tests
 [private, group("editor")]
-[metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "kind=libtest")]
+[metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 editor-workflows: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- workflows::
+    cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_workflows::
 
 # one session authoring, playing and shipping audio in the real editor
 [private, group("editor")]
@@ -77,10 +77,10 @@ editor-audio-live-play: editor-play-child-fixture
 
 # editor UX snapshot tests
 [private, group("editor")]
-[metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
+[metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 editor-ux-snapshots: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures,test-support --test integration --locked -- ux_snapshots::
+    cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_ux_snapshots::
 
 # native script live field edits during Play
 [private, group("editor")]
@@ -92,20 +92,20 @@ editor-native-live-fields:
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-enter-hooks", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 editor-project-tests-enter-hooks:
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::tests::enter_hooks
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib tests::enter_hooks
 
 # project test console evidence and startup diagnostics
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-logs", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 editor-project-tests-logs:
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::tests::logs
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib tests::logs
 
 # project test authoring sessions and production routes
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-authoring", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 editor-project-tests-authoring: import-fixture-worker
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::testing::editor::tests
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib testing::editor::tests
 
 # native project test isolation and gameplay conformance
 [private, group("test-framework")]

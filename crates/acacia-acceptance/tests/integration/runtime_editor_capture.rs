@@ -105,7 +105,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             .into_iter()
             .find(|case| case.name == "AuthoringFrames")
             .unwrap();
-        let mut backend = RuntimePlayBackend::new();
+        let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
         backend
             .set_viewport(PlayViewport {
                 width: 128,

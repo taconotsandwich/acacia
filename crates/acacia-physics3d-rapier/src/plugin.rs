@@ -53,10 +53,10 @@ impl PhysicsPlugin3D {
 
 impl Plugin for PhysicsPlugin3D {
     fn build(&self, app: &mut App) {
-        // Idempotency guard. `App::add_plugin` does not deduplicate, and the
-        // editor's play backend builds one app through two paths that both add
-        // this plugin: `build_physics_app` (the base stack) and, when the
-        // project manifest selects a physics package, `apply_engine_packages`.
+        // Idempotency guard. `App::add_plugin` does not deduplicate, and one
+        // app can reach this plugin through two paths: a stack that adds it
+        // directly and, when the project manifest selects a physics package,
+        // `apply_engine_packages`.
         // A second `build` would push every physics system into its set again
         // and step the simulation twice per FixedUpdate tick (double gravity,
         // double forces). If `PhysicsWorld3D` is already present the plugin has

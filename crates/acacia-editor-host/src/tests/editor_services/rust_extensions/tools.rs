@@ -59,7 +59,7 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     services
         .session()
         .borrow_mut()
-        .set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+        .set_component_manifest(crate::test_support::builtin_manifest_with_camera_3d());
     fixture.install(&services);
     assert!(
         fixture

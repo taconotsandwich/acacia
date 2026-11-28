@@ -117,7 +117,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
         .join("settings/project/audio_mixer.acaciadata");
     std::fs::create_dir_all(mixer.parent().unwrap()).unwrap();
     std::fs::write(mixer, "output_mode = \"manual\"\n").unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-audio"]);
     enter(&mut backend, project.path()).unwrap();
     render_by_hand(&mut backend);
     let pad = FakePad::new();

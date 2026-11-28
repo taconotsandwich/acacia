@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [package.metadata.cargo-machete]
-ignored = ["acacia-api-desc"]
+ignored = ["acacia-api-desc", "acacia-import"]
 
 # Writes or checks the managed route constants from the routes the package
 # editors this crate links register.
@@ -35,12 +35,12 @@ acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 # `SessionThread` and its `Send` handle: the `session` and `replay` verbs run
-# the editor session on a thread of its own. Only the editor package of the host
-# is needed; nothing here draws a frame.
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"] }
+# the editor session on a thread of its own. Nothing here draws a frame.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-file-lock = { path = "../acacia-file-lock" }
+acacia-import = { path = "../acacia-import", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-project = { path = "../acacia-project" }
 clap = { version = "=4.6.7", features = ["derive"] }
@@ -50,10 +50,7 @@ thiserror.workspace = true
 [dev-dependencies]
 # The route sample table the threading differential walks lives in the host, so
 # both differentials over it (session thread, NDJSON wire) read one table.
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = [
-    "editor-package-acacia-editor",
-    "route-samples",
-] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["route-samples"] }
 tempfile.workspace = true
 
 [features]
@@ -101,35 +98,34 @@ default = [
 ]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
-    "acacia-editor/editor-package-acacia-editor",
     "acacia-editor-manifest/editor-package-acacia-editor",
 ]
 editor-package-acacia-input = [
-    "acacia-editor/editor-package-acacia-input",
     "acacia-editor-manifest/editor-package-acacia-input",
+    "acacia-import/acacia-input",
     "dep:acacia-input-editor",
     "acacia-input-editor/host",
 ]
 editor-package-acacia-rendering = [
-    "acacia-editor/editor-package-acacia-rendering",
     "acacia-editor-manifest/editor-package-acacia-rendering",
+    "acacia-import/acacia-rendering",
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/host",
 ]
 editor-package-acacia-compute = [
     "editor-package-acacia-rendering",
-    "acacia-editor/editor-package-acacia-compute",
     "acacia-editor-manifest/editor-package-acacia-compute",
+    "acacia-import/acacia-compute",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-rendering",
-    "acacia-editor/editor-package-acacia-window",
     "acacia-editor-manifest/editor-package-acacia-window",
+    "acacia-import/acacia-window",
 ]
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
-    "acacia-editor/editor-package-acacia-rendering2d",
     "acacia-editor-manifest/editor-package-acacia-rendering2d",
+    "acacia-import/acacia-rendering2d",
     "dep:acacia-rendering2d-editor",
     "acacia-rendering2d-editor/host",
     "acacia-rendering2d-editor/world-view",
@@ -137,76 +133,76 @@ editor-package-acacia-rendering2d = [
 ]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-manifest/editor-package-acacia-animation2d",
+    "acacia-import/acacia-animation2d",
     "acacia-animation3d-editor?/animation2d",
     "acacia-rendering2d-editor/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor/editor-package-acacia-tilemap",
     "acacia-editor-manifest/editor-package-acacia-tilemap",
+    "acacia-import/acacia-tilemap",
 ]
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
-    "acacia-editor/editor-package-acacia-import-aseprite",
     "acacia-editor-manifest/editor-package-acacia-import-aseprite",
+    "acacia-import/acacia-import-aseprite",
 ]
 editor-package-acacia-lighting2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor/editor-package-acacia-lighting2d",
     "acacia-editor-manifest/editor-package-acacia-lighting2d",
+    "acacia-import/acacia-lighting2d",
 ]
 editor-package-acacia-post = [
     "editor-package-acacia-rendering",
-    "acacia-editor/editor-package-acacia-post",
     "acacia-editor-manifest/editor-package-acacia-post",
+    "acacia-import/acacia-post",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
-    "acacia-editor/editor-package-acacia-rendering3d",
     "acacia-editor-manifest/editor-package-acacia-rendering3d",
+    "acacia-import/acacia-rendering3d",
     "dep:acacia-rendering3d-editor",
     "acacia-rendering3d-editor/world-view",
 ]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor/editor-package-acacia-terrain2d",
     "acacia-editor-manifest/editor-package-acacia-terrain2d",
+    "acacia-import/acacia-terrain2d",
     "dep:acacia-terrain-editor",
     "acacia-terrain-editor/host",
 ]
 editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor/editor-package-acacia-terrain3d",
     "acacia-editor-manifest/editor-package-acacia-terrain3d",
+    "acacia-import/acacia-terrain3d",
 ]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor/editor-package-acacia-tilemap3d",
     "acacia-editor-manifest/editor-package-acacia-tilemap3d",
+    "acacia-import/acacia-tilemap3d",
     "dep:acacia-tilemap-editor",
     "acacia-tilemap-editor/host",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-window",
-    "acacia-editor/editor-package-acacia-ui",
     "acacia-editor-manifest/editor-package-acacia-ui",
+    "acacia-import/acacia-ui",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
     "acacia-ui-editor/world-view",
 ]
 editor-package-acacia-audio = [
-    "acacia-editor/editor-package-acacia-audio",
     "acacia-editor-manifest/editor-package-acacia-audio",
+    "acacia-import/acacia-audio",
 ]
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
-    "acacia-editor/editor-package-acacia-graph",
     "acacia-editor-manifest/editor-package-acacia-graph",
+    "acacia-import/acacia-graph",
     "dep:acacia-graph-editor",
     "acacia-graph-editor/host",
     "acacia-animation3d-editor?/graph",
@@ -214,33 +210,33 @@ editor-package-acacia-graph = [
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "acacia-editor/editor-package-acacia-video",
     "acacia-editor-manifest/editor-package-acacia-video",
+    "acacia-import/acacia-video",
     "dep:acacia-video-editor",
     "acacia-video-editor/host",
 ]
 editor-package-acacia-physics2d = [
-    "acacia-editor/editor-package-acacia-physics2d",
     "acacia-editor-manifest/editor-package-acacia-physics2d",
+    "acacia-import/acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
-    "acacia-editor/editor-package-acacia-physics3d",
     "acacia-editor-manifest/editor-package-acacia-physics3d",
+    "acacia-import/acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
     "editor-package-acacia-rendering3d",
     "editor-package-acacia-physics3d",
-    "acacia-editor/editor-package-acacia-cloth",
     "acacia-editor-manifest/editor-package-acacia-cloth",
+    "acacia-import/acacia-cloth",
 ]
 editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor/editor-package-acacia-environment3d",
     "acacia-editor-manifest/editor-package-acacia-environment3d",
+    "acacia-import/acacia-environment3d",
 ]
 editor-package-acacia-animation3d = [
-    "acacia-editor/editor-package-acacia-animation3d",
     "acacia-editor-manifest/editor-package-acacia-animation3d",
+    "acacia-import/acacia-animation3d",
     "dep:acacia-animation3d-editor",
     "acacia-animation3d-editor/host",
 ]
@@ -248,72 +244,72 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
     "editor-package-acacia-tweening",
-    "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor-manifest/editor-package-acacia-timeline",
+    "acacia-import/acacia-timeline",
     "dep:acacia-timeline-editor",
 ]
 editor-package-acacia-tweening = [
-    "acacia-editor/editor-package-acacia-tweening",
     "acacia-editor-manifest/editor-package-acacia-tweening",
+    "acacia-import/acacia-tweening",
     "dep:acacia-tweening-editor",
 ]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",
-    "acacia-editor/editor-package-acacia-cameras",
     "acacia-editor-manifest/editor-package-acacia-cameras",
+    "acacia-import/acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
     "editor-package-acacia-navigation",
-    "acacia-editor/editor-package-acacia-navigation2d",
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
+    "acacia-import/acacia-navigation2d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-navigation3d = [
     "editor-package-acacia-navigation",
-    "acacia-editor/editor-package-acacia-navigation3d",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",
+    "acacia-import/acacia-navigation3d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-networking = [
-    "acacia-editor/editor-package-acacia-networking",
     "acacia-editor-manifest/editor-package-acacia-networking",
+    "acacia-import/acacia-networking",
 ]
 editor-package-acacia-http = [
-    "acacia-editor/editor-package-acacia-http",
     "acacia-editor-manifest/editor-package-acacia-http",
+    "acacia-import/acacia-http",
 ]
 editor-package-acacia-persistence = [
-    "acacia-editor/editor-package-acacia-persistence",
     "acacia-editor-manifest/editor-package-acacia-persistence",
+    "acacia-import/acacia-persistence",
 ]
 editor-package-acacia-behavior = [
-    "acacia-editor/editor-package-acacia-behavior",
     "acacia-editor-manifest/editor-package-acacia-behavior",
+    "acacia-import/acacia-behavior",
 ]
 editor-package-acacia-collections = [
-    "acacia-editor/editor-package-acacia-collections",
     "acacia-editor-manifest/editor-package-acacia-collections",
+    "acacia-import/acacia-collections",
 ]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor/editor-package-acacia-particles2d",
     "acacia-editor-manifest/editor-package-acacia-particles2d",
+    "acacia-import/acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor/editor-package-acacia-particles3d",
     "acacia-editor-manifest/editor-package-acacia-particles3d",
+    "acacia-import/acacia-particles3d",
 ]
 editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor/editor-package-acacia-water",
     "acacia-editor-manifest/editor-package-acacia-water",
+    "acacia-import/acacia-water",
 ]
 editor-package-acacia-navigation = [
-    "acacia-editor/editor-package-acacia-navigation",
     "acacia-editor-manifest/editor-package-acacia-navigation",
+    "acacia-import/acacia-navigation",
 ]
 
 [lints]

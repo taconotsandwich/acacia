@@ -112,7 +112,7 @@ pub(super) fn read_payload(record: &InspectionRecord) -> Capture {
 
 pub(super) fn serve_child(wire: impl Write) {
     let mut backend =
-        RuntimePlayBackend::new().with_inspection_provider(FixtureProvider::default());
+        RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
     serve::run(BufReader::new(stdin()), wire, &mut backend, None)
         .expect("the service loop must serve until the host is done");
 }

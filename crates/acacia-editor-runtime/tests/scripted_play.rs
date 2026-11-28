@@ -164,7 +164,7 @@ order = 0
 
     // Drive the real play backend on the live authoring world.
     let world = session.to_node_file().unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter

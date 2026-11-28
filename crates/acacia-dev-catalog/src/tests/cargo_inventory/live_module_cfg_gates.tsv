@@ -11,6 +11,13 @@ acacia-acceptance	integration	authored_merge	all(+acacia-rendering2d,+acacia-ren
 acacia-acceptance	integration	behavior_authored	all(+acacia-behavior,+acacia-graph)
 acacia-acceptance	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+facade)
 acacia-acceptance	integration	editor_driver	any(+shell-overlays,+shell-panels)
+acacia-acceptance	integration	editor_physics3d	all(+acacia-editor,+acacia-physics3d)
+acacia-acceptance	integration	editor_rendering_dimensions	all(+acacia-editor,+acacia-rendering2d,+acacia-rendering3d)
+acacia-acceptance	integration	editor_section_enable	all(+acacia-editor,any(+acacia-audio,+acacia-physics2d,+acacia-rendering2d))
+acacia-acceptance	integration	editor_tweening	all(+acacia-editor,+acacia-tweening)
+acacia-acceptance	integration	editor_ui_play_imports	all(+acacia-ui,+import-worker-fixtures,+world-view-tests)
+acacia-acceptance	integration	editor_ux_snapshots	all(+acacia-rendering3d,+import-worker-fixtures)
+acacia-acceptance	integration	editor_workflows	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-acceptance	integration	feature_contract	+harness
 acacia-acceptance	integration	graph_animation3d	+shell-panels
 acacia-acceptance	integration	graph_animation3d_import	all(+acacia-animation3d,+acacia-graph)
@@ -49,6 +56,7 @@ acacia-acceptance	integration	runtime_hydration	all(+acacia-rendering3d,+package
 acacia-acceptance	integration	runtime_present	+package-parity
 acacia-acceptance	integration	runtime_ui	+package-parity
 acacia-acceptance	integration	scripting_ffi_readback	all(+acacia-compute,+acacia-rendering)
+acacia-acceptance	integration	shell_inspector	all(+acacia-rendering2d,+shell-overlays)
 acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	terrain_point_overlay	+shell-overlays
@@ -96,8 +104,6 @@ acacia-cli	integration	project_test_process	+test
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	control_parity	+import-worker-fixtures
-acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+import-worker-fixtures,+test-support)
-acacia-editor	integration	workflows	all(+editor-package-acacia-rendering3d,+import-worker-fixtures)
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host

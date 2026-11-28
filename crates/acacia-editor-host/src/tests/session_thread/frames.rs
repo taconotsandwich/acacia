@@ -18,7 +18,6 @@ use crate::{editor_services::EditorServiceInputs, test_support::world_view::Test
 mod files;
 #[cfg(unix)]
 mod play_failure;
-mod play_imports;
 mod window_updates;
 
 /// How often the session ticks in these tests: fast, so waiting out a few

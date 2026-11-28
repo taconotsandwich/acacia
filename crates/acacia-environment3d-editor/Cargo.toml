@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-environment3d"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime-render"] }
 linkme.workspace = true
 

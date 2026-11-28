@@ -150,7 +150,7 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 fn render_cube_geometry_to_image() {
     let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
     let project = scratch_project(RENDER_3D);
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let out = std::env::temp_dir().join("acacia-render-test-cube.png");
     let _ = std::fs::remove_file(&out);
 

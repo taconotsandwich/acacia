@@ -77,7 +77,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     let world = render3d_authoring_world();
     let node_id = world.nodes[0].id;
 
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let result = backend.enter(&world, project.path()).unwrap();
 
     assert!(
@@ -152,5 +152,7 @@ fn a_new_default_template_project_enters_headless_play() {
     let source = std::fs::read_to_string(project.join("assets/worlds/main.acacia")).unwrap();
     let world = acacia_node::parse_node_file(&source).unwrap();
 
-    RuntimePlayBackend::new().enter(&world, &project).unwrap();
+    RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"])
+        .enter(&world, &project)
+        .unwrap();
 }

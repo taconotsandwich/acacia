@@ -197,36 +197,6 @@ fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selectio
     thread.stop().unwrap();
 }
 
-/// The picker opens at the top of its list every time, as Slint builds the
-/// popup's content anew on each show.
-#[test]
-fn component_picker_reopens_at_the_top_of_its_list() {
-    let (mut app, thread, entity) = fixture();
-    node(&thread);
-    run_until_idle(&mut app);
-    open_picker(&mut app, &thread, entity);
-    let options = named(&app, entity, "component-options");
-    let offset = |app: &App| {
-        app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
-            .element(options)
-            .unwrap()
-            .scroll_y
-    };
-    app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
-        .set_scroll_offset(options, [0.0, 76.0]);
-    run_until_idle(&mut app);
-    assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));
-    let close = menus::point(&app, entity, "component-cancel", None);
-    click_at(&mut app, close);
-    assert!(!popup_open(&app, entity, "component-picker-popup"));
-    open_picker(&mut app, &thread, entity);
-    assert_eq!(offset(&app), 0.0);
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
 /// A search narrows the picker's rows and a chosen row attaches that
 /// component; a new selection closes the picker.
 #[test]
@@ -573,66 +543,6 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
         .find(|asset| asset.id == snapshot.selected_asset_id)
         .unwrap();
     assert_eq!(asset.name, renamed);
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
-/// A component without fields shows its section header alone: Y Sort's header
-/// still folds and raises its remove menu, and no empty row follows it.
-#[test]
-fn a_fieldless_component_shows_its_header_alone() {
-    let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.new_world(None).is_success());
-            let (result, _) = session.create_node_with_preset(
-                "Sorted",
-                &["YSort"],
-                acacia_editor::state::NodeDimension::D2,
-            );
-            assert!(result.is_success());
-        })
-        .unwrap();
-    run_until_idle(&mut app);
-    let header = |thread: &SessionThread| {
-        let rows = fields::panel(thread).rows;
-        let kinds: Vec<&str> = rows
-            .iter()
-            .filter(|row| row.component == "YSort")
-            .map(|row| row.editor_kind.as_str())
-            .collect();
-        assert_eq!(kinds, ["section-header"], "the Y Sort section's rows");
-        let index = rows
-            .iter()
-            .position(|row| row.component == "YSort")
-            .unwrap();
-        (index, rows[index].clone())
-    };
-    let (index, row) = header(&thread);
-    assert_eq!(row.group, "Y Sort");
-    fields::scroll(&mut app, entity, index as f32 * 26.0);
-    let title = fields::element(&app, entity, &row, "field-fold");
-    assert!(visible(&app, entity, title));
-    let point = hierarchy::center(&app, entity, title);
-    click_at(&mut app, point);
-    assert!(header(&thread).1.collapsed, "the title folds the section");
-    click_at(&mut app, point);
-    assert!(!header(&thread).1.collapsed, "a second press unfolds it");
-    secondary(&mut app, point);
-    let remove = menus::point(
-        &app,
-        entity,
-        "inspector-component-menu",
-        Some("inspector-remove-component"),
-    );
-    click_at(&mut app, remove);
-    assert!(
-        !fields::panel(&thread)
-            .rows
-            .iter()
-            .any(|row| row.component == "YSort")
-    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

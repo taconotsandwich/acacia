@@ -16,23 +16,10 @@ use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
-/// The app a test World View keeps its world in: the node plugin and, with the
-/// 3D renderer's package, the mesh components a model's nodes carry.
+/// The app a test World View keeps its world in: the node plugin.
 pub fn authoring_app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    {
-        app.world
-            .register_component::<acacia_render3d::MeshFilter3D>("MeshFilter3D");
-        app.world
-            .register_component::<acacia_render3d::MeshRenderer3D>("MeshRenderer3D");
-        let registry = app
-            .world
-            .resource_mut::<acacia_node::NodeComponentRegistry>();
-        acacia_render3d::register_mesh_filter_descriptor(registry);
-        acacia_render3d::register_mesh_renderer_descriptor(registry);
-    }
     app
 }
 
@@ -141,7 +128,7 @@ impl WorldView for TestWorldView {
     }
 
     fn draws_3d(&self) -> bool {
-        cfg!(feature = "editor-package-acacia-rendering3d")
+        true
     }
 
     fn drop_position_at(&self, _x: f32, _y: f32) -> [f32; 3] {

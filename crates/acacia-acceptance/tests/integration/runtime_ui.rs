@@ -137,7 +137,7 @@ fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
     write_test_manifest(project.path(), &["acacia-ui"], "");
     let id = AssetId::new();
     publish_ui_document(project.path(), id, &hud("first"));
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend.enter(&ui_canvas_world(id), project.path()).unwrap();
     step_until_shown(&mut backend, "first");
 
@@ -193,7 +193,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     publish_ui_document(project.path(), asset_id, markup);
 
     let world = ui_canvas_world(asset_id);
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend.enter(&world, project.path()).unwrap();
     backend.step(1).unwrap();
 

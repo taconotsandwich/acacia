@@ -16,9 +16,9 @@ acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation2d"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 linkme.workspace = true
 uuid.workspace = true

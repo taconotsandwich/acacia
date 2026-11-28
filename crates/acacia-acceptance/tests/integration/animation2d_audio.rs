@@ -19,7 +19,17 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut app,
+        project.path(),
+        &[
+            "acacia-animation2d",
+            "acacia-rendering2d",
+            "acacia-audio",
+            "acacia-animation3d",
+        ],
+    )
+    .unwrap();
 
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D2);
     app.world.assign_id(entity);

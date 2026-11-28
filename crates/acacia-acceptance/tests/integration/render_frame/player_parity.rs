@@ -115,7 +115,7 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
         return;
     };
     let output = temp.path().join("frame.png");
-    let frame = RuntimePlayBackend::new()
+    let frame = RuntimePlayBackend::new(&["acacia-rendering2d"])
         .render_frame(&world, &project, WIDTH, HEIGHT, &output)
         .unwrap_or_else(|error| panic!("render the frame: {error}"));
     assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
@@ -454,8 +454,8 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
         FrameStorage::Memory,
     )
     .expect("create ring");
-    let mut backend =
-        RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.join("user")));
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering2d"])
+        .with_user_paths(AcaciaPaths::from_root(temp.join("user")));
     backend
         .set_present(PresentTarget {
             ring_path,

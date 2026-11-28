@@ -44,7 +44,7 @@ fn start(
         .into_iter()
         .find(|test| test.name == name)
         .unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let response = backend
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),

@@ -238,7 +238,7 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 fn render_camera_clear_to_image() {
     let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
     let project = scratch_project(RENDER_3D);
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let out = std::env::temp_dir().join("acacia-render-test-camera.png");
     let _ = std::fs::remove_file(&out);
 
@@ -370,7 +370,7 @@ importer_id = "ui-document"
         .expect("publish UI document");
     write.commit().expect("commit project import generation");
 
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let out = std::env::temp_dir().join("acacia-render-test-ui.png");
     let _ = std::fs::remove_file(&out);
 
@@ -407,7 +407,8 @@ fn render_animated_scene_installs_project_engine_packages() {
         "acacia-animation3d",
     ]);
 
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend =
+        RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
     let out = std::env::temp_dir().join("acacia-render-test-animated.png");
     let _ = std::fs::remove_file(&out);
 

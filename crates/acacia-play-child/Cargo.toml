@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [package.metadata.cargo-machete]
-ignored = ["acacia-editor-shaders"]
+ignored = ["acacia-editor-manifest", "acacia-editor-shaders", "acacia-runtime"]
 
 [lib]
 name = "acacia_play_child"
@@ -27,7 +27,8 @@ required-features = ["play-backend"]
 
 [features]
 editor-package-acacia-navigation = [
-    "acacia-editor-runtime?/editor-package-acacia-navigation",
+    "acacia-runtime?/acacia-navigation",
+    "acacia-editor-manifest?/editor-package-acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
 ]
 dimension-2d = ["acacia-editor-runtime?/dimension-2d"]
@@ -85,149 +86,175 @@ play-backend = [
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     # The play backend itself lives in the editor runtime's editor package.
-    "acacia-editor-runtime/editor-package-acacia-editor",
     # The child is the image that loads a project's plugins, so it is the one
     # that turns the editor runtime's in-process native play back on.
     "acacia-editor-runtime/native-play",
     "dep:acacia-editor-shaders",
+    # The packages the child links reach the runtime, the manifest and the
+    # shader library through these, which no code here names.
+    "dep:acacia-editor-manifest",
+    "dep:acacia-runtime",
 ]
 test-support = ["play-backend", "acacia-editor-runtime/test-support", "acacia-rendering-editor?/test-support"]
 
 project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
-    "acacia-editor-runtime?/editor-package-acacia-editor",
+    "acacia-editor-manifest?/editor-package-acacia-editor",
 ]
 editor-package-acacia-input = [
-    "acacia-editor-runtime?/editor-package-acacia-input",
+    "acacia-runtime?/acacia-input",
+    "acacia-editor-manifest?/editor-package-acacia-input",
     "acacia-editor-shaders?/acacia-input",
     "dep:acacia-input-editor",
     "acacia-input-editor/runtime",
 ]
 editor-package-acacia-rendering = [
-    "acacia-editor-runtime?/editor-package-acacia-rendering",
+    "acacia-runtime?/acacia-rendering",
+    "acacia-editor-manifest?/editor-package-acacia-rendering",
     "acacia-editor-shaders?/acacia-rendering",
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/runtime",
 ]
 editor-package-acacia-compute = [
     "editor-package-acacia-rendering",
-    "acacia-editor-runtime?/editor-package-acacia-compute",
+    "acacia-runtime?/acacia-compute",
+    "acacia-editor-manifest?/editor-package-acacia-compute",
     "acacia-editor-shaders?/acacia-compute",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-rendering",
-    "acacia-editor-runtime?/editor-package-acacia-window",
+    "acacia-runtime?/acacia-window",
+    "acacia-editor-manifest?/editor-package-acacia-window",
     "acacia-editor-shaders?/acacia-window",
     "dep:acacia-window-editor",
     "acacia-window-editor/runtime",
 ]
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
-    "acacia-editor-runtime?/editor-package-acacia-rendering2d",
+    "acacia-runtime?/acacia-rendering2d",
+    "acacia-editor-manifest?/editor-package-acacia-rendering2d",
     "acacia-editor-shaders?/acacia-rendering2d",
     "dep:acacia-rendering2d-editor",
     "acacia-rendering2d-editor/runtime",
 ]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor-runtime?/editor-package-acacia-animation2d",
+    "acacia-runtime?/acacia-animation2d",
+    "acacia-editor-manifest?/editor-package-acacia-animation2d",
     "acacia-editor-shaders?/acacia-animation2d",
     "dep:acacia-animation2d-editor",
     "acacia-animation2d-editor/runtime",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor-runtime?/editor-package-acacia-tilemap",
+    "acacia-runtime?/acacia-tilemap",
+    "acacia-editor-manifest?/editor-package-acacia-tilemap",
     "acacia-editor-shaders?/acacia-tilemap",
 ]
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
-    "acacia-editor-runtime?/editor-package-acacia-import-aseprite",
+    "acacia-editor-manifest?/editor-package-acacia-import-aseprite",
     "acacia-editor-shaders?/acacia-import-aseprite",
 ]
 editor-package-acacia-lighting2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor-runtime?/editor-package-acacia-lighting2d",
+    "acacia-runtime?/acacia-lighting2d",
+    "acacia-editor-manifest?/editor-package-acacia-lighting2d",
     "acacia-editor-shaders?/acacia-lighting2d",
 ]
 editor-package-acacia-post = [
     "editor-package-acacia-rendering",
-    "acacia-editor-runtime?/editor-package-acacia-post",
+    "acacia-runtime?/acacia-post",
+    "acacia-editor-manifest?/editor-package-acacia-post",
     "acacia-editor-shaders?/acacia-post",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
-    "acacia-editor-runtime?/editor-package-acacia-rendering3d",
+    "acacia-runtime?/acacia-rendering3d",
+    "acacia-editor-manifest?/editor-package-acacia-rendering3d",
     "acacia-editor-shaders?/acacia-rendering3d",
     "dep:acacia-rendering3d-editor",
     "acacia-rendering3d-editor/runtime",
 ]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor-runtime?/editor-package-acacia-terrain2d",
+    "acacia-runtime?/acacia-terrain2d",
+    "acacia-editor-manifest?/editor-package-acacia-terrain2d",
     "acacia-editor-shaders?/acacia-terrain2d",
 ]
 editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-terrain3d",
+    "acacia-runtime?/acacia-terrain3d",
+    "acacia-editor-manifest?/editor-package-acacia-terrain3d",
     "acacia-editor-shaders?/acacia-terrain3d",
+    "acacia-runtime?/internal-terrain-authoring",
 ]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-tilemap3d",
+    "acacia-runtime?/acacia-tilemap3d",
+    "acacia-editor-manifest?/editor-package-acacia-tilemap3d",
     "acacia-editor-shaders?/acacia-tilemap3d",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-window",
-    "acacia-editor-runtime?/editor-package-acacia-ui",
+    "acacia-runtime?/acacia-ui",
+    "acacia-editor-manifest?/editor-package-acacia-ui",
     "acacia-editor-shaders?/acacia-ui",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/runtime",
 ]
 editor-package-acacia-audio = [
-    "acacia-editor-runtime?/editor-package-acacia-audio",
+    "acacia-runtime?/acacia-audio",
+    "acacia-editor-manifest?/editor-package-acacia-audio",
     "acacia-editor-shaders?/acacia-audio",
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/runtime",
 ]
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
-    "acacia-editor-runtime?/editor-package-acacia-graph",
+    "acacia-runtime?/acacia-graph",
+    "acacia-editor-manifest?/editor-package-acacia-graph",
     "acacia-editor-shaders?/acacia-graph",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "acacia-editor-runtime?/editor-package-acacia-video",
+    "acacia-runtime?/acacia-video",
+    "acacia-editor-manifest?/editor-package-acacia-video",
     "acacia-editor-shaders?/acacia-video",
     "dep:acacia-video-editor",
     "acacia-video-editor/runtime",
 ]
 editor-package-acacia-physics2d = [
-    "acacia-editor-runtime?/editor-package-acacia-physics2d",
+    "acacia-runtime?/acacia-physics2d",
+    "acacia-editor-manifest?/editor-package-acacia-physics2d",
     "acacia-editor-shaders?/acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
-    "acacia-editor-runtime?/editor-package-acacia-physics3d",
+    "acacia-runtime?/acacia-physics3d",
+    "acacia-editor-manifest?/editor-package-acacia-physics3d",
     "acacia-editor-shaders?/acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
     "editor-package-acacia-rendering3d",
     "editor-package-acacia-physics3d",
-    "acacia-editor-runtime?/editor-package-acacia-cloth",
+    "acacia-runtime?/acacia-cloth",
+    "acacia-editor-manifest?/editor-package-acacia-cloth",
     "acacia-editor-shaders?/acacia-cloth",
 ]
 editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-environment3d",
+    "acacia-runtime?/acacia-environment3d",
+    "acacia-editor-manifest?/editor-package-acacia-environment3d",
     "acacia-editor-shaders?/acacia-environment3d",
 ]
 editor-package-acacia-animation3d = [
-    "acacia-editor-runtime?/editor-package-acacia-animation3d",
+    "acacia-runtime?/acacia-animation3d",
+    "acacia-editor-manifest?/editor-package-acacia-animation3d",
     "acacia-editor-shaders?/acacia-animation3d",
     "dep:acacia-animation3d-editor",
     "acacia-animation3d-editor/runtime",
@@ -236,72 +263,84 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
     "editor-package-acacia-tweening",
-    "acacia-editor-runtime?/editor-package-acacia-timeline",
+    "acacia-runtime?/acacia-timeline",
+    "acacia-editor-manifest?/editor-package-acacia-timeline",
     "acacia-editor-shaders?/acacia-timeline",
 ]
 editor-package-acacia-tweening = [
-    "acacia-editor-runtime?/editor-package-acacia-tweening",
+    "acacia-runtime?/acacia-tweening",
+    "acacia-editor-manifest?/editor-package-acacia-tweening",
     "acacia-editor-shaders?/acacia-tweening",
 ]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",
-    "acacia-editor-runtime?/editor-package-acacia-cameras",
+    "acacia-runtime?/acacia-cameras",
+    "acacia-editor-manifest?/editor-package-acacia-cameras",
     "acacia-editor-shaders?/acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
     "editor-package-acacia-navigation",
-    "acacia-editor-runtime?/editor-package-acacia-navigation2d",
+    "acacia-runtime?/acacia-navigation2d",
+    "acacia-editor-manifest?/editor-package-acacia-navigation2d",
     "acacia-editor-shaders?/acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
     "editor-package-acacia-navigation",
-    "acacia-editor-runtime?/editor-package-acacia-navigation3d",
+    "acacia-runtime?/acacia-navigation3d",
+    "acacia-editor-manifest?/editor-package-acacia-navigation3d",
     "acacia-editor-shaders?/acacia-navigation3d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/runtime",
 ]
 editor-package-acacia-networking = [
-    "acacia-editor-runtime?/editor-package-acacia-networking",
+    "acacia-runtime?/acacia-networking",
+    "acacia-editor-manifest?/editor-package-acacia-networking",
     "acacia-editor-shaders?/acacia-networking",
 ]
 editor-package-acacia-http = [
-    "acacia-editor-runtime?/editor-package-acacia-http",
+    "acacia-runtime?/acacia-http",
+    "acacia-editor-manifest?/editor-package-acacia-http",
     "acacia-editor-shaders?/acacia-http",
 ]
 editor-package-acacia-persistence = [
-    "acacia-editor-runtime?/editor-package-acacia-persistence",
+    "acacia-runtime?/acacia-persistence",
+    "acacia-editor-manifest?/editor-package-acacia-persistence",
     "acacia-editor-shaders?/acacia-persistence",
     "dep:acacia-persistence-editor",
     "acacia-persistence-editor/runtime",
 ]
 editor-package-acacia-behavior = [
-    "acacia-editor-runtime?/editor-package-acacia-behavior",
+    "acacia-runtime?/acacia-behavior",
+    "acacia-editor-manifest?/editor-package-acacia-behavior",
     "acacia-editor-shaders?/acacia-behavior",
     "dep:acacia-behavior-editor",
     "acacia-behavior-editor/runtime",
 ]
 editor-package-acacia-collections = [
-    "acacia-editor-runtime?/editor-package-acacia-collections",
+    "acacia-runtime?/acacia-collections",
+    "acacia-editor-manifest?/editor-package-acacia-collections",
     "acacia-editor-shaders?/acacia-collections",
 ]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-rendering2d",
-    "acacia-editor-runtime?/editor-package-acacia-particles2d",
+    "acacia-runtime?/acacia-particles2d",
+    "acacia-editor-manifest?/editor-package-acacia-particles2d",
     "acacia-editor-shaders?/acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-particles3d",
+    "acacia-runtime?/acacia-particles3d",
+    "acacia-editor-manifest?/editor-package-acacia-particles3d",
     "acacia-editor-shaders?/acacia-particles3d",
 ]
 editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-water",
+    "acacia-runtime?/acacia-water",
+    "acacia-editor-manifest?/editor-package-acacia-water",
     "acacia-editor-shaders?/acacia-water",
 ]
 editor-package-acacia-import-fbx = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor-runtime?/editor-package-acacia-import-fbx",
     "acacia-editor-shaders?/acacia-import-fbx",
 ]
 
@@ -324,6 +363,8 @@ acacia-node = { path = "../acacia-node", features = ["authoring"], optional = tr
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, optional = true }
 # The document the child publishes, named where the emission is checked.
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 # The in-graph registry the child renders: `std` for the manifest renderers,
@@ -337,7 +378,7 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-asset = { path = "../acacia-asset" }
 # Only the fixture inspection provider names the world it reads.
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"] }
+acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-project = { path = "../acacia-project" }
 # Only the test doubles name the node-file types the trait passes by reference.
 acacia-node = { path = "../acacia-node", features = ["authoring"] }

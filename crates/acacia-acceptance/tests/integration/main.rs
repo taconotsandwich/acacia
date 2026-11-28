@@ -224,6 +224,11 @@ mod editor_driver;
 // The shell's frontend, which presents the overlays' managed UI.
 #[cfg(all(unix, feature = "shell-overlays"))]
 extern crate acacia_editor_app;
+// The shell's inspector over the packages' components, which the frontend
+// presents too: the component picker's list, long with them, and the 2D
+// renderer's fieldless Y Sort.
+#[cfg(all(unix, feature = "shell-overlays", feature = "acacia-rendering2d"))]
+mod shell_inspector;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod terrain_point_overlay;
 #[cfg(all(unix, feature = "shell-overlays"))]
@@ -253,6 +258,49 @@ mod timeline_animation3d;
 mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
+
+#[cfg(all(feature = "acacia-editor", feature = "acacia-physics3d"))]
+mod editor_physics3d;
+
+#[cfg(all(
+    feature = "acacia-editor",
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d"
+))]
+mod editor_rendering_dimensions;
+
+#[cfg(all(
+    feature = "acacia-editor",
+    any(
+        feature = "acacia-rendering2d",
+        feature = "acacia-physics2d",
+        feature = "acacia-audio"
+    )
+))]
+mod editor_section_enable;
+
+#[cfg(all(feature = "acacia-editor", feature = "acacia-tweening"))]
+mod editor_tweening;
+
+// A file written while Play runs reaches the game through a live editor host:
+// the game's canvas shows the UI package's document, which the World View
+// tests' UI fixtures read back.
+#[cfg(all(
+    unix,
+    feature = "import-worker-fixtures",
+    feature = "world-view-tests",
+    feature = "acacia-ui"
+))]
+mod editor_ui_play_imports;
+
+// The editor's UX contract snapshots and its workflows open projects from the
+// default 3D template, whose camera and light come from the 3D rendering
+// package.
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
+mod editor_ux_snapshots;
+
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
+mod editor_workflows;
 
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;

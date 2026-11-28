@@ -133,7 +133,6 @@ impl AssetPreview {
         if !self.has_image {
             return Ok(());
         }
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
         if self.skeleton
             && let Event::Move(point) = &transition
         {

@@ -27,9 +27,19 @@ impl ViewportRenderer {
     }
 
     pub fn debug_stats(&self) -> ViewportDebugStats {
-        let mut stats = ViewportDebugStats::default();
+        let status = self.viewport_asset_status();
+        let mut stats = ViewportDebugStats {
+            asset_preload_sprites: status.sprites,
+            asset_preload_anim_clips: status.anim_clips,
+            asset_preload_tilesets: status.tilesets,
+            asset_preload_tile_data: status.tile_data,
+            asset_loading: status.loading,
+            asset_failed: status.failed,
+            asset_missing: status.missing,
+            ..ViewportDebugStats::default()
+        };
         for extension in &self.extensions {
-            extension.debug_stats(&self.app.world, self.viewport_asset_status(), &mut stats);
+            extension.debug_stats(&self.app.world, status, &mut stats);
         }
         stats.readback_pending = self.pending_readback.is_some();
         stats.completed_readbacks = self.completed_readbacks;

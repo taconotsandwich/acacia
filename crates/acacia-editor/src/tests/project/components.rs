@@ -239,7 +239,6 @@ fn image_registration_persists_catalog_default_settings() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn audio_registration_persists_catalog_default_settings() {
     let (temp, _state, service, asset_id, source_file) =

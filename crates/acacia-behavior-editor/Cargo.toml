@@ -14,7 +14,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-behavior"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 linkme.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

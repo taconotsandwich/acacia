@@ -78,10 +78,10 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = tr
 acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
@@ -107,7 +107,7 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d", "test-support", "import-worker-fixtures"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["host", "test-support"] }
 tempfile = { workspace = true }
 

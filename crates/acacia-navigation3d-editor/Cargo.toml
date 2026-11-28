@@ -22,7 +22,7 @@ world-view = [
 [dependencies]
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 linkme = { workspace = true, optional = true }
@@ -30,7 +30,7 @@ linkme = { workspace = true, optional = true }
 [dev-dependencies]
 # The overlay tests read the World View app through the host's contribution
 # view.
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "test-support"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 
 [lints]
 workspace = true

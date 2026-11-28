@@ -370,7 +370,6 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
     render.shutdown();
 }
 
-#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn an_idle_viewport_collects_no_debug_stats() {
     use crate::test_support::world_view::DEBUG_STATS_CALLS;

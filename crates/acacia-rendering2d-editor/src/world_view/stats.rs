@@ -106,6 +106,9 @@ impl WorldViewExtension for SpriteStats {
         world.for_each_instance::<Camera2D>(IncludeInactive, |_, _| {
             stats.cameras_2d += 1;
         });
+        world.for_each_instance::<acacia_ecs::GlobalTransform2D>(IncludeInactive, |_, _| {
+            stats.global_transforms_2d += 1;
+        });
         stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
         stats.sprite_render_resources = world
             .get_resource::<acacia_render2d::SpriteRenderResources>()

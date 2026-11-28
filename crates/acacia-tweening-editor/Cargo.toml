@@ -18,8 +18,8 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-tween = { path = "../acacia-tween", features = ["ui"] }
 acacia-ui = { path = "../acacia-ui" }
@@ -29,7 +29,7 @@ serde_json.workspace = true
 thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening", "test-support", "import-worker-fixtures"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 # The frame preview tests sample a 3D transform target.
 acacia-tween = { path = "../acacia-tween", features = ["dimension-3d"] }

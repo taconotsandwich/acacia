@@ -93,7 +93,7 @@ fn editor_resolves_existing_package_script_projects_for_the_entry_graph() {
         format!(
             r#"
 [project]
-name = "editor-package-test"
+name = "package-script-project"
 
 [engine]
 version = "0.1.0"

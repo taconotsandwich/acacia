@@ -64,7 +64,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
 
     for (index, (label, world, visible)) in cases.into_iter().enumerate() {
         let path = output.path().join(format!("{index}-{label}.png"));
-        let mut backend = RuntimePlayBackend::new();
+        let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
         let frame = match backend.render_frame(&world, project.path(), 96, 96, &path) {
             Ok(frame) => frame,
             Err(err) if skip_if_no_gpu(&err) => return,

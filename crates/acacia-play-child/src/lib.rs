@@ -23,7 +23,7 @@ mod cli;
 pub mod emit;
 
 mod entry;
-mod package_editors;
+pub mod package_editors;
 #[cfg(feature = "play-backend")]
 mod play_loop;
 #[cfg(feature = "play-backend")]

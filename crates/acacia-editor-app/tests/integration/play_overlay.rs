@@ -13,7 +13,7 @@ fn play_snapshot_overlay_preserves_geometry() {
     // An empty project root: this crate's directory is the editor's own
     // project, whose native plugins a build without native-play refuses.
     let project = tempfile::tempdir().expect("empty project root");
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend
         .enter(&cube_world(), project.path())
         .expect("enter play");

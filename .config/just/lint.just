@@ -428,8 +428,7 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
-        --features acacia-editor/editor-package-acacia-navigation3d \
-        --features acacia-editor/editor-package-acacia-rendering3d \
+        --features acacia-acceptance/import-worker-fixtures \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \
         -- -D warnings

@@ -427,7 +427,8 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
     .expect("write project manifest");
     import_wall_fbx(&project, fbx);
 
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend =
+        RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
 
     let empty: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse camera world");
     let empty_out = std::env::temp_dir().join(format!("acacia-render-test-{tag}-empty.png"));

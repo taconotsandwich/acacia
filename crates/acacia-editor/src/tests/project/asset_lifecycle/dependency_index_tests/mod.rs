@@ -278,7 +278,6 @@ fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn project_importable_extensions_respect_enabled_packages() {
     let core_project = tempfile::tempdir().expect("create core project temp dir");

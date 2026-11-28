@@ -25,6 +25,7 @@ mod evidence;
 mod executable_artifact;
 mod feature_identity;
 mod fixture;
+mod linked_packages;
 mod partition_check;
 mod qualification;
 mod scenario;

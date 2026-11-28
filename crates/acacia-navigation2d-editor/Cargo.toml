@@ -13,7 +13,7 @@ world-view = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-navigation
 
 [dependencies]
 acacia-app = { path = "../acacia-app", optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
 linkme = { workspace = true, optional = true }
 

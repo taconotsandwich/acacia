@@ -83,7 +83,7 @@ fn capture_running_world() {
         .into_iter()
         .find(|test| test.name == "LiveFrames")
         .unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     backend
         .set_viewport(PlayViewport {
             width: 64,

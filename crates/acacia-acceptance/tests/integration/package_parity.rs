@@ -9,6 +9,15 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::{two_root_world, write_test_manifest};
 use acacia_node::NodeComponentRegistry;
 
+/// Every package of the catalog, which the parity tests span, so a build that
+/// runs them links them all.
+static ALL_PACKAGES: std::sync::LazyLock<Vec<&'static str>> = std::sync::LazyLock::new(|| {
+    acacia_engine_packages::catalog()
+        .iter()
+        .map(|package| package.id)
+        .collect()
+});
+
 fn descriptor_set(world: &acacia_ecs::World) -> std::collections::BTreeSet<String> {
     world
         .resource::<NodeComponentRegistry>()
@@ -81,7 +90,7 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
         let rendering = packages.contains("acacia-rendering");
         let authored = authored_descriptors(&packages);
         let mut player = player(&packages, graphics());
-        let mut play = RuntimePlayBackend::new().with_user_paths(
+        let mut play = RuntimePlayBackend::new(&ALL_PACKAGES).with_user_paths(
             acacia_paths::AcaciaPaths::from_root(project.path().join("user")),
         );
         play.enter(&two_root_world(), project.path()).unwrap();
@@ -198,7 +207,11 @@ fn selected_navigation_obstacles_survive_play_hydration_in_both_dimensions() {
                 "carve = true\ncarve_move_threshold = 0.2\n[shape]\nshape = \"box\"\nhalf_extents = {half_extents:?}\n"
             )).unwrap(),
         ));
-        let mut play = RuntimePlayBackend::new();
+        let mut play = RuntimePlayBackend::new(&[
+            "acacia-navigation",
+            "acacia-navigation2d",
+            "acacia-navigation3d",
+        ]);
         let entered = play.enter(&world, project.path()).unwrap();
         assert!(
             !entered

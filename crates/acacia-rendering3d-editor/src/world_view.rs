@@ -12,6 +12,7 @@ mod picking;
 mod preview_markers;
 mod runtime_camera;
 mod stages;
+mod stats;
 mod view;
 
 use acacia_core::Entity;

@@ -72,10 +72,10 @@ pub struct EnginePackageSpec {
     pub scripting_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
+    /// The package's feature names in acacia-play-child; they default to
+    /// `editor_features`.
     pub editor_runtime_features: &'static [&'static str],
-    pub editor_host_features: &'static [&'static str],
     pub editor_app_features: &'static [&'static str],
-    pub editor_ui_features: &'static [&'static str],
     /// Features projected into the `acacia` facade crate — the Rust-library
     /// distribution surface for games. Explicit and opt-in like
     /// `server_runtime_features`: the facade never inherits presentation
@@ -85,10 +85,10 @@ pub struct EnginePackageSpec {
     pub runtime_feature_entries: &'static [&'static str],
     pub import_feature_entries: &'static [&'static str],
     pub scripting_feature_entries: &'static [&'static str],
-    pub editor_feature_entries: &'static [&'static str],
     pub editor_manifest_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-play-child besides
+    /// forwarding the package to the crates its play backend links.
     pub editor_runtime_feature_entries: &'static [&'static str],
-    pub editor_host_feature_entries: &'static [&'static str],
     pub editor_cli_feature_entries: &'static [&'static str],
     /// What a package's feature turns on in acacia-build besides forwarding
     /// the package to the importer: the package's build-side crates.
@@ -106,7 +106,6 @@ pub struct EnginePackageSpec {
     /// whose shader registries the package bakes.
     pub shader_aot_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
-    pub editor_ui_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
     /// What a package's feature turns on in acacia-acceptance besides
     /// forwarding the package to the hosts it drives: the package's crates
@@ -159,11 +158,7 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_runtime_features: Vec<String>,
     #[serde(default)]
-    editor_host_features: Vec<String>,
-    #[serde(default)]
     editor_app_features: Vec<String>,
-    #[serde(default)]
-    editor_ui_features: Vec<String>,
     #[serde(default)]
     facade_features: Vec<String>,
     #[serde(default)]
@@ -173,13 +168,9 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     scripting_feature_entries: Vec<String>,
     #[serde(default)]
-    editor_feature_entries: Vec<String>,
-    #[serde(default)]
     editor_manifest_feature_entries: Vec<String>,
     #[serde(default)]
     editor_runtime_feature_entries: Vec<String>,
-    #[serde(default)]
-    editor_host_feature_entries: Vec<String>,
     #[serde(default)]
     editor_cli_feature_entries: Vec<String>,
     #[serde(default)]
@@ -194,8 +185,6 @@ struct RawEnginePackageSpec {
     shader_aot_feature_entries: Vec<String>,
     #[serde(default)]
     editor_app_feature_entries: Vec<String>,
-    #[serde(default)]
-    editor_ui_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
     #[serde(default)]
@@ -225,11 +214,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     inherit_features(raw.editor_manifest_features, &editor_features);
                 let editor_runtime_features =
                     inherit_features(raw.editor_runtime_features, &editor_features);
-                let editor_host_features =
-                    inherit_features(raw.editor_host_features, &editor_features);
                 let editor_app_features =
                     inherit_features(raw.editor_app_features, &editor_features);
-                let editor_ui_features = inherit_features(raw.editor_ui_features, &editor_features);
                 EnginePackageSpec {
                     id: leak_string(raw.id),
                     display_name: leak_string(raw.display_name),
@@ -249,21 +235,17 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
-                    editor_host_features: leak_string_slice(editor_host_features),
                     editor_app_features: leak_string_slice(editor_app_features),
-                    editor_ui_features: leak_string_slice(editor_ui_features),
                     facade_features: leak_string_slice(raw.facade_features),
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
                     scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
-                    editor_feature_entries: leak_string_slice(raw.editor_feature_entries),
                     editor_manifest_feature_entries: leak_string_slice(
                         raw.editor_manifest_feature_entries,
                     ),
                     editor_runtime_feature_entries: leak_string_slice(
                         raw.editor_runtime_feature_entries,
                     ),
-                    editor_host_feature_entries: leak_string_slice(raw.editor_host_feature_entries),
                     editor_cli_feature_entries: leak_string_slice(raw.editor_cli_feature_entries),
                     build_feature_entries: leak_string_slice(raw.build_feature_entries),
                     import_cli_feature_entries: leak_string_slice(raw.import_cli_feature_entries),
@@ -271,7 +253,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     cli_feature_entries: leak_string_slice(raw.cli_feature_entries),
                     shader_aot_feature_entries: leak_string_slice(raw.shader_aot_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
-                    editor_ui_feature_entries: leak_string_slice(raw.editor_ui_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                     acceptance_feature_entries: leak_string_slice(raw.acceptance_feature_entries),
                 }
@@ -290,8 +271,6 @@ pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-mesh",
     "acacia-navigation-core-editor",
     "acacia-tilemap",
-    "acacia-ui-compiler",
-    "acacia-ui-style",
     "acacia-terrain",
 ];
 
@@ -480,15 +459,7 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
-        for feature in spec.editor_host_features {
-            feed_hash(&mut hash, feature);
-        }
-        feed_hash(&mut hash, "|");
         for feature in spec.editor_app_features {
-            feed_hash(&mut hash, feature);
-        }
-        feed_hash(&mut hash, "|");
-        for feature in spec.editor_ui_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
@@ -516,19 +487,11 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
-        for entry in spec.editor_feature_entries {
-            feed_hash(&mut hash, entry);
-        }
-        feed_hash(&mut hash, "|");
         for entry in spec.editor_manifest_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
         for entry in spec.editor_runtime_feature_entries {
-            feed_hash(&mut hash, entry);
-        }
-        feed_hash(&mut hash, "|");
-        for entry in spec.editor_host_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
@@ -557,10 +520,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.editor_app_feature_entries {
-            feed_hash(&mut hash, entry);
-        }
-        feed_hash(&mut hash, "|");
-        for entry in spec.editor_ui_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

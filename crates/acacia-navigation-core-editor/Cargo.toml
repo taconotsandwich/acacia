@@ -37,11 +37,11 @@ world-view = [
 [dependencies]
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-render = { path = "../acacia-render", features = ["immediate"], optional = true }

@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [package.metadata.cargo-machete]
-ignored = ["acacia-script-rs"]
+ignored = ["acacia-runtime", "acacia-script-rs"]
 
 [features]
 default = ["shell"]
@@ -53,7 +53,7 @@ acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optiona
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
@@ -73,11 +73,13 @@ acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio", "test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+# The Play test links the audio package into the runtime it enters.
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-audio"] }
 crossbeam-channel.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse"] }
