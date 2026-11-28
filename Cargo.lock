@@ -2161,7 +2161,6 @@ dependencies = [
  "acacia-node",
  "acacia-package-editor-fixture",
  "acacia-paths",
- "acacia-physics2d-rapier",
  "acacia-play-child",
  "acacia-post",
  "acacia-profiler",
@@ -3780,6 +3779,12 @@ dependencies = [
 [[package]]
 name = "acacia-physics2d-editor"
 version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-editor-host",
+ "acacia-physics2d-rapier",
+ "linkme",
+]
 
 [[package]]
 name = "acacia-physics2d-ffi"

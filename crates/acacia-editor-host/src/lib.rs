@@ -84,11 +84,6 @@ pub mod world_view;
     feature = "editor-package-acacia-rendering3d"
 ))]
 mod world_view_contributions;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod world_view_install;
 
 /// The fixtures the tests of this crate share with the tests of the package
 /// editors that drive a live editor.

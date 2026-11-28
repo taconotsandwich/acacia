@@ -180,7 +180,6 @@ editor-package-acacia-particles3d = [
 ]
 editor-package-acacia-physics2d = [
     "acacia-editor-shaders/acacia-physics2d",
-    "dep:acacia-physics2d-rapier",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
@@ -317,7 +316,6 @@ acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
-acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
