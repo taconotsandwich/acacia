@@ -4,7 +4,11 @@ use acacia_rendering_editor as _;
 use acacia_rendering2d_editor as _;
 // The 3D renderer's editor registers the 3D view of the World View and the
 // renderer every World View frame draws with.
-#[cfg(feature = "world-view-tests")]
+#[cfg(any(
+    feature = "world-view-tests",
+    feature = "shell-overlays",
+    all(feature = "shell-panels", feature = "acacia-rendering3d")
+))]
 use acacia_rendering3d_editor as _;
 
 // Each module builds only with the features it needs, so a step that turns on
@@ -217,6 +221,9 @@ mod terrain2d_physics2d;
 #[allow(dead_code)]
 #[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
 mod editor_driver;
+// The shell's frontend, which presents the overlays' managed UI.
+#[cfg(all(unix, feature = "shell-overlays"))]
+extern crate acacia_editor_app;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod terrain_point_overlay;
 #[cfg(all(unix, feature = "shell-overlays"))]

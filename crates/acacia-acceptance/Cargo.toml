@@ -74,14 +74,16 @@ import-worker-fixtures = [
 # The package editors' overlays and tools, mounted in the editor shell through a
 # live editor host: the tilemap editor's palette, the terrain editor's point
 # overlay, which picks points through the 3D viewport, and its shape tool,
-# whose drawn shapes the World View reports. A feature of its own: the package
-# editors turn on the editor and UI packages, which the 3D tilemap steps leave
-# off, and the package editor steps leave off 3D tilemaps.
+# which works in the 2D view and whose drawn shapes the World View reports. A
+# feature of its own: the package editors turn on the editor and UI packages,
+# which the 3D tilemap steps leave off, and the package editor steps leave off
+# 3D tilemaps.
 shell-overlays = [
     "import-worker-fixtures",
     "acacia-rendering3d",
     "acacia-terrain2d",
     "acacia-tilemap3d",
+    "dep:acacia-editor-app",
     "dep:acacia-editor-rs",
     "dep:acacia-editor-ui",
     "dep:acacia-engine-packages",
@@ -91,6 +93,8 @@ shell-overlays = [
     "acacia-tilemap-editor/plugin",
     "acacia-rendering-editor/host",
     "acacia-rendering-editor/test-control",
+    "acacia-rendering2d-editor/world-view",
+    "acacia-rendering3d-editor/world-view",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
 ]
@@ -106,6 +110,8 @@ shell-panels = [
     "acacia-animation3d-editor/shell",
     "acacia-graph-editor/shell",
     "acacia-rendering-editor/host",
+    "acacia-rendering-editor/test-support",
+    "acacia-rendering3d-editor?/world-view",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
 ]
@@ -756,6 +762,8 @@ acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = 
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"], optional = true }
+# The shell's frontend, which presents the overlays' managed UI.
+acacia-editor-app = { path = "../acacia-editor-app", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }

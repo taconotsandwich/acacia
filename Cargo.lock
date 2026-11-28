@@ -104,6 +104,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-app",
  "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
