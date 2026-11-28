@@ -6,3 +6,5 @@ mod bake;
 mod host;
 #[cfg(feature = "routes")]
 pub mod routes;
+#[cfg(feature = "world-view")]
+mod world_view;

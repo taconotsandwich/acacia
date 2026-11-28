@@ -143,6 +143,7 @@ dependencies = [
  "acacia-navigation-core-editor",
  "acacia-navigation2d",
  "acacia-navigation3d",
+ "acacia-navigation3d-editor",
  "acacia-net",
  "acacia-node",
  "acacia-obj",
@@ -2157,9 +2158,6 @@ dependencies = [
  "acacia-image",
  "acacia-import",
  "acacia-loader",
- "acacia-navigation",
- "acacia-navigation2d",
- "acacia-navigation3d",
  "acacia-node",
  "acacia-package-editor-fixture",
  "acacia-paths",
@@ -3391,12 +3389,16 @@ dependencies = [
 name = "acacia-navigation-core-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
+ "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-navigation",
  "acacia-navigation3d",
+ "acacia-render",
  "glam 0.34.2",
  "linkme",
 ]
@@ -3433,6 +3435,12 @@ dependencies = [
 [[package]]
 name = "acacia-navigation2d-editor"
 version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-editor-host",
+ "acacia-navigation2d",
+ "linkme",
+]
 
 [[package]]
 name = "acacia-navigation2d-ffi"
@@ -3479,6 +3487,14 @@ dependencies = [
 [[package]]
 name = "acacia-navigation3d-editor"
 version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-navigation",
+ "acacia-navigation3d",
+ "linkme",
+]
 
 [[package]]
 name = "acacia-navigation3d-ffi"

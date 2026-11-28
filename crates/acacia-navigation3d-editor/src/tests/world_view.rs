@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor_host::world_view::contribution_view::ContributionView;
 use acacia_navigation::debug::NavDebugConfig;
 
 #[test]

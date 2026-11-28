@@ -1,10 +1,10 @@
+//! The navigation debug overlay the navigation packages add to the World
+//! View's app: it draws what the 2D and 3D navigation debug systems collect.
+
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, Res, ResMut};
+use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
 use acacia_navigation::debug::{DebugArc, DebugPoint, NavDebugDrawBuffer};
-#[cfg(feature = "editor-package-acacia-navigation2d")]
-use acacia_navigation2d::NavigationPlugin2D;
-#[cfg(feature = "editor-package-acacia-navigation3d")]
-use acacia_navigation3d::NavigationPlugin3D;
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 
@@ -16,7 +16,7 @@ const MAX_ARROW_SIZE: f32 = 0.35;
 struct NavigationEditorOverlayPlugin;
 struct NavigationEditorOverlayRegistered;
 
-pub(super) fn add_plugin(app: &mut App) {
+fn add_plugin(app: &mut App) {
     app.add_plugin(NavigationEditorOverlayPlugin);
 }
 
@@ -29,10 +29,6 @@ impl Plugin for NavigationEditorOverlayPlugin {
             return;
         }
 
-        #[cfg(feature = "editor-package-acacia-navigation2d")]
-        app.add_plugin(NavigationPlugin2D);
-        #[cfg(feature = "editor-package-acacia-navigation3d")]
-        app.add_plugin(NavigationPlugin3D);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "NavigationEditorOverlay",
@@ -151,14 +147,15 @@ fn lifted(position: Vec3) -> [f32; 3] {
     (position + Vec3::Y * SURFACE_LIFT).to_array()
 }
 
-#[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
-#[path = "../tests/viewport_world/navigation/mod.rs"]
+#[cfg(test)]
+#[path = "tests/world_view.rs"]
 mod tests;
 
-#[linkme::distributed_slice(crate::world_view::stages::WORLD_VIEW_APP_STAGES)]
-static NAVIGATION_APP: crate::world_view::stages::WorldViewStage =
-    crate::world_view::stages::WorldViewStage {
-        package: "acacia-navigation",
-        order: 50,
-        apply: add_plugin,
-    };
+/// After the 2D and 3D navigation plugins (orders 50 and 51), whose debug
+/// systems fill the buffer this overlay draws.
+#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
+static NAVIGATION_APP: WorldViewStage = WorldViewStage {
+    package: "acacia-navigation",
+    order: 52,
+    apply: add_plugin,
+};

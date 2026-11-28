@@ -102,9 +102,10 @@ default	-	-	acacia-light2d	-	-	1200	none	gpu-adapter
 default	-	-	acacia-loader	test|-p|acacia-loader|--features|authoring	-	600	none	none
 default	-	-	acacia-material	-	-	1200	none	gpu-adapter
 default	-	-	acacia-navigation	-	-	1200	none	none
-default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host	-	600	none	none
+default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host,world-view	-	600	none	none
 default	-	-	acacia-navigation2d	test|-p|acacia-navigation2d|--features|physics-2d	-	1200	none	none
 default	-	-	acacia-navigation3d	-	-	1200	none	none
+default	-	-	acacia-navigation3d-editor	test|-p|acacia-navigation3d-editor|--features|world-view	-	600	none	none
 default	-	-	acacia-navigation3d-ffi	test|-p|acacia-navigation3d-ffi|--features|test-fixtures	-	1200	none	none
 default	-	-	acacia-net	test|-p|acacia-net|--features|script-bridge	-	1200	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
