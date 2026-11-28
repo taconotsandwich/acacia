@@ -114,7 +114,7 @@ impl PlaybackLease {
         // Only the managed observer reserves through its lease.
         #[cfg(not(feature = "script-bridge"))]
         drop(callback_budget);
-        Self {
+        let lease = Self {
             session: snapshot.id.session,
             id: snapshot.id.slot,
             observers: Mutex::new(Observers::default()),
@@ -126,7 +126,12 @@ impl PlaybackLease {
             #[cfg(feature = "script-bridge")]
             callback_budget,
             snapshot: Mutex::new(snapshot),
-        }
+        };
+        // Some platforms allocate mutex storage on the first lock. Prepare it
+        // during observer admission so retirement and dispatch allocate nothing.
+        drop(lease.snapshot.lock().unwrap_or_else(|p| p.into_inner()));
+        drop(lease.observers.lock().unwrap_or_else(|p| p.into_inner()));
+        lease
     }
 
     pub(crate) fn identity(&self) -> TweenId {

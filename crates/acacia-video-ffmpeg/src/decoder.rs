@@ -76,7 +76,7 @@ pub struct FfmpegDecoder {
     video_index: usize,
     deadline: Option<Instant>,
     video_decoder: ff::decoder::Video,
-    scaler: SendScaler,
+    scaler: Option<SendScaler>,
     source_format: ff::format::Pixel,
     /// Video stream time base (numerator / denominator) for pts conversion.
     tb_num: i32,
@@ -194,29 +194,14 @@ impl FfmpegDecoder {
             ));
         }
         let source_format = video_decoder.format();
-        let scaler = ff::software::scaling::context::Context::get(
-            source_format,
-            width,
-            height,
-            PLANAR_FORMAT,
-            width,
-            height,
-            ff::software::scaling::flag::Flags::BILINEAR,
-        )
-        .map_err(|e| {
-            crate::stream_error(
-                "video",
-                video_index,
-                VideoError::Decode(format!("planar scaler: {e}")),
-            )
-        })?;
 
         let mut decoder = Self {
             ictx,
             video_index,
             deadline,
             video_decoder,
-            scaler: SendScaler(scaler),
+            // The codec may not know its pixel format until it emits a frame.
+            scaler: None,
             source_format,
             tb_num,
             tb_den,
@@ -277,6 +262,8 @@ impl FfmpegDecoder {
 
             let mut planar = ff::frame::Video::empty();
             self.scaler
+                .as_mut()
+                .expect("decoded frame configured the scaler")
                 .0
                 .run(&decoded, &mut planar)
                 .map_err(|e| VideoError::Decode(format!("planar scale: {e}")))?;
@@ -343,11 +330,20 @@ impl FfmpegDecoder {
                 "decoded video frame has zero dimensions".into(),
             ));
         }
-        if width == self.width && height == self.height && format == self.source_format {
+        if format.descriptor().is_none() {
+            return Err(VideoError::Decode(
+                "decoded video frame has no pixel format".into(),
+            ));
+        }
+        if self.scaler.is_some()
+            && width == self.width
+            && height == self.height
+            && format == self.source_format
+        {
             return Ok(());
         }
 
-        self.scaler = SendScaler(
+        self.scaler = Some(SendScaler(
             ff::software::scaling::context::Context::get(
                 format,
                 width,
@@ -358,7 +354,7 @@ impl FfmpegDecoder {
                 ff::software::scaling::flag::Flags::BILINEAR,
             )
             .map_err(|e| VideoError::Decode(format!("planar scaler reconfigure: {e}")))?,
-        );
+        ));
         self.source_format = format;
         self.width = width;
         self.height = height;
