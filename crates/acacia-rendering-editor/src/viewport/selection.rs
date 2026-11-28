@@ -1,6 +1,5 @@
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
-use acacia_render3d::components::MeshFilter3D;
 use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
@@ -149,15 +148,15 @@ impl ViewportRenderer {
     }
 
     fn mesh_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
-        let filter = self.app.world.get_component::<MeshFilter3D>(entity)?;
-        let mesh = filter.mesh.get()?;
+        let (min, max) = self
+            .view_3d
+            .as_ref()?
+            .mesh_bounds(&self.app.world, entity)?;
         let transform = self
             .app
             .world
             .get_component::<GlobalTransform3D>(entity)
             .map(|transform| *transform)?;
-        let min = Vec3::from_array(mesh.bounds.min);
-        let max = Vec3::from_array(mesh.bounds.max);
         let center =
             transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
         let radius = ((max - min) * 0.5 * transform.scale.abs())

@@ -9,7 +9,6 @@ pub enum AssetCreation<'a> {
     Data(&'a str),
     Script,
     Material,
-    PrimitiveMesh(&'a str),
     SelectedNode,
     Template { kind: &'a str, template: &'a str },
     AnimationClip,
@@ -39,7 +38,6 @@ impl EditorSession {
             AssetCreation::Data(type_name) => ("data", type_name),
             AssetCreation::Script => ("scripts", "NewScript"),
             AssetCreation::Material => ("materials", "Material"),
-            AssetCreation::PrimitiveMesh(shape) => ("meshes", primitive_mesh_name(shape)),
             AssetCreation::SelectedNode => {
                 if snapshot.selected_node_id.is_empty() {
                     return EditorCommandResult::no_op(
@@ -96,7 +94,6 @@ impl EditorSession {
             }
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
             AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
-            AssetCreation::PrimitiveMesh(shape) => self.create_primitive_mesh(shape, &name),
             AssetCreation::Script => {
                 let result = self.create_script_asset(&name);
                 let id = self.asset_id_for_path(&format!("assets/scripts/csharp/{name}.cs"));
@@ -169,7 +166,7 @@ impl EditorSession {
         result
     }
 
-    fn asset_id_for_path(&self, path: &str) -> Option<String> {
+    pub(super) fn asset_id_for_path(&self, path: &str) -> Option<String> {
         self.snapshot()
             .assets
             .into_iter()
@@ -185,15 +182,5 @@ impl EditorCommandResult {
                 self.refresh_hints.push(hint);
             }
         }
-    }
-}
-
-pub(super) fn primitive_mesh_name(shape: &str) -> &'static str {
-    match shape {
-        "cube" => "Cube",
-        "sphere" => "Sphere",
-        "plane" => "Plane",
-        "capsule" => "Capsule",
-        _ => "Mesh",
     }
 }

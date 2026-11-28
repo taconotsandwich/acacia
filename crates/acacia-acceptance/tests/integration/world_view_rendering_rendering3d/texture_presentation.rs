@@ -73,3 +73,36 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
         );
     }
 }
+
+#[test]
+fn presented_frames_are_never_read_back() {
+    const FRAMES: u64 = 8;
+    let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(64, 48, gpu);
+    let before = renderer.last_frame.clone();
+
+    for _ in 0..FRAMES {
+        presented(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    }
+    let frame = renderer
+        .published_frames()
+        .consumer()
+        .and_then(|frames| frames.latest())
+        .expect("the last presented frame is the latest");
+
+    assert_eq!(frame.generation, FRAMES, "every frame was published");
+    assert!(
+        !renderer.has_pending_readback(),
+        "presenting started a readback"
+    );
+    assert_eq!(
+        renderer.completed_readbacks, 0,
+        "presenting read frames back"
+    );
+    assert!(
+        renderer.last_frame == before,
+        "presenting replaced the captured pixels"
+    );
+}

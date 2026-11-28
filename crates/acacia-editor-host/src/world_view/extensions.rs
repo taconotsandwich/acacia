@@ -56,6 +56,7 @@ pub trait WorldViewGuidePainter {
         view_projection: Mat4,
         color: [u8; 4],
     );
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
 }
 

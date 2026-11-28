@@ -1,5 +1,5 @@
-macro_rules! world_view_visibility {
-    ($test_visibility:vis) => {
+//! The ground grid the 3D view draws under the world.
+
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -7,24 +7,15 @@ use acacia_mesh::{BoundingBox, Mesh, VertexFormat, cube_mesh};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_LINE_COUNT: i32 = 50;
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_LINE_THICKNESS: f32 = 0.006;
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER: f32 = 3.0;
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_MINOR_COLOR: [f32; 4] = [0.28, 0.29, 0.31, 1.0];
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_X_AXIS_COLOR: [f32; 4] = [0.78, 0.22, 0.20, 1.0];
-#[doc(hidden)]
-$test_visibility const EDITOR_GRID_Z_AXIS_COLOR: [f32; 4] = [0.20, 0.38, 0.86, 1.0];
+pub const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
+pub const EDITOR_GRID_LINE_COUNT: i32 = 50;
+pub const EDITOR_GRID_LINE_THICKNESS: f32 = 0.006;
+pub const EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER: f32 = 3.0;
+pub const EDITOR_GRID_MINOR_COLOR: [f32; 4] = [0.28, 0.29, 0.31, 1.0];
+pub const EDITOR_GRID_X_AXIS_COLOR: [f32; 4] = [0.78, 0.22, 0.20, 1.0];
+pub const EDITOR_GRID_Z_AXIS_COLOR: [f32; 4] = [0.20, 0.38, 0.86, 1.0];
 
-#[doc(hidden)]
-
-$test_visibility fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
+pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
     let grid_mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
     grid_mesh.set_loading();
     grid_mesh.set_loaded(build_grid_mesh(
@@ -73,8 +64,7 @@ $test_visibility fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core:
 /// scene-view colors, while all minor lines remain subdued. Each bar is a
 /// transformed copy of the unit cube, so winding, normals and UVs match the
 /// proven cube path (no cull surprises in the unlit pipeline).
-#[doc(hidden)]
-$test_visibility fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
+pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
     let unit = cube_mesh();
     let mut positions = Vec::new();
     let mut normals = Vec::new();
@@ -145,10 +135,3 @@ $test_visibility fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Me
         lods: Vec::new(),
     }
 }
-    };
-}
-
-#[cfg(feature = "test-support")]
-world_view_visibility!(pub);
-#[cfg(not(feature = "test-support"))]
-world_view_visibility!(pub(crate));

@@ -1,7 +1,7 @@
-use crate::viewport_preview::thumbnail_preview_world;
 use crate::world_view::WorldView;
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
+use acacia_node::NodeFile;
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,20 @@ const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 pub use crate::model_assets::ThumbnailKey;
 use crate::model_assets::{ImportedModelTarget, imported_model_targets};
+
+/// The world a model thumbnail is drawn in: the model's `#node.acacia`
+/// fragment at `instance_path`, lit, and framed by a camera once its world
+/// bounds are known. The bounds-less world is the probe that measures them.
+pub type ThumbnailWorld = fn(instance_path: &str, bounds: Option<([f32; 3], [f32; 3])>) -> NodeFile;
+
+/// The thumbnail world of the package that draws models.
+pub struct ModelThumbnailWorld {
+    pub package: &'static str,
+    pub world: ThumbnailWorld,
+}
+
+#[linkme::distributed_slice]
+pub static MODEL_THUMBNAIL_WORLDS: [ModelThumbnailWorld];
 
 struct InFlight {
     target: ImportedModelTarget,
@@ -107,9 +121,11 @@ impl ThumbnailQueue {
 /// Advance the model-thumbnail pipeline by one step. Renders at most one model at
 /// a time using the non-blocking `render_runtime`/`poll_pending_frame` idiom, so
 /// a single call never blocks the UI thread. A no-op when the dedicated device is
-/// unavailable (`gpu_ready() == false`) or the editor links no World View.
+/// unavailable (`gpu_ready() == false`), the editor links no World View or no
+/// package draws models.
 pub struct ModelThumbnails {
     renderer: Option<Box<dyn WorldView>>,
+    world: Option<ThumbnailWorld>,
     queue: ThumbnailQueue,
     cached: HashSet<ThumbnailKey>,
 }
@@ -132,6 +148,10 @@ impl ModelThumbnails {
     pub fn new(renderer: Option<Box<dyn WorldView>>) -> Self {
         Self {
             renderer,
+            world: MODEL_THUMBNAIL_WORLDS
+                .iter()
+                .min_by_key(|world| world.package)
+                .map(|world| world.world),
             queue: ThumbnailQueue::new(),
             cached: HashSet::new(),
         }
@@ -155,11 +175,12 @@ impl ModelThumbnails {
     pub fn poll(&mut self, session: &EditorSession) -> ThumbnailUpdate {
         let Self {
             renderer,
+            world,
             queue,
             cached,
         } = self;
         let mut update = ThumbnailUpdate::default();
-        let Some(renderer) = renderer.as_deref_mut() else {
+        let (Some(renderer), Some(world)) = (renderer.as_deref_mut(), *world) else {
             return update;
         };
         if !renderer.gpu_ready() {
@@ -222,6 +243,7 @@ impl ModelThumbnails {
         };
         start_capture(
             renderer,
+            world,
             &mut queue.queued,
             &mut queue.failed,
             &mut queue.in_flight,
@@ -236,13 +258,14 @@ impl ModelThumbnails {
 /// failed (kept out of the retry-loop) and no capture starts.
 fn start_capture(
     renderer: &mut dyn WorldView,
+    world: ThumbnailWorld,
     queued: &mut HashSet<ThumbnailKey>,
     failed: &mut HashSet<ThumbnailKey>,
     in_flight: &mut Option<InFlight>,
     target: ImportedModelTarget,
 ) {
     // Probe pass: load the bare model to measure its world-space bounds.
-    let probe = thumbnail_preview_world(&target.instance_path, None);
+    let probe = world(&target.instance_path, None);
     if let Err(err) = renderer.reload_runtime_world(&probe) {
         mark_failed(queued, failed, &target, err);
         return;
@@ -259,7 +282,7 @@ fn start_capture(
     };
 
     // Frame pass: reload with the measured Camera3D and a key light.
-    let framed = thumbnail_preview_world(&target.instance_path, Some(bounds));
+    let framed = world(&target.instance_path, Some(bounds));
     if let Err(err) = renderer.reload_runtime_world(&framed) {
         mark_failed(queued, failed, &target, err);
         return;

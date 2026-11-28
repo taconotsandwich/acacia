@@ -1,13 +1,10 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
 use acacia_editor_host::world_view::view_2d::ViewBounds;
-use acacia_render3d::Projection;
 use glam::Vec2;
 
 use super::super::ViewportRenderer;
-use super::super::camera::{ZOOM_SENSITIVITY, orthographic_view_of};
+use super::super::camera::ZOOM_SENSITIVITY;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
@@ -18,12 +15,14 @@ impl ViewportRenderer {
     }
 
     /// The entity of the editor's 2D camera, when a linked package draws 2D.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
-    $test_visibility fn editor_camera_2d(&self) -> Option<Entity> {
+    $test_visibility fn editor_camera_2d(&self) -> Option<acacia_core::Entity> {
         self.view_2d.as_ref().map(|view| view.camera())
     }
 
     /// Where the editor's 2D camera looks on the z = 0 plane.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     $test_visibility fn editor_camera_2d_position(&self) -> Vec2 {
         self.view_2d
@@ -32,6 +31,7 @@ impl ViewportRenderer {
     }
 
     /// The world height the editor's 2D camera shows, once it moved.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     $test_visibility fn editor_camera_2d_world_height(&self) -> Option<f32> {
         self.view_2d.as_ref().and_then(|view| view.world_height())
@@ -75,15 +75,6 @@ impl ViewportRenderer {
         self.view_2d
             .as_ref()?
             .bounds(&self.app.world, self.view_size())
-    }
-
-    /// The pose and projection that draw the 3D world under the 2D view's
-    /// layer, while the 2D view is active.
-    #[doc(hidden)]
-    $test_visibility fn editor_2d_view_camera3d(
-        &self,
-    ) -> Option<(GlobalTransform3D, Projection)> {
-        self.editor_2d_view_rect().map(orthographic_view_of)
     }
 
     #[doc(hidden)]

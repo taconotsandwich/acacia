@@ -7,7 +7,7 @@ fn open(config: &GraphicsConfig) -> Result<GpuDevice, GpuError> {
     acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software)
 }
 
-pub(crate) fn create_offscreen_gpu(config: &GraphicsConfig) -> Result<GpuDevice, GpuError> {
+pub fn create_offscreen_gpu(config: &GraphicsConfig) -> Result<GpuDevice, GpuError> {
     #[cfg(any(test, feature = "test-support"))]
     return shared::get(config);
     #[cfg(not(any(test, feature = "test-support")))]

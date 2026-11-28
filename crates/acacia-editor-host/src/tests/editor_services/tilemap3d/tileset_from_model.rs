@@ -1,9 +1,40 @@
 use super::creation::{asset_files, node_ids};
 use super::*;
+use crate::model_meshes::{MODEL_MESH_READERS, ModelMesh, ModelMeshReader};
+use acacia_core::Entity;
+use acacia_ecs::{GlobalTransform3D, World};
+use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 use acacia_tilemap::tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
-use glam::{Affine3A, Quat, Vec3};
+use glam::{Affine3A, Vec3};
 
 const CREATE: &str = "menu:Assets/Create Tileset 3D From Model";
+
+/// A double of the 3D renderer's model mesh reader: the editor app links the
+/// real one from that package's editor, which the host does not depend on.
+/// It reads the components the real one reads.
+#[linkme::distributed_slice(MODEL_MESH_READERS)]
+static MODEL_MESHES: ModelMeshReader = ModelMeshReader {
+    package: "acacia-rendering3d",
+    read: read_model_mesh,
+};
+
+fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str> {
+    let Some(filter) = world.get::<MeshFilter3D>(entity) else {
+        return Ok(None);
+    };
+    let renderer = world
+        .get::<MeshRenderer3D>(entity)
+        .ok_or("has no material renderer")?;
+    let transform = world
+        .get::<GlobalTransform3D>(entity)
+        .ok_or("has no 3D transform")?;
+    Ok(Some(ModelMesh {
+        mesh: filter.mesh.id(),
+        material: renderer.material.0,
+        transform: *transform,
+        casts_shadows: renderer.casts_shadows,
+    }))
+}
 
 fn import_nested_model(tools: &TileTools) -> String {
     let mut session = tools.services.session().borrow_mut();

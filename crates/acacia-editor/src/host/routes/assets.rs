@@ -23,12 +23,12 @@ pub(in crate::host) fn dispatch(
             snapshot_queries::tileset_tiles(&host.snapshot(), request)
         }
         AssetsRoute::AssetsEditorAssetsImport => host.import_asset_route(request),
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
         AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => {
-            host.assets_create_primitive_route(request)
+            match crate::package::new_asset_template("primitive-mesh") {
+                Some(_) => host.assets_create_primitive_route(request),
+                None => unavailable("acacia-rendering3d"),
+            }
         }
-        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-        AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => unavailable("acacia-rendering3d"),
         AssetsRoute::AssetsEditorAssetsCreateMaterial => host.assets_create_material_route(request),
         AssetsRoute::AssetsEditorAssetsCreateDataAsset => {
             host.assets_create_data_asset_route(request)

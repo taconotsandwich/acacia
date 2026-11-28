@@ -3,6 +3,8 @@ use std::time::Duration;
 use acacia_benchmark_support::Instructions;
 use acacia_editor::play::frame_ring::FrameStorage;
 use acacia_rendering_editor::play_tick_workload::PlayTickWorkload;
+// The 3D package registers the World View and the renderer it draws with.
+use acacia_rendering3d_editor as _;
 use criterion::{Criterion, measurement::Measurement};
 
 fn idle(b: &mut criterion::Bencher<'_, Instructions>, size: (u32, u32), storage: FrameStorage) {

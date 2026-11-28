@@ -13,7 +13,7 @@ use acacia_material::{ReflectionBakeRequests, ReflectionBakeTicket};
 use acacia_node::NodeInstanceSource;
 use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
 
-use crate::world_view::WorldView;
+use acacia_editor_host::world_view::WorldView;
 
 /// Ask the renderer behind `view` for a bake of every reflection probe of
 /// the world it shows, by the probe's authoring node.
@@ -143,7 +143,7 @@ pub(crate) fn lighting_status(
 
 /// The baked data of type `T` the scene `entity` of `world` was loaded from
 /// keeps for it at `path`, once it is loaded.
-pub fn baked_data<T: acacia_core::Asset>(
+pub(crate) fn baked_data<T: acacia_core::Asset>(
     world: &World,
     entity: Entity,
     path: impl FnOnce(&std::path::Path, uuid::Uuid) -> std::path::PathBuf,
@@ -159,7 +159,7 @@ pub fn baked_data<T: acacia_core::Asset>(
 }
 
 #[derive(Clone, PartialEq)]
-pub struct LightingGuideView {
+pub(crate) struct LightingGuideView {
     pub profile: LightingBakeProfile,
     pub density: bool,
 }

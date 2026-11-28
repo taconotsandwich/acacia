@@ -196,7 +196,6 @@ editor-package-acacia-rendering2d = [
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
-    "dep:acacia-mesh",
     "acacia-import/acacia-rendering3d",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
 ]
@@ -278,7 +277,6 @@ acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
-acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }

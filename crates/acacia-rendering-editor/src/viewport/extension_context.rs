@@ -4,7 +4,7 @@ use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
 use acacia_editor_host::world_view::view_2d::ViewBounds;
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::RenderSurface;
@@ -137,6 +137,15 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     ) {
         self.renderer
             .draw_canvas3d_rect(self.marks, transform, size.to_array(), projection, color);
+    }
+
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, projection: Mat4, color: [u8; 4]) {
+        if let (Some(from), Some(to)) = (
+            self.renderer.project_to_screen(from, projection),
+            self.renderer.project_to_screen(to, projection),
+        ) {
+            self.marks.line(from, to, color);
+        }
     }
 
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]) {

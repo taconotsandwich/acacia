@@ -1,3 +1,6 @@
+//! The world transform the editor reports for a 3D node: its parent chain
+//! composed as the runtime composes it.
+
 use acacia_ecs::LocalTransform3D;
 use acacia_editor::package::{WORLD_TRANSFORMS_3D, WorldTransform3DProvider};
 use acacia_node::TransformData3D;

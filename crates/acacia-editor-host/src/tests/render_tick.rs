@@ -373,6 +373,8 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn an_idle_viewport_collects_no_debug_stats() {
+    use crate::test_world_view::DEBUG_STATS_CALLS;
+
     let render = render();
     let mut session = session(Backend::default());
     let mut dock = DockState::new();
@@ -383,12 +385,12 @@ fn an_idle_viewport_collects_no_debug_stats() {
             && dock.is_game_view_visible()
             && dock.is_asset_preview_visible()
     );
-    let walks = TestWorldView::debug_stats_walks();
+    let walks = DEBUG_STATS_CALLS.with(std::cell::Cell::get);
     for _ in 0..4 {
         tick(&render, &mut session, &dock);
     }
     assert_eq!(
-        TestWorldView::debug_stats_walks(),
+        DEBUG_STATS_CALLS.with(std::cell::Cell::get),
         walks,
         "whether a surface still waits on its content needs no full walk of its world"
     );

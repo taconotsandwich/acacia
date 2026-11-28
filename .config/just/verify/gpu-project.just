@@ -24,7 +24,7 @@ gpu-project-tests-editor-capture: import-fixture-worker
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-project-tests-viewport-capture:
-    cargo test --locked -p acacia-rendering-editor --features host,rendering3d,test-support,test-control --lib viewport::test_support::capture
+    cargo test --locked -p acacia-rendering-editor --features host,rendering3d-test-support,test-support,test-control --lib viewport::test_support::capture
 
 # runtime offscreen render tests
 [private, group("gpu"), group("gpu-runtime")]
@@ -157,7 +157,7 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child")]
 gpu-host-play-cpu: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-rendering-editor --features host,rendering3d,rendering2d-test-support,test-support,test-control,ui-test-support,import-worker-fixtures --lib --locked -- --skip viewport::test_support::capture --skip tests::render_errors:: --nocapture
+    cargo test -p acacia-rendering-editor --features host,rendering3d-test-support,rendering2d-test-support,test-support,test-control,ui-test-support,import-worker-fixtures --lib --locked -- --skip viewport::test_support::capture --skip tests::render_errors:: --nocapture
 
 # editor UI frame cost harness on an offscreen target
 [private, group("gpu")]

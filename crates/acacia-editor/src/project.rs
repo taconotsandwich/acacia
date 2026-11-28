@@ -107,7 +107,7 @@ pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
 };
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
-pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
+pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};

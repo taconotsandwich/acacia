@@ -1,7 +1,7 @@
 use std::f32::consts::TAU;
 
 use acacia_core::AssetId;
-use acacia_loader::{AssetLoader, LoadContext};
+use acacia_editor_host::world_view::view_3d::WorldView3d;
 use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue};
 use glam::{Mat4, Vec3};
 
@@ -136,6 +136,7 @@ impl ViewportRenderer {
             tool_shapes,
             tool_meshes,
             import_store,
+            view_3d,
             ..
         } = self;
         if tool_shapes.is_empty() {
@@ -175,9 +176,9 @@ impl ViewportRenderer {
                     );
                 }
                 ToolShape::Mesh { mesh, world, tint } => {
-                    let cached = tool_meshes
-                        .entry(mesh)
-                        .or_insert_with(|| read_tool_mesh(import_store.as_ref(), mesh));
+                    let cached = tool_meshes.entry(mesh).or_insert_with(|| {
+                        read_tool_mesh(view_3d.as_deref(), import_store.as_ref(), mesh)
+                    });
                     let Some(mesh) = cached else {
                         continue;
                     };
@@ -206,15 +207,14 @@ impl ViewportRenderer {
     }
 }
 
-fn read_tool_mesh(store: Option<&WorldViewImportStore>, id: AssetId) -> Option<ToolMesh> {
+fn read_tool_mesh(
+    view: Option<&dyn WorldView3d>,
+    store: Option<&WorldViewImportStore>,
+    id: AssetId,
+) -> Option<ToolMesh> {
     let bytes = read_imported_output(store?, id).ok()??;
-    let mesh = acacia_mesh::MeshLoader
-        .load(&bytes, &mut LoadContext::new(id))
-        .ok()?;
-    Some(ToolMesh {
-        positions: mesh.positions.into_iter().map(Vec3::from).collect(),
-        indices: mesh.indices,
-    })
+    let (positions, indices) = view?.decode_mesh(&bytes, id)?;
+    Some(ToolMesh { positions, indices })
 }
 
 fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, color: [f32; 4]) {

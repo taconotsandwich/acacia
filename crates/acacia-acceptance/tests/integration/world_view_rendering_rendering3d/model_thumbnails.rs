@@ -2,12 +2,12 @@ use acacia_asset::{ImportRecord, ImportTarget, ManifestOutput, ProjectImportStor
 use acacia_core::AssetId;
 use acacia_editor_host::frame_diagnostics::summarize;
 use acacia_editor_host::model_thumbnails::THUMBNAIL_RENDER_SIZE;
-use acacia_editor_host::viewport_preview::{
-    thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
-};
 use acacia_mesh::{cube_mesh, encode_mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering3d_editor::model_thumbnails::{
+    thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
+};
 use uuid::Uuid;
 
 fn default_unlit_material() -> Vec<u8> {

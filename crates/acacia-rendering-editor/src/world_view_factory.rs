@@ -1,4 +1,7 @@
-use acacia_editor_host::world_view::factory::{WORLD_VIEW_FACTORIES, WorldViewFactory};
+//! The World View the renderer makes: headless, offscreen, its app and its
+//! compiled project renderer. The package that draws the world registers it.
+
+use acacia_editor_host::world_view::factory::WorldViewFactory;
 use acacia_editor_host::world_view::{WorldView, WorldViews};
 use acacia_gpu::{GpuDevice, GraphicsConfig};
 
@@ -33,8 +36,7 @@ fn offscreen_graphics_config() -> GraphicsConfig {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_FACTORIES)]
-static WORLD_VIEW: WorldViewFactory = WorldViewFactory {
+pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
     package: "acacia-rendering",
     headless,
     offscreen,

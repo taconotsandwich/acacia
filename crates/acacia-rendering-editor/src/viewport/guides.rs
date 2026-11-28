@@ -4,9 +4,6 @@ mod tests;
 
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_render3d::Camera3D;
-
 use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 
@@ -16,16 +13,11 @@ $test_visibility const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
 $test_visibility const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
 
 impl ViewportRenderer {
+    /// Draw the camera guides of the active view, then the extensions'
+    /// guides. The 2D view draws its cameras' rectangles; the 3D view draws
+    /// its cameras, lights and baked lighting.
     #[doc(hidden)]
     $test_visibility fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
-        self.draw_camera_guides(marks);
-        self.draw_light_guides(marks);
-        let mut painter = super::extension_context::GuidePainter::new(self, marks);
-        self.draw_extension_guides(&mut painter);
-    }
-
-    #[doc(hidden)]
-    $test_visibility fn draw_camera_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
         if let (Some(rect), Some(view)) = (self.editor_2d_view_rect(), &self.view_2d) {
             for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
@@ -36,39 +28,16 @@ impl ViewportRenderer {
                 };
                 self.draw_world_rect_2d(marks, rect, camera_rect, color);
             }
-            return;
+        } else if let Some(view) = &self.view_3d {
+            let view_proj = self.editor_view_projection_3d();
+            let mut painter = super::extension_context::GuidePainter::new(self, marks);
+            view.draw_guides(&self.app.world, selected, view_proj, &mut painter);
         }
-
-        let view_proj = self.editor_view_projection_3d();
-        self.app
-            .world
-            .for_each_instance::<Camera3D>(Active, |entity, camera| {
-                if entity == self.camera {
-                    return;
-                }
-                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
-                else {
-                    return;
-                };
-                let color = if Some(entity) == selected {
-                    EDITOR_GUIDE_CAMERA_SELECTED
-                } else {
-                    EDITOR_GUIDE_CAMERA
-                };
-                self.draw_camera3d_frustum(marks, camera, &transform, view_proj, color);
-            });
+        let mut painter = super::extension_context::GuidePainter::new(self, marks);
+        self.draw_extension_guides(&mut painter);
     }
 
-
-
-
-
     #[doc(hidden)]
-
-
-
-
-
     $test_visibility fn viewport_authoring_frame_rect(&self) -> Option<[u32; 4]> {
         if self.width < 3 || self.height < 3 {
             return None;
@@ -81,8 +50,6 @@ impl ViewportRenderer {
         ])
     }
 }
-
-
     };
 }
 

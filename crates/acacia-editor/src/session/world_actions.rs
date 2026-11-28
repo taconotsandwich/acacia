@@ -136,11 +136,11 @@ impl EditorSession {
                 "Primitive mesh node creation is unavailable: acacia-rendering3d is not enabled.",
             );
         }
-        let name = crate::project_paths::unique_asset_stem(
-            &self.snapshot().assets,
-            "meshes",
-            super::asset_browser::primitive_mesh_name(shape),
-        );
+        let base = crate::package::new_asset_template("primitive-mesh")
+            .and_then(|provider| (provider.name)(self, shape))
+            .unwrap_or_else(|| "Mesh".into());
+        let name =
+            crate::project_paths::unique_asset_stem(&self.snapshot().assets, "meshes", &base);
         self.create_primitive_mesh_node(shape, &name).0
     }
 

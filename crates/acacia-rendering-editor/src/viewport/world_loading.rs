@@ -14,7 +14,6 @@ use acacia_loader::AssetServer;
 use acacia_node::{
     NodeComponentRegistry, NodeData, NodeFile, load_node_file_into_world_with_sources,
 };
-use acacia_render3d::components::MeshFilter3D;
 use glam::Vec3;
 
 use acacia_editor_host::world_view::canonicalize::{canonicalize_node_file, canonicalize_project_node_file};
@@ -299,13 +298,7 @@ impl ViewportRenderer {
     pub fn loaded_world_mesh_count(&self) -> usize {
         self.world_entities
             .iter()
-            .filter(|entity| {
-                self.app
-                    .world
-                    .get_component::<MeshFilter3D>(**entity)
-                    .and_then(|filter| filter.mesh.get())
-                    .is_some()
-            })
+            .filter(|entity| self.loaded_mesh_bounds(**entity).is_some())
             .count()
     }
 
@@ -320,14 +313,9 @@ impl ViewportRenderer {
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         let mut found = false;
         for &entity in &self.world_entities {
-            let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
+            let Some((local_min, local_max)) = self.loaded_mesh_bounds(entity) else {
                 continue;
             };
-            let Some(mesh) = filter.mesh.get() else {
-                continue;
-            };
-            let local_min = Vec3::from_array(mesh.bounds.min);
-            let local_max = Vec3::from_array(mesh.bounds.max);
             if !local_min.is_finite() || !local_max.is_finite() {
                 continue;
             }
@@ -345,6 +333,13 @@ impl ViewportRenderer {
             }
         }
         found.then(|| (min.to_array(), max.to_array()))
+    }
+
+    /// The local bounds of an entity's loaded mesh.
+    fn loaded_mesh_bounds(&self, entity: acacia_core::Entity) -> Option<(Vec3, Vec3)> {
+        self.view_3d
+            .as_ref()?
+            .mesh_bounds(&self.app.world, entity)
     }
 }
 

@@ -362,19 +362,8 @@ impl EditorServices {
         &self,
         action: acacia_editor_protocol::routes::LightingBakeAction,
     ) -> Result<acacia_editor::session::EditorJobId, String> {
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        {
-            self.background.start_lighting_bake(
-                &mut self.session.borrow_mut(),
-                &self.render,
-                action,
-            )
-        }
-        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-        {
-            let _ = action;
-            Err("Enable the rendering3d package before baking lighting.".into())
-        }
+        self.background
+            .start_lighting_bake(&mut self.session.borrow_mut(), &self.render, action)
     }
 
     pub fn background(&self) -> &BackgroundWorkCoordinator {

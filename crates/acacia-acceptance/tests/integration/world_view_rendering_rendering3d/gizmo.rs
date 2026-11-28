@@ -4,38 +4,40 @@ use acacia_gizmos::GizmoTool;
 use acacia_mesh::cube_mesh;
 use acacia_render3d::components::MeshFilter3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_HALF_EXTENT;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_LINE_COUNT;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_LINE_THICKNESS;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_MINOR_COLOR;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_X_AXIS_COLOR;
-use acacia_rendering_editor::viewport::grid::EDITOR_GRID_Z_AXIS_COLOR;
-use acacia_rendering_editor::viewport::grid::build_grid_mesh;
 use acacia_rendering_editor::viewport::test_support::draws_mesh;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::gizmo::node_at;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_HALF_EXTENT;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_COUNT;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_THICKNESS;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_MINOR_COLOR;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_X_AXIS_COLOR;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_Z_AXIS_COLOR;
+use acacia_rendering3d_editor::world_view::grid::build_grid_mesh;
 use glam::Vec3;
+
+use super::overlays;
 
 #[test]
 fn gizmo_hidden_until_selection_then_follows_the_node() {
     let mut r = ViewportRenderer::new(256, 256);
     r.update_gizmo();
-    for &e in &r.gizmo_axes {
+    for &e in &overlays(&r).gizmo_axes {
         assert!(!draws_mesh(&r, e));
     }
 
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
     r.set_selection(Some("n".to_string()));
     r.update_gizmo();
-    for &e in &r.gizmo_axes {
+    for &e in &overlays(&r).gizmo_axes {
         assert!(draws_mesh(&r, e));
     }
     // The X handle extends out along +X from the node it follows.
     let x_pos = r
         .app
         .world
-        .get_component::<GlobalTransform3D>(r.gizmo_axes[0])
+        .get_component::<GlobalTransform3D>(overlays(&r).gizmo_axes[0])
         .unwrap()
         .position;
     assert!(
@@ -57,7 +59,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
     r.set_selection(Some("logic".to_string()));
 
     r.update_gizmo();
-    for &e in &r.gizmo_axes {
+    for &e in &overlays(&r).gizmo_axes {
         assert!(
             !draws_mesh(&r, e),
             "the gizmo must not draw for a transform-less general node"
@@ -87,7 +89,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     // Move tool (default): gizmo shows and the X handle is grabbable.
     r.update_gizmo();
     assert!(r.gizmo_visible);
-    for &e in &r.gizmo_axes {
+    for &e in &overlays(&r).gizmo_axes {
         assert!(draws_mesh(&r, e));
     }
 
@@ -96,7 +98,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     r.set_gizmo_visible(false);
     r.update_gizmo();
     assert!(!r.gizmo_visible);
-    for &e in &r.gizmo_axes {
+    for &e in &overlays(&r).gizmo_axes {
         assert!(!draws_mesh(&r, e));
     }
     assert!(
@@ -183,11 +185,11 @@ fn ground_grid_is_built_and_always_visible() {
     let carries_grid = r
         .app
         .world
-        .get_component::<MeshFilter3D>(r.grid_entity)
+        .get_component::<MeshFilter3D>(overlays(&r).grid)
         .and_then(|filter| filter.mesh.get())
         .is_some_and(|mesh| mesh.positions.len() == grid.positions.len());
     assert!(carries_grid, "grid entity should carry the grid mesh");
-    assert!(draws_mesh(&r, r.grid_entity), "grid is always visible");
+    assert!(draws_mesh(&r, overlays(&r).grid), "grid is always visible");
 }
 
 #[test]

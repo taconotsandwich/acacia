@@ -5,6 +5,8 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::draws_mesh;
 use uuid::Uuid;
 
+use super::overlays;
+
 /// Regression coverage for dogfood E1 (gizmo staleness after an inspector
 /// transform edit): `reload_world` -- the call `reflect_world_to_viewport`
 /// makes after every inspector edit -- must leave the reloaded entity's
@@ -25,7 +27,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
     renderer.set_world(&before).unwrap();
     renderer.set_selection(Some(id.to_string()));
     renderer.update_gizmo();
-    for &e in &renderer.gizmo_axes {
+    for &e in &overlays(&renderer).gizmo_axes {
         assert!(
             draws_mesh(&renderer, e),
             "gizmo should be visible for the initial selection"
@@ -39,7 +41,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
     renderer.reload_world(&after_edit).unwrap();
     renderer.update_gizmo();
 
-    for &e in &renderer.gizmo_axes {
+    for &e in &overlays(&renderer).gizmo_axes {
         assert!(
             draws_mesh(&renderer, e),
             "gizmo must stay visible immediately after a reload_world transform edit"
@@ -48,7 +50,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
     let x_pos = renderer
         .app
         .world
-        .get_component::<GlobalTransform3D>(renderer.gizmo_axes[0])
+        .get_component::<GlobalTransform3D>(overlays(&renderer).gizmo_axes[0])
         .unwrap()
         .position;
     assert!(

@@ -36,7 +36,6 @@ fn project_lifecycle_is_split_from_project_facade() {
 fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
     let project_src = include_str!("../../project.rs");
     let asset_import_src = include_str!("../../project/asset_import.rs");
-    let asset_create_src = include_str!("../../project/asset_create.rs");
     let asset_lifecycle_src = include_str!("../../project/asset_lifecycle.rs");
 
     assert!(
@@ -81,14 +80,6 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
     assert!(
         asset_lifecycle_src.contains(") -> Result<ImportOutcome, ImportFailure>"),
         "asset lifecycle must return the canonical structured import failure directly"
-    );
-    assert!(
-        asset_create_src.contains("pub fn create_primitive_mesh_asset("),
-        "asset creation module must own primitive mesh creation"
-    );
-    assert!(
-        !project_src.contains("pub fn create_primitive_mesh_asset("),
-        "project facade must not own primitive mesh creation"
     );
 }
 

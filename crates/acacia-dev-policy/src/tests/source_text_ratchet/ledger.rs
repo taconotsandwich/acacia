@@ -351,6 +351,22 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
     ),
     (
+        "crates/acacia-rendering3d-editor/src/tests/primitive_meshes.rs",
+        "primitive_meshes::tests::primitive_mesh_creation_is_owned_by_the_package_editor",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/guides.rs",
+        "world_view::guides::tests::guide_3d_helpers_are_owned_by_the_package_guides",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/stages.rs",
+        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/view.rs",
+        "world_view::view::tests::mesh_and_material_hydration_is_owned_by_the_package_view",
+    ),
+    (
         "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root",
     ),

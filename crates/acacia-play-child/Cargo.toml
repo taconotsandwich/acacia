@@ -93,7 +93,7 @@ play-backend = [
 ]
 test-support = ["play-backend", "acacia-editor-runtime/test-support", "acacia-rendering-editor?/test-support"]
 
-project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "acacia-rendering-editor?/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
+project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
     "acacia-editor-runtime?/editor-package-acacia-editor",

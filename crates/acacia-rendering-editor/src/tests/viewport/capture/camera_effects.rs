@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_editor::viewport::ViewportSurfaceKind;
 
 use acacia_render3d::{Camera3D, CameraEffects, CameraLens};
 use glam::{Quat, Vec3};

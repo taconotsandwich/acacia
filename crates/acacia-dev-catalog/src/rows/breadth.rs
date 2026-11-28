@@ -33,6 +33,7 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-app",
     "acacia-import",
     "acacia-input-editor",
+    "acacia-rendering3d-editor",
     "acacia-tweening-editor",
 ];
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];

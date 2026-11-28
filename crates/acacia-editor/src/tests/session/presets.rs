@@ -44,66 +44,6 @@ fn session_typed_preset_with_unknown_component_fails_without_mutating() {
     assert_eq!(session.snapshot().nodes.len(), before);
 }
 
-// Like `preset_session`, but also keeps the backing `TempDir` alive for the
-// caller: this composed action, unlike the bare preset paths above, writes
-// the primitive-mesh asset to disk, so the project directory must still
-// exist when the test runs (a bare `preset_session()` call drops its
-// `TempDir` -- and deletes the directory -- the moment it returns).
-#[test]
-fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
-    // Finding E9's mesh-primitive track: a bare MeshFilter3D+MeshRenderer3D
-    // preset would create a node whose Mesh field defaults to empty (no
-    // mechanism seeds an AssetRef field from a just-created asset), so it
-    // would render invisible. `create_primitive_mesh_node` composes asset
-    // creation with a node that already references it.
-    let (_temp, mut session, before) = preset_session_with_temp_dir();
-
-    let (result, node_id) = session.create_primitive_mesh_node("cube", "Cube");
-
-    assert_eq!(result.status, EditorCommandStatus::Succeeded, "{result:?}");
-    let node_id = node_id.expect("composed create returns the new node id");
-    assert_eq!(session.snapshot().nodes.len(), before + 1);
-
-    let node = session
-        .snapshot()
-        .nodes
-        .into_iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
-    let filter = node
-        .components
-        .get("MeshFilter3D")
-        .and_then(acacia_binary::Value::as_table)
-        .expect("mesh filter component table");
-    let mesh_asset_id = filter
-        .get("Mesh")
-        .and_then(acacia_binary::Value::as_str)
-        .expect("Mesh field must be seeded with the created asset id")
-        .to_string();
-
-    assert!(
-        session
-            .snapshot()
-            .assets
-            .iter()
-            .any(|asset| asset.id == mesh_asset_id && asset.kind == "acacia.mesh.mesh"),
-        "the node's Mesh field must reference an asset that actually exists"
-    );
-}
-
-#[test]
-fn session_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_fails() {
-    let (_temp, mut session, before) = preset_session_with_temp_dir();
-
-    // An unsupported shape fails at the asset-creation step; no node should be
-    // created (the composed action is not "half done").
-    let (result, node_id) = session.create_primitive_mesh_node("dodecahedron", "Weird");
-
-    assert_eq!(result.status, EditorCommandStatus::Failed);
-    assert!(node_id.is_none());
-    assert_eq!(session.snapshot().nodes.len(), before);
-}
-
 #[test]
 fn session_create_mesh_node_for_existing_asset_references_the_asset_without_authoring_one() {
     // Drag-to-instantiate fallback (C4): the dropped mesh/model asset already

@@ -1,18 +1,10 @@
 use super::*;
-use crate::render_coordinator::VisibleRenderers;
-use crate::test_world_view::TestWorldView;
 use acacia_editor::session::{EditorJobSnapshot, EditorJobStatus};
 use std::time::{Duration, Instant};
 
+/// A scene bake reads the saved world from disk, so it needs no World View.
 fn renderer() -> RenderCoordinator {
-    RenderCoordinator::new(
-        Some(VisibleRenderers {
-            viewport: Box::new(TestWorldView::new(1, 1)),
-            asset_preview: Box::new(TestWorldView::new(1, 1)),
-            game_view: Box::new(TestWorldView::new(1, 1)),
-        }),
-        0,
-    )
+    RenderCoordinator::new(None, 0)
 }
 
 fn start(
@@ -132,7 +124,7 @@ fn cancellation_and_changed_saved_source_discard_real_worker_results_before_publ
             source.extend_from_slice(b"\n# Saved source changed externally.\n");
             std::fs::write(path, source).unwrap();
         } else {
-            assert!(work.cancel(&mut session, id, Some(&render)));
+            assert!(work.cancel(&mut session, id));
         }
         let (job, _) = settle(&mut work, &mut session, &render, id);
         assert_eq!(

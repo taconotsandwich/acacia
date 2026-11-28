@@ -8,8 +8,6 @@ macro_rules! world_view_visibility {
 use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_render3d::Camera3D;
-use acacia_render3d::components::MeshFilter3D;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::world_space_canvases;
@@ -36,11 +34,9 @@ impl ViewportRenderer {
                     .get_component::<LocalTransform3D>(entity)
                     .is_some()
                 || self
-                    .app
-                    .world
-                    .get_component::<MeshFilter3D>(entity)
-                    .is_some()
-                || self.app.world.get_component::<Camera3D>(entity).is_some()
+                    .view_3d
+                    .as_ref()
+                    .is_some_and(|view| view.draws_entity(&self.app.world, entity))
         }) || self.has_world_space_canvas3d()
     }
 

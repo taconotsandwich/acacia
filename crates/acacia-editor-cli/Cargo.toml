@@ -18,6 +18,7 @@ test = false
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
+acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", default-features = false, optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
 acacia-input-editor = { path = "../acacia-input-editor", default-features = false, optional = true }
@@ -167,7 +168,8 @@ editor-package-acacia-rendering3d = [
     "editor-package-acacia-post",
     "acacia-editor/editor-package-acacia-rendering3d",
     "acacia-editor-manifest/editor-package-acacia-rendering3d",
-    "acacia-rendering-editor?/rendering3d",
+    "dep:acacia-rendering3d-editor",
+    "acacia-rendering3d-editor/world-view",
 ]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",

@@ -2,18 +2,32 @@ use super::*;
 use acacia_core::AssetId;
 #[cfg(feature = "rendering2d-test-support")]
 use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "rendering3d-test-support")]
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor_test_support::world_view::{at, node_3d};
 #[cfg(any(test, feature = "rendering2d-test-support"))]
 use acacia_editor_test_support::world_view::{node_2d, test_world};
+#[cfg(feature = "rendering3d-test-support")]
 use acacia_light3d::PointLight3D;
+#[cfg(any(
+    feature = "rendering2d-test-support",
+    feature = "rendering3d-test-support"
+))]
 use acacia_loader::Handle;
-#[cfg(feature = "rendering2d-test-support")]
+#[cfg(all(
+    feature = "rendering2d-test-support",
+    feature = "rendering3d-test-support"
+))]
 use acacia_material::{MaterialStore, UnlitMaterial};
+#[cfg(feature = "rendering3d-test-support")]
 use acacia_mesh::{Mesh, cube_mesh, encode_mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader};
-#[cfg(feature = "rendering2d-test-support")]
+#[cfg(all(
+    feature = "rendering2d-test-support",
+    feature = "rendering3d-test-support"
+))]
 use acacia_render3d::components::MaterialId;
+#[cfg(feature = "rendering3d-test-support")]
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 #[cfg(any(test, feature = "rendering2d-test-support"))]
 use glam::Vec2;
@@ -22,6 +36,7 @@ use uuid::Uuid;
 
 /// Whether `entity`'s mesh renderer is drawn: present, enabled and on an
 /// active entity.
+#[cfg(feature = "rendering3d-test-support")]
 pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
     r.app
         .world
@@ -30,6 +45,7 @@ pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
 }
 
 pub mod asset_hydration;
+#[cfg(feature = "rendering3d-test-support")]
 pub mod authoring_overlay;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod canvas_picking;

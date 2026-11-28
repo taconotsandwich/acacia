@@ -14,7 +14,7 @@ use crate::viewport_contract::{
 };
 use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
 
-type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
+pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
 fn authoring_app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
@@ -35,7 +35,7 @@ fn authoring_app() -> acacia_app::App {
 }
 
 thread_local! {
-    static DEBUG_STATS_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static DEBUG_STATS_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub(crate) struct TestWorldView {
@@ -53,7 +53,7 @@ pub(crate) struct TestWorldView {
     available: bool,
     gizmos: Vec<GizmoLine>,
     frame_override: Option<Box<dyn FrameOverride>>,
-    pointer_ray: Option<PointerRay>,
+    pub(crate) pointer_ray: Option<PointerRay>,
 }
 
 impl TestWorldView {
@@ -75,14 +75,6 @@ impl TestWorldView {
             frame_override: None,
             pointer_ray: None,
         }
-    }
-
-    pub(crate) fn set_pointer_ray(&mut self, ray: PointerRay) {
-        self.pointer_ray = Some(ray);
-    }
-
-    pub(crate) fn debug_stats_walks() -> usize {
-        DEBUG_STATS_CALLS.with(std::cell::Cell::get)
     }
 
     fn keep_world(&mut self, world: &NodeFile) -> Result<(), String> {

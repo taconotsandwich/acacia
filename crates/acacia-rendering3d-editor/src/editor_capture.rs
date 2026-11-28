@@ -1,7 +1,10 @@
+//! The editor viewport a project test captures, drawing the 3D world the
+//! test's session authors.
+
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use crate::viewport::ViewportRenderer;
 use acacia_editor::{session::EditorSession, viewport::ViewportSurfaceKind};
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_test::{FailureKind, TestFailure};
 
 use acacia_editor_runtime::editor_capture::{EDITOR_CAPTURES, EditorCapture, EditorCaptureOpener};
@@ -37,14 +40,14 @@ impl EditorViewport {
         adapter: Option<acacia_test::TestGpuAdapter>,
     ) -> Result<Self, TestFailure> {
         let root = std::path::PathBuf::from(session.borrow().project_path());
-        let config = crate::graphics::graphics_config(
+        let config = acacia_rendering_editor::graphics::graphics_config(
             &root,
             acacia_editor_runtime::test_support::play_adapter(adapter),
         )
         .map_err(infrastructure)?;
         // Accumulate complete frames from the first snapshot, before pipelines
         // are warm, just as the shared GPU test helpers do.
-        let gpu = crate::gpu::create_offscreen_gpu(&config)
+        let gpu = acacia_rendering_editor::gpu::create_offscreen_gpu(&config)
             .map_err(|error| TestFailure::new(FailureKind::Capability, error.to_string()))?
             .with_pipeline_waiting(true);
         let mut renderer = ViewportRenderer::new_with_gpu(width, height, gpu);

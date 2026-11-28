@@ -1,6 +1,5 @@
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render3d::components::MeshFilter3D;
 use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
@@ -22,17 +21,16 @@ impl ViewportRenderer {
     }
 
     fn draw_mesh_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
-        let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
-            return;
-        };
-        let Some(mesh) = filter.mesh.get() else {
+        let Some((min, max)) = self
+            .view_3d
+            .as_ref()
+            .and_then(|view| view.mesh_bounds(&self.app.world, entity))
+        else {
             return;
         };
         let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let min = Vec3::from_array(mesh.bounds.min);
-        let max = Vec3::from_array(mesh.bounds.max);
         let corners = [
             Vec3::new(min.x, min.y, min.z),
             Vec3::new(max.x, min.y, min.z),

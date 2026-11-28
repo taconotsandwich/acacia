@@ -48,9 +48,6 @@ pub mod gizmo_2d;
 #[path = "viewport/gizmo_drag.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo_drag;
-#[path = "viewport/grid.rs"]
-#[doc(hidden)]
-pub mod grid;
 #[path = "viewport/guides.rs"]
 #[doc(hidden)]
 pub(crate) mod guides;
@@ -75,7 +72,7 @@ pub(crate) mod navigation;
 pub(crate) mod picking2d;
 #[path = "viewport/picking3d.rs"]
 #[doc(hidden)]
-pub(crate) mod picking3d;
+pub mod picking3d;
 #[path = "viewport/presentation.rs"]
 #[doc(hidden)]
 pub(crate) mod presentation;
@@ -139,10 +136,6 @@ use drawing::OverlayMarks;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
 #[cfg(test)]
-use picking3d::ray_aabb;
-#[cfg(test)]
-use picking3d::{camera_ray_through_pixel, ray_aabb_world};
-#[cfg(test)]
 use readback::contain_rgba_nearest;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
@@ -155,6 +148,7 @@ use std::path::PathBuf;
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 use acacia_editor_host::world_view::stages::WORLD_VIEW_RENDERER_STAGES;
 use acacia_editor_host::world_view::view_2d::WorldView2d;
+use acacia_editor_host::world_view::view_3d::WorldView3d;
 use acacia_core::Entity;
 use acacia_gizmos::GizmoTool;
 #[cfg(any(test, feature = "test-support"))]
@@ -206,6 +200,9 @@ pub struct ViewportRenderer {
     /// The editor's 2D camera, kept by the linked package that draws 2D;
     /// `None` without one.
     view_2d: Option<Box<dyn WorldView2d>>,
+    /// The editor camera's 3D side, kept by the linked package that draws
+    /// 3D; `None` without one.
+    view_3d: Option<Box<dyn WorldView3d>>,
     screen_camera_preview_target: Option<ScreenCameraPreviewTarget>,
     #[doc(hidden)]
     $test_visibility target: FrameTarget,
@@ -236,14 +233,6 @@ pub struct ViewportRenderer {
     import_store: Option<WorldViewImportStore>,
     /// The project root directory used to resolve authored node instances.
     project_root: Option<PathBuf>,
-    /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
-    /// `new` and kept out of `world_entities` so they survive `reload_world` like
-    /// the editor camera. Hidden (MeshRenderer3D disabled) until a node is selected.
-    #[doc(hidden)]
-    $test_visibility gizmo_axes: [Entity; 3],
-    /// Small endpoint caps for the gizmo axes so the handles read as arrows
-    /// instead of only stretched boxes.
-    gizmo_tips: [Entity; 3],
     /// Active manipulation tool; selects translate / rotate / scale on drag.
     gizmo_tool: GizmoTool,
     /// Whether the transform gizmo is shown + grabbable. False in the toolbar's
@@ -255,10 +244,6 @@ pub struct ViewportRenderer {
     selected_node: Option<String>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
-    /// The persistent ground-grid overlay entity (always visible), spawned in
-    /// `new` and kept out of world_entities; excluded from picking.
-    #[doc(hidden)]
-    $test_visibility grid_entity: Entity,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the
     /// flat XY editor camera when the world has 2D-renderable content.
     view_mode: ViewportViewMode,
@@ -277,7 +262,6 @@ pub struct ViewportRenderer {
     $test_visibility poisoned: bool,
     convergence_assets_pending: bool,
     follow_game_camera_effects: bool,
-    followed_camera_effects: Option<camera_effects::FollowedCameraEffects>,
     /// Last completed explicit capture frame. Live presentation does not use
     /// this buffer.
     #[doc(hidden)]

@@ -3,13 +3,16 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_core::AssetId;
+use acacia_ecs::LocalTransform3D;
 use acacia_editor::host::EditorHost;
+use acacia_editor::package::{WORLD_TRANSFORMS_3D, WorldTransform3DProvider};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_node::TransformData3D;
 use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
-use glam::{IVec3, Mat4};
+use glam::{IVec3, Mat4, Quat};
 use serde_json::{Value, json};
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
@@ -23,6 +26,35 @@ use crate::managed_editor::{
 use crate::test_world_view::TestWorldView;
 
 const TOOL: &str = "acacia.tilemap3d.paint";
+
+/// A double of the 3D renderer's world transform: the editor app links the
+/// real one from that package's editor, which the host does not depend on.
+/// It composes with the runtime's transform math, as the real one does.
+#[linkme::distributed_slice(WORLD_TRANSFORMS_3D)]
+static WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
+    package: "acacia-rendering3d",
+    compose: compose_3d,
+};
+
+fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
+    let mut locals = chain.iter().map(|local| LocalTransform3D {
+        position: local.position.into(),
+        rotation: Quat::from_array(local.rotation),
+        scale: local.scale.into(),
+    });
+    let mut global = locals
+        .next()
+        .expect("the chain holds the target")
+        .to_global();
+    for local in locals {
+        global = global.combined_with_local(&local);
+    }
+    TransformData3D {
+        position: global.position.to_array(),
+        rotation: global.rotation.to_array(),
+        scale: global.scale.to_array(),
+    }
+}
 const RESET_BRUSH: &str = r#"
 using Acacia.Editor;
 using Acacia.Engine.Tilemap3D;

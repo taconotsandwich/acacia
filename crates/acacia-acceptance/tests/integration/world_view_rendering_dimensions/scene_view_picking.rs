@@ -2,8 +2,7 @@ use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::at;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_rendering_editor::viewport::camera::perspective_projection;
-use acacia_rendering_editor::viewport::camera::view_projection;
+use acacia_rendering_editor::viewport::camera::perspective_pose;
 use acacia_rendering_editor::viewport::drawing::project_world_point;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::assert_bounds_near;
@@ -13,6 +12,8 @@ use acacia_rendering_editor::viewport::test_support::scene_view_picking::screen_
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::selection_outline;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::sprite_064;
+use acacia_rendering3d_editor::world_view::camera::camera_of;
+use acacia_rendering3d_editor::world_view::camera::view_projection;
 use glam::Vec2;
 use glam::Vec3;
 
@@ -110,10 +111,9 @@ fn the_3d_view_outlines_a_selected_sprite() {
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
     r.set_selection(Some("sprite".to_string()));
 
-    let view_proj = view_projection(
-        &r.editor_camera.global_transform(),
-        perspective_projection(1.0),
-    );
+    let (transform, projection) =
+        camera_of(perspective_pose(r.editor_camera.global_transform(), 1.0));
+    let view_proj = view_projection(&transform, projection);
     let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
         project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0)
             .expect("the square is in view")

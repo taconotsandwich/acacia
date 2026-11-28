@@ -4,29 +4,22 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_loader::{AssetEvent, AssetServer};
-use acacia_render3d::components::MeshFilter3D;
-
-use crate::viewport_world::{
-    clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
-    rehydrate_mesh_assets, remove_mesh_assets,
-};
 
 use super::ViewportRenderer;
-use acacia_ecs::IncludeInactive;
 use acacia_editor_host::viewport_contract::ImportedAssetRefresh;
 
 impl ViewportRenderer {
     pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<(), String> {
         let import_error = RefCell::new(None);
-        clear_direct_hydrated_material_assets(&mut self.app.world);
+        if let Some(view) = self.view_3d.as_ref() {
+            view.clear_hydrated_materials(&mut self.app.world);
+        }
         for extension in &self.extensions {
             extension.preload_assets(&self.app.world);
         }
 
-        if let Some(store) = self.import_store.clone() {
-            hydrate_mesh_assets(&mut self.app.world, |id| {
-                store.read_or_record(id, &import_error)
-            });
+        if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
+            view.hydrate_meshes(&mut self.app.world, &store, &import_error);
         }
 
         if let Some(store) = self.import_store.clone() {
@@ -35,13 +28,8 @@ impl ViewportRenderer {
             }
         }
 
-        if let Some(import_store) = self.import_store.clone() {
-            let texture_store = import_store.clone();
-            hydrate_material_assets(
-                &mut self.app.world,
-                |id| import_store.read_or_record(id, &import_error),
-                |id| texture_store.read_or_record(id, &import_error),
-            );
+        if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
+            view.hydrate_materials(&mut self.app.world, &store, &HashSet::new(), &import_error);
         }
         finish_import_reads(import_error)
     }
@@ -58,29 +46,15 @@ impl ViewportRenderer {
         let removed: HashSet<AssetId> = removed.iter().copied().collect();
         let mut refreshed = ImportedAssetRefresh::default();
 
-        let mut removed_lod_ids = HashSet::new();
-        self.app
-            .world
-            .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
-                if removed.contains(&filter.mesh.id()) {
-                    removed_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
-                }
-            });
-
-        if let Some(store) = self.import_store.clone() {
-            refreshed.meshes += rehydrate_mesh_assets(&mut self.app.world, &changed, |id| {
-                store.read_or_record(id, &import_error)
-            });
+        let removed_lod_ids = self.mesh_lod_ids(&removed);
+        if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
+            refreshed.meshes +=
+                view.rehydrate_meshes(&mut self.app.world, &store, &changed, &import_error);
         }
-        refreshed.meshes += remove_mesh_assets(&mut self.app.world, &removed);
-        let mut reloaded_lod_ids = HashSet::new();
-        self.app
-            .world
-            .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
-                if changed.contains(&filter.mesh.id()) {
-                    reloaded_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
-                }
-            });
+        if let Some(view) = self.view_3d.as_ref() {
+            refreshed.meshes += view.remove_meshes(&mut self.app.world, &removed);
+        }
+        let reloaded_lod_ids = self.mesh_lod_ids(&changed);
 
         if let Some(store) = self.import_store.clone() {
             for extension in &self.extensions {
@@ -94,25 +68,13 @@ impl ViewportRenderer {
             }
         }
 
-        clear_direct_hydrated_material_assets(&mut self.app.world);
+        if let Some(view) = self.view_3d.as_ref() {
+            view.clear_hydrated_materials(&mut self.app.world);
+        }
 
-        if let Some(import_store) = self.import_store.clone() {
-            let texture_store = import_store.clone();
-            refreshed.materials += hydrate_material_assets(
-                &mut self.app.world,
-                |id| {
-                    if removed.contains(&id) {
-                        return None;
-                    }
-                    import_store.read_or_record(id, &import_error)
-                },
-                |id| {
-                    if removed.contains(&id) {
-                        return None;
-                    }
-                    texture_store.read_or_record(id, &import_error)
-                },
-            );
+        if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
+            refreshed.materials +=
+                view.hydrate_materials(&mut self.app.world, &store, &removed, &import_error);
         }
 
         for &id in &changed {
@@ -136,6 +98,13 @@ impl ViewportRenderer {
             self.invalidate_convergence();
         }
         Ok(refreshed)
+    }
+
+    /// The level-of-detail meshes of the drawn meshes in `meshes`.
+    fn mesh_lod_ids(&self, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
+        self.view_3d.as_ref().map_or_else(HashSet::new, |view| {
+            view.mesh_lod_ids(&self.app.world, meshes)
+        })
     }
 
     pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {

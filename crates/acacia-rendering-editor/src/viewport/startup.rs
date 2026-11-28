@@ -4,19 +4,16 @@ use acacia_app::ProfilerPlugin;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
-use acacia_render::CameraClearMode;
-use acacia_render3d::Camera3D;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
-use super::camera::{
-    EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, perspective_projection,
-};
+use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, perspective_pose};
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
-use super::{PublishedFrames, ViewportGpuState, ViewportRenderer, gizmo, grid};
+use super::{PublishedFrames, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::view_2d::WORLD_VIEW_2D;
+use acacia_editor_host::world_view::view_3d::WORLD_VIEW_3D;
 
 impl ViewportRenderer {
     /// Build the headless render app at the given size on the shared test GPU,
@@ -53,9 +50,8 @@ impl ViewportRenderer {
         for extension in &extensions {
             extension.install_counters(&mut app);
         }
-        // Camera3D is registered by RenderPlugin3D and GlobalTransform3D by the
-        // preview app; both registrations are idempotent.
-        app.world.register_component::<Camera3D>("Camera3D");
+        // The preview app registers GlobalTransform3D; the registration is
+        // idempotent.
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
         for extension in &extensions {
@@ -65,17 +61,6 @@ impl ViewportRenderer {
 
         let editor_camera = EditorCamera::default();
         let camera = app.world.spawn();
-        app.world.add_component(
-            camera,
-            Camera3D {
-                projection: perspective_projection(width as f32 / height as f32),
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: EDITOR_CAMERA_CLEAR_COLOR,
-                // Outrank any camera authored in the world so the editor view wins.
-                priority: 1000,
-                ..Camera3D::default()
-            },
-        );
         app.world
             .add_component(camera, editor_camera.global_transform());
 
@@ -83,9 +68,20 @@ impl ViewportRenderer {
             .iter()
             .min_by_key(|provider| provider.package)
             .map(|provider| (provider.create)(&mut app, EDITOR_CAMERA_CLEAR_COLOR));
-
-        let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
-        let grid_entity = grid::spawn_editor_grid(&mut app);
+        let view_3d = WORLD_VIEW_3D
+            .iter()
+            .min_by_key(|provider| provider.package)
+            .map(|provider| {
+                (provider.create)(
+                    &mut app,
+                    camera,
+                    perspective_pose(
+                        editor_camera.global_transform(),
+                        width as f32 / height as f32,
+                    ),
+                    EDITOR_CAMERA_CLEAR_COLOR,
+                )
+            });
 
         let gpu_state = if app.world.get_resource::<GpuDevice>().is_some() {
             ViewportGpuState::Ready
@@ -101,11 +97,6 @@ impl ViewportRenderer {
         acacia_console::register_builtin_commands(&mut command_registry);
         acacia_node::register_node_console_commands(&mut command_registry);
 
-        app.world
-            .insert_resource(acacia_post::CameraEffectAvailability {
-                camera,
-                enabled: false,
-            });
         Self {
             #[cfg(any(test, feature = "test-control"))]
             probe: None,
@@ -113,6 +104,7 @@ impl ViewportRenderer {
             camera,
             editor_camera,
             view_2d,
+            view_3d,
             screen_camera_preview_target: None,
             target,
             width,
@@ -124,13 +116,10 @@ impl ViewportRenderer {
             frame_override: None,
             import_store: None,
             project_root: None,
-            gizmo_axes,
-            gizmo_tips,
             gizmo_tool: GizmoTool::Move,
             gizmo_visible: true,
             selected_node: None,
             gizmo_drag: None,
-            grid_entity,
             view_mode: ViewportViewMode::D3,
             view_mode_locked: false,
             navigation_overlay_visible: false,
@@ -138,7 +127,6 @@ impl ViewportRenderer {
             poisoned: false,
             convergence_assets_pending: false,
             follow_game_camera_effects: false,
-            followed_camera_effects: None,
             last_frame: opaque_black(width, height),
             pending_readback: None,
             completed_readbacks: 0,

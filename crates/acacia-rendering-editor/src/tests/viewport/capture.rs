@@ -1,43 +1,10 @@
 #[cfg(test)]
 use std::time::Duration;
 
+#[cfg(test)]
 use acacia_editor::viewport::ViewportSurfaceKind;
 
 use super::*;
-
-#[test]
-fn gpu_target_rendering_does_not_start_cpu_readback() {
-    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
-        return;
-    };
-    let mut renderer = ViewportRenderer::new_with_gpu(32, 16, gpu);
-    let first = renderer.target.clone();
-    renderer
-        .render_to_target(ViewportSurfaceKind::RuntimeGameView, first.clone())
-        .unwrap();
-    assert_eq!((first.width, first.height), (32, 16));
-    assert!(!renderer.has_pending_readback());
-    assert_eq!(renderer.completed_readbacks, 0);
-
-    renderer.resize(64, 32);
-    let resized = renderer.target.clone();
-    renderer
-        .render_to_target(ViewportSurfaceKind::RuntimeGameView, resized.clone())
-        .unwrap();
-    assert_eq!((resized.width, resized.height), (64, 32));
-    assert_ne!(resized.texture, first.texture);
-    assert!(!renderer.has_pending_readback());
-    assert_eq!(renderer.completed_readbacks, 0);
-
-    let pixels = renderer
-        .capture_frame(
-            ViewportSurfaceKind::RuntimeGameView,
-            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
-        )
-        .unwrap();
-    assert_eq!(pixels.len(), 64 * 32 * 4);
-    assert_eq!(renderer.completed_readbacks, 1);
-}
 
 #[test]
 fn expired_capture_does_not_render_or_return_the_cached_frame() {
@@ -130,8 +97,6 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
     acacia_render2d::SpriteRenderer::new(sprite)
 }
 
-#[cfg(test)]
-mod render_errors;
-
+#[cfg(feature = "rendering3d-test-support")]
 pub mod camera_effects;
 pub mod convergence;

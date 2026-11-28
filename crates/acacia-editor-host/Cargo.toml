@@ -218,13 +218,9 @@ editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
     "acacia-editor-shaders/acacia-rendering3d",
-    "dep:acacia-light3d",
-    "dep:acacia-lightbake",
-    "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
-    "dep:acacia-world-hydrate",
     "acacia-render/immediate",
     "acacia-environment?/runtime-render",
     "acacia-post/post3d",
@@ -354,9 +350,6 @@ acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image" }
-acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
-acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
-acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
@@ -392,7 +385,6 @@ acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window" }
-acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 image.workspace = true
 base64.workspace = true
 glam = { workspace = true }

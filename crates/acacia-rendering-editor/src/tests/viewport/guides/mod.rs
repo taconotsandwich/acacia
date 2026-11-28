@@ -19,12 +19,15 @@ fn guide_2d_and_3d_helpers_are_split_from_dispatch() {
             "guides dispatch must not own `{token}`"
         );
     }
+    assert!(
+        guides3d.contains("fn editor_view_projection_3d"),
+        "guides3d must own `fn editor_view_projection_3d`"
+    );
     for token in [
         "fn editor_view_projection_3d",
         "fn draw_camera3d_frustum",
         "fn draw_light_guides",
     ] {
-        assert!(guides3d.contains(token), "guides3d must own `{token}`");
         assert!(
             !dispatch_exports.contains(token),
             "guides dispatch must not own `{token}`"

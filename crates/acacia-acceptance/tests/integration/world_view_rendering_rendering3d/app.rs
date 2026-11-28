@@ -1,5 +1,9 @@
+use acacia_gpu::GpuDevice;
+use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
-use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
+use acacia_rendering_editor::viewport_world::app::{
+    build_editor_viewport_app, build_editor_viewport_app_with_gpu,
+};
 
 #[test]
 fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
@@ -44,4 +48,14 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
         pipeline.validate().is_ok(),
         "editor viewport pipeline must satisfy every feature dependency after the merge"
     );
+}
+
+#[test]
+fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
+    let mut app = build_editor_viewport_app_with_gpu(None);
+    assert!(app.world.get_resource::<GpuDevice>().is_none());
+    assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
+    assert!(app.world.get_resource::<RenderPipeline>().is_some());
+    app.update();
+    assert!(app.world.get_resource::<GpuDevice>().is_none());
 }

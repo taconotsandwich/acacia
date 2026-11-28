@@ -59,6 +59,7 @@ pub fn pixels_where(
 }
 
 /// An unlit red cube of side `size` centred at the origin.
+#[cfg(feature = "rendering3d-test-support")]
 pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
     let material = MaterialId(AssetId::new());
     renderer

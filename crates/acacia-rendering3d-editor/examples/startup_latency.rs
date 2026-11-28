@@ -3,6 +3,8 @@ use std::{env, path::PathBuf, time::Instant};
 use acacia_benchmark_support::{record_context, record_measurement, set_case};
 use acacia_editor_host::startup::workload::prepare_fixture;
 use acacia_rendering_editor::startup_workload::{StartupPhase, reach_first_frame};
+// The 3D package registers the World View and the renderer it draws with.
+use acacia_rendering3d_editor as _;
 
 fn main() -> Result<(), String> {
     let mut arguments = env::args_os().skip(1);

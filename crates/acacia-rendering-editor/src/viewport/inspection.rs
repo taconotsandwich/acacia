@@ -31,6 +31,8 @@ impl WorldViewGuidePainter for ScreenGuideRectangles {
     ) {
     }
 
+    fn segment_3d(&mut self, _: glam::Vec3, _: glam::Vec3, _: glam::Mat4, _: [u8; 4]) {}
+
     fn screen_rectangle(&mut self, rect: [u32; 4], _: [u8; 4]) {
         self.0.push(rect);
     }

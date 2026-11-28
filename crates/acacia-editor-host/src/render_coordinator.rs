@@ -161,41 +161,18 @@ impl RenderCoordinator {
         drop(self.state.borrow_mut().take());
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn request_reflection_bakes(
-        &self,
-    ) -> Result<Vec<(uuid::Uuid, acacia_material::ReflectionBakeTicket)>, String> {
-        match self.state_mut().views.as_mut() {
-            Some(views) => crate::lighting::request_reflection_bakes(&mut *views.viewport),
-            None => Err(NO_WORLD_VIEW.to_string()),
-        }
+    /// What `f` answers from the Viewport's World View, or `None` when the
+    /// editor links no World View.
+    pub fn with_viewport<R>(&self, f: impl FnOnce(&mut dyn WorldView) -> R) -> Option<R> {
+        self.state_mut()
+            .views
+            .as_mut()
+            .map(|views| f(&mut *views.viewport))
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn lighting_status(
-        &self,
-        profile: &acacia_light3d::LightingBakeProfile,
-        node: &str,
-    ) -> String {
-        self.views(|views| crate::lighting::lighting_status(&*views.viewport, profile, node))
-    }
-
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub fn update_lighting_guides(
-        &self,
-        profile: acacia_light3d::LightingBakeProfile,
-        density: bool,
-    ) {
-        let changed = self.views_mut(|views| {
-            crate::lighting::set_lighting_guide_view(&mut *views.viewport, profile, density)
-        });
-        if changed {
-            self.request_viewport(2);
-        }
-    }
-
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn request_reflection_bake_frame(&self) {
+    /// Keep the Viewport drawing while a background job captures with it,
+    /// though nothing shows the frames.
+    pub fn request_background_capture(&self) {
         self.state_mut().background_capture_requests = 2;
     }
 

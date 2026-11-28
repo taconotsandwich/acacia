@@ -1,0 +1,78 @@
+use acacia_ecs::GlobalTransform3D;
+use acacia_rendering_editor::viewport::camera::perspective_pose;
+use acacia_rendering_editor::viewport::picking3d::camera_ray_through_pixel;
+use glam::{Quat, Vec3};
+
+use super::{ray_aabb, ray_aabb_world};
+use crate::world_view::camera::{camera_of, view_projection};
+
+fn at(position: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    }
+}
+
+#[test]
+fn ray_aabb_hits_box_ahead_and_misses_to_the_side() {
+    // From -Z aimed along +Z, a unit box at the origin is entered at t ~= 4.
+    let hit = ray_aabb(
+        Vec3::new(0.0, 0.0, -5.0),
+        Vec3::Z,
+        Vec3::splat(-1.0),
+        Vec3::splat(1.0),
+    );
+    assert!((hit.expect("ray should hit") - 4.0).abs() < 1e-4);
+
+    // Same origin aimed along +X never enters the box.
+    assert!(
+        ray_aabb(
+            Vec3::new(0.0, 0.0, -5.0),
+            Vec3::X,
+            Vec3::splat(-1.0),
+            Vec3::splat(1.0),
+        )
+        .is_none()
+    );
+}
+
+#[test]
+fn ray_aabb_world_tracks_the_entity_transform() {
+    let (min, max) = ([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]);
+    let origin = Vec3::new(0.0, 0.0, -5.0);
+    let dir = Vec3::Z;
+    assert!(ray_aabb_world(origin, dir, min, max, &at(Vec3::ZERO)).is_some());
+    // Translated far aside, the same ray misses it.
+    assert!(ray_aabb_world(origin, dir, min, max, &at(Vec3::new(100.0, 0.0, 0.0))).is_none());
+}
+
+#[test]
+fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
+    // Local +Z is the forward direction (matching `Camera3D::view_matrix`
+    // and `Transform3D.Forward`), so an identity-rotation camera at (0,0,-5)
+    // looks along +Z toward a cube at the origin.
+    let (eye, projection) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
+    let view_proj = view_projection(&eye, projection);
+    let (origin, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 128.0);
+    assert!(
+        (origin - Vec3::new(0.0, 0.0, -4.9)).length() < 1e-4,
+        "the ray should start on the near plane ahead of the eye, starts at {origin:?}"
+    );
+    assert!(
+        dir.z > 0.99,
+        "center ray should point along +Z, got {dir:?}"
+    );
+    assert!(ray_aabb_world(origin, dir, [-0.5; 3], [0.5; 3], &at(Vec3::ZERO)).is_some());
+}
+
+#[test]
+fn camera_ray_top_pixel_tilts_upward() {
+    let (eye, projection) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
+    let view_proj = view_projection(&eye, projection);
+    let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
+    assert!(
+        dir.y > 0.0,
+        "top-of-screen ray should tilt upward, got {dir:?}"
+    );
+}

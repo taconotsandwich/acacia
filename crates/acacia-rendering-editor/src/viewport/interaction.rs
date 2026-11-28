@@ -1,14 +1,13 @@
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_render3d::components::MeshFilter3D;
+use acacia_ecs::Active;
 use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 #[cfg(any(test, feature = "test-support"))]
 use super::camera::EditorCamera;
 use super::picking2d;
+use super::picking3d::camera_ray_through_pixel;
 use super::picking3d::ray_canvas3d_world;
-use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
 use acacia_editor_host::viewport_contract::world_space_canvases;
 
 impl ViewportRenderer {
@@ -44,36 +43,10 @@ impl ViewportRenderer {
             return None;
         }
 
-        // Snapshot (entity, local AABB) for every entity with a loaded mesh,
-        // releasing the world borrow before we query transforms below.
-        let mut candidates = Vec::new();
-        self.app
-            .world
-            .for_each_instance::<MeshFilter3D>(Active, |entity, filter| {
-                // The gizmo axis-handles and the ground grid carry meshes too;
-                // never pick the editor overlays.
-                if self.gizmo_axes.contains(&entity)
-                    || self.gizmo_tips.contains(&entity)
-                    || entity == self.grid_entity
-                {
-                    return;
-                }
-                if let Some(mesh) = filter.mesh.get() {
-                    candidates.push((entity, mesh.bounds.min, mesh.bounds.max));
-                }
-            });
-
-        let mut nearest: Option<(f32, Entity)> = None;
-        for (entity, local_min, local_max) in candidates {
-            let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform)
-                && nearest.is_none_or(|(best, _)| t < best)
-            {
-                nearest = Some((t, entity));
-            }
-        }
+        let mut nearest = self
+            .view_3d
+            .as_ref()
+            .and_then(|view| view.pick_ray(&self.app.world, origin, dir));
 
         for extension in &self.extensions {
             if let Some((t, entity)) = extension.pick_ray(&self.extension_context(), origin, dir)

@@ -1,15 +1,12 @@
-use acacia_ecs::GlobalTransform3D;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render::CameraClearMode;
 use acacia_render::frame_target::FrameTarget;
-use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection, Skybox};
 
-use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_projection};
+use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_pose};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::world_view::FrameOverrideError;
+use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
@@ -212,22 +209,21 @@ impl ViewportRenderer {
                 self.prepare_editor_2d_view_for_render();
                 // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.
-                let clear_mode = self.editor_clear_mode();
-                let clear_color = self.editor_clear_color();
-                let exposure = self.editor_camera_exposure();
-                self.app
-                    .world
-                    .insert_resource(ExclusiveCamera3D(self.camera));
+                let view_2d_active = self.editor_2d_view_active();
+                let frame = EditorFrame3d {
+                    clear_color: self.editor_clear_color(),
+                    view_2d_active,
+                    tone_mapped_2d: view_2d_active
+                        && self
+                            .view_2d
+                            .as_ref()
+                            .is_some_and(|view| view.tone_mapped(&self.app.world)),
+                    direct,
+                };
                 self.render_from_editor_camera_2d_alone(true);
-                self.app
-                    .world
-                    .set_component_enabled::<Camera3D>(self.camera, !direct);
-                if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    camera.clear_mode = clear_mode;
-                    camera.clear_color = clear_color;
-                    camera.exposure = exposure;
+                if let Some(view) = self.view_3d.as_ref() {
+                    view.draw_editor(&mut self.app.world, frame);
                 }
-                self.set_editor_overlay_renderers(true);
                 self.update_screen_camera_authoring_preview();
                 // Push the selection gizmo onto its axis-box entities before the
                 // tick, so transform propagation leaves overlay transforms intact.
@@ -239,12 +235,10 @@ impl ViewportRenderer {
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
-                self.app.world.remove_resource::<ExclusiveCamera3D>();
                 self.render_from_editor_camera_2d_alone(false);
-                self.app
-                    .world
-                    .set_component_enabled::<Camera3D>(self.camera, false);
-                self.set_editor_overlay_renderers(false);
+                if let Some(view) = self.view_3d.as_ref() {
+                    view.draw_runtime(&mut self.app.world);
+                }
             }
         }
 
@@ -348,33 +342,24 @@ impl ViewportRenderer {
         }
     }
 
-    /// The pose and projection the scene view draws its 3D world from. While
-    /// the 2D view is active it looks orthographically at the part of the
-    /// z = 0 plane the 2D view shows, so the 3D world lies under the 2D layer
-    /// there; otherwise it looks from the orbit camera, in perspective.
-    /// Picking and the overlay take the same camera.
-    pub(in crate::viewport) fn editor_view_camera3d(&self) -> (GlobalTransform3D, Projection) {
+    /// The pose the scene view draws its 3D world from. While the 2D view
+    /// is active it looks flat at the part of the z = 0 plane the 2D view
+    /// shows, so the 3D world lies under the 2D layer there; otherwise it
+    /// looks from the orbit camera, in perspective. Picking and the overlay
+    /// take the same pose.
+    pub(in crate::viewport) fn editor_view_pose(&self) -> ViewPose {
         let aspect = self.width as f32 / self.height.max(1) as f32;
-        self.editor_2d_view_camera3d().unwrap_or_else(|| {
-            (
-                self.editor_camera.global_transform(),
-                perspective_projection(aspect),
-            )
-        })
+        self.editor_2d_view_rect().map_or_else(
+            || perspective_pose(self.editor_camera.global_transform(), aspect),
+            ViewPose::Flat,
+        )
     }
 
-    /// Points the editor's Camera3D the way the scene view looks.
+    /// Points the editor camera the way the scene view looks.
     pub(in crate::viewport) fn aim_editor_camera3d(&mut self) {
-        let (transform, projection) = self.editor_view_camera3d();
-        if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-            camera.projection = projection;
-        }
-        if let Some(global) = self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform3D>(self.camera)
-        {
-            *global = transform;
+        let pose = self.editor_view_pose();
+        if let Some(view) = self.view_3d.as_ref() {
+            view.aim(&mut self.app.world, pose);
         }
     }
 
@@ -391,61 +376,5 @@ impl ViewportRenderer {
             .as_ref()
             .and_then(|view| view.runtime_background(&self.app.world))
             .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
-    }
-
-    /// The 3D view draws the sky the scene authors behind it, as the
-    /// player's cameras do; the 2D view and a scene with no sky keep the
-    /// editor clear. The skybox loader builds the sky during the tick, so
-    /// this follows the sky the last tick built.
-    fn editor_clear_mode(&self) -> CameraClearMode {
-        let sky = self
-            .app
-            .world
-            .get_resource::<Skybox>()
-            .is_some_and(|skybox| skybox.enabled);
-        if sky && !self.editor_2d_view_active() {
-            CameraClearMode::Sky
-        } else {
-            CameraClearMode::SolidColor
-        }
-    }
-
-    /// The 2D view of a project whose player tone-maps its 2D layer renders
-    /// as that player's `Camera2D` does, without a photometric exposure, so
-    /// the tone map returns the colours the layer draws.
-    fn editor_camera_exposure(&self) -> ExposureSettings {
-        if self.editor_2d_view_active()
-            && self
-                .view_2d
-                .as_ref()
-                .is_some_and(|view| view.tone_mapped(&self.app.world))
-        {
-            // 2^compensation / (1.2 * 2^ev100) = 1.
-            ExposureSettings {
-                mode: Some(acacia_render::camera::ExposureMode::Fixed),
-                ev100: 0.0,
-                compensation: 1.2_f32.log2(),
-                ..ExposureSettings::default()
-            }
-        } else {
-            ExposureSettings::default()
-        }
-    }
-
-    fn set_editor_overlay_renderers(&mut self, visible: bool) {
-        let grid_visible = visible && !self.editor_2d_view_active();
-        self.app
-            .world
-            .set_component_enabled::<MeshRenderer3D>(self.grid_entity, grid_visible);
-        for entity in self.gizmo_axes {
-            self.app
-                .world
-                .set_component_enabled::<MeshRenderer3D>(entity, false);
-        }
-        for entity in self.gizmo_tips {
-            self.app
-                .world
-                .set_component_enabled::<MeshRenderer3D>(entity, false);
-        }
     }
 }

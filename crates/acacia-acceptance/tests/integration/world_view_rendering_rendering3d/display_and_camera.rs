@@ -18,7 +18,7 @@ fn editor_world_keeps_the_authored_camera3d_enable_state() {
     .unwrap();
     let enabled = r.app.world.lookup_by_id(enabled).unwrap();
 
-    assert_eq!(r.active_camera3d().map(|(entity, _)| entity), Some(enabled));
+    assert_eq!(r.active_camera3d(), Some(enabled));
     let status = r.runtime_camera_status();
     assert!(status.contains("Camera3D | priority 3"), "{status}");
     assert_eq!(

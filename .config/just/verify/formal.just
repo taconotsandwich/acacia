@@ -74,7 +74,7 @@ formal-reachability-render-pass-costs:
 [private, group("quality")]
 [metadata("id=formal.reachability.benchmark-workloads", "timeout=1800", "host=linux-x86_64")]
 formal-reachability-benchmark-workloads:
-    cargo check --locked --benches --examples --all-features -p acacia-animation3d -p acacia-audio-codec -p acacia-audio-device -p acacia-audio-workspace-editor -p acacia-audio-media-editor -p acacia-audio-monitor-editor -p acacia-audio-session-editor -p acacia-audio-event -p acacia-audio-io -p acacia-audio-mixer -p acacia-audio-mixer-control -p acacia-editor-app -p acacia-editor-host -p acacia-rendering-editor -p acacia-editor-play -p acacia-editor-ui -p acacia-play-child -p acacia-project -p acacia-script-cs -p acacia-scripting-ffi -p acacia-animation3d-ffi -p acacia-shader-aot -p acacia-test-runner -p acacia-video -p acacia-zone -p acacia-cli -p acacia-ecs -p acacia-physics3d-rapier -p acacia-tween
+    cargo check --locked --benches --examples --all-features -p acacia-animation3d -p acacia-audio-codec -p acacia-audio-device -p acacia-audio-workspace-editor -p acacia-audio-media-editor -p acacia-audio-monitor-editor -p acacia-audio-session-editor -p acacia-audio-event -p acacia-audio-io -p acacia-audio-mixer -p acacia-audio-mixer-control -p acacia-editor-app -p acacia-editor-host -p acacia-rendering3d-editor -p acacia-editor-play -p acacia-editor-ui -p acacia-play-child -p acacia-project -p acacia-script-cs -p acacia-scripting-ffi -p acacia-animation3d-ffi -p acacia-shader-aot -p acacia-test-runner -p acacia-video -p acacia-zone -p acacia-cli -p acacia-ecs -p acacia-physics3d-rapier -p acacia-tween
 
 # compile the reviewed bare boot linkcheck entry configuration
 [private, group("quality")]

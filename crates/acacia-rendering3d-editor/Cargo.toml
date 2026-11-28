@@ -5,28 +5,114 @@ edition = "2024"
 publish = false
 
 # The acacia-rendering3d package's editor: the 3D cameras the Game View's
-# status line describes in Play, and the imported meshes and materials read
-# into screenshot and project-test worlds, linked into the editor and run for
+# status line describes in Play, the imported meshes and materials read
+# into screenshot and project-test worlds, and the World View's 3D camera,
+# meshes, overlays and guides, the saved world's lighting bakes and the 3D
+# world transforms the editor reports, linked into the editor and run for
 # projects that enable the package.
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
+# What the package adds to the editor host: the lighting bakes it runs in
+# the background, with the bake profile's data schema, the 3D world
+# transforms it composes, the world model thumbnails are drawn in, the
+# meshes it reads from a loaded model and the primitive meshes it creates.
+host = [
+    "dep:acacia-editor",
+    "dep:acacia-editor-host",
+    "dep:acacia-editor-protocol",
+    "dep:acacia-api-desc",
+    "dep:acacia-asset",
+    "dep:acacia-binary",
+    "dep:acacia-import",
+    "dep:acacia-light3d",
+    "dep:acacia-lightbake",
+    "dep:acacia-node",
+    "dep:glam",
+    "dep:toml",
+    "dep:uuid",
+]
+# What the package adds to the World View: the World View itself, its 3D
+# plugins and render features, the editor camera's renderer state, the grid
+# and gizmo overlays, mesh picking and hydration, and the 3D guides.
+world-view = [
+    "host",
+    "dep:acacia-rendering-editor",
+    "acacia-rendering-editor/host",
+    "dep:acacia-app",
+    "dep:acacia-line",
+    "acacia-material/profiler-gpu",
+    "dep:acacia-post",
+    "dep:acacia-render",
+    "acacia-render/immediate",
+    "dep:glam",
+]
+# The editor viewport a project test captures of a 3D world.
+project-tests = [
+    "world-view",
+    "acacia-rendering-editor/test-support",
+    "dep:acacia-editor-runtime",
+    "acacia-editor-runtime/project-tests",
+    "acacia-editor-runtime/test-support",
+    "dep:acacia-asset",
+    "dep:acacia-test",
+    "dep:image",
+]
+# The editor's Play tick and startup latency, measured in the 3D World View.
+benchmarks = ["world-view", "acacia-rendering-editor/benchmarks", "dep:acacia-benchmark-support", "dep:criterion"]
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"], optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-asset = { path = "../acacia-asset", optional = true }
+acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"], optional = true }
+acacia-import = { path = "../acacia-import", default-features = false, optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
+acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"], optional = true }
+acacia-post = { path = "../acacia-post", features = ["post3d"], optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d" }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, optional = true }
+acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }
+criterion = { workspace = true, optional = true }
+glam = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
 linkme.workspace = true
+toml = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d", "test-support", "import-worker-fixtures"] }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["host", "test-support"] }
+tempfile = { workspace = true }
 
 [[test]]
 name = "integration"
 path = "tests/integration/main.rs"
 required-features = ["runtime"]
+
+[[bench]]
+name = "play_tick"
+harness = false
+required-features = ["benchmarks"]
+
+[[example]]
+name = "startup_latency"
+required-features = ["benchmarks"]
 
 [lints]
 workspace = true

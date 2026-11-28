@@ -116,7 +116,10 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                 kind: "graph",
                 template: &key[6..],
             },
-            key if key.starts_with("primitive:") => AssetCreation::PrimitiveMesh(&key[10..]),
+            key if key.starts_with("primitive:") => AssetCreation::Template {
+                kind: "primitive-mesh",
+                template: &key[10..],
+            },
             _ => {
                 return acacia_editor::session::EditorCommandResult::failed(
                     "Unknown asset creation command.",

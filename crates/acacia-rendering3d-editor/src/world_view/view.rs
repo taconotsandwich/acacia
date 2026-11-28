@@ -1,0 +1,305 @@
+//! The editor's 3D view: the editor camera's `Camera3D`, the overlays it
+//! draws, and the meshes, cameras and lights of the authored world it reads.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
+use acacia_editor::package::PreviewMarkers;
+use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+use acacia_editor_host::world_view::view_3d::{
+    EditorFrame3d, ViewPose, WORLD_VIEW_3D, WorldView3d, WorldView3dProvider,
+};
+use acacia_loader::{AssetLoader, LoadContext};
+use acacia_post::CameraEffectAvailability;
+use acacia_render::CameraClearMode;
+use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection, Skybox};
+use glam::{Mat4, Vec3};
+
+use super::camera_effects::FollowedCameraEffects;
+use super::guides::GuideView;
+use super::{
+    EditorOverlays3D, camera, camera_effects, gizmo, grid, guides, picking, preview_markers,
+    runtime_camera,
+};
+
+struct Editor3dView {
+    camera: Entity,
+    overlays: EditorOverlays3D,
+    followed: Option<FollowedCameraEffects>,
+}
+
+fn create(
+    app: &mut acacia_app::App,
+    camera: Entity,
+    pose: ViewPose,
+    clear_color: [f32; 4],
+) -> Box<dyn WorldView3d> {
+    // RenderPlugin3D registers Camera3D; the registration is idempotent.
+    app.world.register_component::<Camera3D>("Camera3D");
+    app.world.add_component(
+        camera,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color,
+            // Outrank any camera authored in the world so the editor view wins.
+            priority: 1000,
+            ..Camera3D::default()
+        },
+    );
+    let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(app);
+    let overlays = EditorOverlays3D {
+        gizmo_axes,
+        gizmo_tips,
+        grid: grid::spawn_editor_grid(app),
+    };
+    app.world.insert_resource(overlays);
+    app.world.insert_resource(CameraEffectAvailability {
+        camera,
+        enabled: false,
+    });
+    let view = Editor3dView {
+        camera,
+        overlays,
+        followed: None,
+    };
+    view.aim(&mut app.world, pose);
+    Box::new(view)
+}
+
+impl Editor3dView {
+    /// Show the grid or hide it; the gizmo shows only once placed.
+    fn show_overlays(&self, world: &mut World, grid: bool) {
+        world.set_component_enabled::<MeshRenderer3D>(self.overlays.grid, grid);
+        for entity in self
+            .overlays
+            .gizmo_axes
+            .into_iter()
+            .chain(self.overlays.gizmo_tips)
+        {
+            world.set_component_enabled::<MeshRenderer3D>(entity, false);
+        }
+    }
+}
+
+/// The 2D view of a project whose player tone-maps its 2D layer renders as
+/// that player's `Camera2D` does, without a photometric exposure, so the
+/// tone map returns the colours the layer draws.
+fn editor_exposure(frame: EditorFrame3d) -> ExposureSettings {
+    if frame.view_2d_active && frame.tone_mapped_2d {
+        // 2^compensation / (1.2 * 2^ev100) = 1.
+        ExposureSettings {
+            mode: Some(acacia_render::camera::ExposureMode::Fixed),
+            ev100: 0.0,
+            compensation: 1.2_f32.log2(),
+            ..ExposureSettings::default()
+        }
+    } else {
+        ExposureSettings::default()
+    }
+}
+
+/// The 3D view draws the sky the scene authors behind it, as the player's
+/// cameras do; the 2D view and a scene with no sky keep the editor clear.
+/// The skybox loader builds the sky during the tick, so this follows the
+/// sky the last tick built.
+fn editor_clear_mode(world: &World, frame: EditorFrame3d) -> CameraClearMode {
+    let sky = world
+        .get_resource::<Skybox>()
+        .is_some_and(|skybox| skybox.enabled);
+    if sky && !frame.view_2d_active {
+        CameraClearMode::Sky
+    } else {
+        CameraClearMode::SolidColor
+    }
+}
+
+impl WorldView3d for Editor3dView {
+    fn aim(&self, world: &mut World, pose: ViewPose) {
+        let (transform, projection) = camera::camera_of(pose);
+        if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
+            camera.projection = projection;
+        }
+        if let Some(global) = world.get_component_mut::<GlobalTransform3D>(self.camera) {
+            *global = transform;
+        }
+    }
+
+    fn view_projection(&self, pose: ViewPose) -> Mat4 {
+        let (transform, projection) = camera::camera_of(pose);
+        camera::view_projection(&transform, projection)
+    }
+
+    fn fov_y(&self, world: &World) -> Option<f32> {
+        match world.get_component::<Camera3D>(self.camera)?.projection {
+            Projection::Perspective { fov_y, .. } => Some(fov_y),
+            _ => None,
+        }
+    }
+
+    fn draw_editor(&self, world: &mut World, frame: EditorFrame3d) {
+        // Render from the editor camera alone: the authored runtime cameras
+        // keep their enable state for the Game View.
+        let clear_mode = editor_clear_mode(world, frame);
+        world.insert_resource(ExclusiveCamera3D(self.camera));
+        world.set_component_enabled::<Camera3D>(self.camera, !frame.direct);
+        if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
+            camera.clear_mode = clear_mode;
+            camera.clear_color = frame.clear_color;
+            camera.exposure = editor_exposure(frame);
+        }
+        self.show_overlays(world, !frame.view_2d_active);
+    }
+
+    fn draw_runtime(&self, world: &mut World) {
+        world.remove_resource::<ExclusiveCamera3D>();
+        world.set_component_enabled::<Camera3D>(self.camera, false);
+        self.show_overlays(world, false);
+    }
+
+    fn place_gizmo(&self, world: &mut World, placement: Option<(Vec3, f32)>) {
+        gizmo::place(
+            world,
+            self.overlays.gizmo_axes,
+            self.overlays.gizmo_tips,
+            placement,
+        );
+    }
+
+    fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)> {
+        picking::nearest_mesh(world, &self.overlays, origin, direction)
+    }
+
+    fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
+        let filter = world.get_component::<MeshFilter3D>(entity)?;
+        let mesh = filter.mesh.get()?;
+        Some((
+            Vec3::from_array(mesh.bounds.min),
+            Vec3::from_array(mesh.bounds.max),
+        ))
+    }
+
+    fn draws_entity(&self, world: &World, entity: Entity) -> bool {
+        world.get_component::<MeshFilter3D>(entity).is_some()
+            || world.get_component::<Camera3D>(entity).is_some()
+    }
+
+    fn active_camera(&self, world: &World) -> Option<Entity> {
+        runtime_camera::active(world, self.camera).map(|(entity, _)| entity)
+    }
+
+    fn camera_viewport(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<[u32; 4]> {
+        runtime_camera::viewport(world, entity, size)
+    }
+
+    fn runtime_camera_status(&self, world: &World, size: [u32; 2], output: &str) -> Option<String> {
+        runtime_camera::status(world, self.camera, size, output)
+    }
+
+    fn runtime_camera_count(&self, world: &World) -> usize {
+        runtime_camera::count(world, self.camera)
+    }
+
+    fn sync_camera_effects(&mut self, world: &mut World, follow: bool) -> bool {
+        camera_effects::sync(world, self.camera, &mut self.followed, follow)
+    }
+
+    fn spawn_preview_markers(&self, world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> {
+        preview_markers::spawn(world, markers)
+    }
+
+    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)> {
+        let mesh = acacia_mesh::MeshLoader
+            .load(bytes, &mut LoadContext::new(id))
+            .ok()?;
+        Some((
+            mesh.positions.into_iter().map(Vec3::from).collect(),
+            mesh.indices,
+        ))
+    }
+
+    fn clear_hydrated_materials(&self, world: &mut World) {
+        acacia_world_hydrate::clear_direct_hydrated_material_assets(world);
+    }
+
+    fn hydrate_meshes(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        error: &RefCell<Option<String>>,
+    ) {
+        acacia_world_hydrate::hydrate_mesh_assets(world, |id| store.read_or_record(id, error));
+    }
+
+    fn hydrate_materials(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        removed: &HashSet<AssetId>,
+        error: &RefCell<Option<String>>,
+    ) -> usize {
+        let read = |id: AssetId| {
+            if removed.contains(&id) {
+                return None;
+            }
+            store.read_or_record(id, error)
+        };
+        acacia_world_hydrate::hydrate_material_assets(world, read, read)
+    }
+
+    fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
+        let mut lods = HashSet::new();
+        world.for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
+            if meshes.contains(&filter.mesh.id()) {
+                lods.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
+            }
+        });
+        lods
+    }
+
+    fn rehydrate_meshes(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        changed: &HashSet<AssetId>,
+        error: &RefCell<Option<String>>,
+    ) -> usize {
+        acacia_world_hydrate::rehydrate_mesh_assets(world, changed, |id| {
+            store.read_or_record(id, error)
+        })
+    }
+
+    fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize {
+        acacia_world_hydrate::remove_mesh_assets(world, removed)
+    }
+
+    fn draw_guides(
+        &self,
+        world: &World,
+        selected: Option<Entity>,
+        view_projection: Mat4,
+        painter: &mut dyn WorldViewGuidePainter,
+    ) {
+        guides::draw(
+            &GuideView {
+                world,
+                editor_camera: self.camera,
+                selected,
+                view_proj: view_projection,
+            },
+            painter,
+        );
+    }
+}
+
+#[linkme::distributed_slice(WORLD_VIEW_3D)]
+static EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
+    package: "acacia-rendering3d",
+    create,
+};
+
+#[cfg(test)]
+#[path = "../tests/world_view/view.rs"]
+mod tests;

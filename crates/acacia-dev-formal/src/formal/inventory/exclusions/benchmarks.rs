@@ -233,11 +233,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-host example `control_shutdown` is excluded from libtest correctness evidence because the benchmark registry owns its editor control shutdown latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-rendering-editor",
+        package: "acacia-rendering3d-editor",
         target: "play_tick",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-rendering-editor benchmark `play_tick` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-rendering3d-editor benchmark `play_tick` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-editor-host",
@@ -247,11 +247,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-host example `session_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor session latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-rendering-editor",
+        package: "acacia-rendering3d-editor",
         target: "startup_latency",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-rendering-editor example `startup_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor startup latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-rendering3d-editor example `startup_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor startup latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-editor-play",

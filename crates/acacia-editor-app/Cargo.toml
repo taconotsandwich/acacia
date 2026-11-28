@@ -445,7 +445,7 @@ editor-package-acacia-rendering3d = [
     "acacia-editor-shaders/acacia-rendering3d",
     "dep:acacia-mesh",
     "acacia-editor-ui/editor-package-acacia-rendering3d",
-    "acacia-rendering-editor?/rendering3d",
+    "acacia-rendering3d-editor/world-view",
     "dep:acacia-rendering3d-editor",
 ]
 editor-package-acacia-lighting2d = [

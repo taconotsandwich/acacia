@@ -92,8 +92,8 @@ impl ShapeTools {
         let (_, logs) = acacia_console::LogCollector::channel();
         let mut viewport = TestWorldView::new(256, 256);
         viewport.set_view_mode(ViewportViewMode::D2);
-        viewport
-            .set_pointer_ray(|x, y| ([x / 128.0 - 1.0, 1.0 - y / 128.0, 1.0], [0.0, 0.0, -1.0]));
+        viewport.pointer_ray =
+            Some(|x, y| ([x / 128.0 - 1.0, 1.0 - y / 128.0, 1.0], [0.0, 0.0, -1.0]));
         let services = Rc::new(
             EditorServices::new(EditorServiceInputs {
                 session: Rc::new(RefCell::new(session)),

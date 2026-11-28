@@ -42,7 +42,7 @@ acacia-navigation = [
     "acacia?/acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
 ]
-world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
+world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
 world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
 world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-editor-host/editor-package-acacia-tilemap"]
 world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d"]
@@ -51,7 +51,7 @@ world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/na
 world-view-animation3d-tests = ["world-view-tests", "acacia-rendering-editor/animation3d-test-support", "acacia-editor-host/editor-package-acacia-animation3d"]
 world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support", "acacia-editor-host/editor-package-acacia-environment3d"]
 world-view-post-tests = ["world-view-tests", "acacia-rendering-editor/post-test-support"]
-project-tests = ["package-parity", "acacia-editor-runtime?/project-tests", "acacia-rendering-editor?/project-tests", "dep:acacia-test"]
+project-tests = ["package-parity", "acacia-editor-runtime?/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test"]
 package-parity = [ "acacia-editor", "acacia-audio", "acacia-rendering", "dep:acacia-editor-host", "acacia-editor-runtime?/test-support", "acacia-rendering-editor?/test-support", "dep:acacia-editor-manifest", "dep:acacia-gpu-test-support", "dep:image"]
 inspection-test-support = ["acacia-editor-runtime?/test-support"]
 # The tests that drive the editor and its package editors through a live
@@ -342,7 +342,6 @@ acacia-rendering3d = [
     "acacia-editor-ui?/editor-package-acacia-rendering3d",
     "dep:acacia-light3d",
     "dep:acacia-rendering3d-editor",
-    "acacia-rendering-editor?/rendering3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",

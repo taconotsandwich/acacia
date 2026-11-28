@@ -23,10 +23,7 @@ pub mod frame_diagnostics;
 pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod lighting_bakes;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod live_response;
@@ -38,6 +35,8 @@ pub mod logs;
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub(crate) mod model_assets;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod model_meshes;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_thumbnails;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -89,11 +88,6 @@ pub mod viewport_preview;
 pub mod viewport_preview_key;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_startup;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod world_transform_3d;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod world_view;
 #[cfg(all(
@@ -140,10 +134,3 @@ pub mod input_focus;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod profiler_projection;
-
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
-#[path = "viewport/lighting.rs"]
-pub mod lighting;

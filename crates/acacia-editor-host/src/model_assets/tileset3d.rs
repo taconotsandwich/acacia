@@ -1,11 +1,11 @@
 use std::path::Path;
 
+use crate::model_meshes::MODEL_MESH_READERS;
+
 use acacia_core::Asset;
-use acacia_ecs::GlobalTransform3D;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::NodeComponentRegistry;
-use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 use acacia_tilemap::tilemap3d::{
     StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
     TileNavigationSource, Tileset3D,
@@ -35,6 +35,11 @@ pub(crate) fn from_selected_model(
         .iter()
         .find(|asset| asset.id == selected)
         .ok_or("The selected model is no longer available")?;
+    let read_mesh = MODEL_MESH_READERS
+        .iter()
+        .min_by_key(|reader| reader.package)
+        .ok_or("Enable the rendering3d package before reading model meshes")?
+        .read;
     let project = Path::new(session.project_path());
     let mut app = crate::world_view::factory::create_world_view_app();
     let (file, warnings) = {
@@ -58,17 +63,11 @@ pub(crate) fn from_selected_model(
         let Some(&entity) = loaded.source_entities.get(&node.id) else {
             return Err(format!("Model node '{}' was not loaded", node.name));
         };
-        let Some(filter) = app.world.get::<MeshFilter3D>(entity) else {
+        let Some(mesh) = read_mesh(&app.world, entity)
+            .map_err(|lack| format!("Model mesh node '{}' {lack}", node.name))?
+        else {
             continue;
         };
-        let renderer = app
-            .world
-            .get::<MeshRenderer3D>(entity)
-            .ok_or_else(|| format!("Model mesh node '{}' has no material renderer", node.name))?;
-        let transform = app
-            .world
-            .get::<GlobalTransform3D>(entity)
-            .ok_or_else(|| format!("Model mesh node '{}' has no 3D transform", node.name))?;
         tiles.push(StoredTileDef3D {
             id: u32::try_from(tiles.len()).map_err(|_| "The model has too many mesh nodes")?,
             name: node.name.to_string(),
@@ -78,13 +77,13 @@ pub(crate) fn from_selected_model(
             collision_mesh: None,
             navigation: TileNavigationSource::Collision,
             navigation_area: None,
-            cast_shadows: renderer.casts_shadows,
+            cast_shadows: mesh.casts_shadows,
             parts: vec![StoredTilePart3D {
-                mesh: filter.mesh.id(),
-                material: renderer.material.0,
-                translation: transform.position.to_array(),
-                rotation: transform.rotation.to_array(),
-                scale: transform.scale.to_array(),
+                mesh: mesh.mesh,
+                material: mesh.material,
+                translation: mesh.transform.position.to_array(),
+                rotation: mesh.transform.rotation.to_array(),
+                scale: mesh.transform.scale.to_array(),
             }],
             properties: Default::default(),
         });

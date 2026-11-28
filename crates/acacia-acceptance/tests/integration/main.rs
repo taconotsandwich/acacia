@@ -2,6 +2,10 @@
 use acacia_rendering_editor as _;
 #[cfg(all(unix, feature = "acacia-editor", feature = "acacia-rendering2d"))]
 use acacia_rendering2d_editor as _;
+// The 3D renderer's editor registers the 3D view of the World View and the
+// renderer every World View frame draws with.
+#[cfg(feature = "world-view-tests")]
+use acacia_rendering3d_editor as _;
 
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.

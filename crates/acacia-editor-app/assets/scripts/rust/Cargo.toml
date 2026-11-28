@@ -5,7 +5,6 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-rendering-editor = { path = "../../../../acacia-rendering-editor", default-features = false, optional = true }
 acacia-editor-shaders = { path = "../../../../acacia-editor-shaders", default-features = false }
 acacia-app = { path = "../../../../acacia-app" }
 glam.workspace = true
@@ -77,7 +76,6 @@ editor-package-acacia-rendering3d = [
     "acacia-editor/editor-package-acacia-rendering3d",
     "acacia-editor-host/editor-package-acacia-rendering3d",
     "acacia-editor-shaders/acacia-rendering3d",
-    "acacia-rendering-editor?/rendering3d",
 ]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",

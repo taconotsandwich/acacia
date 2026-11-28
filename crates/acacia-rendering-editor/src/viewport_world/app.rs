@@ -2,10 +2,8 @@ use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
-#[cfg(test)]
-use acacia_render::RenderPipeline;
 
-use super::{pipeline, render3d};
+use super::pipeline;
 use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
 
 #[cfg(any(test, feature = "test-support"))]
@@ -42,13 +40,6 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
 #[cfg(test)]
 #[path = "../tests/viewport_world/app/mod.rs"]
 mod tests;
-
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER3D_APP: WorldViewStage = WorldViewStage {
-    package: "acacia-rendering3d",
-    order: 0,
-    apply: render3d::add_plugins,
-};
 
 #[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
 static LINKED_APP: WorldViewStage = WorldViewStage {

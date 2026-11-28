@@ -291,30 +291,18 @@ impl EditorSession {
         shape: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Primitive create failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::create_primitive_mesh_asset(&service, &mut self.workspace.state, shape, name)
-        {
-            Ok((path, id)) => (
-                EditorCommandResult::succeeded(
-                    format!("Created {shape} mesh asset {path}."),
+        let Some(provider) = crate::package::new_asset_template("primitive-mesh") else {
+            return (
+                self.report_project_error(
+                    "Primitive create failed",
                     "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                    project::EditorProjectError::EnginePackageDisabled("acacia-rendering3d"),
                 ),
-                Some(id.to_string()),
-            ),
-            Err(err) => (
-                self.report_project_error("Primitive create failed", "assets", err),
                 None,
-            ),
-        }
+            );
+        };
+        let (result, path) = (provider.create)(self, shape, name);
+        (result, path.and_then(|path| self.asset_id_for_path(&path)))
     }
 
     pub fn create_material(

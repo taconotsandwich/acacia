@@ -11,6 +11,9 @@ use acacia_rendering_editor::viewport;
 // The 2D package registers the 2D view and the 2D camera the 2D authoring
 // view draws through.
 use acacia_rendering2d_editor as _;
+// The 3D package registers the 3D view and the renderer the World View
+// draws with.
+use acacia_rendering3d_editor as _;
 // The UI package registers the canvas stages these renderers draw.
 use acacia_ui_editor as _;
 

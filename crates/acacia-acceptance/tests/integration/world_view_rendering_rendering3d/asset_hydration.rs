@@ -26,6 +26,8 @@ use acacia_rendering_editor::viewport::test_support::asset_hydration::texture_ar
 use acacia_rendering_editor::viewport::test_support::asset_hydration::world_with_material_renderer;
 use uuid::Uuid;
 
+use super::overlays;
+
 #[test]
 fn set_world_loads_real_meshes_from_the_project_import_store() {
     // End-to-end: a world node referencing a mesh asset whose ACM bytes sit in
@@ -312,7 +314,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let grid_material = renderer
         .app
         .world
-        .get_component::<MeshRenderer3D>(renderer.grid_entity)
+        .get_component::<MeshRenderer3D>(overlays(&renderer).grid)
         .unwrap()
         .material;
     let color = |renderer: &ViewportRenderer| {

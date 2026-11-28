@@ -13,6 +13,7 @@ pub fn sprite_064() -> acacia_render2d::SpriteRenderer {
 }
 
 /// A cube node of side `size` centred at `position`.
+#[cfg(feature = "rendering3d-test-support")]
 pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size: f32) -> Entity {
     let mesh = Handle::<Mesh>::new(AssetId::new());
     mesh.set_loading();

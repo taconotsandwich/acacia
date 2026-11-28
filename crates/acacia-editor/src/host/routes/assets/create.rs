@@ -4,7 +4,6 @@ use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(super) fn assets_create_primitive_route(
         &mut self,
         request: &EditorHostRequest,

@@ -1,7 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::Entity;
-use acacia_render3d::Camera3D;
 
 use super::ViewportRenderer;
 use super::display::sanitize_scale_factor;
@@ -79,7 +78,7 @@ impl ViewportRenderer {
 
     #[doc(hidden)]
     $test_visibility fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [i32; 4])> {
-        let (entity, _) = self.active_camera3d()?;
+        let entity = self.active_camera3d()?;
         self.screen_camera_authoring_rect_for_3d_target(entity)
             .map(|rect| (entity, rect))
     }
@@ -90,10 +89,12 @@ impl ViewportRenderer {
             return None;
         }
         let target = self.screen_camera_preview_target();
-        let camera = self.app.world.get_component::<Camera3D>(entity)?;
-        let rect = camera.viewport.pixel_rect(target.size[0], target.size[1]);
+        let rect = self
+            .view_3d
+            .as_ref()?
+            .camera_viewport(&self.app.world, entity, target.size)?;
         let mapped = scale_screen_rect(
-            [rect.x, rect.y, rect.width, rect.height],
+            rect,
             target.size[0],
             target.size[1],
             self.width,
