@@ -16,6 +16,9 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
+// Play reads live UI canvases through the UI editor package's provider.
+extern crate acacia_ui_editor;
+
 const HUD_PATH: &str = "assets/ui/hud.html";
 
 /// The bytes an import writes for `markup`. Play mounts the compiled document
@@ -155,6 +158,7 @@ fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
 
 fn ui_canvas_world(document: AssetId) -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
+    app.add_plugin(acacia_ui::UiPlugin);
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
     app.world.assign_id(entity);
     app.world.add_component(

@@ -3,7 +3,7 @@
 use acacia_ecs::{ActivityPolicyKind, World};
 use acacia_ui::{MountedUiInstance, RenderMode, UICanvas, UiDebugHighlight, UiDocumentStore};
 
-use crate::viewport_contract::{GAME_UI_HOOKS, GameUiHooks, WorldSpaceCanvas};
+use acacia_editor_host::viewport_contract::{GAME_UI_HOOKS, GameUiHooks, WorldSpaceCanvas};
 
 #[linkme::distributed_slice(GAME_UI_HOOKS)]
 static GAME_UI: GameUiHooks = GameUiHooks {

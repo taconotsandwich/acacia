@@ -1,9 +1,5 @@
 use super::*;
 use crate::test_world_view::TestWorldView;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use crate::viewport_preview_key::{ViewportPreviewKey, ViewportSourceStamp, viewport_source_stamp};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use std::path::Path;
 
 #[test]
 fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
@@ -26,26 +22,19 @@ fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
 }
 
 #[test]
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-fn ui_document_selection_change_keeps_preview_content_current() {
-    let source_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-    let source_stamp: ViewportSourceStamp =
-        viewport_source_stamp(&source_path).expect("shell manifest must have source metadata");
-    let mut preview = empty_viewport_preview_world("asset");
-    preview.key = ViewportPreviewKey::UiDocument {
-        asset_id: "document-id".to_string(),
-        source_path: "ui/hud.html".to_string(),
-        preview_mode: "document",
-        render_size: [1920, 1080],
-        source_stamp,
+fn package_world_highlight_change_keeps_preview_content_current() {
+    let key = ViewportPreviewKey::PackageWorld {
+        world: "ui-document",
+        content: "document-id".to_string(),
+        runtime_size: Some([1920, 1080]),
     };
-    preview.ui_selection = Some("first".to_string());
-    let active_key = preview.key.clone();
+    let mut highlight = Some("first".to_string());
+    let active_key = key.clone();
 
-    preview.ui_selection = Some("second".to_string());
+    highlight = highlight.map(|_| "second".to_string());
 
-    assert_eq!(preview.ui_selection.as_deref(), Some("second"));
-    assert!(preview_content_matches(Some(&active_key), &preview.key));
+    assert_eq!(highlight.as_deref(), Some("second"));
+    assert!(preview_content_matches(Some(&active_key), &key));
 }
 #[cfg(test)]
 mod thumbnail_tests {

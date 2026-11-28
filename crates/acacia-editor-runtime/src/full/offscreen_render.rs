@@ -15,7 +15,7 @@ use acacia_scripting_core::field_map::load_named_field_map;
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 
 use super::presenter::{self, PlayAdapter};
-use super::{OwnedApp, SCRIPTS_DIR, imported_assets, project_config, ui_bridge, world_node};
+use super::{OwnedApp, SCRIPTS_DIR, imported_assets, play_ui, project_config, world_node};
 
 fn with_offscreen_app<T>(
     app: App,
@@ -115,11 +115,7 @@ fn load_world(
     };
     load_node_file_into_world(&mut app.world, &canonical)
         .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
-    ui_bridge::hydrate_documents_from_project(&mut app.world, project_root).map_err(|error| {
-        PlayError::backend(format!(
-            "failed to hydrate UI documents from the import manifest: {error}"
-        ))
-    })?;
+    play_ui::hydrate_documents(&mut app.world, project_root)?;
     // Fill the world's imported handles from the import store before the
     // stand-ins go in, so a stand-in only replaces what the store cannot
     // serve.

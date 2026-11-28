@@ -20,6 +20,8 @@ use crate::viewport_contract::{
 };
 
 pub mod canonicalize;
+#[cfg(any(test, feature = "test-support"))]
+pub mod contribution_view;
 pub mod extensions;
 pub mod factory;
 pub mod geometry;

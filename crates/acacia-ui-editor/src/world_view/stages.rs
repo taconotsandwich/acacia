@@ -1,6 +1,8 @@
 use acacia_app::App;
 
-use crate::world_view::stages::{WORLD_VIEW_APP_STAGES, WORLD_VIEW_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::stages::{
+    WORLD_VIEW_APP_STAGES, WORLD_VIEW_STAGES, WorldViewStage,
+};
 use acacia_render::RenderPipeline;
 
 pub fn add_plugins(app: &mut App) {

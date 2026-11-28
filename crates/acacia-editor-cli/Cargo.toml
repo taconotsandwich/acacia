@@ -132,6 +132,7 @@ editor-package-acacia-rendering2d = [
     "dep:acacia-rendering2d-editor",
     "acacia-rendering2d-editor/host",
     "acacia-rendering-editor?/rendering2d",
+    "acacia-ui-editor?/rendering2d",
 ]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
@@ -193,6 +194,7 @@ editor-package-acacia-ui = [
     "acacia-editor-manifest/editor-package-acacia-ui",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
+    "acacia-ui-editor/world-view",
 ]
 editor-package-acacia-audio = [
     "acacia-editor/editor-package-acacia-audio",

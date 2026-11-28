@@ -393,7 +393,6 @@ acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui" }
-acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window" }
 acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }

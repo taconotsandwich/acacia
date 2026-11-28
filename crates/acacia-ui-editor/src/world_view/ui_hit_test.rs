@@ -1,5 +1,5 @@
-use crate::viewport_contract::game_ui_hooks;
-use crate::world_view::extensions::WorldViewContext;
+use acacia_editor_host::viewport_contract::game_ui_hooks;
+use acacia_editor_host::world_view::extensions::WorldViewContext;
 
 pub(super) fn ui_document_element_at_normalized(
     context: &WorldViewContext<'_>,

@@ -21,6 +21,8 @@ extern crate acacia_rendering2d_editor;
 extern crate acacia_rendering3d_editor;
 #[cfg(feature = "editor-package-acacia-rendering")]
 extern crate acacia_rendering_editor;
+#[cfg(feature = "editor-package-acacia-ui")]
+extern crate acacia_ui_editor;
 #[cfg(feature = "editor-package-acacia-video")]
 extern crate acacia_video_editor;
 #[cfg(feature = "editor-package-acacia-window")]

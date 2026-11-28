@@ -5,6 +5,24 @@ use acacia_editor_runtime::test_support::{two_root_world, write_test_manifest};
 use acacia_node::{NodeComponentRegistry, create_node};
 
 #[test]
+fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let mut app = RuntimePlayBackend::build_app();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+    let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+    assert!(
+        registry.get_by_name("UICanvas").is_some(),
+        "play simulation must preserve UICanvas when canonicalizing authoring worlds"
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .is_some()
+    );
+}
+
+#[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-rendering2d"], "");

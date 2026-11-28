@@ -1,5 +1,5 @@
-use crate::world_view::extensions::{WorldViewContext, WorldViewGuidePainter};
 use acacia_ecs::Active;
+use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGuidePainter};
 const EDITOR_GUIDE_CANVAS: [u8; 4] = [54, 230, 190, 185];
 const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
 const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
@@ -20,7 +20,7 @@ pub(super) fn draw_canvas_guides(
                     } else {
                         EDITOR_GUIDE_CANVAS
                     };
-                    #[cfg(feature = "editor-package-acacia-rendering2d")]
+                    #[cfg(feature = "rendering2d")]
                     if let Some(rect) = context.projection.rect_2d() {
                         if let Some(transform) = canvas.world_placement.and_then(|entity| {
                             context

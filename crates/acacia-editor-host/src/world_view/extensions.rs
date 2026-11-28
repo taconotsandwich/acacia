@@ -74,6 +74,31 @@ pub struct WorldViewAssetStatus {
     pub missing: usize,
 }
 
+impl WorldViewAssetStatus {
+    /// Count how the handles of type `T` that `server` holds for `ids` load:
+    /// loading, failed, or missing when it holds none or never loaded one.
+    pub fn count_handles<T: acacia_core::Asset>(
+        &mut self,
+        server: &acacia_loader::AssetServer,
+        ids: &HashSet<AssetId>,
+    ) {
+        for id in ids {
+            match server
+                .get_handle::<T>(*id)
+                .map(|handle| handle.state())
+                .unwrap_or(acacia_loader::HandleState::Missing)
+            {
+                acacia_loader::HandleState::Loading => self.loading += 1,
+                acacia_loader::HandleState::Failed => self.failed += 1,
+                acacia_loader::HandleState::Missing | acacia_loader::HandleState::NotLoaded => {
+                    self.missing += 1
+                }
+                acacia_loader::HandleState::Loaded => {}
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WorldViewPickOrder {
     Painter(u128),

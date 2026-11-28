@@ -9,7 +9,9 @@ use crate::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
 
-pub(super) struct ContributionView {
+/// A World View app with only the linked packages' stages and extensions,
+/// for tests of what a package contributes without a renderer.
+pub struct ContributionView {
     pub app: acacia_app::App,
     pub entity_to_node: HashMap<Entity, String>,
     info: WorldViewInfo,

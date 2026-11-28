@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_editor_play::{PlayError, PlayWorldDiff, PlayWorldQuery};
 use acacia_node::{NodeFile, is_node_entity, node_dimension, save_world_node};
 
-use super::{PlaySession, ui_bridge};
+use super::{PlaySession, play_ui};
 
 /// Every node in the session's world: the entered ones in their order, then
 /// the ones the game created.
@@ -42,7 +42,7 @@ pub(super) fn diff(
 ) -> Result<PlayWorldDiff, PlayError> {
     let nodes = snapshot(session)?.nodes;
     let ui_canvases = if query.view.ui_canvases {
-        Some(ui_bridge::canvas_snapshots(session)?)
+        Some(play_ui::canvas_snapshots(session.world())?)
     } else {
         None
     };

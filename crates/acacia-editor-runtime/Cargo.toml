@@ -438,7 +438,6 @@ acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
-acacia-ui = { path = "../acacia-ui" }
 # Video-enabled render apps install UI playback and audio routing.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 glam = { workspace = true }
@@ -459,15 +458,6 @@ acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-# Tests stage UI documents the way a project does: markup compiled to the bytes
-# an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
-acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
-# The video presentation readback test drives the UI paint pipeline directly:
-# it builds the pipelines, uploads a frame's planes, and renders one surface.
-# `acacia-ui` re-exports none of that, and the test needs the baked shader
-# library this crate's build script produces, which is why it lives here.
-acacia-ui-paint = { path = "../acacia-ui-paint" }
 # The present, UI canvas and render tests read the window the game draws to.
 acacia-window = { path = "../acacia-window" }
 base64.workspace = true

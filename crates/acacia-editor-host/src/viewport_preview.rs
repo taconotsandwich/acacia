@@ -1,13 +1,9 @@
-use acacia_editor::authoring_source::node_asset_source_path;
-use acacia_editor::authoring_source::project_source_file;
-use acacia_editor::package::asset_source_path;
+use acacia_editor::authoring_source::{is_node_asset, node_asset_source_path};
 use acacia_editor::presentation::preview::AssetPreviewSelection;
-use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot, EditorStateError};
-use acacia_node::TransformData2D;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use glam::{Quat, Vec3};
 
@@ -15,14 +11,11 @@ use crate::world_view::WorldView;
 use acacia_editor::authoring_source::is_image_path;
 
 use crate::viewport_preview_key::ViewportPreviewKey;
-pub const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
-pub const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
 struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
     selection: Option<String>,
-    ui_selection: Option<String>,
 }
 
 fn preview_content_matches(
@@ -30,41 +23,6 @@ fn preview_content_matches(
     preview_key: &ViewportPreviewKey,
 ) -> bool {
     active_key == Some(preview_key)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct UiDocumentCanvasPreviewSettings {
-    reference_resolution: [f32; 2],
-    match_width_or_height: f32,
-    pixels_per_unit: f32,
-    world_size: [f32; 2],
-    depth_test: bool,
-    face_camera: bool,
-}
-
-impl Default for UiDocumentCanvasPreviewSettings {
-    fn default() -> Self {
-        Self {
-            reference_resolution: [
-                UI_PREVIEW_REFERENCE_WIDTH as f32,
-                UI_PREVIEW_REFERENCE_HEIGHT as f32,
-            ],
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-        }
-    }
-}
-
-impl UiDocumentCanvasPreviewSettings {
-    fn render_size(self) -> [u32; 2] {
-        [
-            self.reference_resolution[0].round().max(1.0) as u32,
-            self.reference_resolution[1].round().max(1.0) as u32,
-        ]
-    }
 }
 
 pub fn sync_authoring_viewport_preview(
@@ -78,7 +36,6 @@ pub fn sync_authoring_viewport_preview(
             key: ViewportPreviewKey::World,
             world,
             selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
-            ui_selection: None,
         },
         Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
         Err(err) => return Err(format!("viewport world serialize failed: {err}")),
@@ -106,32 +63,26 @@ pub fn sync_asset_preview(
     }
     let preview = asset_preview_world(selection, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
-    // Mirror the Asset Structure element selection into the UI-document preview
-    // highlight, independent of the node-gizmo selection above. Kept in sync on
-    // every call (even when the preview key is unchanged) so switching to a
-    // non-UI asset clears any prior element highlight.
-    renderer.set_ui_selection_highlight(preview.ui_selection.clone());
+    // Cleared on every call, even when the preview key is unchanged, so
+    // switching away from a package world drops its element highlight.
+    renderer.set_ui_selection_highlight(None);
     if preview_content_matches(active_key.as_ref(), &preview.key) {
         return Ok(false);
     }
 
-    if asset_preview_uses_runtime_surface(&preview.key) {
-        renderer.reload_runtime_world(&preview.world)?;
-    } else {
-        renderer.reload_world(&preview.world)?;
-    }
+    renderer.reload_world(&preview.world)?;
     renderer.set_selection(preview.selection);
     *active_key = Some(preview.key);
     Ok(true)
 }
 
 pub fn asset_preview_uses_runtime_surface(key: &ViewportPreviewKey) -> bool {
-    matches!(key, ViewportPreviewKey::UiDocument { .. })
+    asset_preview_runtime_surface_size(key).is_some()
 }
 
 pub fn asset_preview_runtime_surface_size(key: &ViewportPreviewKey) -> Option<[u32; 2]> {
     match key {
-        ViewportPreviewKey::UiDocument { render_size, .. } => Some(*render_size),
+        ViewportPreviewKey::PackageWorld { runtime_size, .. } => *runtime_size,
         _ => None,
     }
 }
@@ -164,29 +115,15 @@ fn asset_preview_target_asset<'a>(
         && let Some(asset) = snapshot
             .assets
             .iter()
-            .find(|asset| asset.id == *structure_asset_id && is_asset_preview_asset(asset))
+            .find(|asset| asset.id == *structure_asset_id && is_node_asset(asset))
     {
         return Some(asset);
     }
-    selected_asset_preview_asset(snapshot).filter(|asset| is_asset_preview_asset(asset))
-}
-
-fn is_asset_preview_asset(asset: &AssetEntry) -> bool {
-    is_node_preview_asset(asset) || is_ui_document_preview_asset(asset)
-}
-
-fn is_node_preview_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.node.nodeasset" || node_asset_source_path(&asset.path).is_some()
-}
-
-pub fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.compileduidocument"
-        || asset_source_path("ui-document", &asset.path).is_some()
+    selected_asset_preview_asset(snapshot).filter(|asset| is_node_asset(asset))
 }
 
 mod worlds;
 use worlds::asset_preview_world;
-pub use worlds::ui_document_preview_world;
 
 const THUMBNAIL_CAMERA_YAW: f32 = -2.356_194_5; // -135 degrees
 const THUMBNAIL_CAMERA_PITCH: f32 = 0.615_479_7; // ~35.26 degrees
@@ -447,18 +384,24 @@ fn sync_package_preview(
     renderer: &mut dyn WorldView,
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<Option<bool>, String> {
-    use acacia_editor::package::PackageViewportPreview;
+    use acacia_editor::package::{PackageViewportPreview, PreviewSurface};
 
-    if !renderer.draws_3d() {
-        return Ok(None);
-    }
-
-    let Some(preview) = acacia_editor::package::viewport_preview(selection, snapshot) else {
+    // Markers draw on the 3D view; a package's own world draws on any view.
+    let draws_3d = renderer.draws_3d();
+    let Some(preview) =
+        acacia_editor::package::viewport_previews(selection, snapshot).find(|preview| {
+            draws_3d
+                || matches!(
+                    preview,
+                    PackageViewportPreview::World { .. } | PackageViewportPreview::Failed(_)
+                )
+        })
+    else {
         return Ok(None);
     };
-    renderer.set_ui_selection_highlight(None);
     match preview {
         PackageViewportPreview::Empty(context) => {
+            renderer.set_ui_selection_highlight(None);
             let empty = empty_viewport_preview_world(context);
             if preview_content_matches(active_key.as_ref(), &empty.key) {
                 return Ok(Some(false));
@@ -473,6 +416,7 @@ fn sync_package_preview(
             content,
             markers,
         } => {
+            renderer.set_ui_selection_highlight(None);
             let key = ViewportPreviewKey::Package {
                 world,
                 subject,
@@ -489,6 +433,37 @@ fn sync_package_preview(
             }
             *active_key = Some(key);
         }
+        PackageViewportPreview::World {
+            world,
+            content,
+            nodes,
+            surface,
+            highlight,
+        } => {
+            renderer.set_selection(None);
+            // Kept in sync on every call, even when the key is unchanged.
+            renderer.set_ui_selection_highlight(highlight);
+            let runtime_size = match surface {
+                PreviewSurface::Editor => None,
+                PreviewSurface::Runtime { size } => Some(size),
+            };
+            let key = ViewportPreviewKey::PackageWorld {
+                world,
+                content,
+                runtime_size,
+            };
+            if preview_content_matches(active_key.as_ref(), &key) {
+                return Ok(Some(false));
+            }
+            if runtime_size.is_some() {
+                renderer.reload_runtime_world(&nodes)?;
+            } else {
+                renderer.reload_world(&nodes)?;
+            }
+            renderer.set_selection(None);
+            *active_key = Some(key);
+        }
+        PackageViewportPreview::Failed(message) => return Err(message),
     }
     Ok(Some(true))
 }
@@ -519,7 +494,6 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             }],
         },
         selection: None,
-        ui_selection: None,
     }
 }
 

@@ -35,7 +35,6 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(PhysicsPlugin2D);
-    app.add_plugin(acacia_ui::UiPlugin);
     app
 }
 

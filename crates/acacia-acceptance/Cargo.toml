@@ -226,6 +226,7 @@ acacia-editor = [
     "acacia-audio-session-editor?/runtime",
     "acacia-behavior-editor?/runtime",
     "acacia-input-editor?/runtime",
+    "acacia-ui-editor?/runtime",
     "acacia-window-editor?/runtime",
     "dep:acacia-editor-shaders",
     "acacia-rendering2d-editor?/runtime",
@@ -285,6 +286,7 @@ acacia-rendering2d = [
     "acacia-tween?/camera-2d",
     "dep:acacia-rendering2d-editor",
     "acacia-rendering-editor?/rendering2d",
+    "acacia-ui-editor?/rendering2d",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
@@ -408,6 +410,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
+    "acacia-ui-editor/world-view",
 ]
 acacia-audio = [
     "acacia-core",

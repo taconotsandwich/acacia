@@ -1,7 +1,23 @@
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap3d"
+))]
 use acacia_core::AssetId;
-use acacia_ecs::{IncludeInactive, World};
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap3d"
+))]
+use acacia_ecs::IncludeInactive;
+use acacia_ecs::World;
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap3d"
+))]
 use acacia_loader::AssetServer;
-use acacia_loader::HandleState;
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap3d"
+))]
 use std::collections::HashSet;
 
 use crate::world_view::extensions::{
@@ -9,11 +25,6 @@ use crate::world_view::extensions::{
 };
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {
-    if let Some(server) = world.get_resource::<AssetServer>() {
-        for id in collect_ui_document_refs(world) {
-            server.load::<acacia_ui::CompiledUiDocument>(id);
-        }
-    }
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     let _ = world;
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -51,25 +62,7 @@ pub(super) fn viewport_asset_status(world: &World) -> WorldViewAssetStatus {
     let status = viewport_2d_asset_status(world);
     #[cfg(feature = "editor-package-acacia-tilemap3d")]
     let status = with_tilemap3d_asset_status(world, status);
-
-    {
-        let mut status = status;
-        let documents = collect_ui_document_refs(world);
-        status.ui_documents = documents.len();
-        match world.get_resource::<AssetServer>() {
-            Some(server) => {
-                count_asset_states::<acacia_ui::CompiledUiDocument>(
-                    &server,
-                    &documents,
-                    &mut status,
-                );
-            }
-            _ => {
-                status.missing += documents.len();
-            }
-        }
-        status
-    }
+    status
 }
 
 /// Count the tilesets and cell data the world's `Tilemap3D`s reference,
@@ -93,17 +86,9 @@ fn with_tilemap3d_asset_status(
         status.missing += tilesets.len() + tile_data.len();
         return status;
     };
-    count_asset_states::<Tileset3D>(&server, &tilesets, &mut status);
-    count_asset_states::<TileData3D>(&server, &tile_data, &mut status);
+    status.count_handles::<Tileset3D>(&server, &tilesets);
+    status.count_handles::<TileData3D>(&server, &tile_data);
     status
-}
-
-fn collect_ui_document_refs(world: &World) -> HashSet<AssetId> {
-    let mut documents = HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
-        push_asset_id(&mut documents, canvas.document.id());
-    });
-    documents
 }
 
 fn viewport_2d_asset_status(world: &World) -> WorldViewAssetStatus {
@@ -133,24 +118,22 @@ fn viewport_2d_asset_status(world: &World) -> WorldViewAssetStatus {
         };
 
         #[cfg(feature = "editor-package-acacia-terrain2d")]
-        count_asset_states::<acacia_terrain::terrain2d::ShapeProfile>(
+        status.count_handles::<acacia_terrain::terrain2d::ShapeProfile>(
             &server,
             &refs.shape_profiles,
-            &mut status,
         );
-        count_asset_states::<acacia_render2d::Sprite>(&server, &refs.sprites, &mut status);
+        status.count_handles::<acacia_render2d::Sprite>(&server, &refs.sprites);
         #[cfg(feature = "editor-package-acacia-animation2d")]
         {
-            count_asset_states::<acacia_animation2d::SpriteAnimationClip>(
+            status.count_handles::<acacia_animation2d::SpriteAnimationClip>(
                 &server,
                 &refs.anim_clips,
-                &mut status,
             );
         }
         #[cfg(feature = "editor-package-acacia-tilemap")]
         {
-            count_asset_states::<acacia_tilemap::Tileset>(&server, &refs.tilesets, &mut status);
-            count_asset_states::<acacia_tilemap::TileData>(&server, &refs.tile_data, &mut status);
+            status.count_handles::<acacia_tilemap::Tileset>(&server, &refs.tilesets);
+            status.count_handles::<acacia_tilemap::TileData>(&server, &refs.tile_data);
         }
         status
     }
@@ -198,28 +181,13 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     refs
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap3d"
+))]
 fn push_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
     if id != AssetId::NIL {
         ids.insert(id);
-    }
-}
-
-fn count_asset_states<T: acacia_core::Asset>(
-    server: &AssetServer,
-    ids: &HashSet<AssetId>,
-    status: &mut WorldViewAssetStatus,
-) {
-    for id in ids {
-        match server
-            .get_handle::<T>(*id)
-            .map(|handle| handle.state())
-            .unwrap_or(HandleState::Missing)
-        {
-            HandleState::Loading => status.loading += 1,
-            HandleState::Failed => status.failed += 1,
-            HandleState::Missing | HandleState::NotLoaded => status.missing += 1,
-            HandleState::Loaded => {}
-        }
     }
 }
 

@@ -10,8 +10,8 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, presenter,
-    project_config, script_command, script_reload, session_extension, ui_bridge, world_node,
+    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui,
+    presenter, project_config, script_command, script_reload, session_extension, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -157,7 +157,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        ui_bridge::canvas_snapshots(session)
+        play_ui::canvas_snapshots(session.world())
     }
 
     fn input_state_since(

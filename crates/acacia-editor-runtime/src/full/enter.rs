@@ -11,8 +11,8 @@ use super::play_setup::{self, PlaySetup};
 use super::presenter::{self, PlayAdapter};
 use super::project_config::scripts_dir_has_runtime_config;
 use super::{
-    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, project_config,
-    session_extension, ui_bridge, world_node,
+    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, play_ui, project_config,
+    session_extension, world_node,
 };
 
 impl RuntimePlayBackend {
@@ -264,13 +264,7 @@ impl RuntimePlayBackend {
 
             let load = load_node_file_into_world(&mut app.world, &canonical)
                 .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
-            ui_bridge::hydrate_documents_from_project(&mut app.world, project_root).map_err(
-                |error| {
-                    PlayError::backend(format!(
-                        "failed to hydrate UI documents from the import manifest: {error}"
-                    ))
-                },
-            )?;
+            play_ui::hydrate_documents(&mut app.world, project_root)?;
             install(&mut app)?;
             for provider in &self.inspection_providers {
                 provider.prepare(&mut app);

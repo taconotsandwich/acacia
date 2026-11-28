@@ -16,21 +16,6 @@ fn play_refuses_a_project_package_this_build_lacks() {
 }
 
 #[test]
-fn play_apps_register_ui_canvas_descriptor() {
-    let app = RuntimePlayBackend::build_app();
-    let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
-    assert!(
-        registry.get_by_name("UICanvas").is_some(),
-        "play simulation must preserve UICanvas when canonicalizing authoring worlds"
-    );
-    assert!(
-        app.world
-            .get_resource::<acacia_ui::UiDocumentAssets>()
-            .is_some()
-    );
-}
-
-#[test]
 fn scripting_play_app_registers_tween_runtime() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-tweening"], "");

@@ -174,6 +174,26 @@ pub enum PackageViewportPreview<'a> {
         content: String,
         markers: Box<dyn FnOnce() -> Option<PreviewMarkers> + 'a>,
     },
+    /// A world the package authored. The viewport reloads it only when
+    /// `content` changes; `highlight` is refreshed on every sync.
+    World {
+        world: &'static str,
+        content: String,
+        nodes: NodeFile,
+        surface: PreviewSurface,
+        highlight: Option<String>,
+    },
+    /// The preview the package claims cannot be built.
+    Failed(String),
+}
+
+/// Where a package-authored preview world renders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewSurface {
+    /// The editor surface, at the panel's size.
+    Editor,
+    /// The runtime surface, at its own target size.
+    Runtime { size: [u32; 2] },
 }
 
 /// A package's viewport preview of the selected asset.
@@ -301,14 +321,14 @@ pub(crate) fn asset_structures() -> Vec<&'static AssetStructureProvider> {
     by_package(&ASSET_STRUCTURES, |provider| provider.package)
 }
 
-/// The first package preview of the selected asset, in package order.
-pub fn viewport_preview<'a>(
+/// The package previews of the selected asset, in package order.
+pub fn viewport_previews<'a>(
     selection: &'a AssetPreviewSelection,
     snapshot: &'a EditorPanelSnapshot,
-) -> Option<PackageViewportPreview<'a>> {
+) -> impl Iterator<Item = PackageViewportPreview<'a>> + 'a {
     by_package(&VIEWPORT_PREVIEWS, |provider| provider.package)
         .into_iter()
-        .find_map(|provider| (provider.preview)(selection, snapshot))
+        .filter_map(move |provider| (provider.preview)(selection, snapshot))
 }
 
 /// The decoder that previews the asset of `kind` at `path`, when this build

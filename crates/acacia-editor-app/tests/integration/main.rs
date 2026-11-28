@@ -8,6 +8,8 @@
 //! when no GPU adapter is available.
 
 use acacia_rendering_editor::viewport;
+// The UI package registers the canvas stages these renderers draw.
+use acacia_ui_editor as _;
 
 use acacia_node::NodeFile;
 use std::time::Duration;

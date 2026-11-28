@@ -1,27 +1,29 @@
+//! The UI package's canvases in a play session: what the Game View mirrors of
+//! them, and the documents they load at Play entry.
+
+use std::collections::HashSet;
 use std::path::Path;
 
-use acacia_ecs::IncludeInactive;
-use acacia_ecs::World;
-use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
-
-use super::session::PlaySession;
-
 use acacia_core::AssetId;
+use acacia_ecs::{IncludeInactive, World};
+use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
+use acacia_editor_runtime::play_ui::{PLAY_UI_PROVIDERS, PlayUiProvider};
 use acacia_loader::{AssetLoader, LoadContext};
 
-pub(super) fn canvas_snapshots(
-    session: &PlaySession,
-) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-    let Some(store) = session
-        .app
-        .world
-        .get_resource::<acacia_ui::UiDocumentStore>()
-    else {
+#[linkme::distributed_slice(PLAY_UI_PROVIDERS)]
+static UI_CANVASES: PlayUiProvider = PlayUiProvider {
+    package: "acacia-ui",
+    canvas_snapshots,
+    hydrate_documents,
+};
+
+fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    let Some(store) = world.get_resource::<acacia_ui::UiDocumentStore>() else {
         return Ok(Vec::new());
     };
     let mut snapshots = Vec::new();
     for (entity, state) in store.iter() {
-        let node_id = session.app.world.get_entity_id(*entity).ok_or_else(|| {
+        let node_id = world.get_entity_id(*entity).ok_or_else(|| {
             PlayError::backend(format!(
                 "live UICanvas entity {entity:?} has no node id for Game View mirroring"
             ))
@@ -35,11 +37,11 @@ pub(super) fn canvas_snapshots(
     Ok(snapshots)
 }
 
-pub(super) fn hydrate_documents_from_project(
+fn hydrate_documents(
     world: &mut World,
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
-    let mut pending = std::collections::HashSet::new();
+    let mut pending = HashSet::new();
     world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL && canvas.document.get().is_none() {

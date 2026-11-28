@@ -42,6 +42,7 @@ mod node_hierarchy;
 mod offscreen_render;
 pub mod play_setup;
 mod play_start;
+pub mod play_ui;
 pub mod presenter;
 mod project_config;
 mod script_command;
@@ -52,7 +53,6 @@ pub mod session_extension;
 pub mod test_support;
 #[cfg(feature = "project-tests")]
 mod testing;
-mod ui_bridge;
 mod world_node;
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;

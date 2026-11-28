@@ -25,8 +25,6 @@ mod tilemap;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 #[path = "viewport_world/tilemap3d.rs"]
 mod tilemap3d;
-#[path = "viewport_world/ui.rs"]
-mod ui;
 #[cfg(feature = "editor-package-acacia-video")]
 #[path = "viewport_world/video.rs"]
 mod video;
