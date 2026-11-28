@@ -51,7 +51,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .element_handle("component-options")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();

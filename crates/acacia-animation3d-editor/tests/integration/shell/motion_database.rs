@@ -6,8 +6,8 @@ use acacia_animation3d_editor::{
 };
 use acacia_core::{Asset, AssetId};
 use acacia_editor::session::EditorSession;
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationCommands;
 
 use super::skeletal_clip::rig;
 

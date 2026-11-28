@@ -2,8 +2,8 @@ use crate::frame::GraphSessionHandle;
 use crate::graph_surface::{GraphPanel, GraphView};
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationSnapshot;
 
 use acacia_editor_ui::{
     collection_elements::CollectionElements,
@@ -218,7 +218,7 @@ impl ShellPanel for Graph {
         Graph::observe(self, snapshot, frames, elements, session, now).then_some(Ok(()))
     }
 
-    fn observe_event(&mut self, event: &acacia_ui::script::UiActionEvent) -> bool {
+    fn observe_event(&mut self, event: &acacia_ui_script::UiActionEvent) -> bool {
         Graph::observe_event(self, event)
     }
 
@@ -228,7 +228,7 @@ impl ShellPanel for Graph {
 
     fn reference_field(
         &self,
-        event: &acacia_ui::script::UiActionEvent,
+        event: &acacia_ui_script::UiActionEvent,
         _session: &SessionHandle,
     ) -> Option<(ReferenceField, UiElementId)> {
         Graph::reference_field(self, event)
@@ -236,7 +236,7 @@ impl ShellPanel for Graph {
 
     fn handle_early(
         &mut self,
-        event: &acacia_ui::script::UiActionEvent,
+        event: &acacia_ui_script::UiActionEvent,
         owner: Option<&acacia_editor::dock::controller::DockWindow>,
         snapshot: &UiPresentationSnapshot,
         elements: &Elements,
@@ -305,12 +305,12 @@ impl ShellPanel for Graph {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui::script::UiPresentationCommands,
+        commands: &mut acacia_ui_script::UiPresentationCommands,
         document: acacia_ui_api::UiDocumentInstanceId,
         generation: u32,
         snapshot: &acacia_editor::state::EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui::script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UiCollectionRows,
     ) {
         Graph::publish(
             self,

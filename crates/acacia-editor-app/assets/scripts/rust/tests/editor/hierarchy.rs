@@ -426,7 +426,7 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
     let input = source(&app, entity, &first, "hierarchy-rename-input");
     assert_eq!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()[0]
             .focused
             .get(),

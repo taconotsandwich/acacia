@@ -5,8 +5,8 @@
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::ScriptCtx;
-use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationSnapshot;
 use acacia_window::{
     WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows,
 };

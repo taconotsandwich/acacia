@@ -10,8 +10,8 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::presentation::{flag, text};
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use crate::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 

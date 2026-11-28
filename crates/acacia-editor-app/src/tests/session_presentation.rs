@@ -4,8 +4,8 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
 use acacia_ui_api as api;
+use acacia_ui_script::{UiPresentationProxy, apply_presentation_messages};
 use {
     acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
     acacia_ui_mount::{UiActionStream, UiDocumentStore},
@@ -111,7 +111,7 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
             None,
         ),
     );
-    let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
@@ -337,7 +337,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     forward_presentation(&mut shell);
     let go = element(&shell, canvas, "go");
     shell
-        .resource_mut::<acacia_ui::script::UiPresentationForwarder>()
+        .resource_mut::<acacia_ui_script::UiPresentationForwarder>()
         .withdraw(canvas);
 
     // A long submitted command, such as an import, holds the session thread.

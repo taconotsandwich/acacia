@@ -7,7 +7,7 @@ use acacia_editor_host::{
         EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
     },
 };
-use acacia_ui::script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
+use acacia_ui_script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
 use std::{any::Any, rc::Rc};
 
 #[derive(Default)]
@@ -96,7 +96,7 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
                 overlays,
                 settings_page,
             ) {
-                acacia_ui::script::apply_presentation_messages(world, &messages);
+                acacia_ui_script::apply_presentation_messages(world, &messages);
             }
         }
     }

@@ -233,7 +233,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     app.update();
     assert!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .is_empty()
     );
@@ -276,7 +276,7 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui_api::UiElementId) {
 
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
-    use acacia_ui::script::{
+    use acacia_ui_script::{
         UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
         apply_presentation_messages,
     };

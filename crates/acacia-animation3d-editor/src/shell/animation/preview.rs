@@ -7,8 +7,8 @@ use std::sync::Arc;
 use crate::session::{SpriteFrames, SpritePreviewing};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 
 use acacia_editor_ui::{
     elements::Elements,

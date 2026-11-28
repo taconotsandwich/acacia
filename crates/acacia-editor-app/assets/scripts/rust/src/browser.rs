@@ -3,12 +3,12 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
     UiPropertyId,
 };
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use crate::{
     component_icons::{self, IconImages, IconView},

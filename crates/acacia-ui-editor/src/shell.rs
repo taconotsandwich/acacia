@@ -3,8 +3,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::panels::{
     ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider,
 };
-use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 
 #[derive(Clone)]
 struct GameUi;

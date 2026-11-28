@@ -231,6 +231,7 @@ _lint-runtime *args:
         -p acacia-ufbx \
         -p acacia-ui \
         -p acacia-ui-mount \
+        -p acacia-ui-script \
         -p acacia-ui-ffi \
         -p acacia-ui-api \
         -p acacia-ui-authoring \

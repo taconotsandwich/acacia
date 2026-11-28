@@ -3,8 +3,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use crate::{actions, elements::Elements};
 

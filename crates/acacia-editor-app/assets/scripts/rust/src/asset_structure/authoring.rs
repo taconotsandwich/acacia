@@ -2,8 +2,8 @@ use acacia_editor::{
     presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_script::UiActionEvent;
 
 use crate::{actions, elements::Elements};
 

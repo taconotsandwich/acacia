@@ -55,4 +55,3 @@ fn native_control_state_resets_on_document_reload() {
 // -----------------------------------------------------------------------
 // Nine-slice (`border-image`) destination geometry
 // -----------------------------------------------------------------------
-

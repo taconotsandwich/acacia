@@ -1,9 +1,9 @@
 use crate::session::{AnimationEditing, AnimationKeys, SpriteFrames, SpritePreviewing};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 

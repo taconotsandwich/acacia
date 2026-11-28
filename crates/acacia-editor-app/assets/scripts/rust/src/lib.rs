@@ -2,8 +2,8 @@
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
 use game_text::GameTextInput;
@@ -102,7 +102,7 @@ pub struct EditorShell {
     last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,
-    collections: acacia_ui::script::UiCollectionRows,
+    collections: acacia_ui_script::UiCollectionRows,
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
     activity: activity::Activity,

@@ -8,7 +8,7 @@ use acacia_ui_api::UiElementId;
 
 pub(super) fn focused(app: &App) -> Option<UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()

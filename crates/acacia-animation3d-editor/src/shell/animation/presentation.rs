@@ -3,10 +3,10 @@ use acacia_editor::{
     presentation::animation::animation_keys,
     state::{AnimationPanelView, AnimationPreviewView, EditorPanelSnapshot},
 };
-use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
 };
+use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use std::collections::BTreeMap;
 
 use crate::montage_authoring::MontageEditorSnapshot;

@@ -227,7 +227,7 @@ fn canvas_field(
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     run_until_idle(app);
     (node, field)

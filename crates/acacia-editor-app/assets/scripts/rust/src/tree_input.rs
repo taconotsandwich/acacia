@@ -3,8 +3,8 @@
 //! structure row takes no keys and no Edit command.
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_script::UiActionEvent;
 
 /// A click below the hierarchy rows clears the world selection.
 pub fn blank_click(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {

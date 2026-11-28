@@ -1,9 +1,9 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
 };
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use crate::{
     elements::Elements,
@@ -186,7 +186,7 @@ impl CustomEditor {
     }
 }
 
-pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui::script::UiCollectionRow> {
+pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UiCollectionRow> {
     let custom = view.custom_entry(view.profile_index).is_some();
     [
         ("add", "Add custom size...", true),
@@ -195,7 +195,7 @@ pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui::script::UiCol
     ]
     .into_iter()
     .map(|(key, label, enabled)| {
-        acacia_ui::script::UiCollectionRow::new(key)
+        acacia_ui_script::UiCollectionRow::new(key)
             .text("label", label)
             .text("state", "")
             .flag("enabled", enabled)

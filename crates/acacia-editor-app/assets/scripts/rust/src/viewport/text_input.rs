@@ -4,7 +4,7 @@
 //! where the game composes over the frame.
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiPresentationSnapshot;
+use acacia_ui_script::UiPresentationSnapshot;
 use acacia_window::{TextInputClaim, WindowCandidateArea, WindowId, Windows};
 
 use super::{View, Viewport};

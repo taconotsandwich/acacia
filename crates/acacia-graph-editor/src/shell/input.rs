@@ -7,11 +7,11 @@ use crate::{
 };
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
     UiPropertyId,
 };
+use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::Graph;

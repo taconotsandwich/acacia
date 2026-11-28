@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
 use super::{PresentedCanvas, PresentedDocument};
-use crate::script::action::UiActionEvent;
+use crate::action::UiActionEvent;
 use acacia_ui_mount::action_stream::read::UiActionWindow;
 use acacia_ui_mount::{UiActionStream, UiDocumentStore};
 

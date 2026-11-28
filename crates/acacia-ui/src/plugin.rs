@@ -10,10 +10,6 @@ use acacia_ui_paint::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
-use crate::script::{
-    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
-};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::action_stream::UiActionStream;
@@ -25,6 +21,10 @@ use acacia_ui_mount::extension::{
     UiExtensionAttachments, UiMountedExtensions, ui_extension_system,
 };
 use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_script::{
+    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+};
 use {
     crate::systems::{
         UiPointerCapture, ui_accessibility_action_system, ui_input_system, ui_paint_system,
@@ -97,7 +97,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiPresentationSnapshot::new());
     app.add_resource(UiScriptActionCursor::new());
     app.add_resource(UiScriptCommandResults::default());
-    app.world.register_event::<crate::script::UiActionEvent>();
+    app.world
+        .register_event::<acacia_ui_script::UiActionEvent>();
     if app.world.get_resource::<UiDocumentAssets>().is_none() {
         app.add_resource(UiDocumentAssets::new());
     }

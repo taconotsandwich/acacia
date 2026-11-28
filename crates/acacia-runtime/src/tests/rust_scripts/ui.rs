@@ -36,7 +36,7 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
 #[cfg(feature = "acacia-ui")]
 #[test]
 fn the_presentation_resources_resolve_to_the_hosts_own_types_and_layouts() {
-    use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
+    use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
 
     let resources = wiring::build_resource_access_registry();
 
@@ -71,7 +71,7 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
         .expect("a player with the UI package exposes the action stream");
     assert_eq!(
         action.type_id(),
-        TypeId::of::<acacia_ui::script::UiActionEvent>()
+        TypeId::of::<acacia_ui_script::UiActionEvent>()
     );
     assert_ne!(
         action.type_id(),
@@ -79,10 +79,10 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
         "the canonical wire record is not an event and is not what a \
          declaration reaches"
     );
-    assert_eq!(action.size(), size_of::<acacia_ui::script::UiActionEvent>());
+    assert_eq!(action.size(), size_of::<acacia_ui_script::UiActionEvent>());
     assert_eq!(
         action.align(),
-        align_of::<acacia_ui::script::UiActionEvent>()
+        align_of::<acacia_ui_script::UiActionEvent>()
     );
 }
 

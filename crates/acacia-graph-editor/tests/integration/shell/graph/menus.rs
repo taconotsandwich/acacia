@@ -291,7 +291,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     assert!(open(&app));
     assert_eq!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)
@@ -517,7 +517,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     );
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)

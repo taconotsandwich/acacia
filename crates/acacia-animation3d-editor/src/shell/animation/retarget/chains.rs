@@ -10,7 +10,7 @@ use crate::{
         RetargetGoalSpace, RetargetMapEdit, RetargetTranslation,
     },
 };
-use acacia_ui::script::UiCollectionRow;
+use acacia_ui_script::UiCollectionRow;
 
 use super::number;
 

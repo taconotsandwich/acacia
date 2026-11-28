@@ -3,7 +3,6 @@ use acacia_editor::{
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
 };
@@ -12,6 +11,7 @@ use acacia_ui_controls::{
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
     tree_drop_target,
 };
+use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{actions, asset_structure, elements::Elements};

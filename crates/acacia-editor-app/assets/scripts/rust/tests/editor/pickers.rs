@@ -75,7 +75,7 @@ fn open_field(
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     run_until_idle(app);
     let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
@@ -127,7 +127,7 @@ fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElemen
 
 fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -233,7 +233,7 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
         "field-option",
     );
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .focus(first);
     run_until_idle(&mut app);
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);

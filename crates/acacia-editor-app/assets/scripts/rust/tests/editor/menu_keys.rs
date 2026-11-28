@@ -256,7 +256,7 @@ fn closing_a_menu_gives_focus_back_and_its_items_keep_working() {
     activity::show(&mut app, "log");
     let input = activity::source(&app, entity, "console-command");
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .focus(input.element);
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));

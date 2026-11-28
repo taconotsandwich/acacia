@@ -124,7 +124,7 @@ pub(crate) mod fields {
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -138,7 +138,7 @@ pub(crate) mod field_focus {
 
     fn focused(app: &App) -> Option<UiElementId> {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()[0]
             .focused
             .get()

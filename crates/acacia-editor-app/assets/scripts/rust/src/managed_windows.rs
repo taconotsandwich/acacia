@@ -13,7 +13,7 @@ use acacia_editor_host::session_thread::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
 };
 use acacia_loader::Handle;
-use acacia_ui::script::UiPresentationForwarder;
+use acacia_ui_script::UiPresentationForwarder;
 use {
     acacia_ui_core::CompiledUiDocument,
     acacia_ui_mount::{

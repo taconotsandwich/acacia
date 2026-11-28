@@ -1,7 +1,7 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 
 use crate::elements::Elements;
 

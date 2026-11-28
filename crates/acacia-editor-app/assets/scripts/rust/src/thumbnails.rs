@@ -1,6 +1,6 @@
 use acacia_core::{Entity, Resource};
-use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::{UiElementId, UiElementRect};
+use acacia_ui_script::UiPresentationSnapshot;
 
 #[derive(Clone)]
 pub struct ThumbnailTarget {

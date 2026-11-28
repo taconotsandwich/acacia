@@ -272,7 +272,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         .collect();
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .iter()
             .find(|document| document.canvas == entity)

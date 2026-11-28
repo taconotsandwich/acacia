@@ -7,16 +7,13 @@
 // sides use are here.
 // -----------------------------------------------------------------------
 
-use acacia_ui_api::{UiCommandId, UiElementId};
-use acacia_window::PRIMARY_WINDOW_ID;
+use acacia_ui_api::UiElementId;
 
 use super::*;
+use crate::test_support::*;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_mount::action_stream::UiActionStream;
 
 include!("actions.rs");
 include!("proxy.rs");
-
-/// The window every canvas here is placed on.
-pub(crate) const WINDOW: u64 = PRIMARY_WINDOW_ID.0;

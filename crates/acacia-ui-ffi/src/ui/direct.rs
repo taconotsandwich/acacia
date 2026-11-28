@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui::script::{UiPresentationProxy, UiProxyError};
+use acacia_ui_script::{UiPresentationProxy, UiProxyError};
 
 /// Execute one canonical presentation batch. The returned allocation belongs
 /// to the caller until `acacia_ui_presentation_result_release` is called.
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
         return StatusCode::InvalidArgument;
     }
     let answer = with_world(|world| {
-        acacia_ui::execute_presentation_message(world, input).map_err(UiProxyError::Message)
+        acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Message)
     })
     .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
     match answer {

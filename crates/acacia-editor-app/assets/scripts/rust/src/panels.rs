@@ -6,10 +6,10 @@
 
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
+use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
+use acacia_ui_script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
-use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
 use crate::{elements::Elements, reference_field::ReferenceField, thumbnails::ThumbnailTarget};

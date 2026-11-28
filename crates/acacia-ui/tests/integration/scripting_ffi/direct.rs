@@ -442,7 +442,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .element_handle("label")
         .unwrap();
     let unpresented = world.spawn();
-    let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
     forwarder.present(canvas);
     let forward = forwarder.forward(&world).unwrap();
     let reaches = |entity: acacia_core::Entity| {
@@ -453,7 +453,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         "without a world or a proxy nothing is reached"
     );
 
-    let proxy = acacia_ui::script::UiPresentationProxy::default();
+    let proxy = acacia_ui_script::UiPresentationProxy::default();
     let binding = proxy.bind();
     proxy.receive(forward);
     assert!(reaches(canvas));
@@ -499,7 +499,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     );
     drop(binding);
 
-    acacia_ui::script::apply_presentation_messages(&world, &proxy.take_recorded());
+    acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());
     let store = world.resource::<acacia_ui_mount::UiDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), label).unwrap(),

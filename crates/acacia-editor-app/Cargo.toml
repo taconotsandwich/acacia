@@ -72,6 +72,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-core = { path = "../acacia-ui-core" }

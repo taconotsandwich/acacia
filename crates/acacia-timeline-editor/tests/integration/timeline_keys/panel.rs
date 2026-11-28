@@ -6,8 +6,8 @@ use acacia_editor::{
     presentation::timeline::TimelineSelection,
     state::{TimelineClipView, TimelinePanelView},
 };
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationCommands;
 
 const FIELDS: &str = "timeline-fields";
 

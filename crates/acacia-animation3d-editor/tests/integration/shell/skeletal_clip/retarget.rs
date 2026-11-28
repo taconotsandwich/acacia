@@ -70,7 +70,7 @@ impl SkeletalClipFixture {
         let panel = self.named("retarget-panel");
         self.app
             .world
-            .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
             .set_scroll_offset(panel, [0.0, offset]);
         for _ in 0..8 {
             self.app.update();

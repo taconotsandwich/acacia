@@ -434,8 +434,8 @@ mod wiring {
         // so a script reaching the UI reaches exactly these two names.
         #[cfg(feature = "acacia-ui")]
         {
-            resources.register::<acacia_ui::script::UiPresentationCommands>();
-            resources.register::<acacia_ui::script::UiPresentationSnapshot>();
+            resources.register::<acacia_ui_script::UiPresentationCommands>();
+            resources.register::<acacia_ui_script::UiPresentationSnapshot>();
         }
         #[cfg(feature = "acacia-audio")]
         {
@@ -489,7 +489,7 @@ mod wiring {
         // is published before any script's `Update`, so a script reacts to the
         // click on the frame it happened.
         #[cfg(feature = "acacia-ui")]
-        events.register::<acacia_ui::script::UiActionEvent>();
+        events.register::<acacia_ui_script::UiActionEvent>();
         events
     }
 

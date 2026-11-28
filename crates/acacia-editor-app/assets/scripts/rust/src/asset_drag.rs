@@ -9,8 +9,8 @@ use acacia_editor::{
 use acacia_editor_host::{
     game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
 };
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{actions, elements::Elements};

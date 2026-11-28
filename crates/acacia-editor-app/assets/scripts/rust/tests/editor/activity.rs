@@ -1,10 +1,10 @@
 use super::*;
 use acacia_editor::state::ConsoleEntry;
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{
     UiActionPayload, UiActionPayloadData, UiCollectionId, UiEventId, UiEventKey, UiEventPhase,
     UiPropertyId, UiValue,
 };
+use acacia_ui_script::UiPresentationCommands;
 
 #[path = "activity/follow.rs"]
 mod follow;
@@ -60,7 +60,7 @@ fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
     let element = source(app, canvas, "logs").element;
     let snapshot = app
         .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>();
+        .resource::<acacia_ui_script::UiPresentationSnapshot>();
     let record = snapshot.element(element).unwrap();
     (record.scroll_y, record.scroll_extent_y.get())
 }

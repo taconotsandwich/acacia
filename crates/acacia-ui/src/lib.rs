@@ -3,7 +3,6 @@
 pub mod canvas_serde;
 pub mod plugin;
 mod scene_assets;
-pub mod script;
 pub mod systems;
 mod text_renderer_descriptor;
 pub use text_renderer_descriptor::register_text_renderer_descriptor;
@@ -94,4 +93,4 @@ pub use {
 mod tests;
 
 pub use acacia_ui_mount::TextRenderer;
-pub use script::execute_presentation_message;
+pub use acacia_ui_script::execute_presentation_message;

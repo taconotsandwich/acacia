@@ -191,7 +191,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .unwrap();
     let snapshot = app
         .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>();
+        .resource::<acacia_ui_script::UiPresentationSnapshot>();
     assert_eq!(
         snapshot.element(fields).unwrap().scroll_extent_x.get(),
         0.0,

@@ -21,8 +21,8 @@ use acacia_ui_api::{
 use acacia_ui_style::property::registry::UiProperty;
 
 use super::{owner, read, write};
-use crate::script::arena::{UiMessageArena, arena_slice, arena_str};
-use crate::script::value::{binding_value, collection_key};
+use crate::arena::{UiMessageArena, arena_slice, arena_str};
+use crate::value::{binding_value, collection_key};
 use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};

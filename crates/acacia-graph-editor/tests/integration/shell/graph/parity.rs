@@ -57,7 +57,7 @@ fn zoom(thread: &SessionThread) -> f32 {
 
 fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()
         .iter()
         .find(|document| document.canvas == entity)

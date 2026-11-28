@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! The presentation surface a Rust script reads and writes.
 //!
 //! A script never holds a mounted document, a DOM node, a style or a layout
@@ -11,9 +13,7 @@
 //! The types here deliberately carry the same names as the canonical wire
 //! records they project: `UiPresentationCommands`, `UiPresentationSnapshot` and
 //! `UiActionEvent` are one fact each, and a host registers whichever of the two
-//! spellings its language surface reads. They are not re-exported at the crate
-//! root for that reason: `acacia_ui_api::UiActionEvent` stays the canonical record,
-//! and the script-facing one is always spelled `acacia_ui::script::UiActionEvent`.
+//! spellings its language surface reads.
 //!
 //! The commands themselves are the closed set the manifest fixes. Nothing here
 //! adds a command, widens one, or reaches a facet the presentation surface does
@@ -50,5 +50,9 @@ pub use systems::{
 };
 
 #[cfg(test)]
-#[path = "tests/script/mod.rs"]
-pub(crate) mod tests;
+#[path = "tests/mod.rs"]
+mod tests;
+
+#[cfg(any(test, feature = "test-support"))]
+#[path = "tests/test_support/mod.rs"]
+pub mod test_support;

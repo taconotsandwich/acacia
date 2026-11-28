@@ -100,7 +100,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .unwrap();
     assert!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .iter()
             .any(|doc| doc.focused.get() == Some(canvas_id))

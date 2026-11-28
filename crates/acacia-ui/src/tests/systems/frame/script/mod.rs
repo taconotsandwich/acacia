@@ -17,13 +17,13 @@ use acacia_ui_api::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use crate::script::tests::*;
-use crate::script::*;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use acacia_ui_script::test_support::*;
+use acacia_ui_script::*;
 use {
     crate::systems::ui_input_system,
     acacia_ui_mount::systems::{

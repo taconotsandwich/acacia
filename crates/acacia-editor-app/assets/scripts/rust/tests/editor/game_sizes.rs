@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui::script::UiPresentationCommands;
+use acacia_ui_script::UiPresentationCommands;
 
 fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     press(app, entity, "game-profile");
@@ -25,7 +25,7 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
             .unwrap_or_else(|| {
                 let snapshot = app
                     .world
-                    .resource::<acacia_ui::script::UiPresentationSnapshot>();
+                    .resource::<acacia_ui_script::UiPresentationSnapshot>();
                 panic!(
                     "missing {key}; list {:?}; rows {:?}",
                     snapshot.element(list),

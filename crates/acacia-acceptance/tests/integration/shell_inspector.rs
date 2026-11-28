@@ -85,7 +85,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
@@ -163,13 +163,13 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     let options = named(&app, entity, "component-options");
     let offset = |app: &App| {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .element(options)
             .unwrap()
             .scroll_y
     };
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(options, [0.0, 76.0]);
     run_until_idle(&mut app);
     assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));

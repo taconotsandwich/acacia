@@ -1,6 +1,6 @@
 use super::*;
-use acacia_ui::script::{UiPresentationForwarder, UiPresentationProxy};
 use acacia_ui_api as api;
+use acacia_ui_script::{UiPresentationForwarder, UiPresentationProxy};
 
 #[test]
 fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {

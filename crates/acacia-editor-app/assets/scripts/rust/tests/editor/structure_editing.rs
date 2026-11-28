@@ -223,7 +223,7 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     let input = row_source(&app, entity, &target, "structure-rename-input");
     let focused = app
         .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get();
@@ -261,7 +261,7 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()[0]
             .focused
             .get()

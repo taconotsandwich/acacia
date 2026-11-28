@@ -29,6 +29,7 @@ test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 
 [dependencies]
 acacia-ui-mount = { path = "../acacia-ui-mount" }
+acacia-ui-script = { path = "../acacia-ui-script" }
 cssparser.workspace = true
 serde = { workspace = true }
 postcard = { workspace = true }
@@ -59,6 +60,7 @@ lyon_tessellation = "1.0"
 
 [dev-dependencies]
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
+acacia-ui-script = { path = "../acacia-ui-script", features = ["test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }

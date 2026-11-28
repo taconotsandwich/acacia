@@ -2,8 +2,8 @@ use crate::session::{AnimationEditing, AnimationKeys};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use acacia_editor_ui::{
@@ -363,12 +363,12 @@ impl ShellPanel for Animation {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui::script::UiPresentationCommands,
+        commands: &mut acacia_ui_script::UiPresentationCommands,
         document: acacia_ui_api::UiDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui::script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UiCollectionRows,
     ) {
         Animation::publish(
             self,

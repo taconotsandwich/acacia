@@ -47,7 +47,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(WindowInputFrames::default());
     world.insert_resource(acacia_input::InputResource::new());
     world.insert_resource(acacia_ui_mount::UiActionStream::new());
-    world.register_event::<acacia_ui::script::UiActionEvent>();
+    world.register_event::<acacia_ui_script::UiActionEvent>();
     world.insert_resource(UiDocumentStore::new());
     let canvas = world.spawn();
     let node = NodeRef::from_uuid(world.assign_id(canvas));

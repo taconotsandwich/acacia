@@ -18,8 +18,8 @@ use acacia_graph::{
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::GraphSchemaHooks;
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationCommands;
 
 const SKELETON: &str = "acacia.animation3d.skeleton";
 const GRAPH: &str = "assets/graphs/ik.acaciadata";

@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
 use acacia_scripting_core::PendingScriptFields;
-use acacia_ui::script::{
+use acacia_ui_script::{
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
@@ -53,7 +53,7 @@ fn install_presentation_surface(app: &mut App) {
     app.add_resource(UiScriptActionCursor::new());
     app.add_resource(UiScriptCommandResults::default());
     app.world
-        .register_event::<acacia_ui::script::UiActionEvent>();
+        .register_event::<acacia_ui_script::UiActionEvent>();
     app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);

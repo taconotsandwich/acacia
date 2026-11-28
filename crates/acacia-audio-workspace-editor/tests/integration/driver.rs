@@ -39,7 +39,7 @@ pub(crate) fn run_until_idle(app: &mut App) {
     let news = published != published_documents(app)
         || app
             .world
-            .get_resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
             .is_some_and(|snapshot| !snapshot.command_results().is_empty());
     let follow_ups = app
         .world
@@ -147,9 +147,9 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
     }
 }
 
-fn published_documents(app: &App) -> Option<(Vec<acacia_ui::script::UiDocumentSnapshot>, Vec<u8>)> {
+fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSnapshot>, Vec<u8>)> {
     app.world
-        .get_resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
         .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
 }
 
@@ -157,7 +157,7 @@ fn unread_actions(app: &App) -> bool {
     let (Some(stream), Some(cursor)) = (
         app.world.get_resource::<acacia_ui_mount::UiActionStream>(),
         app.world
-            .get_resource::<acacia_ui::script::UiScriptActionCursor>(),
+            .get_resource::<acacia_ui_script::UiScriptActionCursor>(),
     ) else {
         return false;
     };
@@ -432,6 +432,6 @@ fn fixture_with_document(
 
 fn receive_session_presentation(world: &mut acacia_ecs::World) {
     if let Some(frame) = world.resource::<SessionHandle>().take_frame() {
-        acacia_ui::script::apply_presentation_messages(world, &frame.presentation);
+        acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
     }
 }

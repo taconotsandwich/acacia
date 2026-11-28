@@ -142,7 +142,7 @@ fn text(app: &App, entity: acacia_core::Entity, element: UiElementId) -> String 
 
 fn focused(app: &App) -> Option<UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()

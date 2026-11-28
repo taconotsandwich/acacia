@@ -153,7 +153,7 @@ fn receive(world: &mut World) {
     frames.receive(SurfaceKind::GameView, None, frame.game_view_frame);
     // What editor code wrote on the session thread lands before this frame
     // lays out.
-    acacia_ui::script::apply_presentation_messages(world, &frame.presentation);
+    acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
 }
 
 /// Measure the surfaces the editor script laid out, tell the session thread

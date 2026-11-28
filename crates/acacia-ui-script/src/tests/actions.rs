@@ -1,27 +1,4 @@
-// -----------------------------------------------------------------------
-// Actions: published in the producing frame, read by cursor, never drained
-// -----------------------------------------------------------------------
-
-use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventPhase,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
-};
-
-/// The pointer facts a click carries.
-pub(crate) fn facts() -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
-        window_x: 1.0,
-        window_y: 2.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
-        click_count: 1,
-    }
-}
+use acacia_ui_api::{UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventPhase};
 
 #[test]
 fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
