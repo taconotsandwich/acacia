@@ -36,6 +36,11 @@ graph = [
     "dep:acacia-graph",
     "acacia-animation3d/graph-authoring",
 ]
+# What the package adds to the World View: its plugin and the imported clips,
+# skeletons, skins and morph targets it hydrates. With `rendering3d`, the
+# plugin also drives skinned and morphed 3D renderers.
+world-view = ["dep:acacia-editor-host"]
+rendering3d = ["world-view", "acacia-animation3d/runtime-render"]
 animation2d = [
     "acacia-editor?/editor-package-acacia-animation2d",
     "acacia-editor-ui?/editor-package-acacia-animation2d",
@@ -64,7 +69,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }

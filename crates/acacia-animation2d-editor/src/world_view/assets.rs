@@ -6,8 +6,8 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::AssetServer;
 
-use crate::viewport_contract::ViewportDebugStats;
-use crate::world_view::extensions::{
+use acacia_editor_host::viewport_contract::ViewportDebugStats;
+use acacia_editor_host::world_view::extensions::{
     WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 

@@ -1,9 +1,9 @@
-use crate::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider, WorldViewImportStore,
-};
 use acacia_animation3d::hydrate::{hydrate_animation_assets, refresh_animation_assets};
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_editor_host::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider, WorldViewImportStore,
+};
 use std::{cell::RefCell, collections::HashSet};
 
 struct AnimationHydration;

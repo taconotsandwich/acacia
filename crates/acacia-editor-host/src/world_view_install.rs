@@ -1,7 +1,4 @@
-#[cfg(any(
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-physics2d"
-))]
+#[cfg(feature = "editor-package-acacia-physics2d")]
 #[path = "viewport_world/app.rs"]
 mod app;
 #[cfg(any(
@@ -10,12 +7,6 @@ mod app;
 ))]
 #[path = "viewport_world/navigation.rs"]
 mod navigation;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-animation2d"
-))]
-#[path = "viewport_world/render2d.rs"]
-mod render2d;
 #[cfg(feature = "editor-package-acacia-video")]
 #[path = "viewport_world/video.rs"]
 mod video;

@@ -397,6 +397,7 @@ _lint-editor *args:
         --features acacia-animation3d-editor/graph \
         --features acacia-animation3d-editor/animation2d \
         --features acacia-animation3d-editor/shell \
+        --features acacia-animation3d-editor/world-view \
         --features acacia-audio-session-editor/runtime \
         --features acacia-audio-session-editor/shell \
         --features acacia-audio-session-editor/tweening \

@@ -266,6 +266,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-runtime",
  "acacia-loader",
@@ -2130,8 +2131,6 @@ dependencies = [
 name = "acacia-editor-host"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
- "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",

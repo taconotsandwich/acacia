@@ -6,6 +6,9 @@ publish = false
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
+# What the package adds to the World View: its plugin, and the clips the
+# World View's 2D animators play, counted until they load.
+world-view = ["dep:acacia-editor-host", "dep:acacia-loader"]
 
 [dependencies]
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }
@@ -13,8 +16,10 @@ acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation2d"], optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 linkme.workspace = true
 uuid.workspace = true
 

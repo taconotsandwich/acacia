@@ -58,14 +58,11 @@ default = [
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor-shaders/acacia-animation2d",
-    "dep:acacia-animation2d",
     "acacia-editor-manifest?/editor-package-acacia-animation2d",
     "acacia-editor?/editor-package-acacia-animation2d",
 ]
 editor-package-acacia-animation3d = [
     "acacia-editor-shaders/acacia-animation3d",
-    "dep:acacia-animation3d",
-    "acacia-animation3d/runtime",
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
     "acacia-editor?/editor-package-acacia-animation3d",
 ]
@@ -216,7 +213,6 @@ editor-package-acacia-rendering3d = [
     "acacia-render/immediate",
     "acacia-environment?/runtime-render",
     "acacia-post/post3d",
-    "acacia-animation3d?/runtime-render",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
 ]
 editor-package-acacia-persistence = [
@@ -301,8 +297,6 @@ benchmarks = [
 acacia-editor-test-support = { path = "../acacia-editor-test-support", optional = true }
 sha2.workspace = true
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
-acacia-animation2d = { path = "../acacia-animation2d", optional = true }
-acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

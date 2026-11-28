@@ -1,7 +1,16 @@
-use super::*;
+use acacia_app::App;
+use acacia_editor_host::world_view::stages::WORLD_VIEW_APP_STAGES;
 use acacia_node::NodeComponentRegistry;
 
-#[cfg(feature = "editor-package-acacia-animation3d")]
+/// Apply the World View stage this crate registers for its package.
+fn add_animation(app: &mut App) {
+    let stage = WORLD_VIEW_APP_STAGES
+        .iter()
+        .find(|stage| stage.package == "acacia-animation3d")
+        .expect("the crate registers the package's World View stage");
+    (stage.apply)(app);
+}
+
 #[test]
 fn editor_viewport_registers_imported_animation_components() {
     let mut app = App::new();

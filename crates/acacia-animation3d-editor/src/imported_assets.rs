@@ -3,8 +3,9 @@
 //! the World View.
 
 use acacia_ecs::World;
-
-use super::imported_assets::{IMPORTED_ASSET_HYDRATORS, ImportedAssetHydrator, ReadArtifact};
+use acacia_editor_runtime::imported_assets::{
+    IMPORTED_ASSET_HYDRATORS, ImportedAssetHydrator, ReadArtifact,
+};
 
 #[linkme::distributed_slice(IMPORTED_ASSET_HYDRATORS)]
 static ANIMATION3D: ImportedAssetHydrator = ImportedAssetHydrator {

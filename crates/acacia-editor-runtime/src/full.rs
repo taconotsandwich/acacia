@@ -28,8 +28,6 @@ mod clock;
 #[cfg(feature = "project-tests")]
 pub mod editor_capture;
 mod enter;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-mod imported_animation3d;
 pub mod imported_assets;
 pub mod inspection;
 mod live_world;
