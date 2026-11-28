@@ -1,5 +1,6 @@
 use acacia_ecs::GlobalTransform2D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
@@ -31,17 +32,18 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
     r.configure_editor_camera_2d();
     r.pan_view(100.0, 50.0);
     r.configure_editor_camera_2d();
+    let editor = r.editor_camera_2d().expect("editor camera should exist");
     let transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(r.editor_camera_2d)
+        .get_component::<GlobalTransform2D>(editor)
         .expect("editor camera transform should exist");
     assert!(transform.position.x < 0.0);
     assert!(transform.position.y > 0.0);
 
-    let before = r.editor_camera_2d_world_height.expect("seeded height");
+    let before = r.editor_camera_2d_world_height().expect("seeded height");
     r.zoom_view(120.0);
-    let after = r.editor_camera_2d_world_height.expect("zoomed height");
+    let after = r.editor_camera_2d_world_height().expect("zoomed height");
     assert!(after < before, "positive wheel delta should zoom in");
 }
 
@@ -62,27 +64,32 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
         .add_component(entity, GlobalTransform2D::identity());
 
     r.configure_editor_camera_2d();
-    let start = r.editor_camera_2d_position;
+    let start = r.editor_camera_2d_position();
     r.orbit_view(80.0, 0.0);
     assert_ne!(
-        r.editor_camera_2d_position, start,
+        r.editor_camera_2d_position(),
+        start,
         "Alt+left drag must pan in 2D instead of no-oping"
     );
-    let after_orbit = r.editor_camera_2d_position;
+    let after_orbit = r.editor_camera_2d_position();
     r.look_view(0.0, 80.0);
     assert_ne!(
-        r.editor_camera_2d_position, after_orbit,
+        r.editor_camera_2d_position(),
+        after_orbit,
         "right-drag must pan in 2D instead of no-oping"
     );
 
-    let before_fly = r.editor_camera_2d_position;
-    let before_height = r.editor_camera_2d_world_height.expect("seeded height");
+    let before_fly = r.editor_camera_2d_position();
+    let before_height = r.editor_camera_2d_world_height().expect("seeded height");
     r.fly_view(Vec3::new(1.0, 1.0, -1.0), 0.25);
     assert_ne!(
-        r.editor_camera_2d_position, before_fly,
+        r.editor_camera_2d_position(),
+        before_fly,
         "RMB+WASD must pan in 2D"
     );
-    let after_height = r.editor_camera_2d_world_height.expect("fly zoomed height");
+    let after_height = r
+        .editor_camera_2d_world_height()
+        .expect("fly zoomed height");
     assert!(after_height < before_height, "RMB+E must zoom in in 2D");
 }
 
@@ -118,7 +125,7 @@ fn editor_2d_grid_draws_world_axes() {
         &mut frame,
         width as u32,
         height as u32,
-        acacia_render2d::Rect2::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        ViewBounds::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
     );
 
     let axis_intersection = (3 * width + 3) * 4;
@@ -153,9 +160,9 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
 
     r.set_view_mode(ViewportViewMode::D2);
     r.configure_editor_camera_2d();
-    let start_2d = r.editor_camera_2d_position;
+    let start_2d = r.editor_camera_2d_position();
     r.pan_view(100.0, 0.0);
-    assert_ne!(r.editor_camera_2d_position, start_2d);
+    assert_ne!(r.editor_camera_2d_position(), start_2d);
 }
 
 /// A chosen 2D mode drives 2D navigation even before the scene holds
@@ -167,7 +174,7 @@ fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
     r.set_view_mode(ViewportViewMode::D2);
     let start_eye = r.editor_camera.eye();
     let start_target = r.editor_camera.target();
-    let start_2d = r.editor_camera_2d_position;
+    let start_2d = r.editor_camera_2d_position();
 
     r.pan_view(100.0, 0.0);
 
@@ -176,9 +183,9 @@ fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
         "the empty scene shows the 2D view"
     );
     assert!(
-        r.editor_camera_2d_position.x < start_2d.x,
+        r.editor_camera_2d_position().x < start_2d.x,
         "a pan in 2D mode moves the 2D camera, got {:?} from {start_2d:?}",
-        r.editor_camera_2d_position
+        r.editor_camera_2d_position()
     );
     assert_eq!(
         r.editor_camera.target(),

@@ -1,4 +1,4 @@
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use super::import_catalog::{publish, sprite_bytes};
 use super::*;
 use acacia_editor::dock::controller::DockState;
@@ -10,7 +10,7 @@ use acacia_editor_host::render_coordinator::{
     RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers,
 };
 use acacia_editor_host::viewport_input::ViewportInput;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_render2d::sprite_asset::StoredTextureAtlas;
 use std::path::Path;
 use std::time::Instant;
@@ -19,7 +19,7 @@ pub const GREEN: [u8; 4] = [0, 255, 0, 255];
 
 /// A one-unit sprite of a single green pixel, published to the project's
 /// import store the way the importer would.
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn publish_green_sprite(project: &Path) -> AssetId {
     let (texture_id, atlas_id, sprite_id) = (AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
@@ -55,7 +55,7 @@ pub fn publish_green_sprite(project: &Path) -> AssetId {
 
 /// A Camera2D at the origin over a black background, and a 0.16-unit green
 /// square centred at (0.16, 0.16).
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     let mut camera = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     camera.components.insert(
@@ -78,7 +78,7 @@ pub fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     test_world(vec![camera, sprite])
 }
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn camera_and_sprite_session(sprite_id: AssetId) -> EditorSession {
     let mut state = EditorState::default();
     state

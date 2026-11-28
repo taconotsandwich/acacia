@@ -107,14 +107,12 @@ impl ViewportRenderer {
         if self.frame_override.is_some() {
             return marks;
         }
-        #[cfg(feature = "rendering2d")]
         if let Some(rect) = self.editor_2d_view_rect() {
             marks.grid_2d(rect);
         }
         if let Some((_, rect)) = self.screen_camera_authoring_preview_rect() {
             marks.uncover(rect);
         }
-        #[cfg(feature = "rendering2d")]
         if let Some(rect) = self.editor_2d_view_rect() {
             self.draw_2d_gizmo(&mut marks, rect);
         }

@@ -1,7 +1,7 @@
 use super::asset_hydration::record_import_output;
 use super::*;
 use acacia_core::Asset;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_render2d::sprite_asset::StoredSprite;
 use std::path::Path;
 
@@ -9,7 +9,7 @@ pub fn publish<T: Asset>(root: &Path, id: AssetId, bytes: &[u8]) {
     record_import_output(root, id, bytes, T::TYPE_NAME);
 }
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn sprite_bytes(atlas: AssetId, pixels_per_unit: f32) -> Vec<u8> {
     let stored = StoredSprite {
         atlas,

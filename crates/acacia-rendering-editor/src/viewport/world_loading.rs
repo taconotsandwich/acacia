@@ -62,8 +62,6 @@ impl ViewportRenderer {
         for extension in &self.extensions {
             extension.set_project_root(&mut self.app, &dir);
         }
-        #[cfg(feature = "rendering2d")]
-        crate::viewport_world::pipeline::place_camera2d_layer(&mut self.app, &dir);
         self.project_root = Some(dir);
     }
 

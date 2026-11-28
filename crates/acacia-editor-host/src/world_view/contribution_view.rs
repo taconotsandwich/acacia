@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use glam::{Mat4, Vec2};
+use glam::Mat4;
 
 use crate::viewport_contract::ViewportViewMode;
 use crate::world_view::extensions::{
@@ -55,7 +55,6 @@ impl ContributionView {
                 view_mode: ViewportViewMode::D3,
                 navigation_overlay_visible: false,
                 selected: None,
-                editor_camera_2d: None,
                 selection_accent: [255, 210, 64, 230],
             },
             extensions,
@@ -145,9 +144,6 @@ impl ContributionView {
 impl WorldViewProjection for ContributionView {
     fn rect_2d(&self) -> Option<[f32; 4]> {
         None
-    }
-    fn camera2d_position(&self, _: Entity) -> Vec2 {
-        Vec2::ZERO
     }
     fn view_projection_3d(&self) -> Mat4 {
         Mat4::IDENTITY

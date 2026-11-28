@@ -406,6 +406,14 @@ _lint-editor *args:
         --features acacia-rendering3d-editor/runtime \
         --features acacia-rendering-editor/runtime \
         --features acacia-acceptance/world-view-tests \
+        --features acacia-acceptance/world-view-rendering2d-tests \
+        --features acacia-acceptance/world-view-tilemap-tests \
+        --features acacia-acceptance/world-view-tilemap3d-tests \
+        --features acacia-acceptance/world-view-terrain2d-tests \
+        --features acacia-acceptance/world-view-navigation3d-tests \
+        --features acacia-acceptance/world-view-animation3d-tests \
+        --features acacia-acceptance/world-view-environment3d-tests \
+        --features acacia-acceptance/world-view-post-tests \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \

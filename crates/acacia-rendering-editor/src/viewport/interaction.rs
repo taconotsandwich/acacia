@@ -1,16 +1,11 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D};
-#[cfg(feature = "rendering2d")]
-use acacia_render::ScreenSize;
 use acacia_render3d::components::MeshFilter3D;
-#[cfg(feature = "rendering2d")]
-use glam::Vec2;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 #[cfg(any(test, feature = "test-support"))]
 use super::camera::EditorCamera;
-#[cfg(feature = "rendering2d")]
 use super::picking2d;
 use super::picking3d::ray_canvas3d_world;
 use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
@@ -115,7 +110,6 @@ impl ViewportRenderer {
 
     /// The topmost sprite where the ray crosses the z = 0 plane, with the
     /// distance along the ray.
-    #[cfg(feature = "rendering2d")]
     fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
         let t = -origin.z / dir.z;
         if !t.is_finite() || t < 0.0 {
@@ -123,12 +117,6 @@ impl ViewportRenderer {
         }
         let point = origin + dir * t;
         picking2d::topmost_sprite_at(self, point.truncate()).map(|entity| (t, entity))
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
-        let _ = (origin, dir);
-        None
     }
 
     pub fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3] {
@@ -150,36 +138,16 @@ impl ViewportRenderer {
         (origin + dir * 5.0).to_array()
     }
 
-    #[cfg(feature = "rendering2d")]
     fn drop_position_at_2d(&self, x: f32, y: f32) -> Option<[f32; 3]> {
         if !self.editor_2d_view_active() {
             return None;
         }
-        let camera = self
-            .app
-            .world
-            .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-            .map(|camera| *camera)?;
-        let cam_position = self.camera2d_position(self.editor_camera_2d);
-        let screen = ScreenSize {
-            width: self.width,
-            height: self.height,
-        };
-        let ppu = self
-            .app
-            .world
-            .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .map(|ppu| *ppu)
-            .unwrap_or_default();
-        let world =
-            acacia_render2d::screen_to_world(&camera, cam_position, Vec2::new(x, y), &screen, &ppu);
+        let world = self.view_2d.as_ref()?.screen_to_world(
+            &self.app.world,
+            self.view_size(),
+            Vec2::new(x, y),
+        )?;
         Some([world.x, world.y, 0.0])
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn drop_position_at_2d(&self, x: f32, y: f32) -> Option<[f32; 3]> {
-        let _ = (x, y);
-        None
     }
 
     /// Build the world-space ray (origin, normalized direction) through viewport
@@ -204,14 +172,7 @@ impl ViewportRenderer {
     /// The editor 2D camera's zoom is configured during `render`; unit tests
     /// call `configure_editor_camera_2d` directly before picking so the
     /// projection here agrees with what is on screen.
-    #[cfg(feature = "rendering2d")]
     fn pick_node_at_2d(&self, x: f32, y: f32) -> Option<String> {
         picking2d::pick_node_at(self, x, y)
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn pick_node_at_2d(&self, x: f32, y: f32) -> Option<String> {
-        let _ = (x, y);
-        None
     }
 }

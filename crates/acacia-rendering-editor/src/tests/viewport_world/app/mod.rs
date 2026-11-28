@@ -64,7 +64,6 @@ fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
     for marker in [
         "remove_pipeline_features",
         "add_tonemap_feature",
-        "add_pipeline_features",
         "add_composite_feature",
     ] {
         assert!(

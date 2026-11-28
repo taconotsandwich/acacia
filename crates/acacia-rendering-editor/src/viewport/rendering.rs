@@ -316,15 +316,11 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(feature = "rendering2d")]
     fn select_project_composition(&mut self, surface: RenderSurface) -> bool {
         let enabled = matches!(surface, RenderSurface::Runtime) || self.editor_2d_view_requested();
-        crate::viewport_world::select_project_composition(&mut self.app, enabled)
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn select_project_composition(&mut self, _surface: RenderSurface) -> bool {
-        false
+        self.view_2d
+            .as_ref()
+            .is_some_and(|view| view.select_composition(&mut self.app.world, enabled))
     }
 
     fn detect_device_loss(&mut self) -> bool {
@@ -344,18 +340,12 @@ impl ViewportRenderer {
         device_lost
     }
 
-    #[cfg(feature = "rendering2d")]
     fn prepare_editor_2d_view_for_render(&mut self) {
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
         } else {
             self.disable_editor_camera_2d();
         }
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn prepare_editor_2d_view_for_render(&mut self) {
-        self.aim_editor_camera3d();
     }
 
     /// The pose and projection the scene view draws its 3D world from. While
@@ -388,36 +378,19 @@ impl ViewportRenderer {
         }
     }
 
-    /// While `alone`, no authored `Camera2D` renders or is the active one, so
-    /// the 3D view draws the sprites its camera sees in the world and the
-    /// 2D view draws from the editor's own `Camera2D`.
-    #[cfg(feature = "rendering2d")]
+    /// Draw the 2D view through the editor's 2D camera alone, or through
+    /// every camera.
     fn render_from_editor_camera_2d_alone(&mut self, alone: bool) {
-        if alone {
-            self.app
-                .world
-                .insert_resource(acacia_render2d::ExclusiveCamera2D(self.editor_camera_2d));
-        } else {
-            self.app
-                .world
-                .remove_resource::<acacia_render2d::ExclusiveCamera2D>();
+        if let Some(view) = self.view_2d.as_ref() {
+            view.render_alone(&mut self.app.world, alone);
         }
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    fn render_from_editor_camera_2d_alone(&mut self, _alone: bool) {}
-
-    #[cfg(feature = "rendering2d")]
     fn editor_clear_color(&self) -> [f32; 4] {
-        self.active_runtime_camera2d()
-            .map_or(EDITOR_CAMERA_CLEAR_COLOR, |(_, camera, _)| {
-                camera.background_color
-            })
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn editor_clear_color(&self) -> [f32; 4] {
-        EDITOR_CAMERA_CLEAR_COLOR
+        self.view_2d
+            .as_ref()
+            .and_then(|view| view.runtime_background(&self.app.world))
+            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
     }
 
     /// The 3D view draws the sky the scene authors behind it, as the
@@ -440,10 +413,12 @@ impl ViewportRenderer {
     /// The 2D view of a project whose player tone-maps its 2D layer renders
     /// as that player's `Camera2D` does, without a photometric exposure, so
     /// the tone map returns the colours the layer draws.
-    #[cfg(feature = "rendering2d")]
     fn editor_camera_exposure(&self) -> ExposureSettings {
         if self.editor_2d_view_active()
-            && crate::viewport_world::camera2d_layer_tone_mapped(&self.app)
+            && self
+                .view_2d
+                .as_ref()
+                .is_some_and(|view| view.tone_mapped(&self.app.world))
         {
             // 2^compensation / (1.2 * 2^ev100) = 1.
             ExposureSettings {
@@ -455,11 +430,6 @@ impl ViewportRenderer {
         } else {
             ExposureSettings::default()
         }
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn editor_camera_exposure(&self) -> ExposureSettings {
-        ExposureSettings::default()
     }
 
     fn set_editor_overlay_renderers(&mut self, visible: bool) {

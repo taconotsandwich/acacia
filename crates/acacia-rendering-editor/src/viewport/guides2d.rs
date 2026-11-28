@@ -1,19 +1,16 @@
-#[cfg(feature = "rendering2d")]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "rendering2d")]
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use glam::Vec2;
 
 use super::ViewportRenderer;
-#[cfg(feature = "rendering2d")]
 use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
-    #[cfg(feature = "rendering2d")]
     pub(super) fn draw_world_rect_2d(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: acacia_render2d::Rect2,
-        rect: acacia_render2d::Rect2,
+        view_rect: ViewBounds,
+        rect: ViewBounds,
         color: [u8; 4],
     ) {
         let corners = [
@@ -25,11 +22,10 @@ impl ViewportRenderer {
         self.draw_polyline_2d(marks, view_rect, &corners, color);
     }
 
-    #[cfg(feature = "rendering2d")]
     pub(super) fn draw_canvas2d_rect(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: acacia_render2d::Rect2,
+        view_rect: ViewBounds,
         transform: &GlobalTransform2D,
         world_size: [f32; 2],
         color: [u8; 4],
@@ -53,11 +49,10 @@ impl ViewportRenderer {
         self.draw_polyline_2d(marks, view_rect, &corners, color);
     }
 
-    #[cfg(feature = "rendering2d")]
     pub(super) fn draw_polyline_2d(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: acacia_render2d::Rect2,
+        view_rect: ViewBounds,
         points: &[Vec2; 4],
         color: [u8; 4],
     ) {

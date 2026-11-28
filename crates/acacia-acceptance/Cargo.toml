@@ -43,7 +43,7 @@ acacia-navigation = [
     "acacia-editor-shaders?/acacia-navigation",
 ]
 world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
-world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d", "acacia-editor-test-support/rendering2d-fixtures"]
+world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
 world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-editor-host/editor-package-acacia-tilemap"]
 world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d"]
 world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-editor-host/editor-package-acacia-terrain2d"]
@@ -285,7 +285,6 @@ acacia-rendering2d = [
     "acacia-render2d/render",
     "acacia-tween?/camera-2d",
     "dep:acacia-rendering2d-editor",
-    "acacia-rendering-editor?/rendering2d",
     "acacia-ui-editor?/rendering2d",
 ]
 acacia-animation2d = [

@@ -1,175 +1,84 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "rendering2d")]
-use acacia_ecs::{Active, GlobalTransform2D};
-#[cfg(feature = "rendering2d")]
-use acacia_render::ScreenSize;
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use acacia_render3d::Projection;
-#[cfg(feature = "rendering2d")]
 use glam::Vec2;
 
 use super::super::ViewportRenderer;
-#[cfg(feature = "rendering2d")]
-use super::super::camera::{
-    EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR, ZOOM_SENSITIVITY,
-    orthographic_view_of,
-};
+use super::super::camera::{ZOOM_SENSITIVITY, orthographic_view_of};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
-    #[cfg(feature = "rendering2d")]
+    /// The view's size in pixels.
     #[doc(hidden)]
-    $test_visibility fn editor_2d_view_active(&self) -> bool {
-        self.app
-            .world
-            .query_one::<&acacia_render2d::Camera2D, Active, ()>(self.editor_camera_2d)
-            .is_some()
+    $test_visibility fn view_size(&self) -> [u32; 2] {
+        [self.width, self.height]
     }
 
-    #[cfg(not(feature = "rendering2d"))]
+    /// The entity of the editor's 2D camera, when a linked package draws 2D.
     #[doc(hidden)]
-    $test_visibility fn editor_2d_view_active(&self) -> bool {
-        false
+    $test_visibility fn editor_camera_2d(&self) -> Option<Entity> {
+        self.view_2d.as_ref().map(|view| view.camera())
+    }
+
+    /// Where the editor's 2D camera looks on the z = 0 plane.
+    #[doc(hidden)]
+    $test_visibility fn editor_camera_2d_position(&self) -> Vec2 {
+        self.view_2d
+            .as_ref()
+            .map_or(Vec2::ZERO, |view| view.position())
+    }
+
+    /// The world height the editor's 2D camera shows, once it moved.
+    #[doc(hidden)]
+    $test_visibility fn editor_camera_2d_world_height(&self) -> Option<f32> {
+        self.view_2d.as_ref().and_then(|view| view.world_height())
     }
 
     #[doc(hidden)]
+    $test_visibility fn editor_2d_view_active(&self) -> bool {
+        self.view_2d
+            .as_ref()
+            .is_some_and(|view| view.active(&self.app.world))
+    }
 
+    #[doc(hidden)]
     $test_visibility fn editor_2d_view_requested(&self) -> bool {
         self.effective_view_mode() == ViewportViewMode::D2
     }
 
-    #[cfg(feature = "rendering2d")]
-    #[doc(hidden)]
-    $test_visibility fn pixels_per_unit(&self) -> f32 {
-        self.app
-            .world
-            .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .map(|ppu| *ppu)
-            .unwrap_or_default()
-            .0
-            .abs()
-            .max(f32::EPSILON)
-    }
-
-    #[cfg(feature = "rendering2d")]
-    #[doc(hidden)]
-    $test_visibility fn seed_editor_camera_2d(&mut self) {
-        if self.editor_camera_2d_world_height.is_some() {
-            return;
-        }
-
-        let ppu = self.pixels_per_unit();
-        if let Some((_, camera, position)) = self.active_runtime_camera2d() {
-            let zoom = camera.zoom.abs().max(f32::EPSILON);
-            self.editor_camera_2d_position = position;
-            self.editor_camera_2d_world_height = Some(self.height.max(1) as f32 / (ppu * zoom));
-        } else {
-            self.editor_camera_2d_position = Vec2::ZERO;
-            self.editor_camera_2d_world_height =
-                Some(self.height.max(1) as f32 / (ppu * EDITOR_CAMERA_2D_FALLBACK_ZOOM));
-        }
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn seed_editor_camera_2d(&mut self) {}
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn configure_editor_camera_2d(&mut self) {
         if !self.editor_2d_view_requested() {
             self.disable_editor_camera_2d();
             return;
         }
-
-        self.seed_editor_camera_2d();
-        let ppu = self.pixels_per_unit();
-        let world_height = self
-            .editor_camera_2d_world_height
-            .unwrap_or_else(|| self.height.max(1) as f32 / (ppu * EDITOR_CAMERA_2D_FALLBACK_ZOOM))
-            .max(f32::EPSILON);
-        let zoom = self.height.max(1) as f32 / (ppu * world_height);
-        let background = self
-            .active_runtime_camera2d()
-            .map(|(_, camera, _)| camera.background_color)
-            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR);
-
-        self.app
-            .world
-            .set_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d, true);
-        if let Some(camera) = self
-            .app
-            .world
-            .get_component_mut::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-        {
-            camera.priority = 10_000;
-            camera.zoom = zoom;
-            camera.background_color = background;
-        }
-        if let Some(transform) = self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform2D>(self.editor_camera_2d)
-        {
-            transform.position = self.editor_camera_2d_position;
-            transform.rotation = 0.0;
-            transform.scale = Vec2::ONE;
+        let size = self.view_size();
+        if let Some(view) = self.view_2d.as_mut() {
+            view.configure(&mut self.app.world, size);
         }
         self.aim_editor_camera3d();
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn configure_editor_camera_2d(&mut self) {}
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn disable_editor_camera_2d(&mut self) {
-        self.app
-            .world
-            .set_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d, false);
+        if let Some(view) = self.view_2d.as_mut() {
+            view.disable(&mut self.app.world);
+        }
         self.aim_editor_camera3d();
     }
 
-    #[cfg(not(feature = "rendering2d"))]
     #[doc(hidden)]
-    $test_visibility fn disable_editor_camera_2d(&mut self) {}
-
-    #[cfg(feature = "rendering2d")]
-    #[doc(hidden)]
-    $test_visibility fn editor_2d_view_rect(&self) -> Option<acacia_render2d::Rect2> {
-        let camera = self
-            .app
-            .world
-            .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-            .map(|camera| *camera)?;
-        if !self.editor_2d_view_active() {
-            return None;
-        }
-        let position = self
-            .app
-            .world
-            .get_component::<GlobalTransform2D>(self.editor_camera_2d)
-            .map(|transform| transform.position)?;
-        let screen = ScreenSize {
-            width: self.width,
-            height: self.height,
-        };
-        let ppu = self
-            .app
-            .world
-            .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .map(|ppu| *ppu)
-            .unwrap_or_default();
-        Some(acacia_render2d::viewport_rect(
-            &camera, position, &screen, &ppu,
-        ))
+    $test_visibility fn editor_2d_view_rect(&self) -> Option<ViewBounds> {
+        self.view_2d
+            .as_ref()?
+            .bounds(&self.app.world, self.view_size())
     }
 
     /// The pose and projection that draw the 3D world under the 2D view's
     /// layer, while the 2D view is active.
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn editor_2d_view_camera3d(
         &self,
@@ -177,75 +86,38 @@ impl ViewportRenderer {
         self.editor_2d_view_rect().map(orthographic_view_of)
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn editor_2d_view_camera3d(
-        &self,
-    ) -> Option<(GlobalTransform3D, Projection)> {
-        None
-    }
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn pan_editor_camera_2d(&mut self, dx: f32, dy: f32) {
-        let Some(rect) = self.editor_2d_view_rect() else {
-            return;
-        };
-        let world_per_pixel = rect.height() / self.height.max(1) as f32;
-        self.editor_camera_2d_position.x -= dx * world_per_pixel;
-        self.editor_camera_2d_position.y += dy * world_per_pixel;
+        let size = self.view_size();
+        if let Some(view) = self.view_2d.as_mut() {
+            view.pan(&self.app.world, dx, dy, size);
+        }
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn pan_editor_camera_2d(&mut self, dx: f32, dy: f32) {
-        let _ = (dx, dy);
-    }
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn zoom_editor_camera_2d(&mut self, delta: f32) {
-        self.seed_editor_camera_2d();
-        let factor = (-delta * ZOOM_SENSITIVITY).exp();
-        let current = self
-            .editor_camera_2d_world_height
-            .unwrap_or_else(|| {
-                self.height.max(1) as f32
-                    / (self.pixels_per_unit() * EDITOR_CAMERA_2D_FALLBACK_ZOOM)
-            })
-            .max(1.0e-4);
-        self.editor_camera_2d_world_height = Some((current * factor).clamp(0.01, 100_000.0));
+        let size = self.view_size();
+        if let Some(view) = self.view_2d.as_mut() {
+            view.zoom(&self.app.world, (-delta * ZOOM_SENSITIVITY).exp(), size);
+        }
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn zoom_editor_camera_2d(&mut self, delta: f32) {
-        let _ = delta;
-    }
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn fly_editor_camera_2d(&mut self, dir: glam::Vec3, dt: f32) {
-        if dir == glam::Vec3::ZERO {
-            return;
-        }
-        self.seed_editor_camera_2d();
-        let current_height = self.editor_camera_2d_world_height.unwrap_or(10.0).max(0.01);
-        let planar = Vec2::new(dir.x, -dir.z);
-        if planar != Vec2::ZERO {
-            self.editor_camera_2d_position += planar.normalize() * current_height * dt;
-        }
-        if dir.y != 0.0 {
-            let factor = (-dir.y * dt * 2.0).exp();
-            self.editor_camera_2d_world_height =
-                Some((current_height * factor).clamp(0.01, 100_000.0));
+        let size = self.view_size();
+        if let Some(view) = self.view_2d.as_mut() {
+            view.fly(&self.app.world, dir, dt, size);
         }
     }
 
-    #[cfg(not(feature = "rendering2d"))]
+    /// Centre the 2D view on `center`, showing `height` world units when
+    /// given.
     #[doc(hidden)]
-    $test_visibility fn fly_editor_camera_2d(&mut self, dir: glam::Vec3, dt: f32) {
-        let _ = (dir, dt);
+    $test_visibility fn frame_editor_camera_2d(&mut self, center: Vec2, height: Option<f32>) {
+        let size = self.view_size();
+        if let Some(view) = self.view_2d.as_mut() {
+            view.frame(&self.app.world, size, center, height);
+        }
     }
 }
     };

@@ -2,12 +2,12 @@
 //! mode, through the camera it draws from.
 
 use super::super::drawing::OverlayMarks;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use super::canvas_picking::world_to_pixel;
 use super::*;
 
 /// A 64-pixel sprite at 100 pixels per unit: 0.64 units a side.
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn sprite_064() -> acacia_render2d::SpriteRenderer {
     acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
 }
@@ -37,7 +37,7 @@ pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size:
     entity
 }
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn pick_at_world(r: &ViewportRenderer, world: Vec2) -> Option<String> {
     let pixel = world_to_pixel(r, world);
     r.pick_node_at(pixel.x, pixel.y)
@@ -64,7 +64,7 @@ pub fn selection_outline(r: &ViewportRenderer) -> Option<(i32, i32, i32, i32)> {
 }
 
 /// The 2D view's screen bounds of the world rect from `min` to `max`.
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn screen_bounds_2d(r: &ViewportRenderer, min: Vec2, max: Vec2) -> (i32, i32, i32, i32) {
     let a = world_to_pixel(r, min);
     let b = world_to_pixel(r, max);

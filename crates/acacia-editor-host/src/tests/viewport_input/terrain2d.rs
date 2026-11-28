@@ -1,10 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use acacia_ecs::LocalTransform2D;
+use acacia_editor::package::{WORLD_TRANSFORMS_2D, WorldTransform2DProvider};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
-use acacia_node::NodeComponent;
-use acacia_rendering2d_editor as _;
+use acacia_node::{NodeComponent, TransformData2D};
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};
 use glam::{Mat4, Vec2};
 
@@ -25,6 +26,35 @@ use crate::world_view::WorldView as _;
 mod edges;
 
 const TOOL: &str = "acacia.terrain2d.shape";
+
+/// A double of the 2D renderer's world transform: the editor app links the
+/// real one from that package's editor, which the host does not depend on.
+/// It composes with the runtime's transform math, as the real one does.
+#[linkme::distributed_slice(WORLD_TRANSFORMS_2D)]
+static WORLD_TRANSFORM_2D: WorldTransform2DProvider = WorldTransform2DProvider {
+    package: "acacia-rendering2d",
+    compose: compose_2d,
+};
+
+fn compose_2d(chain: &[TransformData2D]) -> TransformData2D {
+    let mut locals = chain.iter().map(|local| LocalTransform2D {
+        position: local.position.into(),
+        rotation: local.rotation,
+        scale: local.scale.into(),
+    });
+    let mut global = locals
+        .next()
+        .expect("the chain holds the target")
+        .to_global();
+    for local in locals {
+        global = global.combined_with_local(&local);
+    }
+    TransformData2D {
+        position: global.position.to_array(),
+        rotation: global.rotation,
+        scale: global.scale.to_array(),
+    }
+}
 
 fn square() -> Vec<ShapePoint> {
     [(-0.75, -0.75), (0.75, -0.75), (0.75, 0.75), (-0.75, 0.75)]

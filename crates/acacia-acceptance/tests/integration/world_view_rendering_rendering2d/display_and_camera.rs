@@ -100,15 +100,16 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     );
 
     r.configure_editor_camera_2d();
+    let editor = r.editor_camera_2d().expect("editor camera should exist");
     let first = *r
         .app
         .world
-        .get_component::<acacia_render2d::Camera2D>(r.editor_camera_2d)
+        .get_component::<acacia_render2d::Camera2D>(editor)
         .expect("editor camera should exist");
     let first_transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(r.editor_camera_2d)
+        .get_component::<GlobalTransform2D>(editor)
         .expect("editor camera transform should exist");
 
     r.resize(1280, 1440);
@@ -116,12 +117,12 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     let resized = *r
         .app
         .world
-        .get_component::<acacia_render2d::Camera2D>(r.editor_camera_2d)
+        .get_component::<acacia_render2d::Camera2D>(editor)
         .expect("editor camera should exist after resize");
     let resized_transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(r.editor_camera_2d)
+        .get_component::<GlobalTransform2D>(editor)
         .expect("editor camera transform should exist after resize");
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
@@ -190,9 +191,10 @@ fn runtime_camera_status_excludes_editor_camera_2d_from_camera2d_count() {
 #[test]
 fn editor_2d_view_follows_the_editor_camera_enable() {
     let mut r = ViewportRenderer::new(1280, 720);
+    let editor = r.editor_camera_2d().expect("editor camera should exist");
     r.app
         .world
-        .set_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d, true);
+        .set_component_enabled::<acacia_render2d::Camera2D>(editor, true);
     assert!(r.editor_2d_view_active());
 
     r.disable_editor_camera_2d();

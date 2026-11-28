@@ -59,6 +59,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
     ),
     (
+        "crates/acacia-editor-host/src/tests/viewport/mod.rs",
+        "world_view_contributions::tests::picking2d_geometry_is_split_from_picker_orchestration",
+    ),
+    (
         "crates/acacia-editor/src/tests/host/descriptors.rs",
         "host::tests::descriptors::command_host_values_are_split_from_snapshot_values",
     ),
@@ -327,10 +331,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "viewport::test_support::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
     ),
     (
-        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
-        "viewport::test_support::gizmo::picking2d_geometry_is_split_from_picker_orchestration",
-    ),
-    (
         "crates/acacia-rendering-editor/src/tests/viewport/guides/mod.rs",
         "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
     ),
@@ -341,6 +341,14 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-rendering-editor/src/tests/viewport_world/app/mod.rs",
         "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
+    ),
+    (
+        "crates/acacia-rendering2d-editor/src/tests/world_view/geometry.rs",
+        "world_view::geometry::tests::sprite_geometry_is_split_from_picker_orchestration",
+    ),
+    (
+        "crates/acacia-rendering2d-editor/src/tests/world_view/stages.rs",
+        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
     ),
     (
         "crates/acacia-runtime/src/tests/render_2d.rs",

@@ -38,7 +38,6 @@ fn gizmo_drag_math_is_split_from_renderer_gizmo_module() {
     );
 }
 
-#[cfg(feature = "rendering2d")]
 #[test]
 fn gizmo_2d_drawing_is_split_from_renderer_gizmo_module() {
     let gizmo_src = include_str!("../../viewport/gizmo.rs");
@@ -55,26 +54,5 @@ fn gizmo_2d_drawing_is_split_from_renderer_gizmo_module() {
     assert!(
         gizmo_2d_src.contains("EDITOR_GIZMO_2D_X"),
         "2D gizmo module must own 2D overlay colors"
-    );
-}
-
-#[cfg(feature = "rendering2d")]
-#[test]
-fn picking2d_geometry_is_split_from_picker_orchestration() {
-    let picking_src = include_str!("../../../../acacia-editor-host/src/viewport/picking2d.rs");
-    let geometry_src =
-        include_str!("../../../../acacia-editor-host/src/viewport/picking2d_geometry.rs");
-
-    assert!(
-        !picking_src.contains("pub(super) fn world_to_cell("),
-        "2D picker orchestration must not own tilemap world-to-cell geometry"
-    );
-    assert!(
-        geometry_src.contains("pub(super) fn world_to_cell("),
-        "2D picking geometry module must own tilemap world-to-cell geometry"
-    );
-    assert!(
-        geometry_src.contains("pub(super) fn sprite_world_hit("),
-        "2D picking geometry module must own sprite hit-test geometry"
     );
 }

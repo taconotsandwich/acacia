@@ -1,10 +1,7 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-#[cfg(feature = "rendering2d")]
-use acacia_core::Entity;
-#[cfg(feature = "rendering2d")]
-use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Quat, Vec3};
 
@@ -39,9 +36,6 @@ $test_visibility const ZOOM_SENSITIVITY: f32 = 0.0015;
 $test_visibility const PAN_SENSITIVITY: f32 = 0.0015;
 #[doc(hidden)]
 $test_visibility const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = [0.10, 0.11, 0.13, 1.0];
-#[cfg(feature = "rendering2d")]
-#[doc(hidden)]
-$test_visibility const EDITOR_CAMERA_2D_FALLBACK_ZOOM: f32 = 1.0;
 #[doc(hidden)]
 $test_visibility const DEFAULT_EDITOR_CAMERA_YAW: f32 = -2.356_194_5;
 #[doc(hidden)]
@@ -56,7 +50,6 @@ $test_visibility const EDITOR_CAMERA_NEAR: f32 = 0.1;
 $test_visibility const EDITOR_CAMERA_FAR: f32 = 1000.0;
 /// How far in front of and behind the z = 0 plane the 2D view draws the 3D
 /// world.
-#[cfg(feature = "rendering2d")]
 #[doc(hidden)]
 $test_visibility const EDITOR_2D_VIEW_DEPTH: f32 = 1000.0;
 
@@ -85,25 +78,6 @@ impl Default for EditorCamera {
             fly_speed: 6.0,
         }
     }
-}
-
-#[cfg(feature = "rendering2d")]
-#[doc(hidden)]
-$test_visibility fn spawn_editor_camera_2d(app: &mut acacia_app::App) -> Entity {
-    let editor_camera_2d = app.world.spawn();
-    app.world.add_component(
-        editor_camera_2d,
-        acacia_render2d::Camera2D {
-            priority: 10_000,
-            background_color: EDITOR_CAMERA_CLEAR_COLOR,
-            ..Default::default()
-        },
-    );
-    app.world
-        .add_component(editor_camera_2d, GlobalTransform2D::identity());
-    app.world
-        .set_component_enabled::<acacia_render2d::Camera2D>(editor_camera_2d, false);
-    editor_camera_2d
 }
 
 impl EditorCamera {
@@ -232,11 +206,8 @@ $test_visibility fn perspective_projection(aspect: f32) -> Projection {
 /// The pose and projection that draw the 3D world over `rect` of the z = 0
 /// plane where the 2D view draws its layer: looking down -Z with +Y up, from
 /// in front of everything within [`EDITOR_2D_VIEW_DEPTH`] of the plane.
-#[cfg(feature = "rendering2d")]
 #[doc(hidden)]
-$test_visibility fn orthographic_view_of(
-    rect: acacia_render2d::Rect2,
-) -> (GlobalTransform3D, Projection) {
+$test_visibility fn orthographic_view_of(rect: ViewBounds) -> (GlobalTransform3D, Projection) {
     let center = (rect.min + rect.max) * 0.5;
     let half = (rect.max - rect.min) * 0.5;
     let transform = GlobalTransform3D {
@@ -258,7 +229,6 @@ $test_visibility fn orthographic_view_of(
 }
 
 #[doc(hidden)]
-
 $test_visibility fn projection_status(projection: &Projection) -> String {
     match projection {
         Projection::Perspective {

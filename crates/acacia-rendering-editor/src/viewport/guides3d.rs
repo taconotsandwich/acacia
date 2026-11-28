@@ -113,7 +113,6 @@ impl ViewportRenderer {
     /// confirmation). 3D-only -- no 2D light component exists in the engine
     /// today, so this skips entirely while the editor camera is in 2D mode.
     pub(super) fn draw_light_guides(&self, marks: &mut OverlayMarks) {
-        #[cfg(feature = "rendering2d")]
         if self.editor_2d_view_rect().is_some() {
             return;
         }

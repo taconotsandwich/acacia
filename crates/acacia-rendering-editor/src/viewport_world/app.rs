@@ -57,30 +57,6 @@ static LINKED_APP: WorldViewStage = WorldViewStage {
     apply: acacia_editor_host::world_view::plugins::add_linked,
 };
 
-#[cfg(feature = "rendering2d")]
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_APP: WorldViewStage = WorldViewStage {
-    package: "acacia-rendering2d",
-    order: 30,
-    apply: super::render2d::add_plugins,
-};
-
-#[cfg(feature = "rendering2d")]
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_PREP: WorldViewStage = WorldViewStage {
-    package: "acacia-rendering2d",
-    order: 32,
-    apply: super::render2d::add_render_prep,
-};
-
-#[cfg(feature = "rendering2d")]
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_CONSTRUCTORS: WorldViewStage = WorldViewStage {
-    package: "acacia-rendering2d",
-    order: 34,
-    apply: super::render2d::register_constructors,
-};
-
 #[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
 static PIPELINE_APP: WorldViewStage = WorldViewStage {
     package: "acacia-rendering",

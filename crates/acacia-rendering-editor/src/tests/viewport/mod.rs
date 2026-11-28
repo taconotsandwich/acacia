@@ -1,20 +1,22 @@
 use super::*;
 use acacia_core::AssetId;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor_test_support::world_view::{at, node_3d};
-#[cfg(any(test, feature = "rendering2d"))]
+#[cfg(any(test, feature = "rendering2d-test-support"))]
 use acacia_editor_test_support::world_view::{node_2d, test_world};
 use acacia_light3d::PointLight3D;
 use acacia_loader::Handle;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, cube_mesh, encode_mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader};
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_render3d::components::MaterialId;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
+#[cfg(any(test, feature = "rendering2d-test-support"))]
+use glam::Vec2;
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 
@@ -29,7 +31,7 @@ pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
 
 pub mod asset_hydration;
 pub mod authoring_overlay;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub mod canvas_picking;
 pub mod capture;
 pub mod display_and_camera;
@@ -42,14 +44,14 @@ pub mod navigation_overlay_tests;
 pub mod preview_markers;
 #[cfg(test)]
 pub mod runtime_transforms;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub mod runtime_ui;
 #[cfg(feature = "environment3d-test-support")]
 pub mod scene_sky;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub mod scene_view_2d;
 pub mod scene_view_picking;
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub mod sprite_picking;
 #[cfg(feature = "terrain2d-test-support")]
 pub mod terrain2d;
@@ -64,7 +66,7 @@ pub mod tool_drawing;
 #[cfg(feature = "ui-test-support")]
 mod ui_debug;
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 
 #[path = "world_loading/canonical_fragment_tests/mod.rs"]

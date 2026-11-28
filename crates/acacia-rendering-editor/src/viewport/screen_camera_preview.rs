@@ -1,19 +1,11 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::Entity;
-#[cfg(feature = "rendering2d")]
-use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "rendering2d")]
-use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
-#[cfg(feature = "rendering2d")]
-use glam::Vec2;
 
 use super::ViewportRenderer;
 use super::display::sanitize_scale_factor;
-use super::drawing::scale_screen_rect;
-#[cfg(feature = "rendering2d")]
-use super::drawing::screen_rect_from_world_rect;
+use super::drawing::{scale_screen_rect, screen_rect_from_world_rect};
 
 /// Target size used when mapping runtime camera previews into viewport pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,14 +35,12 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_camera_authoring_rect_for(&self, entity: Entity) -> Option<[u32; 4]> {
         self.screen_camera_authoring_rect_for_2d(entity)
             .or_else(|| self.screen_camera_authoring_rect_for_3d(entity))
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_camera_preview_target(&self) -> ScreenCameraPreviewTarget {
         self.screen_camera_preview_target.unwrap_or_else(|| {
             ScreenCameraPreviewTarget::new(self.width, self.height, self.scale_factor)
@@ -58,75 +48,36 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_camera_authoring_preview_target_rect(&self) -> Option<(Entity, [i32; 4])> {
         self.screen_camera_authoring_preview_rect_2d()
             .or_else(|| self.screen_camera_authoring_preview_rect_3d())
     }
 
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
-        self.editor_2d_view_rect()?;
-        let (entity, camera, position) = self.active_runtime_camera2d()?;
-        self.screen_camera_authoring_rect_for_2d_values(&camera, position)
+        let view_rect = self.editor_2d_view_rect()?;
+        let target = self.screen_camera_preview_target();
+        let (entity, camera_rect) = self
+            .view_2d
+            .as_ref()?
+            .runtime_camera_bounds(&self.app.world, target.size)?;
+        screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
             .map(|rect| (entity, rect))
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    #[doc(hidden)]
-    $test_visibility fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
-        None
-    }
-
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
-        let camera = self
-            .app
-            .world
-            .get_component::<acacia_render2d::Camera2D>(entity)?;
-        let position = self
-            .app
-            .world
-            .get_component::<GlobalTransform2D>(entity)?
-            .position;
-        self.screen_camera_authoring_rect_for_2d_values(&camera, position)
+        let view_rect = self.editor_2d_view_rect()?;
+        let target = self.screen_camera_preview_target();
+        let camera_rect = self
+            .view_2d
+            .as_ref()?
+            .camera_bounds(&self.app.world, entity, target.size)?;
+        screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
             .and_then(|rect| visible_screen_rect(rect, self.width, self.height))
     }
 
-    #[cfg(not(feature = "rendering2d"))]
     #[doc(hidden)]
-    $test_visibility fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
-        let _ = entity;
-        None
-    }
-
-    #[cfg(feature = "rendering2d")]
-    #[doc(hidden)]
-    $test_visibility fn screen_camera_authoring_rect_for_2d_values(
-        &self,
-        camera: &acacia_render2d::Camera2D,
-        position: Vec2,
-    ) -> Option<[i32; 4]> {
-        let view_rect = self.editor_2d_view_rect()?;
-        let target = self.screen_camera_preview_target();
-        let screen = ScreenSize {
-            width: target.size[0],
-            height: target.size[1],
-        };
-        let ppu = self
-            .app
-            .world
-            .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .map(|ppu| *ppu)
-            .unwrap_or_default();
-        let camera_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-        screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
-    }
-
-    #[doc(hidden)]
-
     $test_visibility fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [i32; 4])> {
         let (entity, _) = self.active_camera3d()?;
         self.screen_camera_authoring_rect_for_3d_target(entity)
@@ -134,7 +85,6 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_camera_authoring_rect_for_3d_target(&self, entity: Entity) -> Option<[i32; 4]> {
         if entity == self.camera {
             return None;
@@ -158,14 +108,12 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_camera_authoring_rect_for_3d(&self, entity: Entity) -> Option<[u32; 4]> {
         self.screen_camera_authoring_rect_for_3d_target(entity)
             .and_then(|rect| visible_screen_rect(rect, self.width, self.height))
     }
 
     #[doc(hidden)]
-
     $test_visibility fn update_screen_camera_authoring_preview(&mut self) {
         let target = self.screen_camera_preview_target();
         let preview = self.screen_camera_authoring_preview_target_rect().map(|(camera, rect)| {
@@ -179,7 +127,6 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn clear_screen_camera_authoring_preview(&mut self) {
         for extension in &self.extensions {
             extension.set_screen_preview(&mut self.app.world, None);
@@ -188,7 +135,6 @@ impl ViewportRenderer {
 }
 
 #[doc(hidden)]
-
 $test_visibility fn visible_screen_rect([x, y, w, h]: [i32; 4], width: u32, height: u32) -> Option<[u32; 4]> {
     if width == 0 || height == 0 || w <= 0 || h <= 0 {
         return None;

@@ -28,6 +28,7 @@ pub mod geometry;
 pub mod plugins;
 pub mod stages;
 mod unavailable;
+pub mod view_2d;
 
 /// One surface of the World View, as the editor host drives it.
 pub trait WorldView {

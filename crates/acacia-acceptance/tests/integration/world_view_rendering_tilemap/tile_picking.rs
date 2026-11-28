@@ -4,6 +4,7 @@ use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_tileset_2d;
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::test_support::canvas_picking::pixels_per_unit;
 use acacia_rendering_editor::viewport::test_support::canvas_picking::world_to_pixel;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
 use acacia_rendering_editor::viewport::test_support::tile_picking::iso_cell_center;
@@ -287,7 +288,7 @@ fn pick_2d_isometric_diamond_neighbor_does_not_steal_click() {
     r.configure_editor_camera_2d();
 
     let centre = iso_cell_center(&r, origin, 16, 2, 1);
-    let ppu = r.pixels_per_unit();
+    let ppu = pixels_per_unit(&r);
     let t = 16.0 / ppu;
     // Just inside the diamond toward +x (90% of the way to the right
     // vertex at (+tw/2, 0)) -> still cell (2, 1) -> hit.

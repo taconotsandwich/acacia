@@ -5,7 +5,6 @@ use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
 use super::drawing::{OverlayMarks, project_world_point};
-#[cfg(feature = "rendering2d")]
 use super::picking2d;
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 
@@ -71,7 +70,6 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(feature = "rendering2d")]
     fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
         let Some(corners) = picking2d::sprite_corners(self, entity) else {
             return;
@@ -83,11 +81,6 @@ impl ViewportRenderer {
                 marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
             }
         }
-    }
-
-    #[cfg(not(feature = "rendering2d"))]
-    fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
-        let _ = (marks, entity, view_proj);
     }
 
     pub(super) fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {

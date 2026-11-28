@@ -1,12 +1,24 @@
+#[cfg(any(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-terrain2d",
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-tilemap3d"
+))]
 #[path = "viewport/assets.rs"]
 mod assets;
 #[cfg(feature = "editor-package-acacia-navigation3d")]
 #[path = "viewport/navigation_overlay.rs"]
 mod navigation_overlay;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-terrain2d"
+))]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-terrain2d"
+))]
 #[path = "viewport/picking2d_geometry.rs"]
 mod picking2d_geometry;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]

@@ -76,8 +76,7 @@ impl ViewportRenderer {
 
     pub fn frame_origin(&mut self) {
         if self.editor_2d_view_requested() {
-            self.editor_camera_2d_position = Vec2::ZERO;
-            self.editor_camera_2d_world_height = Some(10.0);
+            self.frame_editor_camera_2d(Vec2::ZERO, Some(10.0));
         } else {
             self.editor_camera.frame(Vec3::ZERO, 5.0);
         }

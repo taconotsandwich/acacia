@@ -133,8 +133,8 @@ fn framing_in_the_2d_view_zooms_to_fit_the_node() {
     spawn_cube_node(&mut r, "cube", Vec3::new(-2.0, 1.0, 0.0), 2.0);
 
     assert!(r.frame_node("sprite"));
-    assert_eq!(r.editor_camera_2d_position, Vec2::new(3.0, 4.0));
-    let height = r.editor_camera_2d_world_height.expect("a framed 2D view");
+    assert_eq!(r.editor_camera_2d_position(), Vec2::new(3.0, 4.0));
+    let height = r.editor_camera_2d_world_height().expect("a framed 2D view");
     let sprite_radius = 0.32 * std::f32::consts::SQRT_2;
     assert!(
         (height - framed_height(sprite_radius)).abs() < 1e-4,
@@ -142,8 +142,8 @@ fn framing_in_the_2d_view_zooms_to_fit_the_node() {
     );
 
     assert!(r.frame_node("cube"));
-    assert_eq!(r.editor_camera_2d_position, Vec2::new(-2.0, 1.0));
-    let height = r.editor_camera_2d_world_height.expect("a framed 2D view");
+    assert_eq!(r.editor_camera_2d_position(), Vec2::new(-2.0, 1.0));
+    let height = r.editor_camera_2d_world_height().expect("a framed 2D view");
     let cube_radius = 3.0_f32.sqrt();
     assert!(
         (height - framed_height(cube_radius)).abs() < 1e-4,

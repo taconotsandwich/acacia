@@ -3,6 +3,7 @@ use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use glam::{Mat4, Vec2};
 
 use super::ViewportRenderer;
@@ -22,10 +23,6 @@ impl ViewportRenderer {
             view_mode: self.effective_view_mode(),
             navigation_overlay_visible: self.navigation_overlay_visible,
             selected: self.selected_entity(),
-            #[cfg(feature = "rendering2d")]
-            editor_camera_2d: Some(self.editor_camera_2d),
-            #[cfg(not(feature = "rendering2d"))]
-            editor_camera_2d: None,
             selection_accent: super::selection::VIEWPORT_SELECTION_ACCENT_RGBA,
         }
     }
@@ -85,27 +82,8 @@ impl ViewportRenderer {
 
 impl WorldViewProjection for ViewportRenderer {
     fn rect_2d(&self) -> Option<[f32; 4]> {
-        #[cfg(feature = "rendering2d")]
-        {
-            self.editor_2d_view_rect()
-                .map(|rect| [rect.min.x, rect.min.y, rect.max.x, rect.max.y])
-        }
-        #[cfg(not(feature = "rendering2d"))]
-        {
-            None
-        }
-    }
-
-    fn camera2d_position(&self, entity: Entity) -> Vec2 {
-        #[cfg(feature = "rendering2d")]
-        {
-            self.camera2d_position(entity)
-        }
-        #[cfg(not(feature = "rendering2d"))]
-        {
-            let _ = entity;
-            Vec2::ZERO
-        }
+        self.editor_2d_view_rect()
+            .map(|rect| [rect.min.x, rect.min.y, rect.max.x, rect.max.y])
     }
 
     fn view_projection_3d(&self) -> Mat4 {
@@ -141,21 +119,13 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
         size: Vec2,
         color: [u8; 4],
     ) {
-        #[cfg(feature = "rendering2d")]
         self.renderer.draw_canvas2d_rect(
             self.marks,
-            acacia_render2d::Rect2 {
-                min: Vec2::new(view[0], view[1]),
-                max: Vec2::new(view[2], view[3]),
-            },
+            ViewBounds::new(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
             transform,
             size.to_array(),
             color,
         );
-        #[cfg(not(feature = "rendering2d"))]
-        {
-            let _ = (view, transform, size, color);
-        }
     }
 
     fn rectangle_3d(

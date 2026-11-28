@@ -3,7 +3,7 @@ use super::*;
 // --- 2D sprite/tilemap picking -----------------------------------------
 
 /// Spawn a sprite node and register it for picking. Returns the node id.
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn spawn_sprite_node(
     r: &mut ViewportRenderer,
     id: &str,

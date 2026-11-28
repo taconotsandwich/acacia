@@ -23,13 +23,11 @@ pub struct WorldViewInfo {
     pub view_mode: ViewportViewMode,
     pub navigation_overlay_visible: bool,
     pub selected: Option<Entity>,
-    pub editor_camera_2d: Option<Entity>,
     pub selection_accent: [u8; 4],
 }
 
 pub trait WorldViewProjection {
     fn rect_2d(&self) -> Option<[f32; 4]>;
-    fn camera2d_position(&self, entity: Entity) -> Vec2;
     fn view_projection_3d(&self) -> Mat4;
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])>;
     fn screen_camera_rect(&self, entity: Entity) -> Option<[u32; 4]>;
@@ -97,6 +95,15 @@ impl WorldViewAssetStatus {
             }
         }
     }
+
+    /// Add the counts the startup render reads to `stats`.
+    pub fn add_to_startup_stats(&self, stats: &mut ViewportDebugStats) {
+        stats.asset_preload_sprites += self.sprites;
+        stats.asset_preload_tilesets += self.tilesets;
+        stats.asset_loading += self.loading;
+        stats.asset_failed += self.failed;
+        stats.asset_missing += self.missing;
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,7 +130,13 @@ pub trait WorldViewExtension {
     fn has_2d_surface(&self, _world: &World) -> bool {
         false
     }
-    fn pick_2d(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<String> {
+    /// The topmost entity of the 2D layer at world point `point`, with the
+    /// order it draws in, among the entities the view loaded from nodes.
+    fn pick_2d(
+        &self,
+        _context: &WorldViewContext<'_>,
+        _point: Vec2,
+    ) -> Option<(WorldViewPickOrder, Entity)> {
         None
     }
     fn sprite_at(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<Entity> {

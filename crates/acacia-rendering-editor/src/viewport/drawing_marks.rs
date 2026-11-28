@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-#[cfg(feature = "rendering2d")]
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use super::grid2d::draw_editor_2d_grid;
 use super::pixels::{clear_rgba_rect, draw_line, fill_triangle, restore_rgba_rect};
 
@@ -27,8 +27,7 @@ $test_visibility enum Mark {
         points: [[f32; 2]; 3],
         color: [u8; 4],
     },
-    #[cfg(feature = "rendering2d")]
-    Grid2d(acacia_render2d::Rect2),
+    Grid2d(ViewBounds),
     /// Show the frame beneath through this rect, removing what was drawn
     /// there before.
     Uncover([u32; 4]),
@@ -45,13 +44,11 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn width(&self) -> u32 {
         self.width
     }
 
     #[doc(hidden)]
-
     $test_visibility fn height(&self) -> u32 {
         self.height
     }
@@ -76,7 +73,6 @@ impl OverlayMarks {
                 Mark::Triangle { points, color } => {
                     fill_triangle(frame, self.width, self.height, points, color)
                 }
-                #[cfg(feature = "rendering2d")]
                 Mark::Grid2d(rect) => draw_editor_2d_grid(frame, self.width, self.height, rect),
                 Mark::Uncover(rect) => match beneath {
                     Some(beneath) => {
@@ -89,7 +85,6 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn line(&mut self, from: (i32, i32), to: (i32, i32), color: [u8; 4]) {
         self.marks.push(Mark::Line { from, to, color });
     }
@@ -100,19 +95,16 @@ impl OverlayMarks {
         self.marks.push(Mark::Triangle { points, color });
     }
 
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
-    $test_visibility fn grid_2d(&mut self, rect: acacia_render2d::Rect2) {
+    $test_visibility fn grid_2d(&mut self, rect: ViewBounds) {
         self.marks.push(Mark::Grid2d(rect));
     }
 
     #[doc(hidden)]
-
     $test_visibility fn uncover(&mut self, rect: [u32; 4]) {
         self.marks.push(Mark::Uncover(rect));
     }
 
-    #[cfg(feature = "rendering2d")]
     #[doc(hidden)]
     $test_visibility fn cross(&mut self, x: i32, y: i32, radius: i32, color: [u8; 4]) {
         self.line((x - radius, y), (x + radius, y), color);
@@ -120,7 +112,6 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn screen_rect(&mut self, rect: [u32; 4], color: [u8; 4]) {
         let [x, y, w, h] = rect;
         if self.width == 0 || self.height == 0 || w == 0 || h == 0 {
@@ -137,7 +128,6 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn polyline(&mut self, points: &[(i32, i32); 4], color: [u8; 4]) {
         for index in 0..points.len() {
             self.line(points[index], points[(index + 1) % points.len()], color);
@@ -145,7 +135,6 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn projected_polyline(
         &mut self,
         points: &[Option<(i32, i32)>; 4],

@@ -48,7 +48,7 @@ fn pipeline_stages_keep_removal_tonemap_world_ui_and_composite_order() {
         (80, "acacia-rendering3d"),
     ];
     #[cfg(feature = "acacia-rendering2d")]
-    expected.extend([(20, "acacia-rendering2d"), (60, "acacia-rendering2d")]);
+    expected.push((60, "acacia-rendering2d"));
     expected.sort_unstable();
     assert_eq!(shared_stages(&WORLD_VIEW_STAGES), expected);
 }

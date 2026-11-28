@@ -106,7 +106,7 @@ mod tween_camera_targets;
 
 // Each module below spans two packages.
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-#[cfg(feature = "world-view-tests")]
+#[cfg(feature = "world-view-rendering2d-tests")]
 mod world_view_rendering_dimensions;
 
 #[cfg(all(
@@ -282,35 +282,35 @@ mod ui_ux_snapshots;
 mod world_view_rendering_rendering3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-rendering2d-tests",
     feature = "acacia-rendering2d",
     feature = "acacia-ui"
 ))]
 mod world_view_rendering2d_ui;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-tilemap-tests",
     feature = "acacia-tilemap",
     feature = "acacia-rendering3d"
 ))]
 mod world_view_tilemap_rendering3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-rendering2d-tests",
     feature = "acacia-rendering",
     feature = "acacia-rendering2d"
 ))]
 mod world_view_rendering_rendering2d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-environment3d-tests",
     feature = "acacia-rendering",
     feature = "acacia-environment3d"
 ))]
 mod world_view_rendering_environment3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-post-tests",
     feature = "acacia-rendering",
     feature = "acacia-post"
 ))]
@@ -331,49 +331,51 @@ mod world_view_rendering_ui;
 mod world_view_rendering3d_ui;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-navigation3d-tests",
     feature = "acacia-rendering",
     feature = "acacia-navigation3d"
 ))]
 mod world_view_rendering_navigation3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-rendering2d-tests",
+    feature = "world-view-environment3d-tests",
     feature = "acacia-rendering2d",
     feature = "acacia-environment3d"
 ))]
 mod world_view_rendering2d_environment3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-rendering2d-tests",
+    feature = "world-view-post-tests",
     feature = "acacia-rendering2d",
     feature = "acacia-post"
 ))]
 mod world_view_rendering2d_post;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-terrain2d-tests",
     feature = "acacia-rendering",
     feature = "acacia-terrain2d"
 ))]
 mod world_view_rendering_terrain2d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-tilemap-tests",
     feature = "acacia-rendering",
     feature = "acacia-tilemap"
 ))]
 mod world_view_rendering_tilemap;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-tilemap3d-tests",
     feature = "acacia-rendering",
     feature = "acacia-tilemap3d"
 ))]
 mod world_view_rendering_tilemap3d;
 
 #[cfg(all(
-    feature = "world-view-tests",
+    feature = "world-view-animation3d-tests",
     feature = "acacia-rendering3d",
     feature = "acacia-animation3d"
 ))]

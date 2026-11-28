@@ -1,5 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use acacia_gizmos::GizmoTool;
 
 use super::ViewportRenderer;
@@ -26,7 +27,7 @@ $test_visibility const EDITOR_GIZMO_2D_RING_SEGMENTS: usize = 64;
 
 impl ViewportRenderer {
     #[doc(hidden)]
-    $test_visibility fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: acacia_render2d::Rect2) {
+    $test_visibility fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: ViewBounds) {
         if !self.gizmo_visible {
             return;
         }

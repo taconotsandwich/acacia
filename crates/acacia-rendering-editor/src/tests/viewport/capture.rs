@@ -79,7 +79,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
     }
 }
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d::TextureAtlas> {
     use acacia_gpu::{
         Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
@@ -117,7 +117,7 @@ pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d:
     atlas
 }
 
-#[cfg(feature = "rendering2d")]
+#[cfg(feature = "rendering2d-test-support")]
 pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::SpriteRenderer {
     let sprite = Handle::new(AssetId::new());
     sprite.set_loading();

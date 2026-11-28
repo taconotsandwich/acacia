@@ -1,13 +1,11 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-#[cfg(feature = "rendering2d")]
-use glam::Vec2;
-use glam::{Mat4, Vec3};
+use acacia_editor_host::world_view::view_2d::ViewBounds;
+use glam::{Mat4, Vec2, Vec3};
 
-#[cfg(feature = "rendering2d")]
 #[doc(hidden)]
 $test_visibility fn world_point_to_screen_2d(
-    rect: acacia_render2d::Rect2,
+    rect: ViewBounds,
     point: Vec2,
     width: u32,
     height: u32,
@@ -20,11 +18,10 @@ $test_visibility fn world_point_to_screen_2d(
     Some((x, y))
 }
 
-#[cfg(feature = "rendering2d")]
 #[doc(hidden)]
 $test_visibility fn screen_rect_from_world_rect(
-    view_rect: acacia_render2d::Rect2,
-    rect: acacia_render2d::Rect2,
+    view_rect: ViewBounds,
+    rect: ViewBounds,
     width: u32,
     height: u32,
 ) -> Option<[i32; 4]> {

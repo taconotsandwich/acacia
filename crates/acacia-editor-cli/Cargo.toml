@@ -131,7 +131,7 @@ editor-package-acacia-rendering2d = [
     "acacia-editor-manifest/editor-package-acacia-rendering2d",
     "dep:acacia-rendering2d-editor",
     "acacia-rendering2d-editor/host",
-    "acacia-rendering-editor?/rendering2d",
+    "acacia-rendering2d-editor/world-view",
     "acacia-ui-editor?/rendering2d",
 ]
 editor-package-acacia-animation2d = [
@@ -139,6 +139,7 @@ editor-package-acacia-animation2d = [
     "acacia-editor/editor-package-acacia-animation2d",
     "acacia-editor-manifest/editor-package-acacia-animation2d",
     "acacia-animation3d-editor?/animation2d",
+    "acacia-rendering2d-editor/animation2d",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",

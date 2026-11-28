@@ -42,7 +42,6 @@ pub(crate) mod frame_slots;
 #[path = "viewport/gizmo.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo;
-#[cfg(feature = "rendering2d")]
 #[path = "viewport/gizmo_2d.rs"]
 #[doc(hidden)]
 pub mod gizmo_2d;
@@ -71,7 +70,6 @@ pub(crate) mod interaction;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;
-#[cfg(feature = "rendering2d")]
 #[path = "viewport/picking2d.rs"]
 #[doc(hidden)]
 pub(crate) mod picking2d;
@@ -154,46 +152,9 @@ macro_rules! world_view_visibility {
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
+use acacia_editor_host::world_view::stages::WORLD_VIEW_RENDERER_STAGES;
+use acacia_editor_host::world_view::view_2d::WorldView2d;
 use acacia_core::Entity;
 use acacia_gizmos::GizmoTool;
 #[cfg(any(test, feature = "test-support"))]
@@ -203,7 +164,6 @@ use acacia_render::frame_target::FrameTarget;
 pub use camera::EditorCamera;
 use camera::RenderSurface;
 use gizmo_drag::GizmoDrag;
-use glam::Vec2;
 use readback::PendingViewportReadback;
 use screen_camera_preview::ScreenCameraPreviewTarget;
 pub use texture_presentation::PublishedFrames;
@@ -241,15 +201,11 @@ pub struct ViewportRenderer {
     $test_visibility app: acacia_app::App,
     #[doc(hidden)]
     $test_visibility camera: Entity,
-    #[cfg(feature = "rendering2d")]
-    #[doc(hidden)]
-    $test_visibility editor_camera_2d: Entity,
     #[doc(hidden)]
     $test_visibility editor_camera: EditorCamera,
-    #[doc(hidden)]
-    $test_visibility editor_camera_2d_position: Vec2,
-    #[doc(hidden)]
-    $test_visibility editor_camera_2d_world_height: Option<f32>,
+    /// The editor's 2D camera, kept by the linked package that draws 2D;
+    /// `None` without one.
+    view_2d: Option<Box<dyn WorldView2d>>,
     screen_camera_preview_target: Option<ScreenCameraPreviewTarget>,
     #[doc(hidden)]
     $test_visibility target: FrameTarget,
@@ -395,23 +351,22 @@ impl ViewportRenderer {
     }
 }
 
-
-
-
+/// Apply `config` through the shared authored-pipeline path, letting each
+/// linked package prepare its renderer before and finish it after.
 pub(crate) fn apply_renderer_configuration(
     world: &mut acacia_ecs::World,
     config: &PipelineConfig,
 ) -> Result<Vec<String>, String> {
-    #[cfg(feature = "rendering2d")]
-    let direct = crate::viewport_world::prepare_scene_renderer(world, config)?;
+    let mut stages: Vec<_> = WORLD_VIEW_RENDERER_STAGES.iter().collect();
+    stages.sort_by_key(|stage| stage.package);
+    let prepared = stages
+        .into_iter()
+        .map(|stage| (stage.prepare)(world, config).map(|pipeline| (stage, pipeline)))
+        .collect::<Result<Vec<_>, String>>()?;
     let dropped = apply_authored_pipeline(world, config)?;
-    #[cfg(feature = "rendering2d")]
-    if let Some(pipeline) = direct {
-        world.resource_mut::<acacia_render::CameraRenderers>()
-            .insert_kind(acacia_render::CameraSourceKind::Camera2D, pipeline);
+    for (stage, pipeline) in prepared {
+        (stage.finish)(world, config, pipeline);
     }
-    #[cfg(feature = "rendering2d")]
-    acacia_render2d::apply_sort_settings(world, config);
     Ok(dropped)
 }
     };

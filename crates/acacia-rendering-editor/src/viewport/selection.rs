@@ -5,7 +5,6 @@ use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::framed_view_height;
-#[cfg(feature = "rendering2d")]
 use super::picking2d;
 
 /// The editor's canonical viewport selection accent (amber). Single source of
@@ -167,26 +166,15 @@ impl ViewportRenderer {
         Some((center, radius))
     }
 
-    #[cfg(feature = "rendering2d")]
     fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
         let corners = picking2d::sprite_corners(self, entity)?;
         let center = (corners[0] + corners[2]) * 0.5;
         Some((center.extend(0.0), corners[0].distance(corners[2]) * 0.5))
     }
 
-    #[cfg(not(feature = "rendering2d"))]
-    fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
-        let _ = entity;
-        None
-    }
-
     /// Centre the 2D view on `center` and, for known bounds, zoom it to show
     /// them as the 3D view frames them.
     fn frame_in_2d_view(&mut self, center: Vec3, radius: Option<f32>) {
-        self.seed_editor_camera_2d();
-        self.editor_camera_2d_position = center.truncate();
-        if let Some(radius) = radius {
-            self.editor_camera_2d_world_height = Some(framed_view_height(radius));
-        }
+        self.frame_editor_camera_2d(center.truncate(), radius.map(framed_view_height));
     }
 }

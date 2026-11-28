@@ -1,5 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use acacia_editor_host::world_view::view_2d::ViewBounds;
 use super::pixels::blend_pixel;
 
 const EDITOR_2D_GRID_TARGET_PX: f32 = 48.0;
@@ -14,7 +15,7 @@ $test_visibility fn draw_editor_2d_grid(
     frame: &mut [u8],
     width: u32,
     height: u32,
-    rect: acacia_render2d::Rect2,
+    rect: ViewBounds,
 ) {
     if width == 0 || height == 0 || rect.width() <= f32::EPSILON || rect.height() <= f32::EPSILON {
         return;

@@ -6,12 +6,9 @@ use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
-use glam::Vec2;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
-#[cfg(feature = "rendering2d")]
-use super::camera::spawn_editor_camera_2d;
 use super::camera::{
     EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, perspective_projection,
 };
@@ -19,6 +16,7 @@ use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
 use super::{PublishedFrames, ViewportGpuState, ViewportRenderer, gizmo, grid};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
+use acacia_editor_host::world_view::view_2d::WORLD_VIEW_2D;
 
 impl ViewportRenderer {
     /// Build the headless render app at the given size on the shared test GPU,
@@ -81,8 +79,10 @@ impl ViewportRenderer {
         app.world
             .add_component(camera, editor_camera.global_transform());
 
-        #[cfg(feature = "rendering2d")]
-        let editor_camera_2d = spawn_editor_camera_2d(&mut app);
+        let view_2d = WORLD_VIEW_2D
+            .iter()
+            .min_by_key(|provider| provider.package)
+            .map(|provider| (provider.create)(&mut app, EDITOR_CAMERA_CLEAR_COLOR));
 
         let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
         let grid_entity = grid::spawn_editor_grid(&mut app);
@@ -111,11 +111,8 @@ impl ViewportRenderer {
             probe: None,
             app,
             camera,
-            #[cfg(feature = "rendering2d")]
-            editor_camera_2d,
             editor_camera,
-            editor_camera_2d_position: Vec2::ZERO,
-            editor_camera_2d_world_height: None,
+            view_2d,
             screen_camera_preview_target: None,
             target,
             width,

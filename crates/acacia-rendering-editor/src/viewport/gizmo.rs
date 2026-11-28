@@ -105,7 +105,6 @@ impl ViewportRenderer {
     /// else the 3D editor camera's eye, look-at target and vertical FOV.
     #[doc(hidden)]
     fn gizmo_camera(&self) -> GizmoCamera {
-        #[cfg(feature = "rendering2d")]
         if let Some(rect) = self.editor_2d_view_rect() {
             return GizmoCamera::Flat {
                 rect,

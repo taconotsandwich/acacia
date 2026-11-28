@@ -213,8 +213,6 @@ editor-package-acacia-rendering2d = [
     "dep:acacia-render2d",
     "acacia-editor-manifest?/editor-package-acacia-rendering2d",
     "acacia-tween?/camera-2d",
-    "dep:acacia-rendering2d-editor",
-    "acacia-rendering2d-editor/host",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
@@ -374,7 +372,6 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"] }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", default-features = false, optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-manifest = { path = "../acacia-script-manifest" }

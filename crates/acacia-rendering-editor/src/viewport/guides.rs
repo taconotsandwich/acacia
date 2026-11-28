@@ -5,8 +5,6 @@ mod tests;
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_ecs::{Active, GlobalTransform3D};
-#[cfg(feature = "rendering2d")]
-use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
 
 use super::ViewportRenderer;
@@ -27,37 +25,17 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-
     $test_visibility fn draw_camera_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
-        #[cfg(feature = "rendering2d")]
-        if let Some(rect) = self.editor_2d_view_rect() {
-            let screen = ScreenSize {
-                width: self.width,
-                height: self.height,
-            };
-            let ppu = self
-                .app
-                .world
-                .get_resource::<acacia_render2d::PixelsPerUnit>()
-                .map(|ppu| *ppu)
-                .unwrap_or_default();
-            self.app
-                .world
-                .for_each_instance::<acacia_render2d::Camera2D>(Active, |entity, camera| {
-                    if entity == self.editor_camera_2d {
-                        return;
-                    }
-                    let position = self.camera2d_position(entity);
-                    let camera_rect =
-                        acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-                    let color = if Some(entity) == selected {
-                        EDITOR_GUIDE_CAMERA_SELECTED
-                    } else {
-                        EDITOR_GUIDE_CAMERA
-                    };
-                    self.draw_world_rect_2d(marks, rect, camera_rect, color);
-                });
+        if let (Some(rect), Some(view)) = (self.editor_2d_view_rect(), &self.view_2d) {
+            for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
+                let color = if Some(entity) == selected {
+                    EDITOR_GUIDE_CAMERA_SELECTED
+                } else {
+                    EDITOR_GUIDE_CAMERA
+                };
+                self.draw_world_rect_2d(marks, rect, camera_rect, color);
+            }
             return;
         }
 
