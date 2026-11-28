@@ -75,6 +75,12 @@ impl ViewportRenderer {
         painter.0
     }
 
+    /// The shapes the active editor tool last handed the view to draw.
+    #[doc(hidden)]
+    pub fn tool_shapes(&self) -> &[acacia_editor_host::viewport_contract::ToolShape] {
+        &self.tool_shapes
+    }
+
     pub fn probe(&mut self) -> WorldViewProbe {
         self.probe
             .get_or_insert_with(WorldViewProbe::default)

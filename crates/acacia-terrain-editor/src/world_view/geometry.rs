@@ -1,4 +1,7 @@
+//! Where a Terrain2D's shape mesh covers a World View point.
+
 use acacia_ecs::GlobalTransform2D;
+use acacia_terrain::terrain2d::{ShapeMesh, ShapeVertex};
 use glam::Vec2;
 
 /// Test whether `world_pt` lands in a triangle of a Terrain2D's `mesh`, its
@@ -7,14 +10,14 @@ use glam::Vec2;
 pub(super) fn terrain2d_world_hit(
     world_pt: Vec2,
     transform: &GlobalTransform2D,
-    mesh: &acacia_terrain::terrain2d::ShapeMesh,
+    mesh: &ShapeMesh,
 ) -> bool {
     let affine = transform.affine();
     if affine.matrix2.determinant().abs() < f32::EPSILON {
         return false;
     }
     let local = affine.inverse().transform_point2(world_pt);
-    let hits = |vertices: &[acacia_terrain::terrain2d::ShapeVertex], indices: &[u32]| {
+    let hits = |vertices: &[ShapeVertex], indices: &[u32]| {
         let corner = |index: u32| vertices.get(index as usize).map(|vertex| vertex.position);
         indices.as_chunks::<3>().0.iter().any(|&[a, b, c]| {
             match (corner(a), corner(b), corner(c)) {

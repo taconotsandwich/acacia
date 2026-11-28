@@ -1,23 +1,14 @@
 use super::*;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostResponse, EditorHostValue};
 use serde_json::{Value, json};
 
 impl ShapeTools {
-    fn request(&self, api: &str, arguments: Value) -> acacia_editor_protocol::EditorHostResponse {
+    fn request(&self, api: &str, arguments: Value) -> EditorHostResponse {
         let mut request = EditorHostRequest::new(api);
         for (name, value) in arguments.as_object().unwrap() {
             request = request.with_argument(name, EditorHostValue::from_json(value.clone()));
         }
-        let _scope = self.services.extension_scope();
-        self.services.dispatch(
-            &acacia_editor::host::EditorHost::new(),
-            crate::render_coordinator::tick::EditorSurfaceMetrics {
-                world: None,
-                asset_preview: None,
-                game_view: None,
-            },
-            &request,
-        )
+        self.thread.handle().dispatch(request)
     }
 
     fn selected(&self) -> Value {
@@ -32,9 +23,7 @@ impl ShapeTools {
 
 #[test]
 fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let original = square();
     let tools = ShapeTools::new(&original, false);
     tools.activate();
@@ -53,8 +42,9 @@ fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
     for (actual, expected) in tools.points()[..2].iter().zip(&original[..2]) {
         assert!(actual.position.distance(expected.position + delta) < 0.0001);
     }
-    assert!(tools.services.session().borrow_mut().undo().is_success());
-    tools.services.deliver_pending_editor_events();
+    // The session thread delivers the undo's editor events to the tool once
+    // the undo's turn ends.
+    assert!(tools.undo());
     tools.pointer(WorldPointerPhase::Down, Vec2::new(-1.1, 0.5));
     tools.pointer(WorldPointerPhase::Move, Vec2::new(1.1, 1.1));
     tools.pointer(WorldPointerPhase::Up, Vec2::new(1.1, 1.1));
@@ -63,9 +53,7 @@ fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
 
 #[test]
 fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let mut original = square();
     original[0].mode = ShapeTangentMode::Continuous;
     original[0].left_tangent = Vec2::new(-0.3, 0.0);
@@ -88,15 +76,13 @@ fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
             .dot(point.right_tangent.normalize())
             < -0.9999
     );
-    assert!(tools.services.session().borrow_mut().undo().is_success());
+    assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }
 
 #[test]
 fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indices() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let original = square();
     let tools = ShapeTools::new(&original, false);
     tools.activate();
@@ -120,26 +106,24 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
     );
     assert!(applied.is_success(), "{applied:?}");
     assert_eq!(tools.points()[1], point);
-    assert!(tools.services.session().borrow_mut().undo().is_success());
+    assert!(tools.undo());
     assert_eq!(tools.points(), original);
-    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    assert!(!tools.can_undo());
 }
 
 #[test]
 fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let original = square();
     let tools = ShapeTools::new(&original, false);
-    assert!(
-        tools
-            .services
+    let node = tools.node.clone();
+    assert!(tools.with(move |services| {
+        services
             .session()
             .borrow_mut()
-            .set_node_transform_2d(&tools.node, [0.2, 0.1], 0.5, [-0.5, 0.7])
+            .set_node_transform_2d(&node, [0.2, 0.1], 0.5, [-0.5, 0.7])
             .is_success()
-    );
+    }));
     tools.activate();
     let transform =
         glam::Affine2::from_scale_angle_translation(Vec2::new(-0.5, 0.7), 0.5, Vec2::new(0.2, 0.1));
@@ -158,24 +142,23 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
     );
     assert!(tools.points()[0].position.distance(destination) < 0.0001);
     assert!(
-        !tools.services.draw_extension_tool(),
+        !tools.with(|services| services.draw_extension_tool()),
         "drawing must not dispatch editor queries every frame"
     );
     assert!(
         tools
-            .services
-            .extension_tool_shapes()
+            .shapes
+            .lock()
+            .unwrap()
             .iter()
             .any(|shape| matches!(shape,
-        crate::viewport_contract::ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0))
+        ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0))
     );
 }
 
 #[test]
 fn open_creation_and_minimum_point_count() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let points = [
         ShapePoint::linear(Vec2::new(-0.75, 0.0)),
         ShapePoint::linear(Vec2::new(0.75, 0.0)),
@@ -186,11 +169,11 @@ fn open_creation_and_minimum_point_count() {
     tools.key("Delete");
     assert_eq!(tools.points(), points);
     tools
-        .services
-        .execute_extension_command("menu:Create/2D/Terrain 2D (Open)")
+        .with(|services| services.execute_extension_command("menu:Create/2D/Terrain 2D (Open)"))
         .unwrap();
-    let snapshot = tools.services.session().borrow().snapshot();
-    let created = snapshot
+    let frame = tools.thread.handle().read();
+    let created = frame
+        .snapshot
         .nodes
         .iter()
         .find(|node| node.id != tools.node)
@@ -198,15 +181,13 @@ fn open_creation_and_minimum_point_count() {
     let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
     assert!(terrain.is_open_ended);
     assert_eq!(terrain.points().len(), 2);
-    assert!(tools.services.session().borrow_mut().undo().is_success());
-    assert_eq!(tools.services.session().borrow().snapshot().nodes.len(), 1);
+    assert!(tools.undo());
+    assert_eq!(tools.thread.handle().read().snapshot.nodes.len(), 1);
 }
 
 #[test]
 fn point_drag_uses_the_world_viewport_snap_settings() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _turn = managed_session_turn();
     let original = square();
     let tools = ShapeTools::new(&original, false);
     let response = tools.request("Acacia.Editor.Viewports.Viewport.SnapSettings", json!({
@@ -218,6 +199,6 @@ fn point_drag_uses_the_world_viewport_snap_settings() {
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.61, -0.36));
     tools.pointer(WorldPointerPhase::Up, Vec2::new(-0.61, -0.36));
     assert_eq!(tools.points()[0].position, Vec2::new(-0.5, -0.25));
-    assert!(tools.services.session().borrow_mut().undo().is_success());
+    assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }

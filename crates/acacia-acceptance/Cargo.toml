@@ -46,7 +46,7 @@ world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-ed
 world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
 world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-tilemap2d-editor/world-view"]
 world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d"]
-world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-editor-host/editor-package-acacia-terrain2d"]
+world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-editor-host/editor-package-acacia-terrain2d", "acacia-terrain-editor/world-view"]
 world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/navigation3d-test-support", "acacia-editor-host/editor-package-acacia-navigation3d"]
 world-view-animation3d-tests = ["world-view-tests", "acacia-rendering-editor/animation3d-test-support", "acacia-editor-host/editor-package-acacia-animation3d"]
 world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support", "acacia-editor-host/editor-package-acacia-environment3d"]
@@ -71,11 +71,12 @@ import-worker-fixtures = [
     "dep:acacia-gpu-test-support",
     "dep:image",
 ]
-# The package editors' overlays, mounted in the editor shell through a live
-# editor host: the tilemap editor's palette and the terrain editor's point
-# overlay, which picks points through the 3D viewport. A feature of its own:
-# the package editors turn on the editor and UI packages, which the 3D tilemap
-# steps leave off, and the package editor steps leave off 3D tilemaps.
+# The package editors' overlays and tools, mounted in the editor shell through a
+# live editor host: the tilemap editor's palette, the terrain editor's point
+# overlay, which picks points through the 3D viewport, and its shape tool,
+# whose drawn shapes the World View reports. A feature of its own: the package
+# editors turn on the editor and UI packages, which the 3D tilemap steps leave
+# off, and the package editor steps leave off 3D tilemaps.
 shell-overlays = [
     "import-worker-fixtures",
     "acacia-rendering3d",
@@ -85,8 +86,11 @@ shell-overlays = [
     "dep:acacia-editor-ui",
     "dep:acacia-engine-packages",
     "acacia-terrain-editor/plugin",
+    "acacia-terrain-editor/host",
+    "acacia-terrain-editor/world-view",
     "acacia-tilemap-editor/plugin",
     "acacia-rendering-editor/host",
+    "acacia-rendering-editor/test-control",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
 ]

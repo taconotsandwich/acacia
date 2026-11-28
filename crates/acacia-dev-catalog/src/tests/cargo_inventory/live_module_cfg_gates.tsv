@@ -52,6 +52,7 @@ acacia-acceptance	integration	scripting_ffi_readback	all(+acacia-compute,+acacia
 acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	terrain_point_overlay	+shell-overlays
+acacia-acceptance	integration	terrain_shape_tool	+shell-overlays
 acacia-acceptance	integration	tilemap3d_physics3d	all(+acacia-physics3d,+acacia-tilemap3d)
 acacia-acceptance	integration	tilemap_navigation	all(+acacia-navigation2d,+acacia-tilemap)
 acacia-acceptance	integration	tilemap_palette	+shell-overlays

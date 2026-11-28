@@ -2171,7 +2171,6 @@ dependencies = [
  "acacia-profiler",
  "acacia-project",
  "acacia-render",
- "acacia-render2d",
  "acacia-render3d",
  "acacia-runtime",
  "acacia-script-cs",
@@ -2180,8 +2179,6 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-tools",
  "acacia-shader",
- "acacia-terrain",
- "acacia-terrain-editor",
  "acacia-tilemap",
  "acacia-tilemap-editor",
  "acacia-tween",
@@ -4953,10 +4950,15 @@ dependencies = [
 name = "acacia-terrain-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
+ "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",
+ "acacia-editor-host",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-render2d",
  "acacia-script-rs",
  "acacia-terrain",
  "glam 0.34.2",

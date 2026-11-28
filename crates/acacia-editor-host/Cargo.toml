@@ -191,7 +191,6 @@ editor-package-acacia-physics2d = [
     "acacia-editor-shaders/acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-tilemap?/physics-2d",
-    "acacia-terrain?/physics-2d",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
@@ -210,7 +209,6 @@ editor-package-acacia-rendering = [
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
     "acacia-editor-shaders/acacia-rendering2d",
-    "dep:acacia-render2d",
     "acacia-editor-manifest?/editor-package-acacia-rendering2d",
     "acacia-tween?/camera-2d",
 ]
@@ -237,11 +235,7 @@ editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor-shaders/acacia-terrain2d",
     "acacia-editor?/editor-package-acacia-terrain2d",
-    "dep:acacia-terrain",
-    "acacia-terrain/render-2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
-    "dep:acacia-terrain-editor",
-    "acacia-terrain-editor/host",
 ]
 editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
@@ -283,7 +277,6 @@ editor-package-acacia-ui = [
     "editor-package-acacia-window",
     "acacia-editor-shaders/acacia-ui",
     "acacia-editor?/editor-package-acacia-ui",
-    "acacia-render2d?/ui-integration",
     "acacia-editor-manifest?/editor-package-acacia-ui",
     "acacia-tween?/ui",
 ]
@@ -362,7 +355,6 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"] }
-acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
@@ -372,10 +364,6 @@ acacia-shader = { path = "../acacia-shader" }
 # The viewports draw with the editor's shader library, baked for the packages
 # this crate's package features and the composing editor build turn on.
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-# Links the terrain2d route handlers with the package, so the live editor answers
-# the routes its managed shape tool calls.
-acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 # Links the tilemap3d route handlers with the package, so the live editor answers
 # the routes its managed brush and tile data facade call.

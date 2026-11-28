@@ -12,10 +12,7 @@ mod app;
 mod navigation;
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",
-    any(
-        feature = "editor-package-acacia-animation2d",
-        feature = "editor-package-acacia-terrain2d"
-    )
+    feature = "editor-package-acacia-animation2d"
 ))]
 #[path = "viewport_world/render2d.rs"]
 mod render2d;

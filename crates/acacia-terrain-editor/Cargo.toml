@@ -31,11 +31,29 @@ host = [
     "dep:serde",
     "dep:serde_json",
 ]
+# What the package adds to the World View: its plugins, the shape profiles a
+# capture waits for, terrain picking and the 2D surface terrain draws on.
+world-view = [
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-loader",
+    "dep:acacia-render2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/render-2d",
+    "dep:glam",
+    "dep:linkme",
+]
 
 [dependencies]
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 glam = { workspace = true, optional = true }

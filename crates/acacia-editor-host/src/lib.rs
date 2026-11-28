@@ -1,8 +1,6 @@
 //! This crate holds the frontend-neutral editor runtime.
 
 // Links the package editors whose route handlers the live editor dispatches to.
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-extern crate acacia_terrain_editor;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 extern crate acacia_tilemap_editor;
 

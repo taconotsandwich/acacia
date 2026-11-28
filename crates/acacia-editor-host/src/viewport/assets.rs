@@ -32,54 +32,6 @@ fn count_assets<A: acacia_core::Asset>(
     }
 }
 
-/// Loads the shape profiles the world's Terrain2Ds name, and counts them
-/// until they load.
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-struct ShapeProfileAssets;
-
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-fn shape_profile_refs(world: &World) -> HashSet<AssetId> {
-    let mut profiles = HashSet::new();
-    world.for_each_instance::<acacia_terrain::terrain2d::Terrain2D>(
-        IncludeInactive,
-        |_, terrain| push_asset_id(&mut profiles, terrain.profile.id()),
-    );
-    profiles
-}
-
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-impl WorldViewExtension for ShapeProfileAssets {
-    fn preload_assets(&self, world: &World) {
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            for id in shape_profile_refs(world) {
-                server.load::<acacia_terrain::terrain2d::ShapeProfile>(id);
-            }
-        }
-    }
-
-    fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
-        let profiles = shape_profile_refs(world);
-        let mut status = WorldViewAssetStatus {
-            shape_profiles: profiles.len(),
-            ..Default::default()
-        };
-        count_assets::<acacia_terrain::terrain2d::ShapeProfile>(world, &profiles, &mut status);
-        status
-    }
-
-    fn startup_stats(&self, world: &World, stats: &mut ViewportDebugStats) {
-        self.asset_status(world).add_to_startup_stats(stats);
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static SHAPE_PROFILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
-    package: "acacia-terrain2d",
-    order: 30,
-    create: || Box::new(ShapeProfileAssets),
-};
-
 /// Loads the clips the world's Animator2Ds play, and counts them until they
 /// load.
 #[cfg(feature = "editor-package-acacia-animation2d")]
