@@ -1,6 +1,12 @@
 use super::*;
-use crate::systems::paint::tests::retained_collections::{
-    MARKUP, collection, fixture_with, item, record, settle, state_mut,
+use {
+    acacia_ui_draw::test_support::retained_collections::MARKUP,
+    acacia_ui_draw::test_support::retained_collections::collection,
+    acacia_ui_draw::test_support::retained_collections::fixture_with,
+    acacia_ui_draw::test_support::retained_collections::item,
+    acacia_ui_draw::test_support::retained_collections::record,
+    acacia_ui_draw::test_support::retained_collections::settle,
+    acacia_ui_draw::test_support::retained_collections::state_mut,
 };
 
 #[test]

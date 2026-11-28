@@ -3,8 +3,8 @@
 //! in.
 
 use crate::systems::input::tests::*;
-use crate::systems::paint::tests::*;
 use crate::systems::*;
+use acacia_ui_draw::test_support::*;
 use acacia_ui_mount::popup::UiPopupAnchor;
 use acacia_ui_mount::test_support::px_value;
 use acacia_ui_mount::test_support::systems::*;

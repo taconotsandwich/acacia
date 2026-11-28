@@ -55,7 +55,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                 });
             }
             acacia_ui_mount::systems::text::ui_font_asset_sync_system(&mut app.world);
-            acacia_ui::systems::ui_paint_system(&mut app.world);
+            acacia_ui_draw::ui_paint_system(&mut app.world);
             *world = app.world;
         },
     )

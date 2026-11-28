@@ -13,10 +13,9 @@ use acacia_ecs::World;
 use acacia_ui_mount::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
 use {
-    acacia_ui::systems::ui_paint_system,
-    acacia_ui_mount::systems::{
-        layout::ui_layout_system, style::ui_style_resolution_system, text::ui_text_shaping_system,
-    },
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system,
 };
 
 /// `text` in white 44px glyphs on the canvas's black, its left edge 4px in,

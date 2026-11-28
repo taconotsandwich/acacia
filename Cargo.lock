@@ -4859,6 +4859,7 @@ dependencies = [
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
+ "acacia-ui-draw",
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-shader-aot",
@@ -5502,6 +5503,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-core",
+ "acacia-ui-draw",
  "acacia-ui-ffi",
  "acacia-ui-layout",
  "acacia-ui-mount",
@@ -5512,10 +5514,8 @@ dependencies = [
  "acacia-window",
  "cssparser",
  "glam 0.34.2",
- "lyon_tessellation",
  "postcard",
  "serde",
- "svgtypes",
  "taffy",
  "tracing",
  "tracing-subscriber",
@@ -5578,6 +5578,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-ui-draw"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-image",
+ "acacia-loader",
+ "acacia-ui-api",
+ "acacia-ui-core",
+ "acacia-ui-layout",
+ "acacia-ui-mount",
+ "acacia-ui-paint",
+ "acacia-ui-style",
+ "acacia-ui-text",
+ "acacia-window",
+ "lyon_tessellation",
+ "svgtypes",
+ "taffy",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-ui-editor"
 version = "0.1.0"
 dependencies = [
@@ -5605,6 +5627,7 @@ dependencies = [
  "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-core",
+ "acacia-ui-draw",
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-script",

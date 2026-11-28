@@ -1,8 +1,12 @@
 use super::*;
-use crate::systems::paint::tests::retained_collections::{
-    fixture, item, replace_oldest, settle, state_mut,
-};
 use acacia_ui_mount::test_support::{Work, take};
+use {
+    acacia_ui_draw::test_support::retained_collections::fixture,
+    acacia_ui_draw::test_support::retained_collections::item,
+    acacia_ui_draw::test_support::retained_collections::replace_oldest,
+    acacia_ui_draw::test_support::retained_collections::settle,
+    acacia_ui_draw::test_support::retained_collections::state_mut,
+};
 
 #[path = "retained_collections/recycle.rs"]
 mod recycle;

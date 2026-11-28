@@ -215,6 +215,7 @@ members = [
     "crates/acacia-ui",
     "crates/acacia-ui-mount",
     "crates/acacia-ui-script",
+    "crates/acacia-ui-draw",
     "crates/acacia-ui-ffi",
     "crates/acacia",
     "crates/acacia-light3d",

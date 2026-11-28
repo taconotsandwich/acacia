@@ -16,7 +16,14 @@ use acacia_ui_mount::canvas_state::UiFontAssets;
 use acacia_ui_mount::geometry_cache::NodeGeometry;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use crate::plugin::UiPlugin;
-use {acacia_ui_mount::systems::{canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc, ui_canvas_sync_system}, layout::ui_layout_system, style::ui_style_resolution_system}, crate::systems::ui_paint_system};
+use {
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
+    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_draw::ui_paint_system,
+};
 use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
 
 #[test]

@@ -7,7 +7,7 @@ mod scene_readiness;
 
 fn frame(world: &mut acacia_ecs::World) {
     acacia_ui_mount::systems::text::ui_font_asset_sync_system(world);
-    crate::systems::ui_paint_system(world);
+    acacia_ui_draw::ui_paint_system(world);
 }
 
 #[test]

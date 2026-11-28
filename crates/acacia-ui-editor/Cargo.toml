@@ -70,6 +70,7 @@ uuid.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+acacia-ui-draw = { path = "../acacia-ui-draw" }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

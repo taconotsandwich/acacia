@@ -67,9 +67,9 @@ pub(super) fn vector_paths() {
 }
 
 pub(super) fn draw_lists() {
-    paint::tests::draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
-    paint::tests::draw_list::draw_list_text_follows_the_element_font();
-    paint::tests::draw_list::an_empty_list_clears_what_the_element_drew();
+    acacia_ui_draw::test_support::draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
+    acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
+    acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
     acacia_ui_mount::test_support::systems::draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
 }
 

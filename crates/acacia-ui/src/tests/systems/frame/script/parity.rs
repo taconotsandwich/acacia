@@ -88,12 +88,12 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     });
     frame(&mut world);
     served(&world, replaced);
-    crate::systems::ui_paint_system(&mut world);
+    acacia_ui_draw::ui_paint_system(&mut world);
     let closed = world.resource::<UiDrawList>().rect_instances.len();
     let opened = queue(&mut world, |commands| commands.open_popup(pick, None));
     frame(&mut world);
     served(&world, opened);
-    crate::systems::ui_paint_system(&mut world);
+    acacia_ui_draw::ui_paint_system(&mut world);
     assert!(
         world.resource::<UiDrawList>().rect_instances.len() > closed,
         "the open projected option contributes its background"
