@@ -59,10 +59,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
     ),
     (
-        "crates/acacia-editor-host/src/tests/viewport/mod.rs",
-        "world_view_contributions::tests::picking2d_geometry_is_split_from_picker_orchestration",
-    ),
-    (
         "crates/acacia-editor/src/tests/host/descriptors.rs",
         "host::tests::descriptors::command_host_values_are_split_from_snapshot_values",
     ),
@@ -429,6 +425,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
+    ),
+    (
+        "crates/acacia-tilemap2d-editor/src/tests/world_view/geometry.rs",
+        "world_view::geometry::tests::tile_geometry_is_split_from_picker_orchestration",
     ),
     (
         "crates/acacia-timeline-editor/src/tests/project/structure.rs",

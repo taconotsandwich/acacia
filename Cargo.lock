@@ -178,6 +178,7 @@ dependencies = [
  "acacia-test",
  "acacia-tilemap",
  "acacia-tilemap-editor",
+ "acacia-tilemap2d-editor",
  "acacia-timeline-editor",
  "acacia-tween",
  "acacia-ui",
@@ -5243,6 +5244,19 @@ dependencies = [
 [[package]]
 name = "acacia-tilemap2d-editor"
 version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-tilemap",
+ "glam 0.34.2",
+ "linkme",
+]
 
 [[package]]
 name = "acacia-tilemap3d-ffi"

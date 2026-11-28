@@ -4,10 +4,6 @@ use crate::world_view::extensions::{
 };
 use acacia_ecs::IncludeInactive;
 
-#[cfg(feature = "editor-package-acacia-tilemap")]
-#[path = "profiler/tiles.rs"]
-mod tiles;
-
 /// Counts the World View's 2D transforms, its fullscreen pipeline and how
 /// the assets of its world load.
 struct StatsExtension;

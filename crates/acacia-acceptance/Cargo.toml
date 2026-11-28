@@ -44,7 +44,7 @@ acacia-navigation = [
 ]
 world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
 world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
-world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-editor-host/editor-package-acacia-tilemap"]
+world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-tilemap2d-editor/world-view"]
 world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d"]
 world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-editor-host/editor-package-acacia-terrain2d"]
 world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/navigation3d-test-support", "acacia-editor-host/editor-package-acacia-navigation3d"]
@@ -650,6 +650,7 @@ acacia-input-editor = { path = "../acacia-input-editor", optional = true }
 acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
 acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-behavior = { path = "../acacia-behavior", features = ["inspection"], optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }

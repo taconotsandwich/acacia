@@ -127,61 +127,6 @@ static ANIMATION_CLIP_ASSETS: WorldViewExtensionProvider = WorldViewExtensionPro
     create: || Box::new(AnimationClipAssets),
 };
 
-/// Loads the tilesets and cell data the world's Tilemap2Ds name, and counts
-/// them until they load.
-#[cfg(feature = "editor-package-acacia-tilemap")]
-struct TileAssets;
-
-#[cfg(feature = "editor-package-acacia-tilemap")]
-fn tile_refs(world: &World) -> (HashSet<AssetId>, HashSet<AssetId>) {
-    let mut tilesets = HashSet::new();
-    let mut tile_data = HashSet::new();
-    world.for_each_instance::<acacia_tilemap::Tilemap2D>(IncludeInactive, |_, tilemap| {
-        push_asset_id(&mut tilesets, tilemap.tileset().id());
-        push_asset_id(&mut tile_data, tilemap.tile_data().id());
-    });
-    (tilesets, tile_data)
-}
-
-#[cfg(feature = "editor-package-acacia-tilemap")]
-impl WorldViewExtension for TileAssets {
-    fn preload_assets(&self, world: &World) {
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            let (tilesets, tile_data) = tile_refs(world);
-            for id in tilesets {
-                server.load::<acacia_tilemap::Tileset>(id);
-            }
-            for id in tile_data {
-                server.load::<acacia_tilemap::TileData>(id);
-            }
-        }
-    }
-
-    fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
-        let (tilesets, tile_data) = tile_refs(world);
-        let mut status = WorldViewAssetStatus {
-            tilesets: tilesets.len(),
-            tile_data: tile_data.len(),
-            ..Default::default()
-        };
-        count_assets::<acacia_tilemap::Tileset>(world, &tilesets, &mut status);
-        count_assets::<acacia_tilemap::TileData>(world, &tile_data, &mut status);
-        status
-    }
-
-    fn startup_stats(&self, world: &World, stats: &mut ViewportDebugStats) {
-        self.asset_status(world).add_to_startup_stats(stats);
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-tilemap")]
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static TILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
-    package: "acacia-tilemap",
-    order: 30,
-    create: || Box::new(TileAssets),
-};
-
 /// Counts the tilesets and cell data the world's `Tilemap3D`s reference: a
 /// capture waits for them like for any tile asset.
 #[cfg(feature = "editor-package-acacia-tilemap3d")]

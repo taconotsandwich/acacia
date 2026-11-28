@@ -19,9 +19,6 @@ mod navigation;
 ))]
 #[path = "viewport_world/render2d.rs"]
 mod render2d;
-#[cfg(feature = "editor-package-acacia-tilemap")]
-#[path = "viewport_world/tilemap.rs"]
-mod tilemap;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 #[path = "viewport_world/tilemap3d.rs"]
 mod tilemap3d;

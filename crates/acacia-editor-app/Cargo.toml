@@ -396,6 +396,7 @@ editor-package-acacia-tilemap = [
     "acacia-editor-runtime/editor-package-acacia-tilemap",
     "acacia-editor-ui?/editor-package-acacia-tilemap",
     "acacia-editor-shaders/acacia-tilemap",
+    "acacia-tilemap2d-editor/world-view",
     "dep:acacia-tilemap2d-editor",
 ]
 editor-package-acacia-compute = [

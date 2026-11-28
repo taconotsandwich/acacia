@@ -3,16 +3,15 @@
 use acacia_app::App;
 use acacia_core::Resource;
 use acacia_ecs::{IncludeInactive, Phase, World};
+use acacia_editor_host::viewport_contract::ViewportDebugStats;
+use acacia_editor_host::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+};
 use acacia_gpu::TextureStore;
 use acacia_loader::AssetServer;
 use acacia_render::RenderOutputPreparers;
 use acacia_render2d::camera_selection::{Render2DView, render2d_view};
 use acacia_tilemap::{Tilemap2D, TilemapPreparedFrame, TilemapRenderResources, Tileset};
-
-use crate::viewport_contract::ViewportDebugStats;
-use crate::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
-};
 
 /// What the 2D cameras' tilemap output prepared this frame.
 #[derive(Default)]

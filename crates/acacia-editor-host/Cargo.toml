@@ -262,7 +262,6 @@ editor-package-acacia-tilemap3d = [
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
     "acacia-editor-shaders/acacia-tilemap",
-    "dep:acacia-tilemap",
     "acacia-editor-manifest?/editor-package-acacia-tilemap",
 ]
 editor-package-acacia-timeline = [
