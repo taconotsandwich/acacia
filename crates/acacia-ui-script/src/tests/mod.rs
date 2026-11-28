@@ -2,7 +2,7 @@
 // The script-facing presentation surface, without a frame
 //
 // A test that runs the frame a script is scheduled in reaches input and
-// paint, so it lives with the frame harness, in `systems::frame_tests`. These
+// paint, so it lives with the frame harness. These
 // drive one pass or one proxy by hand and reach neither. The helpers both
 // sides use are here.
 // -----------------------------------------------------------------------

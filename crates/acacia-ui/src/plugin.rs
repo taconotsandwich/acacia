@@ -26,8 +26,8 @@ use acacia_ui_script::{
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
-    crate::systems::UiPointerCapture, crate::systems::ui_accessibility_action_system,
-    crate::systems::ui_input_system, acacia_ui_draw::ui_paint_system,
+    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture,
+    acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_input_system,
     acacia_ui_mount::systems::UiFrameContext,
     acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::animation::ui_animation_system,

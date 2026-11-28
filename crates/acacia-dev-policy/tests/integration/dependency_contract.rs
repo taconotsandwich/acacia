@@ -178,6 +178,7 @@ fn runtime_facing_crates_exclude_the_editor() {
         "acacia-ui-mount",
         "acacia-ui-script",
         "acacia-ui-draw",
+        "acacia-ui-input",
     ] {
         let root = workspace_member(metadata, crate_name);
         let package = metadata

@@ -233,6 +233,7 @@ _lint-runtime *args:
         -p acacia-ui-mount \
         -p acacia-ui-script \
         -p acacia-ui-draw \
+        -p acacia-ui-input \
         -p acacia-ui-ffi \
         -p acacia-ui-api \
         -p acacia-ui-authoring \

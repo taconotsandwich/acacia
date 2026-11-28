@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_ui::systems::ui_input_system;
+use acacia_ui_input::ui_input_system;
 use acacia_ui_mount::{UiDocumentStore, systems::*};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 

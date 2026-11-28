@@ -1,0 +1,32 @@
+[package]
+name = "acacia-ui-input"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = ["acacia-ui-mount/test-support"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-image = { path = "../acacia-image", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-controls = { path = "../acacia-ui-controls" }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-window = { path = "../acacia-window" }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
+acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
+
+[lints]
+workspace = true

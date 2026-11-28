@@ -3,7 +3,6 @@
 pub mod canvas_serde;
 pub mod plugin;
 mod scene_assets;
-pub mod systems;
 mod text_renderer_descriptor;
 pub use text_renderer_descriptor::register_text_renderer_descriptor;
 
@@ -80,12 +79,13 @@ pub use acacia_ui_style::{
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use plugin::UiPlugin;
 pub use {
-    crate::systems::UiPointerCapture,
-    acacia_ui_mount::systems::{
-        focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind},
-        hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window},
-        style::UiMediaPreferences,
-    },
+    acacia_ui_input::UiPointerCapture, acacia_ui_mount::systems::focus::UiFocusModality,
+    acacia_ui_mount::systems::focus::UiFocusScopeFrame,
+    acacia_ui_mount::systems::focus::UiFocusScopeKind,
+    acacia_ui_mount::systems::hit_test::canvas_position_from_window,
+    acacia_ui_mount::systems::hit_test::hit_test_canvas_at,
+    acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window,
+    acacia_ui_mount::systems::style::UiMediaPreferences,
 };
 
 #[cfg(test)]
@@ -94,3 +94,7 @@ mod tests;
 
 pub use acacia_ui_mount::TextRenderer;
 pub use acacia_ui_script::execute_presentation_message;
+
+#[cfg(test)]
+#[path = "tests/lib/frame/mod.rs"]
+mod frame_tests;

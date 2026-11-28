@@ -190,6 +190,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-editor",
+ "acacia-ui-input",
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-script",
@@ -3033,6 +3034,7 @@ dependencies = [
  "acacia-test-host",
  "acacia-ui",
  "acacia-ui-compiler",
+ "acacia-ui-input",
  "acacia-ui-mount",
  "acacia-window",
  "linkme",
@@ -5125,9 +5127,9 @@ dependencies = [
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-test",
- "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
+ "acacia-ui-input",
  "acacia-ui-mount",
  "acacia-ui-script",
  "acacia-window",
@@ -5501,10 +5503,10 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-ui-api",
  "acacia-ui-compiler",
- "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-draw",
  "acacia-ui-ffi",
+ "acacia-ui-input",
  "acacia-ui-layout",
  "acacia-ui-mount",
  "acacia-ui-paint",
@@ -5513,8 +5515,6 @@ dependencies = [
  "acacia-ui-text",
  "acacia-window",
  "cssparser",
- "glam 0.34.2",
- "postcard",
  "serde",
  "taffy",
  "tracing",
@@ -5680,6 +5680,26 @@ dependencies = [
  "tracing",
  "usvg",
  "uuid",
+]
+
+[[package]]
+name = "acacia-ui-input"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-image",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-ui-api",
+ "acacia-ui-controls",
+ "acacia-ui-layout",
+ "acacia-ui-mount",
+ "acacia-ui-paint",
+ "acacia-ui-style",
+ "acacia-ui-text",
+ "acacia-window",
 ]
 
 [[package]]

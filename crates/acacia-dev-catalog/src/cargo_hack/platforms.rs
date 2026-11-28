@@ -271,6 +271,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ui-mount"
         | "acacia-ui-script"
         | "acacia-ui-draw"
+        | "acacia-ui-input"
         | "acacia-ui-ffi"
         | "acacia-ui-api"
         | "acacia-ui-controls"

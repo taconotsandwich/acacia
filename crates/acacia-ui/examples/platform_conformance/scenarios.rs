@@ -394,7 +394,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .app
                 .world
-                .resource::<acacia_ui::UiPointerCapture>()
+                .resource::<acacia_ui_input::UiPointerCapture>()
                 .bound_on(SECONDARY)
                 .any(|(id, canvas, _)| {
                     id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary
@@ -406,7 +406,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .app
                 .world
-                .resource::<acacia_ui::UiPointerCapture>()
+                .resource::<acacia_ui_input::UiPointerCapture>()
                 .bound_on(SECONDARY)
                 .next()
                 .is_none()
