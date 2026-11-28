@@ -399,11 +399,13 @@ _lint-editor *args:
         --features acacia-animation3d-editor/shell \
         --features acacia-audio-session-editor/runtime \
         --features acacia-audio-session-editor/shell \
+        --features acacia-audio-session-editor/tweening \
         --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
         --features acacia-rendering3d-editor/runtime \
+        --features acacia-rendering3d-editor/tweening \
         --features acacia-rendering-editor/runtime \
         --features acacia-acceptance/world-view-tests \
         --features acacia-acceptance/world-view-rendering2d-tests \
@@ -420,6 +422,7 @@ _lint-editor *args:
         --features acacia-tilemap-editor/host \
         --features acacia-tilemap-editor/world-view \
         --features acacia-timeline-editor/shell \
+        --features acacia-tweening-editor/host \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

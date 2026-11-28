@@ -27,6 +27,8 @@ pub mod model_thumbnails;
 mod primitive_meshes;
 #[cfg(any(feature = "runtime", feature = "world-view"))]
 mod projection;
+#[cfg(feature = "tweening")]
+mod tween_preview;
 #[cfg(feature = "host")]
 mod world_transform_3d;
 #[cfg(feature = "world-view")]

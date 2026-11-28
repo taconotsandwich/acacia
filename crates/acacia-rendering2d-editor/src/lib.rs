@@ -7,6 +7,8 @@
 
 #[cfg(feature = "runtime")]
 mod camera_status;
+#[cfg(feature = "tweening")]
+mod tween_preview;
 #[cfg(feature = "host")]
 mod world_transform;
 #[cfg(feature = "world-view")]

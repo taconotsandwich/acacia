@@ -45,8 +45,7 @@ pub mod surfaces;
 pub mod tick;
 mod timeline;
 pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
-#[cfg(feature = "editor-package-acacia-tweening")]
-mod tween;
+mod frame_preview;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct TimelineScrubState {
@@ -89,8 +88,9 @@ struct RenderState {
     /// The loaded editor code's gizmo drawers, run for each edit-mode frame
     /// the Viewport renders.
     extension_gizmos: Option<gizmos::ExtensionGizmos>,
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    tween_preview_active: bool,
+    /// Whether a package editor's frame override draws the scene and game
+    /// views, such as a sampled tween.
+    frame_preview_active: bool,
 }
 
 impl RenderCoordinator {
@@ -111,8 +111,7 @@ impl RenderCoordinator {
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
                 extension_gizmos: None,
-                #[cfg(feature = "editor-package-acacia-tweening")]
-                tween_preview_active: false,
+                frame_preview_active: false,
             }))),
         }
     }
@@ -312,8 +311,7 @@ impl RenderCoordinator {
     }
 
     pub fn clear_timeline_scrub(&self) {
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        self.end_tween_preview();
+        self.end_frame_preview();
         self.state_mut().timeline_scrub.end();
     }
 

@@ -395,7 +395,7 @@ impl Timeline {
 fn finish_scrub(session: &SessionHandle) -> Result<(), String> {
     let error = session
         .with_services(|services| {
-            if services.render().end_tween_preview() {
+            if services.render().end_frame_preview() {
                 return None;
             }
             services

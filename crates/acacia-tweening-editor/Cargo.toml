@@ -9,19 +9,38 @@ publish = false
 # a tween, linked into the editor and run for projects that enable the
 # package.
 
+[features]
+# The preview's frames in the editor host's World View.
+host = ["dep:acacia-app", "dep:acacia-editor-host", "dep:thiserror"]
+
 [dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
-acacia-tween = { path = "../acacia-tween" }
+acacia-tween = { path = "../acacia-tween", features = ["ui"] }
+acacia-ui = { path = "../acacia-ui" }
 glam.workspace = true
 linkme.workspace = true
 serde_json.workspace = true
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-tweening", "test-support", "import-worker-fixtures"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+# The frame preview tests sample a 3D transform target.
+acacia-tween = { path = "../acacia-tween", features = ["dimension-3d"] }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-window = { path = "../acacia-window" }
 tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]
 
 [lints]
 workspace = true

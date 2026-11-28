@@ -472,6 +472,10 @@ editor-package-acacia-tweening = [
     "acacia-editor-runtime/editor-package-acacia-tweening",
     "acacia-editor-ui?/editor-package-acacia-tweening",
     "acacia-editor-shaders/acacia-tweening",
+    "acacia-tweening-editor/host",
+    "acacia-rendering2d-editor?/tweening",
+    "acacia-rendering3d-editor?/tweening",
+    "acacia-audio-session-editor?/tweening",
     "dep:acacia-tweening-editor",
 ]
 editor-package-acacia-networking = [

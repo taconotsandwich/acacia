@@ -261,7 +261,7 @@ fast-play-child-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child,editor-dotnet")]
 fast-editor-host-tests: import-fixture-worker editor-play-child-fixture editor-managed-declarations
-    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --test integration --locked
+    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --locked
 
 # managed source ownership regression tests
 [private, group("fast")]

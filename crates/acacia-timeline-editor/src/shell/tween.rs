@@ -179,16 +179,20 @@ pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Resu
         .with_services(move |services| {
             let session = services.session().borrow();
             let (clip, bindings) = session.tween_preview_request(&revision)?;
-            services
-                .render()
-                .preview_tween(&session, &clip, &bindings, time)
+            acacia_tweening_editor::tween_preview::frame::preview(
+                services.render(),
+                &session,
+                &clip,
+                &bindings,
+                time,
+            )
         })
         .unwrap_or_else(|| Err("The editor services are unavailable.".into()))
 }
 pub(super) fn stop(session: &SessionHandle) -> Result<(), String> {
     session
         .with_services(|services| {
-            services.render().end_tween_preview();
+            services.render().end_frame_preview();
         })
         .ok_or_else(|| "The editor services are unavailable.".into())
 }

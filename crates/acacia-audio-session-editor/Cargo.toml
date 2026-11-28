@@ -34,6 +34,14 @@ runtime = [
     "dep:linkme",
     "dep:tracing",
 ]
+# The tween preview's binding of the audio voice a node plays.
+tweening = [
+    "dep:acacia-ecs",
+    "dep:acacia-tween",
+    "acacia-tween/audio",
+    "dep:acacia-tweening-editor",
+    "dep:linkme",
+]
 benchmarks = ["shell", "dep:acacia-benchmark-support"]
 
 [dependencies]
@@ -49,6 +57,8 @@ acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = 
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 base64 = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
 serde.workspace = true

@@ -2,14 +2,35 @@ use std::collections::HashSet;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-pub use acacia_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
 use acacia_tween::target::TransformProperty;
 use acacia_tween::{
     TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType, TweenValueKind,
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-mod adapters;
+use super::{TweenPreviewBinding, TweenPreviewTarget};
+
+/// A package's binding of the preview targets whose values its engine crate
+/// owns: a camera's projection, an audio voice, a renderer's material.
+pub struct TweenPreviewAdapter {
+    /// The package whose editor registers the adapter.
+    pub package: &'static str,
+    /// Bind `target` on `entity` under `name`, or `None` when the target is
+    /// not one this package owns.
+    pub bind: Bind,
+}
+
+type Bind = fn(
+    &World,
+    &mut TweenBindings,
+    &str,
+    &TweenPreviewTarget,
+    Entity,
+) -> Option<Result<(), TweenError>>;
+
+/// The preview target bindings of each linked package editor.
+#[linkme::distributed_slice]
+pub static TWEEN_PREVIEW_ADAPTERS: [TweenPreviewAdapter];
 
 pub fn resolve_bindings(
     world: &World,
@@ -99,7 +120,50 @@ fn bind(
                 TweenValueKind::Color => component!(acacia_tween::TweenColor),
             };
         }
-        target => adapters::bind(world, bindings, &binding.name, target, entity)?,
+        TweenPreviewTarget::Ui {
+            element,
+            property,
+            kind,
+        } => {
+            let name = binding.name.as_str();
+            let store = world
+                .get_resource::<acacia_ui::UiDocumentStore>()
+                .ok_or(TweenError::MissingBinding)?;
+            let document = store.get(entity).ok_or(TweenError::MissingBinding)?;
+            let element = document
+                .element_handle(element)
+                .ok_or(TweenError::MissingBinding)?;
+            let property = acacia_ui::longhand_id(property).ok_or(TweenError::MissingBinding)?;
+            match kind {
+                TweenValueKind::Scalar => {
+                    bindings
+                        .bind_target(name, TweenTarget::ui_float(entity, element, property)?)?;
+                }
+                TweenValueKind::Vector2 => {
+                    bindings
+                        .bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
+                }
+                TweenValueKind::Vector4 => {
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<Vec4>::ui_color(entity, element, property)?,
+                    )?;
+                }
+                TweenValueKind::Color => {
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<acacia_tween::TweenColor>::ui_color(
+                            entity, element, property,
+                        )?,
+                    )?;
+                }
+                _ => return Err(TweenError::TypeMismatch),
+            }
+        }
+        target => TWEEN_PREVIEW_ADAPTERS
+            .iter()
+            .find_map(|adapter| (adapter.bind)(world, bindings, &binding.name, target, entity))
+            .unwrap_or(Err(TweenError::MissingBinding))?,
     }
     Ok(())
 }

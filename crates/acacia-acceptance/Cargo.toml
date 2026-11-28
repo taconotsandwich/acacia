@@ -42,7 +42,7 @@ acacia-navigation = [
     "acacia?/acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
 ]
-world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support"]
+world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support", "acacia-tweening-editor?/host"]
 world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
 world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-tilemap2d-editor/world-view"]
 world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-editor-host/editor-package-acacia-tilemap3d", "acacia-tilemap-editor/world-view"]
@@ -532,6 +532,7 @@ acacia-tweening = [
     "acacia-editor-shaders?/acacia-tweening",
     "dep:acacia-tween",
     "acacia-editor-host?/editor-package-acacia-tweening",
+    "dep:acacia-tweening-editor",
 ]
 acacia-cameras = [
     "acacia-core",
@@ -730,6 +731,7 @@ acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", optional = true }

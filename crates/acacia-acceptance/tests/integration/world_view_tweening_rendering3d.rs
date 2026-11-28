@@ -2,14 +2,12 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::time::Duration;
 
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_editor_host::{
-    tween_preview::{self, TweenPreviewBinding, TweenPreviewTarget},
-    world_view::WorldView,
-};
+use acacia_editor_host::world_view::WorldView;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeMarker, TransformData3D};
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
 use acacia_tween::{TweenBinding, TweenClip, TweenTarget, TweenValueKind};
+use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget, frame};
 use glam::Vec4;
 
 #[test]
@@ -94,8 +92,8 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
             kind: TweenValueKind::Vector4,
         },
     }];
-    tween_preview::show(&mut renderer, &clip, &bindings, 1.).unwrap();
-    assert!(tween_preview::show(&mut renderer, &clip, &bindings, f64::NAN).is_err());
+    frame::show(&mut renderer, &clip, &bindings, 1.).unwrap();
+    assert!(frame::show(&mut renderer, &clip, &bindings, f64::NAN).is_err());
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
@@ -134,7 +132,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
             .all(|pixel| pixel[0] > pixel[1]),
         "ending preview must restore the rendered frame"
     );
-    tween_preview::show(&mut renderer, &clip, &bindings, 0.5).unwrap();
+    frame::show(&mut renderer, &clip, &bindings, 0.5).unwrap();
     renderer.reload_runtime_world(&scene).unwrap();
     assert!(
         !renderer.clear_frame_override(),

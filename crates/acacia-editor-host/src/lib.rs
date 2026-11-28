@@ -68,11 +68,6 @@ pub mod snapshot_queries;
 pub mod startup;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod thumbnails;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-tweening"
-))]
-pub mod tween_preview;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
 #[cfg(feature = "editor-package-acacia-editor")]

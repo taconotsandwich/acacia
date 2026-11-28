@@ -210,7 +210,6 @@ editor-package-acacia-terrain3d = [
     "acacia-editor-manifest?/editor-package-acacia-terrain3d",
 ]
 editor-package-acacia-tweening = [
-    "dep:acacia-tween",
     "acacia-import/acacia-tweening",
     "acacia-editor-manifest?/editor-package-acacia-tweening",
 ]
@@ -279,7 +278,6 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
-acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 # The authoring surface the project's import compiles against; the package
 # features select its fragments through `acacia-import`.

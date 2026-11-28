@@ -31,6 +31,8 @@ world-view = [
 ]
 # The frame an Animator2D shows, which sprite picking resolves.
 animation2d = ["world-view", "dep:acacia-animation2d"]
+# The tween preview's binding of a 2D camera's projection.
+tweening = ["dep:acacia-tween", "acacia-tween/camera-2d", "dep:acacia-tweening-editor"]
 
 [dependencies]
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
@@ -46,6 +48,8 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 glam = { workspace = true, optional = true }
 linkme.workspace = true
 

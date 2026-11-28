@@ -47,6 +47,15 @@ world-view = [
     "acacia-render/immediate",
     "dep:glam",
 ]
+# The tween preview's binding of a 3D camera's projection and a renderer's
+# material parameters.
+tweening = [
+    "dep:acacia-tween",
+    "acacia-tween/camera-3d",
+    "acacia-tween/material",
+    "dep:acacia-tweening-editor",
+    "dep:glam",
+]
 # The editor viewport a project test captures of a 3D world.
 project-tests = [
     "world-view",
@@ -86,6 +95,8 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 criterion = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }

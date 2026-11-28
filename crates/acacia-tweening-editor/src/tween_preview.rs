@@ -1,4 +1,12 @@
+//! The scene preview of a tween: which node and property each of its
+//! targets drives, the bindings resolved against a world, and with the host
+//! feature the frames a World View draws with the tween sampled.
+
 use acacia_tween::{TweenValueKind, target::TransformProperty};
+
+pub mod bindings;
+#[cfg(feature = "host")]
+pub mod frame;
 
 /// Session-owned binding for an editor preview. This is not serialized into a clip.
 #[derive(Clone, Debug)]

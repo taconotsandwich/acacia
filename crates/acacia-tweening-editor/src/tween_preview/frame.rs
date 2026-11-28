@@ -2,12 +2,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_app::{App, TickPanic};
 use acacia_ecs::{FrameExecution, World};
+use acacia_editor::session::EditorSession;
+use acacia_editor_host::render_coordinator::RenderCoordinator;
+use acacia_editor_host::world_view::{FrameOverride, FrameOverrideError, WorldView};
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPreview};
 
-use crate::world_view::{FrameOverride, FrameOverrideError, WorldView};
-
-mod bindings;
-pub use bindings::{TweenPreviewBinding, TweenPreviewTarget, resolve_bindings};
+use super::bindings::resolve_bindings;
+use super::{TweenPreviewBinding, TweenPreviewTarget};
 
 /// A viewport's sample request, containing no borrowed world or sampled values.
 /// Every render uses the native restoration guard for exactly that frame.
@@ -83,6 +84,22 @@ impl TweenFramePreview {
     }
 }
 
+/// Show `clip` at `seconds` in the scene and game views, its targets
+/// bound by `bindings`, over the session's world, until the render
+/// coordinator ends the frame preview.
+pub fn preview(
+    render: &RenderCoordinator,
+    session: &EditorSession,
+    clip: &TweenClip,
+    bindings: &[TweenPreviewBinding],
+    seconds: f64,
+) -> Result<(), String> {
+    if !seconds.is_finite() || seconds < 0. {
+        return Err("Preview time must be finite and nonnegative".into());
+    }
+    render.preview_frame(session, &mut |view| show(view, clip, bindings, seconds))
+}
+
 /// Draw `view`'s frames with `clip` sampled at `position` over its world,
 /// until the view's frame override is cleared.
 pub fn show(
@@ -132,5 +149,5 @@ fn refresh_derived(world: &mut World) {
 }
 
 #[cfg(test)]
-#[path = "tests/tween_preview/mod.rs"]
+#[path = "../tests/tween_preview/frame.rs"]
 mod tests;

@@ -8,6 +8,8 @@ pub mod live;
 pub mod output;
 #[cfg(feature = "runtime")]
 mod play;
+#[cfg(feature = "tweening")]
+mod tween_preview;
 #[cfg(all(feature = "shell", any(test, feature = "benchmarks")))]
 #[doc(hidden)]
 pub mod workloads;

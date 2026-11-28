@@ -27,7 +27,7 @@ explicit	breadth.acacia-audio-monitor-editor	Audio monitor editor unit breadth t
 explicit	breadth.acacia-audio-monitor-editor.doc	Audio monitor editor doctests	acacia-audio-monitor-editor	test|-p|acacia-audio-monitor-editor|--doc	doc:acacia_audio_monitor_editor	1200	none	none
 explicit	breadth.acacia-audio-session-editor	Audio session editor unit breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-session-editor.doc	Audio session editor doctests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--doc	doc:acacia_audio_session_editor	1200	none	none
-explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--test|integration	test:integration	1800	none	none
+explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime,tweening|--test|integration	test:integration	1800	none	none
 explicit	breadth.acacia-audio-spatial-editor	Audio spatial editor unit breadth tests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-spatial-editor.doc	Audio spatial editor doctests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--doc	doc:acacia_audio_spatial_editor	1200	none	none
 explicit	breadth.acacia-editor-ui.doc	Editor UI doctests	acacia-editor-ui	test|-p|acacia-editor-ui|--doc	doc:acacia_editor_ui	1800	import-worker-managed-editor	dotnet-toolchain
@@ -116,8 +116,8 @@ default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
 default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker-play-child	gpu-adapter
-default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host,world-view	-	600	none	none
-default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view	-	600	import-worker	none
+default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host,world-view,tweening	-	600	none	none
+default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening	-	600	import-worker	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-script-time	test|-p|acacia-script-time|--all-features	-	1200	none	none
@@ -131,7 +131,7 @@ default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--featur
 default	-	-	acacia-tilemap-editor	test|-p|acacia-tilemap-editor|--features|host,world-view	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-tilemap2d-editor	test|-p|acacia-tilemap2d-editor|--features|world-view	-	600	none	none
 default	-	-	acacia-timeline-editor	test|-p|acacia-timeline-editor|--features|shell	-	1200	import-worker-managed-editor	dotnet-toolchain
-default	-	-	acacia-tweening-editor	-	-	1200	import-worker	none
+default	-	-	acacia-tweening-editor	test|-p|acacia-tweening-editor|--features|host	-	1200	import-worker	none
 default	-	-	acacia-ui-editor	test|-p|acacia-ui-editor|--features|host,shell,runtime,world-view,rendering2d	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host	-	600	none	none

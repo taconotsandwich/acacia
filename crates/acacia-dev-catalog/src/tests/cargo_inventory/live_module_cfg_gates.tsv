@@ -88,6 +88,7 @@ acacia-audio-ffi	integration	audio_parameters	+convolution
 acacia-audio-ffi	integration	convolution	+convolution
 acacia-audio-ffi	integration	source_graph_replacement	+test-support
 acacia-audio-session-editor	integration	play	+runtime
+acacia-audio-session-editor	integration	tween_preview	+tweening
 acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	editor_sessions	+editor
 acacia-cli	integration	project_test_process	+test
@@ -96,7 +97,6 @@ acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	control_parity	+import-worker-fixtures
 acacia-editor	integration	ux_snapshots	all(+editor-package-acacia-navigation3d,+editor-package-acacia-rendering3d,+import-worker-fixtures,+test-support)
 acacia-editor	integration	workflows	all(+editor-package-acacia-rendering3d,+import-worker-fixtures)
-acacia-editor-host	integration	tween_preview_bindings	all(+editor-package-acacia-editor,+editor-package-acacia-tweening)
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
@@ -144,6 +144,7 @@ acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
 acacia-render3d	integration	shader_registry	+shader-authoring
+acacia-rendering3d-editor	integration	tween_preview	+tweening
 acacia-script-cs	integration	nativeaot_hosting	+dotnet
 acacia-script-cs	script_lifecycle	audio_processors	all(+acacia-audio,+test-support)
 acacia-script-cs	script_lifecycle	behavior_lifecycle	+acacia-behavior
