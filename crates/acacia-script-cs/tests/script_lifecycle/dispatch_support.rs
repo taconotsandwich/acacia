@@ -4,7 +4,7 @@ fn retain_managed_pinvoke_exports() {
 
     #[cfg(feature = "acacia-behavior")]
     behavior_lifecycle::retain_exports();
-    #[cfg(feature = "acacia-ui")]
+    #[cfg(all(feature = "acacia-ui", feature = "test-support"))]
     ui_presentation::retain_exports();
     #[cfg(feature = "acacia-terrain3d")]
     terrain::retain_exports();

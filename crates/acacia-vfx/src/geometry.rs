@@ -17,10 +17,10 @@
 //! Geometry builders consume plain data and are testable without a GPU.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 
 use crate::buffer::{ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
-use crate::instance::{DEFAULT_PARTICLE_SIZE, FULL_UV_RECT};
+use crate::instance::FULL_UV_RECT;
 
 /// One vertex of a CPU-built geometry stream, bound at slot 0 of the geometry
 /// pipeline: `@location(0) position`, `@location(1) uv`, `@location(7) color`.
@@ -141,8 +141,8 @@ pub(crate) fn build_trail_ribbons<V: ParticleVec>(
             continue;
         };
         let samples = stored.map(|sample| (style.to_world)(sample).to_vec3());
-        let size = sizes.map_or(DEFAULT_PARTICLE_SIZE, |s| s[p]);
-        let color = colors.map_or(Vec4::ONE, |c| c[p]);
+        let size = sizes.map_or(particles.start_sizes()[p], |s| s[p]);
+        let color = colors.map_or(particles.start_colors()[p], |c| c[p]);
         let base = vertices.len() as u32;
         let mut side = default_side;
         for (j, here) in samples.iter().enumerate() {

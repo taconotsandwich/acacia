@@ -146,10 +146,8 @@ impl Reclaimer {
         if self.sender.is_abandoned() {
             return;
         }
-        for slot in &mut self.pending {
-            let Some(reclaim) = slot.take() else {
-                continue;
-            };
+        for slot in self.pending.iter_mut().filter(|slot| slot.is_some()) {
+            let reclaim = slot.take().expect("occupied reclamation slot");
             match self.sender.push(reclaim) {
                 Ok(()) => {}
                 Err(rtrb::PushError::Full(reclaim)) => {

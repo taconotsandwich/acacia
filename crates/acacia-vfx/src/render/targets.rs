@@ -195,7 +195,7 @@ pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 pub const IDENTITY_INSTANCE: ParticleInstance3D = ParticleInstance3D {
     position: [0.0, 0.0, 0.0],
     size: 1.0,
-    color: instance::DEFAULT_PARTICLE_COLOR,
+    color: u32::MAX,
     rotation: 0.0,
     uv_rect: instance::FULL_UV_RECT,
     velocity: [0.0, 0.0, 0.0],
