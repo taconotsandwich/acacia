@@ -86,7 +86,7 @@ fn rebuild_and_play_waits_for_the_automatic_script_build_and_enters_once() {
         .borrow_mut()
         .install_play_backend(backend)
         .unwrap();
-    let code = crate::editor_events::tests::Recorder::new(&f.session);
+    let code = crate::test_support::editor_events::Recorder::new(&f.session);
     f.events.connect(code.clone(), &f.session.borrow());
     rebuild_and_play(&f);
     f.finish();

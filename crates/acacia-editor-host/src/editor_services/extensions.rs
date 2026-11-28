@@ -8,7 +8,7 @@ use crate::managed_editor::{
 /// Editor extension code running: the live host it calls back through, and
 /// how many undo operation scopes were open when it began. Any scope the code
 /// begins and leaves open is closed, and reported, when it returns.
-pub(crate) struct ExtensionScope<'a> {
+pub struct ExtensionScope<'a> {
     services: &'a EditorServices,
     operation_scope_depth: Option<usize>,
     _host: crate::managed_editor::live_host::HostScope,
@@ -33,26 +33,36 @@ impl Drop for ExtensionScope<'_> {
     }
 }
 
+fn extension_scope(services: &Rc<EditorServices>) -> ExtensionScope<'_> {
+    ExtensionScope {
+        services,
+        operation_scope_depth: services
+            .session
+            .try_borrow()
+            .ok()
+            .map(|session| session.operation_scope_depth()),
+        _host: crate::managed_editor::live_host::HostScope::enter(
+            services,
+            Rc::new(Cell::new(
+                crate::render_coordinator::tick::EditorSurfaceMetrics {
+                    world: None,
+                    asset_preview: None,
+                    game_view: None,
+                },
+            )),
+        ),
+    }
+}
+
 impl EditorServices {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
+        extension_scope(self)
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
     pub(crate) fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
-        ExtensionScope {
-            services: self,
-            operation_scope_depth: self
-                .session
-                .try_borrow()
-                .ok()
-                .map(|session| session.operation_scope_depth()),
-            _host: crate::managed_editor::live_host::HostScope::enter(
-                self,
-                Rc::new(Cell::new(
-                    crate::render_coordinator::tick::EditorSurfaceMetrics {
-                        world: None,
-                        asset_preview: None,
-                        game_view: None,
-                    },
-                )),
-            ),
-        }
+        extension_scope(self)
     }
 
     /// Activate plugins only after their live host exists, without holding a

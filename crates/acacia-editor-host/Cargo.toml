@@ -190,7 +190,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-physics2d = [
     "acacia-editor-shaders/acacia-physics2d",
     "dep:acacia-physics2d-rapier",
-    "acacia-tilemap?/physics-2d",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
@@ -217,7 +216,6 @@ editor-package-acacia-rendering3d = [
     "editor-package-acacia-post",
     "acacia-editor-shaders/acacia-rendering3d",
     "dep:acacia-material",
-    "dep:acacia-mesh",
     "dep:acacia-render3d",
     "acacia-render/immediate",
     "acacia-environment?/runtime-render",
@@ -246,12 +244,7 @@ editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-editor-shaders/acacia-tilemap3d",
     "acacia-editor?/editor-package-acacia-tilemap3d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap?/render-3d",
-    "acacia-tilemap?/tilemap3d-authoring",
     "acacia-editor-manifest?/editor-package-acacia-tilemap3d",
-    "dep:acacia-tilemap-editor",
-    "acacia-tilemap-editor/host",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -344,7 +337,6 @@ acacia-import = { path = "../acacia-import", default-features = false, optional 
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
-acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
@@ -364,10 +356,6 @@ acacia-shader = { path = "../acacia-shader" }
 # The viewports draw with the editor's shader library, baked for the packages
 # this crate's package features and the composing editor build turn on.
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
-# Links the tilemap3d route handlers with the package, so the live editor answers
-# the routes its managed brush and tile data facade call.
-acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }

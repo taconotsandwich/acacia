@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 
 #[test]
 fn missing_world_document_loads_an_empty_preview_then_stays_idle() {

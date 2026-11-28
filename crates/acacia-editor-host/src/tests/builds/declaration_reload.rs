@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::fixture::MANAGED_TEST_LOCK;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::dock::controller::DockState;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");

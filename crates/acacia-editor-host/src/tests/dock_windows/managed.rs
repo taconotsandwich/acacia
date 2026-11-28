@@ -6,7 +6,7 @@ use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 
 const DIRTY_WINDOW: &str = r#"
 using Acacia.Editor;

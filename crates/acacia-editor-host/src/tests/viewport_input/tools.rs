@@ -11,12 +11,13 @@ use acacia_editor::state::{BuiltinTool, NodeDimension, ToolId};
 use crate::editor_services::EditorServices;
 use crate::input_focus::InputContext;
 use crate::managed_editor::tests::declaration_differential::{
-    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir, write,
+    MANAGED_TEST_LOCK, managed_editor_dir, write,
 };
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers,
 };
+use crate::test_support::managed_editor::build_fixture_assembly;
 use crate::viewport_contract::ToolShape;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
 

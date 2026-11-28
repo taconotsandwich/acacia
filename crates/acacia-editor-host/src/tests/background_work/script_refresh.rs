@@ -1,6 +1,6 @@
 use super::*;
 use crate::builds::ScriptBuilder;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::project::{
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
 };

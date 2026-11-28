@@ -135,7 +135,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
 fn overlay_display_choice_is_kept_for_the_project_outside_it() {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        test_world_view::TestWorldView,
+        test_support::world_view::TestWorldView,
     };
     let _lock = MANAGED_TEST_LOCK
         .lock()

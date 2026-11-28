@@ -135,7 +135,7 @@ fn services(
 ) -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        test_world_view::TestWorldView,
+        test_support::world_view::TestWorldView,
     };
     let prepared = crate::startup::prepare_editor(project, true, Some(paths)).unwrap();
     let (_, logs) = acacia_console::LogCollector::channel();

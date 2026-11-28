@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::test_play_backend::Backend;
 
 fn services() -> EditorServices {
@@ -248,7 +248,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
 
 #[test]
 fn build_player_route_starts_a_job_with_processors_around_it() {
-    use crate::editor_events::tests::Recorder;
+    use crate::test_support::editor_events::Recorder;
     use acacia_editor::session::{EditorJobId, EditorJobStatus};
     use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
 
@@ -377,7 +377,3 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     );
     services.shutdown_with_host();
 }
-
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-#[path = "editor_services/tilemap3d.rs"]
-mod tilemap3d;

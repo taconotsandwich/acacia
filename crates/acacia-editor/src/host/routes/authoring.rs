@@ -10,10 +10,6 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        AuthoringRoute::Tileset3DFromSelectedModel => EditorHostResponse::error(
-            acacia_editor_protocol::EditorHostErrorKind::State,
-            "Tileset3D model conversion requires a live editor session",
-        ),
         AuthoringRoute::AuthoringEditorToolsSetActive => match string_arg(request, "tool") {
             Ok(tool) => command_response(host.activate_tool(&tool), None),
             Err(response) => response,

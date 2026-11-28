@@ -1,9 +1,5 @@
 //! This crate holds the frontend-neutral editor runtime.
 
-// Links the package editors whose route handlers the live editor dispatches to.
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-extern crate acacia_tilemap_editor;
-
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod activity_actions;
 
@@ -99,9 +95,14 @@ mod world_view_contributions;
 ))]
 mod world_view_install;
 
-#[cfg(all(test, feature = "editor-package-acacia-editor"))]
-#[path = "tests/world_view.rs"]
-mod test_world_view;
+/// The fixtures the tests of this crate share with the tests of the package
+/// editors that drive a live editor.
+#[cfg(all(
+    any(test, feature = "test-support"),
+    feature = "editor-package-acacia-editor"
+))]
+#[path = "tests/support/mod.rs"]
+pub mod test_support;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod document_workflow;

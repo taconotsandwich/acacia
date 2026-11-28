@@ -1,7 +1,7 @@
 //! The Viewport runs the loaded gizmo drawers once for each edit-mode frame
 //! it renders, one batch per script type.
 
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use std::cell::RefCell;
 use std::rc::Rc;
 

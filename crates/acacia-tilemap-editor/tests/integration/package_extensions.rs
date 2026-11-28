@@ -1,13 +1,13 @@
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_editor_host::editor_services::fixture::services_for_session;
+use acacia_editor_host::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_editor_dir};
+use acacia_editor_host::thumbnails::ThumbnailCache;
 use serde_json::json;
-
-use super::*;
-use crate::editor_services::EditorServices;
-use crate::managed_editor::tests::declaration_differential::{
-    MANAGED_TEST_LOCK, managed_editor_dir,
-};
 
 const OVERLAY: &str = "acacia.tilemap3d.palette";
 const TOOL: &str = "acacia.tilemap3d.paint";
@@ -71,7 +71,7 @@ fn changing_enabled_packages_reloads_their_editor_surfaces() {
     let (mut session, _) =
         EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
     set_enabled(&mut session, &["acacia-ui"]);
-    let services = crate::editor_services::fixture::services_for_session(session);
+    let services = services_for_session(session);
     services.initialize_extensions(true).unwrap();
     let thumbnails = ThumbnailCache::new(|image| image);
     assert_eq!(tilemap_surfaces(&services), (false, false));

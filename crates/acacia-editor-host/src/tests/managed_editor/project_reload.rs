@@ -1,8 +1,8 @@
 use super::declaration_differential::{
-    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, build_fixture_assembly, dotnet_build, fixture_project,
-    managed_editor_dir, write,
+    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, dotnet_build, fixture_project, managed_editor_dir, write,
 };
 use super::*;
+use crate::test_support::managed_editor::build_fixture_assembly;
 use acacia_project::native_plugins::play_image::image_root;
 use fixture::build_rust_project_metadata as rebuild;
 

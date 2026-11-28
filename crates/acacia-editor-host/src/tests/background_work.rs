@@ -1,6 +1,6 @@
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 use acacia_editor::recent::LauncherService;
 
@@ -211,7 +211,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let events = EditorEvents::default();
-    let code = crate::editor_events::tests::Recorder::new(&session);
+    let code = crate::test_support::editor_events::Recorder::new(&session);
     let refusal = "Build preprocessor Studio.Sign failed: no signing key";
     code.fail_builds(&[refusal]);
     events.connect(code.clone(), &session.borrow());
@@ -274,7 +274,3 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
 }
 #[path = "background_work/script_refresh.rs"]
 mod script_refresh;
-
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-#[path = "background_work/package_extensions.rs"]
-mod package_extensions;

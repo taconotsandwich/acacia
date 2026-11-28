@@ -1,10 +1,12 @@
-use crate::world_view::extensions::{
+//! Picking the World View's 3D tilemaps along a ray.
+
+use acacia_ecs::GlobalTransform3D;
+use acacia_editor_host::world_view::extensions::{
     WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
 };
-use acacia_ecs::GlobalTransform3D;
 use glam::Vec3;
 
-pub(super) fn nearest_tilemap3d_hit(
+fn nearest_tilemap3d_hit(
     world: &acacia_ecs::World,
     origin: Vec3,
     dir: Vec3,

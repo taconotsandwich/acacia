@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     editor_services::EditorServiceInputs, session_thread::SessionThread,
-    test_world_view::TestWorldView,
+    test_support::world_view::TestWorldView,
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 

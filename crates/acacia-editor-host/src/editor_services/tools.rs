@@ -237,8 +237,8 @@ impl EditorServices {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn extension_tool_shapes(&self) -> Vec<ToolShape> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn extension_tool_shapes(&self) -> Vec<ToolShape> {
         self.extension_tool.borrow().shapes.clone()
     }
 

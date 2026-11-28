@@ -1,8 +1,8 @@
 use super::*;
 use crate::editor_events::EditorEvent;
-use crate::editor_events::tests::Recorder;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::editor_events::Recorder;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
 use acacia_editor::play::PlaySessionState;
 use acacia_editor::test_play_backend::{Backend, session};

@@ -4,7 +4,7 @@ use acacia_node::NodeFile;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 
 /// The scene preview the scrub drives, standing in for the timeline
 /// package's, which this crate does not link: the authored scene at any time.

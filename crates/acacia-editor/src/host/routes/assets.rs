@@ -19,9 +19,6 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        AssetsRoute::AssetsTileset3DGetTiles => {
-            snapshot_queries::tileset_tiles(&host.snapshot(), request)
-        }
         AssetsRoute::AssetsEditorAssetsImport => host.import_asset_route(request),
         AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => {
             match crate::package::new_asset_template("primitive-mesh") {

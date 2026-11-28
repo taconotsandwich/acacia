@@ -1,5 +1,5 @@
 use super::*;
-use crate::viewport_contract::ToolShape;
+use acacia_editor_host::viewport_contract::ToolShape;
 
 impl TileTools {
     fn box_mode(&self, mode: u8, axis: CellAxis, level: i32) {

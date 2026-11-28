@@ -130,10 +130,10 @@ fn open_render_project(
     assert!(prepared.failure.is_none(), "{:?}", prepared.failure);
     let mut session = prepared.session;
     let mut views = crate::world_view::WorldViews {
-        viewport: Box::new(crate::test_world_view::TestWorldView::new(64, 64)),
-        asset_preview: Box::new(crate::test_world_view::TestWorldView::new(1, 1)),
-        game_view: Box::new(crate::test_world_view::TestWorldView::new(1, 1)),
-        thumbnails: Box::new(crate::test_world_view::TestWorldView::new(1, 1)),
+        viewport: Box::new(crate::test_support::world_view::TestWorldView::new(64, 64)),
+        asset_preview: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        game_view: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        thumbnails: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
     };
     renderers::initialize_renderers(&mut session, &mut views, Some(paths));
     (session, views)

@@ -13,7 +13,7 @@ use crate::play_builds::PlayBuildPrompt;
 use crate::render_coordinator::tick::ProfilerPanelUpdate;
 use crate::session_thread::frame::{AssetPreviewPicture, Tick};
 use crate::viewport_contract::ViewportViewMode;
-use crate::{editor_services::EditorServiceInputs, test_world_view::TestWorldView};
+use crate::{editor_services::EditorServiceInputs, test_support::world_view::TestWorldView};
 
 mod files;
 #[cfg(unix)]

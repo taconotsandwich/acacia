@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::test_play_backend::{Backend, session};
 
 fn render() -> RenderCoordinator {

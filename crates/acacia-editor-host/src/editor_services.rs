@@ -71,6 +71,9 @@ pub struct EditorServices {
     render: RenderCoordinator,
     background: BackgroundWorkCoordinator,
     play_presentation: PlayPresentation,
+    #[cfg(any(test, feature = "test-support"))]
+    pub editor_events: Rc<EditorEvents>,
+    #[cfg(not(any(test, feature = "test-support")))]
     editor_events: Rc<EditorEvents>,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,

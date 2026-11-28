@@ -1,11 +1,15 @@
+//! A Tileset3D source built from the selected imported model, one tile per
+//! mesh node, read through the editor host's World View app and the model
+//! mesh reader of the package that draws meshes.
+
 use std::path::Path;
 
-use crate::model_meshes::MODEL_MESH_READERS;
-
+use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_core::Asset;
 use acacia_editor::session::EditorSession;
+use acacia_editor_host::model_meshes::MODEL_MESH_READERS;
 use acacia_editor_protocol::EditorHostValue;
-use acacia_node::NodeComponentRegistry;
+use acacia_node::{NodeComponentRegistry, NodeError};
 use acacia_tilemap::tilemap3d::{
     StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
     TileNavigationSource, Tileset3D,
@@ -26,9 +30,22 @@ pub(crate) fn from_selected_model(
     if selected.is_empty() {
         return Err("Select an imported model asset first".into());
     }
-    let target = super::imported_model_targets(&snapshot.assets)
-        .into_iter()
-        .find(|target| target.asset_id == selected)
+    // An imported model is a top-level (no `#`) Mesh/Model entry that
+    // carries a `<path>#node.acacia` sibling, the rule the editor host's
+    // model thumbnails follow.
+    let instance_path = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == selected)
+        .filter(|asset| !asset.path.contains('#'))
+        .filter(|asset| {
+            matches!(
+                asset.kind.as_str(),
+                "acacia.mesh.mesh" | "acacia.asset.model"
+            )
+        })
+        .map(|asset| format!("{}#node.acacia", asset.path))
+        .filter(|sibling| snapshot.assets.iter().any(|other| &other.path == sibling))
         .ok_or("Select an imported model with a node output")?;
     let asset = snapshot
         .assets
@@ -41,13 +58,25 @@ pub(crate) fn from_selected_model(
         .ok_or("Enable the rendering3d package before reading model meshes")?
         .read;
     let project = Path::new(session.project_path());
-    let mut app = crate::world_view::factory::create_world_view_app();
+    let mut app = acacia_editor_host::world_view::factory::create_world_view_app();
     let (file, warnings) = {
         let registry = app.world.resource::<NodeComponentRegistry>();
-        crate::world_view::canonicalize::load_project_node_file(
-            project,
-            &target.instance_path,
-            &registry,
+        let resolver = ProjectNodeInstanceSourceResolver::open(project, ImportTarget::default())
+            .map_err(|error| format!("project import store load failed: {error}"))?;
+        let source = match resolver
+            .resolve(&instance_path)
+            .map_err(|error| NodeError::Io(error).to_string())?
+        {
+            ResolvedNodeInstanceSource::AuthoredToml(source) => {
+                acacia_node::parse_node_file(&source)
+            }
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
+                acacia_node::binary::read_binary(&bytes)
+            }
+        }
+        .map_err(|error| error.to_string())?;
+        acacia_editor_host::world_view::canonicalize::canonicalize_project_node_file(
+            &source, &registry, false, project,
         )?
     };
     if !warnings.is_empty() {

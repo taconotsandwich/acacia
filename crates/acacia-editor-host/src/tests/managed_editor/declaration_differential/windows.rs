@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        test_world_view::TestWorldView,
+        test_support::world_view::TestWorldView,
     };
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);

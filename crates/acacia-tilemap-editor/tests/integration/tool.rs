@@ -15,15 +15,14 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use glam::{IVec3, Mat4, Quat};
 use serde_json::{Value, json};
 
-use crate::editor_services::{EditorServiceInputs, EditorServices};
-use crate::managed_editor::tests::declaration_differential::{
-    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir,
-};
-use crate::managed_editor::{
+use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
+use acacia_editor_host::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_editor_dir};
+use acacia_editor_host::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse,
 };
-use crate::test_world_view::TestWorldView;
+use acacia_editor_host::test_support::managed_editor::build_fixture_assembly;
+use acacia_editor_host::test_support::world_view::TestWorldView;
 
 const TOOL: &str = "acacia.tilemap3d.paint";
 
@@ -150,7 +149,7 @@ impl TileTools {
                 session: Rc::new(RefCell::new(session)),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
-                world_views: Some(crate::world_view::WorldViews {
+                world_views: Some(acacia_editor_host::world_view::WorldViews {
                     viewport: Box::new(TestWorldView::new(256, 256)),
                     asset_preview: Box::new(TestWorldView::new(1, 1)),
                     game_view: Box::new(TestWorldView::new(1, 1)),
@@ -162,7 +161,9 @@ impl TileTools {
         );
         {
             let _scope = services.extension_scope();
-            let packages = crate::project_packages::enabled_packages_for_project(&project).unwrap();
+            let packages =
+                acacia_editor_host::project_packages::enabled_packages_for_project(&project)
+                    .unwrap();
             let document = CoreClrDeclarationProducer
                 .startup_declarations(Some(&assembly), None, &packages, &|_| Ok(()))
                 .unwrap();
@@ -289,7 +290,7 @@ impl TileTools {
         };
         let result = self.services.dispatch(
             &EditorHost::new(),
-            crate::render_coordinator::tick::EditorSurfaceMetrics {
+            acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
                 world: None,
                 asset_preview: None,
                 game_view: None,
@@ -334,7 +335,10 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
             .services
             .extension_tool_shapes()
             .iter()
-            .filter(|shape| matches!(shape, crate::viewport_contract::ToolShape::Mesh { .. }))
+            .filter(|shape| matches!(
+                shape,
+                acacia_editor_host::viewport_contract::ToolShape::Mesh { .. }
+            ))
             .count(),
         2,
         "stroke ghosts remain until reimport reloads the tool"
@@ -410,7 +414,8 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
-    let recorder = crate::editor_events::tests::Recorder::new(tools.services.session());
+    let recorder =
+        acacia_editor_host::test_support::editor_events::Recorder::new(tools.services.session());
     tools
         .services
         .editor_events
@@ -419,7 +424,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     let route = |api: &str, arguments: Value| {
         tools.services.dispatch(
             &EditorHost::new(),
-            crate::render_coordinator::tick::EditorSurfaceMetrics {
+            acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
                 world: None,
                 asset_preview: None,
                 game_view: None,
@@ -435,7 +440,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     );
     assert!(changed.is_success(), "{changed:?}");
     assert_eq!(serde_json::to_value(changed.value.unwrap()).unwrap(), state);
-    tools.services.deliver_pending_editor_events();
+    tools.services.deliver_editor_events();
     assert_eq!(
         recorder
             .take()
@@ -451,7 +456,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
         )
         .is_success()
     );
-    tools.services.deliver_pending_editor_events();
+    tools.services.deliver_editor_events();
     assert!(recorder.take().is_empty());
     let mut invalid = state.clone();
     invalid["orientation"] = json!(24);
@@ -462,7 +467,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
         )
         .is_success()
     );
-    tools.services.deliver_pending_editor_events();
+    tools.services.deliver_editor_events();
     assert!(recorder.take().is_empty());
     let observed = route("Acacia.Editor.Authoring.Tilemap3DBrush.GetState", json!({}));
     assert!(observed.is_success(), "{observed:?}");
@@ -607,11 +612,11 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     assert_eq!(tools.data().used_cell_count(), 2);
 }
 
-#[path = "tilemap3d/boxes.rs"]
+#[path = "tool/boxes.rs"]
 mod boxes;
 
-#[path = "tilemap3d/creation.rs"]
+#[path = "tool/creation.rs"]
 mod creation;
 
-#[path = "tilemap3d/tileset_from_model.rs"]
+#[path = "tool/tileset_from_model.rs"]
 mod tileset_from_model;

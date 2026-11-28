@@ -3,7 +3,7 @@ use crate::render_coordinator::RenderCoordinator;
 
 fn render() -> RenderCoordinator {
     use crate::render_coordinator::VisibleRenderers;
-    use crate::test_world_view::TestWorldView;
+    use crate::test_support::world_view::TestWorldView;
     RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(TestWorldView::new(1, 1)),
@@ -114,8 +114,9 @@ enabled = []
 }
 #[test]
 fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
-    use crate::editor_events::{EditorEvents, tests::Recorder};
+    use crate::editor_events::EditorEvents;
     use crate::play_presentation::PlayPresentation;
+    use crate::test_support::editor_events::Recorder;
     use acacia_editor::dock::controller::DockState;
     use acacia_editor::session::ScriptChangePolicy;
     use acacia_editor::test_play_backend::{Backend, session};

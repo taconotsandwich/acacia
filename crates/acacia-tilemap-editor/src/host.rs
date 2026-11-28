@@ -1,6 +1,8 @@
 //! Answers the tilemap3d routes. The tile data query is a pure function of its
-//! request and resolving a tile data path reads the session's project, so any
-//! session answers them; the brush lives in the managed editor, so only a
+//! request, and resolving a tile data path and reading a tileset's tiles read
+//! the session's project, so any session answers them. Building a tileset from
+//! a model loads it into the World View's app, so only a session linking the
+//! World View answers it. The brush lives in the managed editor, so only a
 //! running editor answers its routes.
 
 use acacia_editor::host::package_routes::{
@@ -15,7 +17,7 @@ use acacia_editor_protocol::{
 };
 
 use crate::routes::Tilemap3DRoute;
-use crate::tile_data;
+use crate::{tile_data, tileset_tiles};
 
 #[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
 static HANDLER: PackageRouteHandler = PackageRouteHandler {
@@ -44,15 +46,17 @@ fn unknown(route: PackageRoute) -> EditorHostResponse {
 }
 
 fn query(
-    _snapshot: &EditorPanelSnapshot,
+    snapshot: &EditorPanelSnapshot,
     route: PackageRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match Tilemap3DRoute::from_operation(route.operation)? {
         Tilemap3DRoute::TileDataQuery => Some(tile_data::answer(request)),
-        // Resolving a path reads the project and the brush needs the live
-        // editor: neither arrives here.
+        Tilemap3DRoute::AssetsTileset3DGetTiles => Some(tileset_tiles::answer(snapshot, request)),
+        // Resolving a path and building a tileset read the session, and the
+        // brush needs the live editor: none of them arrives here.
         Tilemap3DRoute::ResolveTileDataPath
+        | Tilemap3DRoute::Tileset3DFromSelectedModel
         | Tilemap3DRoute::BrushGetState
         | Tilemap3DRoute::BrushSetState
         | Tilemap3DRoute::BrushChanged => None,
@@ -81,6 +85,10 @@ fn dispatch(
                 }
             }
         }
+        Tilemap3DRoute::Tileset3DFromSelectedModel => from_selected_model(session, request),
+        Tilemap3DRoute::AssetsTileset3DGetTiles => {
+            tileset_tiles::answer(&session.snapshot(), request)
+        }
         Tilemap3DRoute::BrushGetState
         | Tilemap3DRoute::BrushSetState
         | Tilemap3DRoute::BrushChanged => EditorHostResponse::error(
@@ -90,8 +98,31 @@ fn dispatch(
     }
 }
 
-/// The brush routes reach the managed brush; the tile data routes go to the
-/// session handler, as in a bare session.
+#[cfg(feature = "world-view")]
+fn from_selected_model(session: &EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let collision = match string_arg(request, "collision") {
+        Ok(collision) => collision,
+        Err(response) => return response,
+    };
+    match crate::tileset_from_model::from_selected_model(session, &collision) {
+        Ok(value) => EditorHostResponse::success(Some(value)),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
+    }
+}
+
+#[cfg(not(feature = "world-view"))]
+fn from_selected_model(
+    _session: &EditorSession,
+    _request: &EditorHostRequest,
+) -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::State,
+        "Tileset3D model conversion requires a live editor session",
+    )
+}
+
+/// The brush routes reach the managed brush; the others go to the session
+/// handler, as in a bare session.
 fn dispatch_live(
     services: &dyn LiveRouteServices,
     route: PackageRoute,
@@ -115,7 +146,10 @@ fn dispatch_live(
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
             })
         }
-        Tilemap3DRoute::TileDataQuery | Tilemap3DRoute::ResolveTileDataPath => None,
+        Tilemap3DRoute::TileDataQuery
+        | Tilemap3DRoute::ResolveTileDataPath
+        | Tilemap3DRoute::Tileset3DFromSelectedModel
+        | Tilemap3DRoute::AssetsTileset3DGetTiles => None,
     }
 }
 

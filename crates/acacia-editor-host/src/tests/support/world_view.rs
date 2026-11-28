@@ -16,7 +16,9 @@ use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
-fn authoring_app() -> acacia_app::App {
+/// The app a test World View keeps its world in: the node plugin and, with the
+/// 3D renderer's package, the mesh components a model's nodes carry.
+pub fn authoring_app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_node::NodePlugin);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -38,7 +40,8 @@ thread_local! {
     pub(crate) static DEBUG_STATS_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-pub(crate) struct TestWorldView {
+/// A World View that keeps the world it is given and draws nothing.
+pub struct TestWorldView {
     app: acacia_app::App,
     authored: Option<NodeFile>,
     entity_to_node: std::collections::HashMap<Entity, String>,
@@ -57,7 +60,7 @@ pub(crate) struct TestWorldView {
 }
 
 impl TestWorldView {
-    pub(crate) fn new(width: u32, height: u32) -> Self {
+    pub fn new(width: u32, height: u32) -> Self {
         Self {
             app: authoring_app(),
             authored: None,
@@ -440,6 +443,7 @@ impl WorldView for TestWorldView {
     }
 }
 
+#[cfg(test)]
 #[linkme::distributed_slice(crate::world_view::factory::WORLD_VIEW_FACTORIES)]
 static TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
     crate::world_view::factory::WorldViewFactory {

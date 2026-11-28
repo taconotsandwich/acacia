@@ -1,15 +1,20 @@
+//! The tiles of an imported Tileset3D, with their validated mesh parts, as
+//! the engine's Tilemap3D loads them.
+
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_editor::host::route_args::string_arg;
+use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_tilemap::tilemap3d::Tileset3DLoader;
 use serde_json::json;
 
-pub(super) fn answer(
-    snapshot: &crate::state::EditorPanelSnapshot,
+pub(crate) fn answer(
+    snapshot: &EditorPanelSnapshot,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
-    let result = crate::host::string_arg(request, "id").and_then(|id| {
+    let result = string_arg(request, "id").and_then(|id| {
         read(snapshot, &id)
             .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::Asset, error))
     });
@@ -19,7 +24,7 @@ pub(super) fn answer(
     }
 }
 
-fn read(snapshot: &crate::state::EditorPanelSnapshot, id: &str) -> Result<String, String> {
+fn read(snapshot: &EditorPanelSnapshot, id: &str) -> Result<String, String> {
     if snapshot.project_path.is_empty() {
         return Err("No project is open".into());
     }

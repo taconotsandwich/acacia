@@ -525,6 +525,7 @@ editor-package-acacia-tilemap3d = [
     "acacia-editor-ui?/editor-package-acacia-tilemap3d",
     "acacia-editor-shaders/acacia-tilemap3d",
     "acacia-tilemap-editor/host",
+    "acacia-tilemap-editor/world-view",
     "dep:acacia-tilemap-editor",
 ]
 editor-package-acacia-navigation = [

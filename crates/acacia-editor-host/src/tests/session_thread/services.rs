@@ -1,5 +1,5 @@
 use super::*;
-use crate::{editor_services::EditorServiceInputs, test_world_view::TestWorldView};
+use crate::{editor_services::EditorServiceInputs, test_support::world_view::TestWorldView};
 use std::{cell::RefCell, rc::Rc};
 
 #[test]

@@ -417,6 +417,8 @@ _lint-editor *args:
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \
+        --features acacia-tilemap-editor/host \
+        --features acacia-tilemap-editor/world-view \
         --features acacia-timeline-editor/shell \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \

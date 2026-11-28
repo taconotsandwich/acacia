@@ -1,6 +1,6 @@
 use super::*;
 use crate::render_coordinator::{VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers};
-use crate::test_world_view::TestWorldView;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
 use acacia_editor::test_play_backend::{Backend, session};
@@ -373,7 +373,7 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn an_idle_viewport_collects_no_debug_stats() {
-    use crate::test_world_view::DEBUG_STATS_CALLS;
+    use crate::test_support::world_view::DEBUG_STATS_CALLS;
 
     let render = render();
     let mut session = session(Backend::default());

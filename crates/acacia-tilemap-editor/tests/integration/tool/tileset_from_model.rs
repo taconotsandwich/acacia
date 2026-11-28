@@ -1,8 +1,8 @@
 use super::creation::{asset_files, node_ids};
 use super::*;
-use crate::model_meshes::{MODEL_MESH_READERS, ModelMesh, ModelMeshReader};
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, World};
+use acacia_editor_host::model_meshes::{MODEL_MESH_READERS, ModelMesh, ModelMeshReader};
 use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 use acacia_tilemap::tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
 use glam::{Affine3A, Vec3};

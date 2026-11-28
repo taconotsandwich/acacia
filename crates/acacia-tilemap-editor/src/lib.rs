@@ -1,3 +1,8 @@
+//! The acacia-tilemap3d package's editor: its routes and their handlers, the
+//! brush facade and palette, and what 3D tilemaps add to the World View,
+//! registering with the editor's host rather than the host knowing 3D
+//! tilemaps.
+
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "plugin")]
@@ -7,6 +12,12 @@ mod host;
 pub mod routes;
 #[cfg(feature = "host")]
 mod tile_data;
+#[cfg(all(feature = "host", feature = "world-view"))]
+mod tileset_from_model;
+#[cfg(feature = "host")]
+mod tileset_tiles;
+#[cfg(feature = "world-view")]
+mod world_view;
 
 #[cfg(feature = "plugin")]
 acacia_editor_rs::package_asset!("Palette.html");

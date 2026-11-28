@@ -54,20 +54,6 @@ fn canonicalize_with_resolver(
     Ok((out, warnings))
 }
 
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-pub(crate) fn load_project_node_file(
-    project_root: &Path,
-    source_path: &str,
-    registry: &NodeComponentRegistry,
-) -> Result<(NodeFile, Vec<String>), String> {
-    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
-        .map_err(|error| format!("project import store load failed: {error}"))?;
-    let source = resolver
-        .resolve(source_path)
-        .map_err(|error| error.to_string())?;
-    canonicalize_with_resolver(&source, registry, false, &mut resolver)
-}
-
 /// Resolves node `instance` source paths against one immutable project-import
 /// generation, keeping registry entries and imported Node artifacts together.
 struct ProjectRegistryResolver {
