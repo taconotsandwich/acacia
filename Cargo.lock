@@ -2179,7 +2179,6 @@ dependencies = [
  "acacia-shader",
  "acacia-ui",
  "acacia-ui-api",
- "acacia-video",
  "acacia-window",
  "base64 0.23.1",
  "criterion",
@@ -5778,6 +5777,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-editor",
+ "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-runtime",
  "acacia-video",

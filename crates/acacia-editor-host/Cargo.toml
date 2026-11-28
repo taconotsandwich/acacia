@@ -265,7 +265,6 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "acacia-editor-shaders/acacia-video",
-    "dep:acacia-video",
     "acacia-editor-manifest?/editor-package-acacia-video",
 ]
 editor-package-acacia-water = [
@@ -340,7 +339,6 @@ acacia-shader = { path = "../acacia-shader" }
 # this crate's package features and the composing editor build turn on.
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
-acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window" }
 image.workspace = true
 base64.workspace = true

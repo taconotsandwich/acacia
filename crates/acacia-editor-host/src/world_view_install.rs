@@ -7,6 +7,3 @@ mod app;
 ))]
 #[path = "viewport_world/navigation.rs"]
 mod navigation;
-#[cfg(feature = "editor-package-acacia-video")]
-#[path = "viewport_world/video.rs"]
-mod video;

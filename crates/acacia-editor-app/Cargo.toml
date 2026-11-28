@@ -221,6 +221,7 @@ editor-package-acacia-video = [
     "acacia-editor-ui?/editor-package-acacia-video",
     "acacia-editor-shaders/acacia-video",
     "acacia-video-editor/host",
+    "acacia-video-editor/world-view",
     "dep:acacia-video-editor",
 ]
 editor-package-acacia-physics2d = [

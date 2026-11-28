@@ -582,11 +582,11 @@ scripting_feature_entries = ["dep:acacia-video-ffi"]
 editor_feature_entries = ["acacia-import/acacia-video", "acacia-editor-manifest?/editor-package-acacia-video"]
 editor_manifest_feature_entries = []
 editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-video", "acacia-editor?/editor-package-acacia-video", "acacia-editor-manifest?/editor-package-acacia-video"]
-editor_app_feature_entries = ["acacia-video-editor/host"]
+editor_app_feature_entries = ["acacia-video-editor/host", "acacia-video-editor/world-view"]
 editor_cli_feature_entries = ["dep:acacia-video-editor", "acacia-video-editor/host"]
 facade_features = ["acacia-video"]
 facade_feature_entries = ["dep:acacia-video", "acacia-rendering"]
-editor_host_feature_entries = ["dep:acacia-video", "acacia-editor-manifest?/editor-package-acacia-video"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-video"]
 
 [[packages]]
 id = "acacia-physics2d"
