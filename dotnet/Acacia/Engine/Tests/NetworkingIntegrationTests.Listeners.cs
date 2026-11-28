@@ -18,7 +18,7 @@ public sealed partial class NetworkingIntegrationTests
         ushort udpPort = (ushort)((IPEndPoint)udp.Client.LocalEndPoint!).Port;
         ushort[] occupied = [tcpPort, udpPort];
         Assert.Throws<InvalidOperationException>(() => PickFreePort(occupied));
-        ushort available = PickFreePort([tcpPort, udpPort, 0]);
+        ushort available = PickFreePort([tcpPort, udpPort, .. Enumerable.Repeat((ushort)0, 32)]);
         Assert.DoesNotContain(available, occupied);
         using var udpCheck = new UdpClient(new IPEndPoint(IPAddress.Loopback, available));
         using var tcpCheck = new TcpListener(IPAddress.Loopback, available);
