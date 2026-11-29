@@ -5,7 +5,32 @@ edition = "2024"
 publish = false
 
 # The acacia-navigation3d package's editor, linked into the editor for projects that enable the
-# package. Its World View code still lives in acacia-editor-host.
+# package.
+
+[features]
+# The 3D navigation plugin in the editor host's World View, and the
+# navigation overlay state it keeps in step with the view.
+world-view = [
+    "dep:acacia-app",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-navigation",
+    "dep:acacia-navigation3d",
+    "dep:linkme",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
+linkme = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The overlay tests read the World View app through the host's contribution
+# view.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 
 [lints]
 workspace = true

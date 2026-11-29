@@ -1,5 +1,8 @@
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use acacia_graph::{DescriptorKey, GraphCommand, GraphValue, NodeId};
+use acacia_graph_editor::session::GraphEditing;
+#[cfg(feature = "graph")]
+use acacia_graph_editor::snapshot::GraphSnapshot;
 
 use crate::pose_layers::{
     PoseMaskEditor, mask_weights, pose_layer_stack, read_pose_skeleton, swap_pose_layers,
@@ -23,6 +26,7 @@ impl PreviewHooks for PoseMaskEditor {
             return PreviewDisposition::TearDown;
         }
         let Some(graph) = session
+            .graphs()
             .graph_snapshot()
             .filter(|graph| graph.asset_id == self.asset_id())
         else {
@@ -39,6 +43,7 @@ impl PreviewHooks for PoseMaskEditor {
 
     fn project(&self, snapshot: &mut EditorPanelSnapshot) {
         let view = snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .and_then(|graph| self.view(graph));
@@ -73,7 +78,7 @@ pub trait PoseMaskEditing {
 
 impl PoseMaskEditing for EditorSession {
     fn move_pose_layer(&mut self, node: &str, up: bool) -> EditorCommandResult {
-        let Some(graph) = self.graph_snapshot() else {
+        let Some(graph) = self.graphs().graph_snapshot() else {
             return failed("Open an animation graph to edit its layers.");
         };
         let stack = pose_layer_stack(&graph);
@@ -93,14 +98,18 @@ impl PoseMaskEditing for EditorSession {
             index
         };
         match swap_pose_layers(&graph.document, &stack, upper) {
-            Ok(commands) => self.apply_graph_commands("Move Layer", commands).0,
+            Ok(commands) => {
+                self.graphs_mut()
+                    .apply_graph_commands("Move Layer", commands)
+                    .0
+            }
             Err(message) => failed(message),
         }
     }
 
     fn open_pose_mask(&mut self, node: &str) -> EditorCommandResult {
         let (Some(graph), Some((root, target))) =
-            (self.graph_snapshot(), pose_preview_source(self))
+            (self.graphs().graph_snapshot(), pose_preview_source(self))
         else {
             return failed("Open an animation graph to edit a mask.");
         };
@@ -181,7 +190,9 @@ impl PoseMaskEditing for EditorSession {
                 .expect("the mask property's key is a descriptor key"),
             value: None,
         };
-        self.apply_graph_commands("Remove Mask", vec![command]).0
+        self.graphs_mut()
+            .apply_graph_commands("Remove Mask", vec![command])
+            .0
     }
 }
 
@@ -196,6 +207,7 @@ fn edit_pose_mask(
     };
     let node = editor.node();
     let held = session
+        .graphs()
         .graph_snapshot()
         .and_then(|graph| graph.document.node(node).map(mask_weights))
         .unwrap_or_default();
@@ -207,18 +219,23 @@ fn edit_pose_mask(
         Ok(weights) => weights,
         Err(message) => return failed(message),
     };
-    let (property, mut list) =
-        match session.authored_list(&node.to_string(), Keys::PROPERTY_MASK_WEIGHTS) {
-            Ok((_, property, list)) => (property, list),
-            Err(error) => return failed(error.to_string()),
-        };
+    let (property, mut list) = match session
+        .graphs()
+        .authored_list(&node.to_string(), Keys::PROPERTY_MASK_WEIGHTS)
+    {
+        Ok((_, property, list)) => (property, list),
+        Err(error) => return failed(error.to_string()),
+    };
     list.values = weights.into_iter().map(GraphValue::F64).collect();
     let command = GraphCommand::SetNodeProperty {
         node,
         property,
         value: Some(GraphValue::List(list)),
     };
-    session.apply_graph_commands(label, vec![command]).0
+    session
+        .graphs_mut()
+        .apply_graph_commands(label, vec![command])
+        .0
 }
 
 fn done(message: &str) -> EditorCommandResult {

@@ -1,0 +1,233 @@
+mod clock;
+use super::test_support::{two_root_world, write_test_manifest, write_test_setting};
+use super::*;
+use acacia_core::AssetId;
+use acacia_ecs::LocalTransform3D;
+use acacia_node::create_node;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+};
+use uuid::Uuid;
+
+mod apply_authoring;
+mod architecture;
+mod backend_contract;
+mod backend_equivalence;
+mod cleanup;
+mod configuration;
+mod enter_hooks;
+mod enter_hydration;
+mod import_refresh;
+mod inspection;
+mod logs;
+mod native_plugins;
+mod play_setup;
+mod preview_lifecycle;
+mod stepping;
+mod world_diff;
+
+/// Build a valid one-node world whose 3D node stands at height `y`, by
+/// spawning into a temp world and serializing it. Going through
+/// `save_world_node` guarantees the `NodeFile` uses the exact on-disk schema
+/// (component descriptor keys + payload wrapping) rather than hand-authored
+/// TOML.
+fn node_world_at(y: f32) -> NodeFile {
+    let mut app = RuntimePlayBackend::build_app();
+    let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
+    app.world.assign_id(entity);
+    if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
+        transform.position.y = y;
+    }
+    save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity])
+        .expect("world should serialize")
+}
+
+fn authored_script_world() -> NodeFile {
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
+
+    let mut scripts = acacia_binary::Table::new();
+    scripts.insert(
+        "SomeScript".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "ScriptedWorld".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::new_v4(),
+            name: "Scripted".into(),
+            order: 0,
+            parent: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            transform_3d: Some(TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts,
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    }
+}
+
+/// A project that enables no engine package.
+fn no_package_project() -> tempfile::TempDir {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &[], "");
+    project
+}
+
+fn node_y(world: &NodeFile) -> f32 {
+    world.nodes[0].transform_3d.as_ref().unwrap().position[1]
+}
+
+/// The sibling `acacia-dylib` fixture crate `<name>` lives here.
+fn fixture_source_dir(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("acacia-dylib")
+        .join("tests")
+        .join("fixtures")
+        .join(name)
+}
+
+/// Build fixture `<name>` and return the target directory its artifacts landed
+/// in.
+///
+/// `CARGO_BUILD_TARGET` is cleared: the callers read the flat
+/// `<shared target>/debug` layout, and a fixture library is dlopen'd - or a
+/// fixture image run - by this very process, so the build must stay host-native.
+fn build_fixture(name: &str) -> std::path::PathBuf {
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("editor-runtime must live under crates/");
+    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(value) => {
+            let path = std::path::PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                workspace.join(path)
+            }
+        }
+        None => workspace.join("target"),
+    };
+    let shared_target = workspace_target.join("fixture-plugins");
+    let output = std::process::Command::new(env!("CARGO"))
+        .args(["build", "--locked"])
+        .current_dir(fixture_source_dir(name))
+        .env("CARGO_TARGET_DIR", &shared_target)
+        .env_remove("CARGO_BUILD_TARGET")
+        .output()
+        .unwrap_or_else(|err| panic!("failed to build fixture `{name}`: {err}"));
+    assert!(
+        output.status.success(),
+        "cargo build failed for fixture `{name}`:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    shared_target
+}
+
+/// Build fixture `<name>` and return the host-native image `<bin>` it carries.
+///
+/// The image is run as a child process, never loaded, so nothing of the fixture
+/// enters the test process through it.
+fn build_fixture_binary(name: &str, bin: &str) -> std::path::PathBuf {
+    let binary = build_fixture(name)
+        .join("debug")
+        .join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        binary.is_file(),
+        "fixture `{name}` must build the image `{bin}` at {}",
+        binary.display()
+    );
+    binary
+}
+
+fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
+    let source = fixture_source_dir(name).canonicalize().unwrap();
+    let mut manifest: toml::Value =
+        toml::from_str(&std::fs::read_to_string(source.join("Cargo.toml")).unwrap()).unwrap();
+    manifest.as_table_mut().unwrap().remove("workspace");
+    let absolute = |relative: &str| {
+        toml::Value::String(
+            source
+                .join(relative)
+                .canonicalize()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned(),
+        )
+    };
+    // The staged crate keeps the real fixture's source and dependency graph.
+    manifest["lib"]
+        .as_table_mut()
+        .unwrap()
+        .insert("path".to_owned(), absolute("src/lib.rs"));
+    if let Some(binaries) = manifest.get_mut("bin").and_then(toml::Value::as_array_mut) {
+        for binary in binaries {
+            binary["path"] = absolute(binary["path"].as_str().unwrap());
+        }
+    }
+    for (_, dependency) in manifest["dependencies"].as_table_mut().unwrap().iter_mut() {
+        if let Some(path) = dependency.get_mut("path") {
+            *path = absolute(path.as_str().unwrap());
+        }
+    }
+    std::fs::create_dir_all(staged_dir).unwrap();
+    std::fs::write(
+        staged_dir.join("Cargo.toml"),
+        toml::to_string(&manifest).unwrap(),
+    )
+    .unwrap();
+}
+
+/// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
+/// crate-shaped directory a project manifest can point `[native_plugins]` at.
+///
+/// Only a build that can load a plugin has any use for one.
+#[cfg(feature = "native-play")]
+fn build_dylib_fixture(project: &Path, name: &str) -> std::path::PathBuf {
+    let shared_target = build_fixture(name);
+    acacia_project::cargo_workspace::write_default(project, &[&format!("plugins/{name}")]).unwrap();
+    let staged_dir = project.join("plugins").join(name);
+    let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, name, "debug");
+    std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
+        .expect("create staged fixture target");
+    stage_fixture_manifest(name, &staged_dir);
+    std::fs::copy(
+        shared_target
+            .join("debug")
+            .join(acacia_dylib::dylib_filename(name)),
+        &staged_dylib,
+    )
+    .expect("stage fixture dylib");
+    staged_dir
+}
+
+fn write_unbuilt_script_plugin(project: &Path) -> std::path::PathBuf {
+    let plugin_dir = project.join("plugins/ghost");
+    acacia_project::cargo_workspace::write_default(project, &["plugins/ghost"]).unwrap();
+    let name = plugin_dir.file_name().unwrap().to_str().unwrap();
+    let scripts = plugin_dir.join("script-api");
+    std::fs::create_dir_all(scripts.join("src")).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        scripts.join("Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
+    plugin_dir
+}

@@ -21,19 +21,25 @@ thread_local! {
     static RESPONSE: CallbackResponse = Default::default();
 }
 
-pub(crate) struct HostScope(Option<HostContext>);
+pub(crate) struct HostScope {
+    previous: Option<HostContext>,
+    _presentation: Option<crate::presentation::PresentationBinding>,
+}
 
 impl HostScope {
     pub(crate) fn enter(
         services: &Rc<EditorServices>,
         metrics: Rc<Cell<EditorSurfaceMetrics>>,
     ) -> Self {
-        Self(HOST.with(|host| {
-            host.replace(Some(HostContext {
-                services: Rc::downgrade(services),
-                metrics,
-            }))
-        }))
+        Self {
+            previous: HOST.with(|host| {
+                host.replace(Some(HostContext {
+                    services: Rc::downgrade(services),
+                    metrics,
+                }))
+            }),
+            _presentation: Some(services.presentation().bind()),
+        }
     }
 }
 
@@ -42,13 +48,16 @@ impl HostScope {
     /// while the session is borrowed: a host call then fails instead of
     /// borrowing the session again.
     pub(crate) fn detach() -> Self {
-        Self(HOST.with(|host| host.replace(None)))
+        Self {
+            previous: HOST.with(|host| host.replace(None)),
+            _presentation: None,
+        }
     }
 }
 
 impl Drop for HostScope {
     fn drop(&mut self) {
-        HOST.with(|host| *host.borrow_mut() = self.0.take());
+        HOST.with(|host| *host.borrow_mut() = self.previous.take());
         RESPONSE.with(CallbackResponse::clear);
     }
 }

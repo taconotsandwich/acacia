@@ -12,12 +12,10 @@ crate-type = ["cdylib"]
 # The terrain2d and tilemap3d routes live in their package editors, so the
 # library links their host handlers for a managed host that reaches them.
 editor-package-acacia-terrain2d = [
-    "acacia-editor/editor-package-acacia-terrain2d",
     "dep:acacia-terrain-editor",
     "acacia-terrain-editor/host",
 ]
 editor-package-acacia-tilemap3d = [
-    "acacia-editor/editor-package-acacia-tilemap3d",
     "dep:acacia-tilemap-editor",
     "acacia-tilemap-editor/host",
 ]

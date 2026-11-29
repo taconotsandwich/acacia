@@ -1,8 +1,8 @@
+use crate::graph_projection::{GraphProjection, GraphPropertyProjection, GraphRect};
 use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
     state::AssetEntry,
 };
-use acacia_editor_host::graph_projection::{GraphProjection, GraphPropertyProjection, GraphRect};
 use acacia_graph::PortDirection;
 use acacia_ui::script::UiCollectionRow;
 

@@ -14,7 +14,6 @@ mod following;
 mod importing;
 mod job_records;
 mod off_thread;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod offscreen;
 pub(super) use abandoning::Stubbed;
 

@@ -378,6 +378,7 @@ _lint-editor *args:
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
         -p acacia-tilemap2d-editor \
+        -p acacia-ui-editor \
         -p acacia-timeline-editor \
         -p acacia-tweening-editor \
         -p acacia-video-editor \
@@ -396,23 +397,38 @@ _lint-editor *args:
         --features acacia-animation3d-editor/graph \
         --features acacia-animation3d-editor/animation2d \
         --features acacia-animation3d-editor/shell \
+        --features acacia-animation3d-editor/world-view \
         --features acacia-audio-session-editor/runtime \
         --features acacia-audio-session-editor/shell \
+        --features acacia-audio-session-editor/tweening \
         --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
         --features acacia-rendering3d-editor/runtime \
+        --features acacia-rendering3d-editor/tweening \
         --features acacia-rendering-editor/runtime \
+        --features acacia-acceptance/world-view-tests \
+        --features acacia-acceptance/world-view-rendering2d-tests \
+        --features acacia-acceptance/world-view-tilemap-tests \
+        --features acacia-acceptance/world-view-tilemap3d-tests \
+        --features acacia-acceptance/world-view-terrain2d-tests \
+        --features acacia-acceptance/world-view-navigation3d-tests \
+        --features acacia-acceptance/world-view-animation3d-tests \
+        --features acacia-acceptance/world-view-environment3d-tests \
+        --features acacia-acceptance/world-view-post-tests \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
+        --features acacia-ui-editor/host \
+        --features acacia-tilemap-editor/host \
+        --features acacia-tilemap-editor/world-view \
         --features acacia-timeline-editor/shell \
+        --features acacia-tweening-editor/host \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
-        --features acacia-editor/editor-package-acacia-navigation3d \
-        --features acacia-editor/editor-package-acacia-rendering3d \
+        --features acacia-acceptance/import-worker-fixtures \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \
         -- -D warnings

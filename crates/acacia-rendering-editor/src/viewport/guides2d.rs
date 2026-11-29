@@ -1,0 +1,68 @@
+use acacia_ecs::GlobalTransform2D;
+use acacia_editor_host::world_view::view_2d::ViewBounds;
+use glam::Vec2;
+
+use super::ViewportRenderer;
+use super::drawing::OverlayMarks;
+
+impl ViewportRenderer {
+    pub(super) fn draw_world_rect_2d(
+        &self,
+        marks: &mut OverlayMarks,
+        view_rect: ViewBounds,
+        rect: ViewBounds,
+        color: [u8; 4],
+    ) {
+        let corners = [
+            Vec2::new(rect.min.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.max.y),
+            Vec2::new(rect.min.x, rect.max.y),
+        ];
+        self.draw_polyline_2d(marks, view_rect, &corners, color);
+    }
+
+    pub(super) fn draw_canvas2d_rect(
+        &self,
+        marks: &mut OverlayMarks,
+        view_rect: ViewBounds,
+        transform: &GlobalTransform2D,
+        world_size: [f32; 2],
+        color: [u8; 4],
+    ) {
+        let half = Vec2::new(world_size[0].max(0.0001), world_size[1].max(0.0001)) * 0.5;
+        let local = [
+            Vec2::new(-half.x, -half.y),
+            Vec2::new(half.x, -half.y),
+            Vec2::new(half.x, half.y),
+            Vec2::new(-half.x, half.y),
+        ];
+        let cos_r = transform.rotation.cos();
+        let sin_r = transform.rotation.sin();
+        let corners = local.map(|point| {
+            let scaled = point * transform.scale;
+            Vec2::new(
+                transform.position.x + scaled.x * cos_r - scaled.y * sin_r,
+                transform.position.y + scaled.x * sin_r + scaled.y * cos_r,
+            )
+        });
+        self.draw_polyline_2d(marks, view_rect, &corners, color);
+    }
+
+    pub(super) fn draw_polyline_2d(
+        &self,
+        marks: &mut OverlayMarks,
+        view_rect: ViewBounds,
+        points: &[Vec2; 4],
+        color: [u8; 4],
+    ) {
+        let projected = points.map(|point| {
+            let x = ((point.x - view_rect.min.x) / view_rect.width() * self.width.max(1) as f32)
+                .round() as i32;
+            let y = ((view_rect.max.y - point.y) / view_rect.height() * self.height.max(1) as f32)
+                .round() as i32;
+            (x, y)
+        });
+        marks.polyline(&projected, color);
+    }
+}

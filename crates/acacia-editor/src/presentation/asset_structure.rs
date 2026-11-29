@@ -5,9 +5,6 @@ use crate::state::{EditorPanelSnapshot, Node};
 
 mod project;
 
-pub mod css_stylesheet;
-pub mod ui_document;
-
 pub fn selected_node_asset_row(
     nodes: &[Node],
     requested_asset_id: &str,
@@ -46,12 +43,6 @@ impl AssetStructurePanel {
         if is_node_asset(asset) {
             return project::node_asset(snapshot, asset);
         }
-        if crate::authoring_source::is_ui_document_asset(asset) {
-            return project::ui_document(snapshot, asset);
-        }
-        if crate::authoring_source::is_css_stylesheet_asset(asset) {
-            return project::css_stylesheet(snapshot, asset);
-        }
         Self::empty("Select a Node asset, UI document, or CSS stylesheet.")
     }
 
@@ -70,8 +61,6 @@ pub enum AssetStructureKind {
     NodeAsset,
     /// A package's structure, labelled by the package.
     Package(&'static str),
-    UiDocument,
-    CssStylesheet,
 }
 
 impl AssetStructureKind {
@@ -80,8 +69,6 @@ impl AssetStructureKind {
             Self::None => "",
             Self::NodeAsset => "Node Asset",
             Self::Package(label) => label,
-            Self::UiDocument => "UI Document",
-            Self::CssStylesheet => "CSS Stylesheet",
         }
     }
 }

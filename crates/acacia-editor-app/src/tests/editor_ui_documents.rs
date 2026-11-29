@@ -1,0 +1,314 @@
+use std::path::{Path, PathBuf};
+
+use acacia_import::{ArtifactChangeKind, HostPluginRole, ProjectImportService};
+use acacia_ui_core::compiled::CompiledNodeId;
+
+use super::*;
+
+use acacia_editor_host::editor_services::{
+    EditorServices, fixture::install_linked_editors as install_linked,
+};
+use acacia_editor_rs::LinkedEditors;
+use std::{collections::BTreeSet, rc::Rc};
+extern crate acacia_package_editor_fixture;
+
+const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
+const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
+
+fn linked_services(project: &Path) -> Rc<EditorServices> {
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("linked-editor", project.display().to_string(), "ready");
+    state.new_world("assets/worlds/main.acacia");
+    acacia_editor_host::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::from_state(state),
+    )
+}
+#[test]
+fn a_package_document_loads_only_while_its_package_editor_runs() {
+    let project = tempfile::tempdir().unwrap();
+    let services = linked_services(project.path());
+    install_linked(&services, project.path(), &[]);
+    let error = load_window_document(&services, FIXTURE_DOCUMENT, None)
+        .err()
+        .unwrap();
+    assert!(error.contains("No package editor"), "{error}");
+
+    let wanted = BTreeSet::from([FIXTURE_PLUGIN.to_owned()]);
+    let (active, missing) = {
+        let available = acacia_editor_rs::LinkedEditorSession::default()
+            .plugins()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
+        (
+            wanted
+                .intersection(&available)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+            wanted
+                .difference(&available)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+        )
+    };
+    assert!(
+        missing.is_empty(),
+        "the linked asset-only package is available: {missing:?}"
+    );
+    let active: Vec<_> = active.iter().map(String::as_str).collect();
+    install_linked(&services, project.path(), &active);
+    let (id, _) = load_window_document(&services, FIXTURE_DOCUMENT, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(id, acacia_core::AssetId::from_stable_name(FIXTURE_DOCUMENT));
+    assert!(
+        load_window_document(&services, FIXTURE_DOCUMENT, Some((id, 0)))
+            .unwrap()
+            .is_none()
+    );
+    for missing in [
+        "package://fixture-package/missing.html",
+        "package://another-package/panel.html",
+    ] {
+        let error = load_window_document(&services, missing, None)
+            .err()
+            .unwrap();
+        assert!(error.contains("No package editor"), "{missing}: {error}");
+    }
+
+    install_linked(&services, project.path(), &[]);
+    assert!(load_window_document(&services, FIXTURE_DOCUMENT, None).is_err());
+    assert!(
+        load_window_document(&services, FIXTURE_DOCUMENT, Some((id, 0))).is_err(),
+        "an unchanged document still requires its package to be enabled"
+    );
+    services.shutdown_with_host();
+}
+
+fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUiDocument, String> {
+    EditorUiDocuments::default()
+        .load(project, id)
+        .map(|loaded| loaded.document)
+}
+
+/// A project holding `sources`, imported the way the editor imports it.
+fn imported_project(sources: &[(&str, &str)], ui_package: bool) -> tempfile::TempDir {
+    let project = tempfile::tempdir().unwrap();
+    let packages = if ui_package { "\"acacia-ui\"" } else { "" };
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        format!("[project]\nname = \"editor-ui-documents\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"),
+    )
+    .unwrap();
+    for (path, contents) in sources {
+        let path = project.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    }
+    let service = import_service(project.path());
+    service.import_all().unwrap();
+    service.shutdown().unwrap();
+    project
+}
+
+fn import_service(project_root: &Path) -> ProjectImportService {
+    let worker = PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker"),
+    );
+    ProjectImportService::open_with_worker(
+        project_root,
+        HostPluginRole::Client,
+        &ImportTarget::editor(),
+        &worker,
+    )
+    .unwrap()
+}
+
+fn asset_id(project_root: &Path, path: &str) -> AssetId {
+    ProjectImportStore::open(project_root)
+        .unwrap()
+        .registry()
+        .lookup_by_path(path)
+        .unwrap_or_else(|| panic!("the import registered {path}"))
+        .id()
+}
+
+/// Every text node of `document`, in document order.
+fn text_of(document: &CompiledUiDocument) -> String {
+    (0..document.nodes().len() as u32)
+        .filter_map(|index| document.text(CompiledNodeId::new(index)))
+        .collect()
+}
+
+#[test]
+fn editor_folder_document_loads_by_its_asset_id() {
+    for ui_package in [true, false] {
+        let project = imported_project(
+            &[(
+                "assets/editor/palette.html",
+                "<html><body><button>Paint</button></body></html>",
+            )],
+            ui_package,
+        );
+        let id = asset_id(project.path(), "assets/editor/palette.html");
+
+        let document = load_editor_ui_document(project.path(), id).unwrap();
+
+        assert_eq!(text_of(&document), "Paint");
+    }
+}
+
+#[test]
+fn loading_names_an_id_that_is_no_imported_ui_document() {
+    let project = imported_project(
+        &[("assets/editor/palette.css", "button { color: red; }")],
+        true,
+    );
+    let stylesheet = asset_id(project.path(), "assets/editor/palette.css");
+
+    let error = load_editor_ui_document(project.path(), stylesheet).unwrap_err();
+    assert!(error.contains("assets/editor/palette.css"), "{error}");
+    assert!(error.contains("not a UI document"), "{error}");
+
+    let unknown = AssetId::new();
+    let error = load_editor_ui_document(project.path(), unknown).unwrap_err();
+    assert!(error.contains(&unknown.to_string()), "{error}");
+}
+
+#[test]
+fn a_changed_document_moves_on_and_loads_its_new_content() {
+    let project = imported_project(
+        &[
+            (
+                "assets/editor/palette.html",
+                "<html><body><button>Paint</button></body></html>",
+            ),
+            (
+                "assets/ui/hud.html",
+                "<html><body><p>Score</p></body></html>",
+            ),
+        ],
+        true,
+    );
+    let palette = asset_id(project.path(), "assets/editor/palette.html");
+    let hud = asset_id(project.path(), "assets/ui/hud.html");
+    let mut documents = EditorUiDocuments::default();
+    let loaded = documents.load(project.path(), palette).unwrap();
+    assert_eq!(text_of(&loaded.document), "Paint");
+
+    let source = project.path().join("assets/editor/palette.html");
+    std::fs::write(&source, "<html><body><button>Erase</button></body></html>").unwrap();
+    let service = import_service(project.path());
+    service.import_file(&source).unwrap();
+    service.shutdown().unwrap();
+
+    documents.refresh_imported_assets(&[hud], &[]);
+    assert_eq!(
+        documents.revision(palette),
+        Some(loaded.revision),
+        "only another document changed"
+    );
+    assert_eq!(
+        documents.revision(hud),
+        None,
+        "the editor never loaded the HUD"
+    );
+    documents.refresh_imported_assets(&[hud, palette], &[]);
+    assert_eq!(documents.revision(palette), Some(loaded.revision + 1));
+
+    let reloaded = documents.load(project.path(), palette).unwrap();
+    assert_eq!(reloaded.revision, loaded.revision + 1);
+    assert_eq!(text_of(&reloaded.document), "Erase");
+
+    documents.refresh_imported_assets(&[], &[palette]);
+    assert_eq!(documents.revision(palette), Some(loaded.revision + 2));
+}
+
+/// A window applies the stylesheets its document links, so editing one moves
+/// on every loaded document that links it, from whichever folder, and no
+/// other document.
+#[test]
+fn an_edited_stylesheet_moves_on_every_document_that_links_it() {
+    for ui_package in [true, false] {
+        edited_stylesheet_moves_on_linked_documents(ui_package);
+    }
+}
+
+fn edited_stylesheet_moves_on_linked_documents(ui_package: bool) {
+    let project = imported_project(
+        &[
+            ("assets/editor/palette.css", "button { color: red; }"),
+            (
+                "assets/editor/palette.html",
+                r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
+            ),
+            (
+                "assets/editor/tools/brushes.html",
+                r#"<html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
+            ),
+            (
+                "assets/editor/layers.html",
+                "<html><body><button>Layer</button></body></html>",
+            ),
+        ],
+        ui_package,
+    );
+    let root = project.path();
+    let stylesheet = asset_id(root, "assets/editor/palette.css");
+    let linking = [
+        asset_id(root, "assets/editor/palette.html"),
+        asset_id(root, "assets/editor/tools/brushes.html"),
+    ];
+    let layers = asset_id(root, "assets/editor/layers.html");
+    let mut documents = EditorUiDocuments::default();
+    for id in linking.into_iter().chain([layers]) {
+        assert_eq!(documents.load(root, id).unwrap().revision, 0);
+    }
+
+    let source = root.join("assets/editor/palette.css");
+    std::fs::write(&source, "button { color: blue; }").unwrap();
+    let service = import_service(root);
+    let outcome = service.import_file(&source).unwrap();
+    service.shutdown().unwrap();
+    let changed: Vec<AssetId> = outcome
+        .artifacts
+        .iter()
+        .filter(|artifact| artifact.kind != ArtifactChangeKind::Unchanged)
+        .map(|artifact| artifact.asset_id)
+        .collect();
+    assert_eq!(changed, [stylesheet], "the import changed the stylesheet");
+    assert_eq!(
+        ProjectImportStore::open(root)
+            .unwrap()
+            .read_output(&ImportTarget::editor(), stylesheet)
+            .unwrap()
+            .unwrap(),
+        b"button { color: blue; }",
+    );
+
+    documents.refresh_imported_assets(&changed, &[]);
+    for id in linking {
+        assert_eq!(
+            documents.revision(id),
+            Some(1),
+            "a document that links the stylesheet stayed put"
+        );
+        assert_eq!(documents.load(root, id).unwrap().revision, 1);
+    }
+    assert_eq!(
+        documents.revision(layers),
+        Some(0),
+        "a document that links no stylesheet moved on"
+    );
+
+    documents.refresh_imported_assets(&[], &[stylesheet]);
+    for id in linking {
+        assert_eq!(documents.revision(id), Some(2));
+    }
+}

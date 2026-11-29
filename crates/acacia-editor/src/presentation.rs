@@ -14,7 +14,6 @@ pub mod rename;
 pub mod selection;
 pub mod timeline;
 pub mod tree_drag;
-pub mod ui_document;
 
 use std::collections::HashSet;
 
@@ -68,7 +67,7 @@ pub struct InspectorView {
     /// show.
     pub settings_search: String,
     pub reference: ReferencePicker,
-    pub ui_document: UiDocumentView,
+    pub asset_detail: AssetDetailView,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -128,7 +127,7 @@ impl AssetElementSelection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiDocumentView {
+pub struct AssetDetailView {
     pub selection: AssetElementSelection,
     pub collapsed: bool,
 }
@@ -139,12 +138,15 @@ impl EditorPresentation {
             self.structure_selection
                 .select(&snapshot.selected_asset_id, "");
         }
-        if let Some(asset) = ui_document::ui_document_target_asset(snapshot) {
-            if self.inspector.ui_document.selection.asset_id != asset.id {
-                self.inspector.ui_document.selection.select(&asset.id, "");
+        if let Some(asset) = crate::package::asset_inspectors()
+            .into_iter()
+            .find_map(|provider| (provider.target_asset)(snapshot))
+        {
+            if self.inspector.asset_detail.selection.asset_id != asset.id {
+                self.inspector.asset_detail.selection.select(&asset.id, "");
             }
         } else {
-            self.inspector.ui_document = UiDocumentView::default();
+            self.inspector.asset_detail = AssetDetailView::default();
         }
     }
 
@@ -152,10 +154,10 @@ impl EditorPresentation {
         self.structure_selection.select(asset_id, element_id);
     }
 
-    pub fn select_ui_element(&mut self, asset_id: &str, element_id: &str) {
+    pub fn select_asset_element(&mut self, asset_id: &str, element_id: &str) {
         self.select_structure(asset_id, element_id);
         self.inspector
-            .ui_document
+            .asset_detail
             .selection
             .select(asset_id, element_id);
     }

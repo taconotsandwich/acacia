@@ -2,6 +2,7 @@
 //! any domain: its palette comes from the manifest the script build writes, and
 //! what it authors goes through the real import to bytes the runtime runs.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
@@ -11,12 +12,12 @@ use acacia_behavior::authoring::{
 use acacia_behavior::{BehaviorGraph, BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_binary::{binary_value, value::Value};
 use acacia_core::AssetId;
-use acacia_editor::graph_authoring::GraphImportState;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
     DescriptorKey, DiagnosticSeverity, EdgeId, GraphAssetValue, GraphDocument, GraphElementId,
     GraphNode, GraphSourceDocument, GraphValue, NodeId,
 };
+use acacia_graph_editor::graph_authoring::GraphImportState;
 use base64::Engine;
 
 use super::graph_schemas::{GRAPH_EDITOR, create, port, services};
@@ -69,6 +70,7 @@ pub(super) fn property_key(key: &str) -> DescriptorKey {
 
 fn palette(session: &EditorSession) -> Vec<String> {
     session
+        .graphs()
         .graph_node_create_options()
         .into_iter()
         .map(|option| option.kind)
@@ -77,6 +79,7 @@ fn palette(session: &EditorSession) -> Vec<String> {
 
 pub(super) fn errors(session: &EditorSession) -> Vec<String> {
     session
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .diagnostics
@@ -87,7 +90,7 @@ pub(super) fn errors(session: &EditorSession) -> Vec<String> {
 }
 
 pub(super) fn imported(session: &EditorSession) {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     assert_eq!(snapshot.import_state, GraphImportState::Imported);
 }
 
@@ -105,23 +108,23 @@ pub(super) fn named(document: &GraphDocument, name: &str) -> GraphNode {
 
 /// Stand the view inside `node`, walking down from the top level as a user does.
 pub(super) fn enter(session: &mut EditorSession, node: NodeId) {
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     let mut path = vec![node];
     while let Some(parent) = document.node(path[path.len() - 1]).unwrap().parent {
         path.push(parent);
     }
     // Refuses as "no change" when the view already stands at the top level.
-    let _ = session.navigate_graph_region(0);
+    let _ = session.graphs_mut().navigate_graph_region(0);
     for region in path.iter().rev() {
         let region = region.to_string();
-        assert!(session.graph_node_holds_region(&region));
-        let entered = session.enter_graph_region(&region);
+        assert!(session.graphs().graph_node_holds_region(&region));
+        let entered = session.graphs_mut().enter_graph_region(&region);
         assert!(entered.is_success(), "{}", entered.message);
     }
 }
 
 pub(super) fn set_text(session: &mut EditorSession, node: NodeId, property: &str, value: &str) {
-    let (edited, _) = session.set_graph_node_property(
+    let (edited, _) = session.graphs_mut().set_graph_node_property(
         node,
         property_key(property),
         Some(GraphValue::String(value.to_string())),
@@ -130,7 +133,7 @@ pub(super) fn set_text(session: &mut EditorSession, node: NodeId, property: &str
 }
 
 pub(super) fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> EdgeId {
-    let (connected, outcome) = session.connect_graph_ports(
+    let (connected, outcome) = session.graphs_mut().connect_graph_ports(
         &port(from, Keys::PORT_STATE_OUT),
         &port(to, Keys::PORT_STATE_IN),
     );
@@ -148,6 +151,7 @@ pub(super) fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphN
 
 fn missing_rows(session: &EditorSession, node: NodeId) -> Vec<String> {
     session
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .diagnostics
@@ -214,6 +218,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     let (asset, authored, linked) = {
         let mut session = services_a.session().borrow_mut();
         let labels: Vec<_> = session
+            .graphs()
             .graph_templates()
             .into_iter()
             .map(|template| (template.key, template.label))
@@ -226,19 +231,23 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         }
 
         // Each template opens, compiles and shows no problem.
-        let created =
-            session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_STATE_MACHINE));
+        let created = session.create_and_select_asset(AssetCreation::Template {
+            kind: "graph",
+            template: Keys::TEMPLATE_STATE_MACHINE,
+        });
         assert!(created.is_success(), "{}", created.message);
         imported(&session);
         assert_eq!(errors(&session), Vec::<String>::new());
-        let linked = session.graph_snapshot().unwrap().asset_id;
+        let linked = session.graphs().graph_snapshot().unwrap().asset_id;
 
-        let created =
-            session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+        let created = session.create_and_select_asset(AssetCreation::Template {
+            kind: "graph",
+            template: Keys::TEMPLATE_PARALLEL_REGIONS,
+        });
         assert!(created.is_success(), "{}", created.message);
         imported(&session);
         assert_eq!(errors(&session), Vec::<String>::new());
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         assert_eq!(
             snapshot.document.domain.key.as_str(),
             BEHAVIOR_GRAPH_DOMAIN_KEY
@@ -262,7 +271,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         set_text(&mut session, attacking.id, Keys::PROPERTY_NAME, "Attacking");
         let idle = named(&snapshot.document, "Idle");
         let attack = connect(&mut session, &idle, &attacking);
-        let (edited, _) = session.set_graph_edge_property(
+        let (edited, _) = session.graphs_mut().set_graph_edge_property(
             attack,
             property_key(Keys::PROPERTY_CONDITION),
             Some(GraphValue::String("AttackPressed".to_string())),
@@ -271,7 +280,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         connect(&mut session, &attacking, &idle);
         // A second transition out of one state: the port takes several.
         let again = connect(&mut session, &idle, &attacking);
-        let (edited, _) = session.set_graph_edge_property(
+        let (edited, _) = session.graphs_mut().set_graph_edge_property(
             again,
             property_key(Keys::PROPERTY_CONDITION),
             Some(GraphValue::String("AttackHeld".to_string())),
@@ -287,7 +296,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         enter(&mut session, sequence.id);
 
         // The task and its rows come from the manifest, not from code here.
-        let options = session.graph_node_create_options();
+        let options = session.graphs().graph_node_create_options();
         let strike_option = options.iter().find(|option| option.kind == STRIKE).unwrap();
         assert_eq!(
             (
@@ -307,6 +316,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
             [field("Graph"), field("Label")]
         );
         let enum_values: Vec<_> = session
+            .graphs()
             .graph_node_property_options(&strike.id.to_string(), &field("Mode"))
             .into_iter()
             .map(|option| option.label)
@@ -319,11 +329,15 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         assert_eq!(patrol.order, Some(1));
 
         set_text(&mut session, strike.id, &field("Label"), "hit");
-        let (edited, _) =
-            session.set_graph_node_property_by_text(&strike.id.to_string(), &field("Slot"), "7");
+        let (edited, _) = session.graphs_mut().set_graph_node_property_by_text(
+            &strike.id.to_string(),
+            &field("Slot"),
+            "7",
+        );
         assert!(edited.is_success(), "{}", edited.message);
         assert_eq!(
             session
+                .graphs()
                 .graph_snapshot()
                 .unwrap()
                 .document
@@ -337,7 +351,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         // An asset the project does not hold is located on the node, and one it
         // does hold is accepted.
         let set_graph = |session: &mut EditorSession, id: AssetId| {
-            session.set_graph_node_property(
+            session.graphs_mut().set_graph_node_property(
                 strike.id,
                 property_key(&field("Graph")),
                 Some(GraphValue::Asset(GraphAssetValue {
@@ -347,7 +361,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
             )
         };
         let _ = set_graph(&mut session, AssetId::new());
-        let refused = session.graph_snapshot().unwrap();
+        let refused = session.graphs().graph_snapshot().unwrap();
         let GraphImportState::Failed(failure) = refused.import_state else {
             panic!("an asset nothing holds fails the import");
         };
@@ -361,7 +375,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
 
         // Undo takes the last gesture back from the document and the source, and
         // redo returns exactly what was authored.
-        let authored = session.graph_snapshot().unwrap();
+        let authored = session.graphs().graph_snapshot().unwrap();
         let saved = |path: &Path| {
             GraphSourceDocument::parse(&std::fs::read(path).unwrap())
                 .unwrap()
@@ -369,11 +383,11 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         };
         assert_eq!(saved(&authored.source_path), authored.document);
         assert!(session.undo().is_success());
-        let undone = session.graph_snapshot().unwrap();
+        let undone = session.graphs().graph_snapshot().unwrap();
         assert_ne!(undone.document, authored.document);
         assert_eq!(saved(&undone.source_path), undone.document);
         assert!(session.redo().is_success());
-        let redone = session.graph_snapshot().unwrap();
+        let redone = session.graphs().graph_snapshot().unwrap();
         assert_eq!(redone.document, authored.document);
         assert_eq!(saved(&redone.source_path), authored.document);
         imported(&session);
@@ -388,9 +402,9 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services_b.session().borrow_mut();
-        let opened = session.open_graph_asset(&asset.to_string());
+        let opened = session.graphs_mut().open_graph_asset(&asset.to_string());
         assert!(opened.is_success(), "{}", opened.message);
-        let reopened = session.graph_snapshot().unwrap();
+        let reopened = session.graphs().graph_snapshot().unwrap();
         assert_eq!(reopened.document, authored);
         assert_eq!(errors(&session), Vec::<String>::new());
     }
@@ -448,10 +462,12 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
 
     let strike = {
         let mut session = services.session().borrow_mut();
-        let created =
-            session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_STATE_MACHINE));
+        let created = session.create_and_select_asset(AssetCreation::Template {
+            kind: "graph",
+            template: Keys::TEMPLATE_STATE_MACHINE,
+        });
         assert!(created.is_success(), "{}", created.message);
-        let idle = named(&session.graph_snapshot().unwrap().document, "Idle");
+        let idle = named(&session.graphs().graph_snapshot().unwrap().document, "Idle");
         enter(&mut session, idle.id);
         let tree = create(&mut session, Keys::NODE_BT);
         set_text(&mut session, tree.id, Keys::PROPERTY_NAME, "Tree");
@@ -462,7 +478,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     };
     let reason = |services: &std::rc::Rc<acacia_editor_host::editor_services::EditorServices>| {
         let session = services.session().borrow();
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         assert!(snapshot.document.node(strike).is_some(), "the node is kept");
         assert!(!palette(&session).iter().any(|kind| kind == STRIKE));
         snapshot
@@ -498,6 +514,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
         services
             .session()
             .borrow()
+            .graphs()
             .graph_snapshot()
             .unwrap()
             .diagnostics
@@ -511,6 +528,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     let session = services.session().borrow();
     assert!(
         !session
+            .graphs()
             .graph_snapshot()
             .unwrap()
             .diagnostics

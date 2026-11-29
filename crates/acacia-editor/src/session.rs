@@ -35,8 +35,6 @@ mod build;
 mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
-#[path = "session/css_assets.rs"]
-mod css_assets;
 mod domains;
 mod edit_context;
 #[path = "session/extensions.rs"]
@@ -46,9 +44,6 @@ mod file_facts;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod game_view;
-#[cfg(feature = "editor-package-acacia-graph")]
-#[path = "session/graphs.rs"]
-mod graphs;
 mod hierarchy_view;
 #[path = "session/import_diagnostics.rs"]
 mod import_diagnostics;
@@ -56,6 +51,7 @@ mod import_diagnostics;
 mod input_assets;
 #[path = "session/jobs.rs"]
 mod jobs;
+mod lifecycle;
 #[path = "session/node_assets.rs"]
 mod node_assets;
 #[path = "session/nodes.rs"]
@@ -76,8 +72,6 @@ mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
 mod tree_drag;
-#[path = "session/ui_documents.rs"]
-mod ui_documents;
 mod undo_commands;
 #[path = "session/undo_scopes.rs"]
 mod undo_scopes;
@@ -92,10 +86,6 @@ pub use domains::SessionDomain;
 use domains::SessionDomains;
 pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
-#[cfg(feature = "editor-package-acacia-graph")]
-use graphs::GraphDomain;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub use graphs::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks};
 use jobs::JobDomain;
 pub use jobs::{
     EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot,
@@ -231,8 +221,6 @@ pub struct EditorSession {
     recent_projects: Vec<RecentProjectEntry>,
     launcher: LauncherService,
     extensions: ExtensionDomain,
-    #[cfg(feature = "editor-package-acacia-graph")]
-    graph: GraphDomain,
     jobs: JobDomain,
     scripts: ScriptDomain,
     play: PlayDomain,
@@ -265,8 +253,6 @@ impl Default for EditorSession {
             recent_projects: Vec::new(),
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph: GraphDomain::default(),
             jobs: JobDomain::default(),
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
@@ -522,8 +508,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetPath(_)
         | EditorProjectError::SourceInScriptCrate(_)
         | EditorProjectError::AssetPathExists(_)
-        | EditorProjectError::NotEditableUiDocument(_)
-        | EditorProjectError::NotEditableCssStylesheet(_)
         | EditorProjectError::NotEditableInputAsset(_)
         | EditorProjectError::NotEditableNodeAsset(_)
         | EditorProjectError::NotEditableMaterial(_)
@@ -563,9 +547,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnknownSettingsCategory(_)
         | EditorProjectError::UnknownSettingsField { .. }
         | EditorProjectError::InvalidSettingsFieldValue { .. }
-        | EditorProjectError::UiDocument(_)
-        | EditorProjectError::InvalidUiStylesheetHref { .. }
-        | EditorProjectError::UiStylesheetNotFound { .. }
         | EditorProjectError::EnginePackageDisabled(_)
         | EditorProjectError::EntryProject(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,

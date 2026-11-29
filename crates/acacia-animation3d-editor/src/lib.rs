@@ -13,6 +13,8 @@ mod host;
 #[cfg(all(feature = "host", feature = "graph"))]
 pub mod ik_authoring;
 #[cfg(feature = "runtime")]
+mod imported_assets;
+#[cfg(feature = "runtime")]
 mod inspection;
 #[cfg(feature = "host")]
 pub mod montage_authoring;
@@ -35,6 +37,8 @@ pub mod session;
 // The Animation panel and the asset preview's skeleton in the editor shell.
 #[cfg(feature = "shell")]
 mod shell;
+#[cfg(feature = "world-view")]
+mod world_view;
 
 #[cfg(all(test, feature = "host"))]
 #[path = "tests/project/retarget/transaction/fixture.rs"]

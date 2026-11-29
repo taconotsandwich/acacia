@@ -9,8 +9,6 @@
 
 #[path = "queries/assets.rs"]
 pub(in crate::host) mod assets;
-#[path = "queries/authoring.rs"]
-pub(in crate::host) mod authoring;
 #[path = "queries/session.rs"]
 pub(in crate::host) mod session;
 #[path = "queries/world.rs"]
@@ -51,7 +49,7 @@ impl EditorHost {
             HostRoute::Launcher(route) => session::answer_launcher(snapshot, route, request),
             HostRoute::Undo(route) => session::answer_undo(snapshot, route),
             HostRoute::Assets(route) => assets::answer(snapshot, route, request),
-            HostRoute::Authoring(route) => authoring::answer(route, request),
+            HostRoute::Authoring(_) => None,
             HostRoute::Package(route) => super::package_routes::query(snapshot, route, request),
             HostRoute::Inspection(route) => {
                 super::routes::inspection::answer_queries(snapshot, route, request)

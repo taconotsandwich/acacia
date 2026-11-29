@@ -8,7 +8,7 @@ use crate::managed_editor::{
 /// Editor extension code running: the live host it calls back through, and
 /// how many undo operation scopes were open when it began. Any scope the code
 /// begins and leaves open is closed, and reported, when it returns.
-pub(crate) struct ExtensionScope<'a> {
+pub struct ExtensionScope<'a> {
     services: &'a EditorServices,
     operation_scope_depth: Option<usize>,
     _host: crate::managed_editor::live_host::HostScope,
@@ -33,26 +33,36 @@ impl Drop for ExtensionScope<'_> {
     }
 }
 
+fn extension_scope(services: &Rc<EditorServices>) -> ExtensionScope<'_> {
+    ExtensionScope {
+        services,
+        operation_scope_depth: services
+            .session
+            .try_borrow()
+            .ok()
+            .map(|session| session.operation_scope_depth()),
+        _host: crate::managed_editor::live_host::HostScope::enter(
+            services,
+            Rc::new(Cell::new(
+                crate::render_coordinator::tick::EditorSurfaceMetrics {
+                    world: None,
+                    asset_preview: None,
+                    game_view: None,
+                },
+            )),
+        ),
+    }
+}
+
 impl EditorServices {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
+        extension_scope(self)
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
     pub(crate) fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
-        ExtensionScope {
-            services: self,
-            operation_scope_depth: self
-                .session
-                .try_borrow()
-                .ok()
-                .map(|session| session.operation_scope_depth()),
-            _host: crate::managed_editor::live_host::HostScope::enter(
-                self,
-                Rc::new(Cell::new(
-                    crate::render_coordinator::tick::EditorSurfaceMetrics {
-                        world: None,
-                        asset_preview: None,
-                        game_view: None,
-                    },
-                )),
-            ),
-        }
+        extension_scope(self)
     }
 
     /// Activate plugins only after their live host exists, without holding a
@@ -233,7 +243,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
-        self.install_graph_schemas();
+        self.install_extension_hooks();
         self.install_asset_preview_providers();
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
@@ -246,24 +256,24 @@ impl EditorServices {
         Ok(())
     }
 
-    /// Give the session the graph domains the running Rust editors declare.
-    #[cfg(feature = "editor-package-acacia-graph")]
-    fn install_graph_schemas(&self) {
+    fn install_extension_hooks(&self) {
         let rust: Vec<_> = self
             .rust_providers()
             .into_iter()
             .filter_map(|provider| self.rust_editor(provider))
             .collect();
-        let failures = crate::managed_editor::install_graph_schemas(
-            &mut self.session.borrow_mut(),
-            &self.extension_invocations.borrow(),
-            &rust,
-        );
+        let failures: Vec<_> = crate::extension_hooks::EDITOR_EXTENSION_HOOKS
+            .iter()
+            .flat_map(|hooks| {
+                (hooks.install)(
+                    &mut self.session.borrow_mut(),
+                    &self.extension_invocations.borrow(),
+                    &rust,
+                )
+            })
+            .collect();
         self.report_rust_result(Ok(serde_json::json!(failures)));
     }
-
-    #[cfg(not(feature = "editor-package-acacia-graph"))]
-    fn install_graph_schemas(&self) {}
 
     pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
         if !self

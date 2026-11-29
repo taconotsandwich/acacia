@@ -270,7 +270,8 @@ fn cancelled_terminal_preserves_import_diagnostics_without_adding_console_histor
 
 #[test]
 fn import_batch_runs_on_postprocess_all_assets_then_raises_changed() {
-    use crate::editor_events::{EditorEvents, tests::Recorder};
+    use crate::editor_events::EditorEvents;
+    use crate::test_support::editor_events::Recorder;
 
     let session = std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new()));
     let events = EditorEvents::default();

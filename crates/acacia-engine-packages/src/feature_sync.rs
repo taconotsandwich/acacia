@@ -64,24 +64,9 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-script-cs/Cargo.toml",
     },
     EnginePackageFeatureContext {
-        name: "editor",
-        context: CargoFeatureContext::Editor,
-        manifest: "crates/acacia-editor/Cargo.toml",
-    },
-    EnginePackageFeatureContext {
         name: "editor-manifest",
         context: CargoFeatureContext::EditorManifest,
         manifest: "crates/acacia-editor-manifest/Cargo.toml",
-    },
-    EnginePackageFeatureContext {
-        name: "editor-runtime",
-        context: CargoFeatureContext::EditorRuntime,
-        manifest: "crates/acacia-editor-runtime/Cargo.toml",
-    },
-    EnginePackageFeatureContext {
-        name: "editor-host",
-        context: CargoFeatureContext::EditorHost,
-        manifest: "crates/acacia-editor-host/Cargo.toml",
     },
     EnginePackageFeatureContext {
         name: "editor-cli",
@@ -132,11 +117,6 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         name: "editor-app",
         context: CargoFeatureContext::EditorApp,
         manifest: "crates/acacia-editor-app/Cargo.toml",
-    },
-    EnginePackageFeatureContext {
-        name: "editor-ui",
-        context: CargoFeatureContext::EditorUi,
-        manifest: "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml",
     },
     EnginePackageFeatureContext {
         name: "facade",

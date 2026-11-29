@@ -37,11 +37,11 @@ struct TextureFrame {
 #[derive(Clone, Default)]
 pub struct SurfaceSources {
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub world: acacia_editor_host::viewport::PublishedFrames,
+    pub world: acacia_rendering_editor::viewport::PublishedFrames,
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub asset_preview: acacia_editor_host::viewport::PublishedFrames,
+    pub asset_preview: acacia_rendering_editor::viewport::PublishedFrames,
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub game_view: acacia_editor_host::viewport::PublishedFrames,
+    pub game_view: acacia_rendering_editor::viewport::PublishedFrames,
 }
 
 impl SurfaceSources {

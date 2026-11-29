@@ -86,6 +86,7 @@ impl EditorSession {
             String::new()
         };
         self.fill_query_facts(&mut snapshot);
+        self.domains.project(self, &mut snapshot);
         // What it shows from files the session does not own comes as read,
         // so a build from facts it already has touches no disk.
         files.fill(&mut snapshot);

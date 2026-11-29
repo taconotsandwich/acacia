@@ -4,6 +4,24 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "host")]
+pub mod graph_authoring;
+#[cfg(feature = "host")]
+pub mod project;
+#[cfg(feature = "host")]
+pub mod session;
+#[cfg(feature = "host")]
+pub mod snapshot;
+
+#[cfg(feature = "host")]
+mod extension_hooks;
+#[cfg(feature = "host")]
+pub mod frame;
+#[cfg(feature = "host")]
+pub mod graph_projection;
+#[cfg(feature = "host")]
+pub mod graph_surface;
+
 #[cfg(feature = "animation3d")]
 mod animation;
 #[cfg(feature = "animation3d")]
@@ -48,3 +66,5 @@ mod animation_tests;
 mod host;
 #[cfg(feature = "routes")]
 pub mod routes;
+#[cfg(feature = "host")]
+mod shader_compile;

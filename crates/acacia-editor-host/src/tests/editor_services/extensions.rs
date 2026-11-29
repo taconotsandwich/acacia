@@ -243,10 +243,10 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
 #[test]
 fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
-    use crate::editor_events::tests::Recorder;
     use crate::managed_editor::tests::declaration_differential::{
         MANAGED_TEST_LOCK, managed_editor_dir,
     };
+    use crate::test_support::editor_events::Recorder;
 
     let _lock = MANAGED_TEST_LOCK
         .lock()

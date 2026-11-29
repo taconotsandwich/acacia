@@ -17,17 +17,10 @@ use crate::game_view_metrics::RenderBufferMetrics;
 use crate::viewport_preview_key::ViewportPreviewKey;
 
 /// How long a capture request waits for its assets, frame and readback.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-support")))]
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
-#[cfg(test)]
-const CAPTURE_TIMEOUT: Duration = TEST_CAPTURE_TIMEOUT;
-
-/// How long a test's capture may take before it fails as hung. Every test in
-/// the process draws on the one shared device, so a capture's readback also
-/// waits behind the work other running tests submitted; this bounds a hang,
-/// not the cost of a frame.
-#[cfg(any(test, feature = "benchmarks"))]
-pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
+#[cfg(any(test, feature = "test-support"))]
+const CAPTURE_TIMEOUT: Duration = acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
 
 /// What a request that needs the World View answers when the editor links
 /// none.
@@ -51,12 +44,8 @@ pub use requests::{
 pub mod surfaces;
 pub mod tick;
 mod timeline;
-#[cfg(any(test, feature = "benchmarks"))]
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-mod workload_access;
 pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
-#[cfg(feature = "editor-package-acacia-tweening")]
-mod tween;
+mod frame_preview;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct TimelineScrubState {
@@ -99,8 +88,9 @@ struct RenderState {
     /// The loaded editor code's gizmo drawers, run for each edit-mode frame
     /// the Viewport renders.
     extension_gizmos: Option<gizmos::ExtensionGizmos>,
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    tween_preview_active: bool,
+    /// Whether a package editor's frame override draws the scene and game
+    /// views, such as a sampled tween.
+    frame_preview_active: bool,
 }
 
 impl RenderCoordinator {
@@ -121,8 +111,7 @@ impl RenderCoordinator {
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
                 extension_gizmos: None,
-                #[cfg(feature = "editor-package-acacia-tweening")]
-                tween_preview_active: false,
+                frame_preview_active: false,
             }))),
         }
     }
@@ -171,49 +160,18 @@ impl RenderCoordinator {
         drop(self.state.borrow_mut().take());
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn request_reflection_bakes(
-        &self,
-    ) -> Result<Vec<(uuid::Uuid, acacia_material::ReflectionBakeTicket)>, String> {
-        match self.state_mut().views.as_mut() {
-            Some(views) => {
-                crate::viewport::lighting::request_reflection_bakes(&mut *views.viewport)
-            }
-            None => Err(NO_WORLD_VIEW.to_string()),
-        }
+    /// What `f` answers from the Viewport's World View, or `None` when the
+    /// editor links no World View.
+    pub fn with_viewport<R>(&self, f: impl FnOnce(&mut dyn WorldView) -> R) -> Option<R> {
+        self.state_mut()
+            .views
+            .as_mut()
+            .map(|views| f(&mut *views.viewport))
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn lighting_status(
-        &self,
-        profile: &acacia_light3d::LightingBakeProfile,
-        node: &str,
-    ) -> String {
-        self.views(|views| {
-            crate::viewport::lighting::lighting_status(&*views.viewport, profile, node)
-        })
-    }
-
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub fn update_lighting_guides(
-        &self,
-        profile: acacia_light3d::LightingBakeProfile,
-        density: bool,
-    ) {
-        let changed = self.views_mut(|views| {
-            crate::viewport::lighting::set_lighting_guide_view(
-                &mut *views.viewport,
-                profile,
-                density,
-            )
-        });
-        if changed {
-            self.request_viewport(2);
-        }
-    }
-
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn request_reflection_bake_frame(&self) {
+    /// Keep the Viewport drawing while a background job captures with it,
+    /// though nothing shows the frames.
+    pub fn request_background_capture(&self) {
         self.state_mut().background_capture_requests = 2;
     }
 
@@ -353,8 +311,7 @@ impl RenderCoordinator {
     }
 
     pub fn clear_timeline_scrub(&self) {
-        #[cfg(feature = "editor-package-acacia-tweening")]
-        self.end_tween_preview();
+        self.end_frame_preview();
         self.state_mut().timeline_scrub.end();
     }
 
@@ -571,7 +528,3 @@ impl RenderCoordinator {
         capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 }
-
-#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-#[path = "tests/play_snapshot.rs"]
-mod play_snapshot_tests;

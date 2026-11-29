@@ -100,7 +100,7 @@ impl Authoring {
             let result = session.command(move |session| {
                 let result = session.select_asset_structure_row(&target.element);
                 if result.is_success() {
-                    session.begin_ui_element_rename();
+                    session.begin_asset_element_rename();
                 }
                 result
             })?;
@@ -109,15 +109,23 @@ impl Authoring {
         let duplicate = id == "structure-duplicate";
         Some(actions::result(session.command(move |session| {
             if let Some(template) = template {
-                session
-                    .insert_ui_document_template(&target.asset, &target.element, &template)
-                    .0
+                session.edit_asset_structure(
+                    &target.asset,
+                    acacia_editor::package::AssetStructureAction::Insert {
+                        parent: &target.element,
+                        template: &template,
+                    },
+                )
             } else if duplicate {
-                session
-                    .duplicate_ui_element(&target.asset, &target.element)
-                    .0
+                session.edit_asset_structure(
+                    &target.asset,
+                    acacia_editor::package::AssetStructureAction::Duplicate(&target.element),
+                )
             } else {
-                session.delete_ui_element(&target.asset, &target.element)
+                session.edit_asset_structure(
+                    &target.asset,
+                    acacia_editor::package::AssetStructureAction::Delete(&target.element),
+                )
             }
         })?))
     }

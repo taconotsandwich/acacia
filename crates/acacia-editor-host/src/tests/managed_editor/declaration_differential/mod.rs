@@ -19,19 +19,14 @@ mod windows;
 use super::*;
 
 pub(crate) use crate::managed_editor::fixture::{
-    self, FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, dotnet_build, fixture_project, managed_editor_dir,
-    write,
+    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, dotnet_build, fixture_project, managed_editor_dir, write,
 };
+use crate::test_support::managed_editor::build_fixture_assembly;
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
 /// diffs as C#. It declares the same declarations as the Rust fixture in
 /// [`super::rust_producer`].
 const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
-
-/// The fixture's build processor, in its own file because its namespace is what
-/// the declaration's `typeName` is made of.
-const FIXTURE_BUILD_PROCESSOR_SOURCE: &str = include_str!("fixture_build_processor.cs");
-const FIXTURE_ASSET_POSTPROCESSOR_SOURCE: &str = include_str!("fixture_asset_postprocessor.cs");
 
 #[test]
 fn declaration_differential_rejects_an_omitted_field_drawer() {
@@ -252,22 +247,4 @@ fn pretty(json: &str) -> String {
     serde_json::from_str::<serde_json::Value>(json)
         .and_then(|value| serde_json::to_string_pretty(&value))
         .unwrap_or_else(|_| json.to_string())
-}
-
-/// Build the C# fixture with `plugin_source` as its plugin and the fixture's
-/// build processor beside it, and return its dll.
-pub(crate) fn build_fixture_assembly(
-    dotnet_dir: &Path,
-    directory: &Path,
-    plugin_source: &str,
-) -> PathBuf {
-    fixture::build_fixture_assembly(
-        dotnet_dir,
-        directory,
-        &[
-            ("FixturePlugin.cs", plugin_source),
-            ("StripDebugSymbols.cs", FIXTURE_BUILD_PROCESSOR_SOURCE),
-            ("GenerateThumbnails.cs", FIXTURE_ASSET_POSTPROCESSOR_SOURCE),
-        ],
-    )
 }

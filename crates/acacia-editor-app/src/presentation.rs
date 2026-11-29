@@ -1,0 +1,107 @@
+use acacia_core::Entity;
+use acacia_editor_host::{
+    presentation::{
+        PRESENTATION_PROVIDERS, PresentationEndpoint, PresentationPayload, PresentationProvider,
+    },
+    session_thread::{
+        EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
+    },
+};
+use acacia_ui::script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
+use std::{any::Any, rc::Rc};
+
+#[derive(Default)]
+struct EditorPresentation(UiPresentationProxy);
+
+#[linkme::distributed_slice(PRESENTATION_PROVIDERS)]
+static PRESENTATION: PresentationProvider = PresentationProvider {
+    create: || Rc::new(EditorPresentation::default()),
+};
+
+impl PresentationEndpoint for EditorPresentation {
+    fn bind(&self) -> Box<dyn Any> {
+        Box::new(self.0.bind())
+    }
+
+    fn receive(&self, payload: PresentationPayload) {
+        self.0.receive(
+            *payload
+                .downcast::<UiPresentationForward>()
+                .expect("the editor frontend sends UI presentation deliveries"),
+        );
+    }
+
+    fn take(&self) -> Vec<Vec<u8>> {
+        self.0.take_recorded()
+    }
+
+    fn presents(&self, canvas: Entity) -> bool {
+        self.0.presents(canvas)
+    }
+
+    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, String> {
+        self.0.execute(message).map_err(|error| error.to_string())
+    }
+
+    fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, String> {
+        self.0
+            .read_actions(acacia_ui::UiActionCursor::new(cursor), Some(canvas))
+            .map_err(|error| error.to_string())
+    }
+}
+
+pub(crate) fn install(app: &mut acacia_app::App) {
+    app.add_resource(UiPresentationForwarder::default());
+    app.add_exclusive_system(acacia_ecs::Phase::Update, forward_presentation);
+}
+
+pub fn forward_presentation(world: &mut acacia_ecs::World) {
+    let world = &*world;
+    let forward = match world.resources().borrow_mut::<UiPresentationForwarder>() {
+        Some(mut forwarder) => forwarder.forward(world),
+        None => return,
+    };
+    let canvases = world
+        .get_resource::<EditorWindowCanvases>()
+        .map(|canvases| canvases.0.clone())
+        .unwrap_or_default();
+    let overlays = world
+        .get_resource::<EditorOverlayCanvases>()
+        .map(|canvases| canvases.0.clone())
+        .unwrap_or_default();
+    let settings_page = world
+        .get_resource::<EditorSettingsPageCanvas>()
+        .and_then(|canvas| canvas.0);
+    if forward.is_none() && canvases.is_empty() && overlays.is_empty() && settings_page.is_none() {
+        return;
+    }
+    let Some(session) = world.get_resource::<SessionHandle>() else {
+        return;
+    };
+    // Input moving the action stream on, or the presented canvases changing,
+    // reaches the session's proxy every frame. Only an action or an editor
+    // surface runs a handler there, whose writes this frame has to wait for.
+    let raises_nothing = canvases.is_empty()
+        && overlays.is_empty()
+        && settings_page.is_none()
+        && forward
+            .as_ref()
+            .is_none_or(|forward| forward.actions().is_empty());
+    match forward {
+        Some(forward) if raises_nothing => session.pass_on_presentation(Box::new(forward)),
+        forward => {
+            if let Some(messages) = session.present(
+                forward.map(|forward| Box::new(forward) as PresentationPayload),
+                canvases,
+                overlays,
+                settings_page,
+            ) {
+                acacia_ui::script::apply_presentation_messages(world, &messages);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/session_presentation.rs"]
+mod tests;

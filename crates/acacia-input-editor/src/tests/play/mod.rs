@@ -13,7 +13,7 @@ mod viewport;
 
 /// A session on a plain world that reads input as a scripted one does.
 fn input_backend() -> RuntimePlayBackend {
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend
         .enter(
             &acacia_editor_runtime::test_support::two_root_world(),

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_graph_editor::frame::GraphSessionHandle;
+use acacia_graph_editor::session::GraphEditing;
 
 const SOURCE: &str = "22222222-2222-4222-8222-222222222222";
 const RICH: &[u8] = include_bytes!(concat!(
@@ -87,8 +89,10 @@ fn project_fixture_packages(
         .id
         .clone();
     assert!(session.select_asset(&asset).is_success());
-    assert!(session.graph_snapshot().is_some());
-    session.set_graph_viewport([-200.0, -200.0], 1.0);
+    assert!(session.graphs().graph_snapshot().is_some());
+    session
+        .graphs_mut()
+        .set_graph_viewport([-200.0, -200.0], 1.0);
     let (mut app, thread, entity) = service_fixture_with(session);
     asset_preview::show(&mut app, "viewport", "graph");
     run_until_idle(&mut app);
@@ -201,7 +205,11 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
     }
     thread
         .handle()
-        .with_session(|session| session.set_graph_viewport([-200.0, -200.0], 0.5))
+        .with_session(|session| {
+            session
+                .graphs_mut()
+                .set_graph_viewport([-200.0, -200.0], 0.5)
+        })
         .unwrap();
     run_until_idle(&mut app);
     {
@@ -262,14 +270,19 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
         .unwrap();
     assert_eq!(handle.version(), version);
     handle
-        .command(|session| session.move_graph_node(SOURCE, -1000.0, -1000.0).0)
+        .command(|session| {
+            session
+                .graphs_mut()
+                .move_graph_node(SOURCE, -1000.0, -1000.0)
+                .0
+        })
         .unwrap();
     let after = std::fs::read(&source).unwrap();
     let version = handle.version();
     let current = handle
         .graph_frame(
             None,
-            Some(acacia_editor_host::session_thread::GraphNodePreview {
+            Some(acacia_graph_editor::frame::GraphNodePreview {
                 asset: frame.asset,
                 revision: frame.revision,
                 node: SOURCE.into(),

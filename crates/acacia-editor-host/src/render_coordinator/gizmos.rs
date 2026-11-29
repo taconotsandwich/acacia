@@ -12,9 +12,9 @@ use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::gizmo_geometry;
 use crate::managed_editor::ExtensionProvider;
 use crate::viewport_contract::{GizmoLine, GizmoPoint};
+use crate::world_view::geometry;
 
 /// The drawers of one script type and the nodes they draw for.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -331,7 +331,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             center,
             size,
             color,
-        } => gizmo_geometry::wire_box(
+        } => geometry::wire_box(
             Vec3::from_array(center),
             Quat::IDENTITY,
             Vec3::from_array(size),
@@ -342,7 +342,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             rotation,
             size,
             color,
-        } => gizmo_geometry::wire_box(
+        } => geometry::wire_box(
             Vec3::from_array(center),
             Quat::from_array(rotation).normalize(),
             Vec3::from_array(size),
@@ -352,7 +352,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             center,
             radius,
             color,
-        } => gizmo_geometry::wire_sphere(
+        } => geometry::wire_sphere(
             Vec3::from_array(center),
             radius,
             &mut segments(lines, rgba(color)),
@@ -362,7 +362,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             normal,
             radius,
             color,
-        } => gizmo_geometry::wire_disc(
+        } => geometry::wire_disc(
             Vec3::from_array(center),
             Vec3::from_array(normal),
             radius,
@@ -373,7 +373,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             rotation,
             size,
             color,
-        } => gizmo_geometry::wire_rect(
+        } => geometry::wire_rect(
             Vec3::from_array(center),
             Quat::from_array(rotation).normalize(),
             Vec2::from_array(size),

@@ -1,6 +1,6 @@
 use acacia_editor::play::PlayInput;
+use acacia_editor::test_play_backend::{Backend, session};
 use acacia_editor_host::live_routes::{game_view_send_input, game_view_send_text};
-use acacia_editor_host::test_play_backend::{Backend, session};
 
 #[test]
 fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {

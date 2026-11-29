@@ -2,14 +2,15 @@
 //! the revision the surface showed, so an edit made against an older document is
 //! refused rather than applied to whatever the row holds now.
 
+use crate::snapshot::GraphSnapshot;
 use std::sync::Arc;
 
-use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_host::{
+use crate::{
     graph_projection::{GraphPropertyProjection, list_element},
     graph_surface::commands,
-    session_thread::SessionHandle,
 };
+use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 
@@ -27,6 +28,7 @@ struct PropertyReference(Target);
 impl ReferenceTarget for PropertyReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .is_some_and(|graph| self.0.current(graph))

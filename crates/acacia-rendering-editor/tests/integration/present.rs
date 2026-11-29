@@ -11,8 +11,8 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     write_test_manifest(&project, &[], "");
     let world = two_root_world();
     let (ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-    let mut backend =
-        RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+    let mut backend = RuntimePlayBackend::new(&[])
+        .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
     backend.set_present(present).unwrap();
     assert_eq!(backend.enter(&world, &project).unwrap().frame, 0);
     assert_eq!(backend.step(3).unwrap().frame, 3);

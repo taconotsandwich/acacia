@@ -1,13 +1,13 @@
 use super::*;
 use crate::session_thread::SessionThread;
-use crate::test_play_backend::Backend;
+use acacia_editor::test_play_backend::Backend;
 use acacia_editor_protocol::routes::PlayAction;
 
 /// Services over a world the test backend can play, with that backend in
 /// place of the play child the services start with.
 pub(super) fn playable_services() -> Result<crate::editor_services::EditorServices, String> {
     let services = crate::editor_services::fixture::services_for_session(
-        crate::test_play_backend::session(Backend::default()),
+        acacia_editor::test_play_backend::session(Backend::default()),
     );
     services
         .session()

@@ -2,7 +2,6 @@ use super::*;
 use crate::state::{
     AssetEntry, ConsoleLevel, EditorState, EditorStateError, Node, ScriptAttachRule,
 };
-use crate::ui_document::html_spans::InsertPosition;
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
@@ -65,14 +64,6 @@ fn write_minimal_test_project_manifest(project_dir: &Path) {
     .unwrap();
 }
 
-fn write_ui_test_project_manifest(project_dir: &Path) {
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
-    )
-    .unwrap();
-}
-
 #[test]
 fn animation_and_timeline_project_modules_are_package_split() {
     let project_src = include_str!("../../project.rs");
@@ -102,7 +93,7 @@ fn editor_resolves_existing_package_script_projects_for_the_entry_graph() {
         format!(
             r#"
 [project]
-name = "editor-package-test"
+name = "package-script-project"
 
 [engine]
 version = "0.1.0"

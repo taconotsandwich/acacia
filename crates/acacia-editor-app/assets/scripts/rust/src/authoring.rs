@@ -101,11 +101,25 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "sprite-clip" => AssetCreation::SpriteClip,
             "timeline" => AssetCreation::Timeline,
             "tween" => AssetCreation::Tween,
-            "ui-document" => AssetCreation::UiDocument,
+            key if acacia_editor::package::NEW_ASSET_TEMPLATES
+                .iter()
+                .any(|provider| provider.kind == key) =>
+            {
+                AssetCreation::Template {
+                    kind: key,
+                    template: "",
+                }
+            }
             "script" => AssetCreation::Script,
             key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),
-            key if key.starts_with("graph:") => AssetCreation::Graph(&key[6..]),
-            key if key.starts_with("primitive:") => AssetCreation::PrimitiveMesh(&key[10..]),
+            key if key.starts_with("graph:") => AssetCreation::Template {
+                kind: "graph",
+                template: &key[6..],
+            },
+            key if key.starts_with("primitive:") => AssetCreation::Template {
+                kind: "primitive-mesh",
+                template: &key[10..],
+            },
             _ => {
                 return acacia_editor::session::EditorCommandResult::failed(
                     "Unknown asset creation command.",

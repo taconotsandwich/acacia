@@ -1,9 +1,8 @@
 use acacia_editor::{
-    authoring_source::is_ui_document_asset,
     presentation::{
         asset_structure::AssetStructurePanel,
         assets::selected_asset,
-        preview::{UiDocumentPreviewMode, asset_preview_context, css_source_preview},
+        preview::{asset_preview_context, source_preview},
     },
     state::EditorPanelSnapshot,
 };
@@ -87,22 +86,6 @@ impl AssetPreview {
                 self.hovered = None;
             }
         }
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            let mode = match event.authored_id() {
-                "preview-mode-document" => Some(UiDocumentPreviewMode::Document),
-                "preview-mode-overlay" => Some(UiDocumentPreviewMode::Overlay),
-                "preview-mode-camera2d" => Some(UiDocumentPreviewMode::Camera2D),
-                "preview-mode-world2d" => Some(UiDocumentPreviewMode::World2D),
-                _ => None,
-            };
-            if let Some(mode) = mode {
-                session.with_session(move |session| {
-                    session.presentation_mut().ui_preview_mode = mode
-                })?;
-                session.with_services(|services| services.render().request_asset_preview(3));
-                return Some(Ok(()));
-            }
-        }
         let transition = if event.what() == (UiEventId::Command, UiEventPhase::End) {
             match event.authored_id() {
                 "preview-zoom-in" => Event::Zoom(1.12),
@@ -150,7 +133,6 @@ impl AssetPreview {
         if !self.has_image {
             return Ok(());
         }
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
         if self.skeleton
             && let Event::Move(point) = &transition
         {
@@ -201,8 +183,9 @@ impl AssetPreview {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let (label, detail, message, has_preview) = asset_preview_context(snapshot, &structure);
         let asset = selected_asset(snapshot);
-        let source = asset.and_then(|asset| css_source_preview(snapshot, asset));
-        self.selectable = asset.is_some_and(is_ui_document_asset);
+        let source = asset.and_then(|asset| source_preview(snapshot, asset));
+        self.selectable =
+            asset.is_some_and(|asset| structure.authorable && structure.asset_id == asset.id);
         self.skeleton = skeleton || snapshot.skeleton_inspection.is_some();
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
@@ -234,23 +217,6 @@ impl AssetPreview {
             ("preview-source", source.as_deref().unwrap_or_default()),
         ] {
             presentation::text(commands, document, key, value);
-        }
-        for mode in [
-            UiDocumentPreviewMode::Document,
-            UiDocumentPreviewMode::Overlay,
-            UiDocumentPreviewMode::Camera2D,
-            UiDocumentPreviewMode::World2D,
-        ] {
-            presentation::text(
-                commands,
-                document,
-                &format!("preview-mode-{}", mode.key()),
-                if snapshot.presentation.ui_preview_mode == mode {
-                    "active"
-                } else {
-                    ""
-                },
-            );
         }
         for (key, value) in [
             ("preview-ui", self.selectable),

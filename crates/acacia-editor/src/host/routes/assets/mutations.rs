@@ -113,25 +113,6 @@ impl EditorSession {
         )
     }
 
-    pub(super) fn set_css_stylesheet_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        command_response(self.set_css_stylesheet_field(&asset, &field, &value), None)
-    }
-
     pub(super) fn reimport_asset_route(
         &mut self,
         request: &EditorHostRequest,

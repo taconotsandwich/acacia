@@ -567,7 +567,7 @@ impl Inspector {
             "field-section" | "field-fold" | "field-ui-section" | "field-foldout" => {
                 if row.editor_kind == "ui-section-header" {
                     session.with_session(|session| {
-                        let view = &mut session.presentation_mut().inspector.ui_document;
+                        let view = &mut session.presentation_mut().inspector.asset_detail;
                         view.collapsed = !view.collapsed;
                     })?;
                     return Some(Ok(()));
@@ -577,13 +577,13 @@ impl Inspector {
                 })?))
             }
             "field-ui-prepare" => Some(actions::result(session.command(move |session| {
-                session.prepare_ui_document_authoring_ids(&row.raw_value)
+                session.act_on_inspector_row(&row.stamp, "prepare-authoring-ids")
             })?)),
             "field-ui-element" => {
                 session.with_session(move |session| {
                     session
                         .presentation_mut()
-                        .select_ui_element(&row.raw_value, &row.field_key);
+                        .select_asset_element(&row.raw_value, &row.field_key);
                 })?;
                 Some(Ok(()))
             }

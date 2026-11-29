@@ -5,10 +5,28 @@ use acacia_editor_runtime::test_support::{two_root_world, write_test_manifest};
 use acacia_node::{NodeComponentRegistry, create_node};
 
 #[test]
+fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let mut app = RuntimePlayBackend::build_app();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path(), &[]).unwrap();
+    let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+    assert!(
+        registry.get_by_name("UICanvas").is_some(),
+        "play simulation must preserve UICanvas when canonicalizing authoring worlds"
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .is_some()
+    );
+}
+
+#[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-rendering2d"], "");
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering2d"]);
 
     backend.enter(&two_root_world(), project.path()).unwrap();
 
@@ -33,7 +51,12 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut app,
+        dir.path(),
+        &["acacia-rendering2d", "acacia-physics2d"],
+    )
+    .unwrap();
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
@@ -68,7 +91,12 @@ enabled = ["acacia-tilemap"]
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut app,
+        dir.path(),
+        &["acacia-tilemap", "acacia-rendering2d"],
+    )
+    .unwrap();
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(registry.get_by_name("SpriteRenderer").is_some());
@@ -89,7 +117,17 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     );
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut app,
+        project.path(),
+        &[
+            "acacia-animation2d",
+            "acacia-rendering2d",
+            "acacia-audio",
+            "acacia-animation3d",
+        ],
+    )
+    .unwrap();
 
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D2);
     app.world.assign_id(entity);
@@ -137,7 +175,12 @@ fn play_apps_register_render3d_descriptors() {
     write_test_manifest(project.path(), &["acacia-rendering3d"], "");
 
     let mut app = RuntimePlayBackend::build_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut app,
+        project.path(),
+        &["acacia-rendering3d", "acacia-post"],
+    )
+    .unwrap();
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
         registry.get_by_name("Camera3D").is_some(),
@@ -149,7 +192,12 @@ fn play_apps_register_render3d_descriptors() {
     );
 
     let mut scripting_app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(&mut scripting_app, project.path()).unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(
+        &mut scripting_app,
+        project.path(),
+        &["acacia-rendering3d", "acacia-post"],
+    )
+    .unwrap();
     let registry = scripting_app
         .world
         .get_resource::<NodeComponentRegistry>()

@@ -7,8 +7,12 @@
 
 #[cfg(feature = "runtime")]
 mod camera_status;
+#[cfg(feature = "tweening")]
+mod tween_preview;
 #[cfg(feature = "host")]
 mod world_transform;
+#[cfg(feature = "world-view")]
+mod world_view;
 
 #[cfg(all(test, feature = "host"))]
 #[path = "tests/inspector.rs"]

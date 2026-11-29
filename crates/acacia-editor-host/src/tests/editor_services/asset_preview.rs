@@ -234,10 +234,7 @@ impl Drop for Fixture {
 fn the_3d_previews_render_when_the_world_view_draws_3d() {
     let fixture = Fixture::new();
     let session = fixture.services.session().borrow();
-    assert_eq!(
-        session.presentation().renders_3d,
-        cfg!(feature = "editor-package-acacia-rendering3d")
-    );
+    assert!(session.presentation().renders_3d);
 }
 
 #[test]

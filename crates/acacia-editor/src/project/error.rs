@@ -105,22 +105,8 @@ pub enum EditorProjectError {
     #[error("the source of '{asset}' cannot be edited: {message}")]
     InvalidAssetSource { asset: String, message: String },
 
-    #[error("asset '{0}' is not an editable UI document")]
-    NotEditableUiDocument(String),
-
-    #[error("asset '{0}' is not an editable CSS stylesheet")]
-    NotEditableCssStylesheet(String),
-
     #[error("asset '{0}' is not an editable input action map asset")]
     NotEditableInputAsset(String),
-
-    #[error(
-        "stylesheet href '{href}' in UI document asset '{asset}' is not a project-local .css file"
-    )]
-    InvalidUiStylesheetHref { asset: String, href: String },
-
-    #[error("stylesheet href '{href}' for UI document asset '{asset}' was not found")]
-    UiStylesheetNotFound { asset: String, href: String },
 
     #[error("asset '{0}' is not an editable node asset")]
     NotEditableNodeAsset(String),
@@ -130,9 +116,6 @@ pub enum EditorProjectError {
 
     #[error("invalid value for node asset field '{field}': {message}")]
     InvalidNodeAssetFieldValue { field: String, message: String },
-
-    #[error(transparent)]
-    UiDocument(#[from] crate::ui_document::UiDocumentError),
 
     #[error("unknown material field '{field}' for material type '{material_type}'")]
     UnknownMaterialField {

@@ -4,8 +4,38 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# The acacia-tilemap package's editor, linked into the editor for projects that enable the
-# package. Its World View code still lives in acacia-editor-host.
+# The acacia-tilemap package's editor: what 2D tilemaps add to the World
+# View, linked into the editor for projects that enable the package.
+
+[features]
+# What the package adds to the World View: its plugins, the tilesets and
+# cell data a capture waits for, tile picking, the 2D surface tilemaps draw
+# on, and the tile counters of the debug and startup stats.
+world-view = [
+    "dep:acacia-app",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-gpu",
+    "dep:acacia-loader",
+    "dep:acacia-render",
+    "dep:acacia-render2d",
+    "dep:acacia-tilemap",
+    "dep:glam",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+glam = { workspace = true, optional = true }
+linkme.workspace = true
 
 [lints]
 workspace = true

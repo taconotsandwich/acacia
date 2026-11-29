@@ -1,0 +1,420 @@
+//! The editor's renderer as the World View the render coordinator drives.
+
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::frame_ring::FrameRing;
+use acacia_editor::session::FrameSlotExporter;
+use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_node::{NodeData, NodeFile};
+use acacia_profiler::ProfilerSnapshot;
+use glam::Vec3;
+
+use super::ViewportRenderer;
+use acacia_editor_host::viewport_contract::{
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
+    TransformValues, ViewportDebugStats, ViewportViewMode,
+};
+use acacia_editor_host::world_view::{FrameOverride, WorldView};
+
+macro_rules! drive_world_view {
+    ($view:expr, $body:expr) => {{
+        #[cfg(any(test, feature = "test-control"))]
+        $view.apply_probe_actions();
+        let result = $body;
+        #[cfg(any(test, feature = "test-control"))]
+        $view.publish_probe_observations();
+        result
+    }};
+}
+
+impl WorldView for ViewportRenderer {
+    fn set_project_import_store(
+        &mut self,
+        project_root: std::path::PathBuf,
+        target: acacia_asset::ImportTarget,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        drive_world_view!(self, {
+            self.set_project_import_store(project_root, target)
+        })
+    }
+
+    fn set_project_root(&mut self, project_root: std::path::PathBuf) {
+        drive_world_view!(self, {
+            self.set_project_root(project_root);
+        })
+    }
+
+    fn apply_renderer_configuration(
+        &mut self,
+        configuration: &dyn acacia_editor_host::world_view::WorldViewConfiguration,
+    ) -> Result<Vec<String>, String> {
+        drive_world_view!(self, {
+            let dropped = configuration.apply(&mut self.app.world)?;
+            self.invalidate_convergence();
+            Ok(dropped)
+        })
+    }
+    fn apply_runtime_snapshot(
+        &mut self,
+        live: &[NodeData],
+        ui_snapshots: &[PlayUiCanvasSnapshot],
+    ) -> Result<(), String> {
+        drive_world_view!(self, {
+            ViewportRenderer::apply_runtime_snapshot(self, live, ui_snapshots)
+        })
+    }
+
+    fn capture_frame(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, String> {
+        drive_world_view!(self, {
+            ViewportRenderer::capture_frame(self, surface, timeout)
+        })
+    }
+
+    fn clear_screen_camera_preview_target(&mut self) -> bool {
+        drive_world_view!(self, {
+            ViewportRenderer::clear_screen_camera_preview_target(self)
+        })
+    }
+
+    fn clear_frame_override(&mut self) -> bool {
+        drive_world_view!(self, { self.frame_override.take().is_some() })
+    }
+
+    fn draws_3d(&self) -> bool {
+        true
+    }
+
+    fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3] {
+        ViewportRenderer::drop_position_at(self, x, y)
+    }
+
+    fn end_gizmo_drag(&mut self) {
+        drive_world_view!(self, { ViewportRenderer::end_gizmo_drag(self) })
+    }
+
+    fn execute_command(&mut self, input: &str) -> acacia_console::CommandResult {
+        drive_world_view!(self, { ViewportRenderer::execute_command(self, input) })
+    }
+
+    fn export_trace(&self) -> String {
+        ViewportRenderer::export_trace(self)
+    }
+
+    fn fly_view(&mut self, dir: Vec3, dt: f32) {
+        drive_world_view!(self, { ViewportRenderer::fly_view(self, dir, dt) })
+    }
+
+    fn follows_game_camera_effects(&self) -> bool {
+        ViewportRenderer::follows_game_camera_effects(self)
+    }
+
+    fn frame_node(&mut self, node_id: &str) -> bool {
+        drive_world_view!(self, { ViewportRenderer::frame_node(self, node_id) })
+    }
+
+    fn frame_node_bounds(&mut self, node_id: &str, center: Vec3, extents: Vec3) -> bool {
+        drive_world_view!(self, {
+            ViewportRenderer::frame_node_bounds(self, node_id, center, extents)
+        })
+    }
+
+    fn frame_origin(&mut self) {
+        drive_world_view!(self, { ViewportRenderer::frame_origin(self) })
+    }
+
+    fn frame_selected(&mut self) -> bool {
+        drive_world_view!(self, { ViewportRenderer::frame_selected(self) })
+    }
+
+    fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>> {
+        ViewportRenderer::frame_slot_exporter(self)
+    }
+
+    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues> {
+        ViewportRenderer::gizmo_drag_to(self, x, y)
+    }
+
+    fn gpu_ready(&self) -> bool {
+        ViewportRenderer::gpu_ready(self)
+    }
+
+    fn has_pending_readback(&self) -> bool {
+        ViewportRenderer::has_pending_readback(self)
+    }
+
+    fn height(&self) -> u32 {
+        ViewportRenderer::height(self)
+    }
+
+    fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {
+        ViewportRenderer::loaded_world_bounds(self)
+    }
+
+    fn look_view(&mut self, dx: f32, dy: f32) {
+        drive_world_view!(self, { ViewportRenderer::look_view(self, dx, dy) })
+    }
+
+    fn navigation_overlay_visible(&self) -> bool {
+        ViewportRenderer::navigation_overlay_visible(self)
+    }
+
+    fn needs_more_frames(&self) -> bool {
+        ViewportRenderer::needs_more_frames(self)
+    }
+
+    fn orbit_view(&mut self, dx: f32, dy: f32) {
+        drive_world_view!(self, { ViewportRenderer::orbit_view(self, dx, dy) })
+    }
+
+    fn pan_view(&mut self, dx: f32, dy: f32) {
+        drive_world_view!(self, { ViewportRenderer::pan_view(self, dx, dy) })
+    }
+
+    fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
+        ViewportRenderer::pick_node_at(self, x, y)
+    }
+
+    fn pipelines_need_frame(&self) -> bool {
+        ViewportRenderer::pipelines_need_frame(self)
+    }
+
+    fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {
+        drive_world_view!(self, { ViewportRenderer::poll_pending_frame(self) })
+    }
+
+    fn present(&mut self, surface: ViewportSurfaceKind) -> Presentation {
+        drive_world_view!(self, { ViewportRenderer::present(self, surface) })
+    }
+
+    fn present_ring_frame(&mut self, ring: &FrameRing) -> Presentation {
+        drive_world_view!(self, { ViewportRenderer::present_ring_frame(self, ring) })
+    }
+
+    fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot {
+        ViewportRenderer::profiler_snapshot(self, selected)
+    }
+
+    fn profiling_enabled(&self) -> bool {
+        ViewportRenderer::profiling_enabled(self)
+    }
+
+    fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        ViewportRenderer::ray_at(self, x, y)
+    }
+
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+        ViewportRenderer::read_presented_frame(self)
+    }
+
+    fn refresh_imported_assets(
+        &mut self,
+        changed: &[AssetId],
+        removed: &[AssetId],
+    ) -> Result<ImportedAssetRefresh, String> {
+        drive_world_view!(self, {
+            ViewportRenderer::refresh_imported_assets(self, changed, removed)
+        })
+    }
+
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        drive_world_view!(self, {
+            ViewportRenderer::reload_runtime_world(self, world)
+        })
+    }
+
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        drive_world_view!(self, { ViewportRenderer::reload_world(self, world) })
+    }
+
+    fn render_runtime(&mut self) -> Vec<u8> {
+        drive_world_view!(self, { ViewportRenderer::render_runtime(self) })
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        drive_world_view!(self, { ViewportRenderer::resize(self, width, height) })
+    }
+
+    fn resize_display(&mut self, width: u32, height: u32, scale_factor: f64) {
+        drive_world_view!(self, {
+            ViewportRenderer::resize_display(self, width, height, scale_factor)
+        })
+    }
+
+    fn runtime_camera_status(&self) -> String {
+        ViewportRenderer::runtime_camera_status(self)
+    }
+
+    fn scale_factor(&self) -> f64 {
+        ViewportRenderer::scale_factor(self)
+    }
+
+    fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
+        ViewportRenderer::screen_point(self, world)
+    }
+
+    fn selected_node_id(&self) -> Option<&str> {
+        ViewportRenderer::selected_node_id(self)
+    }
+
+    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_extension_gizmos(self, lines, points)
+        })
+    }
+
+    fn set_follow_game_camera_effects(&mut self, enabled: bool) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_follow_game_camera_effects(self, enabled)
+        })
+    }
+
+    fn set_frame_override(&mut self, frame: Box<dyn FrameOverride>) {
+        drive_world_view!(self, {
+            self.frame_override = Some(frame);
+        })
+    }
+
+    fn set_gizmo_tool(&mut self, tool: GizmoTool) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_gizmo_tool(
+                self,
+                match tool {
+                    GizmoTool::Move => acacia_gizmos::GizmoTool::Move,
+                    GizmoTool::Rotate => acacia_gizmos::GizmoTool::Rotate,
+                    GizmoTool::Scale => acacia_gizmos::GizmoTool::Scale,
+                },
+            )
+        })
+    }
+
+    fn set_gizmo_visible(&mut self, visible: bool) {
+        drive_world_view!(self, { ViewportRenderer::set_gizmo_visible(self, visible) })
+    }
+
+    fn set_navigation_overlay_visible(&mut self, visible: bool) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_navigation_overlay_visible(self, visible)
+        })
+    }
+
+    fn set_profiling_enabled(&mut self, on: bool) {
+        drive_world_view!(self, { ViewportRenderer::set_profiling_enabled(self, on) })
+    }
+
+    fn set_screen_camera_preview_target(
+        &mut self,
+        width: u32,
+        height: u32,
+        scale_factor: f64,
+    ) -> bool {
+        drive_world_view!(self, {
+            ViewportRenderer::set_screen_camera_preview_target(self, width, height, scale_factor)
+        })
+    }
+
+    fn set_selection(&mut self, node_id: Option<String>) {
+        drive_world_view!(self, { ViewportRenderer::set_selection(self, node_id) })
+    }
+
+    fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
+        drive_world_view!(self, { ViewportRenderer::set_tool_shapes(self, shapes) })
+    }
+
+    fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_ui_selection_highlight(self, acacia_id)
+        })
+    }
+
+    fn set_view_mode(&mut self, mode: ViewportViewMode) {
+        drive_world_view!(self, { ViewportRenderer::set_view_mode(self, mode) })
+    }
+
+    fn show_preview_markers(
+        &mut self,
+        markers: &acacia_editor::package::PreviewMarkers,
+        frame: bool,
+    ) {
+        drive_world_view!(self, {
+            ViewportRenderer::show_preview_markers(self, markers, frame)
+        })
+    }
+
+    fn shows_ring_frame(&self, ring: &FrameRing) -> bool {
+        ViewportRenderer::shows_ring_frame(self, ring)
+    }
+
+    fn startup_stats(&self) -> ViewportDebugStats {
+        ViewportRenderer::startup_stats(self)
+    }
+
+    fn tool_view(&self) -> ToolView {
+        ViewportRenderer::tool_view(self)
+    }
+
+    fn trim_presentation(&mut self) {
+        drive_world_view!(self, { ViewportRenderer::trim_presentation(self) })
+    }
+
+    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool {
+        drive_world_view!(self, {
+            ViewportRenderer::try_begin_gizmo_drag(self, x, y, start)
+        })
+    }
+
+    fn ui_document_element_at_normalized(&self, normalized: [f32; 2]) -> Option<String> {
+        ViewportRenderer::ui_document_element_at_normalized(self, normalized)
+    }
+
+    fn view_mode(&self) -> ViewportViewMode {
+        ViewportRenderer::view_mode(self)
+    }
+
+    fn width(&self) -> u32 {
+        ViewportRenderer::width(self)
+    }
+
+    fn world(&self) -> Option<&acacia_ecs::World> {
+        Some(&self.app.world)
+    }
+
+    fn world_mut(&mut self) -> Option<&mut acacia_ecs::World> {
+        #[cfg(any(test, feature = "test-control"))]
+        self.apply_probe_actions();
+        Some(&mut self.app.world)
+    }
+
+    fn entity_node(&self, entity: Entity) -> Option<&str> {
+        self.entity_to_node.get(&entity).map(String::as_str)
+    }
+
+    fn node_entity(&self, node: &str) -> Option<Entity> {
+        self.entity_to_node
+            .iter()
+            .find_map(|(&entity, id)| (id == node).then_some(entity))
+    }
+
+    fn zoom_view(&mut self, delta: f32) {
+        drive_world_view!(self, { ViewportRenderer::zoom_view(self, delta) })
+    }
+
+    fn extension_gizmos(&self) -> &[GizmoLine] {
+        &self.extension_gizmos
+    }
+
+    fn debug_stats(&self) -> ViewportDebugStats {
+        ViewportRenderer::debug_stats(self)
+    }
+
+    fn apply_device_loss(&mut self, device_lost: bool) -> bool {
+        drive_world_view!(self, {
+            ViewportRenderer::apply_device_loss(self, device_lost)
+        })
+    }
+}

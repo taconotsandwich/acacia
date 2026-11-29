@@ -9,11 +9,8 @@ pub enum AssetCreation<'a> {
     Data(&'a str),
     Script,
     Material,
-    PrimitiveMesh(&'a str),
     SelectedNode,
-    /// A Graph from the template with this descriptor key.
-    Graph(&'a str),
-    UiDocument,
+    Template { kind: &'a str, template: &'a str },
     AnimationClip,
     SpriteClip,
     Timeline,
@@ -36,28 +33,11 @@ impl EditorSession {
     pub fn create_and_select_asset(&mut self, request: AssetCreation<'_>) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let node_name = node_asset_stem(&snapshot.selected_node_name);
-        #[cfg(feature = "editor-package-acacia-graph")]
-        let graph_base = match request {
-            AssetCreation::Graph(template) => match self.graph_template(template) {
-                Some(template) => template.display_name.replace(' ', ""),
-                None => {
-                    return EditorCommandResult::failed(
-                        format!("No loaded graph editor declares the template '{template}'."),
-                        "assets",
-                        super::EditorCommandErrorKind::Validation,
-                        Vec::new(),
-                    );
-                }
-            },
-            _ => String::new(),
-        };
-        #[cfg(not(feature = "editor-package-acacia-graph"))]
-        let graph_base = String::new();
+        let template_name;
         let (folder, base) = match request {
             AssetCreation::Data(type_name) => ("data", type_name),
             AssetCreation::Script => ("scripts", "NewScript"),
             AssetCreation::Material => ("materials", "Material"),
-            AssetCreation::PrimitiveMesh(shape) => ("meshes", primitive_mesh_name(shape)),
             AssetCreation::SelectedNode => {
                 if snapshot.selected_node_id.is_empty() {
                     return EditorCommandResult::no_op(
@@ -68,8 +48,26 @@ impl EditorSession {
                 }
                 ("node-assets", node_name.as_str())
             }
-            AssetCreation::Graph(_) => ("graphs", graph_base.as_str()),
-            AssetCreation::UiDocument => ("ui", "UIDocument"),
+            AssetCreation::Template { kind, template } => {
+                let Some(provider) = crate::package::new_asset_template(kind) else {
+                    return EditorCommandResult::failed(
+                        format!("This editor build does not include the '{kind}' asset provider."),
+                        "assets",
+                        super::EditorCommandErrorKind::State,
+                        Vec::new(),
+                    );
+                };
+                let Some(name) = (provider.name)(self, template) else {
+                    return EditorCommandResult::failed(
+                        format!("No loaded {kind} editor declares the template '{template}'."),
+                        "assets",
+                        super::EditorCommandErrorKind::Validation,
+                        Vec::new(),
+                    );
+                };
+                template_name = name;
+                (provider.folder, template_name.as_str())
+            }
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
             AssetCreation::SpriteClip => ("animations", "SpriteClip"),
             AssetCreation::Timeline => ("timelines", "Timeline"),
@@ -82,15 +80,6 @@ impl EditorSession {
         };
         let name = unique_asset_stem(&snapshot.assets, name_folder, base);
         let (result, asset_id) = match request {
-            #[cfg(not(feature = "editor-package-acacia-graph"))]
-            AssetCreation::Graph(_) => {
-                return EditorCommandResult::failed(
-                    "This editor build does not include acacia-graph.",
-                    "assets",
-                    super::EditorCommandErrorKind::State,
-                    Vec::new(),
-                );
-            }
             AssetCreation::Tween => {
                 let Some(kind) = crate::package::new_asset("tween") else {
                     return EditorCommandResult::failed(
@@ -105,7 +94,6 @@ impl EditorSession {
             }
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
             AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
-            AssetCreation::PrimitiveMesh(shape) => self.create_primitive_mesh(shape, &name),
             AssetCreation::Script => {
                 let result = self.create_script_asset(&name);
                 let id = self.asset_id_for_path(&format!("assets/scripts/csharp/{name}.cs"));
@@ -115,12 +103,13 @@ impl EditorSession {
                 let (result, path) = self.create_node_asset(&snapshot.selected_node_id, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
-            AssetCreation::Graph(template) => self.create_graph_from_template(template, &name),
-            AssetCreation::UiDocument => {
-                let (result, path) = self.create_ui_document(&name);
+            AssetCreation::Template { kind, template } => {
+                let provider =
+                    crate::package::new_asset_template(kind).expect("validated asset provider");
+                let (result, path) = (provider.create)(self, template, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
+
             AssetCreation::AnimationClip => {
                 let Some(kind) = crate::package::new_asset("animation-clip") else {
                     return EditorCommandResult::failed(
@@ -177,7 +166,7 @@ impl EditorSession {
         result
     }
 
-    fn asset_id_for_path(&self, path: &str) -> Option<String> {
+    pub(super) fn asset_id_for_path(&self, path: &str) -> Option<String> {
         self.snapshot()
             .assets
             .into_iter()
@@ -193,15 +182,5 @@ impl EditorCommandResult {
                 self.refresh_hints.push(hint);
             }
         }
-    }
-}
-
-pub(super) fn primitive_mesh_name(shape: &str) -> &'static str {
-    match shape {
-        "cube" => "Cube",
-        "sphere" => "Sphere",
-        "plane" => "Plane",
-        "capsule" => "Capsule",
-        _ => "Mesh",
     }
 }

@@ -2,9 +2,7 @@ use super::{
     InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row,
     inspector_section_rows_for_mode, is_internal_node_section,
 };
-use crate::presentation::asset_inspector::css_asset_inspector_rows;
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
-use crate::presentation::ui_document::ui_document_inspector_rows;
 use crate::presentation::{AssetElementSelection, asset_structure::AssetStructurePanel};
 use crate::session::{ComponentEditorGui, DefaultFields};
 use crate::state::{EditorPanelSnapshot, InspectorSection, SectionKind};
@@ -14,8 +12,8 @@ use std::collections::{HashMap, HashSet};
 pub struct InspectorPanel {
     pub rows: Vec<InspectorRow>,
     pub target: InspectorTarget,
-    pub ui_selection: AssetElementSelection,
-    pub ui_collapsed: bool,
+    pub asset_selection: AssetElementSelection,
+    pub asset_collapsed: bool,
 }
 
 impl InspectorPanel {
@@ -26,36 +24,15 @@ impl InspectorPanel {
         } else {
             ""
         };
-        let ui_rows = {
-            let view = &snapshot.presentation.inspector.ui_document;
-            let selection = if structure.kind
-                == crate::presentation::asset_structure::AssetStructureKind::UiDocument
-                && structure.authorable
-            {
-                AssetElementSelection {
-                    asset_id: structure.asset_id.clone(),
-                    element_id: structure.selected_id.clone(),
-                }
-            } else {
-                view.selection.clone()
-            };
-            ui_document_inspector_rows(
-                snapshot,
-                &selection.asset_id,
-                &selection.element_id,
-                view.collapsed,
-            )
-        };
-        let focused = ui_rows.as_ref().is_some_and(|rows| {
-            rows.focused_element
-                && structure.asset_id == rows.selected_asset_id
-                && structure.selected_id == rows.selected_element_id
-        });
+        let detail = crate::package::asset_inspectors()
+            .into_iter()
+            .find_map(|provider| (provider.rows)(snapshot, structure));
+        let focused = detail.as_ref().is_some_and(|rows| rows.focused);
         let mut panel = Self {
             rows: Vec::new(),
             target: InspectorTarget::from_snapshot(snapshot, selected_structure_id),
-            ui_selection: AssetElementSelection::default(),
-            ui_collapsed: false,
+            asset_selection: AssetElementSelection::default(),
+            asset_collapsed: false,
         };
         if !focused {
             for provider in crate::package::asset_structures() {
@@ -81,33 +58,14 @@ impl InspectorPanel {
             if let Some(rows) = node_asset_inspector_rows(snapshot, selected_structure_id) {
                 panel.rows.extend(rows);
             }
-            if let Some(rows) = css_asset_inspector_rows(snapshot, selected_structure_id) {
-                panel.rows.extend(rows);
-            }
         }
-        if let Some(rows) = ui_rows {
-            if focused {
-                panel.target = InspectorTarget {
-                    id: snapshot.inspector_target_id.clone(),
-                    name: rows.selected_element_label.clone(),
-                    source: if rows.selected_asset_path.is_empty() {
-                        format!("UI Document: {}", rows.selected_asset_name)
-                    } else {
-                        rows.selected_asset_path
-                    },
-                    target_type: "ui-element".into(),
-                    kind: "UI Element".into(),
-                    icon: "ui-document".into(),
-                    has_selection: true,
-                    enabled: true,
-                    ..InspectorTarget::default()
-                };
+        if let Some(detail) = detail {
+            if let Some(target) = detail.target {
+                panel.target = target;
             }
-            panel
-                .ui_selection
-                .select(&rows.selected_asset_id, &rows.selected_element_id);
-            panel.ui_collapsed = snapshot.presentation.inspector.ui_document.collapsed;
-            panel.rows.extend(rows.rows);
+            panel.asset_selection = detail.selection;
+            panel.asset_collapsed = detail.collapsed;
+            panel.rows.extend(detail.rows);
         }
         panel.target.stamp = serde_json::to_string(&(
             &snapshot.project_path,

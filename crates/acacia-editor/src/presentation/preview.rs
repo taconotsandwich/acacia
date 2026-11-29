@@ -1,9 +1,6 @@
 use super::asset_structure::AssetStructurePanel;
 use super::assets::selected_asset;
 use super::hierarchy::preorder_indices;
-use crate::authoring_source::{
-    is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source,
-};
 use crate::authoring_source::{is_image_path, is_node_asset, read_node_asset_nodes};
 use crate::state::{AssetEntry, EditorPanelSnapshot};
 
@@ -83,6 +80,12 @@ pub fn asset_preview_context(
     {
         return context;
     }
+    default_asset_preview_context(snapshot, structure)
+}
+pub fn default_asset_preview_context(
+    snapshot: &EditorPanelSnapshot,
+    structure: &AssetStructurePanel,
+) -> (String, String, String, bool) {
     let Some(asset) = selected_asset(snapshot) else {
         return (
             "Asset Preview".to_string(),
@@ -134,11 +137,6 @@ pub fn asset_preview_context(
     let image_preview = is_image_path(&asset.path);
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
-    let ui_preview_message = if is_ui_document_asset(asset) {
-        ui_preview_mode_message(snapshot.presentation.ui_preview_mode)
-    } else {
-        String::new()
-    };
     let detail = if image_preview {
         format!("Image {}", asset.path)
     } else if let Some(name) = selected_name {
@@ -156,7 +154,7 @@ pub fn asset_preview_context(
     (
         format!("{kind}: {}", asset.name),
         detail,
-        ui_preview_message,
+        String::new(),
         has_preview,
     )
 }
@@ -170,8 +168,6 @@ pub fn asset_has_preview(asset: &AssetEntry, renders_3d: bool) -> bool {
             .into_iter()
             .any(|provider| (provider.renders)(asset, renders_3d))
         || is_node_asset(asset)
-        || is_ui_document_preview_asset_cfg(asset)
-        || is_css_stylesheet_preview_asset_cfg(asset)
 }
 
 fn node_asset_preview_component_summary(
@@ -206,62 +202,10 @@ fn node_asset_preview_component_summary(
     }
 }
 
-fn is_ui_document_preview_asset_cfg(asset: &AssetEntry) -> bool {
-    is_ui_document_asset(asset)
-}
-
-fn is_css_stylesheet_preview_asset_cfg(asset: &AssetEntry) -> bool {
-    is_css_stylesheet_asset(asset)
-}
-
-/// Cap the source-text preview so the panel never blocks on a pathologically
-/// large stylesheet. No shared project-file read guard exists to reuse, so this
-/// local cap keeps the read-only text view bounded; the runtime still parses the
-/// full file — only the editor preview is trimmed.
-const SOURCE_PREVIEW_BYTE_CAP: usize = 512 * 1024;
-
-/// The plain-text source for a `.css` asset, capped at [`SOURCE_PREVIEW_BYTE_CAP`]
-/// with a truncation notice. `None` for any non-CSS asset (images, node assets,
-/// UI documents, and kindless assets are left to their existing previews). A read
-/// failure is surfaced as the message text so the panel explains itself rather
-/// than showing an empty box.
-pub fn css_source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Option<String> {
-    if !is_css_stylesheet_asset(asset) {
-        return None;
-    }
-    let text = match read_css_asset_source(&snapshot.project_path, asset) {
-        Ok((_source_file, css)) => truncate_source_preview(css),
-        Err(message) => message,
-    };
-    Some(text)
-}
-
-fn truncate_source_preview(mut source: String) -> String {
-    if source.len() <= SOURCE_PREVIEW_BYTE_CAP {
-        return source;
-    }
-    let mut cut = SOURCE_PREVIEW_BYTE_CAP;
-    while cut > 0 && !source.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    source.truncate(cut);
-    source.push_str("\n\n… preview truncated at 512 KiB …\n");
-    source
-}
-
-fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
-    match mode {
-        UiDocumentPreviewMode::Overlay => {
-            "Screen-space overlay preview using the asset preview surface.".to_string()
-        }
-        UiDocumentPreviewMode::Camera2D => {
-            "Screen-space camera preview using a synthetic Camera2D target.".to_string()
-        }
-        UiDocumentPreviewMode::World2D => {
-            "World-space preview using a synthetic 2D placement node.".to_string()
-        }
-        UiDocumentPreviewMode::Document => {
-            "Preview using the matching authored UICanvas target when available.".to_string()
-        }
-    }
+pub fn source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Option<String> {
+    let mut providers: Vec<_> = crate::package::ASSET_SOURCE_PREVIEWS.iter().collect();
+    providers.sort_by_key(|provider| provider.package);
+    providers
+        .into_iter()
+        .find_map(|provider| (provider.read)(snapshot, asset))
 }

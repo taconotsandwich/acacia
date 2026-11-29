@@ -9,7 +9,7 @@ fn normal_play_input_uses_the_current_frame_delta() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-input"], "");
     let world = two_root_world();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend.enter(&world, project.path()).unwrap();
     let mut previous_input_time = 0.0;
     for _ in 0..3 {

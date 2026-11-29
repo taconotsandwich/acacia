@@ -1,0 +1,442 @@
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_editor::play::{PlayUiCanvasSnapshot, frame_ring::FrameRing};
+use acacia_editor::session::FrameSlotExporter;
+use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_node::{NodeData, NodeFile};
+use acacia_profiler::ProfilerSnapshot;
+use glam::Vec3;
+
+use crate::viewport_contract::{
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
+    TransformValues, ViewportDebugStats, ViewportViewMode,
+};
+use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
+
+pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
+
+/// The app a test World View keeps its world in: the node plugin.
+pub fn authoring_app() -> acacia_app::App {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_node::NodePlugin);
+    app
+}
+
+thread_local! {
+    pub(crate) static DEBUG_STATS_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A World View that keeps the world it is given and draws nothing.
+pub struct TestWorldView {
+    app: acacia_app::App,
+    authored: Option<NodeFile>,
+    entity_to_node: std::collections::HashMap<Entity, String>,
+    width: u32,
+    height: u32,
+    scale: f64,
+    mode: ViewportViewMode,
+    selected: Option<String>,
+    navigation: bool,
+    follow: bool,
+    profiling: bool,
+    available: bool,
+    gizmos: Vec<GizmoLine>,
+    frame_override: Option<Box<dyn FrameOverride>>,
+    pub(crate) pointer_ray: Option<PointerRay>,
+}
+
+impl TestWorldView {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            app: authoring_app(),
+            authored: None,
+            entity_to_node: Default::default(),
+            width: width.max(1),
+            height: height.max(1),
+            scale: 1.0,
+            mode: ViewportViewMode::D3,
+            selected: None,
+            navigation: false,
+            follow: false,
+            profiling: acacia_profiler::ProfilerConfig::default().enabled,
+            available: true,
+            gizmos: Vec::new(),
+            frame_override: None,
+            pointer_ray: None,
+        }
+    }
+
+    fn keep_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        let mut app = authoring_app();
+        let loaded = acacia_node::load_node_file_into_world_with_sources(&mut app.world, world)
+            .map_err(|error| error.to_string())?;
+        self.entity_to_node = loaded
+            .source_entities
+            .into_iter()
+            .map(|(node, entity)| (entity, node.to_string()))
+            .collect();
+        self.app = app;
+        self.authored = Some(world.clone());
+        Ok(())
+    }
+}
+
+impl WorldView for TestWorldView {
+    fn set_project_import_store(
+        &mut self,
+        _project_root: std::path::PathBuf,
+        _target: acacia_asset::ImportTarget,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        Ok(())
+    }
+
+    fn set_project_root(&mut self, _project_root: std::path::PathBuf) {}
+
+    fn apply_renderer_configuration(
+        &mut self,
+        _configuration: &dyn WorldViewConfiguration,
+    ) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
+
+    fn apply_runtime_snapshot(
+        &mut self,
+        _live: &[NodeData],
+        _ui_snapshots: &[PlayUiCanvasSnapshot],
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn capture_frame(
+        &mut self,
+        _surface: ViewportSurfaceKind,
+        _timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, String> {
+        if !self.available {
+            return Err(crate::render_coordinator::NO_WORLD_VIEW.into());
+        }
+        Ok([0, 0, 0, 255].repeat(self.width as usize * self.height as usize))
+    }
+
+    fn clear_frame_override(&mut self) -> bool {
+        self.frame_override.take().is_some()
+    }
+
+    fn clear_screen_camera_preview_target(&mut self) -> bool {
+        false
+    }
+
+    fn draws_3d(&self) -> bool {
+        true
+    }
+
+    fn drop_position_at(&self, _x: f32, _y: f32) -> [f32; 3] {
+        [0.0; 3]
+    }
+
+    fn end_gizmo_drag(&mut self) {}
+
+    fn execute_command(&mut self, _input: &str) -> acacia_console::CommandResult {
+        acacia_console::CommandResult::Error("test view command".into())
+    }
+
+    fn export_trace(&self) -> String {
+        "[]".into()
+    }
+
+    fn fly_view(&mut self, _dir: Vec3, _dt: f32) {}
+
+    fn follows_game_camera_effects(&self) -> bool {
+        self.follow
+    }
+
+    fn frame_node(&mut self, _node_id: &str) -> bool {
+        false
+    }
+
+    fn frame_node_bounds(&mut self, _node_id: &str, _center: Vec3, _extents: Vec3) -> bool {
+        false
+    }
+
+    fn frame_origin(&mut self) {}
+
+    fn frame_selected(&mut self) -> bool {
+        false
+    }
+
+    fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>> {
+        None
+    }
+
+    fn gizmo_drag_to(&self, _x: f64, _y: f64) -> Option<TransformValues> {
+        None
+    }
+
+    fn gpu_ready(&self) -> bool {
+        self.available
+    }
+
+    fn has_pending_readback(&self) -> bool {
+        false
+    }
+
+    fn height(&self) -> u32 {
+        self.height
+    }
+
+    fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {
+        None
+    }
+
+    fn look_view(&mut self, _dx: f32, _dy: f32) {}
+
+    fn navigation_overlay_visible(&self) -> bool {
+        self.navigation
+    }
+
+    fn needs_more_frames(&self) -> bool {
+        false
+    }
+
+    fn orbit_view(&mut self, _dx: f32, _dy: f32) {}
+
+    fn pan_view(&mut self, _dx: f32, _dy: f32) {}
+
+    fn pick_node_at(&self, _x: f32, _y: f32) -> Option<String> {
+        None
+    }
+
+    fn pipelines_need_frame(&self) -> bool {
+        false
+    }
+
+    fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn present(&mut self, surface: ViewportSurfaceKind) -> Presentation {
+        if !self.available {
+            return Presentation::Unavailable;
+        }
+        Presentation::Published(crate::viewport_contract::PublishedSurface {
+            kind: surface,
+            width: self.width,
+            height: self.height,
+            overlay: None,
+        })
+    }
+
+    fn present_ring_frame(&mut self, _ring: &FrameRing) -> Presentation {
+        Presentation::Unavailable
+    }
+
+    fn profiler_snapshot(&self, _selected: Option<u64>) -> ProfilerSnapshot {
+        ProfilerSnapshot {
+            summaries: Vec::new(),
+            selected_detail: None,
+        }
+    }
+
+    fn profiling_enabled(&self) -> bool {
+        self.profiling
+    }
+
+    fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        self.pointer_ray
+            .map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
+    }
+
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+        Ok((
+            [0, 0, 0, 255].repeat(self.width as usize * self.height as usize),
+            self.width,
+            self.height,
+        ))
+    }
+
+    fn refresh_imported_assets(
+        &mut self,
+        _changed: &[AssetId],
+        _removed: &[AssetId],
+    ) -> Result<ImportedAssetRefresh, String> {
+        Ok(ImportedAssetRefresh::default())
+    }
+
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        self.reload_world(world)
+    }
+
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        self.keep_world(world)
+    }
+
+    fn render_runtime(&mut self) -> Vec<u8> {
+        [0, 0, 0, 255].repeat(self.width as usize * self.height as usize)
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        self.width = width.max(1);
+        self.height = height.max(1);
+        self.scale = 1.0;
+    }
+
+    fn resize_display(&mut self, width: u32, height: u32, scale_factor: f64) {
+        self.width = width.max(1);
+        self.height = height.max(1);
+        self.scale = scale_factor;
+    }
+
+    fn runtime_camera_status(&self) -> String {
+        String::new()
+    }
+
+    fn scale_factor(&self) -> f64 {
+        self.scale
+    }
+
+    fn screen_point(&self, _world: [f32; 3]) -> Option<[i32; 2]> {
+        None
+    }
+
+    fn selected_node_id(&self) -> Option<&str> {
+        self.selected.as_deref()
+    }
+
+    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
+        self.gizmos = lines;
+    }
+
+    fn set_follow_game_camera_effects(&mut self, enabled: bool) {
+        self.follow = enabled;
+    }
+
+    fn set_frame_override(&mut self, frame: Box<dyn FrameOverride>) {
+        self.frame_override = Some(frame);
+    }
+
+    fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
+
+    fn set_gizmo_visible(&mut self, _visible: bool) {}
+
+    fn set_navigation_overlay_visible(&mut self, visible: bool) {
+        self.navigation = visible;
+    }
+
+    fn set_profiling_enabled(&mut self, on: bool) {
+        self.profiling = on;
+    }
+
+    fn set_screen_camera_preview_target(
+        &mut self,
+        _width: u32,
+        _height: u32,
+        _scale_factor: f64,
+    ) -> bool {
+        false
+    }
+
+    fn set_selection(&mut self, node_id: Option<String>) {
+        self.selected = node_id;
+    }
+
+    fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
+
+    fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
+
+    fn set_view_mode(&mut self, mode: ViewportViewMode) {
+        self.mode = mode;
+    }
+
+    fn show_preview_markers(
+        &mut self,
+        _markers: &acacia_editor::package::PreviewMarkers,
+        _frame: bool,
+    ) {
+    }
+
+    fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {
+        false
+    }
+
+    fn startup_stats(&self) -> ViewportDebugStats {
+        ViewportDebugStats::default()
+    }
+
+    fn tool_view(&self) -> ToolView {
+        ToolView {
+            view_projection: glam::Mat4::IDENTITY.to_cols_array(),
+            size: [self.width as f32, self.height as f32],
+        }
+    }
+
+    fn trim_presentation(&mut self) {}
+
+    fn try_begin_gizmo_drag(&mut self, _x: f64, _y: f64, _start: TransformValues) -> bool {
+        false
+    }
+
+    fn ui_document_element_at_normalized(&self, _normalized: [f32; 2]) -> Option<String> {
+        None
+    }
+
+    fn view_mode(&self) -> ViewportViewMode {
+        self.mode
+    }
+
+    fn width(&self) -> u32 {
+        self.width
+    }
+
+    fn world(&self) -> Option<&acacia_ecs::World> {
+        self.authored.as_ref().map(|_| &self.app.world)
+    }
+
+    fn world_mut(&mut self) -> Option<&mut acacia_ecs::World> {
+        if self.authored.is_some() {
+            Some(&mut self.app.world)
+        } else {
+            None
+        }
+    }
+
+    fn entity_node(&self, entity: Entity) -> Option<&str> {
+        self.entity_to_node.get(&entity).map(String::as_str)
+    }
+
+    fn node_entity(&self, node: &str) -> Option<Entity> {
+        self.entity_to_node
+            .iter()
+            .find_map(|(&entity, id)| (id == node).then_some(entity))
+    }
+
+    fn zoom_view(&mut self, _delta: f32) {}
+
+    fn extension_gizmos(&self) -> &[GizmoLine] {
+        &self.gizmos
+    }
+
+    fn debug_stats(&self) -> ViewportDebugStats {
+        DEBUG_STATS_CALLS.with(|calls| calls.set(calls.get() + 1));
+        ViewportDebugStats::default()
+    }
+
+    fn apply_device_loss(&mut self, device_lost: bool) -> bool {
+        let lost = device_lost && self.available;
+        if lost {
+            self.available = false;
+        }
+        lost
+    }
+}
+
+#[cfg(test)]
+#[linkme::distributed_slice(crate::world_view::factory::WORLD_VIEW_FACTORIES)]
+static TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
+    crate::world_view::factory::WorldViewFactory {
+        package: "acacia-editor",
+        headless: |width, height| Box::new(TestWorldView::new(width, height)),
+        offscreen: || Err(crate::render_coordinator::NO_WORLD_VIEW.into()),
+        app: authoring_app,
+        compile_renderer: |_| Ok(None),
+    };

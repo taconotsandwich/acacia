@@ -19,6 +19,24 @@ fn response(value: Value) -> Result<ToolResponse, String> {
     }
 }
 
+fn invoke_tool_pointer(
+    services: &EditorServices,
+    id: &str,
+    pointer: &ToolPointer,
+) -> Result<ToolResponse, String> {
+    let provider = services.extension_invocations.borrow().tool(id)?;
+    match provider {
+        ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
+        provider => response(services.call_rust_editor(provider, "toolPointer", json!({
+            "phase": match pointer.phase { ToolPointerPhase::Down => "down", ToolPointerPhase::Move => "move", ToolPointerPhase::Drag => "drag", ToolPointerPhase::Up => "up" },
+            "button": pointer.button,
+            "position": pointer.position, "rayOrigin": pointer.ray_origin, "rayDirection": pointer.ray_direction,
+            "viewProjection": pointer.view_projection, "viewSize": pointer.view_size,
+            "modifiers": modifiers(pointer.modifiers),
+        }))?),
+    }
+}
+
 impl EditorServices {
     pub(super) fn invoke_tool_available(
         &self,
@@ -50,22 +68,22 @@ impl EditorServices {
         }
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn invoke_tool_pointer(
+        &self,
+        id: &str,
+        pointer: &ToolPointer,
+    ) -> Result<ToolResponse, String> {
+        invoke_tool_pointer(self, id, pointer)
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
     pub(crate) fn invoke_tool_pointer(
         &self,
         id: &str,
         pointer: &ToolPointer,
     ) -> Result<ToolResponse, String> {
-        let provider = self.extension_invocations.borrow().tool(id)?;
-        match provider {
-            ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
-            provider => response(self.call_rust_editor(provider, "toolPointer", json!({
-                "phase": match pointer.phase { ToolPointerPhase::Down => "down", ToolPointerPhase::Move => "move", ToolPointerPhase::Drag => "drag", ToolPointerPhase::Up => "up" },
-                "button": pointer.button,
-                "position": pointer.position, "rayOrigin": pointer.ray_origin, "rayDirection": pointer.ray_direction,
-                "viewProjection": pointer.view_projection, "viewSize": pointer.view_size,
-                "modifiers": modifiers(pointer.modifiers),
-            }))?),
-        }
+        invoke_tool_pointer(self, id, pointer)
     }
 
     pub(crate) fn invoke_tool_key(

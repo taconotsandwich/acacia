@@ -23,6 +23,17 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
     }
+    TILESET3D_FROM_SELECTED_MODEL => Tileset3DFromSelectedModel {
+        api: "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel",
+        kind: CommandValue,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "Tileset3DFromSelectedModel" })),
+        description: "Build Tileset3D source from the selected imported model, one tile per mesh node.",
+        arguments: [("collision", "string", true, "box, mesh or none; collision uses the transformed tile parts.")],
+        result: "object: { path, source }",
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through EditorAssets.WriteBytes."],
+    }
     TILEMAP3D_BRUSH_GET_STATE => BrushGetState {
         api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
         kind: CommandValue,
@@ -56,26 +67,39 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
+    ASSETS_TILESET3D_GET_TILES => AssetsTileset3DGetTiles {
+        api: "Acacia.Editor.Assets.Tileset3D.GetTiles",
+        kind: Query,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "AssetsTileset3DGetTiles" })),
+        description: "JSON tiles with validated mesh parts.",
+        arguments: [("id", "string", true, "Imported tileset asset id.")],
+        result: "string",
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Uses the engine Tilemap3D implementation."],
+    }
 }
 
-/// How many of `ROUTES`, the tile data routes, come before the brush routes.
-const TILE_DATA_ROUTES: usize = 2;
+/// How many of `ROUTES`, the authoring routes, come before the tileset asset
+/// route.
+#[cfg(feature = "routes")]
+const AUTHORING_ROUTES: usize = 6;
 
-// The tile data routes stand between the authoring group's editor tool routes
-// and the Tileset3D route, and the brush routes after it, where they stood
-// before they moved here, so the registry keeps its order.
+// The authoring routes stand after the authoring group's editor tool routes,
+// and the tileset asset route after the asset editing routes, where they
+// stood before they moved here, so the registry keeps its order.
 #[cfg(feature = "routes")]
 #[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static TILE_DATA_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
+static AUTHORING_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 25,
-        routes: ROUTES.split_at(TILE_DATA_ROUTES).0,
+        routes: ROUTES.split_at(AUTHORING_ROUTES).0,
     };
 
 #[cfg(feature = "routes")]
 #[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static BRUSH_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
+static ASSET_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
-        order: 27,
-        routes: ROUTES.split_at(TILE_DATA_ROUTES).1,
+        order: 75,
+        routes: ROUTES.split_at(AUTHORING_ROUTES).1,
     };

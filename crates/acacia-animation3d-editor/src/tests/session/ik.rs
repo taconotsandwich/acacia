@@ -4,6 +4,8 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_graph::{GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocument};
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 
 use super::*;
 use crate::ik_authoring::IkPanelView;
@@ -69,8 +71,10 @@ fn fixture() -> Fixture {
         .id
         .clone();
     session.select_asset(&asset);
-    session.replace_graph_schemas(vec![schema], None);
-    assert!(session.graph_snapshot().is_some());
+    session
+        .graphs_mut()
+        .replace_graph_schemas(vec![schema], None);
+    assert!(session.graphs().graph_snapshot().is_some());
     let mut fixture = Fixture {
         _temp: temp,
         session,
@@ -86,6 +90,7 @@ fn fixture() -> Fixture {
 impl Fixture {
     fn select(&mut self, node: NodeId) {
         self.session
+            .graphs_mut()
             .select_graph_element(Some(GraphElementId::Node(node)), false);
     }
 
@@ -300,7 +305,7 @@ fn a_move_of_a_variable_the_document_lost_is_forgotten() {
 fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
     let mut fixture = fixture().opened();
     let named = AssetId::new();
-    let (set, _) = fixture.session.set_graph_setting_by_text(
+    let (set, _) = fixture.session.graphs_mut().set_graph_setting_by_text(
         Keys::PROPERTY_SKELETON,
         None,
         &named.to_string(),

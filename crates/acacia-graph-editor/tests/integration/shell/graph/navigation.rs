@@ -1,4 +1,6 @@
 use super::*;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::WindowInputFrames;
 
 fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
@@ -31,6 +33,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -50,6 +53,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .handle()
         .read()
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -63,6 +67,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -125,6 +130,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -138,6 +144,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .handle()
         .read()
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -183,6 +190,7 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
                 .handle()
                 .read()
                 .snapshot
+                .graph_panel()
                 .graph_editor
                 .as_ref()
                 .unwrap()
@@ -212,6 +220,7 @@ fn graph_minimap_recenters_and_snap_and_map_toggles_use_services() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -225,7 +234,7 @@ fn graph_minimap_recenters_and_snap_and_map_toggles_use_services() {
     }
     let view = thread
         .handle()
-        .with_services(|services| services.graph_surface().view())
+        .with_services(|services| services.domain::<GraphSurfaceState>().view())
         .unwrap();
     assert!(!view.snap_enabled);
     assert!(!view.minimap_visible);
@@ -262,6 +271,7 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()

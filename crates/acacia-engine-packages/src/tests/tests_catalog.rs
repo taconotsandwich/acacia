@@ -264,7 +264,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(editor_core.packages.contains("acacia-rendering"));
     assert!(!editor_core.packages.contains("acacia-rendering2d"));
     assert!(!editor_core.packages.contains("acacia-rendering3d"));
-    assert!(package_spec(EDITOR_CORE_PACKAGE)
+    assert!(package_spec("acacia-ui")
         .unwrap()
         .crates
         .contains(&"acacia-ui-compiler"));

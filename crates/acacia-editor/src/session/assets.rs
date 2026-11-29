@@ -34,8 +34,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
-                    #[cfg(feature = "editor-package-acacia-graph")]
-                    self.sync_graph_session_after_assets_changed();
+                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                     EditorCommandResult::succeeded(
                         format!("Renamed asset {asset_id}."),
                         "assets",
@@ -75,8 +74,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
-                    #[cfg(feature = "editor-package-acacia-graph")]
-                    self.sync_graph_session_after_assets_changed();
+                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                     EditorCommandResult::succeeded(
                         format!("Moved asset {asset_id}."),
                         "assets",
@@ -108,8 +106,7 @@ impl EditorSession {
                 if operation.has_effect() {
                     self.record_asset_removal(operation, rows);
                 }
-                #[cfg(feature = "editor-package-acacia-graph")]
-                self.sync_graph_session_after_assets_changed();
+                self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 EditorCommandResult::succeeded(
                     "Deleted selected asset.",
                     "assets",
@@ -294,30 +291,18 @@ impl EditorSession {
         shape: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Primitive create failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::create_primitive_mesh_asset(&service, &mut self.workspace.state, shape, name)
-        {
-            Ok((path, id)) => (
-                EditorCommandResult::succeeded(
-                    format!("Created {shape} mesh asset {path}."),
+        let Some(provider) = crate::package::new_asset_template("primitive-mesh") else {
+            return (
+                self.report_project_error(
+                    "Primitive create failed",
                     "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                    project::EditorProjectError::EnginePackageDisabled("acacia-rendering3d"),
                 ),
-                Some(id.to_string()),
-            ),
-            Err(err) => (
-                self.report_project_error("Primitive create failed", "assets", err),
                 None,
-            ),
-        }
+            );
+        };
+        let (result, path) = (provider.create)(self, shape, name);
+        (result, path.and_then(|path| self.asset_id_for_path(&path)))
     }
 
     pub fn create_material(

@@ -28,8 +28,7 @@ impl ViewportInput {
         if event.pressed {
             let mut result = None;
             if event.button == "left" && !event.alt && !session.play_session_state().is_active() {
-                #[cfg(feature = "editor-package-acacia-tweening")]
-                if render.end_tween_preview() {
+                if render.end_frame_preview() {
                     // The displayed sample and authored picking geometry differ.
                     // Restore the authored frame before accepting an edit gesture.
                     return None;

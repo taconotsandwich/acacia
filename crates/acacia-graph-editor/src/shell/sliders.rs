@@ -1,6 +1,6 @@
-use acacia_editor_host::{
-    graph_projection::GraphPropertyProjection, session_thread::SessionHandle,
-};
+use crate::graph_projection::GraphPropertyProjection;
+use crate::snapshot::GraphSnapshot;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot,
 };
@@ -66,6 +66,7 @@ impl Sliders {
         let state = session.read();
         if !state
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .is_some_and(|graph| active.target.current(graph))
@@ -75,12 +76,12 @@ impl Sliders {
                 .cancel(&context(active.bound, &active.target.stamp()));
             let updated = state
                 .snapshot
+                .graph_panel()
                 .graph_editor
                 .as_ref()
                 .filter(|graph| graph.asset_id == active.target.asset)
                 .and_then(|graph| {
-                    let projection =
-                        acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
                     let row = projection.properties.iter().find(|row| {
                         row.owner_id() == active.target.owner
                             && row.property == active.target.property
@@ -123,7 +124,7 @@ impl Sliders {
         }
         let key = event.item_text_key()?;
         let state = session.read();
-        let graph = state.snapshot.graph_editor.as_ref()?;
+        let graph = state.snapshot.graph_panel().graph_editor.as_ref()?;
         let matches = self
             .active
             .as_ref()
@@ -137,8 +138,7 @@ impl Sliders {
                 return Some(Ok(()));
             }
             let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;
-            let projection =
-                acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
+            let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
             let row = projection.properties.iter().find(|row| {
                 row.owner_id() == owner && row.property == property && row.control_kind == "slider"
             })?;
@@ -168,7 +168,7 @@ impl Sliders {
         };
         let result = commit_value(active.target.clone(), format!("{value:.6}"), session);
         if result.is_ok()
-            && let Some(graph) = session.read().snapshot.graph_editor.as_ref()
+            && let Some(graph) = session.read().snapshot.graph_panel().graph_editor.as_ref()
             && graph.asset_id == active.target.asset
         {
             active.target.revision = graph.revision;

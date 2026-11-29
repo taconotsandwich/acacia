@@ -3,6 +3,7 @@
 //! project imported, and the compiled child running a world that holds it. Either way the routes
 //! the window uses answer, dispatched as its editor context dispatches them.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -58,12 +59,9 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     let services = services(&project, &PACKAGES);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
-    assert!(
-        services
-            .load_window_document(DOCUMENT, None)
-            .unwrap()
-            .is_some()
-    );
+    // The editor app decodes the window from the bytes its package embeds.
+    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap())
+        .unwrap();
 
     services.execute_extension_command(MENU).unwrap();
     services.sync_extension_windows();
@@ -187,7 +185,12 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
         routed(route, arguments, &mut services.session().borrow_mut())
     };
     let selection = || {
-        let snapshot = services.session().borrow().graph_snapshot().unwrap();
+        let snapshot = services
+            .session()
+            .borrow()
+            .graphs()
+            .graph_snapshot()
+            .unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;
@@ -204,6 +207,7 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     let opened = services
         .session()
         .borrow_mut()
+        .graphs_mut()
         .open_graph_asset(&imported.graph.to_string());
     assert!(opened.is_success(), "{opened:?}");
     inspection.open_preview(&routes).unwrap();
@@ -274,11 +278,15 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // An edit ends the preview, so what it showed leads nowhere. The window says why.
-    let (edited, _) = services.session().borrow_mut().set_graph_node_property(
-        imported.authored.jump,
-        key(Keys::PROPERTY_CLIP),
-        Some(asset_value(imported.skeleton)),
-    );
+    let (edited, _) = services
+        .session()
+        .borrow_mut()
+        .graphs_mut()
+        .set_graph_node_property(
+            imported.authored.jump,
+            key(Keys::PROPERTY_CLIP),
+            Some(asset_value(imported.skeleton)),
+        );
     assert!(edited.is_success(), "{edited:?}");
     assert_eq!(
         inspection.select(&playback, &routes),
@@ -305,6 +313,7 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     let opened = services
         .session()
         .borrow_mut()
+        .graphs_mut()
         .open_graph_asset(&imported.graph.to_string());
     assert!(opened.is_success(), "{opened:?}");
 

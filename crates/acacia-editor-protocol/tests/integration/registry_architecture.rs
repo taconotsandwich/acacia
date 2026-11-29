@@ -10,10 +10,24 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
     "crates/acacia-animation3d-editor/src",
+    "crates/acacia-graph-editor/src/frame.rs",
+    "crates/acacia-graph-editor/src/graph_authoring.rs",
+    "crates/acacia-graph-editor/src/project.rs",
+    "crates/acacia-graph-editor/src/session.rs",
+    "crates/acacia-graph-editor/src/session",
+    "crates/acacia-graph-editor/src/snapshot.rs",
+    "crates/acacia-graph-editor/src/extension_hooks.rs",
+    "crates/acacia-graph-editor/src/shader_compile.rs",
+    "crates/acacia-graph-editor/src/routes.rs",
+    "crates/acacia-graph-editor/src/graph_projection.rs",
+    "crates/acacia-graph-editor/src/graph_projection",
+    "crates/acacia-graph-editor/src/graph_surface.rs",
+    "crates/acacia-graph-editor/src/graph_surface",
     "crates/acacia-navigation-core-editor/src",
     "crates/acacia-terrain-editor/src",
     "crates/acacia-tilemap-editor/src",
     "crates/acacia-timeline-editor/src",
+    "crates/acacia-ui-editor/src",
     "crates/acacia-tweening-editor/src",
 ];
 
@@ -129,6 +143,10 @@ fn workspace_root() -> std::path::PathBuf {
 }
 
 fn visit_rust_files(root: &Path, visit: &mut impl FnMut(&Path)) {
+    if root.is_file() {
+        visit(root);
+        return;
+    }
     for entry in fs::read_dir(root).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
@@ -158,8 +176,10 @@ fn is_generated_managed_route_path(path: &Path) -> bool {
 
 fn is_registry_path(path: &Path) -> bool {
     path.starts_with("crates/acacia-editor-protocol/src/routes/registry")
+        || path == Path::new("crates/acacia-graph-editor/src/routes.rs")
         || path == Path::new("crates/acacia-animation3d-editor/src/routes.rs")
         || path == Path::new("crates/acacia-navigation-core-editor/src/routes.rs")
         || path == Path::new("crates/acacia-terrain-editor/src/routes.rs")
         || path == Path::new("crates/acacia-tilemap-editor/src/routes.rs")
+        || path == Path::new("crates/acacia-ui-editor/src/routes.rs")
 }

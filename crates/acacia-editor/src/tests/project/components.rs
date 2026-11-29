@@ -36,29 +36,6 @@ fn project_for_create(
     (temp, state, service)
 }
 
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[test]
-fn create_primitive_mesh_asset_writes_mesh_and_imports() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-
-    let (relative_path, asset_id) =
-        create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
-
-    assert_eq!(relative_path, "assets/meshes/Block.mesh");
-    assert!(!std::fs::read(project_dir.join(&relative_path))
-        .unwrap()
-        .is_empty());
-    assert!(state.snapshot().assets.iter().any(|asset| {
-        asset.id == asset_id.to_string()
-            && asset.path == relative_path
-            && asset.kind == "acacia.mesh.mesh"
-            && asset.lifecycle_state == AssetLifecycleState::Imported
-    }));
-}
-
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
     let (temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -262,7 +239,6 @@ fn image_registration_persists_catalog_default_settings() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn audio_registration_persists_catalog_default_settings() {
     let (temp, _state, service, asset_id, source_file) =

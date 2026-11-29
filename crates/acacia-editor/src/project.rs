@@ -48,7 +48,7 @@ mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]
-mod asset_document;
+pub mod asset_document;
 #[path = "project/asset_field_dispatch.rs"]
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
@@ -62,8 +62,6 @@ mod asset_registry;
 #[path = "project/build.rs"]
 mod build;
 mod collision_settings;
-#[path = "project/css_authoring.rs"]
-mod css_authoring;
 #[path = "project/data_inspector.rs"]
 mod data_inspector;
 #[path = "project/data_types.rs"]
@@ -72,9 +70,6 @@ mod data_types;
 mod document_edit;
 #[path = "project/error.rs"]
 mod error;
-#[cfg(feature = "editor-package-acacia-graph")]
-#[path = "project/graph.rs"]
-mod graph;
 #[path = "project/import_inspection.rs"]
 mod import_inspection;
 #[path = "project/import_settings.rs"]
@@ -108,13 +103,11 @@ mod scripts;
 mod settings;
 mod settings_tables;
 mod tag_settings;
-#[path = "project/ui_authoring.rs"]
-mod ui_authoring;
 pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
 };
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
-pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
+pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
@@ -156,7 +149,6 @@ use build::{
     run_cancellable_command, run_streaming_command, workspace_root,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
-pub use css_authoring::edit_css_stylesheet_field_journaled;
 pub use curve_keys::{
     CurveKeyEdit, CurveRules, CurveValueKind, apply_key_edit, key_value_text, trim_float,
     write_keys,
@@ -168,12 +160,6 @@ pub use data_types::TIMELINE_DATA_TYPE;
 use data_types::is_animation_clip_data_type;
 pub use data_types::is_timeline_type;
 pub use error::EditorProjectError;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub use graph::create_graph_asset;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub use graph::open_graph_asset_source;
-#[cfg(feature = "editor-package-acacia-graph")]
-pub(crate) use graph::{asset_source_file, commit_graph_edit_journaled};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
@@ -227,13 +213,6 @@ pub(crate) use settings_tables::table_editors;
 pub use settings_tables::{SETTINGS_TABLE_EDITORS, SettingsTableEditor};
 #[cfg(test)]
 use std::process::Command;
-pub use ui_authoring::{
-    create_ui_document_asset, delete_ui_document_element_journaled,
-    duplicate_ui_document_element_journaled, edit_ui_document_element_field_journaled,
-    edit_ui_document_stylesheet_field_journaled, insert_ui_document_element_template_journaled,
-    move_ui_document_element_journaled, prepare_ui_document_authoring_ids_journaled,
-    rename_ui_document_element_id_journaled, set_ui_document_style_property_journaled,
-};
 
 pub use asset_registry::{
     ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome,

@@ -2,6 +2,7 @@
 //! step of it.
 
 use acacia_graph::{GraphCommand, GraphGroup, GraphNote, GroupId, NoteId};
+use acacia_graph_editor::session::GraphEditing;
 
 use super::*;
 
@@ -14,9 +15,9 @@ fn reopen(editor: &Documents) {
             .find(|asset| asset.path == GRAPH_PATH)
             .map(|asset| asset.id.clone())
             .unwrap();
-        assert!(session.close_graph_asset().is_success());
-        assert!(session.graph_snapshot().is_none());
-        assert!(session.open_graph_asset(&asset).is_success());
+        assert!(session.graphs_mut().close_graph_asset().is_success());
+        assert!(session.graphs().graph_snapshot().is_none());
+        assert!(session.graphs_mut().open_graph_asset(&asset).is_success());
     });
 }
 
@@ -56,6 +57,7 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
     let note = NoteId::new();
     command(&editor, move |session| {
         session
+            .graphs_mut()
             .apply_graph_commands(
                 "Arrange",
                 vec![
@@ -88,11 +90,15 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
 
     // Copy and paste: a new node beside the old one, in one undo step.
     command(&editor, move |session| {
-        session.select_graph_element(Some(GraphElementId::Node(oscillator)), false)
+        session
+            .graphs_mut()
+            .select_graph_element(Some(GraphElementId::Node(oscillator)), false)
     });
-    command(&editor, |session| session.copy_graph_selection());
     command(&editor, |session| {
-        session.paste_graph_clipboard([40.0, 40.0]).0
+        session.graphs_mut().copy_graph_selection()
+    });
+    command(&editor, |session| {
+        session.graphs_mut().paste_graph_clipboard([40.0, 40.0]).0
     });
     let pasted = graph(&editor);
     assert_eq!(
@@ -150,13 +156,17 @@ fn a_clip_chosen_by_path_becomes_a_dependency_of_the_graph() {
     );
 
     // With nothing selected, or no such asset, the window says so.
-    command(&editor, |session| session.select_graph_element(None, false));
+    command(&editor, |session| {
+        session.graphs_mut().select_graph_element(None, false)
+    });
     editor.click("graph-set-clip");
     editor.settle("the window asks for a node", |editor| {
         editor.shown("graph-status").contains("Select a node")
     });
     command(&editor, move |session| {
-        session.select_graph_element(Some(GraphElementId::Node(clip)), false)
+        session
+            .graphs_mut()
+            .select_graph_element(Some(GraphElementId::Node(clip)), false)
     });
     editor.type_into("graph-clip-path", "assets/none.wav");
     editor.click("graph-set-clip");
@@ -268,7 +278,7 @@ fn a_graph_that_stops_compiling_says_why_and_undoes() {
 
     let wire = GraphElementId::Edge(good.document.edges[0].id);
     command(&editor, move |session| {
-        session.delete_graph_elements(vec![wire]).0
+        session.graphs_mut().delete_graph_elements(vec![wire]).0
     });
     let broken = graph(&editor);
     let GraphImportState::Failed(reason) = &broken.import_state else {

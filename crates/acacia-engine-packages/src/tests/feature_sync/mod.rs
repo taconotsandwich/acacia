@@ -139,13 +139,13 @@ fn editor_runtime_hydration_follows_the_package_that_owns_each_asset() {
     );
 
     let animation_entries = generated_cargo_feature_entries_for_package(
-        CargoFeatureContext::EditorRuntime,
+        CargoFeatureContext::PlayChild,
         "acacia-animation3d",
     );
     assert!(
         animation_entries
             .iter()
-            .any(|i| i == "acacia-animation3d/runtime")
+            .any(|i| i == "acacia-animation3d-editor/runtime")
     );
     assert!(
         !animation_entries
@@ -488,7 +488,7 @@ fn ui_package_uses_window_not_strong_render2d_boundary() {
     for (context, entries) in [
         ("runtime", ui.runtime_feature_entries),
         ("scripting", ui.scripting_feature_entries),
-        ("editor-runtime", ui.editor_runtime_feature_entries),
+        ("play-child", ui.editor_runtime_feature_entries),
         ("editor-app", ui.editor_app_feature_entries),
     ] {
         for entry in entries {

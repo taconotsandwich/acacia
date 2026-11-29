@@ -1,0 +1,91 @@
+use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::test_support::scene_view_2d::capture_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view_2d::no_post_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view_2d::scene_pixel;
+use acacia_rendering_editor::viewport::test_support::scene_view_2d::square_and_background;
+use acacia_rendering_editor::viewport::test_support::scene_view_2d::write_manifest;
+
+#[test]
+fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
+    let Some((square, background)) = square_and_background(&["acacia-rendering2d"]) else {
+        return;
+    };
+    assert_eq!(
+        square,
+        [0, 255, 0, 255],
+        "the scene sprite must match the player colour"
+    );
+    assert_eq!(
+        background, square,
+        "a project without post must show the same authored colour in its background and sprite"
+    );
+}
+
+#[test]
+fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
+    use acacia_render::config::{FeatureConfig, PipelineConfig};
+    let project = tempfile::tempdir().unwrap().keep();
+    write_manifest(&project, &["acacia-rendering2d"]);
+    let config = PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset2D".into()),
+        rendering_path: None,
+        isometric_angle: Some(30.0),
+        features: vec![FeatureConfig {
+            id: "acacia::sprites".into(),
+            enabled: false,
+            settings: acacia_binary::Table::new(),
+        }],
+    };
+    for config_first in [false, true] {
+        let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+        if config_first {
+            renderer.apply_authored_renderer(&config).unwrap();
+        }
+        renderer.set_project_root(project.clone());
+        if !config_first {
+            renderer.apply_authored_renderer(&config).unwrap();
+        }
+        let renderers = renderer
+            .app
+            .world
+            .resource::<acacia_render::CameraRenderers>();
+        let pipeline = renderers
+            .kind_pipeline(acacia_render::CameraSourceKind::Camera2D)
+            .unwrap();
+        let sprites = pipeline
+            .feature_info()
+            .into_iter()
+            .find(|entry| entry.id == "acacia::sprites")
+            .unwrap();
+        assert!(
+            !sprites.enabled,
+            "the direct kind must retain authored participation"
+        );
+    }
+}
+
+#[test]
+fn a_no_post_scene_view_draws_world_debug_overlays() {
+    let Some((_, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    renderer
+        .app
+        .add_exclusive_system(acacia_ecs::Phase::PreRender, |world| {
+            world
+                .resource_mut::<acacia_render::ImmediateDrawQueue>()
+                .push_overlay_triangle(
+                    [-0.2, -0.2, 0.0],
+                    [-0.1, -0.2, 0.0],
+                    [-0.15, -0.1, 0.0],
+                    [1.0, 1.0, 0.0, 1.0],
+                );
+        });
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(
+        scene_pixel(&pixels, 17, 47),
+        [255, 255, 0, 255],
+        "the direct scene view must retain debug overlays"
+    );
+}

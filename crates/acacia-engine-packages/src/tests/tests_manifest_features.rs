@@ -75,9 +75,9 @@ fn catalog_server_runtime_features_are_declared_by_the_runtime() {
 }
 
 #[test]
-fn catalog_import_features_are_declared_and_editor_forwarded() {
+fn catalog_import_features_are_declared_and_editor_app_forwarded() {
     let import_features = cargo_feature_names(ACACIA_IMPORT_CARGO_TOML);
-    let editor_features = cargo_feature_names(ACACIA_EDITOR_CARGO_TOML);
+    let editor_app_features = cargo_feature_names(ACACIA_EDITOR_APP_CARGO_TOML);
 
     for spec in catalog() {
         for import_feature in spec.import_features {
@@ -86,18 +86,18 @@ fn catalog_import_features_are_declared_and_editor_forwarded() {
                 "acacia-import must declare catalog import feature {import_feature}"
             );
         }
-        for editor_feature in spec.editor_features {
+        for editor_feature in spec.editor_app_features {
             assert!(
-                editor_features.contains(*editor_feature),
-                "acacia-editor must declare catalog editor feature {editor_feature}"
+                editor_app_features.contains(*editor_feature),
+                "acacia-editor-app must declare catalog editor feature {editor_feature}"
             );
-            let entries = cargo_feature_entries(ACACIA_EDITOR_CARGO_TOML, editor_feature);
+            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, editor_feature);
             for import_feature in spec.import_features {
                 assert!(
                     entries
                         .iter()
                         .any(|entry| entry == &format!("acacia-import/{import_feature}")),
-                    "acacia-editor feature {editor_feature} must forward import feature {import_feature}"
+                    "acacia-editor-app feature {editor_feature} must forward import feature {import_feature}"
                 );
             }
         }
@@ -108,34 +108,24 @@ fn catalog_import_features_are_declared_and_editor_forwarded() {
 fn catalog_editor_features_are_declared_across_editor_crates() {
     let manifests = [
         (
-            "acacia-editor",
-            CargoFeatureContext::Editor,
-            ACACIA_EDITOR_CARGO_TOML,
-        ),
-        (
             "acacia-editor-manifest",
             CargoFeatureContext::EditorManifest,
             ACACIA_EDITOR_MANIFEST_CARGO_TOML,
         ),
         (
-            "acacia-editor-runtime",
-            CargoFeatureContext::EditorRuntime,
-            ACACIA_EDITOR_RUNTIME_CARGO_TOML,
+            "acacia-editor-cli",
+            CargoFeatureContext::EditorCli,
+            ACACIA_EDITOR_CLI_CARGO_TOML,
         ),
         (
-            "acacia-editor-host",
-            CargoFeatureContext::EditorHost,
-            ACACIA_EDITOR_HOST_CARGO_TOML,
+            "acacia-play-child",
+            CargoFeatureContext::PlayChild,
+            ACACIA_PLAY_CHILD_CARGO_TOML,
         ),
         (
             "acacia-editor-app",
             CargoFeatureContext::EditorApp,
             ACACIA_EDITOR_APP_CARGO_TOML,
-        ),
-        (
-            "acacia-editor-ui",
-            CargoFeatureContext::EditorUi,
-            ACACIA_EDITOR_UI_CARGO_TOML,
         ),
     ];
 
@@ -151,24 +141,18 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
 }
 
 #[test]
-fn editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
+fn editor_app_forwards_catalog_features_to_runtime_and_manifest() {
     for spec in catalog() {
         for shell_feature in spec.editor_app_features {
             let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, shell_feature);
             for expected in spec
-                .editor_features
+                .runtime_features
                 .iter()
-                .map(|feature| {
-                    if spec.id == "acacia-editor" {
-                        "dep:acacia-editor".to_string()
-                    } else {
-                        format!("acacia-editor?/{feature}")
-                    }
-                })
+                .map(|feature| format!("acacia-runtime/{feature}"))
                 .chain(
-                    spec.editor_runtime_features
+                    spec.editor_manifest_features
                         .iter()
-                        .map(|feature| format!("acacia-editor-runtime/{feature}")),
+                        .map(|feature| format!("acacia-editor-manifest/{feature}")),
                 )
             {
                 assert!(
@@ -232,35 +216,37 @@ fn editor_app_features_follow_catalog_dependencies() {
 }
 
 #[test]
-fn editor_runtime_features_forward_catalog_runtime_features() {
-    let manifest = toml::from_str::<toml::Value>(ACACIA_EDITOR_RUNTIME_CARGO_TOML).unwrap();
-    let runtime_features = manifest["dependencies"]["acacia-runtime"]["features"]
-        .as_array()
-        .unwrap();
+fn play_child_features_forward_catalog_runtime_features() {
+    let manifest = toml::from_str::<toml::Value>(ACACIA_PLAY_CHILD_CARGO_TOML).unwrap();
+    let runtime_features = manifest["dependencies"]["acacia-runtime"]
+        .get("features")
+        .and_then(toml::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     for spec in catalog() {
-        for editor_feature in spec.editor_runtime_features {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
+        for play_child_feature in spec.editor_runtime_features {
+            let entries = cargo_feature_entries(ACACIA_PLAY_CHILD_CARGO_TOML, play_child_feature);
             assert!(
                 entries.iter().all(|entry| {
                     entry != "acacia-editor"
                         && entry != "dep:acacia-editor"
                         && !entry.starts_with("acacia-editor/")
                 }),
-                "acacia-editor-runtime feature {editor_feature} must not activate acacia-editor"
+                "acacia-play-child feature {play_child_feature} must not activate acacia-editor"
             );
-            for forwarded_feature in spec.editor_features {
+            for manifest_feature in spec.editor_manifest_features {
                 assert!(
-                    entries.contains(&format!("acacia-editor?/{forwarded_feature}")),
-                    "acacia-editor-runtime feature {editor_feature} must weakly forward editor feature {forwarded_feature}"
+                    entries.contains(&format!("acacia-editor-manifest?/{manifest_feature}")),
+                    "acacia-play-child feature {play_child_feature} must weakly forward editor manifest feature {manifest_feature}"
                 );
             }
             for runtime_feature in spec.runtime_features {
                 assert!(
                     entries
                         .iter()
-                        .any(|entry| entry == &format!("acacia-runtime/{runtime_feature}"))
+                        .any(|entry| entry == &format!("acacia-runtime?/{runtime_feature}"))
                         || runtime_features.iter().any(|feature| feature.as_str() == Some(runtime_feature)),
-                    "acacia-editor-runtime feature {editor_feature} must enable runtime feature {runtime_feature} through its edge or unconditional runtime dependency"
+                    "acacia-play-child feature {play_child_feature} must enable runtime feature {runtime_feature} through its edge or unconditional runtime dependency"
                 );
             }
         }
@@ -286,34 +272,14 @@ fn generated_package_features_match_committed_cargo_manifests() {
             "acacia-script-cs",
         ),
         (
-            CargoFeatureContext::Editor,
-            ACACIA_EDITOR_CARGO_TOML,
-            "acacia-editor",
-        ),
-        (
             CargoFeatureContext::EditorManifest,
             ACACIA_EDITOR_MANIFEST_CARGO_TOML,
             "acacia-editor-manifest",
         ),
         (
-            CargoFeatureContext::EditorRuntime,
-            ACACIA_EDITOR_RUNTIME_CARGO_TOML,
-            "acacia-editor-runtime",
-        ),
-        (
-            CargoFeatureContext::EditorHost,
-            ACACIA_EDITOR_HOST_CARGO_TOML,
-            "acacia-editor-host",
-        ),
-        (
             CargoFeatureContext::EditorApp,
             ACACIA_EDITOR_APP_CARGO_TOML,
             "acacia-editor-app",
-        ),
-        (
-            CargoFeatureContext::EditorUi,
-            ACACIA_EDITOR_UI_CARGO_TOML,
-            "acacia-editor-ui",
         ),
     ];
 

@@ -8,6 +8,9 @@ use acacia_editor::session::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_graph_editor::session::GraphEditing;
+#[cfg(feature = "graph")]
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
 
@@ -98,6 +101,7 @@ impl PoseLayers {
     ) {
         self.weights.publish(commands);
         let stack = snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .filter(|graph| graph.document.domain.key.as_str() == ANIMATION_GRAPH_DOMAIN_KEY)
@@ -190,7 +194,9 @@ fn command(session: &mut EditorSession, id: &str, row: &str) -> EditorCommandRes
         "pose-layer-up" => session.move_pose_layer(row, true),
         "pose-layer-down" => session.move_pose_layer(row, false),
         "pose-layer-mask" => session.open_pose_mask(row),
-        "pose-layer-reveal" => session.select_graph_element_by_id("node", row, false),
+        "pose-layer-reveal" => session
+            .graphs_mut()
+            .select_graph_element_by_id("node", row, false),
         "pose-mask-all" => session.fill_pose_mask(1.0),
         "pose-mask-none" => session.fill_pose_mask(0.0),
         "pose-mask-remove" => session.remove_pose_mask(),

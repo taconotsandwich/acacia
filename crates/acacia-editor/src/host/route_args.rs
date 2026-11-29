@@ -7,8 +7,6 @@ use acacia_editor_protocol::{
 #[path = "route_args/render.rs"]
 mod render;
 
-#[cfg(feature = "editor-package-acacia-graph")]
-pub(crate) use render::host_vec4;
 pub(crate) use render::optional_color_arg;
 
 pub fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, EditorHostResponse> {

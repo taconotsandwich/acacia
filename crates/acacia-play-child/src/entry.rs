@@ -56,7 +56,8 @@ pub unsafe fn main() -> ExitCode {
 /// The editor's live runtime backend, inspectable for every domain linked here.
 #[cfg(feature = "play-backend")]
 fn served_backend() -> acacia_editor_runtime::RuntimePlayBackend {
-    acacia_editor_runtime::RuntimePlayBackend::new().with_linked_inspection_providers()
+    acacia_editor_runtime::RuntimePlayBackend::new(crate::package_editors::LINKED_PACKAGES)
+        .with_linked_inspection_providers()
 }
 
 /// Run a command line against `backend`, and answer with the exit code it

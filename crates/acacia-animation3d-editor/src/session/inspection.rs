@@ -18,6 +18,8 @@ use acacia_core::playback::{
     SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_graph::{GraphDocument, GraphId};
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -215,7 +217,10 @@ impl AnimationInspecting for EditorSession {
                 let element = authored
                     .source_node(node)
                     .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
-                selected(self.reveal_graph_node(&document.to_string(), &element.to_string()))
+                selected(
+                    self.graphs_mut()
+                        .reveal_graph_node(&document.to_string(), &element.to_string()),
+                )
             }
         }
     }
@@ -304,10 +309,11 @@ pub(super) fn authored_animation_graph(
     graph: AssetId,
     revision: u64,
 ) -> Result<(GraphId, AuthoredAnimationGraph), AnimationInspectionError> {
-    let (document, authored) = match session.open_graph_document(graph) {
+    let graphs = session.graphs();
+    let (document, authored) = match graphs.open_graph_document(graph) {
         Some(document) => (document.id, compile_authored(document)?),
         None => {
-            let (_, _, source) = acacia_editor::project::open_graph_asset_source(
+            let (_, _, source) = acacia_graph_editor::project::open_graph_asset_source(
                 session.editor_state(),
                 &graph.to_string(),
             )

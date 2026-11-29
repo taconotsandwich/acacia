@@ -11,12 +11,13 @@ use acacia_editor::state::{BuiltinTool, NodeDimension, ToolId};
 use crate::editor_services::EditorServices;
 use crate::input_focus::InputContext;
 use crate::managed_editor::tests::declaration_differential::{
-    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir, write,
+    MANAGED_TEST_LOCK, managed_editor_dir, write,
 };
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     ToolModifiers,
 };
+use crate::test_support::managed_editor::build_fixture_assembly;
 use crate::viewport_contract::ToolShape;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
 
@@ -39,7 +40,7 @@ impl Tools {
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), &source);
         let mut session = EditorSession::new();
         assert!(session.new_world(None).is_success());
-        session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+        session.set_component_manifest(crate::test_support::builtin_manifest_with_camera_3d());
         let services = crate::editor_services::fixture::services_for_session(session);
         let document = CoreClrDeclarationProducer
             .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))

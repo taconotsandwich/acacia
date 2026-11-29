@@ -1,18 +1,22 @@
-use acacia_editor::{dock::controller::DockWindow, session::EditorCommandStatus};
-use acacia_editor_host::{
+use crate::graph_surface::GraphSurfaceState;
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
+use crate::{
     graph_projection::{GraphRect, MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
-    input_focus::InputContext,
-    session_thread::SessionHandle,
 };
+use acacia_editor::dock::controller::DockWindow;
+use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
     UiPropertyId,
 };
-use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
+use acacia_window::{WindowId, WindowInputFrames};
 
 use super::Graph;
+
+mod keyboard;
 use acacia_editor_ui::elements::Elements;
 
 #[derive(Clone)]
@@ -125,6 +129,7 @@ impl Input {
         let context = session
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .map(|graph| (graph.asset_id, graph.revision));
@@ -271,6 +276,7 @@ impl Graph {
         if session
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .map(|graph| (graph.asset_id, graph.revision))
@@ -321,7 +327,11 @@ impl Graph {
                 (point[1] - panel.pan[1]) / panel.zoom,
             ];
             let blank = session.with_services(move |services| {
-                services.graph_surface().hit_at(surface).kind.is_empty()
+                services
+                    .domain::<GraphSurfaceState>()
+                    .hit_at(surface)
+                    .kind
+                    .is_empty()
             })?;
             if blank && self.input.second_click(now, point) {
                 self.menus.open_create(session, point);
@@ -389,10 +399,16 @@ impl Graph {
             let (gesture, preview, context) = session.with_services(move |services| {
                 let session = services.session().borrow();
                 let context = session
+                    .graphs()
                     .graph_snapshot()
                     .map(|graph| (graph.asset_id, graph.revision));
-                let preview =
-                    gesture.begin(&session, services.graph_surface(), press, point, additive);
+                let preview = gesture.begin(
+                    &session,
+                    &services.domain::<GraphSurfaceState>(),
+                    press,
+                    point,
+                    additive,
+                );
                 (gesture, preview, context)
             })?;
             self.input.gesture = gesture;
@@ -422,7 +438,7 @@ impl Graph {
         let mut gesture = std::mem::take(&mut self.input.gesture);
         if event.what() == (UiEventId::Hover, UiEventPhase::Update) {
             let (gesture, preview) = session.with_services(move |services| {
-                let preview = gesture.update(services.graph_surface(), point);
+                let preview = gesture.update(&services.domain::<GraphSurfaceState>(), point);
                 (gesture, preview)
             })?;
             self.input.gesture = gesture;
@@ -433,7 +449,12 @@ impl Graph {
         {
             let end = session.with_services(move |services| {
                 let mut session = services.session().borrow_mut();
-                let end = gesture.finish(&mut session, services.graph_surface(), point, false);
+                let end = gesture.finish(
+                    &mut session,
+                    &services.domain::<GraphSurfaceState>(),
+                    point,
+                    false,
+                );
                 if let Some(command) = &end.command {
                     services
                         .render()
@@ -458,97 +479,6 @@ impl Graph {
         } else {
             self.input.gesture = gesture;
             None
-        }
-    }
-
-    pub fn keyboard(
-        &mut self,
-        frames: &WindowInputFrames,
-        windows: Option<&Windows>,
-        snapshot: &UiPresentationSnapshot,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        if let Some(result) = self.menus.keyboard(frames, session) {
-            return Some(result);
-        }
-        if let Some((window, _)) = self.input.hovered {
-            let window = WindowId(window);
-            if let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref()) {
-                let travel = acacia_editor_ui::wheel::travel(frame, windows, window)[1];
-                // Slint's context menu holds every pointer event, the wheel
-                // included, while it is open.
-                if self.menus.current != Some("graph-context")
-                    && travel != 0.0
-                    && self.input.capture.is_none()
-                    && self.bounds[2] > 0.0
-                    && self.bounds[3] > 0.0
-                {
-                    // Every line down zooms in a step, the way Slint's graph
-                    // takes a wheel, whether or not its window has the keyboard
-                    // or loses it in this frame.
-                    let step = 1.12f32.powf(-travel / WindowWheelUnit::LINE);
-                    return Some(self.zoom(session, step, self.input.cursor));
-                }
-            }
-        }
-        let focus = self.input.focus.as_ref()?;
-        if !snapshot
-            .documents()
-            .iter()
-            .any(|document| document.focused.get() == Some(focus.element))
-        {
-            return None;
-        }
-        let frame = frames.get(WindowId(focus.window))?;
-        if !frame.focused() || frame.focus_lost() {
-            return None;
-        }
-        let key = frame.key_transitions().iter().find(|key| {
-            key.pressed
-                && !key.modifiers.alt
-                && matches!(
-                    key.control_path.as_str(),
-                    "Keyboard/Delete"
-                        | "Keyboard/Backspace"
-                        | "Keyboard/Space"
-                        | "Keyboard/KeyF"
-                        | "Keyboard/KeyA"
-                        | "Keyboard/Escape"
-                )
-        })?;
-        let command = key.modifiers.control || key.modifiers.meta;
-        match key.control_path.as_str() {
-            "Keyboard/Delete" | "Keyboard/Backspace" if !command => {
-                let result =
-                    session.command(|session| session.delete_selected_graph_elements().0)?;
-                // Slint drops this result (`graph_actions.rs` 107-118), so a
-                // Delete with nothing selected says nothing.
-                if result.status == EditorCommandStatus::NoOp {
-                    return Some(Ok(()));
-                }
-                Some(acacia_editor_ui::actions::result(result))
-            }
-            "Keyboard/Space" if !command => {
-                self.menus
-                    .open_create(session, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]);
-                Some(Ok(()))
-            }
-            "Keyboard/KeyF" if !command => Some(self.frame_selection(session)),
-            "Keyboard/KeyA" if command => Some(session.with_services(|services| {
-                let elements = services.graph_surface().selectable_elements();
-                acacia_editor_ui::actions::result(
-                    services
-                        .session()
-                        .borrow_mut()
-                        .select_graph_elements(elements, false),
-                )
-            })?),
-            "Keyboard/Escape" => {
-                self.input.cancel_capture();
-                session.with_services(|services| services.graph_surface().clear_pending_port());
-                Some(Ok(()))
-            }
-            _ => None,
         }
     }
 
@@ -577,12 +507,16 @@ impl Graph {
         match id {
             "graph-snap" => {
                 session.with_services(move |services| {
-                    services.graph_surface().set_snap_enabled(checked)
+                    services
+                        .domain::<GraphSurfaceState>()
+                        .set_snap_enabled(checked)
                 })?;
             }
             "graph-map" => {
                 session.with_services(move |services| {
-                    services.graph_surface().set_minimap_visible(checked)
+                    services
+                        .domain::<GraphSurfaceState>()
+                        .set_minimap_visible(checked)
                 })?;
             }
             _ => return None,
@@ -597,7 +531,7 @@ impl Graph {
             .with_services(move |services| {
                 acacia_editor_ui::actions::result(
                     services
-                        .graph_surface()
+                        .domain::<GraphSurfaceState>()
                         .frame_selection(&mut services.session().borrow_mut(), viewport),
                 )
             })
@@ -610,7 +544,11 @@ impl Graph {
         self.input.cancel_capture();
         session
             .with_session(move |session| {
-                let Some(zoom) = session.graph_snapshot().map(|graph| graph.view.zoom) else {
+                let Some(zoom) = session
+                    .graphs()
+                    .graph_snapshot()
+                    .map(|graph| graph.view.zoom)
+                else {
                     return Ok(());
                 };
                 zoom_graph_at(session, zoom * step, point)

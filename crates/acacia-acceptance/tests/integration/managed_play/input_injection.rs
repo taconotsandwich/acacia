@@ -192,7 +192,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     }
 
     let world = session.to_node_file().unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter

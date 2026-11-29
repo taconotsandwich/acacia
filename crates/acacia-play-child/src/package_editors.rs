@@ -21,7 +21,92 @@ extern crate acacia_rendering2d_editor;
 extern crate acacia_rendering3d_editor;
 #[cfg(feature = "editor-package-acacia-rendering")]
 extern crate acacia_rendering_editor;
+#[cfg(feature = "editor-package-acacia-ui")]
+extern crate acacia_ui_editor;
 #[cfg(feature = "editor-package-acacia-video")]
 extern crate acacia_video_editor;
 #[cfg(feature = "editor-package-acacia-window")]
 extern crate acacia_window_editor;
+
+/// The engine packages this build links, which the play backend it builds
+/// lets a project enable.
+pub const LINKED_PACKAGES: &[&str] = &[
+    #[cfg(feature = "editor-package-acacia-editor")]
+    "acacia-editor",
+    #[cfg(feature = "editor-package-acacia-input")]
+    "acacia-input",
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    "acacia-rendering",
+    #[cfg(feature = "editor-package-acacia-compute")]
+    "acacia-compute",
+    #[cfg(feature = "editor-package-acacia-window")]
+    "acacia-window",
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    "acacia-rendering2d",
+    #[cfg(feature = "editor-package-acacia-animation2d")]
+    "acacia-animation2d",
+    #[cfg(feature = "editor-package-acacia-tilemap")]
+    "acacia-tilemap",
+    #[cfg(feature = "editor-package-acacia-import-aseprite")]
+    "acacia-import-aseprite",
+    #[cfg(feature = "editor-package-acacia-lighting2d")]
+    "acacia-lighting2d",
+    #[cfg(feature = "editor-package-acacia-post")]
+    "acacia-post",
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    "acacia-rendering3d",
+    #[cfg(feature = "editor-package-acacia-import-fbx")]
+    "acacia-import-fbx",
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    "acacia-terrain2d",
+    #[cfg(feature = "editor-package-acacia-terrain3d")]
+    "acacia-terrain3d",
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
+    "acacia-tilemap3d",
+    #[cfg(feature = "editor-package-acacia-ui")]
+    "acacia-ui",
+    #[cfg(feature = "editor-package-acacia-audio")]
+    "acacia-audio",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "acacia-graph",
+    #[cfg(feature = "editor-package-acacia-video")]
+    "acacia-video",
+    #[cfg(feature = "editor-package-acacia-physics2d")]
+    "acacia-physics2d",
+    #[cfg(feature = "editor-package-acacia-physics3d")]
+    "acacia-physics3d",
+    #[cfg(feature = "editor-package-acacia-cloth")]
+    "acacia-cloth",
+    #[cfg(feature = "editor-package-acacia-environment3d")]
+    "acacia-environment3d",
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    "acacia-animation3d",
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    "acacia-timeline",
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    "acacia-tweening",
+    #[cfg(feature = "editor-package-acacia-cameras")]
+    "acacia-cameras",
+    #[cfg(feature = "editor-package-acacia-navigation")]
+    "acacia-navigation",
+    #[cfg(feature = "editor-package-acacia-navigation2d")]
+    "acacia-navigation2d",
+    #[cfg(feature = "editor-package-acacia-navigation3d")]
+    "acacia-navigation3d",
+    #[cfg(feature = "editor-package-acacia-networking")]
+    "acacia-networking",
+    #[cfg(feature = "editor-package-acacia-http")]
+    "acacia-http",
+    #[cfg(feature = "editor-package-acacia-persistence")]
+    "acacia-persistence",
+    #[cfg(feature = "editor-package-acacia-behavior")]
+    "acacia-behavior",
+    #[cfg(feature = "editor-package-acacia-collections")]
+    "acacia-collections",
+    #[cfg(feature = "editor-package-acacia-particles2d")]
+    "acacia-particles2d",
+    #[cfg(feature = "editor-package-acacia-particles3d")]
+    "acacia-particles3d",
+    #[cfg(feature = "editor-package-acacia-water")]
+    "acacia-water",
+];

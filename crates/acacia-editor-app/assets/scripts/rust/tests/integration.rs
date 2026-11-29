@@ -1,3 +1,4 @@
+extern crate acacia_editor_app;
 extern crate acacia_editor_ui;
 
 #[path = "editor/driver.rs"]

@@ -83,7 +83,7 @@ animation-assets-invalid-graph-target: import-fixture-worker
 [metadata("id=animation.transactions.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-transactions-graph: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::graphs::tests::properties::graph_edit_journals_exact_bytes_and_reloads_undo_redo_session -- --exact --test-threads=1
+    cargo test --locked -p acacia-graph-editor --features host --lib session::tests::properties::graph_edit_journals_exact_bytes_and_reloads_undo_redo_session -- --exact --test-threads=1
 
 # Animation editor transactions: a sprite frame timing edit undoes
 [private, group("animation")]
@@ -164,7 +164,7 @@ animation-preview-scrub-montage: import-fixture-worker
 [metadata("id=animation.preview.graph-replacement.document", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-graph-replacement-document: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::preview_sessions::assets::graph_documents::opening_another_graph_closes_the_previous_document_but_reopening_does_not -- --exact --test-threads=1
+    cargo test --locked -p acacia-graph-editor --features host --lib session::tests::previews::opening_another_graph_closes_the_previous_document_but_reopening_does_not -- --exact --test-threads=1
 
 # Animation preview: a changed clip plays under the running playback
 [private, group("animation")]
@@ -178,7 +178,7 @@ animation-preview-graph-replacement-clip: import-fixture-worker
 [metadata("id=animation.preview.close.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-close-graph: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::preview_sessions::assets::graph_documents::closing_a_graph_tears_down_the_previews_of_that_document -- --exact --test-threads=1
+    cargo test --locked -p acacia-graph-editor --features host --lib session::tests::previews::closing_a_graph_tears_down_the_previews_of_that_document -- --exact --test-threads=1
 
 # Animation preview: deleting a montage closes its preview
 [private, group("animation")]
@@ -199,14 +199,14 @@ animation-preview-close-panel: import-fixture-worker
 [metadata("id=animation.preview.play-exit.every-preview", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-play-exit-every-preview: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::preview_sessions::play::entering_and_leaving_play_reach_every_preview -- --exact --test-threads=1
+    cargo test --locked -p acacia-editor --features import-worker-fixtures --lib session::tests::preview_sessions::play::entering_and_leaving_play_reach_every_preview -- --exact --test-threads=1
 
 # Animation preview: a run that dies counts as leaving Play
 [private, group("animation")]
 [metadata("id=animation.preview.play-exit.dead-run", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 animation-preview-play-exit-dead-run: import-fixture-worker
-    cargo test --locked -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --lib session::tests::preview_sessions::play::a_run_that_dies_inside_a_step_counts_as_leaving_play -- --exact --test-threads=1
+    cargo test --locked -p acacia-editor --features import-worker-fixtures --lib session::tests::preview_sessions::play::a_run_that_dies_inside_a_step_counts_as_leaving_play -- --exact --test-threads=1
 
 # Animation preview: a clip preview opens again once Play stops
 [private, group("animation")]

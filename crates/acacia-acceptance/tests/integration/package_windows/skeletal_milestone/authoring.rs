@@ -1,6 +1,7 @@
 //! What the skeletal milestone authors: its character, graphs, montages and world, through the
 //! session commands the panels issue.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::SlotReplacement;
@@ -229,33 +230,43 @@ pub(super) struct Locomotion {
 /// The rest pose template, made into a one-dimensional blend from idle to walk under a montage
 /// slot, on a parameter of the graph.
 pub(super) fn author_locomotion(session: &mut EditorSession, character: &Character) -> Locomotion {
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(AnimationKeys::TEMPLATE_REST_POSE));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: AnimationKeys::TEMPLATE_REST_POSE,
+    });
     assert!(created.is_success(), "{}", created.message);
-    done(session.set_graph_setting_by_text(
+    done(session.graphs_mut().set_graph_setting_by_text(
         AnimationKeys::PROPERTY_SKELETON,
         None,
         &character.skeleton.to_string(),
     ));
-    done(session.create_graph_variable(AnimationKeys::TYPE_FLOAT));
-    let document = session.graph_snapshot().unwrap().document;
+    done(
+        session
+            .graphs_mut()
+            .create_graph_variable(AnimationKeys::TYPE_FLOAT),
+    );
+    let document = session.graphs().graph_snapshot().unwrap().document;
     let speed = document.variables.last().unwrap().id.to_string();
-    done(session.rename_graph_variable(&speed, SPEED));
+    done(session.graphs_mut().rename_graph_variable(&speed, SPEED));
 
     let blend = create(session, AnimationKeys::NODE_BLEND_SPACE_1D);
     let blend_id = blend.id.to_string();
-    done(session.set_graph_node_property_by_text(&blend_id, AnimationKeys::PROPERTY_PARAM, &speed));
+    done(session.graphs_mut().set_graph_node_property_by_text(
+        &blend_id,
+        AnimationKeys::PROPERTY_PARAM,
+        &speed,
+    ));
     for (index, (position, clip)) in [("0", character.idle), ("1", character.walk)]
         .into_iter()
         .enumerate()
     {
-        done(session.add_graph_node_list_element_with(
+        done(session.graphs_mut().add_graph_node_list_element_with(
             &blend_id,
             AnimationKeys::PROPERTY_ENTRIES,
             "position",
             position,
         ));
-        done(session.set_graph_node_list_element_by_text(
+        done(session.graphs_mut().set_graph_node_list_element_by_text(
             &blend_id,
             AnimationKeys::PROPERTY_ENTRIES,
             index,
@@ -265,31 +276,35 @@ pub(super) fn author_locomotion(session: &mut EditorSession, character: &Charact
         ));
     }
     let slot = create(session, AnimationKeys::NODE_MONTAGE_SLOT);
-    done(session.set_graph_node_property_by_text(
+    done(session.graphs_mut().set_graph_node_property_by_text(
         &slot.id.to_string(),
         AnimationKeys::PROPERTY_SLOT_NAME,
         SLOT,
     ));
 
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     let output = document
         .nodes
         .iter()
         .find(|node| node.kind.key.as_str() == AnimationKeys::NODE_OUTPUT)
         .unwrap();
-    done(session.disconnect_graph_edge(&document.edges[0].id.to_string()));
-    done(session.connect_graph_ports(
+    done(
+        session
+            .graphs_mut()
+            .disconnect_graph_edge(&document.edges[0].id.to_string()),
+    );
+    done(session.graphs_mut().connect_graph_ports(
         &port(&blend, AnimationKeys::PORT_BLEND_SPACE_1D_POSE),
         &port(&slot, AnimationKeys::PORT_MONTAGE_SLOT_SOURCE),
     ));
-    done(session.connect_graph_ports(
+    done(session.graphs_mut().connect_graph_ports(
         &port(&slot, AnimationKeys::PORT_MONTAGE_SLOT_POSE),
         &port(output, AnimationKeys::PORT_OUTPUT_INPUT),
     ));
     assert_eq!(errors(session), Vec::<String>::new());
     imported(session);
     Locomotion {
-        graph: session.graph_snapshot().unwrap().asset_id,
+        graph: session.graphs().graph_snapshot().unwrap().asset_id,
         blend: blend.id,
     }
 }
@@ -361,10 +376,12 @@ fn leaf(name: &str) -> String {
 /// A body machine that keeps walking, beside a gameplay machine going from idle to attacking to
 /// flinching on the brain's own conditions. Each of those states holds a tree of one leaf.
 pub(super) fn author_behavior(session: &mut EditorSession) -> Behavior {
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_PARALLEL_REGIONS,
+    });
     assert!(created.is_success(), "{}", created.message);
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     let gameplay = named(&document, "Gameplay");
     let body = named(&document, "Body");
     let idle = document.children(Some(gameplay.id))[0].clone();
@@ -380,7 +397,7 @@ pub(super) fn author_behavior(session: &mut EditorSession) -> Behavior {
         (&attacking, &flinching, "HitPressed"),
     ] {
         let edge = connect(session, from, to);
-        done(session.set_graph_edge_property(
+        done(session.graphs_mut().set_graph_edge_property(
             edge,
             property_key(Keys::PROPERTY_CONDITION),
             Some(GraphValue::String(condition.to_string())),
@@ -399,7 +416,12 @@ pub(super) fn author_behavior(session: &mut EditorSession) -> Behavior {
     assert_eq!(errors(session), Vec::<String>::new());
     imported(session);
     Behavior {
-        asset: session.graph_snapshot().unwrap().asset_id.to_string(),
+        asset: session
+            .graphs()
+            .graph_snapshot()
+            .unwrap()
+            .asset_id
+            .to_string(),
         attacking: attacking.id,
         flinching: flinching.id,
         walk,

@@ -10,7 +10,7 @@ use acacia_project::manifest::{
 use acacia_runtime::PlayerGraphics;
 
 /// The project's graphics settings, on `adapter`.
-pub(crate) fn graphics_config(
+pub fn graphics_config(
     project_root: &Path,
     adapter: PlayAdapter,
 ) -> Result<acacia_gpu::GraphicsConfig, PlayError> {

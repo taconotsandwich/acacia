@@ -1,6 +1,7 @@
 //! The compiled child running a world that holds the imported graph. It plays on the linked GPU,
 //! so it builds with the inspection test support its step enables, as `inspection`'s sessions do.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -151,7 +152,7 @@ duration = 0.125
 }
 
 fn graph_of(session: &EditorSession) -> GraphDocument {
-    session.graph_snapshot().unwrap().document
+    session.graphs().graph_snapshot().unwrap().document
 }
 
 /// With no script in this world nothing asks an animator to play, so the child's Playback rows are
@@ -182,7 +183,12 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
         routed(route, arguments, &mut services.session().borrow_mut())
     };
     let selection = || {
-        let snapshot = services.session().borrow().graph_snapshot().unwrap();
+        let snapshot = services
+            .session()
+            .borrow()
+            .graphs()
+            .graph_snapshot()
+            .unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;
@@ -260,11 +266,15 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
 
     // Editing the authored graph leaves the running revision behind: its node is refused, and
     // the asset row still leads to its asset.
-    let (edited, _) = services.session().borrow_mut().set_graph_node_property(
-        imported.authored.jump,
-        key(Keys::PROPERTY_CLIP),
-        Some(asset_value(imported.skeleton)),
-    );
+    let (edited, _) = services
+        .session()
+        .borrow_mut()
+        .graphs_mut()
+        .set_graph_node_property(
+            imported.authored.jump,
+            key(Keys::PROPERTY_CLIP),
+            Some(asset_value(imported.skeleton)),
+        );
     assert!(edited.is_success(), "{edited:?}");
     assert_eq!(
         inspection.select(&node, &routes),

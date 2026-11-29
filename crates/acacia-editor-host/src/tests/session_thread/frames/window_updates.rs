@@ -5,10 +5,11 @@ use crate::managed_editor::{
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
 use crate::session_thread::state::SessionState;
+use crate::test_support::world_view::TestWorldView;
 
 fn window_state() -> SessionState {
     let (_, logs) = acacia_console::LogCollector::channel();
-    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    let renderer = || TestWorldView::new(1, 1);
     SessionState::live(
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new())),

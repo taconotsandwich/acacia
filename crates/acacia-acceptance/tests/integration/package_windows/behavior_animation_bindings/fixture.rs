@@ -1,6 +1,7 @@
 //! A project for authoring animation tasks in: their declarations, the assets
 //! they reference, and the rows and lists a user reads and picks from.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -25,7 +26,7 @@ use super::super::behavior_graphs::{enter, field, named, property_key, set_text,
 use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
-use acacia_editor_host::graph_projection::{GraphProjector, GraphPropertyProjection};
+use acacia_graph_editor::graph_projection::{GraphProjector, GraphPropertyProjection};
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation3d"];
 pub(super) const SET_FLOAT: &str = "acacia.behavior.task.game.set-float";
@@ -323,10 +324,12 @@ impl Project {
 
 /// Stand the view in a `composite` of a new behavior graph's one state.
 pub(super) fn open_tree(session: &mut EditorSession, composite: &str) {
-    let created =
-        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_STATE_MACHINE));
+    let created = session.create_and_select_asset(AssetCreation::Template {
+        kind: "graph",
+        template: Keys::TEMPLATE_STATE_MACHINE,
+    });
     assert!(created.is_success(), "{}", created.message);
-    let document = session.graph_snapshot().unwrap().document;
+    let document = session.graphs().graph_snapshot().unwrap().document;
     enter(session, named(&document, "Idle").id);
     let tree = create(session, Keys::NODE_BT);
     set_text(session, tree.id, Keys::PROPERTY_NAME, "Tree");
@@ -340,7 +343,7 @@ pub(super) fn row(
     node: NodeId,
     property: &str,
 ) -> GraphPropertyProjection {
-    let snapshot = session.graph_snapshot().unwrap();
+    let snapshot = session.graphs().graph_snapshot().unwrap();
     let selected = HashSet::from([GraphElementId::Node(node)]);
     GraphProjector::new(snapshot.schema.as_deref())
         .project(&snapshot.region_document(), &selected)
@@ -353,6 +356,7 @@ pub(super) fn row(
 
 pub(super) fn options(session: &EditorSession, node: NodeId, property: &str) -> Vec<String> {
     session
+        .graphs()
         .graph_node_property_options(&node.to_string(), &field(property))
         .into_iter()
         .map(|option| option.value)
@@ -360,8 +364,11 @@ pub(super) fn options(session: &EditorSession, node: NodeId, property: &str) -> 
 }
 
 pub(super) fn pick(session: &mut EditorSession, node: NodeId, property: &str, value: &str) {
-    let (picked, _) =
-        session.set_graph_node_property_by_text(&node.to_string(), &field(property), value);
+    let (picked, _) = session.graphs_mut().set_graph_node_property_by_text(
+        &node.to_string(),
+        &field(property),
+        value,
+    );
     assert!(picked.is_success(), "{}", picked.message);
 }
 
@@ -371,7 +378,7 @@ pub(super) fn pick_asset(
     property: &str,
     asset: AssetId,
 ) {
-    let (picked, _) = session.set_graph_node_property(
+    let (picked, _) = session.graphs_mut().set_graph_node_property(
         node,
         property_key(&field(property)),
         Some(GraphValue::Asset(GraphAssetValue {
@@ -388,6 +395,7 @@ pub(super) fn raised(
     code: &str,
 ) -> Vec<(Option<GraphElementId>, Option<String>, DiagnosticSeverity)> {
     session
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .diagnostics

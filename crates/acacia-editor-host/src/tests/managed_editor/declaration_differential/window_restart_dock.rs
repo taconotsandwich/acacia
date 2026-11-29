@@ -135,11 +135,11 @@ fn services(
 ) -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
-        viewport_contract::ViewportRenderer,
+        test_support::world_view::TestWorldView,
     };
     let prepared = crate::startup::prepare_editor(project, true, Some(paths)).unwrap();
     let (_, logs) = acacia_console::LogCollector::channel();
-    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    let renderer = || TestWorldView::new(1, 1);
     std::rc::Rc::new(
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(prepared.session)),

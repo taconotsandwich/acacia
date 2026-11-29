@@ -19,8 +19,30 @@ use crate::viewport_contract::{
     TransformValues, ViewportDebugStats, ViewportViewMode,
 };
 
+pub mod canonicalize;
+#[cfg(any(test, feature = "test-support"))]
+pub mod contribution_view;
+pub mod extensions;
+pub mod factory;
+pub mod geometry;
+pub mod plugins;
+pub mod stages;
+mod unavailable;
+pub mod view_2d;
+pub mod view_3d;
+
 /// One surface of the World View, as the editor host drives it.
 pub trait WorldView {
+    fn set_project_import_store(
+        &mut self,
+        project_root: std::path::PathBuf,
+        target: acacia_asset::ImportTarget,
+    ) -> Result<(), acacia_asset::AssetRegistryError>;
+    fn set_project_root(&mut self, project_root: std::path::PathBuf);
+    fn apply_renderer_configuration(
+        &mut self,
+        configuration: &dyn WorldViewConfiguration,
+    ) -> Result<Vec<String>, String>;
     fn apply_runtime_snapshot(
         &mut self,
         live: &[NodeData],
@@ -139,6 +161,10 @@ pub trait WorldView {
 pub trait FrameOverride {
     /// Update and draw one frame of `app`.
     fn draw(&self, app: &mut acacia_app::App) -> Result<(), FrameOverrideError>;
+}
+
+pub trait WorldViewConfiguration {
+    fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, String>;
 }
 
 /// Why a frame override could not draw its frame.

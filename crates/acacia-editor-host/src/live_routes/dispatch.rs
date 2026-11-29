@@ -125,20 +125,6 @@ fn dispatch_host(
         return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
     }
     match route {
-        #[cfg(feature = "editor-package-acacia-tilemap3d")]
-        HostRoute::Authoring(AuthoringRoute::Tileset3DFromSelectedModel) => {
-            let collision = request
-                .arguments
-                .get("collision")
-                .and_then(EditorHostValue::as_str)
-                .expect("validated required string");
-            match crate::model_assets::from_selected_model(&services.session().borrow(), collision)
-            {
-                Ok(value) => EditorHostResponse::success(Some(value)),
-                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
-            }
-        }
-
         HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request
                 .arguments
@@ -256,7 +242,6 @@ fn capture(
     width: Option<u32>,
     height: Option<u32>,
 ) -> EditorHostResponse {
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     if let Err(message) = services.ensure_offscreen_renderers() {
         return EditorHostResponse::error(EditorHostErrorKind::State, message);
     }

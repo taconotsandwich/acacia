@@ -74,7 +74,7 @@ width = 3.2
     let path = project.path().join("scene.acacia");
     std::fs::write(&path, scene).unwrap();
     let world: NodeFile = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend
         .set_controlled_clock(ControlledClock {
             frame_delta_secs: 1.0 / 60.0,

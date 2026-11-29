@@ -3,9 +3,10 @@
 //! for, and an audition that follows each edit of the open graph.
 
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_graph::{GraphElementId, GraphNode, NodeId, PortDirection};
+use acacia_graph_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
+use acacia_graph_editor::session::GraphEditing;
 
 use crate::audio_documents::Documents;
 use crate::*;
@@ -45,7 +46,7 @@ fn command(
 }
 
 fn graph(editor: &Documents) -> GraphEditorSnapshot {
-    with_session(editor, |session| session.graph_snapshot()).expect("a graph is open")
+    with_session(editor, |session| session.graphs().graph_snapshot()).expect("a graph is open")
 }
 
 /// A blank graph, from the window, open in the graph panel.
@@ -54,7 +55,9 @@ pub(super) fn new_empty_graph(editor: &mut Documents) {
     editor.click("graph-new-empty");
     editor.settle("the window creates the graph", |editor| {
         !editor.disk(GRAPH_PATH).is_empty()
-            && with_session(editor, |session| session.graph_snapshot().is_some())
+            && with_session(editor, |session| {
+                session.graphs().graph_snapshot().is_some()
+            })
     });
 }
 
@@ -62,12 +65,16 @@ pub(super) fn new_empty_graph(editor: &mut Documents) {
 pub(super) fn add(editor: &Documents, label: &'static str, position: [f32; 2]) -> NodeId {
     with_session(editor, move |session| {
         let kind = session
+            .graphs()
             .graph_node_create_options()
             .into_iter()
             .find(|option| option.label == label)
             .unwrap_or_else(|| panic!("the palette offers no {label}"))
             .kind;
-        let (result, outcome) = session.create_graph_node(&kind, position[0], position[1]);
+        let (result, outcome) =
+            session
+                .graphs_mut()
+                .create_graph_node(&kind, position[0], position[1]);
         assert!(result.is_success(), "{label}: {result:?}");
         outcome
             .unwrap()
@@ -110,7 +117,7 @@ fn try_connect(
     let output = port_of(node_of(&snapshot, from.0), PortDirection::Output, from.1);
     let input = port_of(node_of(&snapshot, to.0), PortDirection::Input, to.1);
     with_session(editor, move |session| {
-        session.connect_graph_ports(&output, &input).0
+        session.graphs_mut().connect_graph_ports(&output, &input).0
     })
 }
 
@@ -128,6 +135,7 @@ pub(super) fn set_text(editor: &Documents, node: NodeId, field: &str, value: &st
     let (node, property, value) = (node.to_string(), property(field), value.to_owned());
     command(editor, move |session| {
         session
+            .graphs_mut()
             .set_graph_node_property_by_text(&node, &property, &value)
             .0
     });

@@ -6,32 +6,94 @@ publish = false
 
 [features]
 runtime = ["dep:acacia-editor-runtime", "dep:acacia-editor-play", "dep:acacia-editor-shaders"]
-project-tests = ["test-support", "acacia-editor-runtime/project-tests", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-test"]
-test-support = ["runtime", "acacia-editor-runtime/test-support"]
+test-support = ["runtime", "host", "acacia-editor-runtime/test-support", "dep:acacia-gpu-test-support", "dep:acacia-editor-test-support", "dep:acacia-api-desc", "acacia-editor-host/test-support", "dep:tempfile", "dep:acacia-paths"]
 import-worker-fixtures = ["runtime", "acacia-editor-runtime/import-worker-fixtures"]
 
+host = [
+    "dep:toml",
+    "dep:acacia-binary",
+    "dep:acacia-console",
+    "dep:acacia-core",
+    "dep:acacia-gizmos",
+    "dep:acacia-image",
+    "dep:acacia-node",
+    "dep:acacia-profiler",
+    "dep:acacia-shader",
+    "dep:acacia-window",
+    "dep:acacia-editor",
+    "dep:acacia-editor-host",
+    "dep:acacia-editor-shaders",
+    "acacia-render/immediate",
+]
+rendering3d-test-support = ["test-support", "dep:acacia-light3d", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d"]
+rendering2d-test-support = ["test-support", "dep:acacia-render2d", "acacia-editor-test-support/rendering2d-fixtures"]
+ui-test-support = ["test-support", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
+tilemap-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-tilemap", "acacia-tilemap/render", "acacia-editor-test-support/tilemap-fixtures"]
+tilemap3d-test-support = ["test-support", "rendering3d-test-support", "dep:acacia-tilemap", "acacia-tilemap/tilemap3d"]
+terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-terrain", "acacia-terrain/render-2d"]
+navigation3d-test-support = ["test-support", "dep:acacia-navigation", "dep:acacia-navigation3d"]
+animation3d-test-support = ["test-support", "dep:acacia-animation3d"]
+environment3d-test-support = ["test-support", "dep:acacia-environment"]
+post-test-support = ["test-support"]
+benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
+
+test-control = ["test-support"]
+
 [dependencies]
-acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-paths = { path = "../acacia-paths", optional = true }
+acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, optional = true, features = ["editor-package-acacia-editor"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering3d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, features = ["acacia-rendering"], optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-project = { path = "../acacia-project" }
-acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring", "profiler-gpu"] }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-rendering"] }
-acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 image.workspace = true
 linkme.workspace = true
 pollster.workspace = true
 
+acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
+acacia-console = { path = "../acacia-console", features = ["tracing-layer"], optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"], optional = true }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime-render"], optional = true }
+acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime", "runtime-render"], optional = true }
+glam.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+toml = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+
 [dev-dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-core = { path = "../acacia-core" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering", "test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-paths = { path = "../acacia-paths" }
 tempfile.workspace = true
 

@@ -317,20 +317,6 @@ pub(super) fn asset_name(path: &str) -> String {
         .to_string()
 }
 
-pub(super) fn is_ui_document_path(path: &str) -> bool {
-    matches!(
-        Path::new(path).extension().and_then(|value| value.to_str()),
-        Some("html")
-    )
-}
-
-pub(super) fn is_css_stylesheet_path(path: &str) -> bool {
-    matches!(
-        Path::new(path).extension().and_then(|value| value.to_str()),
-        Some("css")
-    )
-}
-
 pub(super) fn is_node_asset_path(path: &str) -> bool {
     matches!(
         Path::new(path).extension().and_then(|value| value.to_str()),

@@ -14,6 +14,7 @@ use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     installation::fixed_timestep_seconds,
 };
+use crate::linked_packages::LINKED_PACKAGES;
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 
 /// The real direct runtime-play boundary for one acceptance scenario.
@@ -61,8 +62,8 @@ impl RuntimePlayAdapter {
                 filesystem_root.display()
             ));
         }
-        let mut backend =
-            RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(&user_data_root));
+        let mut backend = RuntimePlayBackend::new(LINKED_PACKAGES)
+            .with_user_paths(AcaciaPaths::from_root(&user_data_root));
         match clock {
             ClockControl::None => {}
             ClockControl::Fixed(timestep) => {
@@ -220,7 +221,7 @@ impl RuntimePlayAdapter {
     pub(crate) fn unconfigured_for_test(filesystem_root: &Path, scenario_root: &Path) -> Self {
         let user_data_root = scenario_root.join("user");
         Self {
-            backend: RuntimePlayBackend::new()
+            backend: RuntimePlayBackend::new(LINKED_PACKAGES)
                 .with_user_paths(AcaciaPaths::from_root(&user_data_root)),
             filesystem_root: filesystem_root.to_path_buf(),
             user_data_root,

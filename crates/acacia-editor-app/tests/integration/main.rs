@@ -4,10 +4,18 @@
 //! camera, and asserts the offscreen FrameTarget readback reflects it: an empty
 //! renderer draws the editor grid, missing mesh references stay unresolved, the
 //! editor camera still drives the frame, and resizing changes the readback
-//! dimensions. Drives the renderer of `acacia_editor_host::viewport`. Skips
+//! dimensions. Drives the renderer of `acacia_rendering_editor::viewport`. Skips
 //! when no GPU adapter is available.
 
-use acacia_editor_host::viewport;
+use acacia_rendering_editor::viewport;
+// The 2D package registers the 2D view and the 2D camera the 2D authoring
+// view draws through.
+use acacia_rendering2d_editor as _;
+// The 3D package registers the 3D view and the renderer the World View
+// draws with.
+use acacia_rendering3d_editor as _;
+// The UI package registers the canvas stages these renderers draw.
+use acacia_ui_editor as _;
 
 use acacia_node::NodeFile;
 use std::time::Duration;

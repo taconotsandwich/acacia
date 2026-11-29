@@ -1,4 +1,4 @@
-use crate::viewport_contract::ViewportRenderer;
+use crate::world_view::WorldView;
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
 use acacia_project::manifest::ProjectManifest;
@@ -44,7 +44,7 @@ pub fn load_initial_world(session: &EditorSession) -> Result<Option<NodeFile>, S
 }
 
 pub fn configure_viewport_project_assets(
-    renderer: &mut ViewportRenderer,
+    renderer: &mut dyn WorldView,
     project_root: &Path,
 ) -> Result<(), String> {
     renderer

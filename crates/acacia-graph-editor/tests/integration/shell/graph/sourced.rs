@@ -3,12 +3,17 @@
 //! editor, and what it offers names the file it was asked to read.
 
 use acacia_editor::dock::controller::DockWindow;
-use acacia_editor::session::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks};
 use acacia_graph::{
     ConnectionDecision, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphChoice,
     GraphDiagnostic, GraphDocument, GraphSchema, GraphValue, NodeCapabilities, NodeKindDescriptor,
     PropertyChoiceSource, PropertyDescriptor, descriptor,
 };
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::session::schemas::GraphChoiceRequest;
+use acacia_graph_editor::session::schemas::GraphConnectionProposal;
+use acacia_graph_editor::session::schemas::GraphSchemaHooks;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 
 use super::fields::{center, control, is_open, open_filtered_picker, option, undo};
 use super::*;
@@ -150,7 +155,9 @@ fn fixture() -> (
     thread
         .handle()
         .command(|session| {
-            session.replace_graph_schemas(vec![schema()], Some(Box::new(OffersWhatItReads)))
+            session
+                .graphs_mut()
+                .replace_graph_schemas(vec![schema()], Some(Box::new(OffersWhatItReads)))
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -206,6 +213,7 @@ fn name_value(thread: &SessionThread) -> Option<GraphValue> {
     let state = thread.handle().read();
     state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()
@@ -247,7 +255,11 @@ fn a_sourced_field_is_typed_until_a_reference_is_picked_then_chooses_from_that_a
     click_at(&mut app, point);
     let menu = thread
         .handle()
-        .with_services(|services| services.graph_surface().menu_view(&DockWindow::Main))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .menu_view(&DockWindow::Main)
+        })
         .unwrap();
     assert!(menu.enum_open);
     let options: Vec<_> = menu

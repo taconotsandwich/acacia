@@ -5,20 +5,52 @@ edition = "2024"
 publish = false
 
 # The acacia-rendering2d package's editor: the 2D world transforms the
-# editor reports, composed with the runtime's transform math, and the 2D
-# cameras the Game View's status line describes in Play, linked into the
-# editor and run for projects that enable the package.
+# editor reports, composed with the runtime's transform math, the 2D cameras
+# the Game View's status line describes in Play, and the World View's 2D
+# camera, sprites and picking, linked into the editor and run for projects
+# that enable the package.
 
 [features]
 runtime = ["dep:acacia-editor-runtime", "dep:acacia-render2d"]
 host = ["dep:acacia-editor", "dep:acacia-node"]
+# What the package adds to the World View: its plugins and sprite features,
+# the editor's 2D camera, sprite and canvas picking, sprite asset status and
+# counters, and the composition a 2D player draws with.
+world-view = [
+    "host",
+    "dep:acacia-editor-host",
+    "dep:acacia-app",
+    "dep:acacia-core",
+    "dep:acacia-gpu",
+    "dep:acacia-loader",
+    "dep:acacia-project",
+    "dep:acacia-render",
+    "acacia-render/immediate",
+    "dep:acacia-render2d",
+    "dep:glam",
+]
+# The frame an Animator2D shows, which sprite picking resolves.
+animation2d = ["world-view", "dep:acacia-animation2d"]
+# The tween preview's binding of a 2D camera's projection.
+tweening = ["dep:acacia-tween", "acacia-tween/camera-2d", "dep:acacia-tweening-editor"]
 
 [dependencies]
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"], optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"], optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
+glam = { workspace = true, optional = true }
 linkme.workspace = true
 
 [dev-dependencies]

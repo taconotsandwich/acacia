@@ -47,7 +47,7 @@ fn audio_project() -> tempfile::TempDir {
 }
 
 fn play(project: &Path) -> RuntimePlayBackend {
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-audio"]);
     let world: NodeFile = toml::from_str(WORLD).unwrap();
     backend.enter(&world, project).unwrap();
     backend

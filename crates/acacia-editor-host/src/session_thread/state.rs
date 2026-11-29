@@ -4,7 +4,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use crate::editor_services::EditorServices;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 
-use super::presentation::{PresentationBinding, SessionPresentation};
+use crate::presentation::SessionPresentation;
 
 #[allow(clippy::large_enum_variant)]
 pub(super) enum SessionState {
@@ -13,7 +13,6 @@ pub(super) enum SessionState {
         services: std::rc::Rc<EditorServices>,
         metrics: std::rc::Rc<std::cell::Cell<EditorSurfaceMetrics>>,
         thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
-        presentation: SessionPresentation,
     },
 }
 
@@ -21,7 +20,6 @@ pub(super) enum SessionState {
 /// session and presents through it.
 pub(super) struct ManagedScope {
     _host: crate::managed_editor::live_host::HostScope,
-    _presentation: PresentationBinding,
 }
 
 impl SessionState {
@@ -34,7 +32,6 @@ impl SessionState {
                 game_view: None,
             })),
             thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
-            presentation: SessionPresentation::default(),
         }
     }
 
@@ -48,16 +45,12 @@ impl SessionState {
     pub fn managed_scope(&self) -> Option<ManagedScope> {
         match self {
             Self::Live {
-                services,
-                metrics,
-                presentation,
-                ..
+                services, metrics, ..
             } => Some(ManagedScope {
                 _host: crate::managed_editor::live_host::HostScope::enter(
                     services,
                     metrics.clone(),
                 ),
-                _presentation: presentation.bind(),
             }),
             Self::Session(_) => None,
         }
@@ -66,7 +59,7 @@ impl SessionState {
     pub(super) fn presentation(&self) -> Option<&SessionPresentation> {
         match self {
             Self::Session(_) => None,
-            Self::Live { presentation, .. } => Some(presentation),
+            Self::Live { services, .. } => Some(services.presentation()),
         }
     }
 

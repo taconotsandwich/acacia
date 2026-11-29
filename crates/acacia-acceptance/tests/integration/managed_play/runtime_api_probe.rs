@@ -156,7 +156,7 @@ fn runtime_window_input_and_asset_server_apis() {
     }
 
     let world = session.to_node_file().unwrap();
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     backend
         .set_viewport(PlayViewport {
             width: 640,

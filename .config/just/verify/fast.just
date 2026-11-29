@@ -227,7 +227,7 @@ fast-build-tests: import-build-libtest-worker
 [metadata("id=fast.editor-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 fast-editor-tests: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d,test-support --locked
+    cargo test -p acacia-editor --features import-worker-fixtures,test-support --locked
 
 # editor Play protocol and backend equivalence tests
 [private, group("fast")]
@@ -253,15 +253,15 @@ fast-editor-runtime-tests: editor-play-child-fixture
 fast-play-child-tests: editor-play-child-fixture
     cargo test -p acacia-play-child --no-default-features --features play-backend --locked
 
-# editor host managed editor tests
+# editor host contract and contribution tests
 [private, group("fast")]
 [metadata("id=fast.editor-host-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker,editor-dotnet")]
-fast-editor-host-tests: import-fixture-worker editor-managed-declarations
-    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --locked -- managed_editor::
+[metadata("fixtures=import-worker,play-child,editor-dotnet")]
+fast-editor-host-tests: import-fixture-worker editor-play-child-fixture editor-managed-declarations
+    env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --locked
 
 # managed source ownership regression tests
 [private, group("fast")]
@@ -311,7 +311,8 @@ fast-editor-runtime-plugin-embedded-host:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-fast-editor-app-tests:
+[metadata("fixtures=import-worker")]
+fast-editor-app-tests: import-fixture-worker
     cargo test -p acacia-editor-app --lib --features import-worker-fixtures --locked -- --skip surfaces::tests::texture_publication::
 
 # authored editor UI tests
@@ -537,7 +538,7 @@ fast-test-framework-cli-process:
 [private, group("fast"), group("test-framework")]
 [metadata("id=fast.test-framework-sessions", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 fast-test-framework-sessions:
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::testing::tests::session_tests
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib testing::tests::session_tests
 
 # project test semantic UI routing without a device
 [private, group("fast"), group("test-framework")]
@@ -549,7 +550,7 @@ fast-test-framework-ui:
 [private, group("fast"), group("test-framework")]
 [metadata("id=fast.test-framework-clocks", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 fast-test-framework-clocks:
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::tests::clock
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib tests::clock
 
 # C# project testing SDK, static registration, and engine awaiters
 [private, group("fast"), group("test-framework")]

@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     editor_services::EditorServiceInputs, session_thread::SessionThread,
-    viewport_contract::ViewportRenderer,
+    test_support::world_view::TestWorldView,
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
@@ -39,10 +39,10 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {
-                viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-                thumbnails: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+                viewport: Box::new(TestWorldView::new(1, 1)),
+                asset_preview: Box::new(TestWorldView::new(1, 1)),
+                game_view: Box::new(TestWorldView::new(1, 1)),
+                thumbnails: Box::new(TestWorldView::new(1, 1)),
             }),
             logs,
         })

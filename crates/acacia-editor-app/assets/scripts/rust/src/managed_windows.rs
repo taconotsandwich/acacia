@@ -11,7 +11,6 @@ use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::panels::VIEWPORT;
 use acacia_editor_host::session_thread::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
-    forward_presentation,
 };
 use acacia_loader::Handle;
 use acacia_ui::script::UiPresentationForwarder;
@@ -21,6 +20,20 @@ use acacia_ui::{
 };
 
 use crate::authoring::EditorAuthoring;
+
+pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, String>;
+
+pub struct WindowFrontend {
+    pub install: fn(&mut App),
+    pub load: fn(
+        &acacia_editor_host::editor_services::EditorServices,
+        &str,
+        Option<(AssetId, u64)>,
+    ) -> WindowDocumentLoad,
+}
+
+#[linkme::distributed_slice]
+pub static WINDOW_FRONTENDS: [WindowFrontend];
 
 /// A surface whose managed code presents a document.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -153,9 +166,14 @@ pub fn install(app: &mut App) {
     app.add_resource(EditorWindowCanvases::default());
     app.add_resource(EditorOverlayCanvases::default());
     app.add_resource(EditorSettingsPageCanvas::default());
-    app.add_resource(UiPresentationForwarder::default());
     app.add_exclusive_system(Phase::EarlyUpdate, sync);
-    app.add_exclusive_system(Phase::Update, forward_presentation);
+    assert!(
+        WINDOW_FRONTENDS.len() <= 1,
+        "one editor frontend owns window documents"
+    );
+    for frontend in WINDOW_FRONTENDS {
+        (frontend.install)(app);
+    }
     crate::component_guis::install(app);
 }
 fn sync(world: &mut World) {
@@ -238,13 +256,17 @@ impl<K: CanvasOwner> Mounted<K> {
                 .filter(|mount| mount.path == path && mount.project == project)
                 .map(|mount| mount.loaded);
             let request = path.clone();
-            let loaded = session
-                .with_services(move |services| services.load_window_document(&request, previous));
+            let loaded = session.with_services(move |services| {
+                let frontend = WINDOW_FRONTENDS
+                    .first()
+                    .ok_or("No editor window frontend is installed")?;
+                (frontend.load)(services, &request, previous)
+            });
             match loaded {
-                Some(Ok(Some((asset, loaded)))) => {
+                Some(Ok(Some((asset, document, revision)))) => {
                     self.errors.remove(&id);
                     let existing = self.open.get(&id).map(|mount| mount.canvas);
-                    let canvas = present_document(world, existing, asset, loaded.document);
+                    let canvas = present_document(world, existing, asset, document);
                     id.present(world, Some(canvas));
                     self.open.insert(
                         id.clone(),
@@ -253,7 +275,7 @@ impl<K: CanvasOwner> Mounted<K> {
                             instance,
                             path,
                             project: project.clone(),
-                            loaded: (asset, loaded.revision),
+                            loaded: (asset, revision),
                         },
                     );
                     changed = true;

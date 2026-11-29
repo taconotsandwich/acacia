@@ -44,8 +44,8 @@ graph = [
     "dep:acacia-graph-editor",
     "dep:acacia-graph",
     "acacia-editor-rs/graph",
-    "acacia-editor-host/editor-package-acacia-graph",
-    "acacia-editor-ui/editor-package-acacia-graph",
+    "acacia-editor-manifest/editor-package-acacia-graph",
+    "acacia-import/acacia-graph",
 ]
 # The Audio track of the scene timeline, which the acacia-timeline package
 # enables.
@@ -54,9 +54,8 @@ timeline = [
     "acacia-audio-media-editor/timeline",
     "dep:acacia-timeline-editor",
     "acacia-timeline-editor/shell",
-    "acacia-editor/editor-package-acacia-timeline",
-    "acacia-editor-host/editor-package-acacia-timeline",
-    "acacia-editor-ui/editor-package-acacia-timeline",
+    "acacia-editor-manifest/editor-package-acacia-timeline",
+    "acacia-import/acacia-timeline",
 ]
 
 [dependencies]
@@ -81,7 +80,8 @@ acacia-audio-event-model = { path = "../acacia-audio-event-model" }
 toml_edit.workspace = true
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+# The audio package's features the editor app turns on with its editor.
+acacia-audio = { path = "../acacia-audio", features = ["test-support", "authoring", "dimension-2d", "dimension-3d"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
@@ -90,19 +90,24 @@ acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 # The play child the live update test drives.
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-audio"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
+# The window frontend that loads the audio windows the shell installs.
+acacia-editor-app = { path = "../acacia-editor-app", default-features = false, features = ["editor-package-acacia-editor"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+# The audio package's settings and components the editor app turns on with
+# its editor.
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-audio"] }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
 # The Play sessions the play start runs in, and the world they run.
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio", "test-support"] }
-acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-audio"] }
-acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures", "acacia-audio"] }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-project = { path = "../acacia-project" }
-acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui", "acacia-audio"] }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-api = { path = "../acacia-ui-api" }

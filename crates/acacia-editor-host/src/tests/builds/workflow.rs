@@ -3,12 +3,12 @@ use crate::render_coordinator::RenderCoordinator;
 
 fn render() -> RenderCoordinator {
     use crate::render_coordinator::VisibleRenderers;
-    use crate::viewport_contract::ViewportRenderer;
+    use crate::test_support::world_view::TestWorldView;
     RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     )
@@ -114,11 +114,12 @@ enabled = []
 }
 #[test]
 fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
-    use crate::editor_events::{EditorEvents, tests::Recorder};
+    use crate::editor_events::EditorEvents;
     use crate::play_presentation::PlayPresentation;
-    use crate::test_play_backend::{Backend, session};
+    use crate::test_support::editor_events::Recorder;
     use acacia_editor::dock::controller::DockState;
     use acacia_editor::session::ScriptChangePolicy;
+    use acacia_editor::test_play_backend::{Backend, session};
     use std::{cell::RefCell, rc::Rc};
 
     let session = Rc::new(RefCell::new(session(Backend::default())));
@@ -194,8 +195,8 @@ fn script_outcome() -> BuildOutcome {
 
 #[test]
 fn reload_policies_and_the_reload_lock_do_not_stop_play() {
-    use crate::test_play_backend::{Backend, session};
     use acacia_editor::session::{ScriptChangePolicy, ScriptReloadState};
+    use acacia_editor::test_play_backend::{Backend, session};
 
     for (policy, locked, expected) in [
         (

@@ -54,8 +54,8 @@ fn presenting_play_advances_dsp_time_across_frames() {
     let temp = tempfile::tempdir().unwrap();
     let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-audio"]);
     let (ring, present) = present_target(temp.path(), 32, 24);
-    let mut backend =
-        RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+    let mut backend = RuntimePlayBackend::new(&["acacia-audio"])
+        .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
     backend.set_present(present).unwrap();
     match enter(&mut backend, &project) {
         Ok(()) => {}

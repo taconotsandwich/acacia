@@ -5,7 +5,17 @@ edition = "2024"
 publish = false
 
 # The acacia-navigation2d package's editor, linked into the editor for projects that enable the
-# package. Its World View code still lives in acacia-editor-host.
+# package.
+
+[features]
+# The 2D navigation plugin in the editor host's World View.
+world-view = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-navigation2d", "dep:linkme"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
+linkme = { workspace = true, optional = true }
 
 [lints]
 workspace = true

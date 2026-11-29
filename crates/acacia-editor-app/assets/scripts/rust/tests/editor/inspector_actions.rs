@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
+use acacia_ui_editor::session::UiEditing;
 
 pub(super) fn row_point(
     app: &App,

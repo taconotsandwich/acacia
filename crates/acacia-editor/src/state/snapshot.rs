@@ -10,8 +10,6 @@ use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
-#[cfg(feature = "editor-package-acacia-graph")]
-use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption, GraphTemplateOption};
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
 use crate::recent::RecentProjectEntry;
 
@@ -165,18 +163,6 @@ pub struct EditorPanelSnapshot {
     /// The open project's importer catalog, in catalog order, or the import
     /// service failure that stands in for it. Session-owned.
     pub asset_importers: Result<Vec<ImporterMetadata>, String>,
-    /// The open Graph authoring session, or `None` when no Graph is open.
-    /// Session-owned.
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub graph_editor: Option<GraphEditorSnapshot>,
-    /// The node palette for the open Graph; empty when none is open.
-    /// Session-owned.
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub graph_node_create_options: Vec<GraphNodeCreateOption>,
-    /// The documents a new Graph asset can start as, from the loaded graph
-    /// editors. Session-owned.
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub graph_templates: Vec<GraphTemplateOption>,
     /// Serialized-reference field values for every attached component that
     /// declares one, keyed by node and component. State-owned: it is built from
     /// the expanded node graph and the field-map metadata the state holds.

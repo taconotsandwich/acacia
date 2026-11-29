@@ -2,6 +2,14 @@
 use acacia_rendering_editor as _;
 #[cfg(all(unix, feature = "acacia-editor", feature = "acacia-rendering2d"))]
 use acacia_rendering2d_editor as _;
+// The 3D renderer's editor registers the 3D view of the World View and the
+// renderer every World View frame draws with.
+#[cfg(any(
+    feature = "world-view-tests",
+    feature = "shell-overlays",
+    all(feature = "shell-panels", feature = "acacia-rendering3d")
+))]
+use acacia_rendering3d_editor as _;
 
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
@@ -105,6 +113,10 @@ mod managed_play;
 mod tween_camera_targets;
 
 // Each module below spans two packages.
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+#[cfg(feature = "world-view-rendering2d-tests")]
+mod world_view_rendering_dimensions;
+
 #[cfg(all(
     feature = "acacia-editor",
     feature = "acacia-animation2d",
@@ -209,8 +221,18 @@ mod terrain2d_physics2d;
 #[allow(dead_code)]
 #[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
 mod editor_driver;
+// The shell's frontend, which presents the overlays' managed UI.
+#[cfg(all(unix, feature = "shell-overlays"))]
+extern crate acacia_editor_app;
+// The shell's inspector over the packages' components, which the frontend
+// presents too: the component picker's list, long with them, and the 2D
+// renderer's fieldless Y Sort.
+#[cfg(all(unix, feature = "shell-overlays", feature = "acacia-rendering2d"))]
+mod shell_inspector;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod terrain_point_overlay;
+#[cfg(all(unix, feature = "shell-overlays"))]
+mod terrain_shape_tool;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-navigation2d"))]
@@ -237,6 +259,49 @@ mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
 
+#[cfg(all(feature = "acacia-editor", feature = "acacia-physics3d"))]
+mod editor_physics3d;
+
+#[cfg(all(
+    feature = "acacia-editor",
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d"
+))]
+mod editor_rendering_dimensions;
+
+#[cfg(all(
+    feature = "acacia-editor",
+    any(
+        feature = "acacia-rendering2d",
+        feature = "acacia-physics2d",
+        feature = "acacia-audio"
+    )
+))]
+mod editor_section_enable;
+
+#[cfg(all(feature = "acacia-editor", feature = "acacia-tweening"))]
+mod editor_tweening;
+
+// A file written while Play runs reaches the game through a live editor host:
+// the game's canvas shows the UI package's document, which the World View
+// tests' UI fixtures read back.
+#[cfg(all(
+    unix,
+    feature = "import-worker-fixtures",
+    feature = "world-view-tests",
+    feature = "acacia-ui"
+))]
+mod editor_ui_play_imports;
+
+// The editor's UX contract snapshots and its workflows open projects from the
+// default 3D template, whose camera and light come from the 3D rendering
+// package.
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
+mod editor_ux_snapshots;
+
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
+mod editor_workflows;
+
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;
 
@@ -259,3 +324,134 @@ mod runtime_present;
 mod runtime_ui;
 #[cfg(all(unix, feature = "package-parity"))]
 mod video_presentation;
+
+#[cfg(all(feature = "acacia-ui", feature = "acacia-video"))]
+mod ui_video_source;
+
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    feature = "acacia-ui",
+    feature = "acacia-rendering3d"
+))]
+mod ui_ux_snapshots;
+
+#[cfg(all(
+    feature = "world-view-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-rendering3d"
+))]
+mod world_view_rendering_rendering3d;
+
+#[cfg(all(
+    feature = "world-view-rendering2d-tests",
+    feature = "acacia-rendering2d",
+    feature = "acacia-ui"
+))]
+mod world_view_rendering2d_ui;
+
+#[cfg(all(
+    feature = "world-view-tilemap-tests",
+    feature = "acacia-tilemap",
+    feature = "acacia-rendering3d"
+))]
+mod world_view_tilemap_rendering3d;
+
+#[cfg(all(
+    feature = "world-view-rendering2d-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-rendering2d"
+))]
+mod world_view_rendering_rendering2d;
+
+#[cfg(all(
+    feature = "world-view-environment3d-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-environment3d"
+))]
+mod world_view_rendering_environment3d;
+
+#[cfg(all(
+    feature = "world-view-post-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-post"
+))]
+mod world_view_rendering_post;
+
+#[cfg(all(
+    feature = "world-view-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-ui"
+))]
+mod world_view_rendering_ui;
+
+#[cfg(all(
+    feature = "world-view-tests",
+    feature = "acacia-rendering3d",
+    feature = "acacia-ui"
+))]
+mod world_view_rendering3d_ui;
+
+#[cfg(all(
+    feature = "world-view-navigation3d-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-navigation3d"
+))]
+mod world_view_rendering_navigation3d;
+
+#[cfg(all(
+    feature = "world-view-rendering2d-tests",
+    feature = "world-view-environment3d-tests",
+    feature = "acacia-rendering2d",
+    feature = "acacia-environment3d"
+))]
+mod world_view_rendering2d_environment3d;
+
+#[cfg(all(
+    feature = "world-view-rendering2d-tests",
+    feature = "world-view-post-tests",
+    feature = "acacia-rendering2d",
+    feature = "acacia-post"
+))]
+mod world_view_rendering2d_post;
+
+#[cfg(all(
+    feature = "world-view-terrain2d-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-terrain2d"
+))]
+mod world_view_rendering_terrain2d;
+
+#[cfg(all(
+    feature = "world-view-tilemap-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-tilemap"
+))]
+mod world_view_rendering_tilemap;
+
+#[cfg(all(
+    feature = "world-view-tilemap3d-tests",
+    feature = "acacia-rendering",
+    feature = "acacia-tilemap3d"
+))]
+mod world_view_rendering_tilemap3d;
+
+#[cfg(all(
+    feature = "world-view-animation3d-tests",
+    feature = "acacia-rendering3d",
+    feature = "acacia-animation3d"
+))]
+mod world_view_rendering3d_animation3d;
+
+#[cfg(all(
+    feature = "world-view-tests",
+    feature = "acacia-editor",
+    feature = "acacia-rendering3d"
+))]
+mod world_view_editor_rendering3d;
+
+#[cfg(all(
+    feature = "world-view-tests",
+    feature = "acacia-tweening",
+    feature = "acacia-rendering3d"
+))]
+mod world_view_tweening_rendering3d;

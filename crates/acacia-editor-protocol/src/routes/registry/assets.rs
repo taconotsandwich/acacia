@@ -57,19 +57,6 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Errors if no schema is built, the type is unknown, or assets/data/<name>.acaciadata exists."],
     }
-    ASSETS_EDITOR_ASSETS_CREATE_UI_DOCUMENT => AssetsEditorAssetsCreateUIDocument {
-        api: "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
-        kind: CommandValue,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateUIDocument)),
-        description: "Create a UI document asset at assets/ui/<name>.html from a default template, and register it. Returns the project-relative path.",
-        arguments: [
-            ("name", "string", true, "Asset file stem; written to assets/ui/<name>.html."),
-        ],
-        result: "string path",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors if the name is invalid or assets/ui/<name>.html already exists."],
-    }
     ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP => AssetsEditorAssetsCreateAnimationClip {
         api: "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
         kind: CommandValue,
@@ -424,97 +411,6 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a Node asset source, the node is missing, the field is unsupported, or the value is invalid. Journaled for undo/redo and reimports the asset."],
     }
-    ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD => AssetsCssAssetsSetStylesheetField {
-        api: "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsCssAssetsSetStylesheetField)),
-        description: "Edit one selector or declaration value in a standalone CSS asset.",
-        arguments: [
-            ("asset", "string AssetId", true, "CSS asset id."),
-            ("field", "string", true, "Stylesheet field: selector:<rule> or decl:<rule>:<declaration>."),
-            ("value", "string", true, "Serialized selector or declaration value."),
-        ],
-        result: "command result",
-        requirements: [crate::routes::RouteRequirement::OpenProject],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors when the asset is not a standalone .css asset, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the CSS asset."],
-    }
-    UI_UI_DOCUMENTS_SET_ELEMENT_FIELD => UIUIDocumentsSetElementField {
-        api: "Acacia.Editor.UI.UIDocuments.SetElementField",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::UIUIDocumentsSetElementField)),
-        description: "Edit one field of a UIDocument element identified by its required data-acacia-id.",
-        arguments: [
-            ("asset", "string AssetId", true, "UIDocument asset id."),
-            ("element", "string", true, "Stable element id from the data-acacia-id attribute."),
-            ("field", "string", true, "Element field: text, class, style, or attr:<name>."),
-            ("value", "string", true, "Serialized field value."),
-        ],
-        result: "command result",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
-    }
-    UI_UI_DOCUMENTS_SET_STYLESHEET_FIELD => UIUIDocumentsSetStylesheetField {
-        api: "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::UIUIDocumentsSetStylesheetField)),
-        description: "Edit one selector or declaration value in a project-local CSS file linked from a UIDocument.",
-        arguments: [
-            ("asset", "string AssetId", true, "UIDocument asset id."),
-            ("href", "string", true, "Stylesheet href exactly as authored in the UIDocument link tag."),
-            ("field", "string", true, "Stylesheet field: selector:<rule> or decl:<rule>:<declaration>."),
-            ("value", "string", true, "Serialized selector or declaration value."),
-        ],
-        result: "command result",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."],
-    }
-    UI_UI_DOCUMENTS_SET_STYLE_PROPERTY => UIUIDocumentsSetStyleProperty {
-        api: "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::UIUIDocumentsSetStyleProperty)),
-        description: "Set one CSS property for a UIDocument element identified by its required data-acacia-id.",
-        arguments: [
-            ("asset", "string AssetId", true, "UIDocument asset id."),
-            ("element", "string", true, "Stable element id from the data-acacia-id attribute."),
-            ("property", "string", true, "CSS property name, for example width or background-color."),
-            ("value", "string", true, "Serialized CSS value."),
-        ],
-        result: "command result",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."],
-    }
-    UI_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE => UIUIDocumentsInsertElementTemplate {
-        api: "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
-        kind: CommandValue,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::UIUIDocumentsInsertElementTemplate)),
-        description: "Insert one authored HTML/CSS UI element template into a UIDocument. The inserted element receives an explicit data-acacia-id and the matching CSS class/style block.",
-        arguments: [
-            ("asset", "string AssetId", true, "UIDocument asset id."),
-            ("parent", "string", false, "Parent data-acacia-id. Empty or omitted inserts under <body>."),
-            ("template", "string", true, "Template key: panel, label, button, image, or video."),
-        ],
-        result: "string inserted data-acacia-id",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
-    }
-    UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS => UIUIDocumentsPrepareAuthoringIds {
-        api: "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::UIUIDocumentsPrepareAuthoringIds)),
-        description: "Explicitly rewrite an imported UIDocument source to add stable data-acacia-id attributes for strict hierarchy authoring.",
-        arguments: [
-            ("asset", "string AssetId", true, "UIDocument asset id."),
-        ],
-        result: "command result",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-ui")],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Errors when the asset is not a UIDocument source, existing data-acacia-id values are duplicated, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
-    }
     ASSETS_EDITOR_ASSETS_START_ASSET_EDITING => AssetsEditorAssetsStartAssetEditing {
         api: "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
         kind: Command,
@@ -538,17 +434,5 @@ route_group! {
         requirements: [],
         refresh: [],
         notes: [],
-    }
-
-    ASSETS_TILESET3D_GET_TILES => AssetsTileset3DGetTiles {
-        api: "Acacia.Editor.Assets.Tileset3D.GetTiles",
-        kind: Query,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsTileset3DGetTiles)),
-        description: "JSON tiles with validated mesh parts.",
-        arguments: [("id", "string", true, "Imported tileset asset id.")],
-        result: "string",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
-        refresh: [],
-        notes: ["Uses the engine Tilemap3D implementation."],
     }
 }

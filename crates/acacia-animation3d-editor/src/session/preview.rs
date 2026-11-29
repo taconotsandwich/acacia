@@ -6,6 +6,8 @@
 //! The inspector's commands reach whichever preview it reads, so stepping, closing,
 //! interrupting and reading fall through to the sprite clip's when no graph runs.
 
+#[cfg(feature = "graph")]
+use acacia_graph_editor::session::GraphEditing;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -187,12 +189,15 @@ impl AnimatorPreviewing for EditorSession {
 /// What domain `graph` is authored in, when it can be read. One that cannot is the
 /// runtime's to refuse, which says why better.
 fn graph_domain(session: &EditorSession, graph: AssetId) -> Option<String> {
-    if let Some(document) = session.open_graph_document(graph) {
+    let graphs = session.graphs();
+    if let Some(document) = graphs.open_graph_document(graph) {
         return Some(document.domain.key.to_string());
     }
-    let (_, _, source) =
-        acacia_editor::project::open_graph_asset_source(session.editor_state(), &graph.to_string())
-            .ok()?;
+    let (_, _, source) = acacia_graph_editor::project::open_graph_asset_source(
+        session.editor_state(),
+        &graph.to_string(),
+    )
+    .ok()?;
     Some(source.graph().domain.key.to_string())
 }
 

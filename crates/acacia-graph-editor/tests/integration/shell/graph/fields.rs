@@ -3,6 +3,7 @@
 //! declares without a default through the same controls.
 
 use super::*;
+use acacia_graph_editor::session::GraphEditing;
 
 const NIL: &str = "00000000-0000-0000-0000-000000000000";
 const ROW: &str = "property:22222222-2222-4222-8222-222222222222";
@@ -37,7 +38,11 @@ fn fixture() -> (
     // At the default pan the node's last rows fall under the panel's footer.
     thread
         .handle()
-        .with_session(|session| session.set_graph_viewport([-200.0, -300.0], 1.0))
+        .with_session(|session| {
+            session
+                .graphs_mut()
+                .set_graph_viewport([-200.0, -300.0], 1.0)
+        })
         .unwrap();
     run_until_idle(&mut app);
     (temp, app, thread, entity, source)
@@ -156,6 +161,7 @@ fn external_edit(thread: &SessionThread) {
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.2")
                 .0
         })
@@ -242,7 +248,11 @@ fn declared_fixture() -> (
     let (temp, mut app, thread, entity, source) = fixture();
     thread
         .handle()
-        .command(|session| session.replace_graph_schemas(vec![schema], None))
+        .command(|session| {
+            session
+                .graphs_mut()
+                .replace_graph_schemas(vec![schema], None)
+        })
         .unwrap();
     run_until_idle(&mut app);
     (temp, app, thread, entity, source)
@@ -254,6 +264,7 @@ fn missing(thread: &SessionThread) -> Vec<String> {
         .handle()
         .with_session(|session| {
             session
+                .graphs()
                 .graph_snapshot()
                 .unwrap()
                 .diagnostics
@@ -518,6 +529,7 @@ fn a_reference_pick_against_a_stale_revision_is_rejected_and_closes_the_popup() 
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.3")
                 .0
         })

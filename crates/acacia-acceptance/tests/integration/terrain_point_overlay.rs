@@ -14,11 +14,12 @@ use acacia_editor_host::{
         presentation::EditorDeclarationSnapshot,
     },
     session_thread::SessionThread,
-    viewport_contract::{ViewportRenderer, ViewportViewMode},
+    viewport_contract::ViewportViewMode,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain_editor as _;
 use acacia_ui::{UiActionSource, UiActionStream, UiDocumentStore};

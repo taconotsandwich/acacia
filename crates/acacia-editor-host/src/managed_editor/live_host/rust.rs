@@ -147,8 +147,7 @@ fn presentation(
     if owns != true {
         return Err("The Rust editor GUI no longer owns this presentation".into());
     }
-    let proxy = acacia_ui::script::UiPresentationProxy::bound()
-        .ok_or("No editor presentation proxy is bound")?;
+    let proxy = crate::presentation::bound().ok_or("No editor presentation proxy is bound")?;
     let entity = acacia_core::Entity::new(canvas as u32, (canvas >> 32) as u32);
     if !proxy.presents(entity) {
         return Err("The editor UI canvas is no longer mounted".into());
@@ -159,7 +158,7 @@ fn presentation(
             .map(|bytes| serde_json::json!(bytes))
             .map_err(|error| error.to_string()),
         PresentationOperation::ReadActions { cursor } => proxy
-            .read_actions(acacia_ui::UiActionCursor::new(cursor), Some(entity))
+            .read_actions(cursor, entity)
             .map(|bytes| serde_json::json!(bytes))
             .map_err(|error| error.to_string()),
     }

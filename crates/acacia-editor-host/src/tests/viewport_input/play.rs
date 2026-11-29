@@ -49,9 +49,9 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
 #[test]
 fn back_button_reaches_the_child_as_button4() {
     use acacia_editor::play::{PlayInput, PlayViewport};
-    let backend = crate::test_play_backend::Backend::default();
+    let backend = acacia_editor::test_play_backend::Backend::default();
     let inputs = std::sync::Arc::clone(&backend.inputs);
-    let mut session = crate::test_play_backend::session(backend);
+    let mut session = acacia_editor::test_play_backend::session(backend);
     session.enter_play_mode().unwrap();
     session
         .set_play_viewport(PlayViewport {

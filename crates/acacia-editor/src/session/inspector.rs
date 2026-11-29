@@ -38,6 +38,23 @@ pub enum InspectorNodeAction<'a> {
 }
 
 impl EditorSession {
+    pub fn act_on_inspector_row(&mut self, stamp: &str, action: &str) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        let panel = InspectorPanel::from_snapshot(
+            &snapshot,
+            &AssetStructurePanel::from_snapshot(&snapshot),
+        );
+        let Some(row) = panel.rows.iter().find(|row| row.stamp == stamp) else {
+            return rejected("Inspector target changed; the stale edit was discarded.");
+        };
+        let mut providers: Vec<_> = crate::package::INSPECTOR_ACTIONS.iter().collect();
+        providers.sort_by_key(|provider| provider.package);
+        providers
+            .into_iter()
+            .find_map(|provider| (provider.action)(self, row, action))
+            .unwrap_or_else(|| rejected("This inspector field has no authoring action."))
+    }
+
     pub fn act_on_inspector_node(
         &mut self,
         stamp: &str,
@@ -282,42 +299,10 @@ impl EditorSession {
                     value,
                 );
             }
-            "ui-element-field" => {
-                self.presentation_mut()
-                    .select_ui_element(&row.raw_value, &row.component);
-                return self.set_ui_document_element_field(
-                    &row.raw_value,
-                    &row.component,
-                    field,
-                    value,
-                );
-            }
-            "ui-stylesheet-field" => {
-                self.presentation_mut()
-                    .select_ui_element(&row.raw_value, &panel.ui_selection.element_id);
-                return self.set_ui_document_stylesheet_field(
-                    &row.raw_value,
-                    &row.component,
-                    field,
-                    value,
-                );
-            }
-            "css-stylesheet-field" => {
-                self.presentation_mut()
-                    .select_structure(&row.raw_value, field);
-                return self.set_css_stylesheet_field(&row.raw_value, field, value);
-            }
-            kind if kind.starts_with("ui-style-") => {
-                self.presentation_mut()
-                    .select_ui_element(&row.raw_value, &row.component);
-                return self.set_ui_document_style_property(
-                    &row.raw_value,
-                    &row.component,
-                    field,
-                    value,
-                );
-            }
             _ => {}
+        }
+        if let Some(provider) = crate::package::inspector_edit(row) {
+            return (provider.set)(self, panel, row, field, value);
         }
         match panel.target.target_type.as_str() {
             "asset" => self.set_asset_field(&panel.target.id, field, value),
@@ -550,8 +535,7 @@ fn section_live_edit(section: &str) -> LiveNodeEdit {
 /// authors an asset the node only displays.
 fn live_edit_for_row(row: &InspectorRow) -> Option<LiveNodeEdit> {
     let kind = row.editor_kind.as_str();
-    if kind.starts_with("node-asset-") || kind.starts_with("ui-") || kind == "css-stylesheet-field"
-    {
+    if kind.starts_with("node-asset-") || crate::package::inspector_edit(row).is_some() {
         return None;
     }
     Some(if row.script {

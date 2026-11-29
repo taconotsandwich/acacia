@@ -1,7 +1,7 @@
-use acacia_editor_host::{
-    graph_surface::{GraphPanel, GraphView},
-    session_thread::SessionHandle,
-};
+use crate::frame::GraphSessionHandle;
+use crate::graph_surface::{GraphPanel, GraphView};
+use crate::snapshot::GraphSnapshot;
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiPresentationSnapshot;
 use acacia_ui_api::UiElementId;
 
@@ -132,13 +132,11 @@ impl Graph {
             .node
             .clone()
             .zip(self.panel.as_ref())
-            .map(|((node, position), panel)| {
-                acacia_editor_host::session_thread::GraphNodePreview {
-                    asset: panel.asset,
-                    revision: panel.revision,
-                    node,
-                    position,
-                }
+            .map(|((node, position), panel)| crate::frame::GraphNodePreview {
+                asset: panel.asset,
+                revision: panel.revision,
+                node,
+                position,
             });
         let owner = self.menus.owner.clone();
         let wire_source = self
@@ -180,6 +178,7 @@ static GRAPH_ASSETS: AssetCreateItems = AssetCreateItems {
     package: "acacia-graph",
     items: |snapshot| {
         snapshot
+            .graph_panel()
             .graph_templates
             .iter()
             .map(|template| {

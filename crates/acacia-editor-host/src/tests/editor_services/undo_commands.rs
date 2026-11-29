@@ -403,12 +403,14 @@ fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
 fn assert_refused_during_play(api_name: &str) {
     for paused in [false, true] {
         let services = crate::editor_services::fixture::services_for_session(
-            crate::test_play_backend::session(crate::test_play_backend::Backend::default()),
+            acacia_editor::test_play_backend::session(
+                acacia_editor::test_play_backend::Backend::default(),
+            ),
         );
         services
             .session()
             .borrow_mut()
-            .install_play_backend(crate::test_play_backend::Backend::default())
+            .install_play_backend(acacia_editor::test_play_backend::Backend::default())
             .unwrap();
         services.session().borrow_mut().activate_tool("move");
         services.session().borrow_mut().activate_tool("rotate");

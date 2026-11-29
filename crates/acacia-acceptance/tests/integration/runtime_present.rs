@@ -102,7 +102,7 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 2.0);
-        let mut backend = RuntimePlayBackend::new()
+        let mut backend = RuntimePlayBackend::new(&[])
             .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         // The Game View's own size is not the frame size: the ring is.
         backend
@@ -169,7 +169,7 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new()
+        let mut backend = RuntimePlayBackend::new(&[])
             .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |_| Ok(())) {
@@ -191,7 +191,7 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new()
+        let mut backend = RuntimePlayBackend::new(&[])
             .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |app| {
@@ -225,7 +225,7 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new()
+        let mut backend = RuntimePlayBackend::new(&[])
             .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |app| {

@@ -4,7 +4,7 @@ use acacia_node::NodeFile;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::viewport::ViewportRenderer;
+use crate::test_support::world_view::TestWorldView;
 
 /// The scene preview the scrub drives, standing in for the timeline
 /// package's, which this crate does not link: the authored scene at any time.
@@ -29,9 +29,8 @@ fn no_time(_session: &EditorSession) -> Option<f32> {
     None
 }
 
-fn fixture() -> Option<(RenderCoordinator, EditorSession)> {
-    let gpu = crate::viewport_world::shared_test_gpu()?;
-    let renderer = || ViewportRenderer::new_with_gpu(16, 16, gpu.clone());
+fn fixture() -> (RenderCoordinator, EditorSession) {
+    let renderer = || TestWorldView::new(16, 16);
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(renderer()),
@@ -42,14 +41,12 @@ fn fixture() -> Option<(RenderCoordinator, EditorSession)> {
     );
     let mut state = acacia_editor::state::EditorState::default();
     state.new_world("assets/worlds/main.acacia");
-    Some((render, EditorSession::from_state(state)))
+    (render, EditorSession::from_state(state))
 }
 
 #[test]
 fn scrub_responses_capture_frames_and_restore_authoring_without_editing_it() {
-    let Some((render, session)) = fixture() else {
-        return;
-    };
+    let (render, session) = fixture();
     let authored = session.to_node_file().unwrap();
     let invalid = render.scrub_timeline(&session, TimelineScrubAction::Update { time: 0.5 });
     assert!(invalid.response.error.is_some());
@@ -83,9 +80,7 @@ fn scrub_responses_capture_frames_and_restore_authoring_without_editing_it() {
 
 #[test]
 fn failed_capture_releases_scrub_ownership_and_keeps_authoring_available() {
-    let Some((render, session)) = fixture() else {
-        return;
-    };
+    let (render, session) = fixture();
     render.preview_timeline_at(&session, 0.5);
     assert!(render.timeline_scrub_active());
     render.test_views_mut().viewport.apply_device_loss(true);

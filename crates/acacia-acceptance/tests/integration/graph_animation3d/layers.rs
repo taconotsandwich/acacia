@@ -3,7 +3,8 @@
 
 use acacia_animation3d_editor::pose_preview::PoseMaskView;
 use acacia_animation3d_editor::session::PoseMaskEditing;
-use acacia_editor::graph_authoring::GraphImportState;
+use acacia_graph_editor::graph_authoring::GraphImportState;
+use acacia_graph_editor::session::GraphEditing;
 
 use super::preview::{
     advance, clip_node, import_two_clip_rig, joint_height, port, press_panel, view,
@@ -18,11 +19,13 @@ fn parameter(app: &mut App, thread: &SessionThread, name: &str) -> VariableId {
     let id = thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.create_graph_variable(Keys::TYPE_FLOAT);
+            let (result, _) = session.graphs_mut().create_graph_variable(Keys::TYPE_FLOAT);
             assert!(result.is_success(), "{}", result.message);
-            let graph = session.graph_snapshot().unwrap();
+            let graph = session.graphs().graph_snapshot().unwrap();
             let id = graph.document.variables.last().unwrap().id;
-            let (result, _) = session.rename_graph_variable(&id.to_string(), &name);
+            let (result, _) = session
+                .graphs_mut()
+                .rename_graph_variable(&id.to_string(), &name);
             assert!(result.is_success(), "{}", result.message);
             id
         })
@@ -69,10 +72,10 @@ fn rewire(app: &mut App, thread: &SessionThread, wires: Vec<(String, String)>) {
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.disconnect_graph_edge(&old);
+            let (result, _) = session.graphs_mut().disconnect_graph_edge(&old);
             assert!(result.is_success(), "{}", result.message);
             for (from, to) in &wires {
-                let (result, _) = session.connect_graph_ports(from, to);
+                let (result, _) = session.graphs_mut().connect_graph_ports(from, to);
                 assert!(result.is_success(), "{}", result.message);
             }
         })
@@ -83,7 +86,7 @@ fn rewire(app: &mut App, thread: &SessionThread, wires: Vec<(String, String)>) {
 fn import_state(thread: &SessionThread) -> GraphImportState {
     thread
         .handle()
-        .with_session(|session| session.graph_snapshot().unwrap().import_state)
+        .with_session(|session| session.graphs().graph_snapshot().unwrap().import_state)
         .unwrap()
 }
 
@@ -179,7 +182,7 @@ fn a_stack_lists_its_layers_and_moves_them_as_one_edit() {
         .handle()
         .with_session(move |session| {
             for (node, alpha) in &picks {
-                let (result, _) = session.set_graph_node_property_by_text(
+                let (result, _) = session.graphs_mut().set_graph_node_property_by_text(
                     node,
                     Keys::PROPERTY_ALPHA_PARAM,
                     alpha,
@@ -316,7 +319,12 @@ fn a_stack_lists_its_layers_and_moves_them_as_one_edit() {
     let renamed = mix.to_string();
     thread
         .handle()
-        .with_session(move |session| session.rename_graph_variable(&renamed, "Mix").0)
+        .with_session(move |session| {
+            session
+                .graphs_mut()
+                .rename_graph_variable(&renamed, "Mix")
+                .0
+        })
         .unwrap();
     run_until_idle(&mut app);
     assert_eq!(
@@ -333,7 +341,7 @@ fn a_stack_lists_its_layers_and_moves_them_as_one_edit() {
     );
     let selected = thread
         .handle()
-        .with_session(|session| session.graph_snapshot().unwrap().view.primary)
+        .with_session(|session| session.graphs().graph_snapshot().unwrap().view.primary)
         .unwrap();
     assert_eq!(selected, Some(GraphElementId::Node(layer.id)));
 

@@ -1,8 +1,6 @@
-use acacia_gpu::{GpuDevice, GraphicsConfig};
-
 use super::EditorServices;
-use crate::startup::renderers::{Renderers, initialize_renderers};
-use crate::viewport_contract::ViewportRenderer;
+use crate::startup::renderers::initialize_renderers;
+use crate::world_view::factory::create_offscreen_world_views;
 
 impl EditorServices {
     /// Give a headless session a device, with no window to show it in, the first
@@ -19,37 +17,15 @@ impl EditorServices {
     }
 
     fn open_offscreen_renderers(&self) -> Result<(), String> {
-        let gpu = GpuDevice::new_with_config(&offscreen_graphics_config()).map_err(|error| {
-            format!("Capture is unavailable: this session cannot open a GPU device: {error}")
-        })?;
-        let renderer = || ViewportRenderer::new_with_gpu(1, 1, gpu.clone());
-        let mut renderers = Renderers {
-            viewport: renderer(),
-            asset_preview: renderer(),
-            game_view: renderer(),
-            // Headless sessions show no thumbnails, so this one only completes
-            // the set.
-            thumbnails: renderer(),
-        };
+        let mut renderers = create_offscreen_world_views()?;
         let mut session = self.session.borrow_mut();
         initialize_renderers(
             &mut session,
             &mut renderers,
             self.dock.borrow().user_paths(),
         );
-        let (visible, _thumbnails) = renderers.into_world_views().split();
+        let (visible, _thumbnails) = renderers.split();
         self.render.replace_renderers(visible);
         self.render.reflect_authoring(&session)
-    }
-}
-
-fn offscreen_graphics_config() -> GraphicsConfig {
-    #[cfg(feature = "test-support")]
-    {
-        acacia_gpu_test_support::gpu_test_graphics_config()
-    }
-    #[cfg(not(feature = "test-support"))]
-    {
-        GraphicsConfig::default()
     }
 }

@@ -51,7 +51,7 @@ fn play_window_reports_the_game_views_scale_factor_and_focus() {
         scale_factor: 2.0,
         focused: true,
     };
-    let mut backend = RuntimePlayBackend::new();
+    let mut backend = RuntimePlayBackend::new(&[]);
     backend.set_viewport(game_view).unwrap();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
     backend.step(1).unwrap();

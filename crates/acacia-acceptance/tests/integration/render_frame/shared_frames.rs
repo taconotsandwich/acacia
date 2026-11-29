@@ -201,7 +201,8 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
 }
 
 fn backend(temp: &Path) -> RuntimePlayBackend {
-    RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.join("user")))
+    RuntimePlayBackend::new(&["acacia-rendering2d"])
+        .with_user_paths(AcaciaPaths::from_root(temp.join("user")))
 }
 
 /// Make the slot textures of the ring of `generation` on `editor`, as the

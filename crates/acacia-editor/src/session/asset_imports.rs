@@ -29,8 +29,7 @@ impl EditorSession {
             options,
         ) {
             Ok(outcome) => {
-                #[cfg(feature = "editor-package-acacia-graph")]
-                self.sync_graph_session_after_assets_changed();
+                self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 self.previews_rows_changed(rows);
                 let message = match options.mode {
                     project::ProjectAssetRefreshMode::ScanOnly => {
@@ -83,8 +82,7 @@ impl EditorSession {
             replays_from.as_ref(),
         ) {
             Ok(()) => {
-                #[cfg(feature = "editor-package-acacia-graph")]
-                self.sync_graph_session_after_assets_changed();
+                self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 self.previews_rows_changed(rows);
                 EditorCommandResult::succeeded(
                     "Asset registry refreshed.",

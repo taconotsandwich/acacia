@@ -1,0 +1,161 @@
+//! Picking the World View's sprites and world-space canvases in its 2D
+//! layer, and the sprite quads its selection frames.
+
+use std::sync::Arc;
+
+use acacia_core::Entity;
+use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_editor_host::viewport_contract::world_space_canvases;
+use acacia_editor_host::world_view::extensions::{
+    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewPickOrder, keep_world_view_hit, resolve_world_view_asset,
+};
+use acacia_render2d::{Sprite, SpriteRenderer, TextureAtlas};
+use glam::Vec2;
+
+use super::geometry::{SpriteQuad, canvas2d_world_hit};
+
+/// Offer every visible, loaded sprite whose quad holds `world_pt` to
+/// `consider`, keyed by the order the 2D pass draws it in. Picking has no
+/// frame's atlas table, so the key encodes atlas index 0.
+fn consider_sprites(
+    context: &WorldViewContext<'_>,
+    world_pt: Vec2,
+    consider: &mut impl FnMut(WorldViewPickOrder, Entity),
+) {
+    context
+        .world
+        .for_each_instance::<SpriteRenderer>(Active, |entity, sprite_renderer| {
+            if !sprite_renderer.is_visible() || !context.entity_to_node.contains_key(&entity) {
+                return;
+            }
+            let Some((quad, atlas)) = place_sprite(context, entity, sprite_renderer) else {
+                return;
+            };
+            if quad.contains(world_pt) {
+                let sort_key = acacia_render2d::sprite_sort_key(
+                    context.world,
+                    entity,
+                    sprite_renderer,
+                    quad.transform.position,
+                    &atlas,
+                    0,
+                );
+                consider(WorldViewPickOrder::Painter(sort_key), entity);
+            }
+        });
+}
+
+/// Where the render path places `entity`'s sprite, with the atlas its sort
+/// key names. `None` while the sprite or its atlas is unloaded: invisible
+/// content must not pick.
+fn place_sprite(
+    context: &WorldViewContext<'_>,
+    entity: Entity,
+    sprite_renderer: &SpriteRenderer,
+) -> Option<(SpriteQuad, Arc<TextureAtlas>)> {
+    let transform = *context.world.get_component::<GlobalTransform2D>(entity)?;
+    let sprite = resolve_pick_sprite(context, entity, sprite_renderer)?;
+    let atlas = resolve_world_view_asset(context.world, &sprite.atlas)?;
+    // Effective pivot follows the render path: the asset's baked pivot when
+    // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
+    let pivot = if sprite_renderer
+        .flags
+        .get(acacia_render2d::FLAG_USE_ASSET_PIVOT)
+    {
+        sprite.pivot
+    } else {
+        sprite_renderer.pivot
+    };
+    let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
+    let size = Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
+    Some((
+        SpriteQuad {
+            transform,
+            size,
+            pivot,
+        },
+        atlas,
+    ))
+}
+
+/// Resolve the effective, loaded sprite for picking, mirroring the render
+/// feature: an `Animator2D` frame override takes precedence over the renderer's
+/// authored sprite, and bare world handles fall back through the `AssetServer`'s
+/// canonical table / catalog. Returns `None` when the sprite is not loaded —
+/// invisible content must not pick, and the caller skips an unloaded atlas
+/// for the same reason.
+fn resolve_pick_sprite(
+    context: &WorldViewContext<'_>,
+    entity: Entity,
+    sprite_renderer: &SpriteRenderer,
+) -> Option<Arc<Sprite>> {
+    #[cfg(not(feature = "animation2d"))]
+    let _ = entity;
+    #[cfg(feature = "animation2d")]
+    let handle = context
+        .world
+        .get_component::<acacia_animation2d::Animator2D>(entity)
+        .and_then(|animator| animator.current_sprite())
+        .unwrap_or_else(|| sprite_renderer.sprite.clone());
+    #[cfg(not(feature = "animation2d"))]
+    let handle = sprite_renderer.sprite.clone();
+    resolve_world_view_asset(context.world, &handle)
+}
+
+/// Picks the sprites and world-space canvases of the 2D layer.
+struct SpritePicking;
+
+impl WorldViewExtension for SpritePicking {
+    fn pick_2d(
+        &self,
+        context: &WorldViewContext<'_>,
+        point: Vec2,
+    ) -> Option<(WorldViewPickOrder, Entity)> {
+        let mut best = None;
+        consider_sprites(context, point, &mut |key, entity| {
+            keep_world_view_hit(&mut best, key, entity)
+        });
+        for canvas in world_space_canvases(context.world, Active) {
+            if !context.entity_to_node.contains_key(&canvas.entity) {
+                continue;
+            }
+            let Some(transform) = canvas
+                .placement
+                .and_then(|entity| context.world.get_component::<GlobalTransform2D>(entity))
+            else {
+                continue;
+            };
+            // The UI draws a world-space canvas after the 2D pass.
+            if canvas2d_world_hit(point, &transform, canvas.world_size) {
+                keep_world_view_hit(
+                    &mut best,
+                    WorldViewPickOrder::Canvas(canvas.sort_order),
+                    canvas.entity,
+                );
+            }
+        }
+        best
+    }
+
+    fn sprite_at(&self, context: &WorldViewContext<'_>, point: Vec2) -> Option<Entity> {
+        let mut best = None;
+        consider_sprites(context, point, &mut |key, entity| {
+            keep_world_view_hit(&mut best, key, entity)
+        });
+        best.map(|(_, entity)| entity)
+    }
+
+    fn sprite_corners(&self, context: &WorldViewContext<'_>, entity: Entity) -> Option<[Vec2; 4]> {
+        let sprite_renderer = context.world.get_component::<SpriteRenderer>(entity)?;
+        let (quad, _) = place_sprite(context, entity, &sprite_renderer)?;
+        Some(quad.corners())
+    }
+}
+
+#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
+static SPRITE_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+    package: "acacia-rendering2d",
+    order: 50,
+    create: || Box::new(SpritePicking),
+};

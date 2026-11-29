@@ -115,7 +115,7 @@ fn play_publishes_the_directory_it_staged_the_payload_into() {
         .join("editor")
         .join(NATIVE_PAYLOAD_DIRECTORY);
 
-    let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
+    let mut backend = RuntimePlayBackend::new(&[]).with_user_paths(user_paths);
     backend
         .enter(&authored_world(), &project)
         .expect("entering play on a project declaring a bundle payload must succeed");

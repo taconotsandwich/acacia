@@ -3,7 +3,9 @@
 
 use acacia_ecs::{Active, World};
 use acacia_editor_runtime::camera_status::{CAMERA_DESCRIBERS, CameraDescriber, count};
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::Camera3D;
+
+use crate::projection;
 
 #[linkme::distributed_slice(CAMERA_DESCRIBERS)]
 static CAMERA3D: CameraDescriber = CameraDescriber {
@@ -24,39 +26,8 @@ fn describe(world: &World, width: u32, height: u32) -> Option<String> {
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{}",
         camera.priority,
-        projection(&camera.projection),
+        projection::status(&camera.projection),
         rect.width,
         rect.height
     ))
-}
-
-fn projection(projection: &Projection) -> String {
-    match projection {
-        Projection::Perspective {
-            fov_y,
-            aspect,
-            near,
-            far,
-        } => format!(
-            "Perspective fov {:.1} aspect {:.2} near {:.2} far {:.0}",
-            fov_y.to_degrees(),
-            aspect,
-            near,
-            far
-        ),
-        Projection::Orthographic {
-            left,
-            right,
-            bottom,
-            top,
-            near,
-            far,
-        } => format!(
-            "Orthographic {:.2}x{:.2} near {:.2} far {:.0}",
-            right - left,
-            top - bottom,
-            near,
-            far
-        ),
-    }
 }

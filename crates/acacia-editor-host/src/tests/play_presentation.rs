@@ -1,11 +1,11 @@
 use super::*;
 use crate::editor_events::EditorEvent;
-use crate::editor_events::tests::Recorder;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_play_backend::{Backend, session};
-use crate::viewport_contract::ViewportRenderer;
+use crate::test_support::editor_events::Recorder;
+use crate::test_support::world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
 use acacia_editor::play::PlaySessionState;
+use acacia_editor::test_play_backend::{Backend, session};
 
 fn controller(backend: Backend) -> PlayPresentation {
     controller_with(backend, &Rc::default())
@@ -14,9 +14,9 @@ fn controller(backend: Backend) -> PlayPresentation {
 fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentation {
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
-            viewport: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
-            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
         }),
         0,
     );
@@ -236,7 +236,7 @@ enabled = []
     let (_, logs) = acacia_console::LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         logs,
-        Some(Box::new(ViewportRenderer::new_without_gpu(1, 1))),
+        Some(Box::new(TestWorldView::new(1, 1))),
         &play.session.borrow(),
         Rc::new(crate::project_window::ProjectWindowCoordinator::from_current_process().unwrap()),
     );

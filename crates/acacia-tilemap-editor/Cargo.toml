@@ -26,24 +26,81 @@ routes = ["dep:linkme"]
 # Their handlers, for the editor host and the live editor.
 host = [
     "routes",
+    "dep:acacia-asset",
+    "dep:acacia-core",
     "dep:acacia-editor",
+    "dep:acacia-loader",
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap3d-authoring",
     "dep:base64",
+    "dep:glam",
     "dep:serde",
     "dep:serde_json",
 ]
+# What the package adds to the World View: its plugins, tilemap picking and
+# the tile assets a capture waits for. With the handlers, the tileset built
+# from a model's mesh nodes, read through the World View's app.
+world-view = [
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-loader",
+    "dep:acacia-mesh",
+    "dep:acacia-node",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/render-3d",
+    "dep:glam",
+    "dep:linkme",
+]
 
 [dependencies]
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
 base64 = { workspace = true, optional = true }
+glam = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+
+# The tests drive a live editor host with the package's editor code loaded,
+# through the fixtures the host's own tests use.
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-console = { path = "../acacia-console" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+# The package's components, which the editor app turns on in the component
+# manifest.
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-tilemap3d"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
+acacia-render3d = { path = "../acacia-render3d" }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d-authoring"] }
+base64.workspace = true
+glam.workspace = true
+linkme.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host", "world-view"]
 
 # The palette's assets compile only with the plugin that serves them, so the
 # routes alone do not build the editor.

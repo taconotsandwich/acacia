@@ -498,24 +498,6 @@ fn host_engine_packages_set_rejects_required_engine_package() {
 }
 
 #[test]
-fn host_ui_authoring_requires_ui_package() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("ui-package-boundary");
-    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let mut host = EditorFixture::with_session(session);
-
-    let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
-    );
-
-    let error = response.error.expect("UI authoring must be rejected");
-    assert_eq!(error.kind, EditorHostErrorKind::Validation);
-    assert!(error.message.contains("acacia-ui"));
-    assert!(!project_dir.join("assets/ui/hud.html").exists());
-}
-
-#[test]
 fn host_reports_missing_routes_and_bad_arguments() {
     let mut host = EditorFixture::new();
 

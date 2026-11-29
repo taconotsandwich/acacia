@@ -30,12 +30,6 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
 mod architecture;
 #[path = "asset_history.rs"]
 mod asset_history;
-mod camera_asset_fields;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-rendering3d"
-))]
-mod camera_renderers;
 #[path = "data_collections.rs"]
 mod data_collections;
 #[path = "editing.rs"]

@@ -27,7 +27,7 @@ explicit	breadth.acacia-audio-monitor-editor	Audio monitor editor unit breadth t
 explicit	breadth.acacia-audio-monitor-editor.doc	Audio monitor editor doctests	acacia-audio-monitor-editor	test|-p|acacia-audio-monitor-editor|--doc	doc:acacia_audio_monitor_editor	1200	none	none
 explicit	breadth.acacia-audio-session-editor	Audio session editor unit breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-session-editor.doc	Audio session editor doctests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--doc	doc:acacia_audio_session_editor	1200	none	none
-explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime|--test|integration	test:integration	1800	none	none
+explicit	breadth.acacia-audio-session-editor.integration	Audio session editor integration breadth tests	acacia-audio-session-editor	test|-p|acacia-audio-session-editor|--features|runtime,tweening|--test|integration	test:integration	1800	none	none
 explicit	breadth.acacia-audio-spatial-editor	Audio spatial editor unit breadth tests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--lib	lib	1200	none	none
 explicit	breadth.acacia-audio-spatial-editor.doc	Audio spatial editor doctests	acacia-audio-spatial-editor	test|-p|acacia-audio-spatial-editor|--doc	doc:acacia_audio_spatial_editor	1200	none	none
 explicit	breadth.acacia-editor-ui.doc	Editor UI doctests	acacia-editor-ui	test|-p|acacia-editor-ui|--doc	doc:acacia_editor_ui	1800	import-worker-managed-editor	dotnet-toolchain
@@ -76,9 +76,9 @@ variant	breadth.acacia-import-support.base	-	acacia-import-support	test|-p|acaci
 variant	breadth.acacia-import-support.sprite-texture	-	acacia-import-support	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	-	600	none	none
 variant	breadth.acacia-terrain.runtime	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|terrain3d,terrain2d	-	600	none	none
 default	-	-	acacia	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d,acacia-tweening	-	600	none	none
-default	-	-	acacia-acceptance	test|-p|acacia-acceptance|--features|import-worker-fixtures,shell-overlays,shell-panels	-	1200	acceptance-executables	dotnet-toolchain
-default	-	-	acacia-animation2d-editor	test|-p|acacia-animation2d-editor|--features|runtime	-	600	none	none
-default	-	-	acacia-animation3d-editor	test|-p|acacia-animation3d-editor|--features|runtime,host,graph,animation2d,shell	-	1200	import-worker-managed-editor	dotnet-toolchain
+default	-	-	acacia-acceptance	test|-p|acacia-acceptance|--features|import-worker-fixtures,shell-overlays,shell-panels,world-view-tests,world-view-rendering2d-tests,world-view-tilemap-tests,world-view-tilemap3d-tests,world-view-terrain2d-tests,world-view-navigation3d-tests,world-view-animation3d-tests,world-view-environment3d-tests,world-view-post-tests	-	1200	acceptance-executables	dotnet-toolchain
+default	-	-	acacia-animation2d-editor	test|-p|acacia-animation2d-editor|--features|runtime,world-view	-	600	none	none
+default	-	-	acacia-animation3d-editor	test|-p|acacia-animation3d-editor|--features|runtime,host,graph,animation2d,shell,world-view,rendering3d	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
 default	-	-	acacia-audio-ffi	test|-p|acacia-audio-ffi|--features|dimension-2d,dimension-3d	-	600	none	none
@@ -97,14 +97,15 @@ default	-	-	acacia-gpu	-	-	1200	none	gpu-adapter
 default	-	-	acacia-graph-editor	test|-p|acacia-graph-editor|--features|host,shell	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-import	test|-p|acacia-import|--features|import-worker-fixtures	-	1200	import-worker	none
 default	-	-	acacia-input	test|-p|acacia-input|--features|authoring,test-support	-	600	none	none
-default	-	-	acacia-input-editor	test|-p|acacia-input-editor|--features|runtime,host	-	600	none	none
+default	-	-	acacia-input-editor	test|-p|acacia-input-editor|--features|runtime,host,acacia-editor/import-worker-fixtures	-	600	import-worker	none
 default	-	-	acacia-light2d	-	-	1200	none	gpu-adapter
 default	-	-	acacia-loader	test|-p|acacia-loader|--features|authoring	-	600	none	none
 default	-	-	acacia-material	-	-	1200	none	gpu-adapter
 default	-	-	acacia-navigation	-	-	1200	none	none
-default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host	-	600	none	none
+default	-	-	acacia-navigation-core-editor	test|-p|acacia-navigation-core-editor|--features|runtime,host,world-view	-	600	none	none
 default	-	-	acacia-navigation2d	test|-p|acacia-navigation2d|--features|physics-2d	-	1200	none	none
 default	-	-	acacia-navigation3d	-	-	1200	none	none
+default	-	-	acacia-navigation3d-editor	test|-p|acacia-navigation3d-editor|--features|world-view	-	600	none	none
 default	-	-	acacia-navigation3d-ffi	test|-p|acacia-navigation3d-ffi|--features|test-fixtures	-	1200	none	none
 default	-	-	acacia-net	test|-p|acacia-net|--features|script-bridge	-	1200	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
@@ -115,9 +116,9 @@ default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
-default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,test-support	-	1200	none	gpu-adapter
-default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host	-	600	none	none
-default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime	-	600	none	none
+default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker-play-child	gpu-adapter
+default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host,world-view,tweening	-	600	none	none
+default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening	-	600	import-worker	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-script-time	test|-p|acacia-script-time|--all-features	-	1200	none	none
@@ -125,14 +126,16 @@ default	-	-	acacia-scripting-core	test|-p|acacia-scripting-core|--features|manag
 default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
-default	-	-	acacia-terrain-editor	test|-p|acacia-terrain-editor|--features|host	-	600	none	none
+default	-	-	acacia-terrain-editor	test|-p|acacia-terrain-editor|--features|host,world-view	-	600	none	none
 default	-	-	acacia-terrain3d-ffi	test|-p|acacia-terrain3d-ffi|--features|authoring	-	600	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|navigation-2d	-	600	none	none
-default	-	-	acacia-tilemap-editor	test|-p|acacia-tilemap-editor|--features|host	-	600	none	none
+default	-	-	acacia-tilemap-editor	test|-p|acacia-tilemap-editor|--features|host,world-view	-	1200	import-worker-managed-editor	dotnet-toolchain
+default	-	-	acacia-tilemap2d-editor	test|-p|acacia-tilemap2d-editor|--features|world-view	-	600	none	none
 default	-	-	acacia-timeline-editor	test|-p|acacia-timeline-editor|--features|shell	-	1200	import-worker-managed-editor	dotnet-toolchain
-default	-	-	acacia-tweening-editor	-	-	1200	import-worker	none
+default	-	-	acacia-tweening-editor	test|-p|acacia-tweening-editor|--features|host	-	1200	import-worker	none
+default	-	-	acacia-ui-editor	test|-p|acacia-ui-editor|--features|host,shell,runtime,world-view,rendering2d	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
-default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host	-	600	none	none
+default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host,world-view	-	600	none	none
 default	-	-	acacia-window-editor	test|-p|acacia-window-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
 default	-	-	acacia-particles2d	-	-	1200	none	none

@@ -39,21 +39,24 @@ const MANAGED_ROUTE_IDS: usize = 72;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
-const GROUP_LENGTHS: [(&str, usize); 22] = [
+const GROUP_LENGTHS: [(&str, usize); 25] = [
     ("headless", 3),
     ("application", 17),
     ("navigation", 1),
-    ("authoring", 1),
+    ("graph", 1),
     ("terrain2d", 8),
     ("authoring", 3),
-    ("tilemap3d", 2),
-    ("authoring", 1),
-    ("tilemap3d", 3),
+    ("tilemap3d", 6),
     ("build", 8),
     ("packages", 2),
     ("world_document", 10),
     ("launcher", 7),
-    ("assets", 40),
+    ("assets", 4),
+    ("ui", 1),
+    ("assets", 26),
+    ("ui", 6),
+    ("assets", 2),
+    ("tilemap3d", 1),
     ("undo", 11),
     ("world", 23),
     ("inspection", 18),

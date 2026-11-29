@@ -1,4 +1,6 @@
+use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -11,14 +13,13 @@ use acacia_editor::state::ConsoleEntry;
 use crate::background_work::BackgroundWorkCoordinator;
 use crate::document_workflow::DocumentWorkflow;
 use crate::editor_events::EditorEvents;
-use crate::editor_ui_documents::EditorUiDocuments;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
-use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 use crate::world_view::WorldViews;
+use crate::world_view::factory::create_headless_world_view;
 
 mod asset_import;
 mod asset_preview;
@@ -28,7 +29,6 @@ mod extensions;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod native_plugins;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod offscreen;
 mod overlays;
 mod package_routes;
@@ -63,7 +63,6 @@ pub struct EditorServices {
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
     pub(crate) agentic_stop: Cell<bool>,
     pub(crate) agentic_atomic: Cell<bool>,
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
@@ -72,14 +71,16 @@ pub struct EditorServices {
     render: RenderCoordinator,
     background: BackgroundWorkCoordinator,
     play_presentation: PlayPresentation,
+    #[cfg(any(test, feature = "test-support"))]
+    pub editor_events: Rc<EditorEvents>,
+    #[cfg(not(any(test, feature = "test-support")))]
     editor_events: Rc<EditorEvents>,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
-    editor_ui_documents: RefCell<EditorUiDocuments>,
+    presentation: crate::presentation::SessionPresentation,
     input_focus: RefCell<crate::input_focus::InputFocus>,
     input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
-    #[cfg(feature = "editor-package-acacia-graph")]
-    graph_surface: crate::graph_surface::GraphSurfaceState,
+    domains: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
@@ -132,25 +133,16 @@ impl EditorServices {
 
     pub fn headless(session: EditorSession) -> Result<Self, String> {
         let (_, logs) = acacia_console::LogCollector::channel();
-        let renderer = || {
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
-            {
-                ViewportRenderer::new_without_gpu(1, 1)
-            }
-            #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-            {
-                ViewportRenderer::new(1, 1)
-            }
-        };
+        let renderer = || create_headless_world_view(1, 1);
         let services = Self::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(session)),
             managed_editor: Rc::default(),
             dock: DockState::new(),
             world_views: Some(WorldViews {
-                viewport: Box::new(renderer()),
-                asset_preview: Box::new(renderer()),
-                game_view: Box::new(renderer()),
-                thumbnails: Box::new(renderer()),
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+                thumbnails: renderer(),
             }),
             logs,
         })?;
@@ -202,7 +194,6 @@ impl EditorServices {
             agentic_project: RefCell::default(),
             agentic_stop: Cell::new(false),
             agentic_atomic: Cell::new(false),
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
             offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
@@ -214,11 +205,10 @@ impl EditorServices {
             editor_events,
             viewport_input: Rc::default(),
             documents: RefCell::default(),
-            editor_ui_documents: RefCell::default(),
+            presentation: crate::presentation::SessionPresentation::new(),
             input_focus: RefCell::default(),
             input_refresh: RefCell::default(),
-            #[cfg(feature = "editor-package-acacia-graph")]
-            graph_surface: crate::graph_surface::GraphSurfaceState::new(),
+            domains: RefCell::default(),
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             pending_extension_reload: RefCell::default(),
@@ -297,6 +287,9 @@ impl EditorServices {
     /// Run the asset postprocessors with what an import changed. Call with
     /// no session borrow held.
     pub fn postprocess_assets(&self, changes: crate::import_watcher::ImportedAssetChanges) {
+        for hook in IMPORT_OBSERVERS {
+            (hook.changed)(self, &changes.changed_ids(), &changes.removed_ids());
+        }
         self.editor_events
             .postprocess_assets(changes, &self.session);
     }
@@ -372,19 +365,8 @@ impl EditorServices {
         &self,
         action: acacia_editor_protocol::routes::LightingBakeAction,
     ) -> Result<acacia_editor::session::EditorJobId, String> {
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        {
-            self.background.start_lighting_bake(
-                &mut self.session.borrow_mut(),
-                &self.render,
-                action,
-            )
-        }
-        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-        {
-            let _ = action;
-            Err("Enable the rendering3d package before baking lighting.".into())
-        }
+        self.background
+            .start_lighting_bake(&mut self.session.borrow_mut(), &self.render, action)
     }
 
     pub fn background(&self) -> &BackgroundWorkCoordinator {
@@ -399,9 +381,8 @@ impl EditorServices {
     pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
         &self.documents
     }
-    /// The UI documents editor windows have loaded from the open project.
-    pub fn editor_ui_documents(&self) -> &RefCell<EditorUiDocuments> {
-        &self.editor_ui_documents
+    pub(crate) fn presentation(&self) -> &crate::presentation::SessionPresentation {
+        &self.presentation
     }
     pub fn input_focus(&self) -> &RefCell<crate::input_focus::InputFocus> {
         &self.input_focus
@@ -487,9 +468,14 @@ impl EditorServices {
     pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
         std::mem::take(&mut *self.input_refresh.borrow_mut())
     }
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {
-        &self.graph_surface
+    pub fn domain<T: Default + 'static>(&self) -> Rc<T> {
+        let mut domains = self.domains.borrow_mut();
+        let value = domains
+            .entry(TypeId::of::<T>())
+            .or_insert_with(|| Rc::new(T::default()));
+        Rc::clone(value)
+            .downcast::<T>()
+            .unwrap_or_else(|_| unreachable!("service domain key identifies its type"))
     }
 
     /// Stop event dispatch before calling this. It cancels background work and
@@ -518,6 +504,13 @@ impl EditorServices {
         self.render.shutdown();
     }
 }
+
+pub struct ImportObserver {
+    pub changed: fn(&EditorServices, &[acacia_core::AssetId], &[acacia_core::AssetId]),
+}
+
+#[linkme::distributed_slice]
+pub static IMPORT_OBSERVERS: [ImportObserver];
 
 impl Drop for EditorServices {
     fn drop(&mut self) {

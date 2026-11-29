@@ -18,6 +18,7 @@ runtime = ["dep:acacia-editor-runtime"]
 routes = ["dep:acacia-editor-protocol"]
 host = [
     "routes",
+    "acacia-graph-editor?/host",
     "dep:acacia-editor",
     "dep:acacia-asset",
     "dep:acacia-import",
@@ -30,14 +31,16 @@ host = [
     "acacia-animation3d/authoring",
 ]
 graph = [
-    "acacia-editor?/editor-package-acacia-graph",
-    "acacia-editor-ui?/editor-package-acacia-graph",
+    "dep:acacia-graph-editor",
     "dep:acacia-graph",
     "acacia-animation3d/graph-authoring",
 ]
+# What the package adds to the World View: its plugin and the imported clips,
+# skeletons, skins and morph targets it hydrates. With `rendering3d`, the
+# plugin also drives skinned and morphed 3D renderers.
+world-view = ["dep:acacia-editor-host"]
+rendering3d = ["world-view", "acacia-animation3d/runtime-render"]
 animation2d = [
-    "acacia-editor?/editor-package-acacia-animation2d",
-    "acacia-editor-ui?/editor-package-acacia-animation2d",
     "dep:acacia-animation2d",
 ]
 shell = [
@@ -45,8 +48,6 @@ shell = [
     "dep:acacia-editor-host",
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
-    "acacia-editor-ui/editor-package-acacia-editor",
-    "acacia-editor-ui/editor-package-acacia-animation3d",
     "dep:acacia-ui",
     "dep:acacia-ui-api",
     "dep:acacia-ui-controls",
@@ -54,6 +55,7 @@ shell = [
 ]
 
 [dependencies]
+acacia-graph-editor = {path = "../acacia-graph-editor", default-features = false, optional = true}
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
 acacia-app = { path = "../acacia-app" }
@@ -61,11 +63,11 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = 
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -87,8 +89,8 @@ uuid.workspace = true
 [dev-dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", features = ["authoring"] }
 acacia-console = { path = "../acacia-console" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-animation3d", "test-support", "import-worker-fixtures"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-editor", "editor-package-acacia-animation3d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

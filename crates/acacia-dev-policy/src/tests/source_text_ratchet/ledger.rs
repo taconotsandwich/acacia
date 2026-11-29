@@ -59,38 +59,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
     ),
     (
-        "crates/acacia-editor-host/src/tests/viewport/canvas_picking.rs",
-        "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/drawing/mod.rs",
-        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/gizmo.rs",
-        "viewport::tests::gizmo::picking2d_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/guides/mod.rs",
-        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/world_loading/mod.rs",
-        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
-        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
-    ),
-    (
         "crates/acacia-editor/src/tests/host/descriptors.rs",
         "host::tests::descriptors::command_host_values_are_split_from_snapshot_values",
     ),
@@ -272,7 +240,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_import_features_are_declared_and_editor_forwarded",
+        "tests::catalog_import_features_are_declared_and_editor_app_forwarded",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -288,11 +256,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_runtime_features_forward_catalog_runtime_features",
+        "tests::editor_app_forwards_catalog_features_to_runtime_and_manifest",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -301,6 +265,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::import_features_follow_catalog_dependencies",
+    ),
+    (
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
+        "tests::play_child_features_forward_catalog_runtime_features",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -341,6 +309,58 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-node/src/tests/plugin/ownership.rs",
         "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/canvas_picking.rs",
+        "viewport::test_support::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/drawing/mod.rs",
+        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
+        "viewport::test_support::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
+        "viewport::test_support::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/guides/mod.rs",
+        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport/world_loading/mod.rs",
+        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
+    ),
+    (
+        "crates/acacia-rendering-editor/src/tests/viewport_world/app/mod.rs",
+        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
+    ),
+    (
+        "crates/acacia-rendering2d-editor/src/tests/world_view/geometry.rs",
+        "world_view::geometry::tests::sprite_geometry_is_split_from_picker_orchestration",
+    ),
+    (
+        "crates/acacia-rendering2d-editor/src/tests/world_view/stages.rs",
+        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/primitive_meshes.rs",
+        "primitive_meshes::tests::primitive_mesh_creation_is_owned_by_the_package_editor",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/guides.rs",
+        "world_view::guides::tests::guide_3d_helpers_are_owned_by_the_package_guides",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/stages.rs",
+        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
+    ),
+    (
+        "crates/acacia-rendering3d-editor/src/tests/world_view/view.rs",
+        "world_view::view::tests::mesh_and_material_hydration_is_owned_by_the_package_view",
     ),
     (
         "crates/acacia-runtime/src/tests/render_2d.rs",
@@ -405,6 +425,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
+    ),
+    (
+        "crates/acacia-tilemap2d-editor/src/tests/world_view/geometry.rs",
+        "world_view::geometry::tests::tile_geometry_is_split_from_picker_orchestration",
     ),
     (
         "crates/acacia-timeline-editor/src/tests/project/structure.rs",

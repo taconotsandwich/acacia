@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
+use crate::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_editor::state::AssetEntry;
-use acacia_editor_host::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
 
@@ -315,7 +315,7 @@ impl Graph {
                 UiCollectionRow::new("preview")
                     .text(
                         "path",
-                        acacia_editor_host::graph_projection::graph_wire_segment(start, end),
+                        crate::graph_projection::graph_wire_segment(start, end),
                     )
                     .number("stroke", 2.0 / panel.zoom as f64),
             );

@@ -1,7 +1,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenameKind {
     Node,
-    UiElement,
+    AssetElement,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,12 +28,12 @@ impl RenameSession {
         })
     }
 
-    pub fn ui_element<'a>(
+    pub fn asset_element<'a>(
         snapshot: &'a crate::state::EditorPanelSnapshot,
         asset: &str,
     ) -> Option<&'a Self> {
         snapshot.presentation.rename.as_ref().filter(|edit| {
-            edit.kind == RenameKind::UiElement
+            edit.kind == RenameKind::AssetElement
                 && edit.project == snapshot.project_path
                 && edit.document == asset
         })

@@ -1,3 +1,6 @@
+use crate::graph_surface::GraphSurfaceState;
+use crate::session::GraphEditing;
+use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionId, UiEventId, UiEventPhase};
@@ -57,6 +60,7 @@ impl Graph {
                 == session
                     .read()
                     .snapshot
+                    .graph_panel()
                     .graph_editor
                     .as_ref()
                     .map(|graph| graph.asset_id)
@@ -77,11 +81,17 @@ impl Graph {
         session.with_services(move |services| {
             let mut session = services.session().borrow_mut();
             let result = match name {
-                "copy" => session.copy_graph_selection(),
-                "duplicate" => services.graph_surface().duplicate(&mut session),
+                "copy" => session.graphs_mut().copy_graph_selection(),
+                "duplicate" => services
+                    .domain::<GraphSurfaceState>()
+                    .duplicate(&mut session),
                 _ => {
-                    let view = session.graph_snapshot().ok_or("No graph is selected")?.view;
-                    services.graph_surface().paste_at(
+                    let view = session
+                        .graphs()
+                        .graph_snapshot()
+                        .ok_or("No graph is selected")?
+                        .view;
+                    services.domain::<GraphSurfaceState>().paste_at(
                         &mut session,
                         [
                             (center[0] - view.pan[0]) / view.zoom,

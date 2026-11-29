@@ -12,8 +12,6 @@ pub mod dock {
     pub mod registry;
     pub mod solve;
 }
-#[cfg(feature = "editor-package-acacia-graph")]
-pub mod graph_authoring;
 mod history;
 pub mod host;
 pub mod material_fields;
@@ -28,11 +26,10 @@ pub mod recent;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
-#[cfg(feature = "editor-package-acacia-tweening")]
-pub mod tween_preview;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_play_backend;
 pub use acacia_editor_theme as theme;
-pub mod ui_document;
-pub mod ui_style_properties;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

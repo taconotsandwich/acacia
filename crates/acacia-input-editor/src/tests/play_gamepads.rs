@@ -4,10 +4,10 @@ use std::sync::{Arc, Mutex};
 use super::*;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::play::PlayInput;
+use acacia_editor::test_play_backend::{Backend, session};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::services_for_session;
 use acacia_editor_host::input_focus::InputContext;
-use acacia_editor_host::test_play_backend::{Backend, session};
 
 /// Gamepads a test holds in its hand: what they do is what the test queued.
 /// A clone is the same pads; the one the editor reads sees the devices as

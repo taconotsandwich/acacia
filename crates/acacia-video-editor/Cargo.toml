@@ -12,12 +12,16 @@ runtime = ["dep:acacia-editor-runtime"]
 # The asset browser's poster thumbnails and the inspector's clip metadata,
 # which the editor and its CLI link.
 host = ["dep:acacia-editor", "dep:acacia-video-ffmpeg", "dep:image"]
+# The video plugin and project root in the editor host's World View, with
+# the UI playback and audio routing the World View plays.
+world-view = ["dep:acacia-editor-host", "acacia-video/ui", "acacia-video/audio"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-video"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-video"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", default-features = false }
 # The inspector and the thumbnails preview whatever is in the project,
 # including media no engine backend plays. Editor-only, and no game reaches it.

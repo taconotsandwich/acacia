@@ -1,0 +1,86 @@
+[package]
+name = "acacia-ui-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+host = ["dep:acacia-editor", "dep:acacia-import", "dep:acacia-project"]
+shell = ["host", "dep:acacia-editor-ui", "dep:acacia-editor-host", "dep:acacia-ui", "dep:acacia-window"]
+# What the package adds to the World View: its plugin and paint features,
+# canvas guides, element picking and highlight, and the UI document preview.
+world-view = [
+    "host",
+    "dep:acacia-editor-host",
+    "dep:acacia-app",
+    "dep:acacia-ecs",
+    "dep:acacia-loader",
+    "dep:acacia-node",
+    "dep:acacia-render",
+    "dep:acacia-ui",
+    "dep:acacia-ui-paint",
+    "dep:glam",
+]
+# The Camera2D and World2D preview canvases and the 2D canvas guides, which
+# need the Rendering2D package.
+rendering2d = ["world-view"]
+# The canvases a play session mirrors to the Game View and the documents they
+# load at Play entry.
+runtime = [
+    "dep:acacia-editor-runtime",
+    "dep:acacia-editor-play",
+    "dep:acacia-asset",
+    "dep:acacia-ecs",
+    "dep:acacia-loader",
+    "dep:acacia-ui",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-editor-play = { path = "../acacia-editor-play", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+glam = { workspace = true, optional = true }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"], optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-style = { path = "../acacia-ui-style" }
+linkme.workspace = true
+quick-xml = "=0.42.0"
+thiserror.workspace = true
+uuid.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+tempfile.workspace = true
+toml_edit.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]

@@ -2,11 +2,12 @@
 //! package editor: the Shader Graph schema reaches the session through the
 //! extension load, and its connection rule and validation run in its code.
 
+use acacia_graph_editor::session::GraphEditing;
 use std::{path::Path, rc::Rc};
 
-use acacia_editor::graph_authoring::GraphImportState;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{DiagnosticSeverity, GraphElementId, GraphNode};
+use acacia_graph_editor::graph_authoring::GraphImportState;
 
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
@@ -40,7 +41,7 @@ pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSessio
 }
 
 pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
-    let (result, outcome) = session.create_graph_node(kind, 0.0, 0.0);
+    let (result, outcome) = session.graphs_mut().create_graph_node(kind, 0.0, 0.0);
     assert!(result.is_success(), "{}", result.message);
     let id = outcome
         .unwrap()
@@ -52,6 +53,7 @@ pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
         })
         .unwrap();
     session
+        .graphs()
         .graph_snapshot()
         .unwrap()
         .document
@@ -78,15 +80,18 @@ fn the_linked_graph_editor_authors_shader_graphs() {
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
-        let templates = session.graph_templates();
+        let templates = session.graphs().graph_templates();
         let shader = templates
             .iter()
             .find(|template| template.key == TEMPLATE)
             .unwrap();
         assert_eq!(shader.label, "Shader Graph");
-        let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
+        let created = session.create_and_select_asset(AssetCreation::Template {
+            kind: "graph",
+            template: TEMPLATE,
+        });
         assert!(created.is_success(), "{}", created.message);
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         assert_eq!(snapshot.document.domain.key.as_str(), "acacia.shader");
         assert!(snapshot.source_path.ends_with("ShaderGraph.acaciadata"));
         assert_eq!(snapshot.import_state, GraphImportState::Imported);
@@ -98,6 +103,7 @@ fn the_linked_graph_editor_authors_shader_graphs() {
         );
         assert!(
             session
+                .graphs()
                 .graph_node_create_options()
                 .iter()
                 .any(|option| { option.kind == "acacia.shader.node.add" && option.label == "Add" })
@@ -121,17 +127,23 @@ fn the_linked_graph_editor_authors_shader_graphs() {
             port(&unlit, "acacia.shader.port.unlit.alpha"),
         ];
         assert_eq!(
-            session.graph_connectable_ports(&vec3_value, &candidates),
+            session
+                .graphs()
+                .graph_connectable_ports(&vec3_value, &candidates),
             candidates[..2]
         );
-        let (connected, _) = session.connect_graph_ports(&vec3_value, &candidates[0]);
+        let (connected, _) = session
+            .graphs_mut()
+            .connect_graph_ports(&vec3_value, &candidates[0]);
         assert!(connected.is_success(), "{}", connected.message);
         let uv_value = port(&uv, "acacia.shader.port.vertex_uv.value");
-        let (refused, _) = session.connect_graph_ports(&uv_value, &candidates[3]);
+        let (refused, _) = session
+            .graphs_mut()
+            .connect_graph_ports(&uv_value, &candidates[3]);
         assert!(!refused.is_success());
 
         create(&mut session, "acacia.shader.node.output.unlit");
-        let snapshot = session.graph_snapshot().unwrap();
+        let snapshot = session.graphs().graph_snapshot().unwrap();
         assert!(matches!(snapshot.import_state, GraphImportState::Failed(_)));
         assert!(snapshot.diagnostics.iter().any(|diagnostic| {
             diagnostic.severity == DiagnosticSeverity::Error
@@ -140,12 +152,25 @@ fn the_linked_graph_editor_authors_shader_graphs() {
     }
 
     install_linked_editors(&services, &project, &[]);
-    assert!(services.session().borrow().graph_templates().is_empty());
+    assert!(
+        services
+            .session()
+            .borrow()
+            .graphs()
+            .graph_templates()
+            .is_empty()
+    );
     services.shutdown_with_host();
 }
 
 fn node_count(session: &EditorSession) -> usize {
-    session.graph_snapshot().unwrap().document.nodes.len()
+    session
+        .graphs()
+        .graph_snapshot()
+        .unwrap()
+        .document
+        .nodes
+        .len()
 }
 
 /// A folder arriving under assets makes the watcher rescan the project, and
@@ -159,7 +184,10 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
-        let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
+        let created = session.create_and_select_asset(AssetCreation::Template {
+            kind: "graph",
+            template: TEMPLATE,
+        });
         assert!(created.is_success(), "{}", created.message);
         let mut watcher = build_import_watcher(&session).unwrap();
         let nodes = node_count(&session);

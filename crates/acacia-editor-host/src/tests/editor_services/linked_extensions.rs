@@ -21,7 +21,6 @@ extern crate acacia_package_editor_fixture;
 /// The plugin name this crate's linked declarations carry.
 const PLUGIN: &str = "acacia_editor_host";
 const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
-const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
 const STAMP: &str = "fixture-package.stamp";
 const STAMP_ICON: &str = "package://fixture-package/icons/stamp.png";
 const COMMAND: &str = "menu:Linked Fixture/Record";
@@ -185,60 +184,6 @@ fn a_project_whose_packages_have_no_editor_crates_runs_no_package_editors() {
         "{:?}",
         snapshot.console_entries
     );
-}
-
-#[test]
-fn a_package_document_loads_only_while_its_package_editor_runs() {
-    let project = tempfile::tempdir().unwrap();
-    let services = services(project.path());
-    install(&services, project.path(), &[]);
-    let error = services
-        .load_window_document(FIXTURE_DOCUMENT, None)
-        .err()
-        .unwrap();
-    assert!(error.contains("No package editor"), "{error}");
-
-    let wanted = BTreeSet::from([FIXTURE_PLUGIN.to_owned()]);
-    let (active, missing) =
-        super::linked_plugins(wanted, &services.linked_editor.as_ref().unwrap().plugins());
-    assert!(
-        missing.is_empty(),
-        "the linked asset-only package is available: {missing:?}"
-    );
-    let active: Vec<_> = active.iter().map(String::as_str).collect();
-    install(&services, project.path(), &active);
-    let (id, _) = services
-        .load_window_document(FIXTURE_DOCUMENT, None)
-        .unwrap()
-        .unwrap();
-    assert_eq!(id, acacia_core::AssetId::from_stable_name(FIXTURE_DOCUMENT));
-    assert!(
-        services
-            .load_window_document(FIXTURE_DOCUMENT, Some((id, 0)))
-            .unwrap()
-            .is_none()
-    );
-    for missing in [
-        "package://fixture-package/missing.html",
-        "package://another-package/panel.html",
-    ] {
-        let error = services.load_window_document(missing, None).err().unwrap();
-        assert!(error.contains("No package editor"), "{missing}: {error}");
-    }
-
-    install(&services, project.path(), &[PLUGIN]);
-    assert!(
-        services
-            .load_window_document(FIXTURE_DOCUMENT, None)
-            .is_err()
-    );
-    assert!(
-        services
-            .load_window_document(FIXTURE_DOCUMENT, Some((id, 0)))
-            .is_err(),
-        "an unchanged document still requires its package to be enabled"
-    );
-    services.shutdown_with_host();
 }
 
 #[test]

@@ -4,7 +4,28 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+world-view = ["dep:acacia-binary", "dep:acacia-ecs", "dep:acacia-node", "dep:glam", "dep:uuid"]
+import-fixtures = ["dep:acacia-asset", "dep:toml"]
+ui-fixtures = ["dep:acacia-ui", "dep:acacia-ui-compiler", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-loader", "dep:acacia-window"]
+rendering2d-fixtures = ["dep:acacia-core", "dep:acacia-loader", "dep:acacia-render2d", "dep:glam"]
+tilemap-fixtures = ["rendering2d-fixtures", "dep:acacia-tilemap"]
+
 [dependencies]
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-node = { path = "../acacia-node", optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
+glam = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
 
 [lints]
 workspace = true

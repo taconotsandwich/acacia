@@ -124,36 +124,36 @@ isolation-physics2d-ffi-build:
 isolation-physics3d-ffi-build:
     cargo build -p acacia-physics3d-ffi --locked
 
-# editor-runtime 2D-only physics check
+# editor Play runtime 2D-only physics check, as the play child composes it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-2d-check:
-    cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics2d --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics2d --locked
 
-# editor-runtime 3D-only physics check
+# editor Play runtime 3D-only physics check, as the play child composes it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-3d-check:
-    cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics3d --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics3d --locked
 
-# editor-runtime render-only check
+# editor Play runtime render-only check, as the play child composes it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-render-check:
-    cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-rendering --locked
 
-# editor-runtime editor-only lint
+# editor-runtime lint without any package
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-runtime-editor-only-lint:
-    cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --locked -- -D warnings
 
-# editor and importer lint, tests included, in the editor-only build; the
-# editor runtime's tests need packages that build leaves out
+# editor and importer lint, tests included, with the importer features of the
+# editor-only build: the editor package requires the UI package
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-only-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-only-lint:
-    cargo clippy --no-deps -p acacia-editor -p acacia-import --all-targets --no-default-features --features acacia-editor/editor-package-acacia-editor --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-editor -p acacia-import --all-targets --no-default-features --features acacia-import/acacia-ui --locked -- -D warnings
 
 # editor-shell render-only check
 [private, group("feature-isolation")]
@@ -357,13 +357,13 @@ isolation-audio-wasm-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-cli-lint:
-    cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --locked -- -D warnings
 
 # editor host lint with the features the editor UI's scripts and their tests give it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-ui-lint:
-    cargo clippy --no-deps -p acacia-editor-host -p acacia-timeline-editor --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-editor-host -p acacia-timeline-editor --all-targets --no-default-features --features acacia-editor-host/test-support --locked -- -D warnings
 
 # scripting core default-feature lint
 [private, group("feature-isolation")]

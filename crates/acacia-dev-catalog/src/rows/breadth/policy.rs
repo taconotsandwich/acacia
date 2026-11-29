@@ -26,7 +26,6 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
     "breadth.acacia-navigation2d-editor",
     "breadth.acacia-navigation3d-editor",
     "breadth.acacia-physics2d-editor",
-    "breadth.acacia-tilemap2d-editor",
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

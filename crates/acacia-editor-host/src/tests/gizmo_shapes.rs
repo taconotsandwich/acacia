@@ -26,7 +26,7 @@ fn a_wire_disc_is_a_closed_circle_facing_its_normal() {
         "kind": "wireDisc", "center": [1.0, 2.0, 3.0], "normal": [0.0, 0.0, 2.0],
         "radius": 0.5, "color": RED,
     }));
-    assert_eq!(frame.lines.len(), gizmo_geometry::CIRCLE_SEGMENTS);
+    assert_eq!(frame.lines.len(), geometry::CIRCLE_SEGMENTS);
     for end in ends(&frame) {
         assert!((end.z - 3.0).abs() < 1e-5, "{end} leaves the disc's plane");
         assert!((end.distance(Vec3::new(1.0, 2.0, 3.0)) - 0.5).abs() < 1e-5);

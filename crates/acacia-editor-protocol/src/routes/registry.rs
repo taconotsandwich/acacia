@@ -148,24 +148,26 @@ fn split_before(routes: RouteSlice, api: &str) -> (RouteSlice, RouteSlice) {
 }
 
 pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyLock::new(|| {
-    // The authoring group comes in three pieces: the terrain2d package
-    // group registers at 22 and the tilemap3d ones at 25 and 27, which
-    // keeps every route where the schema has always listed it.
-    let (authoring_head, authoring_rest) =
-        split_before(authoring::ROUTES, api::AUTHORING_EDITOR_TOOLS_SET_ACTIVE);
-    let (authoring_middle, authoring_tail) =
-        split_before(authoring_rest, api::TILESET3D_FROM_SELECTED_MODEL);
+    // Package authoring groups register at 20, 22 and 25, preserving their
+    // positions around the editor tool routes, and the tilemap3d asset group
+    // at 75, after the asset editing routes.
+    let (assets_head, assets_rest) = split_before(
+        assets::ROUTES,
+        api::ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP,
+    );
+    let (assets_middle, assets_tail) =
+        split_before(assets_rest, api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
     let mut groups = vec![
         (0, headless::ROUTES),
         (10, application::ROUTES),
-        (20, authoring_head),
-        (24, authoring_middle),
-        (26, authoring_tail),
+        (24, authoring::ROUTES),
         (30, build::ROUTES),
         (40, packages::ROUTES),
         (50, world_document::ROUTES),
         (60, launcher::ROUTES),
-        (70, assets::ROUTES),
+        (70, assets_head),
+        (72, assets_middle),
+        (74, assets_tail),
         (80, undo::ROUTES),
         (90, world::ROUTES),
         (100, inspection::ROUTES),

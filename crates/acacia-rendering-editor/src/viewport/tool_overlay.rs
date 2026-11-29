@@ -1,0 +1,249 @@
+use std::f32::consts::TAU;
+
+use acacia_core::AssetId;
+use acacia_editor_host::world_view::view_3d::WorldView3d;
+use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue};
+use glam::{Mat4, Vec3};
+
+use super::assets::read_imported_output;
+use super::drawing::{OverlayMarks, project_world_point_exact};
+use super::{ViewportRenderer, WorldViewImportStore};
+use acacia_editor_host::viewport_contract::{ToolShape, ToolView};
+
+/// The segments a screen disc is filled with.
+const DISC_SEGMENTS: usize = 24;
+
+/// The triangles of an imported mesh a tool draws.
+pub(super) struct ToolMesh {
+    positions: Vec<Vec3>,
+    indices: Vec<u32>,
+}
+
+impl ViewportRenderer {
+    /// The world ray (origin, normalized direction) through render-buffer
+    /// pixel `(x, y)`, from the camera the view draws its 3D world from.
+    pub fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        let (origin, direction) = self.camera_ray(x, y);
+        (origin.to_array(), direction.to_array())
+    }
+
+    /// The render-buffer pixel a world point draws at, while it is in front of
+    /// the camera.
+    pub fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
+        let view_proj = self.editor_view_projection_3d();
+        self.project_to_screen(Vec3::from_array(world), view_proj)
+            .map(|(x, y)| [x, y])
+    }
+
+    /// Replace the shapes the active editor tool draws in the view.
+    pub fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
+        self.tool_shapes = shapes;
+    }
+
+    /// The view the active editor tool draws for: the scene view's world
+    /// view-projection and its size in logical pixels.
+    pub fn tool_view(&self) -> ToolView {
+        let scale = self.scale_factor.max(f64::EPSILON);
+        ToolView {
+            view_projection: self.editor_view_projection_3d().to_cols_array(),
+            size: [
+                (f64::from(self.width) / scale) as f32,
+                (f64::from(self.height) / scale) as f32,
+            ],
+        }
+    }
+
+    /// Paint the tool's overlay shapes, in the order it drew them.
+    pub(super) fn draw_tool_shapes(&self, marks: &mut OverlayMarks) {
+        if self.tool_shapes.is_empty() {
+            return;
+        }
+        let view_proj = self.editor_view_projection_3d();
+        let (width, height) = (self.width.max(1) as f32, self.height.max(1) as f32);
+        let screen =
+            |point: [f32; 3]| project_world_point_exact(point.into(), view_proj, width, height);
+        let scale = self.scale_factor as f32;
+        for shape in &self.tool_shapes {
+            match *shape {
+                ToolShape::Line {
+                    from,
+                    to,
+                    color,
+                    overlay: true,
+                } => line(marks, screen(from), screen(to), color),
+                ToolShape::Triangle {
+                    a,
+                    b,
+                    c,
+                    color,
+                    overlay: true,
+                } => {
+                    if let (Some(a), Some(b), Some(c)) = (screen(a), screen(b), screen(c)) {
+                        marks.triangle([a, b, c], rgba(color));
+                    }
+                }
+                ToolShape::WireBox {
+                    center,
+                    size,
+                    color,
+                    overlay: true,
+                } => {
+                    for [from, to] in box_edges(center, size) {
+                        line(marks, screen(from), screen(to), color);
+                    }
+                }
+                ToolShape::ScreenSquare { at, pixels, color } => {
+                    if let Some([x, y]) = screen(at) {
+                        let half = pixels * scale * 0.5;
+                        let corners = [
+                            [x - half, y - half],
+                            [x + half, y - half],
+                            [x + half, y + half],
+                            [x - half, y + half],
+                        ];
+                        marks.triangle([corners[0], corners[1], corners[2]], rgba(color));
+                        marks.triangle([corners[0], corners[2], corners[3]], rgba(color));
+                    }
+                }
+                ToolShape::ScreenDisc { at, pixels, color } => {
+                    if let Some(centre) = screen(at) {
+                        let radius = pixels * scale * 0.5;
+                        let rim = |index: usize| {
+                            let angle = index as f32 / DISC_SEGMENTS as f32 * TAU;
+                            [
+                                centre[0] + radius * angle.cos(),
+                                centre[1] + radius * angle.sin(),
+                            ]
+                        };
+                        for index in 0..DISC_SEGMENTS {
+                            marks.triangle(
+                                [centre, rim(index), rim((index + 1) % DISC_SEGMENTS)],
+                                rgba(color),
+                            );
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Queue the tool's depth-tested shapes and meshes for the editor frame
+    /// about to render. The queue is cleared after each frame.
+    pub(super) fn queue_tool_shapes(&mut self) {
+        let Self {
+            app,
+            tool_shapes,
+            tool_meshes,
+            import_store,
+            view_3d,
+            ..
+        } = self;
+        if tool_shapes.is_empty() {
+            return;
+        }
+        let Some(queue) = app.world.get_resource_mut::<ImmediateDrawQueue>() else {
+            return;
+        };
+        let layer = ImmediateDrawLayer::DepthTested;
+        for shape in tool_shapes.iter() {
+            match *shape {
+                ToolShape::Line {
+                    from,
+                    to,
+                    color,
+                    overlay: false,
+                } => queue.push_line_to(layer, from, to, color),
+                ToolShape::Triangle {
+                    a,
+                    b,
+                    c,
+                    color,
+                    overlay: false,
+                } => queue.push_triangle_to(layer, a, b, c, color),
+                ToolShape::WireBox {
+                    center,
+                    size,
+                    color,
+                    overlay: false,
+                } => {
+                    let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
+                    queue.push_wire_box_to(
+                        layer,
+                        (center - half).to_array(),
+                        (center + half).to_array(),
+                        color,
+                    );
+                }
+                ToolShape::Mesh { mesh, world, tint } => {
+                    let cached = tool_meshes.entry(mesh).or_insert_with(|| {
+                        read_tool_mesh(view_3d.as_deref(), import_store.as_ref(), mesh)
+                    });
+                    let Some(mesh) = cached else {
+                        continue;
+                    };
+                    let world = Mat4::from_cols_array(&world);
+                    let corner = |index: u32| {
+                        let position = mesh.positions.get(index as usize)?;
+                        Some(world.transform_point3(*position).to_array())
+                    };
+                    for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
+                        if let (Some(a), Some(b), Some(c)) = (corner(a), corner(b), corner(c)) {
+                            queue.push_triangle_to(layer, a, b, c, tint);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Forget the meshes tools drew that `changed` replaced or `removed`
+    /// took away.
+    pub(super) fn forget_tool_meshes(&mut self, changed: &[AssetId], removed: &[AssetId]) {
+        for id in changed.iter().chain(removed) {
+            self.tool_meshes.remove(id);
+        }
+    }
+}
+
+fn read_tool_mesh(
+    view: Option<&dyn WorldView3d>,
+    store: Option<&WorldViewImportStore>,
+    id: AssetId,
+) -> Option<ToolMesh> {
+    let bytes = read_imported_output(store?, id).ok()??;
+    let (positions, indices) = view?.decode_mesh(&bytes, id)?;
+    Some(ToolMesh { positions, indices })
+}
+
+fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, color: [f32; 4]) {
+    if let (Some(from), Some(to)) = (from, to) {
+        let pixel = |point: [f32; 2]| (point[0].round() as i32, point[1].round() as i32);
+        marks.line(pixel(from), pixel(to), rgba(color));
+    }
+}
+
+fn rgba(color: [f32; 4]) -> [u8; 4] {
+    color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// The twelve edges of the box `size` across around `center`.
+fn box_edges(center: [f32; 3], size: [f32; 3]) -> [[[f32; 3]; 2]; 12] {
+    let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
+    let corner = |index: usize| {
+        let sign = |bit: usize| if index & bit == 0 { -1.0 } else { 1.0 };
+        (center + half * Vec3::new(sign(1), sign(2), sign(4))).to_array()
+    };
+    let mut edges = [[[0.0; 3]; 2]; 12];
+    let mut next = 0;
+    for from in 0..8 {
+        for bit in [1, 2, 4] {
+            if from & bit == 0 {
+                edges[next] = [corner(from), corner(from | bit)];
+                next += 1;
+            }
+        }
+    }
+    edges
+}

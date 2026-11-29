@@ -1,0 +1,54 @@
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+use glam::Vec2;
+
+/// Loaded `TextureAtlas` handle. Picking never touches the atlas, but
+/// sprites need their `atlas` field resolvable for the render-parity skip
+/// check to pass, and tilesets carry one too.
+pub fn loaded_atlas_2d() -> Handle<acacia_render2d::TextureAtlas> {
+    let atlas = acacia_render2d::TextureAtlas {
+        width: 256,
+        height: 256,
+        ..Default::default()
+    };
+    let h = Handle::<acacia_render2d::TextureAtlas>::new(AssetId::new());
+    h.set_loading();
+    h.set_loaded(atlas);
+    h
+}
+
+/// Loaded sprite handle: a `size_px` × `size_px` rect at the given `ppu`
+/// and `pivot`. Built directly (no importer / import cache), the same way
+/// `acacia-render2d`'s render tests do.
+pub fn loaded_sprite_2d(size_px: f32, ppu: f32, pivot: Vec2) -> Handle<acacia_render2d::Sprite> {
+    let sprite = acacia_render2d::Sprite::from_atlas(
+        loaded_atlas_2d(),
+        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(size_px)),
+        pivot,
+        ppu,
+    );
+    let h = Handle::<acacia_render2d::Sprite>::new(AssetId::new());
+    h.set_loading();
+    h.set_loaded(sprite);
+    h
+}
+
+/// Unloaded sprite handle: never resolves, so picking must skip it.
+pub fn unloaded_sprite_2d() -> Handle<acacia_render2d::Sprite> {
+    Handle::<acacia_render2d::Sprite>::new(AssetId::new())
+}
+
+/// Loaded tileset handle with the given pixel tile size. Tile defs are
+/// irrelevant to whole-layer picking, so the list is empty.
+#[cfg(feature = "tilemap-fixtures")]
+pub fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset> {
+    let tileset = acacia_tilemap::Tileset {
+        atlas: loaded_atlas_2d(),
+        tile_size,
+        tiles: Vec::new(),
+    };
+    let h = Handle::<acacia_tilemap::Tileset>::new(AssetId::new());
+    h.set_loading();
+    h.set_loaded(tileset);
+    h
+}

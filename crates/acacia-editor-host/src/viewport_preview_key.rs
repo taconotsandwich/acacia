@@ -24,12 +24,12 @@ pub enum ViewportPreviewKey {
         subject: String,
         content: String,
     },
-    UiDocument {
-        asset_id: String,
-        source_path: String,
-        preview_mode: &'static str,
-        render_size: [u32; 2],
-        source_stamp: ViewportSourceStamp,
+    /// A world a package authored. `content` names what it draws;
+    /// `runtime_size` is set when it renders on the runtime surface.
+    PackageWorld {
+        world: &'static str,
+        content: String,
+        runtime_size: Option<[u32; 2]>,
     },
 }
 

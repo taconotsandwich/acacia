@@ -1,7 +1,5 @@
 use super::*;
 mod play;
-#[cfg(feature = "editor-package-acacia-terrain2d")]
-mod terrain2d;
 mod tools;
 
 #[test]
@@ -37,8 +35,9 @@ fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
 #[test]
 fn inactive_game_pointer_does_not_latch_controls_for_later_play() {
     let mut input = ViewportInput::default();
-    let mut session =
-        crate::test_play_backend::session(crate::test_play_backend::Backend::default());
+    let mut session = acacia_editor::test_play_backend::session(
+        acacia_editor::test_play_backend::Backend::default(),
+    );
     input.forward_game_pointer(&mut session, [2.0, 4.0], Some(("left", "down")));
     assert_eq!(input.release_game_input(), None);
 }

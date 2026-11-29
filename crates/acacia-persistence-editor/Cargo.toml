@@ -10,7 +10,7 @@ runtime = ["dep:acacia-editor-runtime", "dep:acacia-runtime"]
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-persistence"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-persistence"], optional = true }
 linkme.workspace = true

@@ -32,6 +32,8 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-host",
     "acacia-editor-app",
     "acacia-import",
+    "acacia-input-editor",
+    "acacia-rendering3d-editor",
     "acacia-tweening-editor",
 ];
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];
@@ -255,7 +257,10 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::None => true,
         Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::ImportWorkerAndPlayChild => {
-            matches!(package, "acacia-editor-cli" | "acacia-editor-host")
+            matches!(
+                package,
+                "acacia-editor-cli" | "acacia-editor-host" | "acacia-rendering-editor"
+            )
         }
         Fixture::ImportWorkerAndManagedEditor => {
             matches!(
@@ -264,7 +269,9 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
                     | "acacia-audio-workspace-editor"
                     | "acacia-editor-ui"
                     | "acacia-graph-editor"
+                    | "acacia-tilemap-editor"
                     | "acacia-timeline-editor"
+                    | "acacia-ui-editor"
             )
         }
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",

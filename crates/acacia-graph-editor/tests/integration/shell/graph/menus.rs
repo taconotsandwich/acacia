@@ -1,4 +1,7 @@
 use super::*;
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowInputFrames, WindowMenus};
 
 fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
@@ -67,6 +70,7 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -90,6 +94,7 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.1")
                 .0
         })
@@ -120,6 +125,7 @@ fn graph_edit_menu_retains_its_target_and_routes_duplicate_to_the_graph() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -154,6 +160,7 @@ fn graph_edit_menu_retains_its_target_and_routes_duplicate_to_the_graph() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -176,7 +183,7 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
     assert!(
         thread
             .handle()
-            .with_session(|session| session.has_graph_clipboard())
+            .with_session(|session| session.graphs().has_graph_clipboard())
             .unwrap()
     );
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -187,6 +194,7 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -204,6 +212,7 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
         .handle()
         .command(|session| {
             session
+                .graphs_mut()
                 .set_graph_node_property_by_text(SOURCE, "factor", "0.1")
                 .0
         })
@@ -236,6 +245,7 @@ fn graph_context_menu_takes_the_menu_keys() {
             .handle()
             .read()
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -306,12 +316,12 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     thread.stop().unwrap();
 }
 
-fn menu_view(thread: &SessionThread) -> acacia_editor_host::graph_surface::GraphMenuView {
+fn menu_view(thread: &SessionThread) -> acacia_graph_editor::graph_surface::GraphMenuView {
     thread
         .handle()
         .with_services(|services| {
             services
-                .graph_surface()
+                .domain::<GraphSurfaceState>()
                 .menu_view(&acacia_editor::dock::controller::DockWindow::Main)
         })
         .unwrap()
@@ -354,7 +364,13 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
     let kind = view.rows[3].kind.clone();
     let count = |thread: &SessionThread| {
         let snapshot = thread.handle().read().snapshot;
-        let nodes = &snapshot.graph_editor.as_ref().unwrap().document.nodes;
+        let nodes = &snapshot
+            .graph_panel()
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .document
+            .nodes;
         let of_kind = nodes
             .iter()
             .filter(|node| node.kind.key.as_str() == kind)
@@ -382,7 +398,14 @@ fn toasts(app: &App, entity: acacia_core::Entity) -> usize {
 
 fn nodes(thread: &SessionThread) -> usize {
     let snapshot = thread.handle().read().snapshot;
-    snapshot.graph_editor.as_ref().unwrap().document.nodes.len()
+    snapshot
+        .graph_panel()
+        .graph_editor
+        .as_ref()
+        .unwrap()
+        .document
+        .nodes
+        .len()
 }
 
 /// `graph.slint`'s canvas deletes on every `KeyPressed` (426-429), but its
@@ -465,7 +488,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         .handle()
         .with_services(|services| {
             services
-                .graph_surface()
+                .domain::<GraphSurfaceState>()
                 .menu_view(&acacia_editor::dock::controller::DockWindow::Main)
         })
         .unwrap();
@@ -503,6 +526,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     let state = thread.handle().read();
     let node = state
         .snapshot
+        .graph_panel()
         .graph_editor
         .as_ref()
         .unwrap()

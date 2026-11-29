@@ -8,7 +8,6 @@ use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportOutcome};
 
-#[cfg(feature = "editor-package-acacia-import-aseprite")]
 use super::test_support::fixture_project_import_service;
 
 fn exts(list: &[&str]) -> HashSet<String> {
@@ -195,7 +194,6 @@ fn importable_external_input_reimports_itself_and_owners() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-import-aseprite")]
 #[test]
 fn package_manifest_change_refreshes_aseprite_extensions() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");

@@ -2,9 +2,8 @@ use super::*;
 use acacia_editor::dock::controller::{DockState, ManagedPanelDescriptor};
 use acacia_editor::dock::registry::Region;
 use acacia_editor::panels::PanelRole;
-use acacia_editor_host::{
-    editor_services::EditorServiceInputs, viewport_contract::ViewportRenderer,
-};
+use acacia_editor_host::editor_services::EditorServiceInputs;
+use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 fn services() -> EditorServices {

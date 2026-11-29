@@ -147,71 +147,12 @@ impl EditorServices {
         }
     }
 
-    pub fn load_window_document(
-        &self,
-        path: &str,
-        previous: Option<(acacia_core::AssetId, u64)>,
-    ) -> Result<
-        Option<(
-            acacia_core::AssetId,
-            crate::editor_ui_documents::EditorUiDocument,
-        )>,
-        String,
-    > {
-        if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
-            return self.load_package_document(path, previous);
-        }
-        let root = self.project_root().ok_or("No project is open")?;
-        let store =
-            acacia_asset::ProjectImportStore::open(&root).map_err(|error| error.to_string())?;
-        let id = store
-            .registry()
-            .lookup_by_path(path)
-            .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
-            .id();
-        let mut documents = self.editor_ui_documents().borrow_mut();
-        if previous.is_some_and(|(old_id, revision)| {
-            old_id == id && documents.revision(id) == Some(revision)
-        }) {
-            return Ok(None);
-        }
-        documents
-            .load(&root, id)
-            .map(|document| Some((id, document)))
-    }
-
-    /// A `package://<package>/<path>` document one of the running package
-    /// editors embeds. It is compiled into the editor, so it never changes
-    /// while the editor runs, and a window that shows it never reloads it.
-    fn load_package_document(
-        &self,
-        path: &str,
-        previous: Option<(acacia_core::AssetId, u64)>,
-    ) -> Result<
-        Option<(
-            acacia_core::AssetId,
-            crate::editor_ui_documents::EditorUiDocument,
-        )>,
-        String,
-    > {
-        let bytes = self
-            .linked_editor
+    pub fn package_asset(&self, path: &str) -> Result<Vec<u8>, String> {
+        self.linked_editor
             .as_ref()
             .ok_or("This editor runs no package editors")?
-            .package_asset(&self.linked_plugins.borrow(), path)?;
-        let id = acacia_core::AssetId::from_stable_name(path);
-        if previous.is_some_and(|(old_id, _)| old_id == id) {
-            return Ok(None);
-        }
-        let document = acacia_ui_core::CompiledUiDocument::from_bytes(bytes)
-            .map_err(|error| format!("UI document '{path}' does not decode: {error}"))?;
-        Ok(Some((
-            id,
-            crate::editor_ui_documents::EditorUiDocument {
-                document,
-                revision: 0,
-            },
-        )))
+            .package_asset(&self.linked_plugins.borrow(), path)
+            .map(Vec::from)
     }
 
     /// What the open extension window `id` presents, as of the last time the

@@ -16,7 +16,7 @@ use super::*;
 
 #[test]
 fn every_presented_frame_is_a_texture_the_ui_samples() {
-    let Some(gpu) = acacia_editor_host::viewport_world::shared_test_gpu() else {
+    let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         eprintln!("skipping viewport texture source test: no GPU adapter available");
         return;
     };

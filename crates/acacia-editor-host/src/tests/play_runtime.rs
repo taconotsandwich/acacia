@@ -1,4 +1,4 @@
-use crate::test_play_backend::{Backend, session};
+use acacia_editor::test_play_backend::{Backend, session};
 use std::path::PathBuf;
 
 use super::*;
@@ -9,7 +9,7 @@ use super::*;
 /// package's own action and is never started behind the user), and every
 /// unrelated failure are reported instead.
 ///
-/// The variant is produced by `acacia-editor-runtime/src/full/native_play.rs`
+/// The variant is produced by `acacia-editor-runtime/src/native_play.rs`
 /// and reaches here whole -- in-process and over the play child's wire -- so
 /// nothing here replicates a message.
 #[test]

@@ -31,22 +31,23 @@ const UNDOABLE: &[&str] = &[
     api::ASSETS_EDITOR_ASSETS_WRITE_BYTES,
     api::ASSETS_EDITOR_ASSETS_EDIT_FIELDS,
     api::ASSETS_NODE_ASSETS_SET_NODE_FIELD,
-    api::ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD,
-    api::UI_UI_DOCUMENTS_SET_ELEMENT_FIELD,
-    api::UI_UI_DOCUMENTS_SET_STYLESHEET_FIELD,
-    api::UI_UI_DOCUMENTS_SET_STYLE_PROPERTY,
-    api::UI_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE,
-    api::UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS,
     api::UNDO_EDITOR_UNDO_EXECUTE,
     api::UNDO_EDITOR_UNDO_RECORD,
     api::UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE,
     api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE,
 ];
 
+#[linkme::distributed_slice]
+pub static PACKAGE_UNDOABLE_ROUTES: [&[&str]];
+
 impl RouteSpec {
     /// Whether an undo takes back all this route does, which a query trivially
     /// meets by doing nothing.
     pub fn rolls_back(&self) -> bool {
-        self.kind == RouteKind::Query || UNDOABLE.contains(&self.api)
+        self.kind == RouteKind::Query
+            || UNDOABLE.contains(&self.api)
+            || PACKAGE_UNDOABLE_ROUTES
+                .iter()
+                .any(|routes| routes.contains(&self.api))
     }
 }

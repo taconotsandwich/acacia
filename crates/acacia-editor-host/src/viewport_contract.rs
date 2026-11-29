@@ -68,6 +68,23 @@ pub struct ViewportDebugStats {
     pub completed_readbacks: u64,
 }
 
+impl ViewportDebugStats {
+    /// Whether the startup assets already decide the startup render: some
+    /// are loading, failed or missing, or none are sprites or tilesets.
+    pub fn startup_assets_settled(&self) -> bool {
+        self.asset_loading > 0
+            || self.asset_failed > 0
+            || self.asset_missing > 0
+            || (self.asset_preload_sprites == 0 && self.asset_preload_tilesets == 0)
+    }
+
+    /// Whether the last frame prepared a sprite or tile atlas the texture
+    /// store can bind.
+    pub fn startup_atlases_viewable(&self) -> bool {
+        self.prepared_viewable_atlases > 0 || self.prepared_tile_viewable_atlases > 0
+    }
+}
+
 /// The authoring overlay drawn over an editor frame: premultiplied RGBA8 at
 /// the frame's size. A renderer paints it again only when what it draws
 /// changes, under a new `revision`; frames that repeat it share the pixels.
@@ -226,8 +243,3 @@ pub fn world_space_canvases(
         (hooks.world_space_canvases)(world, policy.into())
     })
 }
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-pub use crate::viewport_base::ViewportRenderer;

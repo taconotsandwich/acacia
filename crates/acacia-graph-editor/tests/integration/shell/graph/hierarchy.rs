@@ -1,9 +1,11 @@
 //! States, transitions and nested regions authored with the panel's own gestures,
 //! in a small domain of states and containers.
 
+use acacia_graph_editor::graph_surface::GraphSurfaceState;
+use acacia_graph_editor::session::GraphEditing;
+use acacia_graph_editor::snapshot::GraphSnapshot;
 use std::collections::BTreeMap;
 
-use acacia_editor::session::{GraphConnectionProposal, GraphSchemaHooks};
 use acacia_graph::{
     ConnectionDecision, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities,
     GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode,
@@ -11,6 +13,8 @@ use acacia_graph::{
     NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortId,
     PortOrientation, PropertyDescriptor, descriptor,
 };
+use acacia_graph_editor::session::schemas::GraphConnectionProposal;
+use acacia_graph_editor::session::schemas::GraphSchemaHooks;
 use acacia_window::WindowInputFrames;
 
 use super::editing::type_at;
@@ -202,11 +206,19 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
     let (_temp, mut app, thread, entity, source) = project_fixture_source(&bytes);
     thread
         .handle()
-        .command(move |session| session.replace_graph_schemas(vec![schema()], hooks))
+        .command(move |session| {
+            session
+                .graphs_mut()
+                .replace_graph_schemas(vec![schema()], hooks)
+        })
         .unwrap();
     thread
         .handle()
-        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .with_services(|services| {
+            services
+                .domain::<GraphSurfaceState>()
+                .set_snap_enabled(false)
+        })
         .unwrap();
     run_until_idle(&mut app);
     HierarchyFixture {
@@ -224,6 +236,7 @@ impl HierarchyFixture {
         let state = self.thread.handle().read();
         state
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -235,6 +248,7 @@ impl HierarchyFixture {
         let state = self.thread.handle().read();
         state
             .snapshot
+            .graph_panel()
             .graph_editor
             .as_ref()
             .unwrap()
@@ -245,7 +259,13 @@ impl HierarchyFixture {
 
     fn selection(&self) -> Vec<GraphElementId> {
         let state = self.thread.handle().read();
-        let view = &state.snapshot.graph_editor.as_ref().unwrap().view;
+        let view = &state
+            .snapshot
+            .graph_panel()
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .view;
         view.selection.iter().copied().collect()
     }
 
@@ -289,7 +309,7 @@ impl HierarchyFixture {
     fn look(&mut self, pan: [f32; 2]) {
         self.thread
             .handle()
-            .command(move |session| session.set_graph_viewport(pan, 1.0))
+            .command(move |session| session.graphs_mut().set_graph_viewport(pan, 1.0))
             .unwrap();
         run_until_idle(&mut self.app);
     }
@@ -332,12 +352,19 @@ impl HierarchyFixture {
         };
         let view = {
             let state = self.thread.handle().read();
-            state.snapshot.graph_editor.as_ref().unwrap().view.clone()
+            state
+                .snapshot
+                .graph_panel()
+                .graph_editor
+                .as_ref()
+                .unwrap()
+                .view
+                .clone()
         };
         self.thread
             .handle()
             .with_services(move |services| {
-                let surface = services.graph_surface();
+                let surface = services.domain::<GraphSurfaceState>();
                 let mut points = BTreeMap::new();
                 for step in 0..canvas[3] as i32 {
                     let y = canvas[1] + step as f32;
@@ -517,104 +544,5 @@ fn a_port_drag_to_its_own_node_follows_the_domains_policy() {
     finish(allowing);
 }
 
-#[test]
-fn a_node_made_with_the_palette_lands_in_the_region_the_view_stands_in() {
-    let mut fixture = fixture(None);
-    let machine = fixture.nodes.machine;
-    let held = fixture.nodes.held;
-    fixture.enter(machine);
-    let before = fixture.graph().nodes.len();
-    let blank = fixture.node_point(held);
-    fixture.double_click([blank[0], blank[1] + 180.0]);
-    viewport::keys(&mut fixture.app, &[("Enter", true), ("Enter", false)]);
-    let graph = fixture.graph();
-    assert_eq!(graph.nodes.len(), before + 1);
-    let made = graph.nodes.last().unwrap();
-    assert_eq!(made.parent, Some(machine));
-    assert!(
-        fixture
-            .thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success()
-    );
-    run_until_idle(&mut fixture.app);
-    assert_eq!(fixture.graph().nodes.len(), before);
-    assert_eq!(fixture.region(), [machine]);
-    finish(fixture);
-}
-
-#[test]
-fn a_drag_reorders_ordered_children_in_one_undo_step() {
-    let mut fixture = fixture(None);
-    let sequence = fixture.nodes.sequence;
-    let [first, second, third] = fixture.nodes.steps;
-    fixture.enter(sequence);
-    let order = |fixture: &HierarchyFixture| {
-        let graph = fixture.graph();
-        let children = graph.children(Some(sequence));
-        children.iter().map(|child| child.id).collect::<Vec<_>>()
-    };
-    assert_eq!(order(&fixture), [first, second, third]);
-
-    let start = fixture.node_point(third);
-    fixture.drag(start, [start[0], start[1] - 150.0]);
-    assert_eq!(order(&fixture), [first, third, second]);
-    let title = |fixture: &HierarchyFixture, node: NodeId| {
-        let row = item(
-            &fixture.app,
-            fixture.entity,
-            "graph-items",
-            &format!("node:{node}"),
-            "graph-node-title",
-        );
-        let store = fixture.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(fixture.entity).unwrap(), row)
-            .unwrap()
-            .to_string()
-    };
-    assert!(title(&fixture, third).starts_with("2. "));
-    let saved = GraphSourceDocument::parse(&std::fs::read(&fixture.source).unwrap())
-        .unwrap()
-        .into_graph();
-    assert_eq!(saved, fixture.graph());
-
-    assert!(
-        fixture
-            .thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success()
-    );
-    run_until_idle(&mut fixture.app);
-    assert_eq!(order(&fixture), [first, second, third]);
-    finish(fixture);
-}
-
-#[test]
-fn a_node_moves_into_a_container_by_a_drop_and_out_by_its_menu() {
-    let mut fixture = fixture(None);
-    let (machine, inner, held) = (
-        fixture.nodes.machine,
-        fixture.nodes.inner,
-        fixture.nodes.held,
-    );
-    fixture.enter(machine);
-    let parent = |fixture: &HierarchyFixture| fixture.graph().node(held).unwrap().parent;
-    assert_eq!(parent(&fixture), Some(machine));
-
-    let start = fixture.node_point(held);
-    let end = fixture.node_point(inner);
-    fixture.drag(start, end);
-    assert_eq!(parent(&fixture), Some(inner));
-    assert_eq!(fixture.region(), [machine]);
-
-    fixture.enter(inner);
-    let point = fixture.node_point(held);
-    context_menus::open_context(&mut fixture.app, point);
-    context_menus::context_command(&mut fixture.app, fixture.entity, "move-out");
-    assert_eq!(parent(&fixture), Some(machine));
-    finish(fixture);
-}
+#[path = "hierarchy_interaction.rs"]
+mod interaction;

@@ -7,10 +7,10 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, SessionDomain,
 };
 use acacia_editor::state::{InspectorField, TimelinePanelView};
-use acacia_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
 use acacia_tween::{TweenClip, TweenValueKind};
 
 use crate::project::{self, TweenPreviewAsset};
+use crate::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
 
 /// The preview bindings of each tween asset, by target name.
 #[derive(Debug, Default)]
