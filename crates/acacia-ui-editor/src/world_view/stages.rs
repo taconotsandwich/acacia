@@ -1,8 +1,6 @@
 use acacia_app::App;
 
-use acacia_editor_host::world_view::stages::{
-    WORLD_VIEW_APP_STAGES, WORLD_VIEW_STAGES, WorldViewStage,
-};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_render::RenderPipeline;
 
 pub fn add_plugins(app: &mut App) {
@@ -17,16 +15,19 @@ pub fn add_pipeline_features(app: &mut App) {
     pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static UI_APP: WorldViewStage = WorldViewStage {
+const UI_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-ui",
     order: 100,
     apply: add_plugins,
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_STAGES)]
-static UI_PIPELINE: WorldViewStage = WorldViewStage {
+const UI_PIPELINE: WorldViewStage = WorldViewStage {
     package: "acacia-ui",
     order: 70,
     apply: add_pipeline_features,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(UI_APP);
+    registry.add(UI_PIPELINE);
+}

@@ -7,8 +7,8 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_editor_host::viewport_contract::world_space_canvases;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
-    WorldViewPickOrder, keep_world_view_hit, resolve_world_view_asset,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder,
+    keep_world_view_hit, resolve_world_view_asset,
 };
 use acacia_render2d::{Sprite, SpriteRenderer, TextureAtlas};
 use glam::Vec2;
@@ -153,9 +153,12 @@ impl WorldViewExtension for SpritePicking {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static SPRITE_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const SPRITE_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-rendering2d",
     order: 50,
     create: || Box::new(SpritePicking),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(SPRITE_PICKING);
+}

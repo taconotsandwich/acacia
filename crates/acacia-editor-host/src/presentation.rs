@@ -19,20 +19,21 @@ pub struct PresentationProvider {
     pub create: fn() -> Rc<dyn PresentationEndpoint>,
 }
 
-#[linkme::distributed_slice]
-pub static PRESENTATION_PROVIDERS: [PresentationProvider];
-
 #[derive(Default)]
 pub(crate) struct SessionPresentation(Option<Rc<dyn PresentationEndpoint>>);
 
 impl SessionPresentation {
     pub(crate) fn new() -> Self {
         assert!(
-            PRESENTATION_PROVIDERS.len() <= 1,
+            acacia_editor_protocol::editor_registry()
+                .entries::<PresentationProvider>()
+                .len()
+                <= 1,
             "one editor frontend owns presentation"
         );
         Self(
-            PRESENTATION_PROVIDERS
+            acacia_editor_protocol::editor_registry()
+                .entries::<PresentationProvider>()
                 .first()
                 .map(|provider| (provider.create)()),
         )

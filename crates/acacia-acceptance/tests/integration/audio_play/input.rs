@@ -109,6 +109,7 @@ fn render_by_hand(backend: &mut RuntimePlayBackend) {
 
 #[test]
 fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
+    crate::initialize_editor_registry();
     let _turn = output_turn();
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), &["acacia-audio", "acacia-input"], "");

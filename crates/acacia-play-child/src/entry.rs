@@ -29,6 +29,7 @@ use crate::{Command, emit};
 /// that serves Play writes the process environment for CoreCLR, which no other
 /// thread may be reading.
 pub unsafe fn main() -> ExitCode {
+    initialize_editor_registry();
     #[cfg(feature = "play-backend")]
     {
         // SAFETY: the caller runs this as `main`, before any other thread exists.
@@ -56,6 +57,7 @@ pub unsafe fn main() -> ExitCode {
 /// The editor's live runtime backend, inspectable for every domain linked here.
 #[cfg(feature = "play-backend")]
 fn served_backend() -> acacia_editor_runtime::RuntimePlayBackend {
+    initialize_editor_registry();
     acacia_editor_runtime::RuntimePlayBackend::new(crate::package_editors::LINKED_PACKAGES)
         .with_linked_inspection_providers()
 }
@@ -69,7 +71,17 @@ where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
+    initialize_editor_registry();
     finish(execute(args, || serve_stdio(backend)))
+}
+
+pub(crate) fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        crate::package_editors::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }
 
 fn finish(result: Result<(), String>) -> ExitCode {

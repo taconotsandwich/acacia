@@ -22,6 +22,7 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 
 #[test]
 fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
+    crate::initialize_editor_registry();
     use acacia_material::{MaterialStore, PbrMaterial};
     use acacia_render3d::{Camera3D, MaterialId, MeshRenderer3D, Projection};
     let mut world = World::new();

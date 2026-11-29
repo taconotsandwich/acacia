@@ -24,7 +24,7 @@ mod pose_layers;
 mod pose_preview;
 #[cfg(feature = "graph")]
 mod preview;
-mod registration;
+pub(crate) mod registration;
 mod retarget;
 mod sprite_frames;
 #[cfg(all(feature = "animation2d", feature = "graph"))]

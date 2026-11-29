@@ -146,7 +146,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
-use acacia_editor_host::world_view::stages::WORLD_VIEW_RENDERER_STAGES;
 use acacia_editor_host::world_view::view_2d::WorldView2d;
 use acacia_editor_host::world_view::view_3d::WorldView3d;
 use acacia_core::Entity;
@@ -341,7 +340,10 @@ pub(crate) fn apply_renderer_configuration(
     world: &mut acacia_ecs::World,
     config: &PipelineConfig,
 ) -> Result<Vec<String>, String> {
-    let mut stages: Vec<_> = WORLD_VIEW_RENDERER_STAGES.iter().collect();
+    let mut stages: Vec<_> = acacia_editor_protocol::editor_registry()
+        .entries::<acacia_editor_host::world_view::stages::WorldViewRendererStage>()
+        .iter()
+        .collect();
     stages.sort_by_key(|stage| stage.package);
     let prepared = stages
         .into_iter()

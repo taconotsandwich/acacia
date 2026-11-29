@@ -6,6 +6,7 @@ use super::*;
 
 #[test]
 fn host_describes_one_registry_spec_for_agent_discovery() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     let response = host.dispatch(
         EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
@@ -53,6 +54,7 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
 
 #[test]
 fn describe_route_accepts_only_the_canonical_api_argument() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     for request in [
         EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
@@ -86,6 +88,7 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
 
 #[test]
 fn input_descriptors_match_the_executable_single_or_list_contract() {
+    crate::initialize_editor_registry();
     for (api, argument_name) in [
         (api::EDITOR_APPLICATION_SEND_INPUT, "keys"),
         (api::EDITOR_APPLICATION_SEND_POINTER, "buttons"),
@@ -102,6 +105,7 @@ fn input_descriptors_match_the_executable_single_or_list_contract() {
 
 #[test]
 fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
+    crate::initialize_editor_registry();
     let requirements = |api| route_spec(api).unwrap().requirements;
     assert_eq!(
         requirements(api::ASSETS_EDITOR_ASSETS_CREATE_DATA_ASSET),
@@ -166,6 +170,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
 
 #[test]
 fn registry_routes_without_hard_world_requirements_dispatch_before_project_open() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     for request in [
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CAN_UNDO),
@@ -193,6 +198,7 @@ fn registry_routes_without_hard_world_requirements_dispatch_before_project_open(
 
 #[test]
 fn selection_set_rejects_values_outside_its_registry_contract() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     for request in [
         EditorHostRequest::new(api::WORLD_SELECTION_SET).with_argument(
@@ -213,6 +219,7 @@ fn selection_set_rejects_values_outside_its_registry_contract() {
 
 #[test]
 fn inspect_enforces_its_exclusive_non_empty_target_union() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     for request in [
         EditorHostRequest::new(api::INSPECTION_INSPECTOR_INSPECT),
@@ -233,6 +240,7 @@ fn inspect_enforces_its_exclusive_non_empty_target_union() {
 
 #[test]
 fn generated_descriptors_are_in_exact_registry_parity() {
+    crate::initialize_editor_registry();
     let expected = route_specs()
         .copied()
         .map(acacia_editor_protocol::routes::RouteSpec::descriptor)
@@ -280,6 +288,7 @@ fn generated_descriptors_are_in_exact_registry_parity() {
 
 #[test]
 fn plain_commands_never_advertise_a_success_value() {
+    crate::initialize_editor_registry();
     for spec in route_specs().filter(|spec| spec.kind == RouteKind::Command) {
         assert!(
             matches!(spec.result, "command result" | "no-op command result"),
@@ -292,6 +301,7 @@ fn plain_commands_never_advertise_a_success_value() {
 
 #[test]
 fn registry_argument_shape_is_executable_at_the_host_boundary() {
+    crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     let unknown = host.dispatch(
         EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_SEARCH)
@@ -334,6 +344,7 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
 
 #[test]
 fn render_route_args_are_split_from_common_host_args() {
+    crate::initialize_editor_registry();
     let route_args_src = include_str!("../../host/route_args.rs");
     let render_route_args_src = include_str!("../../host/route_args/render.rs");
     assert!(route_args_src.contains("#[path = \"route_args/render.rs\"]\nmod render;"));
@@ -345,6 +356,7 @@ fn render_route_args_are_split_from_common_host_args() {
 
 #[test]
 fn command_host_values_are_split_from_snapshot_values() {
+    crate::initialize_editor_registry();
     let values_src = include_str!("../../host/values.rs");
     let command_values_src = include_str!("../../host/values/commands.rs");
     let snapshot_values_src = include_str!("../../host/values/snapshot.rs");

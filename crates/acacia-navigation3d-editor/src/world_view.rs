@@ -6,22 +6,20 @@ use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider, WorldViewInfo,
-    WorldViewSurface,
+    WorldViewExtension, WorldViewExtensionProvider, WorldViewInfo, WorldViewSurface,
 };
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_navigation3d::NavigationPlugin3D;
 
 fn add_plugin(app: &mut App) {
     app.add_plugin(NavigationPlugin3D);
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static NAVIGATION3D_APP: WorldViewStage = WorldViewStage {
+const NAVIGATION3D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-navigation3d",
     order: 51,
     apply: add_plugin,
-};
+});
 
 fn sync_navigation_overlay_state(world: &mut World, info: WorldViewInfo) {
     let enabled = info.navigation_overlay_visible
@@ -44,12 +42,16 @@ impl WorldViewExtension for NavigationOverlay {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static NAVIGATION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const NAVIGATION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-navigation3d",
     order: 20,
     create: || Box::new(NavigationOverlay),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(NAVIGATION3D_APP);
+    registry.add(NAVIGATION);
+}
 
 #[cfg(test)]
 #[path = "tests/world_view.rs"]

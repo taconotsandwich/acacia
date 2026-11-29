@@ -93,6 +93,7 @@ impl TimelineTrackDescriptor for PreviewTrack {
 /// A session on a new project with a timeline selected, and that timeline's id,
 /// project directory and registry path.
 fn session_with_timeline() -> (tempfile::TempDir, EditorSession, String, PathBuf, String) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("timeline-tracks");
     let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
@@ -253,6 +254,7 @@ fn a_descriptor_cannot_write_what_the_timeline_owns() {
 
 #[test]
 fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
+    crate::initialize_editor_registry();
     register_timeline_track(Arc::new(CueTrack("TestCueGestures"))).unwrap();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("timeline-tracks");

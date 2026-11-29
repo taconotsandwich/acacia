@@ -2,11 +2,10 @@
 
 use std::path::Path;
 
-use acacia_editor::package::{THUMBNAIL_DECODERS, ThumbnailDecoder};
+use acacia_editor::package::ThumbnailDecoder;
 use image::RgbaImage;
 
-#[linkme::distributed_slice(THUMBNAIL_DECODERS)]
-static VIDEO_POSTERS: ThumbnailDecoder = ThumbnailDecoder {
+const VIDEO_POSTERS: ThumbnailDecoder = ThumbnailDecoder {
     package: "acacia-video",
     claims: is_video_asset,
     decode: decode_video_poster,
@@ -47,3 +46,7 @@ fn decode_video_poster(source: &Path) -> Option<RgbaImage> {
 #[cfg(test)]
 #[path = "tests/thumbnails/mod.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(VIDEO_POSTERS);
+}

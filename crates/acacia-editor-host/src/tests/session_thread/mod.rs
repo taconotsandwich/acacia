@@ -27,6 +27,7 @@ const HOST_MUTATING_ROUTES: usize = 99;
 const HANDOFF_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn isolated_session(recents: PathBuf) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
 }
 
@@ -56,7 +57,7 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
 mod declarations;
-mod frames;
+pub(crate) mod frames;
 mod key_labels;
 mod package_recovery;
 mod publication;

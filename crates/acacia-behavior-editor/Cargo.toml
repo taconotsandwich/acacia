@@ -8,6 +8,7 @@ publish = false
 runtime = ["dep:acacia-editor-runtime"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-behavior = { path = "../acacia-behavior", default-features = false, features = ["inspection"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
@@ -15,7 +16,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
-linkme.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 

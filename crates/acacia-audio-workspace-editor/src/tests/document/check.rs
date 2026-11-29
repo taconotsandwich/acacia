@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use acacia_audio_session_editor::document::DOCUMENT_CHECKS;
+use acacia_audio_session_editor::document::DocumentCheck;
 
 /// Each fixture document's file name, data type and text.
 fn refused_fixtures() -> Vec<(String, String, String)> {
@@ -38,12 +38,14 @@ fn refused_fixtures() -> Vec<(String, String, String)> {
 
 #[test]
 fn the_save_checks_refuse_every_refused_fixture() {
+    crate::initialize_editor_registry();
+    let checks = acacia_editor_protocol::editor_registry().entries::<DocumentCheck>();
     let fixtures = refused_fixtures();
     assert!(!fixtures.is_empty(), "no refused audio fixtures were found");
     for (name, data_type, text) in fixtures {
         // A check that needs the open project cannot run here and says so; that
         // is no refusal of the document.
-        let refusals = DOCUMENT_CHECKS
+        let refusals = checks
             .iter()
             .filter(|check| check.data_type == data_type)
             .flat_map(|check| (check.check)(&text))
@@ -57,11 +59,13 @@ fn the_save_checks_refuse_every_refused_fixture() {
 
 #[test]
 fn every_checked_data_type_has_a_refused_fixture() {
+    crate::initialize_editor_registry();
+    let checks = acacia_editor_protocol::editor_registry().entries::<DocumentCheck>();
     let covered = refused_fixtures()
         .into_iter()
         .map(|(_, data_type, _)| data_type)
         .collect::<BTreeSet<_>>();
-    let missing = DOCUMENT_CHECKS
+    let missing = checks
         .iter()
         .map(|check| check.data_type)
         .filter(|data_type| !covered.contains(*data_type))

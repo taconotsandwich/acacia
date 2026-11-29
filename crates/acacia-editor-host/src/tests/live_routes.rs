@@ -7,6 +7,7 @@ use acacia_editor_protocol::{
 
 #[test]
 fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     let request = EditorHostRequest::new(api::BUILD_BUILD_PIPELINE_BUILD).with_argument(
         "id",
@@ -106,6 +107,7 @@ fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
 
 #[test]
 fn visible_host_intercepts_preserve_canonical_request_validation() {
+    crate::initialize_editor_registry();
     let host = acacia_editor::host::EditorHost::new();
     let request = EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE)
         .with_argument("unknown", true.into());
@@ -128,6 +130,7 @@ fn visible_host_intercepts_preserve_canonical_request_validation() {
 
 #[test]
 fn visible_host_dispatch_runs_undo_and_preserves_refresh_hints() {
+    crate::initialize_editor_registry();
     let host = acacia_editor::host::EditorHost::new();
     let mut session = EditorSession::new();
     session.activate_tool("move");
@@ -238,6 +241,7 @@ fn live_control_decoder_rejects_incomplete_envelopes() {
 
 #[test]
 fn live_asset_selection_preserves_refresh_hints_for_all_frontends() {
+    crate::initialize_editor_registry();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![acacia_editor::state::AssetEntry::new(
         "asset",
@@ -261,6 +265,7 @@ fn live_asset_selection_preserves_refresh_hints_for_all_frontends() {
 
 #[test]
 fn game_input_routes_reject_input_outside_play_and_report_idle_state() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     assert!(!game_view_send_text(&mut session, "hello").is_success());
     assert!(!game_view_send_input(&mut session, &["Space".to_owned()]).is_success());

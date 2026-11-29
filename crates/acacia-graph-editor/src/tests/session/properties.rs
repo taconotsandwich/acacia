@@ -11,6 +11,7 @@ struct GraphFixture {
 }
 
 fn graph_fixture() -> GraphFixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     // An open resolves the project to its canonical directory, which on macOS
     // is not the symlinked temp path the test hands in, and the replay reports
@@ -80,6 +81,7 @@ fn graph_fixture() -> GraphFixture {
 /// kind (plus a scalar), so the per-component setter can be exercised against
 /// each shape and against a value that has no components.
 fn graph_component_fixture() -> GraphFixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -149,6 +151,7 @@ fn graph_component_fixture() -> GraphFixture {
 /// exercised against the distinct-values collection, a non-enum property, and
 /// invalid ids.
 fn graph_enum_fixture() -> GraphFixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();

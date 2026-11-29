@@ -89,17 +89,23 @@ const AUTHORING_ROUTES: usize = 6;
 // and the tileset asset route after the asset editing routes, where they
 // stood before they moved here, so the registry keeps its order.
 #[cfg(feature = "routes")]
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static AUTHORING_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
+const AUTHORING_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 25,
         routes: ROUTES.split_at(AUTHORING_ROUTES).0,
     };
 
 #[cfg(feature = "routes")]
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static ASSET_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
+const ASSET_ROUTE_GROUP: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 75,
         routes: ROUTES.split_at(AUTHORING_ROUTES).1,
     };
+
+#[cfg(feature = "routes")]
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "routes")]
+    registry.add(AUTHORING_ROUTE_GROUP);
+    #[cfg(feature = "routes")]
+    registry.add(ASSET_ROUTE_GROUP);
+}

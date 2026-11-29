@@ -42,6 +42,7 @@ fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, String> {
 /// operation at once and answers with the route's reply, where a real host would
 /// queue the operation on its invocation runner.
 fn lamp_editor() -> impl FnMut(&str) -> String {
+    crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     session.set_component_manifest_resolver(lamp_manifest);

@@ -2,10 +2,7 @@
 
 use acacia_editor::host::command_response;
 use acacia_editor::host::route_args::{request_number, string_arg};
-use acacia_editor::package::{
-    FILE_FACTS, FileFact, FileFactsProvider, NEW_ASSETS, NewAssetProvider, SCENE_PREVIEWS,
-    ScenePreviewProvider,
-};
+use acacia_editor::package::{FileFact, FileFactsProvider, NewAssetProvider, ScenePreviewProvider};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{EditorPanelSnapshot, TimelinePanelView};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
@@ -25,8 +22,7 @@ impl FileFact for TimelinePanelFact {
     }
 }
 
-#[linkme::distributed_slice(FILE_FACTS)]
-static TIMELINE_PANEL: FileFactsProvider = FileFactsProvider {
+const TIMELINE_PANEL: FileFactsProvider = FileFactsProvider {
     package: PACKAGE,
     read: read_timeline_panel,
     of: published_timeline_panel,
@@ -46,8 +42,7 @@ fn published_timeline_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn Fi
 }
 
 /// A timeline from the asset browser, or from its create route.
-#[linkme::distributed_slice(NEW_ASSETS)]
-static NEW_TIMELINE: NewAssetProvider = NewAssetProvider {
+const NEW_TIMELINE: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "timeline",
     create: create_timeline,
@@ -74,8 +69,7 @@ fn create_timeline_route(
     command_response(result, path.map(EditorHostValue::String))
 }
 
-#[linkme::distributed_slice(SCENE_PREVIEWS)]
-static TIMELINE_PREVIEW: ScenePreviewProvider = ScenePreviewProvider {
+const TIMELINE_PREVIEW: ScenePreviewProvider = ScenePreviewProvider {
     package: PACKAGE,
     scene_at: <EditorSession as TimelineEditing>::preview_timeline_scene,
     scrub: scrub_timeline,
@@ -85,4 +79,10 @@ static TIMELINE_PREVIEW: ScenePreviewProvider = ScenePreviewProvider {
 
 fn scrub_timeline(session: &mut EditorSession, time: f32) {
     session.scrub_timeline(time);
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TIMELINE_PANEL);
+    registry.add(NEW_TIMELINE);
+    registry.add(TIMELINE_PREVIEW);
 }

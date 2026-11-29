@@ -5,7 +5,7 @@ use acacia_core::Resource;
 use acacia_ecs::{IncludeInactive, Phase, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 use acacia_gpu::{TextureHandle, TextureStore};
 use acacia_loader::AssetServer;
@@ -174,9 +174,12 @@ impl WorldViewExtension for SpriteStats {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static SPRITE_STATS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const SPRITE_STATS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-rendering2d",
     order: 41,
     create: || Box::new(SpriteStats),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(SPRITE_STATS);
+}

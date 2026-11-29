@@ -99,6 +99,7 @@ mod screen {
 
     #[test]
     fn presenting_play_reports_the_present_targets_screen_to_the_game() {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 2.0);
@@ -166,6 +167,7 @@ mod screen {
 
     #[test]
     fn a_present_target_with_a_stride_different_from_its_ring_is_rejected() {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
@@ -188,6 +190,7 @@ mod screen {
 
     #[test]
     fn resizing_before_the_first_update_presents_without_ticking() {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
@@ -222,6 +225,7 @@ mod screen {
 
     #[test]
     fn a_new_present_target_shows_the_current_frame_without_ticking_the_game() {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);

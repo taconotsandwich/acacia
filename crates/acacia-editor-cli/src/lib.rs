@@ -12,3 +12,12 @@ mod package_editors;
 pub use error::EditorCliError;
 pub use host::serve_headless;
 pub use interface::{EditorAction, cmd_editor};
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        package_editors::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

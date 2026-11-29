@@ -10,6 +10,7 @@ pub(super) fn project_fixture() -> (
     acacia_core::Entity,
     PathBuf,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("timeline");
     let source_root = root.clone();

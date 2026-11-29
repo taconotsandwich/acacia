@@ -1,7 +1,6 @@
 //! The seams an engine package's editor code registers into, so core editor
-//! code reaches it without naming the package. Each seam is a linkme slice:
-//! an entry exists only in binaries that link the package's code, and every
-//! lookup walks the entries sorted by package, so link order never shows.
+//! code reaches it without naming the package. Composition roots register
+//! their linked package editors explicitly. Lookups keep package order.
 
 use std::path::Path;
 
@@ -35,9 +34,6 @@ pub struct FileFactsProvider {
     pub of: fn(&EditorPanelSnapshot) -> Option<Box<dyn FileFact>>,
 }
 
-#[linkme::distributed_slice]
-pub static FILE_FACTS: [FileFactsProvider];
-
 /// An asset kind a package owns.
 pub struct AssetKindProvider {
     pub package: &'static str,
@@ -70,9 +66,6 @@ pub type SetAssetField = fn(
     &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError>;
 
-#[linkme::distributed_slice]
-pub static ASSET_KINDS: [AssetKindProvider];
-
 /// A kind of asset a package can create, from the asset browser and from the
 /// kind's create route.
 pub struct NewAssetProvider {
@@ -84,9 +77,6 @@ pub struct NewAssetProvider {
     pub create_route: Option<fn(&mut EditorSession, &EditorHostRequest) -> EditorHostResponse>,
 }
 
-#[linkme::distributed_slice]
-pub static NEW_ASSETS: [NewAssetProvider];
-
 /// Inspector rows a package keeps in the session rather than in a file, so
 /// their edits are not journaled.
 pub struct SessionFieldProvider {
@@ -96,9 +86,6 @@ pub struct SessionFieldProvider {
     /// Set `(asset_id, field_key, value)`.
     pub set: fn(&mut EditorSession, &str, &str, &str) -> EditorCommandResult,
 }
-
-#[linkme::distributed_slice]
-pub static SESSION_FIELDS: [SessionFieldProvider];
 
 /// A preview that shows a package's subject on the world at a time, without
 /// writing its source.
@@ -113,9 +100,6 @@ pub struct ScenePreviewProvider {
     pub time: fn(&EditorSession) -> Option<f32>,
 }
 
-#[linkme::distributed_slice]
-pub static SCENE_PREVIEWS: [ScenePreviewProvider];
-
 /// The Asset Preview panel's title, detail, hint and whether it renders.
 pub type AssetPreviewContext = (String, String, String, bool);
 
@@ -128,9 +112,6 @@ pub struct AssetPreviewProvider {
     pub renders: fn(&AssetEntry, bool) -> bool,
 }
 
-#[linkme::distributed_slice]
-pub static ASSET_PREVIEWS: [AssetPreviewProvider];
-
 /// A package's view of an asset's structure in the Asset Structure panel.
 pub struct AssetStructureProvider {
     pub package: &'static str,
@@ -139,9 +120,6 @@ pub struct AssetStructureProvider {
     /// The inspector rows of the structure element `selected` names.
     pub inspector_rows: fn(&EditorPanelSnapshot, &str) -> Vec<InspectorRow>,
 }
-
-#[linkme::distributed_slice]
-pub static ASSET_STRUCTURES: [AssetStructureProvider];
 
 /// One box of a viewport marker preview, in model space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -205,9 +183,6 @@ pub struct ViewportPreviewProvider {
     ) -> Option<PackageViewportPreview<'a>>,
 }
 
-#[linkme::distributed_slice]
-pub static VIEWPORT_PREVIEWS: [ViewportPreviewProvider];
-
 /// A package's asset browser preview of the assets it owns, decoded from
 /// their source file.
 pub struct ThumbnailDecoder {
@@ -220,9 +195,6 @@ pub struct ThumbnailDecoder {
     pub decode: fn(&Path) -> Option<RgbaImage>,
 }
 
-#[linkme::distributed_slice]
-pub static THUMBNAIL_DECODERS: [ThumbnailDecoder];
-
 /// The world transform of a 2D node, from its local transform and those of
 /// its 2D ancestors, with the math of the package that owns 2D transforms.
 pub struct WorldTransform2DProvider {
@@ -231,9 +203,6 @@ pub struct WorldTransform2DProvider {
     /// never empty.
     pub compose: fn(&[TransformData2D]) -> TransformData2D,
 }
-
-#[linkme::distributed_slice]
-pub static WORLD_TRANSFORMS_2D: [WorldTransform2DProvider];
 
 /// The world transform of a 3D node, from its local transform and those of
 /// its 3D ancestors, with the math of the package that owns 3D transforms.
@@ -244,9 +213,6 @@ pub struct WorldTransform3DProvider {
     pub compose: fn(&[TransformData3D]) -> TransformData3D,
 }
 
-#[linkme::distributed_slice]
-pub static WORLD_TRANSFORMS_3D: [WorldTransform3DProvider];
-
 /// An engine data type a package owns that no project code declares, with
 /// the fields a new asset of it starts with.
 pub struct BuiltinDataSchemaProvider {
@@ -256,9 +222,6 @@ pub struct BuiltinDataSchemaProvider {
     pub fields: fn() -> Vec<DataFieldDescriptor>,
 }
 
-#[linkme::distributed_slice]
-pub static BUILTIN_DATA_SCHEMAS: [BuiltinDataSchemaProvider];
-
 fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
     let mut sorted: Vec<&'static T> = entries.iter().collect();
     sorted.sort_by_key(|entry| package(entry));
@@ -266,59 +229,87 @@ fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<
 }
 
 pub(crate) fn file_facts() -> Vec<&'static FileFactsProvider> {
-    by_package(&FILE_FACTS, |provider| provider.package)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<FileFactsProvider>(),
+        |provider| provider.package,
+    )
 }
 
 pub(crate) fn asset_kinds() -> Vec<&'static AssetKindProvider> {
-    by_package(&ASSET_KINDS, |provider| provider.package)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetKindProvider>(),
+        |provider| provider.package,
+    )
 }
 
 pub(crate) fn session_field(field_key: &str) -> Option<&'static SessionFieldProvider> {
-    by_package(&SESSION_FIELDS, |provider| provider.package)
-        .into_iter()
-        .find(|provider| field_key.starts_with(provider.prefix))
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<SessionFieldProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| field_key.starts_with(provider.prefix))
 }
 
 pub(crate) fn new_asset(kind: &str) -> Option<&'static NewAssetProvider> {
-    by_package(&NEW_ASSETS, |provider| provider.package)
-        .into_iter()
-        .find(|provider| provider.kind == kind)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<NewAssetProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| provider.kind == kind)
 }
 
 /// The 2D world transform composer, when this build links one.
 pub(crate) fn world_transform_2d() -> Option<&'static WorldTransform2DProvider> {
-    by_package(&WORLD_TRANSFORMS_2D, |provider| provider.package)
-        .into_iter()
-        .next()
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<WorldTransform2DProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .next()
 }
 
 /// The 3D world transform composer, when this build links one.
 pub(crate) fn world_transform_3d() -> Option<&'static WorldTransform3DProvider> {
-    by_package(&WORLD_TRANSFORMS_3D, |provider| provider.package)
-        .into_iter()
-        .next()
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<WorldTransform3DProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .next()
 }
 
 /// The linked package data type named `name`.
 pub(crate) fn builtin_data_schema(name: &str) -> Option<&'static BuiltinDataSchemaProvider> {
-    by_package(&BUILTIN_DATA_SCHEMAS, |provider| provider.package)
-        .into_iter()
-        .find(|provider| provider.name == name)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<BuiltinDataSchemaProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| provider.name == name)
 }
 
 /// `package`'s scene preview, when this build links one.
 pub fn scene_preview(package: &str) -> Option<&'static ScenePreviewProvider> {
-    SCENE_PREVIEWS
+    acacia_editor_protocol::editor_registry()
+        .entries::<ScenePreviewProvider>()
         .iter()
         .find(|provider| provider.package == package)
 }
 
 pub(crate) fn asset_previews() -> Vec<&'static AssetPreviewProvider> {
-    by_package(&ASSET_PREVIEWS, |provider| provider.package)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetPreviewProvider>(),
+        |provider| provider.package,
+    )
 }
 
 pub(crate) fn asset_structures() -> Vec<&'static AssetStructureProvider> {
-    by_package(&ASSET_STRUCTURES, |provider| provider.package)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetStructureProvider>(),
+        |provider| provider.package,
+    )
 }
 
 /// The package previews of the selected asset, in package order.
@@ -326,17 +317,23 @@ pub fn viewport_previews<'a>(
     selection: &'a AssetPreviewSelection,
     snapshot: &'a EditorPanelSnapshot,
 ) -> impl Iterator<Item = PackageViewportPreview<'a>> + 'a {
-    by_package(&VIEWPORT_PREVIEWS, |provider| provider.package)
-        .into_iter()
-        .filter_map(move |provider| (provider.preview)(selection, snapshot))
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<ViewportPreviewProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .filter_map(move |provider| (provider.preview)(selection, snapshot))
 }
 
 /// The decoder that previews the asset of `kind` at `path`, when this build
 /// links one.
 pub fn thumbnail_decoder(kind: &str, path: &str) -> Option<&'static ThumbnailDecoder> {
-    by_package(&THUMBNAIL_DECODERS, |decoder| decoder.package)
-        .into_iter()
-        .find(|decoder| (decoder.claims)(kind, path))
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<ThumbnailDecoder>(),
+        |decoder| decoder.package,
+    )
+    .into_iter()
+    .find(|decoder| (decoder.claims)(kind, path))
 }
 
 #[derive(Clone, Copy)]
@@ -350,9 +347,6 @@ pub struct SessionLifecycleHooks {
     pub package: &'static str,
     pub event: for<'a> fn(&mut EditorSession, SessionEvent<'a>) -> Option<EditorCommandResult>,
 }
-#[linkme::distributed_slice]
-pub static SESSION_LIFECYCLE_HOOKS: [SessionLifecycleHooks];
-
 pub struct NewAssetTemplateProvider {
     pub package: &'static str,
     pub kind: &'static str,
@@ -360,13 +354,13 @@ pub struct NewAssetTemplateProvider {
     pub name: fn(&EditorSession, &str) -> Option<String>,
     pub create: fn(&mut EditorSession, &str, &str) -> (EditorCommandResult, Option<String>),
 }
-#[linkme::distributed_slice]
-pub static NEW_ASSET_TEMPLATES: [NewAssetTemplateProvider];
-
 pub(crate) fn new_asset_template(kind: &str) -> Option<&'static NewAssetTemplateProvider> {
-    by_package(&NEW_ASSET_TEMPLATES, |provider| provider.package)
-        .into_iter()
-        .find(|provider| provider.kind == kind)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<NewAssetTemplateProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| provider.kind == kind)
 }
 
 pub struct AssetInspectorRows {
@@ -381,11 +375,11 @@ pub struct AssetInspectorProvider {
     pub rows: fn(&EditorPanelSnapshot, &AssetStructurePanel) -> Option<AssetInspectorRows>,
     pub target_asset: fn(&EditorPanelSnapshot) -> Option<&AssetEntry>,
 }
-#[linkme::distributed_slice]
-pub static ASSET_INSPECTORS: [AssetInspectorProvider];
-
 pub(crate) fn asset_inspectors() -> Vec<&'static AssetInspectorProvider> {
-    by_package(&ASSET_INSPECTORS, |provider| provider.package)
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetInspectorProvider>(),
+        |provider| provider.package,
+    )
 }
 pub struct InspectorEditProvider {
     pub package: &'static str,
@@ -398,12 +392,13 @@ pub struct InspectorEditProvider {
         &str,
     ) -> EditorCommandResult,
 }
-#[linkme::distributed_slice]
-pub static INSPECTOR_EDITS: [InspectorEditProvider];
 pub(crate) fn inspector_edit(row: &InspectorRow) -> Option<&'static InspectorEditProvider> {
-    by_package(&INSPECTOR_EDITS, |provider| provider.package)
-        .into_iter()
-        .find(|provider| (provider.claims)(row))
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<InspectorEditProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| (provider.claims)(row))
 }
 
 pub enum AssetStructureAction<'a> {
@@ -419,43 +414,59 @@ pub struct AssetStructureEditingProvider {
     pub rename_element: fn(&mut EditorSession, &str, &str, &str) -> EditorCommandResult,
     pub edit: for<'a> fn(&mut EditorSession, &str, AssetStructureAction<'a>) -> EditorCommandResult,
 }
-#[linkme::distributed_slice]
-pub static ASSET_STRUCTURE_EDITING: [AssetStructureEditingProvider];
 pub(crate) fn asset_structure_editing(
     panel: &AssetStructurePanel,
 ) -> Option<&'static AssetStructureEditingProvider> {
-    by_package(&ASSET_STRUCTURE_EDITING, |provider| provider.package)
-        .into_iter()
-        .find(|provider| {
-            panel.kind
-                == crate::presentation::asset_structure::AssetStructureKind::Package(provider.kind)
-        })
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetStructureEditingProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .find(|provider| {
+        panel.kind
+            == crate::presentation::asset_structure::AssetStructureKind::Package(provider.kind)
+    })
 }
 pub struct InspectorActionProvider {
     pub package: &'static str,
     pub action: fn(&mut EditorSession, &InspectorRow, &str) -> Option<EditorCommandResult>,
 }
-#[linkme::distributed_slice]
-pub static INSPECTOR_ACTIONS: [InspectorActionProvider];
-
 pub struct AssetSourcePreviewProvider {
     pub package: &'static str,
     pub read: fn(&EditorPanelSnapshot, &AssetEntry) -> Option<String>,
 }
-#[linkme::distributed_slice]
-pub static ASSET_SOURCE_PREVIEWS: [AssetSourcePreviewProvider];
-
 pub struct AssetSourceProvider {
     pub package: &'static str,
     pub kind: &'static str,
     pub path: fn(&str) -> Option<String>,
 }
-#[linkme::distributed_slice]
-pub static ASSET_SOURCES: [AssetSourceProvider];
-
 pub fn asset_source_path(kind: &str, path: &str) -> Option<String> {
-    by_package(&ASSET_SOURCES, |provider| provider.package)
-        .into_iter()
-        .filter(|provider| provider.kind == kind)
-        .find_map(|provider| (provider.path)(path))
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<AssetSourceProvider>(),
+        |provider| provider.package,
+    )
+    .into_iter()
+    .filter(|provider| provider.kind == kind)
+    .find_map(|provider| (provider.path)(path))
+}
+
+pub(crate) fn inspector_actions() -> Vec<&'static InspectorActionProvider> {
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<InspectorActionProvider>(),
+        |provider| provider.package,
+    )
+}
+
+pub(crate) fn session_lifecycle_hooks() -> Vec<&'static SessionLifecycleHooks> {
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<SessionLifecycleHooks>(),
+        |hook| hook.package,
+    )
+}
+
+pub(crate) fn check_play_key(key: &str) -> Result<(), String> {
+    acacia_editor_protocol::editor_registry()
+        .entries::<crate::session::PlayKeyCheck>()
+        .iter()
+        .try_for_each(|check| (check.0)(key))
 }

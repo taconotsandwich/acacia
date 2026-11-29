@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, World};
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
-    WorldViewPickOrder, keep_world_view_hit, resolve_world_view_asset,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder,
+    keep_world_view_hit, resolve_world_view_asset,
 };
 use acacia_render2d::PixelsPerUnit;
 use acacia_tilemap::{Tilemap2D, encode_tilemap_sort_key};
@@ -87,9 +87,12 @@ impl WorldViewExtension for TilePicking {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static TILE_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const TILE_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-tilemap",
     order: 50,
     create: || Box::new(TilePicking),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TILE_PICKING);
+}

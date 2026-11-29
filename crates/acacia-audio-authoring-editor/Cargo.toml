@@ -23,7 +23,6 @@ shell = [
     "acacia-audio-session-editor/shell",
     "dep:acacia-bindgen",
     "dep:acacia-editor-build",
-    "dep:acacia-editor-protocol",
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
@@ -42,7 +41,7 @@ acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optional = true }
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }

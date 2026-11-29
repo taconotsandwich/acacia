@@ -4,7 +4,7 @@
 
 use acacia_editor_host::render_coordinator::NO_WORLD_VIEW;
 use acacia_editor_host::test_support::world_view::{TestWorldView, authoring_app};
-use acacia_editor_host::world_view::factory::{WORLD_VIEW_FACTORIES, WorldViewFactory};
+use acacia_editor_host::world_view::factory::WorldViewFactory;
 
 // The crate under test registers its routes, World View stages and picking
 // with the host, so the tests link it.
@@ -12,8 +12,7 @@ extern crate acacia_tilemap_editor;
 
 /// The World View the host creates its apps from: the editor app links a
 /// rendering one from the 3D renderer's editor, which these tests leave out.
-#[linkme::distributed_slice(WORLD_VIEW_FACTORIES)]
-static TEST_WORLD_VIEW: WorldViewFactory = WorldViewFactory {
+const TEST_WORLD_VIEW: WorldViewFactory = WorldViewFactory {
     package: "acacia-editor",
     headless: |width, height| Box::new(TestWorldView::new(width, height)),
     offscreen: || Err(NO_WORLD_VIEW.into()),
@@ -39,3 +38,14 @@ fn model_app() -> acacia_app::App {
 
 mod package_extensions;
 mod tool;
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_tilemap_editor::register(&mut registry);
+        tool::register(&mut registry);
+        registry.add(TEST_WORLD_VIEW);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

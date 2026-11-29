@@ -68,6 +68,7 @@ impl Panel {
     /// The panel alone: nothing here draws the preview. A target dragged in the
     /// preview is driven in acacia-acceptance, over the 3D renderer.
     pub fn new() -> Self {
+        crate::initialize_editor_registry();
         let schema = AnimationGraphSchema::new().schema();
         let node = |key: &str| {
             let kind = schema

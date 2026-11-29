@@ -294,6 +294,8 @@ pub struct EditorState {
 
 impl Default for EditorState {
     fn default() -> Self {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         Self {
             project_name: "No Project".to_string(),
             project_path: String::new(),

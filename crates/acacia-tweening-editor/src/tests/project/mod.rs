@@ -163,6 +163,7 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
 
 #[test]
 fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_changes() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let mut state = EditorState::default();

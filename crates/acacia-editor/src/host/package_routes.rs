@@ -21,15 +21,13 @@ pub fn no_query(
     None
 }
 
-#[linkme::distributed_slice]
-pub static PACKAGE_ROUTE_HANDLERS: [PackageRouteHandler];
-
 pub(super) fn dispatch(
     session: &mut EditorSession,
     route: PackageRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
-    PACKAGE_ROUTE_HANDLERS
+    acacia_editor_protocol::editor_registry()
+        .entries::<PackageRouteHandler>()
         .iter()
         .find(|handler| handler.package == route.package)
         .map_or_else(
@@ -43,7 +41,8 @@ pub(super) fn query(
     route: PackageRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    PACKAGE_ROUTE_HANDLERS
+    acacia_editor_protocol::editor_registry()
+        .entries::<PackageRouteHandler>()
         .iter()
         .find(|handler| handler.package == route.package)
         .and_then(|handler| (handler.query)(snapshot, route, request))
@@ -79,9 +78,6 @@ pub struct PackageLiveRouteHandler {
         fn(&dyn LiveRouteServices, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
 }
 
-#[linkme::distributed_slice]
-pub static PACKAGE_LIVE_ROUTE_HANDLERS: [PackageLiveRouteHandler];
-
 /// Answer `route` with a running editor's services, or `None` when no live
 /// handler of its package takes it.
 pub fn dispatch_live(
@@ -89,7 +85,8 @@ pub fn dispatch_live(
     route: PackageRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    PACKAGE_LIVE_ROUTE_HANDLERS
+    acacia_editor_protocol::editor_registry()
+        .entries::<PackageLiveRouteHandler>()
         .iter()
         .filter(|handler| handler.package == route.package)
         .find_map(|handler| (handler.dispatch)(services, route, request))

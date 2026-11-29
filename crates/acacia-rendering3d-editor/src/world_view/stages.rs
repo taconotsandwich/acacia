@@ -3,10 +3,8 @@
 
 use acacia_app::App;
 use acacia_ecs::Phase;
-use acacia_editor_host::world_view::factory::{WORLD_VIEW_FACTORIES, WorldViewFactory};
-use acacia_editor_host::world_view::stages::{
-    WORLD_VIEW_APP_STAGES, WORLD_VIEW_STAGES, WorldViewStage,
-};
+use acacia_editor_host::world_view::factory::WorldViewFactory;
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_material::{SkyboxLoadState, UnlitPlugin, load_skybox_cubemap};
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
@@ -57,27 +55,23 @@ fn with_pipeline(app: &mut App, apply: impl FnOnce(&mut EditorViewportPipeline<'
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER3D_APP: WorldViewStage = WorldViewStage {
+const RENDER3D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-rendering3d",
     order: 0,
     apply: add_plugins,
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_STAGES)]
-static RENDER3D_REMOVE: WorldViewStage = WorldViewStage {
+const RENDER3D_REMOVE: WorldViewStage = WorldViewStage {
     package: "acacia-rendering3d",
     order: 30,
     apply: |app| with_pipeline(app, remove_pipeline_features),
 };
-#[linkme::distributed_slice(WORLD_VIEW_STAGES)]
-static TONEMAP: WorldViewStage = WorldViewStage {
+const TONEMAP: WorldViewStage = WorldViewStage {
     package: "acacia-rendering3d",
     order: 40,
     apply: |app| with_pipeline(app, add_tonemap_feature),
 };
-#[linkme::distributed_slice(WORLD_VIEW_STAGES)]
-static COMPOSITE: WorldViewStage = WorldViewStage {
+const COMPOSITE: WorldViewStage = WorldViewStage {
     package: "acacia-rendering3d",
     order: 80,
     apply: |app| with_pipeline(app, add_composite_feature),
@@ -85,11 +79,18 @@ static COMPOSITE: WorldViewStage = WorldViewStage {
 
 /// The World View draws its world through the 3D renderer, so it exists
 /// only where this package is linked.
-#[linkme::distributed_slice(WORLD_VIEW_FACTORIES)]
-static WORLD_VIEW: WorldViewFactory = WorldViewFactory {
+const WORLD_VIEW: WorldViewFactory = WorldViewFactory {
     package: "acacia-rendering3d",
     ..acacia_rendering_editor::world_view_factory::WORLD_VIEW_FACTORY
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(RENDER3D_APP);
+    registry.add(RENDER3D_REMOVE);
+    registry.add(TONEMAP);
+    registry.add(COMPOSITE);
+    registry.add(WORLD_VIEW);
+}
 
 #[cfg(test)]
 #[path = "../tests/world_view/stages.rs"]

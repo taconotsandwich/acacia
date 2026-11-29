@@ -7,15 +7,18 @@ use std::path::Path;
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
-use acacia_editor_runtime::play_ui::{PLAY_UI_PROVIDERS, PlayUiProvider};
+use acacia_editor_runtime::play_ui::PlayUiProvider;
 use acacia_loader::{AssetLoader, LoadContext};
 
-#[linkme::distributed_slice(PLAY_UI_PROVIDERS)]
-static UI_CANVASES: PlayUiProvider = PlayUiProvider {
+const UI_CANVASES: PlayUiProvider = PlayUiProvider {
     package: "acacia-ui",
     canvas_snapshots,
     hydrate_documents,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(UI_CANVASES);
+}
 
 fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
     let Some(store) = world.get_resource::<acacia_ui_mount::UiDocumentStore>() else {

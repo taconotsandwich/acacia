@@ -3,8 +3,7 @@
 //! the managed editor, so only a running editor answers its routes.
 
 use acacia_editor::host::package_routes::{
-    LiveRouteServices, PACKAGE_LIVE_ROUTE_HANDLERS, PACKAGE_ROUTE_HANDLERS,
-    PackageLiveRouteHandler, PackageRouteHandler,
+    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler,
 };
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
@@ -15,15 +14,13 @@ use acacia_editor_protocol::{
 use crate::outline;
 use crate::routes::Terrain2DRoute;
 
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-terrain2d",
     dispatch,
     query,
 };
 
-#[linkme::distributed_slice(PACKAGE_LIVE_ROUTE_HANDLERS)]
-static LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
+const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     package: "acacia-terrain2d",
     dispatch: dispatch_live,
 };
@@ -107,3 +104,8 @@ fn dispatch_live(
 #[cfg(test)]
 #[path = "tests/host.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
+    registry.add(LIVE_HANDLER);
+}

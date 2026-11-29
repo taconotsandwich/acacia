@@ -57,6 +57,7 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
 }
 
 fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
+    initialize_editor_registry();
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
     let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
     let project = paths::startup_project_path_from(
@@ -136,4 +137,19 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     NativeScriptHost::expose_resource::<acacia_window::TextInputClaims>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
+}
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        register(&mut registry);
+        package_editors::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}
+
+pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    editor_ui_documents::register(registry);
+    presentation::register(registry);
 }

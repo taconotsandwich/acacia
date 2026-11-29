@@ -121,9 +121,14 @@ acacia_editor_protocol::route_group! {
 // Between the authoring group's head and the editor tool routes, where these
 // routes stood before they moved here, so the registry keeps its order.
 #[cfg(feature = "routes")]
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 22,
         routes: ROUTES,
     };
+
+#[cfg(feature = "routes")]
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "routes")]
+    registry.add(PACKAGE_ROUTES);
+}

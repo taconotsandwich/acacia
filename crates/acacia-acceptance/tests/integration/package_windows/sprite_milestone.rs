@@ -366,6 +366,7 @@ fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> (Vec<(String, Vec<u8>)>, Vec<E
 
 #[test]
 fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_reopen() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("milestone");
     let services_a = services(&project, &PACKAGES);

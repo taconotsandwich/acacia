@@ -12,15 +12,18 @@ use acacia_editor::session::EditorSession;
 use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
 use serde_json::{Value, json};
 
-use acacia_editor_host::extension_hooks::{EDITOR_EXTENSION_HOOKS, EditorExtensionHooks};
+use acacia_editor_host::extension_hooks::EditorExtensionHooks;
 use acacia_editor_host::managed_editor::rust_editor::BoundRustEditor;
 use acacia_editor_host::managed_editor::{ExtensionInvocations, ExtensionProvider, RustEditor};
 
-#[linkme::distributed_slice(EDITOR_EXTENSION_HOOKS)]
-static HOOKS: EditorExtensionHooks = EditorExtensionHooks {
+const HOOKS: EditorExtensionHooks = EditorExtensionHooks {
     install: install_graph_schemas,
     reset: reset_graph_schemas,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HOOKS);
+}
 
 fn reset_graph_schemas(session: &mut EditorSession) {
     session.graphs_mut().replace_graph_schemas(Vec::new(), None);

@@ -106,6 +106,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    crate::initialize_editor_registry();
     match execute(std::env::args().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -113,4 +114,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_editor_ui::register(&mut registry);
+        acacia_ui_editor::register(&mut registry);
+        acacia_rendering_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }

@@ -1,7 +1,5 @@
 use crate::host::NavBakeRequest;
-use crate::host::package_routes::{
-    LiveRouteServices, PACKAGE_LIVE_ROUTE_HANDLERS, PackageLiveRouteHandler, dispatch_live,
-};
+use crate::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, dispatch_live};
 use crate::session::EditorJobId;
 use acacia_editor_protocol::routes::PackageRoute;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
@@ -30,8 +28,7 @@ impl LiveRouteServices for NoServices {
     }
 }
 
-#[linkme::distributed_slice(PACKAGE_LIVE_ROUTE_HANDLERS)]
-static HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
+const HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     package: PACKAGE,
     dispatch: live_only,
 };
@@ -50,9 +47,14 @@ fn route(package: &'static str, operation: &'static str) -> PackageRoute {
 
 #[test]
 fn a_live_handler_answers_its_package_and_leaves_the_rest_to_the_session() {
+    crate::initialize_editor_registry();
     let request = EditorHostRequest::new("Acacia.Editor.Test.Live");
     let live = dispatch_live(&NoServices, route(PACKAGE, "Live"), &request).unwrap();
     assert_eq!(live.value, Some("live".into()));
     assert!(dispatch_live(&NoServices, route(PACKAGE, "SessionOnly"), &request).is_none());
     assert!(dispatch_live(&NoServices, route("acacia-unregistered", "Live"), &request).is_none());
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
 }

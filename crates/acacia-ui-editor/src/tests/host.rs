@@ -31,6 +31,7 @@ fn enable_ui_package(host: &mut EditorFixture) {
 
 #[test]
 fn host_ui_authoring_requires_ui_package() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("ui-package-boundary");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -49,6 +50,7 @@ fn host_ui_authoring_requires_ui_package() {
 
 #[test]
 fn host_routes_ui_document_element_field_edit() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -97,6 +99,7 @@ fn host_routes_ui_document_element_field_edit() {
 
 #[test]
 fn host_routes_ui_document_stylesheet_field_edit() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -145,6 +148,7 @@ fn host_routes_ui_document_stylesheet_field_edit() {
 
 #[test]
 fn host_routes_css_asset_stylesheet_field_edit() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -180,6 +184,7 @@ fn host_routes_css_asset_stylesheet_field_edit() {
 
 #[test]
 fn host_routes_ui_document_style_property_edit() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -217,6 +222,7 @@ fn host_routes_ui_document_style_property_edit() {
 
 #[test]
 fn host_routes_ui_document_template_insert_and_undo() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -276,6 +282,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
 
 #[test]
 fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();

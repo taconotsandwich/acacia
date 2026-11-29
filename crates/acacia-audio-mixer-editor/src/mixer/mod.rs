@@ -78,6 +78,20 @@ pub use voice_rack::{
     voice_set_bypass, voice_set_parameter,
 };
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    bus_bindings_panel::register_audio_panel(registry);
+    concurrency_panel::register_audio_panel(registry);
+    console_panel::register_audio_panel(registry);
+    hdr_panel::register_audio_panel(registry);
+    output_panel::register_audio_panel(registry);
+    panel::register_audio_panel(registry);
+    rack_panel::register_audio_panel(registry);
+    routing_panel::register_audio_panel(registry);
+    snapshot_panel::register_audio_panel(registry);
+    state_group_panel::register_audio_panel(registry);
+    voice_rack_panel::register_audio_panel(registry);
+}
+
 use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
 
 /// The mixer window: the deck, open on the project's mixer settings.

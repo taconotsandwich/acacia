@@ -70,6 +70,7 @@ fn outline_request() -> EditorHostRequest {
 
 #[test]
 fn every_route_is_registered_as_a_terrain2d_package_route() {
+    crate::initialize_editor_registry();
     for spec in ROUTES {
         assert_eq!(route(spec.api).package, "acacia-terrain2d", "{}", spec.api);
     }
@@ -77,6 +78,7 @@ fn every_route_is_registered_as_a_terrain2d_package_route() {
 
 #[test]
 fn the_shape_tool_answers_through_the_managed_tool_and_redraws_after_an_edit() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Ok(EditorHostValue::Bool(true)));
     for api in [
         api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
@@ -99,6 +101,7 @@ fn the_shape_tool_answers_through_the_managed_tool_and_redraws_after_an_edit() {
 
 #[test]
 fn a_refused_edit_is_a_state_error_and_draws_nothing() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("no point 4".into()));
     let api = api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
@@ -110,6 +113,7 @@ fn a_refused_edit_is_a_state_error_and_draws_nothing() {
 
 #[test]
 fn a_selection_change_raises_its_event_without_asking_the_tool() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
     let api = api::TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
@@ -120,6 +124,7 @@ fn a_selection_change_raises_its_event_without_asking_the_tool() {
 
 #[test]
 fn outline_queries_answer_from_the_request_in_any_session() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
     let outline = route(api::AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE);
     assert!(dispatch_live(&editor, outline, &outline_request()).is_none());
@@ -135,6 +140,7 @@ fn outline_queries_answer_from_the_request_in_any_session() {
 
 #[test]
 fn a_bare_session_has_no_shape_tool() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let api = api::TERRAIN2D_SHAPE_TOOL_GET_STATE;
     let response = dispatch(&mut session, route(api), &EditorHostRequest::new(api));

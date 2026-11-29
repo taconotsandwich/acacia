@@ -19,6 +19,12 @@ mod window;
 
 pub use window::SpatialWindow;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    material::register_audio_panel(registry);
+    reflect::register_audio_panel(registry);
+    reflect::register_document_check(registry);
+}
+
 #[cfg(test)]
 #[path = "../tests/spatial.rs"]
 mod tests;

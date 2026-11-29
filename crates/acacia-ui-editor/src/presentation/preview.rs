@@ -1,13 +1,10 @@
 use crate::authoring_source::{
     is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source,
 };
-use acacia_editor::package::{
-    ASSET_PREVIEWS, ASSET_SOURCE_PREVIEWS, AssetPreviewProvider, AssetSourcePreviewProvider,
-};
+use acacia_editor::package::{AssetPreviewProvider, AssetSourcePreviewProvider};
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-#[linkme::distributed_slice(ASSET_PREVIEWS)]
-static PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
+const PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
     package: "acacia-ui",
     renders: |asset, _| is_ui_document_asset(asset) || is_css_stylesheet_asset(asset),
     context: |snapshot| {
@@ -35,8 +32,7 @@ static PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
         ))
     },
 };
-#[linkme::distributed_slice(ASSET_SOURCE_PREVIEWS)]
-static SOURCE: AssetSourcePreviewProvider = AssetSourcePreviewProvider {
+const SOURCE: AssetSourcePreviewProvider = AssetSourcePreviewProvider {
     package: "acacia-ui",
     read: css_source_preview,
 };
@@ -93,4 +89,9 @@ fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
             "Preview using the matching authored UICanvas target when available.".to_string()
         }
     }
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PREVIEW);
+    registry.add(SOURCE);
 }

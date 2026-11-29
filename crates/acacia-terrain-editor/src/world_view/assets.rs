@@ -7,7 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 use acacia_loader::AssetServer;
 use acacia_terrain::terrain2d::{ShapeProfile, Terrain2D};
@@ -55,9 +55,12 @@ impl WorldViewExtension for ShapeProfileAssets {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static SHAPE_PROFILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const SHAPE_PROFILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-terrain2d",
     order: 30,
     create: || Box::new(ShapeProfileAssets),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(SHAPE_PROFILE_ASSETS);
+}

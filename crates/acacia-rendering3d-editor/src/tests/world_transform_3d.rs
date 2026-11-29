@@ -18,6 +18,7 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
 
 #[test]
 fn get_transform_3d_world_space_composes_the_parent_chain() {
+    crate::initialize_editor_registry();
     let half = std::f32::consts::FRAC_PI_4;
     let turned = [0.0, 0.0, half.sin(), half.cos()];
     let parent = Node::new_with_dimension("parent", "Parent", NodeDimension::D3).with_transform(

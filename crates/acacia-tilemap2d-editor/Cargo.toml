@@ -25,6 +25,7 @@ world-view = [
 ]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
@@ -35,7 +36,6 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 glam = { workspace = true, optional = true }
-linkme.workspace = true
 
 [lints]
 workspace = true

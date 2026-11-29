@@ -3,6 +3,7 @@ use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 
 #[test]
 fn ui_creation_selection_and_drag_identity_are_session_owned() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("ui-authoring");
     let (mut session, _) = EditorSession::create_project(&root, None).unwrap();

@@ -98,6 +98,7 @@ fn the_report_says_when_nothing_is_missing() {
 
 #[test]
 fn a_language_document_keeps_its_source_panel() {
+    crate::initialize_editor_registry();
     let titles: Vec<_> =
         acacia_audio_session_editor::document::panels_for(super::LANGUAGE_DATA_TYPE)
             .iter()

@@ -21,7 +21,7 @@ plugin = [
     "dep:serde_json",
 ]
 # The terrain2d route specs, for the registry.
-routes = ["dep:linkme"]
+routes = []
 # Their handlers, for the editor host and the live editor.
 host = [
     "routes",
@@ -42,7 +42,6 @@ world-view = [
     "dep:acacia-terrain",
     "acacia-terrain/render-2d",
     "dep:glam",
-    "dep:linkme",
 ]
 
 [dependencies]
@@ -57,7 +56,6 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 glam = { workspace = true, optional = true }
-linkme = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 

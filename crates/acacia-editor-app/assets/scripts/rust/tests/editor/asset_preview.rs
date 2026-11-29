@@ -16,6 +16,7 @@ pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acaci
 
 /// A project with the UI package enabled and one UI document selected.
 pub(super) fn project_session(root: &std::path::Path) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
     let manifest_path = root.join("acacia.toml");
     let mut manifest = std::fs::read_to_string(&manifest_path)

@@ -18,7 +18,6 @@ shell = [
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-editor-build",
-    "dep:acacia-editor-protocol",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:serde_json",
@@ -52,7 +51,7 @@ acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }

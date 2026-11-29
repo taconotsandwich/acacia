@@ -20,6 +20,7 @@ public static class DeclaredMenu
 
 #[test]
 fn declarations_load_without_running_plugin_code() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

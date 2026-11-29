@@ -15,6 +15,7 @@ const HOST_QUERY_ROUTES: usize = 46;
 const HOST_MUTATING_ROUTES: usize = 99;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::default().with_launcher(LauncherService::with_recents_path(
         temp.path().join("recent-projects.toml"),
     ))

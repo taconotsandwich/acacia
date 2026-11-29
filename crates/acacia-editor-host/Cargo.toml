@@ -66,8 +66,6 @@ acacia-window = { path = "../acacia-window" }
 image.workspace = true
 base64.workspace = true
 glam = { workspace = true }
-# Package editor crates add their plugins to the World View's app.
-linkme.workspace = true
 pollster.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true }

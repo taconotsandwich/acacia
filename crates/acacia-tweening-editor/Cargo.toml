@@ -14,6 +14,7 @@ publish = false
 host = ["dep:acacia-app", "dep:acacia-editor-host", "dep:thiserror"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
@@ -26,7 +27,6 @@ acacia-ui = { path = "../acacia-ui" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 glam.workspace = true
-linkme.workspace = true
 serde_json.workspace = true
 thiserror = { workspace = true, optional = true }
 

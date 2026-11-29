@@ -203,7 +203,10 @@ fn node_asset_preview_component_summary(
 }
 
 pub fn source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Option<String> {
-    let mut providers: Vec<_> = crate::package::ASSET_SOURCE_PREVIEWS.iter().collect();
+    let mut providers: Vec<_> = acacia_editor_protocol::editor_registry()
+        .entries::<crate::package::AssetSourcePreviewProvider>()
+        .iter()
+        .collect();
     providers.sort_by_key(|provider| provider.package);
     providers
         .into_iter()

@@ -8,3 +8,10 @@ mod geometry;
 mod picking;
 mod stages;
 mod stats;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    assets::register(registry);
+    picking::register(registry);
+    stages::register(registry);
+    stats::register(registry);
+}

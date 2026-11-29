@@ -97,6 +97,7 @@ fn very_small_finite_bind_scale_is_not_mistaken_for_singularity() {
 
 #[test]
 fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_history() {
+    crate::initialize_editor_registry();
     let root = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
     state.set_project("Synthetic skeleton", root.path().to_str().unwrap(), "");
@@ -119,6 +120,7 @@ fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_hist
 
 #[test]
 fn inspection_reads_the_requested_import_target_without_changing_its_generation() {
+    crate::initialize_editor_registry();
     use acacia_asset::{
         AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
         ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,

@@ -2,7 +2,7 @@
 
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
 };
 use glam::Vec3;
 
@@ -40,9 +40,12 @@ impl WorldViewExtension for TilemapPicking {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static TILEMAP3D_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const TILEMAP3D_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-tilemap3d",
     order: 80,
     create: || Box::new(TilemapPicking),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TILEMAP3D_PICKING);
+}

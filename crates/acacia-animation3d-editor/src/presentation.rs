@@ -6,9 +6,9 @@ pub mod clip_preview;
 mod markers;
 pub mod montage;
 pub mod motion_database;
-mod registration;
+pub(crate) mod registration;
 pub mod retarget;
 pub(crate) mod skeleton;
 #[cfg(feature = "animation2d")]
 pub(crate) mod sprite_preview;
-mod viewport;
+pub(crate) mod viewport;

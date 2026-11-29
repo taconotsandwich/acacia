@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn rust_menu_shortcut_and_validation_use_the_live_command_path() {
+    crate::initialize_editor_registry();
     use std::io::Write;
     let fixture = Fixture::new();
     writeln!(

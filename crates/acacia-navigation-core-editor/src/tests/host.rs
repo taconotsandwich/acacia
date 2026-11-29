@@ -75,6 +75,7 @@ fn route() -> acacia_editor_protocol::routes::PackageRoute {
 
 #[test]
 fn a_running_editor_bakes_as_a_job_and_answers_with_its_id() {
+    crate::initialize_editor_registry();
     let bakes = Bakes::new(true);
     let response = dispatch_live(&bakes, route(), &bake_request()).unwrap();
     assert!(response.is_success(), "{response:?}");
@@ -95,6 +96,7 @@ fn a_running_editor_bakes_as_a_job_and_answers_with_its_id() {
 
 #[test]
 fn malformed_geometry_starts_no_bake() {
+    crate::initialize_editor_registry();
     let bakes = Bakes::new(true);
     let request = EditorHostRequest::new(api::AUTHORING_NAVIGATION_BAKE)
         .with_argument("vertices", floats(&[0.0]));
@@ -108,6 +110,7 @@ fn malformed_geometry_starts_no_bake() {
 
 #[test]
 fn a_shut_down_editor_refuses_the_bake() {
+    crate::initialize_editor_registry();
     let response = dispatch_live(&Bakes::new(false), route(), &bake_request()).unwrap();
     let error = response.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);

@@ -19,7 +19,7 @@ schemas = [
     "dep:acacia-script-rs",
     "dep:acacia-shader",
 ]
-routes = ["dep:acacia-editor-protocol"]
+routes = []
 host = [
     "dep:acacia-api-desc",
     "dep:acacia-asset",
@@ -71,7 +71,7 @@ acacia-api-desc = {path = "../acacia-api-desc", optional = true}
 acacia-asset = {path = "../acacia-asset", features = ["authoring"], optional = true}
 acacia-import = {path = "../acacia-import", default-features = false, optional = true}
 thiserror = {workspace = true, optional = true}
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

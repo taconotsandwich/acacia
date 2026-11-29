@@ -145,6 +145,7 @@ fn reviewed_hierarchy_world(scenario_id: &str) -> (AcceptanceWorld, Drafts) {
         sink,
     )
     .unwrap();
+    crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
     (world, drafts)

@@ -13,6 +13,7 @@ fn value(json: serde_json::Value) -> EditorHostValue {
 
 #[test]
 fn every_route_argument_has_a_real_type() {
+    crate::initialize_editor_registry();
     for spec in route_specs() {
         for argument in spec.arguments {
             assert_ne!(
@@ -31,6 +32,7 @@ fn every_route_argument_has_a_real_type() {
 /// large to spell. New words here are a choice, not an accident.
 #[test]
 fn route_results_are_typed_but_for_the_ones_only_described() {
+    crate::initialize_editor_registry();
     let described: Vec<&str> = route_specs()
         .filter(|spec| RouteType::parse(spec.result) == RouteType::Described)
         .map(|spec| spec.result)
@@ -46,6 +48,7 @@ fn route_results_are_typed_but_for_the_ones_only_described() {
 
 #[test]
 fn the_grammar_covers_what_the_registry_writes() {
+    crate::initialize_editor_registry();
     let cases = [
         ("string NodeId", json!({"type":"string"})),
         ("u64 EditorJobId", json!({"type":"integer"})),
@@ -112,6 +115,7 @@ fn the_grammar_covers_what_the_registry_writes() {
 
 #[test]
 fn a_route_refuses_an_argument_of_the_wrong_type() {
+    crate::initialize_editor_registry();
     let spec = route_spec(api::WORLD_WORLD_NODES_SET_ENABLED).unwrap();
     let arguments = |enabled: serde_json::Value| {
         BTreeMap::from([
@@ -127,6 +131,7 @@ fn a_route_refuses_an_argument_of_the_wrong_type() {
 
 #[test]
 fn optional_arguments_may_be_null_and_required_ones_may_not() {
+    crate::initialize_editor_registry();
     let spec = route_spec(api::ASSETS_EDITOR_ASSETS_IMPORT).unwrap();
     let arguments = BTreeMap::from([
         ("path".to_string(), value(json!("assets/hero.png"))),
@@ -139,6 +144,7 @@ fn optional_arguments_may_be_null_and_required_ones_may_not() {
 
 #[test]
 fn objects_check_what_they_name_and_allow_the_rest() {
+    crate::initialize_editor_registry();
     let ty = RouteType::parse("object { name?: string, dimension: \"2d\" | \"3d\" }");
     assert!(ty.accepts(&value(json!({"dimension":"2d"}))));
     assert!(ty.accepts(&value(json!({"dimension":"3d","name":"Hero","extra":1}))));
@@ -164,6 +170,7 @@ fn objects_check_what_they_name_and_allow_the_rest() {
 
 #[test]
 fn numbers_accept_any_number_and_integers_only_whole_ones() {
+    crate::initialize_editor_registry();
     assert!(RouteType::parse("f64").accepts(&value(json!(1))));
     assert!(RouteType::parse("f64").accepts(&value(json!(1.5))));
     assert!(RouteType::parse("u64").accepts(&value(json!(1))));
@@ -173,6 +180,7 @@ fn numbers_accept_any_number_and_integers_only_whole_ones() {
 
 #[test]
 fn tool_descriptors_carry_real_schemas() {
+    crate::initialize_editor_registry();
     let create = route_descriptor(route_spec(api::WORLD_WORLD_NODES_CREATE_NODE).unwrap());
     let options = &create.input_schema["properties"]["options"];
     assert_eq!(options["type"], "object");

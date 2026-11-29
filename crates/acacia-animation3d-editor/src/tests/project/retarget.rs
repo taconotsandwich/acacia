@@ -20,6 +20,7 @@ fn document() -> RetargetMapDocument {
 
 #[test]
 fn opening_a_retarget_source_preserves_its_bytes_and_registry_identity() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let root = project.path().canonicalize().unwrap();
     std::fs::create_dir(root.join("assets")).unwrap();

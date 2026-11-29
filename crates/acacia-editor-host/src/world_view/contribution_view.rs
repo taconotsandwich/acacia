@@ -27,7 +27,10 @@ impl ContributionView {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
         crate::world_view::stages::apply_world_view_stages(
             &mut app,
-            &crate::world_view::stages::WORLD_VIEW_APP_STAGES,
+            acacia_editor_protocol::editor_registry()
+                .entries::<crate::world_view::stages::WorldViewAppStage>()
+                .iter()
+                .map(|stage| &stage.0),
         );
         let extensions = crate::world_view::extensions::create_world_view_extensions();
         for extension in &extensions {

@@ -64,6 +64,7 @@ fn write_hero(root: &Path, index: usize) {
 
 /// A project with three imported single-sprite images.
 fn sprite_project(root: &Path) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
     let path = root.join("acacia.toml");
     let mut manifest = std::fs::read_to_string(&path)

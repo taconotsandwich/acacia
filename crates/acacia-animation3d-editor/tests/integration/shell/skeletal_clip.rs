@@ -28,6 +28,7 @@ struct SkeletalClipFixture {
 impl SkeletalClipFixture {
     /// A project holding one imported glTF rig per name.
     fn new(rigs: &'static [(&'static str, f32)]) -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("clips");
         let thread = SessionThread::spawn(move || {

@@ -35,6 +35,7 @@ animation2d = ["world-view", "dep:acacia-animation2d"]
 tweening = ["dep:acacia-tween", "acacia-tween/camera-2d", "dep:acacia-tweening-editor"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
@@ -51,12 +52,10 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 glam = { workspace = true, optional = true }
-linkme.workspace = true
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-rendering2d"] }
-acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 glam.workspace = true
 uuid.workspace = true
 

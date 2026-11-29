@@ -256,6 +256,7 @@ fn reviewed_editor_world(
         sink,
     )
     .unwrap();
+    crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
     (world, drafts)

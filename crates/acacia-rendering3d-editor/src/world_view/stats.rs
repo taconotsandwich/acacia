@@ -1,6 +1,6 @@
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 
 /// Reports whether the World View built its fullscreen pipeline.
@@ -19,9 +19,12 @@ impl WorldViewExtension for StatsExtension {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static STATS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const STATS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-rendering3d",
     order: 40,
     create: || Box::new(StatsExtension),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(STATS);
+}

@@ -30,6 +30,7 @@ fn numbered_ids(text: &str) -> String {
 }
 
 fn authored() -> String {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("shot");
     let (mut session, _) = EditorSession::create_project(&project, None).unwrap();

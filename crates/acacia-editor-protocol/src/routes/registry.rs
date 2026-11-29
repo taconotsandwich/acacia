@@ -176,7 +176,8 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (150, live::ROUTES),
     ];
     groups.extend(
-        super::PACKAGE_ROUTE_GROUPS
+        crate::editor_registry()
+            .entries::<super::PackageRouteGroup>()
             .iter()
             .map(|group| (group.order, group.routes)),
     );

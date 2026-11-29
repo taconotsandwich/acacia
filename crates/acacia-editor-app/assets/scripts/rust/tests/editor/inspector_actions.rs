@@ -57,6 +57,7 @@ fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
 }
 
 fn component_fixture() -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let manifest = counter_manifest();

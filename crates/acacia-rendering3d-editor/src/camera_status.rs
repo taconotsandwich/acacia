@@ -2,19 +2,22 @@
 //! line.
 
 use acacia_ecs::{Active, World};
-use acacia_editor_runtime::camera_status::{CAMERA_DESCRIBERS, CameraDescriber, count};
+use acacia_editor_runtime::camera_status::{CameraDescriber, count};
 use acacia_render3d::Camera3D;
 
 use crate::projection;
 
-#[linkme::distributed_slice(CAMERA_DESCRIBERS)]
-static CAMERA3D: CameraDescriber = CameraDescriber {
+const CAMERA3D: CameraDescriber = CameraDescriber {
     package: "acacia-rendering3d",
     order: 20,
     camera: "Camera3D",
     describe,
     count: count::<Camera3D>,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(CAMERA3D);
+}
 
 fn describe(world: &World, width: u32, height: u32) -> Option<String> {
     let mut cameras = Vec::new();

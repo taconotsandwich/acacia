@@ -195,6 +195,7 @@ impl Documents {
         window: &'static str,
         prepare: impl FnOnce(&mut acacia_editor::session::EditorSession),
     ) -> Self {
+        crate::initialize_editor_registry();
         let managed_editor = managed_editor_dir();
         let build = tempfile::tempdir().unwrap();
         let assembly = matches!(backend, Backend::CoreClr).then(|| {

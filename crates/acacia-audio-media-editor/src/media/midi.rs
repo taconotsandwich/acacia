@@ -30,6 +30,11 @@ mod fixture;
 mod panel;
 mod rig;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    document::register_document_check(registry);
+    panel::register_audio_panel(registry);
+}
+
 acacia_editor_rs::package_asset!("media/midi-home.html");
 
 const HOME: &str = "package://acacia-audio/media/midi-home.html";

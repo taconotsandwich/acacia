@@ -201,6 +201,7 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
 }
 
 fn backend(temp: &Path) -> RuntimePlayBackend {
+    crate::initialize_editor_registry();
     RuntimePlayBackend::new(&["acacia-rendering2d"])
         .with_user_paths(AcaciaPaths::from_root(temp.join("user")))
 }

@@ -272,6 +272,7 @@ pub fn edited_document() -> acacia_ui_core::CompiledUiDocument {
 }
 
 pub fn fixture() -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         session.activate_tool("move");
@@ -282,6 +283,7 @@ pub fn fixture() -> (App, SessionThread, acacia_core::Entity) {
 }
 
 pub fn service_fixture() -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let (_, session) = empty_editor().unwrap();
     service_fixture_with(session)
 }
@@ -307,6 +309,7 @@ pub fn service_thread(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
 ) -> SessionThread {
+    crate::initialize_editor_registry();
     use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
     SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
@@ -336,6 +339,7 @@ pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
 }
 
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     fixture_with(thread, |app| {
         app.add_plugin(UiPlugin);
     })
@@ -366,6 +370,7 @@ pub fn fixture_with_document(
     install_ui: impl FnOnce(&mut App),
     loaded: acacia_ui_core::CompiledUiDocument,
 ) -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     acacia_runtime::retain_managed_pinvoke_exports();
     let id = acacia_core::AssetId::new();
     let document = Handle::new(id);

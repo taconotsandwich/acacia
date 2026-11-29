@@ -37,6 +37,7 @@ fn new_clip(session: &mut EditorSession) -> AssetId {
 
 /// A project that can enter Play, holding a clip, selected.
 fn project() -> (tempfile::TempDir, EditorSession, AssetId) {
+    crate::initialize_editor_registry();
     let (temp, mut session) = play_session(FixtureBackend::default());
     enable_test_engine_package(&temp.path().join("play-project"), "acacia-animation2d");
     session.reload_packages().unwrap();
@@ -249,6 +250,7 @@ fn entering_play_ends_the_preview_and_none_opens_until_play_stops() {
 
 #[test]
 fn a_project_switch_ends_the_preview() {
+    crate::initialize_editor_registry();
     let (temp, mut session, _) = project();
     let source = previewing(&mut session);
     let other = temp.path().join("other");

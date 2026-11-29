@@ -18,12 +18,11 @@ pub struct ViewportWorldPlugins {
     pub add: fn(&mut App),
 }
 
-#[linkme::distributed_slice]
-pub static VIEWPORT_WORLD_PLUGINS: [ViewportWorldPlugins];
-
 /// Add every linked package's plugins, in their order.
 pub fn add_linked(app: &mut App) {
-    for plugins in in_order(&VIEWPORT_WORLD_PLUGINS) {
+    for plugins in
+        in_order(acacia_editor_protocol::editor_registry().entries::<ViewportWorldPlugins>())
+    {
         (plugins.add)(app);
     }
 }

@@ -9,7 +9,7 @@ mod animation;
 mod clip_preview;
 mod montage;
 mod motion_database;
-mod registration;
+pub(crate) mod registration;
 mod retarget;
 mod skeleton;
 

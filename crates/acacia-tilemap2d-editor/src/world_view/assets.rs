@@ -7,7 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 use acacia_loader::AssetServer;
 use acacia_tilemap::{TileData, Tilemap2D, Tileset};
@@ -68,9 +68,12 @@ impl WorldViewExtension for TileAssets {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static TILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const TILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-tilemap",
     order: 30,
     create: || Box::new(TileAssets),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TILE_ASSETS);
+}

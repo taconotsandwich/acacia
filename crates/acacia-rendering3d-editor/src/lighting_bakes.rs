@@ -6,7 +6,7 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
     EditorRefreshHint, EditorSession,
 };
-use acacia_editor_host::lighting_bakes::{LIGHTING_BAKES, LightingBakeJobs, LightingBakeProvider};
+use acacia_editor_host::lighting_bakes::{LightingBakeJobs, LightingBakeProvider};
 use acacia_editor_host::render_coordinator::{NO_WORLD_VIEW, RenderCoordinator};
 use acacia_editor_protocol::routes::LightingBakeAction;
 use acacia_light3d::{LightingBakeProfile, ReflectionProbeData};
@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 use uuid::Uuid;
 
 mod input;
-mod schema;
+pub(crate) mod schema;
 mod worker;
 use input::Input;
 use worker::{Failure, Publication};
@@ -366,11 +366,14 @@ fn create() -> Box<dyn LightingBakeJobs> {
     Box::<LightingBakes>::default()
 }
 
-#[linkme::distributed_slice(LIGHTING_BAKES)]
-static LIGHTING: LightingBakeProvider = LightingBakeProvider {
+const LIGHTING: LightingBakeProvider = LightingBakeProvider {
     package: "acacia-rendering3d",
     create,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(LIGHTING);
+}
 
 #[cfg(test)]
 #[path = "tests/lighting_bakes/mod.rs"]

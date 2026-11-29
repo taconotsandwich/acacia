@@ -249,6 +249,7 @@ fn reviewed_managed_world(
         sink,
     )
     .unwrap();
+    crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.cleanup_resources = ScenarioAdapterResources::with_executables(
         ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),

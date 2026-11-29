@@ -72,6 +72,7 @@ fn new_tile_data() -> EditorHostRequest {
 
 #[test]
 fn every_route_is_registered_as_a_tilemap3d_package_route() {
+    crate::initialize_editor_registry();
     for spec in ROUTES {
         assert_eq!(route(spec.api).package, "acacia-tilemap3d", "{}", spec.api);
     }
@@ -79,6 +80,7 @@ fn every_route_is_registered_as_a_tilemap3d_package_route() {
 
 #[test]
 fn the_brush_answers_through_the_managed_tool_and_redraws_after_an_edit() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Ok(EditorHostValue::Bool(true)));
     for api in [
         api::TILEMAP3D_BRUSH_GET_STATE,
@@ -101,6 +103,7 @@ fn the_brush_answers_through_the_managed_tool_and_redraws_after_an_edit() {
 
 #[test]
 fn a_refused_brush_edit_is_a_state_error_and_draws_nothing() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("tile -2".into()));
     let api = api::TILEMAP3D_BRUSH_SET_STATE;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
@@ -112,6 +115,7 @@ fn a_refused_brush_edit_is_a_state_error_and_draws_nothing() {
 
 #[test]
 fn a_brush_change_raises_its_event_and_redraws_without_asking_the_tool() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
     let api = api::TILEMAP3D_BRUSH_CHANGED;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
@@ -123,6 +127,7 @@ fn a_brush_change_raises_its_event_and_redraws_without_asking_the_tool() {
 
 #[test]
 fn tile_data_answers_from_the_request_in_any_session() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
     let tile_data = route(api::TILEMAP3D_TILE_DATA_QUERY);
     assert!(dispatch_live(&editor, tile_data, &new_tile_data()).is_none());
@@ -137,6 +142,7 @@ fn tile_data_answers_from_the_request_in_any_session() {
 
 #[test]
 fn a_tile_data_path_needs_a_saved_world_and_the_session() {
+    crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
     let api = api::TILEMAP3D_RESOLVE_TILE_DATA_PATH;
     let request = EditorHostRequest::new(api).with_argument("stem", "tiles".into());
@@ -154,6 +160,7 @@ fn a_tile_data_path_needs_a_saved_world_and_the_session() {
 
 #[test]
 fn a_bare_session_has_no_brush() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let api = api::TILEMAP3D_BRUSH_GET_STATE;
     let response = dispatch(&mut session, route(api), &EditorHostRequest::new(api));

@@ -424,6 +424,7 @@ const INSPECTOR_CONSOLE_PANELS: &[&str] = &[
 
 #[test]
 fn binds_every_registry_descriptor_to_owned_headless_state() {
+    crate::initialize_editor_registry();
     let session = EditorSession::new();
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
@@ -446,6 +447,7 @@ fn binds_every_registry_descriptor_to_owned_headless_state() {
 
 #[test]
 fn registration_rejects_each_single_missing_panel() {
+    crate::initialize_editor_registry();
     let session = EditorSession::new();
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
@@ -460,6 +462,7 @@ fn registration_rejects_each_single_missing_panel() {
 
 #[test]
 fn route_actions_drive_hint_scoped_panel_projections() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let mut consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
@@ -581,6 +584,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
 
 #[test]
 fn presentation_panels_hold_both_public_surface_kinds() {
+    crate::initialize_editor_registry();
     let session = EditorSession::new();
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 

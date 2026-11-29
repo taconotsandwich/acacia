@@ -241,6 +241,7 @@ fn assert_inspector_assigns_the_graph(session: &mut EditorSession, asset: &str) 
 #[test]
 #[ignore = "builds C# scripts and runs them in the compiled play child"]
 fn a_running_session_answers_for_the_authored_parallel_graph() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspected-project");
     let session = project_session(

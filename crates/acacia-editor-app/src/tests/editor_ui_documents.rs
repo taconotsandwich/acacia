@@ -16,6 +16,7 @@ const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
 
 fn linked_services(project: &Path) -> Rc<EditorServices> {
+    crate::initialize_editor_registry();
     std::fs::write(
         project.join("acacia.toml"),
         "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",

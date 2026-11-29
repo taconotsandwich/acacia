@@ -10,3 +10,12 @@ mod picking;
 mod stages;
 mod stats;
 mod view;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    assets::register(registry);
+    composition::register(registry);
+    picking::register(registry);
+    stages::register(registry);
+    stats::register(registry);
+    view::register(registry);
+}

@@ -209,6 +209,7 @@ fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> Vec<(String, Option<Vec<u8>>)>
 
 #[test]
 fn a_behavior_graph_is_authored_saved_reopened_and_run() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("behavior-project");
     let services_a = services(&project, &PACKAGES);

@@ -140,7 +140,7 @@ pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 pub use summary::{acceptance_summary, write_acceptance_summary};
 
 /// State threaded through the steps of one scenario.
-#[derive(Debug, Default, World)]
+#[derive(Debug, World)]
 pub struct AcceptanceWorld {
     /// Scenario-owned backend, fixture, child processes, adapters, and cleanup evidence.
     pub scope: ScenarioScope,
@@ -169,6 +169,66 @@ pub struct AcceptanceWorld {
     reviewed_rust_facade: scenario::ReviewedRustFacadeDriver,
     reviewed_semantic_ui: scenario::ReviewedSemanticUiDriver,
     reviewed_unroutable: scenario::ReviewedUnroutableDriver,
+}
+
+impl Default for AcceptanceWorld {
+    fn default() -> Self {
+        initialize_editor_registry_for_default();
+        Self {
+            scope: Default::default(),
+            world: Default::default(),
+            snapshot: Default::default(),
+            frame: Default::default(),
+            reviewed_assets: Default::default(),
+            reviewed_cli: Default::default(),
+            reviewed_editor: Default::default(),
+            reviewed_gpu: Default::default(),
+            reviewed_hierarchy: Default::default(),
+            reviewed_imports: Default::default(),
+            reviewed_input: Default::default(),
+            reviewed_loopback: Default::default(),
+            reviewed_managed: Default::default(),
+            reviewed_managed_sdk: Default::default(),
+            reviewed_navigation: Default::default(),
+            reviewed_native_scripts: Default::default(),
+            reviewed_nostd: Default::default(),
+            reviewed_persistence: Default::default(),
+            reviewed_platform_build: Default::default(),
+            reviewed_platform_runtime: Default::default(),
+            reviewed_runtime: Default::default(),
+            reviewed_rust_facade: Default::default(),
+            reviewed_semantic_ui: Default::default(),
+            reviewed_unroutable: Default::default(),
+        }
+    }
+}
+
+fn initialize_editor_registry_for_default() {
+    #[cfg(not(test))]
+    initialize_editor_registry();
+}
+
+#[cfg(not(test))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        linked_packages::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}
+
+#[cfg(test)]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        #[cfg(feature = "acacia-input")]
+        acacia_input_editor::register(&mut registry);
+        #[cfg(feature = "acacia-window")]
+        acacia_window_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }
 
 /// Return the checked-in feature directory without applying runner overrides.

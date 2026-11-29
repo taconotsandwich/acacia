@@ -103,6 +103,7 @@ fn target_row(session: &EditorSession) -> InspectorRow {
 /// Camera2D comes with the 2D rendering package and Camera3D with the 3D one.
 #[test]
 fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
+    crate::initialize_editor_registry();
     for (camera, dimension) in [
         ("Camera2D", NodeDimension::D2),
         ("Camera3D", NodeDimension::D3),

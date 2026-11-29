@@ -61,6 +61,7 @@ fn project_failure() -> ImportFailure {
 }
 
 fn session_with_asset(asset_id: AssetId) -> EditorSession {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.set_assets(vec![AssetEntry::new(
         asset_id.to_string(),
@@ -112,6 +113,7 @@ fn apply_failure_emits_no_renderer_changes_or_success_terminal() {
 
 #[test]
 fn published_terminal_remains_authoritative_after_a_cancel_request() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import changed asset");
     session.start_job(job_id);
@@ -197,6 +199,7 @@ fn mapped_structured_failure_has_one_diagnostic_and_no_console_duplicate() {
 
 #[test]
 fn unscoped_and_infrastructure_failures_each_log_once() {
+    crate::initialize_editor_registry();
     let mut project_session = EditorSession::new();
     let (_, project_flight) = active_flight(&mut project_session);
 
@@ -270,6 +273,7 @@ fn cancelled_terminal_preserves_import_diagnostics_without_adding_console_histor
 
 #[test]
 fn import_batch_runs_on_postprocess_all_assets_then_raises_changed() {
+    crate::initialize_editor_registry();
     use crate::editor_events::EditorEvents;
     use crate::test_support::editor_events::Recorder;
 

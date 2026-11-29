@@ -209,8 +209,8 @@ pub use settings::{
     project_settings_revision, set_project_setting_journaled,
 };
 pub(crate) use settings::{player_settings_file, player_window_size};
+pub use settings_tables::SettingsTableEditor;
 pub(crate) use settings_tables::table_editors;
-pub use settings_tables::{SETTINGS_TABLE_EDITORS, SettingsTableEditor};
 #[cfg(test)]
 use std::process::Command;
 

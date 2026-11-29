@@ -8,15 +8,13 @@ pub struct WorldViewStage {
     pub order: u16,
     pub apply: fn(&mut App),
 }
+pub struct WorldViewAppStage(pub WorldViewStage);
 
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_APP_STAGES: [WorldViewStage];
-
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_STAGES: [WorldViewStage];
-
-pub fn apply_world_view_stages(app: &mut App, stages: &[WorldViewStage]) {
-    let mut stages = stages.iter().collect::<Vec<_>>();
+pub fn apply_world_view_stages<'a>(
+    app: &mut App,
+    stages: impl IntoIterator<Item = &'a WorldViewStage>,
+) {
+    let mut stages = stages.into_iter().collect::<Vec<_>>();
     stages.sort_by_key(|stage| (stage.order, stage.package));
     for stage in stages {
         (stage.apply)(app);
@@ -31,6 +29,3 @@ pub struct WorldViewRendererStage {
     pub prepare: fn(&World, &PipelineConfig) -> Result<Option<RenderPipeline>, String>,
     pub finish: fn(&mut World, &PipelineConfig, Option<RenderPipeline>),
 }
-
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_RENDERER_STAGES: [WorldViewRendererStage];

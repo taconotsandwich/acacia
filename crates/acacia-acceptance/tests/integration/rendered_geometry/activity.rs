@@ -16,6 +16,7 @@ fn component<'a>(world: &'a mut NodeFile, node: &str, kind: &str) -> &'a mut Tab
 
 #[test]
 fn authored_activity_and_layers_control_rendered_geometry() {
+    crate::initialize_editor_registry();
     let _serial = one_render_at_a_time();
     let output = tempfile::tempdir().expect("render output directory");
     let project = scratch_project(RENDER_3D);

@@ -12,3 +12,7 @@ pub use audition::ClipAuditionWindow;
 pub use input::AudioInputWindow;
 pub use midi::MidiSamplerWindow;
 pub use recording::RecordingWindow;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    midi::register(registry);
+}

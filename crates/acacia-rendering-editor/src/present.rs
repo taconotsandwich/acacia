@@ -17,7 +17,7 @@ use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_runtime::PlayerGraphics;
 
 use crate::{gpu, graphics, offscreen_render};
-use acacia_editor_runtime::presenter::{PLAY_PRESENTERS, PlayAdapter, PlayPresenter};
+use acacia_editor_runtime::presenter::{PlayAdapter, PlayPresenter};
 
 mod slots;
 
@@ -182,8 +182,11 @@ fn flush_presented(world: &World) {
 /// Play drawn on the GPU.
 struct GpuPresenter;
 
-#[linkme::distributed_slice(PLAY_PRESENTERS)]
-static GPU_PRESENTER: &'static dyn PlayPresenter = &GpuPresenter;
+const GPU_PRESENTER: &'static dyn PlayPresenter = &GpuPresenter;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(GPU_PRESENTER);
+}
 
 impl PlayPresenter for GpuPresenter {
     fn renderers(

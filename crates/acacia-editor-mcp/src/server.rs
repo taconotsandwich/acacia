@@ -42,6 +42,8 @@ pub struct EditorMcpServer {
 
 impl EditorMcpServer {
     pub fn new(mut proxy: EditorClient) -> Self {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         proxy.disconnect();
         Self {
             proxy: Arc::new(proxy),

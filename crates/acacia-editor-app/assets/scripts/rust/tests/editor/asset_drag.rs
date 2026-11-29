@@ -41,6 +41,7 @@ fn node_asset_project() -> (
     String,
     String,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("drag"), None).unwrap();
     assert!(session.create_node().is_success());

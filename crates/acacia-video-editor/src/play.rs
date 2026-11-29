@@ -5,12 +5,15 @@
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-use acacia_editor_runtime::play_setup::{PLAY_SETUP_HOOKS, PlaySetup};
+use acacia_editor_runtime::play_setup::{PlaySetup, PlaySetupHook};
 use acacia_video::VideoState;
 
-#[linkme::distributed_slice(PLAY_SETUP_HOOKS)]
-static PROJECT_SOURCES: fn(&mut App, &PlaySetup<'_>) -> Result<(), PlayError> =
+const PROJECT_SOURCES: for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError> =
     allow_project_sources;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PlaySetupHook(PROJECT_SOURCES));
+}
 
 /// Approve the project directory for the video sources Play reads.
 fn allow_project_sources(app: &mut App, setup: &PlaySetup<'_>) -> Result<(), PlayError> {

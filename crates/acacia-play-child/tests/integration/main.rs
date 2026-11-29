@@ -5,6 +5,15 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayChild, PlayModeBackend};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(
+            acacia_editor_protocol::EditorRegistry::default(),
+        );
+    });
+}
+
 mod behavior_inspection;
 mod native_snapshots;
 
@@ -95,6 +104,7 @@ fn has(backend: &PlayChild, name: &str) -> bool {
 #[test]
 #[ignore = "builds two project Play images and exercises real child processes"]
 fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
+    initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let first = project(&temp.path().join("first"), 2, 4);
     let second = project(&temp.path().join("second"), 5, 6);
@@ -185,6 +195,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
 #[test]
 #[ignore = "builds managed and Rust scripts and boots CoreCLR in the project child"]
 fn managed_and_native_scripts_run_in_one_session() {
+    initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = project(temp.path(), 2, 4);
     if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {

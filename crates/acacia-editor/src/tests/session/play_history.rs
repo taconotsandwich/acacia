@@ -25,6 +25,7 @@ fn playing(paused: bool) -> EditorSession {
 
 #[test]
 fn play_refuses_history_replay_through_every_host_entry() {
+    crate::initialize_editor_registry();
     for paused in [false, true] {
         for redo in [false, true] {
             for entry in 0..3 {
@@ -58,6 +59,7 @@ fn play_refuses_history_replay_through_every_host_entry() {
 
 #[test]
 fn play_history_queries_agree_with_the_edit_menu() {
+    crate::initialize_editor_registry();
     for paused in [false, true] {
         let mut session = playing(paused);
         for action in ["CanUndo", "CanRedo"] {

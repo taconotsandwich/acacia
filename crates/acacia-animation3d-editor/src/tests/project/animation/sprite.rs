@@ -64,6 +64,7 @@ fn sprite_animation_clip_asset_exposes_engine_clip_section() {
 
 #[test]
 fn selected_animation_view_opens_sprite_animation_clip_frames() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -124,6 +125,7 @@ fn selected_animation_view_opens_sprite_animation_clip_frames() {
 
 #[test]
 fn sprite_animation_clip_sample_rate_edit_rewrites_all_frame_durations() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -173,6 +175,7 @@ fn sprite_animation_clip_sample_rate_edit_rewrites_all_frame_durations() {
 
 #[test]
 fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -223,6 +226,7 @@ fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
 
 #[test]
 fn sprite_animation_clip_timing_edits_reject_invalid_values() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -278,6 +282,7 @@ fn sprite_animation_clip_timing_edits_reject_invalid_values() {
 
 #[test]
 fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -342,6 +347,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
 
 #[test]
 fn selected_animation_view_reports_missing_animator2d_clip_asset() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

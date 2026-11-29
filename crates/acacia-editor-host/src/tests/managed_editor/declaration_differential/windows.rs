@@ -1,6 +1,7 @@
 use super::*;
 
 pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
+    crate::initialize_editor_registry();
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
         test_support::world_view::TestWorldView,

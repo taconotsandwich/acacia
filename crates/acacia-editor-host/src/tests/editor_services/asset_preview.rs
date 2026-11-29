@@ -138,6 +138,7 @@ impl Fixture {
     /// A project holding two assets the provider previews and one it does
     /// not, with the Asset Preview panel showing.
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
             project.path().join("acacia.toml"),

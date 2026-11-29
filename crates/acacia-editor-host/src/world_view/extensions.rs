@@ -216,11 +216,11 @@ pub struct WorldViewExtensionProvider {
     pub create: fn() -> Box<dyn WorldViewExtension>,
 }
 
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_EXTENSIONS: [WorldViewExtensionProvider];
-
 pub fn create_world_view_extensions() -> Vec<Box<dyn WorldViewExtension>> {
-    let mut providers = WORLD_VIEW_EXTENSIONS.iter().collect::<Vec<_>>();
+    let mut providers = acacia_editor_protocol::editor_registry()
+        .entries::<WorldViewExtensionProvider>()
+        .iter()
+        .collect::<Vec<_>>();
     providers.sort_by_key(|provider| (provider.order, provider.package));
     providers
         .into_iter()

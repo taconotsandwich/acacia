@@ -3,6 +3,7 @@ use acacia_editor::state::{AssetEntry, EditorState, SkeletonBoneView, SkeletonIn
 
 #[test]
 fn a_skeleton_opens_a_provider_unless_the_world_view_draws_3d() {
+    crate::initialize_editor_registry();
     use acacia_editor::presentation::preview::provider::{
         AssetPreviewProvider, asset_preview_provider_for,
     };
@@ -83,6 +84,7 @@ fn filtering_reveals_matching_ancestors_despite_collapsed_rows() {
 
 #[test]
 fn matrices_are_read_only_and_respect_an_inspector_locked_to_another_asset() {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.set_assets(vec![AssetEntry::new(
         "skeleton",

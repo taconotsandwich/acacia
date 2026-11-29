@@ -42,6 +42,7 @@ fn cue() -> Vec<u8> {
 /// empty timeline, and that timeline's path. A scrub previews into the project's
 /// world, so it needs the one a new project starts with.
 fn create_project(root: &Path) -> String {
+    crate::initialize_editor_registry();
     acacia_editor::session::EditorSession::create_project(root, None).unwrap();
     let manifest_path = root.join("acacia.toml");
     let mut manifest = std::fs::read_to_string(&manifest_path)
@@ -76,6 +77,7 @@ impl Editor {
     /// The editor on the project at `root`, showing the timeline at `path`, with
     /// the audio package's code loaded and rendering by hand.
     fn open(root: &Path, path: &str) -> Self {
+        crate::initialize_editor_registry();
         let _managed_editor = managed_editor_dir();
         let (_, mut session) = acacia_editor_host::project_init::open_project(root).unwrap();
         let id = asset_id(&session.snapshot(), path);

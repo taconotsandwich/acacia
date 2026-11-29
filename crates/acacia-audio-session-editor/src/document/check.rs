@@ -75,25 +75,21 @@ pub struct DocumentCheck {
     pub check: fn(&str) -> Vec<Diagnostic>,
 }
 
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
-pub static DOCUMENT_CHECKS: [DocumentCheck] = [..];
-
 /// Register `check` for the documents of `data_type`. Any number of modules
 /// may register checks of one data type; a document must pass them all.
 #[macro_export]
 macro_rules! document_check {
     ($data_type:expr, $check:path) => {
-        const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(
-                $crate::document::DOCUMENT_CHECKS
-            )]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
-            static CHECK: $crate::document::DocumentCheck = $crate::document::DocumentCheck {
-                data_type: $data_type,
-                check: $check,
-            };
+        const DOCUMENT_CHECK: $crate::document::DocumentCheck = $crate::document::DocumentCheck {
+            data_type: $data_type,
+            check: $check,
         };
+
+        pub(crate) fn register_document_check(
+            registry: &mut acacia_editor_protocol::EditorRegistry,
+        ) {
+            registry.add(DOCUMENT_CHECK);
+        }
     };
 }
 
@@ -110,7 +106,8 @@ pub fn checked_path() -> String {
 /// Every finding of the checks of `data_type` on `text`, the document at `path`.
 pub(super) fn diagnose(data_type: &str, path: &str, text: &str) -> Vec<Diagnostic> {
     CHECKED_PATH.with_borrow_mut(|checked| path.clone_into(checked));
-    DOCUMENT_CHECKS
+    acacia_editor_protocol::editor_registry()
+        .entries::<DocumentCheck>()
         .iter()
         .filter(|check| check.data_type == data_type)
         .flat_map(|check| (check.check)(text))

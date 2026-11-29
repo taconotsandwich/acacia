@@ -27,6 +27,7 @@ struct Project {
 
 impl Project {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("project");
         let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -580,6 +581,7 @@ fn a_dirty_montage_refuses_to_be_replaced() {
 
 #[test]
 fn a_dirty_draft_outlives_entering_and_leaving_play() {
+    crate::initialize_editor_registry();
     let (_temp, mut session) = play_session(FixtureBackend::default());
     let blend = BlendParams {
         duration: 0.2,

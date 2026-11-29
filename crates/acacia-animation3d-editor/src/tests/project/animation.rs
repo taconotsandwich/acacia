@@ -100,6 +100,7 @@ fn animation_clip3d_asset_exposes_engine_clip_section() {
 
 #[test]
 fn selected_animation_view_opens_empty_animation_clip3d() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -130,6 +131,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
 
 #[test]
 fn selected_animation_view_opens_animation_clip3d_curve_keys() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -206,6 +208,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
 
 #[test]
 fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -233,6 +236,7 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
 
 #[test]
 fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

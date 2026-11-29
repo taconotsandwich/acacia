@@ -3,7 +3,7 @@
 //! registered with the editor host's thumbnail queue.
 
 use acacia_core::AssetId;
-use acacia_editor_host::model_thumbnails::{MODEL_THUMBNAIL_WORLDS, ModelThumbnailWorld};
+use acacia_editor_host::model_thumbnails::ModelThumbnailWorld;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use glam::{Quat, Vec3};
 
@@ -254,11 +254,14 @@ pub fn thumbnail_preview_world(
     }
 }
 
-#[linkme::distributed_slice(MODEL_THUMBNAIL_WORLDS)]
-static MODEL_THUMBNAIL_WORLD: ModelThumbnailWorld = ModelThumbnailWorld {
+const MODEL_THUMBNAIL_WORLD: ModelThumbnailWorld = ModelThumbnailWorld {
     package: "acacia-rendering3d",
     world: thumbnail_preview_world,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(MODEL_THUMBNAIL_WORLD);
+}
 
 #[cfg(test)]
 #[path = "tests/model_thumbnails.rs"]

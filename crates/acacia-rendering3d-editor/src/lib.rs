@@ -34,3 +34,38 @@ mod world_transform_3d;
 #[cfg(feature = "world-view")]
 #[doc(hidden)]
 pub mod world_view;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    camera_status::register(_registry);
+    #[cfg(feature = "project-tests")]
+    editor_capture::register(_registry);
+    #[cfg(feature = "runtime")]
+    imported_assets::register(_registry);
+    #[cfg(feature = "tweening")]
+    tween_preview::register(_registry);
+    #[cfg(feature = "host")]
+    lighting_bakes::schema::register(_registry);
+    #[cfg(feature = "host")]
+    primitive_meshes::register(_registry);
+    #[cfg(feature = "host")]
+    world_transform_3d::register(_registry);
+    #[cfg(feature = "host")]
+    lighting_bakes::register(_registry);
+    #[cfg(feature = "host")]
+    model_meshes::register(_registry);
+    #[cfg(feature = "host")]
+    model_thumbnails::register(_registry);
+    #[cfg(feature = "world-view")]
+    world_view::register(_registry);
+}
+
+#[cfg(all(test, feature = "host"))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

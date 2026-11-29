@@ -18,6 +18,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().canonicalize().unwrap();
         std::fs::create_dir(root.join("assets")).unwrap();

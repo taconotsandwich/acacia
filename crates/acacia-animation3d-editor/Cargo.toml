@@ -15,7 +15,7 @@ publish = false
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
-routes = ["dep:acacia-editor-protocol"]
+routes = []
 host = [
     "routes",
     "acacia-graph-editor?/host",
@@ -68,7 +68,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }

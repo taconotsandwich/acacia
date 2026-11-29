@@ -30,9 +30,6 @@ pub struct ModelThumbnailWorld {
     pub world: ThumbnailWorld,
 }
 
-#[linkme::distributed_slice]
-pub static MODEL_THUMBNAIL_WORLDS: [ModelThumbnailWorld];
-
 struct InFlight {
     target: ImportedModelTarget,
     completed: u8,
@@ -148,7 +145,8 @@ impl ModelThumbnails {
     pub fn new(renderer: Option<Box<dyn WorldView>>) -> Self {
         Self {
             renderer,
-            world: MODEL_THUMBNAIL_WORLDS
+            world: acacia_editor_protocol::editor_registry()
+                .entries::<ModelThumbnailWorld>()
                 .iter()
                 .min_by_key(|world| world.package)
                 .map(|world| world.world),

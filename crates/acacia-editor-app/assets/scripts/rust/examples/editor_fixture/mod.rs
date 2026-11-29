@@ -8,6 +8,7 @@ fn preparation_only() -> Result<(), String> {
 }
 
 pub fn prepare_project(project: &Path) -> Result<(), String> {
+    crate::initialize_editor_registry();
     preparation_only()?;
     let (_, session) = acacia_editor_host::project_init::open_project(project)
         .map_err(|error| error.to_string())?;

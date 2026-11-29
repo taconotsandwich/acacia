@@ -92,9 +92,7 @@ pub use jobs::{
     EditorJobStatus,
 };
 use play::PlayDomain;
-pub use play::{
-    FrameSlotExporter, PLAY_KEY_CHECKS, PlayFrame, PlayStatus, overlay_live_transforms,
-};
+pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
 use preview_sessions::PreviewDomain;
 pub use preview_sessions::{
     PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt,
@@ -239,6 +237,8 @@ pub struct EditorSession {
 
 impl Default for EditorSession {
     fn default() -> Self {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let workspace = WorkspaceDomain::default();
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
         let mut session = Self {

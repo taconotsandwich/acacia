@@ -29,6 +29,7 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
 
 #[test]
 fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents() {
+    crate::initialize_editor_registry();
     for general in [false, true] {
         let parent_transform = LocalTransform2D {
             position: Vec2::new(2.0, 3.0),

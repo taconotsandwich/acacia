@@ -4,6 +4,7 @@ use acacia_navigation::debug::NavDebugConfig;
 
 #[test]
 fn navigation_overlay_state_defaults_off_and_updates_resource() {
+    crate::initialize_editor_registry();
     let mut renderer = ContributionView::new(64, 64);
 
     assert!(!renderer.navigation_overlay_visible());
@@ -17,6 +18,7 @@ fn navigation_overlay_state_defaults_off_and_updates_resource() {
 
 #[test]
 fn navigation_overlay_is_suppressed_outside_editor_3d_surface() {
+    crate::initialize_editor_registry();
     let mut renderer = ContributionView::new(64, 64);
     renderer.set_navigation_overlay_visible(true);
 

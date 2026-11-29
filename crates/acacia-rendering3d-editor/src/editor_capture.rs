@@ -7,14 +7,17 @@ use acacia_editor::{session::EditorSession, viewport::ViewportSurfaceKind};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_test::{FailureKind, TestFailure};
 
-use acacia_editor_runtime::editor_capture::{EDITOR_CAPTURES, EditorCapture, EditorCaptureOpener};
+use acacia_editor_runtime::editor_capture::{EditorCapture, EditorCaptureOpener};
 
-#[linkme::distributed_slice(EDITOR_CAPTURES)]
-static RENDER3D: EditorCaptureOpener = EditorCaptureOpener {
+const RENDER3D: EditorCaptureOpener = EditorCaptureOpener {
     package: "acacia-rendering3d",
     order: 10,
     open,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(RENDER3D);
+}
 
 fn open(
     session: Rc<RefCell<EditorSession>>,

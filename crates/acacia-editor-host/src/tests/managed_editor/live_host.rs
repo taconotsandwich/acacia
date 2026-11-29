@@ -32,6 +32,7 @@ fn invoke(api: &str) -> EditorHostResponse {
 
 #[test]
 fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn_services(|| {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
@@ -77,6 +78,7 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
 
 #[test]
 fn reports_from_the_editor_code_reach_the_editor_console() {
+    crate::initialize_editor_registry();
     use tracing_subscriber::layer::SubscriberExt;
 
     let (sender, logs) = acacia_console::LogCollector::channel();

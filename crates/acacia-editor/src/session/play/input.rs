@@ -7,13 +7,7 @@ use crate::session::EditorSession;
 
 /// The checks of the key names the editor sends a play session: each linked
 /// package that reads keys checks the names it knows.
-#[linkme::distributed_slice]
-pub static PLAY_KEY_CHECKS: [fn(&str) -> Result<(), String>];
-
-/// Check `key` against every linked package that reads keys.
-pub(super) fn check_play_key(key: &str) -> Result<(), String> {
-    PLAY_KEY_CHECKS.iter().try_for_each(|check| check(key))
-}
+pub struct PlayKeyCheck(pub fn(&str) -> Result<(), String>);
 
 #[derive(Debug, Default)]
 pub(super) struct PlayInputView {

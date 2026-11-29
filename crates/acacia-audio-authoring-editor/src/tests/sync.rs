@@ -63,6 +63,7 @@ fn form(kind: &str, min: &str, max: &str, default: &str) -> ParameterForm {
 
 #[test]
 fn the_panels_follow_the_event_panels_and_precede_the_source() {
+    crate::initialize_editor_registry();
     let titles: Vec<&str> = panels_for(EVENT_DATA_TYPE)
         .iter()
         .map(|panel| panel.title)

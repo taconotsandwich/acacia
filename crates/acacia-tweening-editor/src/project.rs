@@ -15,7 +15,7 @@ mod composer;
 mod document;
 mod inspector;
 mod preview;
-mod registration;
+pub(crate) mod registration;
 mod view;
 pub use composer::tween_compose;
 use document::TweenDocument;

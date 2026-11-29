@@ -1,18 +1,15 @@
 use crate::session::{CssEditing, UiEditing};
 use acacia_editor::package::{
-    ASSET_INSPECTORS, ASSET_STRUCTURE_EDITING, ASSET_STRUCTURES, AssetInspectorProvider,
-    AssetInspectorRows, AssetStructureAction, AssetStructureEditingProvider,
-    AssetStructureProvider, INSPECTOR_ACTIONS, INSPECTOR_EDITS, InspectorActionProvider,
-    InspectorEditProvider, NEW_ASSET_TEMPLATES, NEW_ASSETS, NewAssetProvider,
-    NewAssetTemplateProvider,
+    AssetInspectorProvider, AssetInspectorRows, AssetStructureAction,
+    AssetStructureEditingProvider, AssetStructureProvider, InspectorActionProvider,
+    InspectorEditProvider, NewAssetProvider, NewAssetTemplateProvider,
 };
 use acacia_editor::presentation::asset_structure::{AssetStructureKind, AssetStructurePanel};
 use acacia_editor::presentation::inspector::{InspectorPanel, InspectorRow, InspectorTarget};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 const PACKAGE: &str = "acacia-ui";
-#[linkme::distributed_slice(ASSET_STRUCTURES)]
-static STRUCTURE: AssetStructureProvider = AssetStructureProvider {
+const STRUCTURE: AssetStructureProvider = AssetStructureProvider {
     package: PACKAGE,
     panel: |snapshot| {
         let asset = acacia_editor::presentation::assets::selected_asset(snapshot)?;
@@ -33,8 +30,7 @@ static STRUCTURE: AssetStructureProvider = AssetStructureProvider {
             .unwrap_or_default()
     },
 };
-#[linkme::distributed_slice(ASSET_INSPECTORS)]
-static INSPECTOR: AssetInspectorProvider = AssetInspectorProvider {
+const INSPECTOR: AssetInspectorProvider = AssetInspectorProvider {
     package: PACKAGE,
     target_asset: crate::presentation::ui_document::ui_document_target_asset,
     rows: inspector,
@@ -88,8 +84,7 @@ fn inspector(
         focused,
     })
 }
-#[linkme::distributed_slice(INSPECTOR_EDITS)]
-static EDITS: InspectorEditProvider = InspectorEditProvider {
+const EDITS: InspectorEditProvider = InspectorEditProvider {
     package: PACKAGE,
     claims: |row| {
         matches!(
@@ -133,23 +128,20 @@ fn edit_field(
         }
     }
 }
-#[linkme::distributed_slice(NEW_ASSETS)]
-static NEW_DOCUMENT: NewAssetProvider = NewAssetProvider {
+const NEW_DOCUMENT: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "ui-document",
     create: <EditorSession as UiEditing>::create_ui_document,
     create_route: Some(crate::host::create_route),
 };
-#[linkme::distributed_slice(NEW_ASSET_TEMPLATES)]
-static NEW_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
+const NEW_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
     package: PACKAGE,
     kind: "ui-document",
     folder: "ui",
     name: |_, _| Some("UIDocument".into()),
     create: |session, _, name| session.create_ui_document(name),
 };
-#[linkme::distributed_slice(ASSET_STRUCTURE_EDITING)]
-static STRUCTURE_EDITS: AssetStructureEditingProvider = AssetStructureEditingProvider {
+const STRUCTURE_EDITS: AssetStructureEditingProvider = AssetStructureEditingProvider {
     package: PACKAGE,
     kind: "UI Document",
     move_element: <EditorSession as UiEditing>::move_ui_element,
@@ -164,8 +156,7 @@ static STRUCTURE_EDITS: AssetStructureEditingProvider = AssetStructureEditingPro
         AssetStructureAction::Delete(element) => session.delete_ui_element(asset, element),
     },
 };
-#[linkme::distributed_slice(INSPECTOR_ACTIONS)]
-static ACTIONS: InspectorActionProvider = InspectorActionProvider {
+const ACTIONS: InspectorActionProvider = InspectorActionProvider {
     package: PACKAGE,
     action: |session, row, action| {
         (action == "prepare-authoring-ids" && row.editor_kind == "ui-authoring-action-row")
@@ -173,10 +164,20 @@ static ACTIONS: InspectorActionProvider = InspectorActionProvider {
     },
 };
 
-#[linkme::distributed_slice(acacia_editor::package::ASSET_SOURCES)]
-static SOURCE: acacia_editor::package::AssetSourceProvider =
+const SOURCE: acacia_editor::package::AssetSourceProvider =
     acacia_editor::package::AssetSourceProvider {
         package: PACKAGE,
         kind: "ui-document",
         path: crate::authoring_source::ui_document_source_path,
     };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(STRUCTURE);
+    registry.add(INSPECTOR);
+    registry.add(EDITS);
+    registry.add(NEW_DOCUMENT);
+    registry.add(NEW_TEMPLATE);
+    registry.add(STRUCTURE_EDITS);
+    registry.add(ACTIONS);
+    registry.add(SOURCE);
+}

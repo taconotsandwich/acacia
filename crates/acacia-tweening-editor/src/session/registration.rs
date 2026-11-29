@@ -1,9 +1,6 @@
 //! The tween's file fact, new asset and preview rows.
 
-use acacia_editor::package::{
-    FILE_FACTS, FileFact, FileFactsProvider, NEW_ASSETS, NewAssetProvider, SESSION_FIELDS,
-    SessionFieldProvider,
-};
+use acacia_editor::package::{FileFact, FileFactsProvider, NewAssetProvider, SessionFieldProvider};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{EditorPanelSnapshot, InspectorField, TimelinePanelView};
 
@@ -49,8 +46,7 @@ impl FileFact for TweenPanelFact {
     }
 }
 
-#[linkme::distributed_slice(FILE_FACTS)]
-static TWEEN_PANEL: FileFactsProvider = FileFactsProvider {
+const TWEEN_PANEL: FileFactsProvider = FileFactsProvider {
     package: PACKAGE,
     read: read_tween_panel,
     of: published_tween_panel,
@@ -87,8 +83,7 @@ fn published_tween_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileF
 }
 
 /// A tween from the asset browser; tweens have no create route.
-#[linkme::distributed_slice(NEW_ASSETS)]
-static NEW_TWEEN: NewAssetProvider = NewAssetProvider {
+const NEW_TWEEN: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "tween",
     create: create_tween,
@@ -100,9 +95,14 @@ fn create_tween(session: &mut EditorSession, name: &str) -> (EditorCommandResult
 }
 
 /// The preview bindings' rows, kept in the session.
-#[linkme::distributed_slice(SESSION_FIELDS)]
-static TWEEN_PREVIEW_FIELDS: SessionFieldProvider = SessionFieldProvider {
+const TWEEN_PREVIEW_FIELDS: SessionFieldProvider = SessionFieldProvider {
     package: PACKAGE,
     prefix: PREVIEW_FIELDS,
     set: set_tween_preview_field,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TWEEN_PANEL);
+    registry.add(NEW_TWEEN);
+    registry.add(TWEEN_PREVIEW_FIELDS);
+}

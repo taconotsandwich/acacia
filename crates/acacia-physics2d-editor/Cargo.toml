@@ -9,13 +9,13 @@ publish = false
 
 [features]
 # The 2D physics plugin in the editor host's World View.
-world-view = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-physics2d-rapier", "dep:linkme"]
+world-view = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-physics2d-rapier"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
-linkme = { workspace = true, optional = true }
 
 [lints]
 workspace = true

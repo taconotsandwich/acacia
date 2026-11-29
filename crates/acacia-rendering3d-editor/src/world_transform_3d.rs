@@ -2,12 +2,11 @@
 //! composed as the runtime composes it.
 
 use acacia_ecs::LocalTransform3D;
-use acacia_editor::package::{WORLD_TRANSFORMS_3D, WorldTransform3DProvider};
+use acacia_editor::package::WorldTransform3DProvider;
 use acacia_node::TransformData3D;
 use glam::Quat;
 
-#[linkme::distributed_slice(WORLD_TRANSFORMS_3D)]
-static WORLD_TRANSFORM: WorldTransform3DProvider = WorldTransform3DProvider {
+const WORLD_TRANSFORM: WorldTransform3DProvider = WorldTransform3DProvider {
     package: "acacia-rendering3d",
     compose,
 };
@@ -37,3 +36,7 @@ fn compose(chain: &[TransformData3D]) -> TransformData3D {
 #[cfg(test)]
 #[path = "tests/world_transform_3d.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(WORLD_TRANSFORM);
+}

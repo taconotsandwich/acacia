@@ -38,6 +38,7 @@ fn numbers(values: &[f64]) -> GraphValue {
 /// elements, an asset reference and a scalar. The source carries a comment no
 /// canonical write would produce, so an exact restore is observable.
 fn list_fixture(schemas: Vec<GraphSchema>) -> ListFixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();

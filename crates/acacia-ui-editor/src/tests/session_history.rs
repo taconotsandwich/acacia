@@ -14,6 +14,7 @@ fn enable_test_engine_package(project: &std::path::Path, package: &str) {
 }
 #[test]
 fn asset_undo_returns_replay_metadata_for_document_reload() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     // An open resolves the project to its canonical directory, which on macOS
     // is not the symlinked temp path the test hands in, and the replay reports

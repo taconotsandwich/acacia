@@ -327,6 +327,7 @@ acacia-tilemap = [
     "acacia-editor-shaders?/acacia-tilemap",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
+    "dep:acacia-tilemap2d-editor",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
@@ -576,6 +577,7 @@ acacia-navigation2d = [
     "dep:acacia-navigation2d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/routes",
+    "dep:acacia-navigation2d-editor",
     "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
@@ -589,6 +591,7 @@ acacia-navigation3d = [
     "dep:acacia-navigation3d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/routes",
+    "dep:acacia-navigation3d-editor",
 ]
 acacia-networking = [
     "acacia-core",
@@ -691,6 +694,7 @@ acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = 
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-input-editor = { path = "../acacia-input-editor", optional = true }
 acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
+acacia-navigation2d-editor = { path = "../acacia-navigation2d-editor", optional = true }
 acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
 acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }

@@ -293,6 +293,7 @@ fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
 }
 
 fn fixture_session(project: &std::path::Path) -> acacia_editor::session::EditorSession {
+    crate::initialize_editor_registry();
     let (mut session, _) =
         acacia_editor::session::EditorSession::create_project(project, None).unwrap();
     assert!(session.new_world(None).is_success());
@@ -462,6 +463,7 @@ pub fn check() {
 
 #[cfg(not(test))]
 fn main() -> Result<(), String> {
+    crate::initialize_editor_registry();
     use acacia_benchmark_support::{record_measurement, set_case};
 
     let mut arguments = std::env::args_os().skip(1);
@@ -532,4 +534,17 @@ fn main() -> Result<(), String> {
         record_measurement("count", report.frames as f64);
     }
     Ok(())
+}
+
+#[cfg(not(test))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_editor_ui::register(&mut registry);
+        acacia_ui_editor::register(&mut registry);
+        acacia_rendering_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }

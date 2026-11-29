@@ -9,7 +9,7 @@ use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
 use acacia_editor_host::world_view::view_3d::{
-    EditorFrame3d, ViewPose, WORLD_VIEW_3D, WorldView3d, WorldView3dProvider,
+    EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider,
 };
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
@@ -294,11 +294,14 @@ impl WorldView3d for Editor3dView {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_3D)]
-static EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
+const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
     package: "acacia-rendering3d",
     create,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(EDITOR_3D_VIEW);
+}
 
 #[cfg(test)]
 #[path = "../tests/world_view/view.rs"]

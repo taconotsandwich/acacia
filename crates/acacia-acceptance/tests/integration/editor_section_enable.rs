@@ -153,6 +153,7 @@ fn game_node(game: &SharedGame, id: Uuid) -> NodeData {
 }
 
 fn assert_section_enable_reaches(name: &str, uuid: &str) {
+    crate::initialize_editor_registry();
     let mut state = project_state();
     let manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();
     let descriptor = manifest

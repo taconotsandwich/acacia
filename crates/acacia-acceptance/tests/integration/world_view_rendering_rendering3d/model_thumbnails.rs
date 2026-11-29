@@ -33,6 +33,7 @@ fn default_unlit_material() -> Vec<u8> {
 }
 
 fn editor_renderer() -> Option<ViewportRenderer> {
+    crate::initialize_editor_registry();
     let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu()?;
     Some(ViewportRenderer::new_with_gpu(
         THUMBNAIL_RENDER_SIZE,

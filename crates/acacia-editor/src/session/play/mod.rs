@@ -19,7 +19,7 @@ mod running_node;
 mod world;
 
 pub use frames::FrameSlotExporter;
-pub use input::PLAY_KEY_CHECKS;
+pub use input::PlayKeyCheck;
 
 /// The running world as the editor last heard of it, for a surface that
 /// draws it.

@@ -29,6 +29,7 @@ impl SnapshotEditor {
     }
 }
 fn test_host(root: &Path) -> SnapshotEditor {
+    crate::initialize_editor_registry();
     let mut editor = SnapshotEditor {
         host: EditorHost::new(),
         session: EditorSession::new().with_launcher(LauncherService::with_recents_path(

@@ -367,6 +367,7 @@ fn timeline_clip_edit_undo_and_redo_restore_bytes() {
 
 #[test]
 fn timeline_add_track_preserves_existing_tracks_and_comments() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

@@ -74,6 +74,7 @@ fn player(
 
 #[test]
 fn every_engine_package_installs_the_players_descriptors_in_play() {
+    crate::initialize_editor_registry();
     let gpu = acacia_gpu::test_helpers::try_init_gpu().expect("an adapter for package parity");
     let shaders = acacia_editor_shaders::editor_shader_library();
     let graphics = || acacia_runtime::PlayerGraphics::Device {
@@ -180,6 +181,7 @@ fn each_dimension_combination_installs_only_its_own_packages() {
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 #[test]
 fn selected_navigation_obstacles_survive_play_hydration_in_both_dimensions() {
+    crate::initialize_editor_registry();
     for (package, name, dimension, half_extents) in [
         (
             "acacia-navigation2d",

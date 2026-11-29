@@ -151,6 +151,8 @@ impl EditorServices {
     }
 
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
         );
@@ -287,7 +289,7 @@ impl EditorServices {
     /// Run the asset postprocessors with what an import changed. Call with
     /// no session borrow held.
     pub fn postprocess_assets(&self, changes: crate::import_watcher::ImportedAssetChanges) {
-        for hook in IMPORT_OBSERVERS {
+        for hook in acacia_editor_protocol::editor_registry().entries::<ImportObserver>() {
             (hook.changed)(self, &changes.changed_ids(), &changes.removed_ids());
         }
         self.editor_events
@@ -508,9 +510,6 @@ impl EditorServices {
 pub struct ImportObserver {
     pub changed: fn(&EditorServices, &[acacia_core::AssetId], &[acacia_core::AssetId]),
 }
-
-#[linkme::distributed_slice]
-pub static IMPORT_OBSERVERS: [ImportObserver];
 
 impl Drop for EditorServices {
     fn drop(&mut self) {

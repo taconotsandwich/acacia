@@ -82,6 +82,7 @@ impl Fixture {
     }
 
     fn services(&self) -> std::rc::Rc<EditorServices> {
+        crate::initialize_editor_registry();
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project(
             "rust-editor",

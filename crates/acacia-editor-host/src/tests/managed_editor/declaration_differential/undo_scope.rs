@@ -19,6 +19,7 @@ public static class UndoScopeFixture {
 
 #[test]
 fn a_scope_a_command_leaves_open_is_closed_and_reported_once() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

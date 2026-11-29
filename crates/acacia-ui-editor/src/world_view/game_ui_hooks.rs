@@ -3,16 +3,19 @@
 use acacia_ecs::{ActivityPolicyKind, World};
 use acacia_ui_mount::{MountedUiInstance, RenderMode, UICanvas, UiDebugHighlight, UiDocumentStore};
 
-use acacia_editor_host::viewport_contract::{GAME_UI_HOOKS, GameUiHooks, WorldSpaceCanvas};
+use acacia_editor_host::viewport_contract::{GameUiHooks, WorldSpaceCanvas};
 
-#[linkme::distributed_slice(GAME_UI_HOOKS)]
-static GAME_UI: GameUiHooks = GameUiHooks {
+const GAME_UI: GameUiHooks = GameUiHooks {
     package: "acacia-ui",
     world_space_canvases,
     element_at,
     element_rect,
     highlight,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(GAME_UI);
+}
 
 fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldSpaceCanvas> {
     let mut canvases = Vec::new();

@@ -22,6 +22,7 @@ struct MapProject {
 
 impl MapProject {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("project");
         let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -364,6 +365,7 @@ fn deleting_a_clean_map_closes_its_preview() {
 
 #[test]
 fn a_dirty_draft_outlives_entering_and_leaving_play() {
+    crate::initialize_editor_registry();
     let (_temp, mut session) = play_session(FixtureBackend::default());
     let document = RetargetMapDocument::new(RetargetMapDescriptor {
         source_skeleton: AssetId::new(),

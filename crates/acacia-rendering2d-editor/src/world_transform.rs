@@ -1,9 +1,8 @@
 use acacia_ecs::LocalTransform2D;
-use acacia_editor::package::{WORLD_TRANSFORMS_2D, WorldTransform2DProvider};
+use acacia_editor::package::WorldTransform2DProvider;
 use acacia_node::TransformData2D;
 
-#[linkme::distributed_slice(WORLD_TRANSFORMS_2D)]
-static WORLD_TRANSFORM: WorldTransform2DProvider = WorldTransform2DProvider {
+const WORLD_TRANSFORM: WorldTransform2DProvider = WorldTransform2DProvider {
     package: "acacia-rendering2d",
     compose,
 };
@@ -33,3 +32,7 @@ fn compose(chain: &[TransformData2D]) -> TransformData2D {
 #[cfg(test)]
 #[path = "tests/world_transform.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(WORLD_TRANSFORM);
+}

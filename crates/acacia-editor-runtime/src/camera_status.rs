@@ -25,9 +25,6 @@ pub struct CameraDescriber {
     pub count: fn(&World) -> usize,
 }
 
-#[linkme::distributed_slice]
-pub static CAMERA_DESCRIBERS: [CameraDescriber];
-
 /// The camera the game draws its `width` by `height` frames with, by the
 /// runtime's own selection rules.
 pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
@@ -35,7 +32,7 @@ pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
         "{width}x{height} ({:.2}:1)",
         width as f32 / height.max(1) as f32
     );
-    let linked = in_order(&CAMERA_DESCRIBERS);
+    let linked = in_order(acacia_editor_protocol::editor_registry().entries::<CameraDescriber>());
     if let Some(camera) = linked
         .iter()
         .find_map(|describer| (describer.describe)(world, width, height))

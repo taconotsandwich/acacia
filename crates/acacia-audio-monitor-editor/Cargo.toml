@@ -32,6 +32,7 @@ shell = [
 benchmarks = ["shell"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", features = ["authoring"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }

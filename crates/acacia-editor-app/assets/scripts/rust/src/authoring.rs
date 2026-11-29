@@ -101,7 +101,8 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "sprite-clip" => AssetCreation::SpriteClip,
             "timeline" => AssetCreation::Timeline,
             "tween" => AssetCreation::Tween,
-            key if acacia_editor::package::NEW_ASSET_TEMPLATES
+            key if acacia_editor_protocol::editor_registry()
+                .entries::<acacia_editor::package::NewAssetTemplateProvider>()
                 .iter()
                 .any(|provider| provider.kind == key) =>
             {

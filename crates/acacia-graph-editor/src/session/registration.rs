@@ -1,12 +1,8 @@
 use super::*;
 use crate::session::GraphEditing;
-use acacia_editor::package::{
-    NEW_ASSET_TEMPLATES, NewAssetTemplateProvider, SESSION_LIFECYCLE_HOOKS, SessionEvent,
-    SessionLifecycleHooks,
-};
+use acacia_editor::package::{NewAssetTemplateProvider, SessionEvent, SessionLifecycleHooks};
 
-#[linkme::distributed_slice(SESSION_LIFECYCLE_HOOKS)]
-static GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
+const GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
     package: "acacia-graph",
     event: |session, event| {
         let mut graphs = session.graphs_mut();
@@ -38,8 +34,7 @@ static GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
     },
 };
 
-#[linkme::distributed_slice(NEW_ASSET_TEMPLATES)]
-static GRAPH_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
+const GRAPH_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
     package: "acacia-graph",
     kind: "graph",
     folder: "graphs",
@@ -63,3 +58,8 @@ static GRAPH_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
         (result, path)
     },
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(GRAPH_LIFECYCLE);
+    registry.add(GRAPH_TEMPLATE);
+}

@@ -8,7 +8,7 @@ use acacia_loader::AssetServer;
 
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 
 /// Add `id` to `ids` unless it names no asset.
@@ -67,9 +67,12 @@ impl WorldViewExtension for AnimationClipAssets {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static ANIMATION_CLIP_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const ANIMATION_CLIP_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-animation2d",
     order: 30,
     create: || Box::new(AnimationClipAssets),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(ANIMATION_CLIP_ASSETS);
+}

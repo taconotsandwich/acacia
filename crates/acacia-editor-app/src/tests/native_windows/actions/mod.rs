@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 fn services() -> EditorServices {
+    crate::initialize_editor_registry();
     let (_, session) = acacia_editor_host::project_init::empty_editor().unwrap();
     let (_, logs) = acacia_console::LogCollector::channel();
     let services = EditorServices::new(EditorServiceInputs {

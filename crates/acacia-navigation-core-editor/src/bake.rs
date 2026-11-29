@@ -3,10 +3,13 @@
 //! navigation package.
 
 use acacia_editor_play::{NavBakeParams, NavBakeReport, PlayError};
-use acacia_editor_runtime::navmesh::{NAVMESH_BAKERS, NavMeshBaker};
+use acacia_editor_runtime::navmesh::NavMeshBaker;
 
-#[linkme::distributed_slice(NAVMESH_BAKERS)]
-static NAVIGATION_CORE: NavMeshBaker = bake;
+const NAVIGATION_CORE: NavMeshBaker = bake;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(NAVIGATION_CORE);
+}
 
 fn bake(
     vertices: &[f32],

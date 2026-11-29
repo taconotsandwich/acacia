@@ -22,6 +22,7 @@ fn field(name: &str, ty: FieldType, attributes: &[(&str, serde_json::Value)]) ->
 /// An editor whose selected node carries a Health component declaring
 /// `fields`.
 fn attributes_fixture(fields: Vec<FieldDescriptor>) -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
     };

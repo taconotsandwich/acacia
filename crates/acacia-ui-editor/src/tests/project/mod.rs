@@ -16,6 +16,7 @@ fn write_ui_test_project_manifest(project_dir: &Path) {
 fn project_import_service_for_project(
     project: &Path,
 ) -> Result<ProjectImportService, EditorProjectError> {
+    crate::initialize_editor_registry();
     let (mut session, _) = EditorSession::open_project(project)?;
     session
         .edit_context()

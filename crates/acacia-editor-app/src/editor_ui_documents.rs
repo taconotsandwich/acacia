@@ -149,8 +149,7 @@ static WINDOWS: acacia_editor_ui::managed_windows::WindowFrontend =
         },
     };
 
-#[linkme::distributed_slice(acacia_editor_host::editor_services::IMPORT_OBSERVERS)]
-static IMPORTS: acacia_editor_host::editor_services::ImportObserver =
+const IMPORTS: acacia_editor_host::editor_services::ImportObserver =
     acacia_editor_host::editor_services::ImportObserver {
         changed: |services, changed, removed| {
             services
@@ -159,6 +158,10 @@ static IMPORTS: acacia_editor_host::editor_services::ImportObserver =
                 .refresh_imported_assets(changed, removed);
         },
     };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(IMPORTS);
+}
 
 pub fn load_window_document(
     services: &acacia_editor_host::editor_services::EditorServices,

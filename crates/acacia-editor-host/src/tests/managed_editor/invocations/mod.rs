@@ -247,6 +247,7 @@ fn only_managed_component_editors_run_their_hooks() {
 
 #[test]
 fn only_managed_field_drawers_draw() {
+    crate::initialize_editor_registry();
     let drawers = |attribute: &str, provider| {
         LoadedEditorDeclarations::from_provider(
             ManagedEditorDeclarations {

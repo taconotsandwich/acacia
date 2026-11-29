@@ -111,6 +111,7 @@ pub(super) fn read_payload(record: &InspectionRecord) -> Capture {
 }
 
 pub(super) fn serve_child(wire: impl Write) {
+    crate::entry::initialize_editor_registry();
     let mut backend =
         RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
     serve::run(BufReader::new(stdin()), wire, &mut backend, None)

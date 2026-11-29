@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn headless_host_world_asset_and_console_routes_workflow() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("headless-project");
     let mut host = EditorFixture::new();

@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn stepping_advances_simulation_observably() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let world = falling_body_world(10.0);
@@ -21,6 +22,7 @@ fn stepping_advances_simulation_observably() {
 
 #[test]
 fn play_is_deterministic_across_runs() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let run = || {
@@ -43,6 +45,7 @@ fn play_is_deterministic_across_runs() {
 
 #[test]
 fn editor_play_stack_steps_physics_once_per_fixed_tick() {
+    crate::initialize_editor_registry();
     let world = falling_body_world(10.0);
     let reference_y = {
         let mut app = physics_app();
@@ -85,6 +88,7 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
 
 #[test]
 fn controlled_timestep_changes_the_observed_physics_trajectory() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let run = |timestep_secs| {

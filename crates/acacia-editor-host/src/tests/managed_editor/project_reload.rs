@@ -138,6 +138,7 @@ fn an_invalid_artifact_is_refused_after_a_valid_one() {
 
 #[test]
 fn failed_project_reload_preserves_the_active_document_and_registrations() {
+    crate::initialize_editor_registry();
     let project = fixture();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project(

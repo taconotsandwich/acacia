@@ -29,6 +29,7 @@ fn ticks(backend: &RuntimePlayBackend) -> u32 {
 
 #[test]
 fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let world = falling_body_world(10.0);
@@ -64,6 +65,7 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
 
 #[test]
 fn controlled_clock_preserves_authored_physics_rate_without_override() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     write_test_setting(
@@ -102,6 +104,7 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
 
 #[test]
 fn controlled_clock_override_replaces_authored_fixed_rate_only() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     write_test_setting(
@@ -139,6 +142,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
 
 #[test]
 fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let world = falling_body_world(10.0);
@@ -179,6 +183,7 @@ fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
 #[cfg(feature = "acacia-physics2d")]
 #[test]
 fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),

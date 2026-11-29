@@ -5,10 +5,8 @@
 use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
 use acacia_editor_rs::UiAction;
 
-use super::check::{Diagnostic, asset_reference_diagnostics, parse_valid};
-use super::panel::{AudioPanel, PanelHost, action_text};
-
-use crate::{audio_panel, document_check};
+use super::check::{Diagnostic, DocumentCheck, asset_reference_diagnostics, parse_valid};
+use super::panel::{AudioPanel, PanelHost, PanelRegistration, action_text};
 
 const SOURCE: &str = "audio-source-text";
 
@@ -29,35 +27,110 @@ impl AudioPanel for SourcePanel {
     }
 }
 
-macro_rules! source_panel {
-    ($data_type:literal) => {
-        audio_panel! {
-            id: concat!("acacia-audio.source.", $data_type),
-            title: "Source",
-            data_type: $data_type,
-            document: "package://acacia-audio/document/source.html",
-            landmark: SOURCE,
-            order: 1000,
-            actions: &[SOURCE],
-            make: || Box::new(SourcePanel),
-        }
-    };
+const SOURCE_EVENT: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audioevent",
+    title: "Source",
+    data_type: "acacia.audio.audioevent",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_SNAPSHOT: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audiosnapshot",
+    title: "Source",
+    data_type: "acacia.audio.audiosnapshot",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_STATE_GROUP: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audiostategroup",
+    title: "Source",
+    data_type: "acacia.audio.audiostategroup",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_SURFACE_MATERIAL: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audiosurfacematerial",
+    title: "Source",
+    data_type: "acacia.audio.audiosurfacematerial",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_CONVERSION_PROFILE: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audioconversionprofile",
+    title: "Source",
+    data_type: "acacia.audio.audioconversionprofile",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_LANGUAGE_VARIANTS: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audiolanguagevariants",
+    title: "Source",
+    data_type: "acacia.audio.audiolanguagevariants",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const SOURCE_REFLECT_SETTINGS: PanelRegistration = PanelRegistration {
+    id: "acacia-audio.source.acacia.audio.audioreflectsettings",
+    title: "Source",
+    data_type: "acacia.audio.audioreflectsettings",
+    document: "package://acacia-audio/document/source.html",
+    landmark: SOURCE,
+    order: 1000,
+    actions: &[SOURCE],
+    make: || Box::new(SourcePanel),
+};
+
+const STATE_GROUP_CHECK: DocumentCheck = DocumentCheck {
+    data_type: "acacia.audio.audiostategroup",
+    check: check_state_group,
+};
+
+const SURFACE_MATERIAL_CHECK: DocumentCheck = DocumentCheck {
+    data_type: "acacia.audio.audiosurfacematerial",
+    check: check_surface_material,
+};
+
+const CONVERSION_PROFILE_CHECK: DocumentCheck = DocumentCheck {
+    data_type: "acacia.audio.audioconversionprofile",
+    check: check_conversion_profile,
+};
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(SOURCE_EVENT);
+    registry.add(SOURCE_SNAPSHOT);
+    registry.add(SOURCE_STATE_GROUP);
+    registry.add(SOURCE_SURFACE_MATERIAL);
+    registry.add(SOURCE_CONVERSION_PROFILE);
+    registry.add(SOURCE_LANGUAGE_VARIANTS);
+    registry.add(SOURCE_REFLECT_SETTINGS);
+    registry.add(STATE_GROUP_CHECK);
+    registry.add(SURFACE_MATERIAL_CHECK);
+    registry.add(CONVERSION_PROFILE_CHECK);
 }
-
-source_panel!("acacia.audio.audioevent");
-source_panel!("acacia.audio.audiosnapshot");
-source_panel!("acacia.audio.audiostategroup");
-source_panel!("acacia.audio.audiosurfacematerial");
-source_panel!("acacia.audio.audioconversionprofile");
-source_panel!("acacia.audio.audiolanguagevariants");
-source_panel!("acacia.audio.audioreflectsettings");
-
-document_check!("acacia.audio.audiostategroup", check_state_group);
-document_check!("acacia.audio.audiosurfacematerial", check_surface_material);
-document_check!(
-    "acacia.audio.audioconversionprofile",
-    check_conversion_profile
-);
 
 fn check_state_group(text: &str) -> Vec<Diagnostic> {
     match parse_valid(text, AudioStateGroup::validate) {

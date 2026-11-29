@@ -79,6 +79,7 @@ fn is_host_bound(spec: &RouteSpec) -> bool {
 
 #[test]
 fn route_kind_counts_match_the_pinned_totals() {
+    crate::initialize_editor_registry();
     assert_eq!(
         count_kind(RouteKind::Query, is_host_bound),
         HOST_QUERY,
@@ -121,6 +122,7 @@ fn route_kind_counts_match_the_pinned_totals() {
 
 #[test]
 fn route_surface_counts_match_the_pinned_totals() {
+    crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
     let live_bound = route_specs()
         .filter(|spec| spec.binding.live().is_some())
@@ -156,6 +158,7 @@ fn route_surface_counts_match_the_pinned_totals() {
 
 #[test]
 fn route_group_sizes_and_grand_total_are_pinned() {
+    crate::initialize_editor_registry();
     assert_eq!(
         ROUTE_GROUPS.len(),
         GROUP_LENGTHS.len(),
@@ -177,6 +180,7 @@ fn route_group_sizes_and_grand_total_are_pinned() {
 
 #[test]
 fn the_route_id_set_has_no_duplicates() {
+    crate::initialize_editor_registry();
     let ids: Vec<_> = route_ids().collect();
     assert_eq!(
         ids.len(),

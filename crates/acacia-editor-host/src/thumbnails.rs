@@ -253,4 +253,4 @@ fn placeholder_color(kind: &str) -> [u8; 4] {
 
 #[cfg(test)]
 #[path = "tests/thumbnails/mod.rs"]
-mod tests;
+pub(crate) mod tests;

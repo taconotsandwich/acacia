@@ -12,8 +12,6 @@ use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
 use super::{PublishedFrames, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
-use acacia_editor_host::world_view::view_2d::WORLD_VIEW_2D;
-use acacia_editor_host::world_view::view_3d::WORLD_VIEW_3D;
 
 impl ViewportRenderer {
     /// Build the headless render app at the given size on the shared test GPU,
@@ -64,11 +62,13 @@ impl ViewportRenderer {
         app.world
             .add_component(camera, editor_camera.global_transform());
 
-        let view_2d = WORLD_VIEW_2D
+        let view_2d = acacia_editor_protocol::editor_registry()
+            .entries::<acacia_editor_host::world_view::view_2d::WorldView2dProvider>()
             .iter()
             .min_by_key(|provider| provider.package)
             .map(|provider| (provider.create)(&mut app, EDITOR_CAMERA_CLEAR_COLOR));
-        let view_3d = WORLD_VIEW_3D
+        let view_3d = acacia_editor_protocol::editor_registry()
+            .entries::<acacia_editor_host::world_view::view_3d::WorldView3dProvider>()
             .iter()
             .min_by_key(|provider| provider.package)
             .map(|provider| {

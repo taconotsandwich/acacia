@@ -19,7 +19,7 @@ mod descriptor;
 mod document;
 mod fields;
 mod keys;
-mod registration;
+pub(crate) mod registration;
 mod sampling;
 mod schema;
 mod view;

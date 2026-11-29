@@ -32,12 +32,6 @@ pub fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, Str
     })
 }
 
-/// The providers a play child serves every session with. A package's domain
-/// adds its own here, so carrying the package is all a child does about the
-/// domain.
-#[linkme::distributed_slice]
-pub static INSPECTION_PROVIDERS: [fn() -> Box<dyn InspectionProvider>];
-
 /// One domain's way of reading the running world for a panel in the editor.
 ///
 /// Capturing reads and does not write: looking at a game must not change it. A
@@ -61,6 +55,9 @@ pub trait InspectionProvider: Send {
     }
 }
 
+/// A package's factory for one domain's inspection provider.
+pub struct InspectionProviderFactory(pub fn() -> Box<dyn InspectionProvider>);
+
 impl RuntimePlayBackend {
     /// Let sessions of this backend be inspected for `provider`'s domain.
     pub fn with_inspection_provider(mut self, provider: impl InspectionProvider + 'static) -> Self {
@@ -68,10 +65,14 @@ impl RuntimePlayBackend {
         self
     }
 
-    /// Serve every provider the image linked into [`INSPECTION_PROVIDERS`].
+    /// Serve every provider registered by the packages this process links.
     pub fn with_linked_inspection_providers(mut self) -> Self {
-        self.inspection_providers
-            .extend(INSPECTION_PROVIDERS.iter().map(|provider| provider()));
+        self.inspection_providers.extend(
+            acacia_editor_protocol::editor_registry()
+                .entries::<InspectionProviderFactory>()
+                .iter()
+                .map(|provider| (provider.0)()),
+        );
         self
     }
 

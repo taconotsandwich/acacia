@@ -11,6 +11,7 @@ runtime = ["dep:acacia-editor-runtime"]
 world-view = ["dep:acacia-editor-host", "dep:acacia-loader"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
@@ -20,7 +21,6 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-linkme.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

@@ -14,7 +14,3 @@ pub struct PlayStart {
     /// Start the package in the session's app, for the project at the path.
     pub start: fn(&mut App, &Path),
 }
-
-/// The starts of the packages linked into this play child.
-#[linkme::distributed_slice]
-pub static PLAY_STARTS: [PlayStart];

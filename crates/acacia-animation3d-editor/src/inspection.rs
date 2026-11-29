@@ -7,13 +7,16 @@ use acacia_binary::typed_payload;
 use acacia_ecs::World;
 use acacia_editor_play::GraphRevision;
 use acacia_editor_play::InspectionRecord;
-use acacia_editor_runtime::inspection::{
-    INSPECTION_PROVIDERS, InspectionProvider, history_record, identity,
-};
+use acacia_editor_runtime::inspection::{InspectionProvider, history_record, identity};
 
-#[linkme::distributed_slice(INSPECTION_PROVIDERS)]
-static LINKED_ANIMATORS: fn() -> Box<dyn InspectionProvider> =
+const LINKED_ANIMATORS: fn() -> Box<dyn InspectionProvider> =
     || Box::new(AnimatorInspectionProvider);
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(
+        LINKED_ANIMATORS,
+    ));
+}
 
 struct AnimatorInspectionProvider;
 

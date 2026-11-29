@@ -6,9 +6,7 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_ecs::{Resource, World};
-use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider,
-};
+use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::{
     PipelineConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config,
@@ -174,9 +172,12 @@ impl WorldViewExtension for Composition {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static COMPOSITION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const COMPOSITION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-rendering2d",
     order: 60,
     create: || Box::new(Composition),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(COMPOSITION);
+}

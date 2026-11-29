@@ -87,6 +87,7 @@ impl ScriptTest for AuthoringFrames {
 
 #[test]
 fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
+    crate::initialize_editor_registry();
     for _ in 0..2 {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(

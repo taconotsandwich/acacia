@@ -330,6 +330,7 @@ fn tab_from_the_name_field_walks_into_the_position_channels() {
 /// A node with a custom component of a number, a checkbox, a dropdown and a
 /// number, in that order.
 pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };
@@ -445,6 +446,7 @@ fn escape_leaves_an_inspector_field_and_keeps_the_selection() {
 /// inspector list does when the selection moves between nodes.
 #[test]
 fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

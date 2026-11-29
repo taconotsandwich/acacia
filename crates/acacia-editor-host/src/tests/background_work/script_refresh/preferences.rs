@@ -14,6 +14,7 @@ fn user_preferences(f: &Fixture, enabled: bool) -> acacia_paths::AcaciaPaths {
 
 #[test]
 fn auto_refresh_is_default_on_in_the_user_scope_settings_page() {
+    crate::initialize_editor_registry();
     let f = Fixture::new();
     let categories = crate::project_init::project_settings_categories();
     let category = categories

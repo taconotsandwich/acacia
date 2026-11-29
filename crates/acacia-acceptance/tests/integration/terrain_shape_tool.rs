@@ -49,6 +49,7 @@ struct ShapeTools {
 
 impl ShapeTools {
     fn new(points: &[ShapePoint], open: bool) -> Self {
+        crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(
             &managed_editor_dir(),

@@ -4,3 +4,8 @@
 
 mod hydration;
 mod stages;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    hydration::register(registry);
+    stages::register(registry);
+}

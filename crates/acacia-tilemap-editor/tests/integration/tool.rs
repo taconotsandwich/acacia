@@ -5,7 +5,7 @@ use std::rc::Rc;
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
 use acacia_editor::host::EditorHost;
-use acacia_editor::package::{WORLD_TRANSFORMS_3D, WorldTransform3DProvider};
+use acacia_editor::package::WorldTransform3DProvider;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
@@ -29,8 +29,7 @@ const TOOL: &str = "acacia.tilemap3d.paint";
 /// A double of the 3D renderer's world transform: the editor app links the
 /// real one from that package's editor, which the host does not depend on.
 /// It composes with the runtime's transform math, as the real one does.
-#[linkme::distributed_slice(WORLD_TRANSFORMS_3D)]
-static WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
+const WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
     package: "acacia-rendering3d",
     compose: compose_3d,
 };
@@ -96,6 +95,7 @@ impl TileTools {
     }
 
     fn configured(existing_data: bool, tilemap_enabled: bool) -> Self {
+        crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
         let project = directory.path().join("project");
@@ -316,6 +316,7 @@ impl Drop for TileTools {
 
 #[test]
 fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -358,6 +359,7 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
 
 #[test]
 fn missing_data_create_assign_and_paint_undo_together() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -390,6 +392,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
 
 #[test]
 fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -410,6 +413,7 @@ fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
 
 #[test]
 fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -479,6 +483,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
 
 #[test]
 fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -522,6 +527,7 @@ fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
 
 #[test]
 fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -570,6 +576,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
 
 #[test]
 fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -620,3 +627,8 @@ mod creation;
 
 #[path = "tool/tileset_from_model.rs"]
 mod tileset_from_model;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(WORLD_TRANSFORM_3D);
+    tileset_from_model::register(registry);
+}

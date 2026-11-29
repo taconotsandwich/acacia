@@ -4,6 +4,7 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest};
 
 #[test]
 fn the_linked_handler_reads_an_empty_session_and_refuses_preview_without_a_graph() {
+    crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let reading = host.dispatch(
@@ -27,6 +28,7 @@ fn the_linked_handler_reads_an_empty_session_and_refuses_preview_without_a_graph
 
 #[test]
 fn package_routes_keep_registry_argument_validation_before_dispatch() {
+    crate::initialize_editor_registry();
     let response = EditorHost::new().dispatch(
         &mut EditorSession::new(),
         EditorHostRequest::new(api::AUTHORING_ANIMATION_STEP_PREVIEW),

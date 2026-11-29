@@ -51,6 +51,7 @@ pub(super) fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
 
 #[test]
 fn play_closes_the_preview_and_it_opens_again_once_play_stops() {
+    crate::initialize_editor_registry();
     let (temp, mut session) = play_session(FixtureBackend::default());
     let project_dir = temp.path().join("play-project");
     let (clip, _) = import_rig(&mut session, &project_dir, "hero");
@@ -72,6 +73,7 @@ fn play_closes_the_preview_and_it_opens_again_once_play_stops() {
 
 #[test]
 fn switching_project_ends_the_preview() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (first, second) = (temp.path().join("first"), temp.path().join("second"));
     let (mut session, _) = EditorSession::create_project(&first, None).unwrap();
@@ -94,6 +96,7 @@ fn switching_project_ends_the_preview() {
 
 #[test]
 fn replacing_the_skeleton_alone_reaches_a_clip_authored_for_it() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -154,6 +157,7 @@ skeleton = "{skeleton}"
 
 #[test]
 fn a_reimported_source_reaches_every_clip_preview_it_produced() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -167,6 +171,7 @@ fn a_reimported_source_reaches_every_clip_preview_it_produced() {
 
 #[test]
 fn a_preview_skeleton_that_leaves_the_project_gives_way_to_the_clips_own() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

@@ -29,6 +29,7 @@ struct Panel {
 
 impl Panel {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("project");
         let thread = SessionThread::spawn(move || {

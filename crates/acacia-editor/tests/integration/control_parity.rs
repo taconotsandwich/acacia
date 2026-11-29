@@ -17,6 +17,7 @@ struct DirectHostDriver {
 
 impl DirectHostDriver {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new(),
@@ -37,6 +38,7 @@ struct NdjsonDriver {
 
 impl NdjsonDriver {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new(),
@@ -211,6 +213,7 @@ fn take_string(
 
 #[test]
 fn direct_host_and_ndjson_session_have_world_authoring_parity() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let mut direct = WorldDriver(DirectHostDriver::new());
     let mut ndjson = WorldDriver(NdjsonDriver::new());

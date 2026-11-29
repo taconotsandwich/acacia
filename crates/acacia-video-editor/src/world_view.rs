@@ -2,10 +2,8 @@
 //! View's app.
 
 use acacia_app::App;
-use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider,
-};
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
 #[cfg(test)]
 #[path = "tests/world_view.rs"]
@@ -15,12 +13,11 @@ pub fn add_ui_plugin(app: &mut App) {
     app.add_plugin(acacia_video::VideoPlugin);
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static VIDEO_APP: WorldViewStage = WorldViewStage {
+const VIDEO_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-video",
     order: 80,
     apply: add_ui_plugin,
-};
+});
 
 struct VideoExtension;
 
@@ -32,9 +29,13 @@ impl WorldViewExtension for VideoExtension {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static VIDEO: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const VIDEO: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-video",
     order: 70,
     create: || Box::new(VideoExtension),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(VIDEO_APP);
+    registry.add(VIDEO);
+}

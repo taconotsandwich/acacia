@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};

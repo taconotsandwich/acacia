@@ -24,6 +24,19 @@ pub(crate) use switch::{cases_text, labels_of, parse_cases};
 pub use switch::{relabel_cases, rename_label};
 pub(crate) use variants::{inherits_text, overrides_text, parse_overrides};
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    blend::register_audio_panel(registry);
+    instrument::register_audio_panel(registry);
+    panel::register_audio_panel(registry);
+    panel::register_document_check(registry);
+    references::register_document_checks(registry);
+    sequence::register_audio_panel(registry);
+    snapshot::register_audio_panel(registry);
+    snapshot::register_document_check(registry);
+    switch::register_audio_panel(registry);
+    virtualization::register_audio_panel(registry);
+}
+
 #[cfg(test)]
 #[path = "../tests/event.rs"]
 mod tests;

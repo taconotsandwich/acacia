@@ -231,6 +231,7 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
 
 #[test]
 fn a_session_lists_a_playback_from_its_start_to_its_end() {
+    crate::initialize_editor_registry();
     let project = project();
     let owner = PlaybackOwner::from_raw(9);
     let mut backend = RuntimePlayBackend::new(&[
@@ -343,6 +344,7 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
 
 #[test]
 fn a_session_with_nothing_animating_answers_with_no_rows() {
+    crate::initialize_editor_registry();
     let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
     backend.enter(&minimal_world(), Path::new(".")).unwrap();
     let session = backend.inspection_session().unwrap();

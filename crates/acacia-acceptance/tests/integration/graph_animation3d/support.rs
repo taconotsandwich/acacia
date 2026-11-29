@@ -25,6 +25,7 @@ pub(crate) fn project_fixture_packages(
     acacia_core::Entity,
     std::path::PathBuf,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");
     acacia_editor::session::EditorSession::create_project(&root, None).unwrap();

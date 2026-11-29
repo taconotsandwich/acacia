@@ -6,6 +6,7 @@ use acacia_editor::state::{EditorState, Node};
 
 #[test]
 fn native_drawers_paint_authored_targets_without_loading_game_code() {
+    crate::initialize_editor_registry();
     let fixture = Fixture::new();
     writeln!(
         std::fs::OpenOptions::new()

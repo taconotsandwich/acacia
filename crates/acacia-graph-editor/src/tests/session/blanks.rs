@@ -79,6 +79,7 @@ fn authored(schema: GraphSchema) -> (tempfile::TempDir, EditorSession, NodeId) {
 
 /// The project as its next launch opens it.
 fn reopened(session: EditorSession, temp: &tempfile::TempDir) -> EditorSession {
+    crate::initialize_editor_registry();
     let selected = session.snapshot().selected_asset_id.clone();
     drop(session);
     let (mut session, _) = EditorSession::open_project(temp.path().join("sample-project")).unwrap();

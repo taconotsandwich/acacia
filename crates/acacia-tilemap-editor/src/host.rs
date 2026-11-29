@@ -6,8 +6,7 @@
 //! running editor answers its routes.
 
 use acacia_editor::host::package_routes::{
-    LiveRouteServices, PACKAGE_LIVE_ROUTE_HANDLERS, PACKAGE_ROUTE_HANDLERS,
-    PackageLiveRouteHandler, PackageRouteHandler,
+    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler,
 };
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor::session::EditorSession;
@@ -19,15 +18,13 @@ use acacia_editor_protocol::{
 use crate::routes::Tilemap3DRoute;
 use crate::{tile_data, tileset_tiles};
 
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-tilemap3d",
     dispatch,
     query,
 };
 
-#[linkme::distributed_slice(PACKAGE_LIVE_ROUTE_HANDLERS)]
-static LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
+const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     package: "acacia-tilemap3d",
     dispatch: dispatch_live,
 };
@@ -156,3 +153,8 @@ fn dispatch_live(
 #[cfg(test)]
 #[path = "tests/host.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
+    registry.add(LIVE_HANDLER);
+}

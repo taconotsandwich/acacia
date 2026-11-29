@@ -25,6 +25,3 @@ pub struct ModelMeshReader {
     pub package: &'static str,
     pub read: ReadModelMesh,
 }
-
-#[linkme::distributed_slice]
-pub static MODEL_MESH_READERS: [ModelMeshReader];

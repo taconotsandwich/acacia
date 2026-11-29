@@ -72,6 +72,7 @@ fn render3d_authoring_world() -> NodeFile {
 
 #[test]
 fn enter_round_trips_render3d_components_in_headless_play() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-rendering3d"], "");
     let world = render3d_authoring_world();
@@ -138,6 +139,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
 /// field its components require.
 #[test]
 fn a_new_default_template_project_enters_headless_play() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("default-template");
     acacia_project::scaffold::create_project(

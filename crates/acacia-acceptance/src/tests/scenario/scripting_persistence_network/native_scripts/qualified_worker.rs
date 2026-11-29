@@ -49,6 +49,7 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
     let authority = reviewed.evidence_authority(&execution).unwrap();
     let observation_contract = authority.policy().observation_contract().clone();
     let plan = ScenarioPlan::new(execution, metadata, authority, None, decision, sink).unwrap();
+    crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
     world.prepare_reviewed_native_script_given().unwrap();

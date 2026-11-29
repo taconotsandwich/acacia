@@ -6,6 +6,7 @@ use serde_json::json;
 
 #[test]
 fn a_headless_session_lists_and_draws_its_frames_with_no_window() {
+    crate::initialize_editor_registry();
     // A machine with no device reports it; Host pins that path.
     if acacia_gpu_test_support::linked_gpu().is_none() {
         return;

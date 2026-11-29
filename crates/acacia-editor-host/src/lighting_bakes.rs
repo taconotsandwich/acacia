@@ -39,12 +39,10 @@ pub struct LightingBakeProvider {
     pub create: fn() -> Box<dyn LightingBakeJobs>,
 }
 
-#[linkme::distributed_slice]
-pub static LIGHTING_BAKES: [LightingBakeProvider];
-
 /// The lighting bakes of the first registered package, if one is.
 pub(crate) fn create() -> Option<Box<dyn LightingBakeJobs>> {
-    LIGHTING_BAKES
+    acacia_editor_protocol::editor_registry()
+        .entries::<LightingBakeProvider>()
         .iter()
         .min_by_key(|provider| provider.package)
         .map(|provider| (provider.create)())

@@ -9,6 +9,7 @@ fn project_fixture() -> (
     acacia_core::Entity,
     std::path::PathBuf,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("animation");
     let source = root.join("assets/animations/idle.acaciadata");

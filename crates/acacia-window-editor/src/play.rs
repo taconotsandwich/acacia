@@ -4,14 +4,17 @@
 use acacia_editor_play::{PlayCursor, PlayError, PlayInput, PlayTextInput};
 
 use acacia_editor_runtime::session::PlaySession;
-use acacia_editor_runtime::session_extension::{PLAY_SESSION_EXTENSIONS, PlaySessionExtension};
+use acacia_editor_runtime::session_extension::PlaySessionExtension;
 
 use crate::{cursor, text_input};
 
 struct Window;
 
-#[linkme::distributed_slice(PLAY_SESSION_EXTENSIONS)]
-static WINDOW: &dyn PlaySessionExtension = &Window;
+const WINDOW: &'static dyn PlaySessionExtension = &Window;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(WINDOW);
+}
 
 impl PlaySessionExtension for Window {
     fn send_input(

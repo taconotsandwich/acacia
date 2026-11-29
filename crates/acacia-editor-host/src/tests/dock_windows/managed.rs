@@ -38,6 +38,7 @@ fn drain(fixture: &tempfile::TempDir) -> String {
 }
 
 fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::path::PathBuf) {
+    crate::initialize_editor_registry();
     let fixture = tempfile::tempdir().unwrap();
     let source = source.replace(
         "MARKER",

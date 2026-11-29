@@ -1,10 +1,9 @@
 use crate::routes::AnimationRoute;
-use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler, no_query};
+use acacia_editor::host::package_routes::{PackageRouteHandler, no_query};
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
 
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-animation3d",
     dispatch,
     query: no_query,
@@ -208,4 +207,8 @@ fn reason(error: &AnimationInspectionError) -> &'static str {
 
 fn invalid(message: String) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
 }

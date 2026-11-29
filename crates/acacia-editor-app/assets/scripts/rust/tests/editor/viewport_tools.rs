@@ -19,6 +19,7 @@ fn has_tool(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
 
 #[test]
 fn declared_tools_follow_dimensions_and_component_selection() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), &[]);
     let mut state = EditorState::default();
@@ -74,6 +75,7 @@ fn declared_tools_follow_dimensions_and_component_selection() {
 
 #[test]
 fn declared_tools_follow_builtins_in_order_with_project_icons() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), &[]);
     std::fs::create_dir_all(temp.path().join("assets/icons")).unwrap();
@@ -170,6 +172,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
 
 #[test]
 fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), &[]);
     let mut state = EditorState::default();

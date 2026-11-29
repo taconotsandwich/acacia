@@ -1,10 +1,9 @@
 //! The plugins the acacia-tilemap3d package adds to the World View's app.
 
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
 /// The 3D tilemap component, its cell hydration and its chunk batches.
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static TILEMAP3D_APP: WorldViewStage = WorldViewStage {
+const TILEMAP3D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-tilemap3d",
     order: 70,
     apply: |app| {
@@ -14,4 +13,8 @@ static TILEMAP3D_APP: WorldViewStage = WorldViewStage {
         app.add_plugin(acacia_tilemap::tilemap3d::TilemapPlugin3D);
         app.add_plugin(acacia_tilemap::tilemap3d::TilemapRenderPlugin3D);
     },
-};
+});
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TILEMAP3D_APP);
+}

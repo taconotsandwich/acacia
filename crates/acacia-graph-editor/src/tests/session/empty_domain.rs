@@ -122,6 +122,7 @@ pub(super) fn schema() -> GraphSchema {
 /// A project that has just created its graph from the schema's template. No
 /// hooks are installed: the domain is its schema alone.
 pub(super) fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSession) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

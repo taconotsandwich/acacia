@@ -54,6 +54,7 @@ fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
 
 #[test]
 fn every_route_declares_a_kind_a_surface_and_a_binding() {
+    crate::initialize_editor_registry();
     for spec in route_specs() {
         let api = spec.api;
         assert!(!spec.constant.is_empty(), "route '{api}' has no constant");
@@ -103,6 +104,7 @@ fn every_route_declares_a_kind_a_surface_and_a_binding() {
 
 #[test]
 fn every_route_argument_is_fully_declared() {
+    crate::initialize_editor_registry();
     for spec in route_specs() {
         let api = spec.api;
         let mut names = BTreeSet::new();
@@ -132,6 +134,7 @@ fn every_route_argument_is_fully_declared() {
 
 #[test]
 fn every_live_route_variant_is_bound_exactly_once() {
+    crate::initialize_editor_registry();
     let mut bound = 0;
     for live in LIVE_ROUTES {
         let matches = route_specs()

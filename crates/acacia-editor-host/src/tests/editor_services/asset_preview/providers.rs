@@ -30,6 +30,7 @@ struct ProviderFixture {
 
 impl ProviderFixture {
     fn new(backend: Backend) -> Self {
+        crate::initialize_editor_registry();
         let lock = MANAGED_TEST_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());

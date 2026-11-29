@@ -7,7 +7,6 @@ use std::path::Path;
 use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_core::Asset;
 use acacia_editor::session::EditorSession;
-use acacia_editor_host::model_meshes::MODEL_MESH_READERS;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::{NodeComponentRegistry, NodeError};
 use acacia_tilemap::tilemap3d::{
@@ -52,7 +51,8 @@ pub(crate) fn from_selected_model(
         .iter()
         .find(|asset| asset.id == selected)
         .ok_or("The selected model is no longer available")?;
-    let read_mesh = MODEL_MESH_READERS
+    let read_mesh = acacia_editor_protocol::editor_registry()
+        .entries::<acacia_editor_host::model_meshes::ModelMeshReader>()
         .iter()
         .min_by_key(|reader| reader.package)
         .ok_or("Enable the rendering3d package before reading model meshes")?

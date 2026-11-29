@@ -387,6 +387,7 @@ fn open_session(
     bytes: &[u8],
     schema: acacia_graph::GraphSchema,
 ) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
     let path = root.join("acacia.toml");
     let mut manifest: toml::Table =

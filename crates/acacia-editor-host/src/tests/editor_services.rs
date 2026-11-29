@@ -248,6 +248,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
 
 #[test]
 fn build_player_route_starts_a_job_with_processors_around_it() {
+    crate::initialize_editor_registry();
     use crate::test_support::editor_events::Recorder;
     use acacia_editor::session::{EditorJobId, EditorJobStatus};
     use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};

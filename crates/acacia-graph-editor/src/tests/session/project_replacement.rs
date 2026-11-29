@@ -3,6 +3,7 @@ use super::*;
 
 #[test]
 fn replacing_a_project_closes_graph_state_and_retains_extension_schemas() {
+    crate::initialize_editor_registry();
     let (_first, mut session) = created_from(schema());
     let templates = session.graphs().graph_templates();
     assert!(!templates.is_empty());

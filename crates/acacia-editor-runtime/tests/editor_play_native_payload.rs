@@ -102,8 +102,18 @@ fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> PathBu
     PathBuf::from(std::str::from_utf8(&bytes).unwrap())
 }
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(
+            acacia_editor_protocol::EditorRegistry::default(),
+        );
+    });
+}
+
 #[test]
 fn play_publishes_the_directory_it_staged_the_payload_into() {
+    initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
     let library_file = acacia_dylib::dylib_filename("payload_probe");

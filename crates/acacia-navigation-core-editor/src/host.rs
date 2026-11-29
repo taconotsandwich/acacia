@@ -2,8 +2,7 @@
 //! answers, and a running editor bakes as a job in a play child of its own.
 
 use acacia_editor::host::package_routes::{
-    LiveRouteServices, PACKAGE_LIVE_ROUTE_HANDLERS, PACKAGE_ROUTE_HANDLERS,
-    PackageLiveRouteHandler, PackageRouteHandler, no_query,
+    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler, no_query,
 };
 use acacia_editor::host::{
     command_response, nav_bake_message, nav_bake_report_value, nav_bake_request,
@@ -16,15 +15,13 @@ use acacia_editor_protocol::{
 
 use crate::routes::NavigationRoute;
 
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-navigation-core",
     dispatch,
     query: no_query,
 };
 
-#[linkme::distributed_slice(PACKAGE_LIVE_ROUTE_HANDLERS)]
-static LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
+const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     package: "acacia-navigation-core",
     dispatch: dispatch_live,
 };
@@ -88,3 +85,8 @@ fn dispatch_live(
 #[cfg(test)]
 #[path = "tests/host.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
+    registry.add(LIVE_HANDLER);
+}

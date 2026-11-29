@@ -409,6 +409,7 @@ fn author_player_size(root: &std::path::Path, (width, height): (u32, u32)) {
 
 /// A session on the project at `root`, whose player window is `size`.
 fn player_session(root: &std::path::Path, size: (u32, u32)) -> EditorSession {
+    crate::initialize_editor_registry();
     author_player_size(root, size);
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Player", root.display().to_string(), "Loaded");

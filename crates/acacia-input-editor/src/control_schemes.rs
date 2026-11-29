@@ -10,11 +10,10 @@ use acacia_app::SettingsProvider;
 use acacia_input::InputSettings;
 use toml_edit::{Array, DocumentMut, Item, Table, TableLike};
 
-use acacia_editor::project::{SETTINGS_TABLE_EDITORS, SettingsTableEditor};
+use acacia_editor::project::SettingsTableEditor;
 use acacia_editor::state::InspectorField;
 
-#[linkme::distributed_slice(SETTINGS_TABLE_EDITORS)]
-static CONTROL_SCHEMES: SettingsTableEditor = SettingsTableEditor {
+const CONTROL_SCHEMES: SettingsTableEditor = SettingsTableEditor {
     category: InputSettings::KEY,
     field_prefix: "schemes[",
     rows: control_scheme_fields,
@@ -301,3 +300,7 @@ fn scheme<'t>(schemes: &'t mut dyn TableLike, name: &str) -> Result<&'t mut dyn 
 #[cfg(test)]
 #[path = "tests/control_schemes.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(CONTROL_SCHEMES);
+}

@@ -18,6 +18,7 @@ fn renderer_row(session: &EditorSession) -> InspectorRow {
 
 #[test]
 fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
+    crate::initialize_editor_registry();
     for (camera, dimension, family) in [
         ("Camera2D", NodeDimension::D2, "2D"),
         ("Camera3D", NodeDimension::D3, "3D"),

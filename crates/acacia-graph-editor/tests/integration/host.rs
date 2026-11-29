@@ -7,6 +7,7 @@ use acacia_graph_editor::session::GraphEditing;
 
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
+    crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let request = EditorHostRequest::new(api::AUTHORING_GRAPH_SNAPSHOT);
@@ -20,6 +21,7 @@ fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
 
 #[test]
 fn graph_commands_reach_the_linked_handler_and_keep_argument_validation() {
+    crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let close = host.dispatch(
@@ -39,6 +41,7 @@ fn graph_commands_reach_the_linked_handler_and_keep_argument_validation() {
 
 #[test]
 fn shader_graph_compile_route_accepts_graph_color_vector_args() {
+    crate::initialize_editor_registry();
     fn numbers(values: [f64; 4]) -> EditorHostValue {
         EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
     }
@@ -64,6 +67,7 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
 #[cfg(feature = "schemas")]
 #[test]
 fn executable_graph_schemas_follow_extension_install_reload_and_shutdown() {
+    crate::initialize_editor_registry();
     use acacia_editor_host::editor_services::fixture::{
         install_linked_editors, services_for_session,
     };

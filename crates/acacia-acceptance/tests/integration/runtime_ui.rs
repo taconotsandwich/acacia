@@ -133,6 +133,7 @@ fn step_until_shown(backend: &mut RuntimePlayBackend, element: &str) {
 
 #[test]
 fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-ui"], "");
     let id = AssetId::new();
@@ -186,6 +187,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
 
 #[test]
 fn enter_hydrates_ui_documents_for_live_play_snapshots() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-ui"], "");
     let asset_id = AssetId::new();

@@ -6,6 +6,7 @@ mod managed;
 
 #[test]
 fn failed_window_creation_restores_and_persists_the_panel() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(temp.path().join("user"));
     let project = temp.path().join("project");
@@ -37,6 +38,7 @@ fn failed_window_creation_restores_and_persists_the_panel() {
 
 #[test]
 fn failed_extension_window_is_closed_and_can_be_opened_again() {
+    crate::initialize_editor_registry();
     let mut dock = DockState::new();
     dock.set_managed_panels(vec![
         acacia_editor::dock::controller::ManagedPanelDescriptor {

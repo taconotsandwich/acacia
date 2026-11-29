@@ -14,7 +14,6 @@ shell = [
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-editor-build",
-    "dep:acacia-editor-protocol",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:glam",
@@ -25,7 +24,7 @@ shell = [
 [dependencies]
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
-acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 glam = { workspace = true, optional = true }

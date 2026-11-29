@@ -227,16 +227,19 @@ acacia_editor_protocol::route_group! {
     }
 }
 
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static SHADER_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const SHADER_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 20,
         routes: ROUTES.split_at(1).0,
     };
 
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 130,
         routes: ROUTES.split_at(1).1,
     };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(SHADER_ROUTES);
+    registry.add(PACKAGE_ROUTES);
+}

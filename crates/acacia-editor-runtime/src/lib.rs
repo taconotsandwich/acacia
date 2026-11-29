@@ -55,8 +55,8 @@ mod world_node;
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use clock::ControlledClock;
-pub use inspection::{INSPECTION_PROVIDERS, InspectionProvider};
-pub use play_start::{PLAY_STARTS, PlayStart};
+pub use inspection::{InspectionProvider, InspectionProviderFactory};
+pub use play_start::PlayStart;
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -110,6 +110,8 @@ impl std::fmt::Debug for RuntimePlayBackend {
 impl RuntimePlayBackend {
     /// A backend for a host that links `linked_packages`.
     pub fn new(linked_packages: &'static [&'static str]) -> Self {
+        #[cfg(test)]
+        initialize_editor_registry();
         Self {
             linked_packages,
             session: None,
@@ -452,6 +454,20 @@ impl RuntimePlayBackend {
     ) -> Result<Option<ScriptingState>, String> {
         app_stack::setup_scripting(app, scripts_dir, settings)
     }
+}
+
+#[cfg(any(test, feature = "project-tests"))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        #[cfg(test)]
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        #[cfg(not(test))]
+        let registry = acacia_editor_protocol::EditorRegistry::default();
+        #[cfg(test)]
+        tests::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }
 
 #[cfg(test)]

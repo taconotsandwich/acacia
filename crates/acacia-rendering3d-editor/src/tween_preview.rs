@@ -5,16 +5,17 @@ use acacia_ecs::{Entity, World};
 use acacia_render3d::{BillboardRenderer, MeshRenderer3D};
 use acacia_tween::{TweenBindings, TweenColor, TweenError, TweenTarget, TweenValueKind};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
-use acacia_tweening_editor::tween_preview::bindings::{
-    TWEEN_PREVIEW_ADAPTERS, TweenPreviewAdapter,
-};
+use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
 use glam::Vec4;
 
-#[linkme::distributed_slice(TWEEN_PREVIEW_ADAPTERS)]
-static RENDERING3D: TweenPreviewAdapter = TweenPreviewAdapter {
+const RENDERING3D: TweenPreviewAdapter = TweenPreviewAdapter {
     package: "acacia-rendering3d",
     bind,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(RENDERING3D);
+}
 
 fn bind(
     world: &World,

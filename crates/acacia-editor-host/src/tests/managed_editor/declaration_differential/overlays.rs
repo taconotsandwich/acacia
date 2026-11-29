@@ -31,6 +31,7 @@ public sealed class LifecycleOverlay : EditorOverlay
 
 #[test]
 fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -133,6 +134,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
 /// in the project, and still holds when the project's session loads again.
 #[test]
 fn overlay_display_choice_is_kept_for_the_project_outside_it() {
+    crate::initialize_editor_registry();
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
         test_support::world_view::TestWorldView,

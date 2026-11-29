@@ -32,6 +32,7 @@ struct EditorFixture {
 
 impl EditorFixture {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new(),
@@ -39,6 +40,7 @@ impl EditorFixture {
     }
 
     fn with_launcher(launcher: LauncherService) -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new().with_launcher(launcher),

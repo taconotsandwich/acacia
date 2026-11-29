@@ -3,6 +3,7 @@ use crate::test_support::world_view::TestWorldView;
 
 #[test]
 fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
+    crate::initialize_editor_registry();
     let session = EditorSession::new();
     let mut renderer = TestWorldView::new(64, 64);
     let mut active_key = None;

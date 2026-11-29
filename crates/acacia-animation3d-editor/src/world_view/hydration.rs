@@ -2,7 +2,7 @@ use acacia_animation3d::hydrate::{hydrate_animation_assets, refresh_animation_as
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewExtension, WorldViewExtensionProvider, WorldViewImportStore,
+    WorldViewExtension, WorldViewExtensionProvider, WorldViewImportStore,
 };
 use std::{cell::RefCell, collections::HashSet};
 
@@ -35,9 +35,12 @@ impl WorldViewExtension for AnimationHydration {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static ANIMATION_HYDRATION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const ANIMATION_HYDRATION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-animation3d",
     order: 60,
     create: || Box::new(AnimationHydration),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(ANIMATION_HYDRATION);
+}

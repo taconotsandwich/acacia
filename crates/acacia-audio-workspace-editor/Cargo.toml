@@ -59,6 +59,7 @@ timeline = [
 ]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", default-features = false, optional = true }
 acacia-audio-media-editor = { path = "../acacia-audio-media-editor", default-features = false, optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }

@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn project_asset_register_refresh_open_workflow() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -44,6 +45,7 @@ fn project_asset_register_refresh_open_workflow() {
 
 #[test]
 fn launcher_job_and_asset_lifecycle_workflow() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let recents = temp.path().join("recents.toml");
