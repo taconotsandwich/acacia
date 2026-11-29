@@ -8,7 +8,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureFormat, TextureH
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::CrateRegistry;
 use glam::{Vec2, Vec3};
 
 use super::super::render2d_frame::{

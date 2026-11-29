@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_aot::{
-    BindingType, CrateRegistry, EmitTarget, EntryPointStage, TextureSampleType,
-    TextureViewDimension, emit_registries,
+    BindingType, EmitTarget, EntryPointStage, TextureSampleType, TextureViewDimension,
+    emit_registries,
 };
+use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{binding_at, find_reflection};
 
 const REGISTRIES: &[CrateRegistry] = &[("acacia-post", acacia_post::shader_registry::VARIANT_SETS)];

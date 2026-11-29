@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_environment3d_shader_aot::SHADER_GROUPS;
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{set_names, variant_count};
 
 fn registries() -> Vec<CrateRegistry> {

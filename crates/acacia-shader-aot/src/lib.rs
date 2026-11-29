@@ -39,7 +39,11 @@ mod selection;
 use std::collections::BTreeSet;
 use std::fmt;
 
-use acacia_shader::{ShaderVariantSet, VariantValidationError, validate_variant_set};
+use acacia_shader::{VariantValidationError, validate_variant_set};
+use acacia_shader_groups::CrateRegistry;
+
+#[cfg(test)]
+use acacia_shader::ShaderVariantSet;
 
 pub use acacia_shader::ComposedVariant;
 pub use emit::{
@@ -53,17 +57,15 @@ pub use material_instance::compile_material_instance_descriptor;
 #[cfg(feature = "acacia-rendering3d")]
 pub use material_shader::compile_material_shader_descriptor;
 pub use package::{
-    BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError, build_engine_shader_library,
-    build_player_shader_library, build_shader_library,
+    BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderBackend, ShaderLibraryBuildError,
+    build_engine_shader_library, build_player_shader_library, build_shader_library,
+    prepare_variant,
 };
 pub use project::{
     CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource,
     SURFACE_SHADER_IMPORT, compose_project_shader, project_shader_abi_digest, validate_wgsl_source,
 };
 pub use selection::player_shader_registries;
-
-/// One crate's shader registry: `(crate name, its declared variant sets)`.
-pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 
 /// Every engine shader variant registry the enabled packages bake, one entry
 /// per crate with authored WGSL. With every package enabled this is the

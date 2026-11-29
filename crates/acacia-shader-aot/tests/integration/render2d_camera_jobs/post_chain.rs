@@ -9,7 +9,7 @@ use acacia_render::{
     CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline,
 };
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;
 
 use super::super::render2d_frame::{

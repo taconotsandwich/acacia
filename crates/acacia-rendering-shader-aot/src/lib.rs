@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use acacia_shader_groups::ShaderGroup;
+use acacia_shader_groups::{ShaderGroup, ShaderRegistry};
 
 pub const SHADER_GROUPS: &[ShaderGroup] = &[
     ShaderGroup {
@@ -21,3 +21,11 @@ pub const SHADER_GROUPS: &[ShaderGroup] = &[
         sets: acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
     },
 ];
+
+pub fn register(registry: &mut ShaderRegistry) {
+    registry.registries.push((
+        "acacia-render",
+        acacia_render::shader_registry::VARIANT_SETS,
+    ));
+    registry.groups.extend_from_slice(SHADER_GROUPS);
+}

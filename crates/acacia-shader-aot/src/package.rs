@@ -15,11 +15,11 @@ use acacia_rhi_wgpu::{WgpuBackendAbi, WgpuOverrideMap, encode_wgpu_backend_abi};
 use acacia_shader::{ComposedVariant, Shader, ShaderLibrary};
 use sha2::{Digest, Sha256};
 
-use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES, ProjectShaderSource, compose_project_shader};
+use acacia_shader_groups::CrateRegistry;
 
-pub(crate) use metadata::PreparedVariant;
-#[cfg(feature = "acacia-rendering3d")]
-pub(crate) use metadata::prepare_variant;
+use crate::{ENGINE_SHADER_REGISTRIES, ProjectShaderSource, compose_project_shader};
+
+pub use metadata::{EntryMetadata, PreparedVariant, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
 use metal::compile_metal_variants;
 

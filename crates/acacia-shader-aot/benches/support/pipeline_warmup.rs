@@ -11,7 +11,8 @@ use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{CrateRegistry, ShaderBackend, build_shader_library};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::CrateRegistry;
 use glam::Vec3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

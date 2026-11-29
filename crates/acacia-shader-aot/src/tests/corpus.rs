@@ -1,4 +1,6 @@
-use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES};
+use acacia_shader_groups::CrateRegistry;
+
+use crate::ENGINE_SHADER_REGISTRIES;
 use acacia_shader_test_support::light_layout::light_declaring_sets;
 
 pub(super) fn package_registries(names: &[&str]) -> Vec<CrateRegistry> {
@@ -17,7 +19,9 @@ pub(super) fn package_registries(names: &[&str]) -> Vec<CrateRegistry> {
 
 #[cfg(feature = "acacia-rendering3d")]
 mod rendering3d {
-    fn registries() -> Vec<crate::CrateRegistry> {
+    use acacia_shader_groups::CrateRegistry;
+
+    fn registries() -> Vec<CrateRegistry> {
         super::package_registries(&[
             "acacia-light3d",
             "acacia-line",

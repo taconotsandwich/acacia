@@ -9,29 +9,29 @@ use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderSt
 use acacia_shader::{ComputeShaderMetadata, Shader};
 use sha2::{Digest, Sha256};
 
-use crate::CrateRegistry;
 use crate::emit::backends::parse_and_validate;
+use acacia_shader_groups::CrateRegistry;
 
-pub(crate) struct PreparedVariant {
-    pub key: acacia_shader::VariantKey,
-    pub wgsl: String,
+pub struct PreparedVariant {
+    pub(crate) key: acacia_shader::VariantKey,
+    pub(crate) wgsl: String,
     pub module: naga::Module,
-    pub info: naga::valid::ModuleInfo,
+    pub(crate) info: naga::valid::ModuleInfo,
     pub interface_digest: [u8; 32],
     pub entries: Vec<ShaderEntryPoint>,
     pub entry_metadata: Vec<EntryMetadata>,
-    pub overrides: Vec<ShaderOverride>,
-    pub immediate_data_size: u32,
-    pub immediate_stages: ShaderStages,
+    pub(crate) overrides: Vec<ShaderOverride>,
+    pub(crate) immediate_data_size: u32,
+    pub(crate) immediate_stages: ShaderStages,
 }
 
-pub(crate) struct EntryMetadata {
+pub struct EntryMetadata {
     pub used_bindings: Vec<naga::ResourceBinding>,
-    pub sized_bindings: Vec<naga::ResourceBinding>,
-    pub buffer_binding_requirements: Vec<EntryBufferBindingRequirement>,
-    pub uses_immediate: bool,
-    pub workgroup_size: Option<[u32; 3]>,
-    pub workgroup_memory_size: u32,
+    pub(crate) sized_bindings: Vec<naga::ResourceBinding>,
+    pub(crate) buffer_binding_requirements: Vec<EntryBufferBindingRequirement>,
+    pub(crate) uses_immediate: bool,
+    pub(crate) workgroup_size: Option<[u32; 3]>,
+    pub(crate) workgroup_memory_size: u32,
 }
 
 pub(crate) struct EntryBufferBindingRequirement {
@@ -83,9 +83,7 @@ pub(super) fn prepare_composed_variants(
     Ok(prepared)
 }
 
-pub(crate) fn prepare_variant(
-    variant: acacia_shader::ComposedVariant,
-) -> Result<PreparedVariant, String> {
+pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, String> {
     let (module, info) = parse_and_validate(&variant.wgsl)?;
     let interface_digest = digest_nonzero([
         b"acacia-shader-interface-v1".as_slice(),

@@ -30,7 +30,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_shader::validate_variant_set;
 
-use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES};
+use acacia_shader_groups::CrateRegistry;
+
+use crate::ENGINE_SHADER_REGISTRIES;
 
 use backends::{emit_msl, emit_spirv, parse_and_validate, resolve_overrides};
 

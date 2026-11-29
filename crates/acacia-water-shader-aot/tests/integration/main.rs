@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{set_names, variant_count};
 use acacia_water_shader_aot::SHADER_GROUPS;
 

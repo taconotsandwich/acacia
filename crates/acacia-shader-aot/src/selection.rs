@@ -1,6 +1,4 @@
-use acacia_shader_groups::ShaderGroup;
-
-use crate::CrateRegistry;
+use acacia_shader_groups::{CrateRegistry, ShaderGroup};
 
 /// The shader groups of every package. Temporary: one line per package's
 /// shader crate until player bakes select the groups another way.

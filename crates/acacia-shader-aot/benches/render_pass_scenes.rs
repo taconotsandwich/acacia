@@ -24,7 +24,8 @@ use acacia_render::{
 use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{CrateRegistry, ShaderBackend, build_shader_library};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 

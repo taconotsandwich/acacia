@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_shader::ShaderLibrary;
-use acacia_shader_aot::{CrateRegistry, ShaderBackend, build_shader_library};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::CrateRegistry;
 
 type Key = (ShaderBackend, Vec<(&'static str, usize, usize)>);
 type Slot = Arc<OnceLock<Arc<ShaderLibrary>>>;

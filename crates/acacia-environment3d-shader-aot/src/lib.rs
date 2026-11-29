@@ -4,13 +4,20 @@
 #![forbid(unsafe_code)]
 
 use acacia_shader::ShaderVariantSet;
-use acacia_shader_groups::ShaderGroup;
+use acacia_shader_groups::{ShaderGroup, ShaderRegistry};
 
 pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
     name: "acacia-environment",
     requires: &[&["acacia-environment3d"]],
     sets: VARIANT_SETS,
 }];
+
+pub fn register(registry: &mut ShaderRegistry) {
+    registry
+        .registries
+        .push(("acacia-environment", VARIANT_SETS));
+    registry.groups.extend_from_slice(SHADER_GROUPS);
+}
 
 const ATMOSPHERE: (&str, &str) = (
     "shaders/sky/atmosphere.wgsl",

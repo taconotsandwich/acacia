@@ -14,7 +14,8 @@ use acacia_render2d::{
     SpritesFeature, TextureAtlas,
 };
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
-use acacia_shader_aot::{CrateRegistry, ShaderBackend, build_shader_library};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::{
     RectInt, TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
     TilemapRenderResources, Tileset,
