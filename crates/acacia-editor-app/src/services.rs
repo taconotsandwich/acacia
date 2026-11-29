@@ -14,6 +14,7 @@ pub fn create(
     gpu: GpuDevice,
     sources: crate::surfaces::SurfaceSources,
 ) -> Result<EditorServices, String> {
+    crate::initialize_editor_registry();
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();

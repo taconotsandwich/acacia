@@ -316,6 +316,7 @@ impl Drop for TileTools {
 
 #[test]
 fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -358,6 +359,7 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
 
 #[test]
 fn missing_data_create_assign_and_paint_undo_together() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -390,6 +392,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
 
 #[test]
 fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -410,6 +413,7 @@ fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
 
 #[test]
 fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -479,6 +483,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
 
 #[test]
 fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -522,6 +527,7 @@ fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
 
 #[test]
 fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -570,6 +576,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
 
 #[test]
 fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

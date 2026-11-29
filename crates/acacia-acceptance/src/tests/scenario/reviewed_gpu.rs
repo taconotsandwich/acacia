@@ -158,6 +158,7 @@ fn reviewed_gpu_world(
         Ok(())
     });
     let plan = ScenarioPlan::new(execution_id, metadata, authority, None, decision, sink).unwrap();
+    crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.cleanup_resources = ScenarioAdapterResources::with_executables(
         ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),

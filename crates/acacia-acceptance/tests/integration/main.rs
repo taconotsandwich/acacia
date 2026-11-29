@@ -444,3 +444,10 @@ mod world_view_editor_rendering3d;
     feature = "acacia-rendering3d"
 ))]
 mod world_view_tweening_rendering3d;
+
+#[path = "../support/editor_registry.rs"]
+mod editor_registry;
+
+fn initialize_editor_registry() {
+    editor_registry::install();
+}

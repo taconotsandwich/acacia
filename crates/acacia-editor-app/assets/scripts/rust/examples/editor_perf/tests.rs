@@ -140,3 +140,15 @@ fn an_extra_style_pass_increases_the_observed_style_work() {
         "restyling every node each frame adds observed style work: before={before}, after={after}"
     );
 }
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_editor_ui::register(&mut registry);
+        acacia_ui_editor::register(&mut registry);
+        acacia_rendering_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

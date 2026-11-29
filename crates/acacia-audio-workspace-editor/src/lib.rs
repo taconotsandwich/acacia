@@ -9,3 +9,5 @@ mod window;
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document/check.rs"]
 mod document_check_tests;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}

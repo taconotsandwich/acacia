@@ -117,6 +117,7 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
 
 /// The project opened as the editor opens it, with its component manifest.
 fn editor_on(project: &Path) -> Rc<EditorServices> {
+    crate::initialize_editor_registry();
     acacia_editor_host::managed_editor::fixture::install_harness_overrides();
     let (_, session) = acacia_editor_host::project_init::open_project(project).unwrap();
     acacia_editor_host::editor_services::fixture::services_for_session(session)

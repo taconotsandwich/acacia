@@ -151,6 +151,8 @@ impl EditorServices {
     }
 
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
         );

@@ -27,6 +27,7 @@ use fixture::*;
 
 #[test]
 fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runtime() {
+    crate::initialize_editor_registry();
     let project = Project::new();
     let (asset, authored, task) = {
         let mut session = project.services.session().borrow_mut();

@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn validation_failure_ux_contract_snapshot() {
+    crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let malformed_session_line = dispatch_session_line(&host, &mut session, "not json").json;

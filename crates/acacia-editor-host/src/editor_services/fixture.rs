@@ -18,6 +18,8 @@ use crate::world_view::factory::create_headless_world_view;
 /// that never draw. On a software rasterizer each renderer that opens one
 /// compiles its whole pipeline set, about 1 GB and 10 s apiece.
 pub fn services_for_session(session: EditorSession) -> Rc<EditorServices> {
+    #[cfg(test)]
+    crate::initialize_editor_registry();
     let renderer = || create_headless_world_view(1, 1);
     let (_, logs) = acacia_console::LogCollector::channel();
     Rc::new(
@@ -41,6 +43,8 @@ pub fn services_for_session(session: EditorSession) -> Rc<EditorServices> {
 /// Load and install the project's editor extensions with the linked package
 /// editors named `linked` running, as a project load does.
 pub fn install_linked_editors(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
+    #[cfg(test)]
+    crate::initialize_editor_registry();
     let linked = LinkedDeclarations::of(
         services.linked_editor.as_deref().unwrap(),
         linked.iter().map(|name| (*name).to_owned()).collect(),

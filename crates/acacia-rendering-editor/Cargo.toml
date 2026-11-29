@@ -40,6 +40,7 @@ benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 test-control = ["test-support"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -91,7 +92,6 @@ toml = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }

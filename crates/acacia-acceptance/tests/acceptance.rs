@@ -6,6 +6,8 @@
 //! not-`Send` world never crosses a thread boundary and no async runtime is
 //! required.
 
+#[path = "support/editor_registry.rs"]
+mod editor_registry;
 #[path = "acceptance/rejection_controls.rs"]
 mod rejection_controls;
 #[path = "acceptance/runner_support.rs"]
@@ -48,6 +50,7 @@ impl parser::Parser<Vec<Feature>> for SnapshotParser {
 }
 
 fn main() {
+    editor_registry::install();
     if !rejection_controls::is_rejection_child() {
         rejection_controls::run().unwrap_or_else(|error| {
             eprintln!("acceptance rejection controls failed: {error}");

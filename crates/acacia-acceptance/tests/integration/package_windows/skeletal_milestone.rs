@@ -253,6 +253,7 @@ impl Fade {
 #[test]
 #[ignore = "builds C# scripts and runs them in the compiled play child"]
 fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("hero-project");
     let session = project_session(&project, &PACKAGES);

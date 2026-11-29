@@ -62,6 +62,7 @@ fn tick_until_extensions_reload<I: Clone>(
 
 #[test]
 fn changing_enabled_packages_reloads_their_editor_surfaces() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

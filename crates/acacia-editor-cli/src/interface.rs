@@ -89,6 +89,7 @@ enum Operation {
 }
 
 pub fn cmd_editor(action: EditorAction) -> Result<(), Error> {
+    crate::initialize_editor_registry();
     let (mode, options) = match action {
         EditorAction::Live(options) => (HostMode::Live, options),
         EditorAction::Headless(options) => (HostMode::Headless, options),

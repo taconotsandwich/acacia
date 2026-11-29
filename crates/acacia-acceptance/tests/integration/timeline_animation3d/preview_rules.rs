@@ -16,6 +16,7 @@ use crate::rig;
 
 /// A new project with 3D animation and glTF import enabled, open.
 fn project_session(project_dir: &Path) -> EditorSession {
+    crate::initialize_editor_registry();
     drop(EditorSession::create_project(project_dir, None).unwrap());
     let manifest_path = project_dir.join("acacia.toml");
     let mut manifest: toml::Table =

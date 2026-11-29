@@ -18,6 +18,7 @@ project-tests = ["runtime", "acacia-editor-runtime/project-tests", "dep:acacia-t
 host = ["dep:acacia-core", "dep:acacia-editor", "dep:acacia-editor-host", "dep:toml_edit", "dep:tracing"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }

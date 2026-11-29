@@ -69,6 +69,7 @@ async fn main() -> ExitCode {
 }
 
 async fn run() -> Result<(), String> {
+    initialize_editor_registry();
     let options = parse_options(
         std::env::args().skip(1),
         std::env::var_os(PROJECT_ENV),
@@ -258,3 +259,12 @@ fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
 #[cfg(test)]
 #[path = "tests/main/mod.rs"]
 mod tests;
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(
+            acacia_editor_protocol::EditorRegistry::default(),
+        );
+    });
+}

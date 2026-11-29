@@ -83,6 +83,7 @@ fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorMa
 /// session thread's constructor -- which must be `Send` and cannot fail -- can
 /// own it.
 pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSession {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     session.set_component_manifest_resolver(resolve_component_manifest_for_project);
     session.set_component_manifest(manifest);

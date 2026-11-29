@@ -9,6 +9,7 @@ publish = false
 # plugin, linked into the editor for projects that enable the package.
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app" }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime-render"] }

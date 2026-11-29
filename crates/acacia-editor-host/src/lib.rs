@@ -67,3 +67,12 @@ pub mod presentation;
 pub mod input_focus;
 
 pub mod profiler_projection;
+
+#[cfg(test)]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

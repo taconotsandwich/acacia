@@ -19,10 +19,12 @@ const TEMPLATE: &str = "acacia.shader.template.unlit";
 /// A project that enables `packages`, opened after the edit so its importers
 /// include the graph compilers.
 pub(super) fn services(project: &Path, packages: &[&str]) -> Rc<EditorServices> {
+    crate::initialize_editor_registry();
     services_for_session(project_session(project, packages))
 }
 
 pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSession {
+    crate::initialize_editor_registry();
     drop(EditorSession::create_project(project, None).unwrap());
     let manifest_path = project.join("acacia.toml");
     let mut manifest: toml::Table =

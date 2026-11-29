@@ -91,9 +91,12 @@ acacia_editor_protocol::route_group! {
     }
 }
 
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 120,
         routes: ROUTES,
     };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PACKAGE_ROUTES);
+}

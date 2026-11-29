@@ -5,7 +5,6 @@ edition = "2024"
 publish = false
 
 [dependencies]
-linkme.workspace = true
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -12,6 +12,7 @@ publish = false
 world-view = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-navigation2d", "dep:linkme"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }

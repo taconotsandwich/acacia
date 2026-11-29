@@ -6,6 +6,7 @@ use acacia_node::NodeComponentRegistry;
 /// during play must leave that pose alone and still reach the game.
 #[test]
 fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
+    crate::initialize_editor_registry();
     let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
@@ -46,6 +47,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     reason = "the test checks the enable bit live apply writes"
 )]
 fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
+    crate::initialize_editor_registry();
     let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
@@ -86,6 +88,7 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
 /// the key the editor stores it under or the one the game does.
 #[test]
 fn apply_node_removes_the_named_component_from_the_live_node() {
+    crate::initialize_editor_registry();
     let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;

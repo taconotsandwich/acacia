@@ -17,6 +17,7 @@ fn update_counter(mut counter: ResMut<InstalledCounter>) {
 
 #[test]
 fn installed_services_run_in_the_same_loaded_play_world() {
+    crate::initialize_editor_registry();
     let project = physics_project();
     let mut backend = RuntimePlayBackend::new(LINKED);
     let installed = Arc::new(AtomicUsize::new(0));
@@ -53,6 +54,7 @@ fn installed_services_run_in_the_same_loaded_play_world() {
 
 #[test]
 fn an_active_session_rejects_installation_without_invoking_it() {
+    crate::initialize_editor_registry();
     let project = physics_project();
     let mut backend = RuntimePlayBackend::new(LINKED);
     backend

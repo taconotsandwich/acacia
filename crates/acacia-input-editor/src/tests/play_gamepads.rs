@@ -143,6 +143,7 @@ fn a_pad_that_disconnects_lets_go_of_what_it_held_in_the_game() {
 /// scripted pad 100. The services start their own play child, so the
 /// recording backend goes in after them.
 fn playing_with_a_pad() -> (Rc<EditorServices>, Pad, Arc<Mutex<Vec<PlayInput>>>) {
+    crate::initialize_editor_registry();
     let services = services_for_session(session(Backend::default()));
     let backend = Backend::default();
     let inputs = backend.inputs();

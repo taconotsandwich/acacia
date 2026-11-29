@@ -41,6 +41,7 @@ async fn serve(listener: UnixListener, replies: Vec<Option<String>>) {
 }
 
 fn stub_socket(dir: &tempfile::TempDir) -> (PathBuf, UnixListener) {
+    initialize_editor_registry();
     let socket = dir.path().join("editor.sock");
     let listener = UnixListener::bind(&socket).unwrap();
     (socket, listener)
@@ -89,6 +90,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
 
 #[tokio::test]
 async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
+    initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("absent.sock");
     let mut proxy = EditorClient::new(socket.clone());
@@ -308,4 +310,13 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
         .unwrap_err();
     assert!(error.contains("session changed"), "{error}");
     server.await.unwrap();
+}
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(
+            acacia_editor_protocol::EditorRegistry::default(),
+        );
+    });
 }

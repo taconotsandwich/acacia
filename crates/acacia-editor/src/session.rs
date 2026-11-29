@@ -239,6 +239,8 @@ pub struct EditorSession {
 
 impl Default for EditorSession {
     fn default() -> Self {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let workspace = WorkspaceDomain::default();
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
         let mut session = Self {

@@ -107,20 +107,17 @@ acacia_editor_protocol::route_group! {
     }
 
 }
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static CREATE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const CREATE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 71,
         routes: ROUTES.split_at(1).0,
     };
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static EDIT_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const EDIT_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 73,
         routes: ROUTES.split_at(1).1,
     };
-#[linkme::distributed_slice(acacia_editor_protocol::routes::undoable::PACKAGE_UNDOABLE_ROUTES)]
-static UNDOABLE: &[&str] = &[
+const UNDOABLE: &[&str] = &[
     api::ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD,
     api::UI_UI_DOCUMENTS_SET_ELEMENT_FIELD,
     api::UI_UI_DOCUMENTS_SET_STYLESHEET_FIELD,
@@ -128,3 +125,11 @@ static UNDOABLE: &[&str] = &[
     api::UI_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE,
     api::UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS,
 ];
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(CREATE_ROUTES);
+    registry.add(EDIT_ROUTES);
+    registry.add(acacia_editor_protocol::routes::undoable::UndoableRoutes(
+        UNDOABLE,
+    ));
+}

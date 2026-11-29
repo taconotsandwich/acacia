@@ -43,3 +43,8 @@ mod world_view;
 #[cfg(all(test, feature = "host"))]
 #[path = "tests/project/retarget/transaction/fixture.rs"]
 mod test_rig;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "routes")]
+    routes::register(_registry);
+}

@@ -37,8 +37,7 @@ const UNDOABLE: &[&str] = &[
     api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE,
 ];
 
-#[linkme::distributed_slice]
-pub static PACKAGE_UNDOABLE_ROUTES: [&[&str]];
+pub struct UndoableRoutes(pub &'static [&'static str]);
 
 impl RouteSpec {
     /// Whether an undo takes back all this route does, which a query trivially
@@ -46,8 +45,9 @@ impl RouteSpec {
     pub fn rolls_back(&self) -> bool {
         self.kind == RouteKind::Query
             || UNDOABLE.contains(&self.api)
-            || PACKAGE_UNDOABLE_ROUTES
+            || crate::editor_registry()
+                .entries::<UndoableRoutes>()
                 .iter()
-                .any(|routes| routes.contains(&self.api))
+                .any(|routes| routes.0.contains(&self.api))
     }
 }

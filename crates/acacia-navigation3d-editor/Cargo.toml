@@ -20,6 +20,7 @@ world-view = [
 ]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }

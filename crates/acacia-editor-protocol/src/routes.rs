@@ -220,9 +220,6 @@ pub struct PackageRouteGroup {
     pub routes: &'static [RouteSpec],
 }
 
-#[linkme::distributed_slice]
-pub static PACKAGE_ROUTE_GROUPS: [PackageRouteGroup];
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RouteSpec {
     pub constant: &'static str,

@@ -120,6 +120,7 @@ fn float_field(world: &NodeFile, name: &str) -> f64 {
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn runtime_window_input_and_asset_server_apis() {
+    crate::initialize_editor_registry();
     // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
     // then the workspace's Debug output.
     if engine_dir().is_none() {

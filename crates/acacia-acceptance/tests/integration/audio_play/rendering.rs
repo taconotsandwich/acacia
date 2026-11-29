@@ -50,6 +50,7 @@ fn present_target(root: &Path, width: u32, height: u32) -> (FrameRing, PresentTa
 
 #[test]
 fn presenting_play_advances_dsp_time_across_frames() {
+    crate::initialize_editor_registry();
     let _turn = output_turn();
     let temp = tempfile::tempdir().unwrap();
     let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-audio"]);

@@ -156,6 +156,7 @@ fn drive_pointer(backend: &mut RuntimePlayBackend, x: f32, y: f32, buttons: &[&s
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn injected_keys_reach_a_script_via_the_keyboard_api() {
+    crate::initialize_editor_registry();
     // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
     // then the workspace's Debug output.
     if engine_dir().is_none() {

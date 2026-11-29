@@ -236,6 +236,7 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 
 #[test]
 fn render_camera_clear_to_image() {
+    crate::initialize_editor_registry();
     let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
     let project = scratch_project(RENDER_3D);
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
@@ -298,6 +299,7 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
 
 #[test]
 fn render_ui_canvas_overlay_to_image() {
+    crate::initialize_editor_registry();
     let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
     let project = scratch_project(&["acacia-rendering", "acacia-ui"]);
     let ui_dir = project.path().join("assets/ui");
@@ -400,6 +402,7 @@ importer_id = "ui-document"
 
 #[test]
 fn render_animated_scene_installs_project_engine_packages() {
+    crate::initialize_editor_registry();
     let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
     let project = scratch_project(&[
         "acacia-rendering",

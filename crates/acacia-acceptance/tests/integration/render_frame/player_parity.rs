@@ -99,6 +99,7 @@ fn play_child_presents_the_frame_the_built_player_renders() {
 /// player runs for the project, so it shows the frame the player renders.
 #[test]
 fn render_frame_shows_the_frame_the_built_player_renders() {
+    crate::initialize_editor_registry();
     let _guard = one_render_at_a_time();
     let world = parity_world();
     let temp = tempfile::tempdir().expect("tempdir");
@@ -447,6 +448,7 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
 /// Enter play presenting into a ring the test created, as the editor does,
 /// and tick until the frame the session writes settles.
 fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u8> {
+    crate::initialize_editor_registry();
     let ring_path = temp.join("game.ring");
     let ring = FrameRing::create(
         &ring_path,

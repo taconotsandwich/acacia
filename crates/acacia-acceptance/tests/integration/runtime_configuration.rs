@@ -24,6 +24,7 @@ fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
 
 #[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-rendering2d"], "");
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering2d"]);

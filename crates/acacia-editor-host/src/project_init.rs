@@ -14,6 +14,8 @@ use std::path::Path;
 pub fn open_project(
     project_root: &Path,
 ) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+    #[cfg(test)]
+    crate::initialize_editor_registry();
     // A project's Rust scripts reach the inspector through the native behaviour
     // manifest, so rewrite it before the open reads it - from the script
     // manifests the project's plugins published when the project was last built.
@@ -65,6 +67,8 @@ fn report_native_script_refresh(
 
 /// Create a configured session for recovering from a project that could not open.
 pub fn empty_editor() -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+    #[cfg(test)]
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new().with_settings_categories(project_settings_categories());
     session.set_component_manifest_resolver(build_project_component_manifest);
     session.set_component_manifest(build_builtin_manifest()?);

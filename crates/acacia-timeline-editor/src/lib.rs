@@ -10,3 +10,5 @@ pub mod session;
 // The Timeline panel in the editor shell.
 #[cfg(feature = "shell")]
 mod shell;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}

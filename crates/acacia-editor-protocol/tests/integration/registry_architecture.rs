@@ -40,6 +40,7 @@ const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
 
 #[test]
 fn production_rust_route_literals_live_only_in_the_protocol_registry() {
+    crate::initialize_editor_registry();
     let workspace = workspace_root();
     let mut violations = Vec::new();
     for relative_root in RUST_PRODUCTION_ROOTS {
@@ -75,6 +76,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
 
 #[test]
 fn every_registered_api_has_exactly_one_canonical_literal() {
+    crate::initialize_editor_registry();
     let registry = workspace_root().join("crates/acacia-editor-protocol/src/routes/registry");
     let mut source = String::new();
     visit_rust_files(&registry, &mut |path| {
@@ -100,6 +102,7 @@ fn every_registered_api_has_exactly_one_canonical_literal() {
 
 #[test]
 fn managed_csharp_production_uses_only_generated_route_literals() {
+    crate::initialize_editor_registry();
     let workspace = workspace_root();
     let editor_dir = workspace.join("dotnet/Acacia/Editor");
     let mut violations = Vec::new();

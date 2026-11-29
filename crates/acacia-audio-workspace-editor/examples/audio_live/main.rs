@@ -296,3 +296,15 @@ fn main() {
         _ => panic!("expected prepare ROOT DEST or run DEST"),
     }
 }
+
+#[cfg(not(test))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_audio_workspace_editor::register(&mut registry);
+        acacia_audio_session_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

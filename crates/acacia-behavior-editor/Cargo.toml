@@ -8,6 +8,7 @@ publish = false
 runtime = ["dep:acacia-editor-runtime"]
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-behavior = { path = "../acacia-behavior", default-features = false, features = ["inspection"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }

@@ -19,6 +19,7 @@ fn resolve_live_arguments(request: &EditorHostRequest) -> Result<LiveArguments, 
 
 #[test]
 fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
+    crate::initialize_editor_registry();
     let id = request(json!({"id": "linux-dev", "options": null}));
     let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&id).unwrap() else {
         panic!("build is not a live route");
@@ -56,6 +57,7 @@ fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
 
 #[test]
 fn build_report_uses_the_managed_millisecond_wire_contract() {
+    crate::initialize_editor_registry();
     let report = BuildReport {
         profile: BuildProfileId("linux-dev".into()),
         result: BuildResultKind::Succeeded,
@@ -81,6 +83,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
 
 #[test]
 fn build_profiles_preserve_all_three_aot_choices() {
+    crate::initialize_editor_registry();
     let profile = BuildProfile::platform(
         BuildTarget::Linux,
         BuildConfiguration::Release,

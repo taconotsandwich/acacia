@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 #[test]
 fn route_schema_and_session_replay_ux_contract_snapshot() {
+    crate::initialize_editor_registry();
     let schema_host = EditorHost::new();
     let mut schema_session = EditorSession::new();
     let route_response = serde_json::to_value(schema_host.dispatch(

@@ -84,6 +84,7 @@ const UNCONFORMING: &[&str] = &[
 
 #[test]
 fn route_names_name_an_area_a_service_and_an_operation() {
+    crate::initialize_editor_registry();
     let mut violations = Vec::new();
     for route in route_ids() {
         let listed = UNCONFORMING.contains(&route.api);

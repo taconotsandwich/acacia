@@ -10,6 +10,7 @@ use acacia_editor_protocol::{
 
 #[test]
 fn live_render_dimensions_are_an_all_or_none_pair() {
+    crate::initialize_editor_registry();
     for api in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
         let spec = route_spec(api).unwrap();
         let width_only = BTreeMap::from([("width".to_string(), EditorHostValue::I64(640))]);
@@ -56,6 +57,7 @@ fn live_render_dimensions_are_an_all_or_none_pair() {
 
 #[test]
 fn live_input_empty_string_releases_every_key() {
+    crate::initialize_editor_registry();
     let spec = route_spec(api::GAME_VIEW_SEND_INPUT).unwrap();
     let arguments = BTreeMap::from([("keys".to_string(), EditorHostValue::String(String::new()))]);
     assert_eq!(
@@ -66,6 +68,7 @@ fn live_input_empty_string_releases_every_key() {
 
 #[test]
 fn command_value_metadata_matches_live_success_values() {
+    crate::initialize_editor_registry();
     for (api, result) in [
         (
             api::GAME_VIEW_SEND_TEXT,
@@ -86,6 +89,7 @@ fn command_value_metadata_matches_live_success_values() {
 
 #[test]
 fn job_routes_answer_with_one_shape_on_every_surface() {
+    crate::initialize_editor_registry();
     for (job_id, expected) in [(None, EditorHostValue::Null), (Some(7), 7_u64.into())] {
         let EditorHostValue::Object(value) = job_start_value(job_id, "started") else {
             panic!("a job route's result must be an object");
@@ -119,6 +123,7 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
 
 #[test]
 fn atomic_batches_admit_queries_and_undoable_routes_only() {
+    crate::initialize_editor_registry();
     for api in [
         api::WORLD_WORLD_NODES_CREATE_NODE,
         api::INSPECTION_INSPECTOR_SET_VALUE,

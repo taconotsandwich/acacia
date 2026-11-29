@@ -2,8 +2,8 @@
 //! editor CLI's linked package editors register, or with `--check` compares it
 //! with the committed file and exits nonzero when it drifted.
 
-// The package editors the CLI links register their route groups.
-extern crate acacia_editor_cli;
+#[path = "../package_editors.rs"]
+mod package_editors;
 
 use acacia_bindgen::emit_editor_routes;
 use acacia_editor_protocol::routes::route_ids;
@@ -12,6 +12,9 @@ const EDITOR_ROUTES: &str = "dotnet/Acacia/Editor/EditorRoutes.g.cs";
 const REGENERATE: &str = "cargo run -p acacia-editor-cli --bin acacia-editor-routes --locked";
 
 fn main() {
+    let mut registry = acacia_editor_protocol::EditorRegistry::default();
+    package_editors::register(&mut registry);
+    acacia_editor_protocol::install_editor_registry(registry);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let expected = emit_editor_routes::emit(route_ids());
     match args.as_slice() {

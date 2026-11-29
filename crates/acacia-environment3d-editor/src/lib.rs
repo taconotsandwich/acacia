@@ -6,3 +6,5 @@
 #![forbid(unsafe_code)]
 
 mod world_view;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}

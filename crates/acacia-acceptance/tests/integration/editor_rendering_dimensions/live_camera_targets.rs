@@ -30,6 +30,7 @@ fn live_node(node_id: Uuid, scripts: Table) -> NodeData {
 
 #[test]
 fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &[], "");
     let mut backend = RuntimePlayBackend::new(&[]);

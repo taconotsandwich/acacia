@@ -415,6 +415,7 @@ type_name = "acacia.node.nodeasset"
 /// clear colour is sampled from a control render rather than assumed, which
 /// keeps the measurement independent of the render stack's colour handling.
 fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) -> Option<f32> {
+    crate::initialize_editor_registry();
     let world: NodeFile = toml::from_str(scene).expect("parse imported world");
     let project_dir = tempfile::tempdir().expect("create temp project");
     // The importer rejects a non-canonical asset root, and macOS hands out

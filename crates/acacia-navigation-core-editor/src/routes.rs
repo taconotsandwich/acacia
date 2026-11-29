@@ -26,8 +26,7 @@ acacia_editor_protocol::route_group! {
 
 // Between the application and authoring groups, where the route stood
 // before it moved here, so the registry keeps its order.
-#[linkme::distributed_slice(acacia_editor_protocol::routes::PACKAGE_ROUTE_GROUPS)]
-static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
+const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 15,
         routes: ROUTES,
@@ -36,3 +35,7 @@ static PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
 #[cfg(test)]
 #[path = "tests/routes.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PACKAGE_ROUTES);
+}

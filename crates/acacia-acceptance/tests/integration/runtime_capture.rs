@@ -46,6 +46,7 @@ fn captures_real_script_camera_changes_from_the_running_world() {
 }
 
 fn capture_running_world() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let (adapter, authored_policy) = match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
         acacia_gpu::SoftwareAdapterPolicy::Forbid => {

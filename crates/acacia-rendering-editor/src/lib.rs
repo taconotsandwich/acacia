@@ -54,3 +54,5 @@ mod presented_game_view_tests;
 #[cfg(all(test, feature = "host", feature = "test-control"))]
 #[path = "tests/render_tick_gpu.rs"]
 mod render_tick_gpu_tests;
+
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}

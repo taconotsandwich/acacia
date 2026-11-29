@@ -12,6 +12,7 @@ mod shell;
 mod world_view;
 
 fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
+    initialize_editor_registry();
     acacia_editor_runtime::INSPECTION_PROVIDERS
         .iter()
         .map(|provider| provider())
@@ -21,6 +22,7 @@ fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> 
 
 #[test]
 fn the_image_links_its_package_inspection_provider() {
+    initialize_editor_registry();
     let domains = acacia_editor_runtime::INSPECTION_PROVIDERS
         .iter()
         .map(|provider| provider().domain().to_owned())
@@ -29,4 +31,17 @@ fn the_image_links_its_package_inspection_provider() {
         domains,
         [acacia_animation3d::inspection::ANIMATION3D_INSPECTION_DOMAIN]
     );
+}
+
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_animation3d_editor::register(&mut registry);
+        #[cfg(feature = "graph")]
+        acacia_graph_editor::register(&mut registry);
+        #[cfg(feature = "shell")]
+        acacia_editor_ui::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
 }

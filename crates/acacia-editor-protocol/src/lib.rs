@@ -8,6 +8,51 @@ pub mod routes;
 pub mod startup;
 pub mod viewport;
 
+#[derive(Default)]
+pub struct EditorRegistry {
+    entries: std::collections::HashMap<std::any::TypeId, Box<dyn std::any::Any + Send + Sync>>,
+}
+
+impl EditorRegistry {
+    pub fn add<T: Send + Sync + 'static>(&mut self, entry: T) {
+        self.entries
+            .entry(std::any::TypeId::of::<T>())
+            .or_insert_with(|| Box::new(Vec::<T>::new()))
+            .downcast_mut::<Vec<T>>()
+            .expect("editor registry entry type matches its key")
+            .push(entry);
+    }
+
+    pub fn entries<T: 'static>(&self) -> &[T] {
+        self.entries
+            .get(&std::any::TypeId::of::<T>())
+            .map_or(&[], |entries| {
+                entries
+                    .downcast_ref::<Vec<T>>()
+                    .expect("editor registry entry type matches its key")
+            })
+    }
+}
+
+static EDITOR_REGISTRY: std::sync::OnceLock<EditorRegistry> = std::sync::OnceLock::new();
+
+pub fn install_editor_registry(registry: EditorRegistry) {
+    assert!(
+        EDITOR_REGISTRY.set(registry).is_ok(),
+        "editor registry is already installed"
+    );
+}
+
+pub fn editor_registry() -> &'static EditorRegistry {
+    EDITOR_REGISTRY
+        .get()
+        .expect("editor registry is not installed")
+}
+
+#[cfg(test)]
+#[path = "tests/editor_registry.rs"]
+mod registry_tests;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditorHostValue {
     Null,
@@ -275,3 +320,12 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
     })
 }
 pub mod agentic;
+
+#[cfg(test)]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let registry = EditorRegistry::default();
+        install_editor_registry(registry);
+    });
+}
