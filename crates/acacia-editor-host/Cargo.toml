@@ -11,11 +11,12 @@ import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
 route-samples = []
 test-support = [
     "dep:acacia-gpu-test-support",
+    "dep:acacia-editor-test-support",
+    "acacia-editor-test-support/world-view",
     "acacia-editor/test-support",
     "acacia-editor-rs/plugin",
 ]
 benchmarks = [
-    "dep:acacia-editor-test-support",
     "import-worker-fixtures",
     "test-support",
 ]

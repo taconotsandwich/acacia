@@ -17,9 +17,9 @@ use crate::game_view_metrics::RenderBufferMetrics;
 use crate::viewport_preview_key::ViewportPreviewKey;
 
 /// How long a capture request waits for its assets, frame and readback.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-support")))]
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 const CAPTURE_TIMEOUT: Duration = acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
 
 /// What a request that needs the World View answers when the editor links
