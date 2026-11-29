@@ -36,6 +36,12 @@ mod world_transform_3d;
 pub mod world_view;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    camera_status::register(_registry);
+    #[cfg(feature = "project-tests")]
+    editor_capture::register(_registry);
+    #[cfg(feature = "runtime")]
+    imported_assets::register(_registry);
     #[cfg(feature = "host")]
     lighting_bakes::schema::register(_registry);
     #[cfg(feature = "host")]

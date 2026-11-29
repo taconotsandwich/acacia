@@ -14,4 +14,7 @@ mod tween_preview;
 #[doc(hidden)]
 pub mod workloads;
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    play::register(_registry);
+}

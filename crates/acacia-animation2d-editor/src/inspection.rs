@@ -6,12 +6,15 @@ use acacia_binary::typed_payload;
 use acacia_core::playback::{PLAYBACK_ROWS_PAYLOAD, SPRITE_PLAYBACK_INSPECTION_DOMAIN};
 use acacia_ecs::World;
 use acacia_editor_play::InspectionRecord;
-use acacia_editor_runtime::inspection::{
-    INSPECTION_PROVIDERS, InspectionProvider, history_record, identity,
-};
+use acacia_editor_runtime::inspection::{InspectionProvider, history_record, identity};
 
-#[linkme::distributed_slice(INSPECTION_PROVIDERS)]
-static LINKED_SPRITES: fn() -> Box<dyn InspectionProvider> = || Box::new(SpriteInspectionProvider);
+const LINKED_SPRITES: fn() -> Box<dyn InspectionProvider> = || Box::new(SpriteInspectionProvider);
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(
+        LINKED_SPRITES,
+    ));
+}
 
 struct SpriteInspectionProvider;
 

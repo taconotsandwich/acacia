@@ -56,7 +56,6 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", features = ["authoring", "profiler-gpu"] }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-rendering"] }
 image.workspace = true
-linkme.workspace = true
 pollster.workspace = true
 
 acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }

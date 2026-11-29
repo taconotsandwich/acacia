@@ -45,6 +45,10 @@ mod world_view;
 mod test_rig;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    imported_assets::register(_registry);
+    #[cfg(feature = "runtime")]
+    inspection::register(_registry);
     #[cfg(feature = "routes")]
     routes::register(_registry);
     #[cfg(all(feature = "host", feature = "graph"))]

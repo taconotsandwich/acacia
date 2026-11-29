@@ -3,17 +3,18 @@
 //! the World View.
 
 use acacia_ecs::World;
-use acacia_editor_runtime::imported_assets::{
-    IMPORTED_ASSET_HYDRATORS, ImportedAssetHydrator, ReadArtifact,
-};
+use acacia_editor_runtime::imported_assets::{ImportedAssetHydrator, ReadArtifact};
 
-#[linkme::distributed_slice(IMPORTED_ASSET_HYDRATORS)]
-static ANIMATION3D: ImportedAssetHydrator = ImportedAssetHydrator {
+const ANIMATION3D: ImportedAssetHydrator = ImportedAssetHydrator {
     package: "acacia-animation3d",
     order: 20,
     hydrate,
     stand_in: None,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(ANIMATION3D);
+}
 
 /// Hydrate the world's imported animation handles, through the same code the
 /// World View hydrates with.

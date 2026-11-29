@@ -28,7 +28,6 @@ acacia-video = { path = "../acacia-video", default-features = false }
 # including media no engine backend plays. Editor-only, and no game reaches it.
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 image = { workspace = true, optional = true }
-linkme.workspace = true
 
 [dev-dependencies]
 tempfile = { workspace = true }

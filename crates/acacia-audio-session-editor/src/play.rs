@@ -21,7 +21,7 @@ use acacia_audio::{
 };
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_ecs::{Phase, Res, ResMut, Resource};
-use acacia_editor_runtime::{PLAY_STARTS, PlayStart};
+use acacia_editor_runtime::PlayStart;
 use serde::Serialize;
 
 const ENDPOINT_FILE: &str = "audio_live.json";
@@ -193,11 +193,14 @@ fn publish(path: &Path, endpoint: &Endpoint<'_>) -> std::io::Result<()> {
     written
 }
 
-#[linkme::distributed_slice(PLAY_STARTS)]
-static AUDIO: PlayStart = PlayStart {
+const AUDIO: PlayStart = PlayStart {
     package: "acacia-audio",
     start,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(AUDIO);
+}
 
 /// Open the project's audio output the way the player's `boot_project` does,
 /// after the authored settings load, and the live-update service on it. A

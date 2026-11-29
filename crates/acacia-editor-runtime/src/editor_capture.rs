@@ -36,13 +36,11 @@ pub struct EditorCaptureOpener {
     pub open: OpenEditorCapture,
 }
 
-#[linkme::distributed_slice]
-pub static EDITOR_CAPTURES: [EditorCaptureOpener];
-
 /// How an Editor test opens its offscreen World View in a project that
 /// resolves `packages`.
 pub(super) fn opener(packages: &ResolvedEnginePackages) -> Result<OpenEditorCapture, TestFailure> {
-    EDITOR_CAPTURES
+    acacia_editor_protocol::editor_registry()
+        .entries::<EditorCaptureOpener>()
         .iter()
         .filter(|opener| packages.contains(opener.package))
         .min_by_key(|opener| (opener.order, opener.package))

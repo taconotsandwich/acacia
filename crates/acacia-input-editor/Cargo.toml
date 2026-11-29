@@ -33,7 +33,6 @@ acacia-test = { path = "../acacia-test", features = ["native"], optional = true 
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native", "input", "window"], optional = true }
 # The window input frames UI routing reads, which play input reaches too.
 acacia-window = { path = "../acacia-window", features = ["input-injection"], optional = true }
-linkme.workspace = true
 toml_edit = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 

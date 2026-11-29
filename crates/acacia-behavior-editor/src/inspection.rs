@@ -10,10 +10,15 @@ use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity, InspectionRecord};
 use uuid::Uuid;
 
-use acacia_editor_runtime::inspection::{INSPECTION_PROVIDERS, InspectionProvider};
+use acacia_editor_runtime::inspection::InspectionProvider;
 
-#[linkme::distributed_slice(INSPECTION_PROVIDERS)]
-static LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = linked_provider;
+const LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = linked_provider;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(
+        LINKED_PROVIDER,
+    ));
+}
 
 fn linked_provider() -> Box<dyn InspectionProvider> {
     Box::new(BehaviorInspectionProvider)

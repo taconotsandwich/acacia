@@ -27,6 +27,11 @@ mod preview_lifecycle;
 mod stepping;
 mod world_diff;
 
+pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    inspection::register(registry);
+    play_setup::register(registry);
+}
+
 /// Build a valid one-node world whose 3D node stands at height `y`, by
 /// spawning into a temp world and serializing it. Going through
 /// `save_world_node` guarantees the `NodeFile` uses the exact on-disk schema

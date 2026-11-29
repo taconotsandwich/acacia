@@ -1,6 +1,6 @@
 //! What a package adds to every play session. A package editor crate adds its
-//! extension to [`PLAY_SESSION_EXTENSIONS`], so a session reaches the
-//! package's input, cursor and text state though the runtime names none of
+//! extension, so a session reaches the package's input, cursor and text state
+//! though the runtime names none of
 //! them.
 
 use acacia_app::App;
@@ -65,24 +65,24 @@ pub trait PlaySessionExtension: Sync {
     }
 }
 
-/// Every linked package's part in a play session.
-#[linkme::distributed_slice]
-pub static PLAY_SESSION_EXTENSIONS: [&'static dyn PlaySessionExtension];
+fn linked() -> &'static [&'static dyn PlaySessionExtension] {
+    acacia_editor_protocol::editor_registry().entries::<&'static dyn PlaySessionExtension>()
+}
 
 pub(super) fn install(app: &mut App, scripts: bool) {
-    for extension in PLAY_SESSION_EXTENSIONS {
+    for extension in linked() {
         extension.install(app, scripts);
     }
 }
 
 pub(super) fn before_frame(session: &mut PlaySession) -> Result<(), PlayError> {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .try_for_each(|extension| extension.before_frame(session))
 }
 
 pub(super) fn send_input(session: &mut PlaySession, input: &PlayInput) -> Result<(), PlayError> {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .find_map(|extension| extension.send_input(session, input))
         .unwrap_or_else(|| match input {
@@ -96,7 +96,7 @@ pub(super) fn send_input(session: &mut PlaySession, input: &PlayInput) -> Result
 }
 
 pub(super) fn input_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .find_map(|extension| extension.input_state(session))
         .unwrap_or_else(|| {
@@ -107,21 +107,21 @@ pub(super) fn input_state(session: &PlaySession) -> Result<PlayInputState, PlayE
 }
 
 pub(super) fn cursor(session: &PlaySession) -> PlayCursor {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .find_map(|extension| extension.cursor(session))
         .unwrap_or_default()
 }
 
 pub(super) fn text_input(session: &PlaySession) -> PlayTextInput {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .find_map(|extension| extension.text_input(session))
         .unwrap_or_default()
 }
 
 pub(super) fn before_script_reload(session: &mut PlaySession) {
-    for extension in PLAY_SESSION_EXTENSIONS {
+    for extension in linked() {
         extension.before_script_reload(session);
     }
 }
@@ -131,7 +131,7 @@ pub(super) fn queue_test_input(
     session: &mut PlaySession,
     command: &acacia_test::TestCommand,
 ) -> Result<(), PlayError> {
-    PLAY_SESSION_EXTENSIONS
+    linked()
         .iter()
         .find_map(|extension| extension.queue_test_input(session, command))
         .unwrap_or_else(|| {

@@ -21,7 +21,6 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-linkme.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

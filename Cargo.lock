@@ -278,7 +278,6 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-loader",
- "linkme",
  "uuid",
 ]
 
@@ -1350,7 +1349,6 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
- "linkme",
  "serde_json",
  "uuid",
 ]
@@ -2352,7 +2350,6 @@ dependencies = [
  "base64 0.23.1",
  "glam 0.34.2",
  "image",
- "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -3027,7 +3024,6 @@ dependencies = [
  "acacia-ui-input",
  "acacia-ui-mount",
  "acacia-window",
- "linkme",
  "serde_json",
  "tempfile",
  "toml_edit",
@@ -3395,7 +3391,6 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-render",
  "glam 0.34.2",
- "linkme",
 ]
 
 [[package]]
@@ -3736,7 +3731,6 @@ dependencies = [
  "acacia-project",
  "acacia-runtime",
  "acacia-storage",
- "linkme",
  "tempfile",
 ]
 
@@ -4162,7 +4156,6 @@ dependencies = [
  "acacia-window",
  "glam 0.34.2",
  "image",
- "linkme",
  "pollster 1.0.1",
  "tempfile",
  "toml",
@@ -5945,7 +5938,6 @@ dependencies = [
  "acacia-video",
  "acacia-video-ffmpeg",
  "image",
- "linkme",
  "tempfile",
 ]
 
@@ -6112,7 +6104,6 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-runtime",
  "acacia-window",
- "linkme",
 ]
 
 [[package]]

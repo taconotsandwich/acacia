@@ -93,13 +93,12 @@ pub trait PlayPresenter: Sync {
     ) -> Result<RenderedFrame, PlayError>;
 }
 
-/// The presenters linked into this Play host.
-#[linkme::distributed_slice]
-pub static PLAY_PRESENTERS: [&'static dyn PlayPresenter];
-
 /// The presenter that draws Play, if one is linked.
 pub(super) fn linked() -> Option<&'static dyn PlayPresenter> {
-    PLAY_PRESENTERS.first().copied()
+    acacia_editor_protocol::editor_registry()
+        .entries::<&'static dyn PlayPresenter>()
+        .first()
+        .copied()
 }
 
 /// The graphics for a headless app of a project that enables `acacia-rendering`.

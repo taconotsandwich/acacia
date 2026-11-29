@@ -1,7 +1,6 @@
 //! What a package does to the Play app once the project's authored settings
-//! are in and before its world loads. A package editor crate adds its setup to
-//! [`PLAY_SETUP_HOOKS`], so carrying the package is all a play child does
-//! about it.
+//! are in and before its world loads. A package editor crate registers its
+//! setup, so carrying the package is all a play child does about it.
 
 use std::path::Path;
 
@@ -17,13 +16,12 @@ pub struct PlaySetup<'a> {
     pub user_paths: Option<&'a AcaciaPaths>,
 }
 
-/// Every linked package's play setup. A setup reads the project itself and
-/// does nothing for a project that does not enable its package.
-#[linkme::distributed_slice]
-pub static PLAY_SETUP_HOOKS: [fn(&mut App, &PlaySetup<'_>) -> Result<(), PlayError>];
+/// A package's setup for a play session.
+pub struct PlaySetupHook(pub for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError>);
 
 pub(super) fn run(app: &mut App, setup: &PlaySetup<'_>) -> Result<(), PlayError> {
-    PLAY_SETUP_HOOKS
+    acacia_editor_protocol::editor_registry()
+        .entries::<PlaySetupHook>()
         .iter()
-        .try_for_each(|hook| hook(app, setup))
+        .try_for_each(|hook| (hook.0)(app, setup))
 }

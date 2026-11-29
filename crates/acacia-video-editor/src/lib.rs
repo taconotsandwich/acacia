@@ -8,6 +8,8 @@ mod thumbnails;
 mod world_view;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    play::register(_registry);
     #[cfg(feature = "host")]
     inspector::register(_registry);
     #[cfg(feature = "host")]

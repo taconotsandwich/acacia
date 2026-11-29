@@ -10,6 +10,8 @@ pub mod routes;
 mod world_view;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    bake::register(_registry);
     #[cfg(feature = "routes")]
     routes::register(_registry);
     #[cfg(feature = "host")]

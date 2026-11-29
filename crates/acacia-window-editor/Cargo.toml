@@ -19,7 +19,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-window = { path = "../acacia-window" }
-linkme.workspace = true
 
 [dev-dependencies]
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }

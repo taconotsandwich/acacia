@@ -194,8 +194,11 @@ impl InspectionProvider for Linked {
 
 const LINKED_DOMAIN: &str = "linked fixture";
 
-#[linkme::distributed_slice(crate::INSPECTION_PROVIDERS)]
-static LINKED_FIXTURE: fn() -> Box<dyn InspectionProvider> = || Box::new(Linked);
+const LINKED_FIXTURE: fn() -> Box<dyn InspectionProvider> = || Box::new(Linked);
+
+pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(crate::InspectionProviderFactory(LINKED_FIXTURE));
+}
 
 fn asking_linked(session: PlaySessionId, command: &[u8]) -> InspectionRequest {
     InspectionRequest {

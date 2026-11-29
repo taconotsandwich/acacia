@@ -22,6 +22,8 @@ pub mod ui_style_properties;
 mod world_view;
 
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    play::register(registry);
     routes::register(registry);
     #[cfg(feature = "host")]
     host::register(registry);

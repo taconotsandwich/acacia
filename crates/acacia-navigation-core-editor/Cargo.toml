@@ -16,10 +16,9 @@ runtime = [
     "dep:acacia-navigation",
     "dep:acacia-navigation3d",
     "dep:glam",
-    "dep:linkme",
 ]
 # The `Authoring.Navigation.Bake` route spec, for the registry.
-routes = ["dep:linkme"]
+routes = []
 # Its handlers, for the editor host and the live editor.
 host = ["routes", "dep:acacia-editor"]
 # The navigation debug overlay in the editor host's World View, drawing what
@@ -31,7 +30,6 @@ world-view = [
     "dep:acacia-navigation",
     "dep:acacia-render",
     "dep:glam",
-    "dep:linkme",
 ]
 
 [dependencies]
@@ -46,7 +44,6 @@ acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], o
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-render = { path = "../acacia-render", features = ["immediate"], optional = true }
 glam = { workspace = true, optional = true }
-linkme = { workspace = true, optional = true }
 
 [lints]
 workspace = true

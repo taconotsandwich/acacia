@@ -1,6 +1,6 @@
 //! The canvases a play session's game shows, as the Game View mirrors them,
 //! and the documents they load at Play entry. A UI package editor crate adds
-//! its provider to [`PLAY_UI_PROVIDERS`], so the runtime names no UI package.
+//! its provider, so the runtime names no UI package.
 
 use std::path::Path;
 
@@ -17,12 +17,9 @@ pub struct PlayUiProvider {
     pub hydrate_documents: fn(&mut World, &Path) -> Result<usize, acacia_asset::AssetRegistryError>,
 }
 
-#[linkme::distributed_slice]
-pub static PLAY_UI_PROVIDERS: [PlayUiProvider];
-
 pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
     let mut snapshots = Vec::new();
-    for provider in PLAY_UI_PROVIDERS {
+    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
         snapshots.extend((provider.canvas_snapshots)(world)?);
     }
     Ok(snapshots)
@@ -33,7 +30,7 @@ pub(super) fn hydrate_documents(
     project_root: &Path,
 ) -> Result<usize, PlayError> {
     let mut loaded = 0;
-    for provider in PLAY_UI_PROVIDERS {
+    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
         loaded += (provider.hydrate_documents)(world, project_root).map_err(|error| {
             PlayError::backend(format!(
                 "failed to hydrate UI documents from the import manifest: {error}"

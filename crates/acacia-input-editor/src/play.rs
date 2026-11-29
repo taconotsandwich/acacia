@@ -8,7 +8,7 @@ use acacia_input::injection::{InputQueue, PendingInput, controls};
 use acacia_input::{ControlId, InputResource};
 
 use acacia_editor_runtime::session::PlaySession;
-use acacia_editor_runtime::session_extension::{PLAY_SESSION_EXTENSIONS, PlaySessionExtension};
+use acacia_editor_runtime::session_extension::PlaySessionExtension;
 
 mod debugger;
 
@@ -16,8 +16,11 @@ mod debugger;
 /// in the session's [`PendingInput`] until the next frame.
 struct Input;
 
-#[linkme::distributed_slice(PLAY_SESSION_EXTENSIONS)]
-static INPUT: &dyn PlaySessionExtension = &Input;
+const INPUT: &'static dyn PlaySessionExtension = &Input;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(INPUT);
+}
 
 impl PlaySessionExtension for Input {
     fn install(&self, app: &mut App, scripts: bool) {

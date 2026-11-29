@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-use crate::play_setup::{PLAY_SETUP_HOOKS, PlaySetup};
+use crate::play_setup::{PlaySetup, PlaySetupHook};
 
 use super::*;
 
@@ -14,8 +14,11 @@ const REFUSE: &str = "refuse-play-setup";
 
 static SEEN: Mutex<Vec<(PathBuf, Option<PathBuf>)>> = Mutex::new(Vec::new());
 
-#[linkme::distributed_slice(PLAY_SETUP_HOOKS)]
-static FIXTURE: fn(&mut App, &PlaySetup<'_>) -> Result<(), PlayError> = fixture;
+const FIXTURE: for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError> = fixture;
+
+pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PlaySetupHook(FIXTURE));
+}
 
 fn fixture(_app: &mut App, setup: &PlaySetup<'_>) -> Result<(), PlayError> {
     if setup.project_root.join(REFUSE).exists() {

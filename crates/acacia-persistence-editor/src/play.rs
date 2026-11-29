@@ -6,11 +6,14 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-use acacia_editor_runtime::play_setup::{PLAY_SETUP_HOOKS, PlaySetup};
+use acacia_editor_runtime::play_setup::{PlaySetup, PlaySetupHook};
 use acacia_project::manifest::{ManifestError, ProjectManifest, load_persistence_settings};
 
-#[linkme::distributed_slice(PLAY_SETUP_HOOKS)]
-static PERSISTENCE: fn(&mut App, &PlaySetup<'_>) -> Result<(), PlayError> = configure;
+const PERSISTENCE: for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError> = configure;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PlaySetupHook(PERSISTENCE));
+}
 
 /// Install the built player's own save data, so Play and the player of the
 /// same project read and write the same saves. A host that names its user

@@ -184,7 +184,8 @@ pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), P
             "failed to resolve engine packages for play mode package starts: {err}"
         ))
     })?;
-    for start in super::PLAY_STARTS
+    for start in acacia_editor_protocol::editor_registry()
+        .entries::<super::PlayStart>()
         .iter()
         .filter(|start| packages.contains(start.package))
     {

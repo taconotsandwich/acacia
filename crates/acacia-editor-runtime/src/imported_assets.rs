@@ -38,9 +38,6 @@ pub struct ImportedAssetHydrator {
     pub stand_in: Option<fn(&mut World)>,
 }
 
-#[linkme::distributed_slice]
-pub static IMPORTED_ASSET_HYDRATORS: [ImportedAssetHydrator];
-
 /// Hydrate every imported asset the loaded world references, through the
 /// linked packages.
 ///
@@ -49,7 +46,8 @@ pub(super) fn hydrate_from_project(
     world: &mut World,
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
-    let linked = in_order(&IMPORTED_ASSET_HYDRATORS);
+    let linked =
+        in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>());
     if linked.is_empty() {
         return Ok(0);
     }
@@ -71,7 +69,9 @@ pub(super) fn hydrate_from_project(
 /// serve. Run it after [`hydrate_from_project`], so a stand-in only ever
 /// replaces what stayed unresolved.
 pub(super) fn stand_in(world: &mut World) {
-    for hydrator in in_order(&IMPORTED_ASSET_HYDRATORS) {
+    for hydrator in
+        in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>())
+    {
         if let Some(stand_in) = hydrator.stand_in {
             stand_in(world);
         }

@@ -1,9 +1,11 @@
 use acacia_ecs::{LocalTransform2D, World};
-use acacia_editor_runtime::camera_status::{CAMERA_DESCRIBERS, CameraDescriber};
+use acacia_editor_runtime::camera_status::CameraDescriber;
 use acacia_render2d::Camera2D;
 
 fn camera2d() -> &'static CameraDescriber {
-    CAMERA_DESCRIBERS
+    crate::initialize_editor_registry();
+    acacia_editor_protocol::editor_registry()
+        .entries::<CameraDescriber>()
         .iter()
         .find(|describer| describer.package == "acacia-rendering2d")
         .expect("the package links its camera describer")

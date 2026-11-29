@@ -5,16 +5,18 @@ extern crate acacia_animation3d_editor;
 #[cfg(feature = "acacia-behavior")]
 extern crate acacia_behavior_editor;
 
-use acacia_editor_runtime::INSPECTION_PROVIDERS;
+use acacia_editor_runtime::InspectionProviderFactory;
 
 #[cfg(all(feature = "acacia-behavior", feature = "acacia-graph"))]
 mod behavior;
 
 #[cfg(all(feature = "acacia-behavior", feature = "acacia-graph"))]
 fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
-    INSPECTION_PROVIDERS
+    crate::initialize_editor_registry();
+    acacia_editor_protocol::editor_registry()
+        .entries::<InspectionProviderFactory>()
         .iter()
-        .map(|provider| provider())
+        .map(|provider| (provider.0)())
         .find(|provider| provider.domain() == domain)
         .unwrap_or_else(|| panic!("no provider is linked for {domain}"))
 }
@@ -29,9 +31,11 @@ mod animation_sessions;
 
 #[test]
 fn the_image_links_a_provider_for_each_domain_its_packages_inspect() {
-    let mut domains = INSPECTION_PROVIDERS
+    crate::initialize_editor_registry();
+    let mut domains = acacia_editor_protocol::editor_registry()
+        .entries::<InspectionProviderFactory>()
         .iter()
-        .map(|provider| provider().domain().to_owned())
+        .map(|provider| (provider.0)().domain().to_owned())
         .collect::<Vec<_>>();
     domains.sort();
     let mut expected: Vec<&str> = [

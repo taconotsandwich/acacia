@@ -19,6 +19,8 @@ mod world_view;
 mod tests;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    camera_status::register(_registry);
     #[cfg(feature = "host")]
     world_transform::register(_registry);
     #[cfg(feature = "world-view")]

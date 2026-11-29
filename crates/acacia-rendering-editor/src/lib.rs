@@ -56,6 +56,8 @@ mod presented_game_view_tests;
 mod render_tick_gpu_tests;
 
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "runtime")]
+    present::register(registry);
     #[cfg(feature = "host")]
     viewport_world::register(registry);
 }
