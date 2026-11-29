@@ -245,6 +245,13 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine;
 public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
+    private readonly int _swapProbe = QueueSwapProbe();
+
+    private static int QueueSwapProbe() {
+        Events.Send(1);
+        return 1;
+    }
+
     [LibraryImport("first")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float script_first_delta();
@@ -252,6 +259,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     public void Update() {
         var p = Transform3D.LocalPosition;
         p.X += script_first_delta();
+        if (Events.Read<int>().Count > 0) p.Y += _swapProbe;
         Transform3D.LocalPosition = p;
     }
 }
@@ -283,6 +291,10 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     assert!(
         (first.transform_3d.as_ref().unwrap().position[0] - 0.5).abs() < 1e-5,
         "C# must reach the loaded C export of the crate linked into this image"
+    );
+    assert!(
+        first.transform_3d.as_ref().unwrap().position[1] > 0.0,
+        "the swap callback must complete Events.Swap before managed Update"
     );
 
     // Only C# reloads here, so the Rust scripts' process and state stay as they are.

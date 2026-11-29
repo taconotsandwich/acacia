@@ -79,25 +79,27 @@ fn coreclr_script_executes_and_mutates_transform() {
         return;
     }
 
-    // Stage a buildable project, add a deterministic mover script, and point a
-    // node at it.
+    // Stage a buildable project, add a deterministic progress script, and
+    // point a node at it.
     let project = std::env::temp_dir().join(format!("acacia-rt-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     copy_scaffold_project(&project);
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
 
     std::fs::write(
-        project.join("assets/scripts/csharp/TransformMover.cs"),
-        r#"using Acacia.Engine;
+        project.join("assets/scripts/csharp/ProgressCounter.cs"),
+        r#"using System.Globalization;
+using Acacia.Engine;
 
 public sealed class StepData : AcaciaData
 {
     public float Step;
 }
 
-public sealed partial class TransformMover : AcaciaScript3D, IAwake, IUpdate
+public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
 {
     private float StepX;
+    private float Progress;
     public void Awake()
     {
         using var data = Assets.Load(Assets.Resolve<StepData>("project://assets/step.acaciadata"));
@@ -105,10 +107,9 @@ public sealed partial class TransformMover : AcaciaScript3D, IAwake, IUpdate
     }
     public void Update()
     {
-        var p = Transform3D.LocalPosition;
-        p.X += StepX;
-        Transform3D.LocalPosition = p;
-        Debug.LogError($"TransformMover x={p.X}", "TransformMover");
+        Progress += StepX;
+        Node.Name = Progress.ToString(CultureInfo.InvariantCulture);
+        Debug.LogError($"ProgressCounter x={Progress}", "ProgressCounter");
     }
 }
 "#,
@@ -129,10 +130,10 @@ format_version = 1
 [[node]]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Mover"
-dimension = "3d"
+dimension = "general"
 order = 0
 
-[node.scripts.TransformMover]
+[node.scripts.ProgressCounter]
 "#,
     )
     .unwrap();
@@ -176,11 +177,11 @@ order = 0
     );
 
     let step = backend.step(10).unwrap();
-    let moved = backend.snapshot().unwrap();
-    let x = moved.nodes[0].transform_3d.as_ref().unwrap().position[0];
-    assert!(
-        (x - 5.0).abs() < 1e-3,
-        "C# Update should move x to 10*0.5=5.0, got {x}"
+    let progress_after_ten_steps = backend.snapshot().unwrap();
+    assert_eq!(
+        progress_after_ten_steps.nodes[0].name.as_ref(),
+        "5",
+        "C# Update should set core progress to exact 10*0.5=5",
     );
 
     // The script's Debug.LogError was captured into the console stream.
@@ -188,7 +189,7 @@ order = 0
         .logs
         .iter()
         .chain(step.logs.iter())
-        .filter(|l| l.message.contains("TransformMover x="))
+        .filter(|l| l.message.contains("ProgressCounter x="))
         .collect();
     assert!(
         !captured.is_empty(),
@@ -210,22 +211,18 @@ order = 0
         second_enter.logs
     );
     let second_step = backend.step(4).unwrap();
-    let second_snapshot = backend.snapshot().unwrap();
-    let second_x = second_snapshot.nodes[0]
-        .transform_3d
-        .as_ref()
-        .unwrap()
-        .position[0];
-    assert!(
-        (second_x - 2.0).abs() < 1e-3,
-        "second play should start from the authoring world and move x to 4*0.5=2.0, got {second_x}"
+    let second_progress = backend.snapshot().unwrap();
+    assert_eq!(
+        second_progress.nodes[0].name.as_ref(),
+        "2",
+        "second play should start from the authoring world and set core progress to exact 4*0.5=2",
     );
     assert!(
         second_enter
             .logs
             .iter()
             .chain(second_step.logs.iter())
-            .any(|l| l.message.contains("TransformMover x=")),
+            .any(|l| l.message.contains("ProgressCounter x=")),
         "expected captured C# logs after second play, got: {:?}",
         second_step.logs
     );

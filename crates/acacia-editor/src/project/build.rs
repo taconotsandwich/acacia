@@ -270,11 +270,15 @@ pub fn run_build_scripts_blocking(
         .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)
     {
         ensure_source_generator_dll(cancel)?;
-        ensure_editor_engine_dll(cancel)?;
+        ensure_editor_engine_dll(cancel, None)?;
         // Build the IL weaver before re-resolving tools so the refreshed
         // Directory.Build.props picks up its path and wires the weave target.
         ensure_weaver_dll(cancel)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
+        if let Some(tools) = editor_dotnet_tools.as_mut() {
+            tools.engine_paths.engine_dll =
+                ensure_editor_engine_dll(cancel, Some(&package_defines))?;
+        }
     }
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
